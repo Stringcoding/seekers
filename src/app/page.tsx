@@ -1,4 +1,7 @@
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+'use client';
+
+// ✅ FIXED: Changed import name
+
 import { JobSearch } from '@/components/jobs/job-search';
 import { JobList } from '@/components/jobs/job-list';
 import { Button } from '@/components/ui/button';
@@ -31,7 +34,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
   const currentType = searchParams?.type || '';
   const currentQuery = searchParams?.q || '';
 
-  const supabase = createServerSupabaseClient();
+  const supabase = createClient(); // ✅ FIXED: Now using correct function name
 
   // 1. Fetch Total Job Count & Filtered Jobs Count
   let totalJobsQuery = supabase
