@@ -68,8 +68,12 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@/providers/toast-provider';
+import { createClient } from '@/lib/supabase/client';
 
-// Types
+// =============================================
+// TYPES
+// =============================================
+
 export interface JobStats {
   total_jobs: number;
   active_jobs: number;
@@ -108,64 +112,13 @@ export interface JobStatsProps {
   onTimeRangeChange?: (range: string) => void;
 }
 
-// Mock job stats data
-const MOCK_JOB_STATS: JobStats = {
-  total_jobs: 1622,
-  active_jobs: 1456,
-  featured_jobs: 234,
-  urgent_jobs: 89,
-  new_jobs_today: 45,
-  new_jobs_week: 312,
-  new_jobs_month: 1234,
-  avg_salary: 85000,
-  avg_salary_currency: 'USD',
-  top_categories: [
-    { name: 'AI Training', count: 456, percentage: 28 },
-    { name: 'Data Annotation', count: 345, percentage: 21 },
-    { name: 'Prompt Engineering', count: 234, percentage: 14 },
-    { name: 'Machine Learning', count: 189, percentage: 12 },
-    { name: 'Software Engineering', count: 156, percentage: 10 },
-  ],
-  top_types: [
-    { name: 'Full-Time', count: 523, percentage: 32 },
-    { name: 'Contract', count: 456, percentage: 28 },
-    { name: 'Part-Time', count: 267, percentage: 16 },
-    { name: 'One-Time Gig', count: 234, percentage: 14 },
-    { name: 'Freelance', count: 142, percentage: 9 },
-  ],
-  top_locations: [
-    { name: 'Remote', count: 890, percentage: 55 },
-    { name: 'United States', count: 567, percentage: 35 },
-    { name: 'Nigeria', count: 345, percentage: 21 },
-    { name: 'United Kingdom', count: 234, percentage: 14 },
-    { name: 'India', count: 189, percentage: 12 },
-  ],
-  top_companies: [
-    { name: 'Mercor', count: 45, percentage: 15 },
-    { name: 'Turing', count: 38, percentage: 12 },
-    { name: 'Scale AI', count: 32, percentage: 10 },
-    { name: 'Outlier', count: 28, percentage: 9 },
-    { name: 'Alignerr', count: 15, percentage: 5 },
-  ],
-  trend: 'up',
-  trend_percentage: 12.5,
-  daily_stats: Array.from({ length: 30 }, (_, i) => ({
-    date: new Date(Date.now() - (29 - i) * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    jobs: Math.floor(Math.random() * 50) + 20,
-  })),
-  weekly_stats: Array.from({ length: 12 }, (_, i) => ({
-    week: `Week ${i + 1}`,
-    jobs: Math.floor(Math.random() * 200) + 100,
-  })),
-  monthly_stats: Array.from({ length: 6 }, (_, i) => ({
-    month: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'][i],
-    jobs: Math.floor(Math.random() * 500) + 200,
-  })),
-};
+// =============================================
+// COMPONENT
+// =============================================
 
 export const JobStats = ({
   className,
-  stats: initialStats = MOCK_JOB_STATS,
+  stats: initialStats,
   onStatClick,
   onCategoryClick,
   onTypeClick,
@@ -180,15 +133,279 @@ export const JobStats = ({
   onTimeRangeChange,
 }: JobStatsProps) => {
   const { toast } = useToast();
-  const [stats, setStats] = useState<any>(initialStats);
-  const [hoveredItem, setHoveredItem] = useState<any>(null);
-  const [selectedRange, setSelectedRange] = useState<any>(timeRange);
+  const supabase = createClient();
+
+  const [stats, setStats] = useState<JobStats | null>(null);
+  const [isLoading, setIsLoading] = useState(loading || !initialStats);
+  const [hoveredItem, setHoveredItem] = useState<string | null>(null);
+  const [selectedRange, setSelectedRange] = useState<string>(timeRange);
   const [activeTab, setActiveTab] = useState<'overview' | 'categories' | 'trends'>('overview');
 
-  // Update stats when prop changes
+  // Fetch real data from Supabase
   useEffect(() => {
-    setStats(initialStats);
-  }, [initialStats]);
+    if (initialStats) {
+      setStats(initialStats);
+      setIsLoading(false);
+      return;
+    }
+
+    const fetchJobStats = async () => {
+      setIsLoading(true);
+
+      try {
+        // 1. Get job counts
+        const { count: totalJobs } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true });
+
+        const { count: activeJobs } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .eq('is_active', true);
+
+        const { count: featuredJobs } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .eq('is_active', true)
+          .eq('is_featured', true);
+
+        const { count: urgentJobs } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .eq('is_active', true)
+          .eq('is_urgent', true);
+
+        // 2. Get new jobs today
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const { count: newToday } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .gte('posted_at', today.toISOString());
+
+        // 3. Get new jobs this week
+        const weekAgo = new Date();
+        weekAgo.setDate(weekAgo.getDate() - 7);
+
+        const { count: newWeek } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .gte('posted_at', weekAgo.toISOString());
+
+        // 4. Get new jobs this month
+        const monthAgo = new Date();
+        monthAgo.setDate(monthAgo.getDate() - 30);
+
+        const { count: newMonth } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .gte('posted_at', monthAgo.toISOString());
+
+        // 5. Get salary data
+        const { data: salaryData } = await supabase
+          .from('jobs')
+          .select('salary_min, salary_max, salary_currency')
+          .eq('is_active', true)
+          .not('salary_min', 'is', null)
+          .not('salary_max', 'is', null);
+
+        let avgSalary = 0;
+        let avgCurrency = 'USD';
+        if (salaryData && salaryData.length > 0) {
+          const total = salaryData.reduce((sum, job) => {
+            return sum + ((job.salary_min || 0) + (job.salary_max || 0)) / 2;
+          }, 0);
+          avgSalary = Math.round(total / salaryData.length);
+          avgCurrency = salaryData[0]?.salary_currency || 'USD';
+        }
+
+        // 6. Get top categories
+        const { data: categoryData } = await supabase
+          .from('job_categories')
+          .select(`
+            category_id,
+            categories (
+              name
+            )
+          `);
+
+        const categoryMap = new Map<string, number>();
+        categoryData?.forEach((item: any) => {
+          const name = item.categories?.name || 'Uncategorized';
+          categoryMap.set(name, (categoryMap.get(name) || 0) + 1);
+        });
+
+        const topCategories = Array.from(categoryMap.entries())
+          .map(([name, count]) => ({
+            name,
+            count,
+            percentage: Math.round((count / (totalJobs || 1)) * 100),
+          }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 5);
+
+        // 7. Get top types (employment_type)
+        const { data: typeData } = await supabase
+          .from('jobs')
+          .select('employment_type')
+          .eq('is_active', true);
+
+        const typeMap = new Map<string, number>();
+        typeData?.forEach((job: any) => {
+          const type = job.employment_type || 'unknown';
+          typeMap.set(type, (typeMap.get(type) || 0) + 1);
+        });
+
+        const typeLabels: Record<string, string> = {
+          'full-time': 'Full-Time',
+          'contract': 'Contract',
+          'part-time': 'Part-Time',
+          'one-time-gig': 'One-Time Gig',
+          'freelance': 'Freelance',
+        };
+
+        const topTypes = Array.from(typeMap.entries())
+          .map(([key, count]) => ({
+            name: typeLabels[key] || key.replace('-', ' '),
+            count,
+            percentage: Math.round((count / (activeJobs || 1)) * 100),
+          }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 5);
+
+        // 8. Get top locations (from countries array)
+        const { data: locationData } = await supabase
+          .from('jobs')
+          .select('countries')
+          .eq('is_active', true);
+
+        const locationMap = new Map<string, number>();
+        locationData?.forEach((job: any) => {
+          if (job.countries && Array.isArray(job.countries)) {
+            job.countries.forEach((country: string) => {
+              locationMap.set(country, (locationMap.get(country) || 0) + 1);
+            });
+          }
+        });
+
+        const topLocations = Array.from(locationMap.entries())
+          .map(([name, count]) => ({
+            name,
+            count,
+            percentage: Math.round((count / (activeJobs || 1)) * 100),
+          }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 5);
+
+        // 9. Get top companies
+        const { data: companyData } = await supabase
+          .from('jobs')
+          .select(`
+            company_id,
+            companies (
+              name
+            )
+          `)
+          .eq('is_active', true);
+
+        const companyMap = new Map<string, number>();
+        companyData?.forEach((job: any) => {
+          const name = job.companies?.name || 'Unknown';
+          companyMap.set(name, (companyMap.get(name) || 0) + 1);
+        });
+
+        const topCompanies = Array.from(companyMap.entries())
+          .map(([name, count]) => ({
+            name,
+            count,
+            percentage: Math.round((count / (activeJobs || 1)) * 100),
+          }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 5);
+
+        // 10. Generate daily stats (last 14 days)
+        const dailyStats = [];
+        for (let i = 13; i >= 0; i--) {
+          const date = new Date();
+          date.setDate(date.getDate() - i);
+          const startOfDay = new Date(date);
+          startOfDay.setHours(0, 0, 0, 0);
+          const endOfDay = new Date(date);
+          endOfDay.setHours(23, 59, 59, 999);
+
+          const { count } = await supabase
+            .from('jobs')
+            .select('*', { count: 'exact', head: true })
+            .gte('posted_at', startOfDay.toISOString())
+            .lte('posted_at', endOfDay.toISOString());
+
+          dailyStats.push({
+            date: date.toISOString().split('T')[0],
+            jobs: count || 0,
+          });
+        }
+
+        // 11. Weekly stats (last 8 weeks)
+        const weeklyStats = [];
+        for (let i = 7; i >= 0; i--) {
+          const startDate = new Date();
+          startDate.setDate(startDate.getDate() - (i * 7));
+          const endDate = new Date(startDate);
+          endDate.setDate(endDate.getDate() + 7);
+
+          const { count } = await supabase
+            .from('jobs')
+            .select('*', { count: 'exact', head: true })
+            .gte('posted_at', startDate.toISOString())
+            .lt('posted_at', endDate.toISOString());
+
+          weeklyStats.push({
+            week: `Week ${8 - i}`,
+            jobs: count || 0,
+          });
+        }
+
+        // 12. Calculate trend
+        const currentMonth = dailyStats.slice(-7).reduce((sum, d) => sum + d.jobs, 0);
+        const previousMonth = dailyStats.slice(-14, -7).reduce((sum, d) => sum + d.jobs, 0);
+        const trend = currentMonth > previousMonth ? 'up' : currentMonth < previousMonth ? 'down' : 'stable';
+        const trendPercentage = previousMonth > 0 ? Math.round(((currentMonth - previousMonth) / previousMonth) * 100) : 0;
+
+        // Build stats object
+        const jobStats: JobStats = {
+          total_jobs: totalJobs || 0,
+          active_jobs: activeJobs || 0,
+          featured_jobs: featuredJobs || 0,
+          urgent_jobs: urgentJobs || 0,
+          new_jobs_today: newToday || 0,
+          new_jobs_week: newWeek || 0,
+          new_jobs_month: newMonth || 0,
+          avg_salary: avgSalary,
+          avg_salary_currency: avgCurrency,
+          top_categories: topCategories,
+          top_types: topTypes,
+          top_locations: topLocations,
+          top_companies: topCompanies,
+          trend: trend,
+          trend_percentage: trendPercentage,
+          daily_stats: dailyStats,
+          weekly_stats: weeklyStats.slice(0, 6),
+          monthly_stats: [],
+        };
+
+        setStats(jobStats);
+
+      } catch (error: any) {
+        console.error('Error fetching job stats:', error);
+        toast.addError('Failed to load job statistics');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchJobStats();
+  }, [initialStats, supabase, toast]);
 
   // Handle time range change
   const handleTimeRangeChange = (range: string) => {
@@ -215,11 +432,11 @@ export const JobStats = ({
 
   // Get max value for chart
   const getMaxValue = (data: any[]) => {
-    return Math.max(...data.map((d: any) => d.jobs)) * 1.2;
+    return Math.max(...data.map((d) => d.jobs)) * 1.2 || 100;
   };
 
   // Loading state
-  if (loading) {
+  if (isLoading) {
     return (
       <Card className={cn('p-6 sm:p-8 bg-background/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-2xl rounded-3xl', className)}>
         <div className="space-y-6">
@@ -234,6 +451,18 @@ export const JobStats = ({
           </div>
           <Skeleton className="h-72 w-full rounded-3xl" />
         </div>
+      </Card>
+    );
+  }
+
+  if (!stats) {
+    return (
+      <Card className={cn('p-8 text-center rounded-3xl bg-background/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-2xl', className)}>
+        <div className="p-4 rounded-3xl bg-primary/10 border border-primary/20 text-primary w-16 h-16 mx-auto flex items-center justify-center mb-4 shadow-inner">
+          <Briefcase className="h-8 w-8" />
+        </div>
+        <h4 className="font-bold text-lg text-foreground">No job data available</h4>
+        <p className="text-sm text-muted-foreground mt-1">Please add some jobs to see statistics.</p>
       </Card>
     );
   }
@@ -299,7 +528,7 @@ export const JobStats = ({
           <div className="mt-4 pt-4 border-t border-border/50">
             <div className="text-xs font-bold text-muted-foreground mb-2.5 uppercase tracking-wider">Top Categories</div>
             <div className="space-y-2">
-              {stats.top_categories.slice(0, 3).map((cat: any) => (
+              {stats.top_categories.slice(0, 3).map((cat) => (
                 <div key={cat.name} className="flex items-center justify-between text-sm p-2 rounded-xl bg-background/40 dark:bg-slate-950/40 backdrop-blur-md border border-border/40">
                   <span className="font-semibold text-foreground truncate pr-2">{cat.name}</span>
                   <Badge variant="secondary" className="rounded-lg text-xs font-semibold px-2 py-0.5 flex-shrink-0">
@@ -314,7 +543,7 @@ export const JobStats = ({
     );
   }
 
-  // Default variant (Glassmorphic Masterpiece)
+  // Default variant
   return (
     <Card className={cn('p-6 sm:p-8 bg-background/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-2xl rounded-3xl relative overflow-hidden', className)}>
       {/* Ambient glow decorations */}
@@ -338,7 +567,7 @@ export const JobStats = ({
           </div>
           <div className="flex items-center gap-2.5 flex-wrap">
             <div className="flex items-center gap-1 p-1 bg-background/60 dark:bg-slate-950/60 backdrop-blur-md rounded-2xl border border-border/80 shadow-sm">
-              {['day', 'week', 'month', 'year'].map((range: any) => (
+              {['day', 'week', 'month', 'year'].map((range) => (
                 <button
                   key={range}
                   onClick={() => handleTimeRangeChange(range)}
@@ -358,7 +587,7 @@ export const JobStats = ({
               size="sm"
               className="gap-1.5 h-10 px-4 rounded-2xl bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border-border/80 hover:bg-muted/80 shadow-sm transition-all duration-300"
               onClick={() => {
-                toast({ title: 'Statistics refreshed', description: 'Latest job metrics loaded successfully.' });
+                toast.addSuccess('Statistics refreshed successfully!');
               }}
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -369,10 +598,10 @@ export const JobStats = ({
 
         {/* Tabs */}
         <div className="flex gap-1.5 p-1 bg-background/60 dark:bg-slate-950/60 backdrop-blur-md rounded-2xl border border-border/80 w-fit shadow-sm">
-          {['overview', 'categories', 'trends'].map((tab: any) => (
+          {['overview', 'categories', 'trends'].map((tab) => (
             <button
               key={tab}
-              onClick={() => setActiveTab(tab)}
+              onClick={() => setActiveTab(tab as any)}
               className={cn(
                 'px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 capitalize',
                 activeTab === tab
@@ -485,7 +714,7 @@ export const JobStats = ({
 
                   {showCharts && (
                     <div className="h-40 flex items-end gap-1.5 pt-4 px-2 bg-background/40 dark:bg-slate-900/40 backdrop-blur-md rounded-2xl border border-border/40">
-                      {stats.daily_stats.slice(-14).map((day: any, i: number) => {
+                      {stats.daily_stats.slice(-14).map((day, i) => {
                         const height = (day.jobs / getMaxValue(stats.daily_stats)) * 100;
                         return (
                           <div key={i} className="flex-1 flex flex-col items-center gap-2 group/bar relative">
@@ -518,7 +747,7 @@ export const JobStats = ({
                 <Tag className="h-4 w-4 text-primary" /> Top Categories
               </h4>
               <div className="space-y-3.5">
-                {stats.top_categories.map((cat: any) => (
+                {stats.top_categories.map((cat) => (
                   <div
                     key={cat.name}
                     className="cursor-pointer hover:bg-background/80 dark:hover:bg-slate-900/80 p-3 rounded-2xl transition-all duration-300 border border-border/40 hover:border-primary/50 shadow-sm"
@@ -547,7 +776,7 @@ export const JobStats = ({
                 <Layers className="h-4 w-4 text-emerald-500" /> Job Types
               </h4>
               <div className="space-y-3.5">
-                {stats.top_types.map((type: any) => (
+                {stats.top_types.map((type) => (
                   <div
                     key={type.name}
                     className="cursor-pointer hover:bg-background/80 dark:hover:bg-slate-900/80 p-3 rounded-2xl transition-all duration-300 border border-border/40 hover:border-emerald-500/50 shadow-sm"
@@ -576,7 +805,7 @@ export const JobStats = ({
                 <MapPin className="h-4 w-4 text-amber-500" /> Top Locations
               </h4>
               <div className="space-y-3.5">
-                {stats.top_locations.map((loc: any) => (
+                {stats.top_locations.map((loc) => (
                   <div
                     key={loc.name}
                     className="cursor-pointer hover:bg-background/80 dark:hover:bg-slate-900/80 p-3 rounded-2xl transition-all duration-300 border border-border/40 hover:border-amber-500/50 shadow-sm"
@@ -605,7 +834,7 @@ export const JobStats = ({
                 <Building2 className="h-4 w-4 text-purple-500" /> Top Companies
               </h4>
               <div className="space-y-3.5">
-                {stats.top_companies.map((company: any) => (
+                {stats.top_companies.map((company) => (
                   <div
                     key={company.name}
                     className="cursor-pointer hover:bg-background/80 dark:hover:bg-slate-900/80 p-3 rounded-2xl transition-all duration-300 border border-border/40 hover:border-purple-500/50 shadow-sm"
@@ -637,7 +866,7 @@ export const JobStats = ({
               <LineChart className="h-4 w-4 text-primary" /> Weekly Job Trends
             </h4>
             <div className="space-y-4">
-              {stats.weekly_stats.map((week: any) => (
+              {stats.weekly_stats.map((week) => (
                 <div key={week.week} className="p-3.5 rounded-2xl bg-background/40 dark:bg-slate-900/40 backdrop-blur-md border border-border/40 shadow-inner space-y-2">
                   <div className="flex items-center justify-between text-sm">
                     <span className="font-bold text-muted-foreground">{week.week}</span>
@@ -655,7 +884,9 @@ export const JobStats = ({
             <div className="mt-6 pt-5 border-t border-border/50 flex items-center justify-between text-sm p-4 rounded-2xl bg-background/40 dark:bg-slate-900/40 backdrop-blur-md border border-border/40">
               <span className="font-bold text-muted-foreground">Monthly Average Output</span>
               <span className="font-extrabold text-primary text-base">
-                {Math.round(stats.monthly_stats.reduce((acc: number, m: any) => acc + m.jobs, 0) / stats.monthly_stats.length)} jobs / month
+                {stats.monthly_stats.length > 0
+                  ? Math.round(stats.monthly_stats.reduce((acc, m) => acc + m.jobs, 0) / stats.monthly_stats.length)
+                  : 0} jobs / month
               </span>
             </div>
           </Card>
