@@ -8,9 +8,6 @@ import {
   Share2,
   Link as LinkIcon,
   Mail,
-  Twitter,
-  Linkedin,
-  Facebook,
   MessageSquare,
   Send,
   CheckCircle,
@@ -40,6 +37,7 @@ import {
   ExternalLink,
   QrCode
 } from 'lucide-react';
+import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -67,7 +65,7 @@ const SHARE_PLATFORMS = [
   {
     id: 'linkedin',
     name: 'LinkedIn',
-    icon: <Linkedin className="h-5 w-5" />,
+    icon: <FaLinkedin className="h-5 w-5" />,
     color: 'bg-[#0A66C2]/10 hover:bg-[#0A66C2]/20 text-[#0A66C2] border border-[#0A66C2]/20',
     btnColor: 'bg-[#0A66C2] hover:bg-[#0A66C2]/90 text-white',
     shareUrl: (url: string, title: string) =>
@@ -76,7 +74,7 @@ const SHARE_PLATFORMS = [
   {
     id: 'twitter',
     name: 'Twitter/X',
-    icon: <Twitter className="h-5 w-5" />,
+    icon: <FaTwitter className="h-5 w-5" />,
     color: 'bg-zinc-500/10 hover:bg-zinc-500/20 text-foreground border border-white/10',
     btnColor: 'bg-zinc-900 dark:bg-zinc-100 text-zinc-100 dark:text-zinc-900 hover:opacity-90',
     shareUrl: (url: string, title: string) =>
@@ -85,7 +83,7 @@ const SHARE_PLATFORMS = [
   {
     id: 'facebook',
     name: 'Facebook',
-    icon: <Facebook className="h-5 w-5" />,
+    icon: <FaFacebook className="h-5 w-5" />,
     color: 'bg-[#1877F2]/10 hover:bg-[#1877F2]/20 text-[#1877F2] border border-[#1877F2]/20',
     btnColor: 'bg-[#1877F2] hover:bg-[#1877F2]/90 text-white',
     shareUrl: (url: string, title: string) =>

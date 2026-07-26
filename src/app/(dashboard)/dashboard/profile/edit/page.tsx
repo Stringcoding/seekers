@@ -10,8 +10,6 @@ import {
   Briefcase,
   GraduationCap,
   Globe,
-  Linkedin,
-  Github,
   Save,
   X,
   Sparkles,
@@ -32,7 +30,7 @@ import {
   Building,
   Info
 } from 'lucide-react';
-
+import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -704,7 +702,7 @@ export default function EditProfilePage() {
             <div className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                  <Linkedin className="h-3.5 w-3.5 text-blue-500" /> LinkedIn URL
+                  <FaLinkedin className="h-3.5 w-3.5 text-blue-500" /> LinkedIn URL
                 </label>
                 <Input
                   value={formData.linkedin_url}
@@ -720,7 +718,7 @@ export default function EditProfilePage() {
 
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                  <Github className="h-3.5 w-3.5" /> GitHub URL
+                  <FaGithub className="h-3.5 w-3.5" /> GitHub URL
                 </label>
                 <Input
                   value={formData.github_url}

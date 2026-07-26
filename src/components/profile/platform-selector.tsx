@@ -32,12 +32,6 @@ import {
   Crown,
   Medal,
   Trophy,
-  Linkedin,
-  Twitter,
-  Github,
-  Youtube,
-  Instagram,
-  Facebook,
   AtSign,
   Link as LinkIcon,
   ExternalLink,
@@ -64,6 +58,7 @@ import {
   Tag,
   Layers
 } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';

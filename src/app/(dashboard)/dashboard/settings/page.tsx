@@ -25,8 +25,6 @@ import {
   Briefcase,
   Building2,
   Link as LinkIcon,
-  Github,
-  Linkedin,
   ShieldCheck,
   Palette,
   Laptop,
@@ -37,6 +35,7 @@ import {
   Calendar,
   AlertCircle
 } from 'lucide-react';
+import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -649,7 +648,7 @@ export default function SettingsPage() {
                       <div className="space-y-1.5">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">LinkedIn</label>
                         <div className="relative">
-                          <Linkedin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <FaLinkedin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.linkedin_url}
                             onChange={(e) => handleChange('linkedin_url', e.target.value)}
@@ -661,7 +660,7 @@ export default function SettingsPage() {
                       <div className="space-y-1.5">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">GitHub</label>
                         <div className="relative">
-                          <Github className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <FaGithub className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.github_url}
                             onChange={(e) => handleChange('github_url', e.target.value)}

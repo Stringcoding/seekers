@@ -14,8 +14,6 @@ import {
   GraduationCap,
   BookOpen,
   Globe,
-  Linkedin,
-  Github,
   Link as LinkIcon,
   Sparkles,
   Shield,
@@ -76,6 +74,7 @@ import {
   Crown as CrownIcon,
   Sparkle
 } from 'lucide-react';
+import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -208,7 +207,7 @@ export const ProfileCompleteness = ({
         description: 'Connect your LinkedIn for professional verification',
         completed: !!profileData?.linkedin_url?.trim(),
         required: false,
-        icon: <Linkedin className="h-4 w-4" />,
+        icon: <FaLinkedin className="h-4 w-4" />,
         link: '/dashboard/profile/edit',
       },
       {
@@ -217,7 +216,7 @@ export const ProfileCompleteness = ({
         description: 'Showcase your projects and code',
         completed: !!profileData?.github_url?.trim(),
         required: false,
-        icon: <Github className="h-4 w-4" />,
+        icon: <FaGithub className="h-4 w-4" />,
         link: '/dashboard/profile/edit',
       },
       {

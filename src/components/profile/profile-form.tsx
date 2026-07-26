@@ -10,8 +10,6 @@ import {
   GraduationCap,
   BookOpen,
   Globe,
-  Linkedin,
-  Github,
   Link as LinkIcon,
   Save,
   X,

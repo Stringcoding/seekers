@@ -782,3 +782,8 @@ This specification gives a developer a clear picture of the product vision, user
 i want you change the mockup real-time database if is required if is not you give me use reason  .
 
  /*remove the github and replace it with react-icons. modify it to align with our concept ,featuring a beautiful design,modern and intuitive UI designthat reflects our vision and theme and consistencu with glassmorphism design. ensure the interface is visually appealing,user-friendly,responsive acress all devices,and fllow industry best practice.remember we are not using supabase type we are using any.*/
+
+
+ import {FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
+
+ 

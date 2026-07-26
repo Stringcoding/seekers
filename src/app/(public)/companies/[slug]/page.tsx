@@ -16,9 +16,6 @@ import {
   Share2,
   Bookmark,
   BookmarkCheck,
-  Linkedin,
-  Twitter,
-  Github,
   Copy,
   Check,
   Zap,
@@ -33,6 +30,7 @@ import {
   GraduationCap,
   Loader2
 } from 'lucide-react';
+import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -685,17 +683,17 @@ export default function CompanyDetailPage() {
               <div className="flex flex-wrap gap-3">
                 {company.social?.linkedin && (
                   <a href={company.social.linkedin} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
-                    <Linkedin className="h-3.5 w-3.5 text-primary" /> LinkedIn Profile
+                    <FaLinkedin className="h-3.5 w-3.5 text-primary" /> LinkedIn Profile
                   </a>
                 )}
                 {company.social?.twitter && (
                   <a href={company.social.twitter} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
-                    <Twitter className="h-3.5 w-3.5 text-sky-500" /> Twitter Updates
+                    <FaTwitter className="h-3.5 w-3.5 text-sky-500" /> Twitter Updates
                   </a>
                 )}
                 {company.social?.github && (
                   <a href={company.social.github} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
-                    <Github className="h-3.5 w-3.5" /> Open Benchmarks
+                    <FaGithub className="h-3.5 w-3.5" /> Open Benchmarks
                   </a>
                 )}
               </div>

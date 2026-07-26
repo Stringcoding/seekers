@@ -11,8 +11,6 @@ import {
   Briefcase,
   GraduationCap,
   Globe,
-  Linkedin,
-  Github,
   Edit3,
   Save,
   X,
@@ -34,7 +32,7 @@ import {
   ExternalLink,
   Sliders,
 } from 'lucide-react';
-
+import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -482,7 +480,7 @@ export default function ProfilePage() {
                     className="flex items-center justify-between p-2.5 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
                   >
                     <span className="flex items-center gap-2 font-medium">
-                      <Linkedin className="h-4 w-4 text-blue-600" /> LinkedIn
+                      <FaLinkedin className="h-4 w-4 text-blue-600" /> LinkedIn
                     </span>
                     <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                   </Link>
@@ -497,7 +495,7 @@ export default function ProfilePage() {
                     className="flex items-center justify-between p-2.5 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
                   >
                     <span className="flex items-center gap-2 font-medium">
-                      <Github className="h-4 w-4" /> GitHub
+                      <FaGithub className="h-4 w-4" /> GitHub
                     </span>
                     <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                   </Link>

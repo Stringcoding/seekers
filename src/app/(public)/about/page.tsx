@@ -21,14 +21,12 @@ import {
   Brain,
   Code,
   CheckCircle2,
-  Github,
-  Linkedin,
-  Twitter,
   Sparkle,
   Zap,
   BookOpen,
   Loader2
 } from 'lucide-react';
+import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -543,7 +541,7 @@ export default function AboutPage() {
                       rel="noreferrer"
                       className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                     >
-                      <Linkedin className="h-3.5 w-3.5" />
+                      <FaLinkedin className="h-3.5 w-3.5" />
                     </a>
                   )}
                   {member.social?.twitter && (
@@ -553,7 +551,7 @@ export default function AboutPage() {
                       rel="noreferrer"
                       className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                     >
-                      <Twitter className="h-3.5 w-3.5" />
+                      <FaTwitter className="h-3.5 w-3.5" />
                     </a>
                   )}
                   {member.social?.github && (
@@ -563,7 +561,7 @@ export default function AboutPage() {
                       rel="noreferrer"
                       className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                     >
-                      <Github className="h-3.5 w-3.5" />
+                      <FaGithub className="h-3.5 w-3.5" />
                     </a>
                   )}
                 </div>

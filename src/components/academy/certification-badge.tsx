@@ -23,9 +23,6 @@ import {
   ExternalLink,
   Printer,
   Mail,
-  Linkedin,
-  Twitter,
-  Facebook,
   Link as LinkIcon,
   Calendar,
   Clock,
@@ -40,11 +37,13 @@ import {
   Globe,
   Hash
 } from 'lucide-react';
+import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@/providers/toast-provider';
+
 
 // =============================================
 // TYPES
@@ -476,7 +475,7 @@ export const CertificationBadge = ({
                 className="rounded-xl gap-1.5 bg-white/5 border-white/20 hover:bg-white/10 text-foreground font-medium h-10 px-4"
                 onClick={handleLinkedInShare}
               >
-                <Linkedin className="h-4 w-4 text-blue-400" />
+                <FaLinkedin className="h-4 w-4 text-blue-400" />
                 LinkedIn
               </Button>
               <Button

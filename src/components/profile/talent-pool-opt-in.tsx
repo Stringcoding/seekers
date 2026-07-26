@@ -54,9 +54,6 @@ import {
   Printer,
   Copy,
   ExternalLink,
-  Linkedin,
-  Github,
-  Twitter,
   AtSign,
   Link as LinkIcon,
   MessageSquare,
@@ -69,6 +66,7 @@ import {
   Sparkle,
   ShieldCheck
 } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';

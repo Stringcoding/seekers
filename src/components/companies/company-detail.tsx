@@ -24,13 +24,9 @@ import {
   Crown,
   Check,
   Copy,
-  Twitter,
-  Linkedin,
-  Github,
-  Youtube,
-  Instagram,
   Loader2
 } from 'lucide-react';
+import { FaTwitter, FaFacebook, FaGithub, FaLinkedin, FaYoutube, FaInstagram } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -492,27 +488,27 @@ export const CompanyDetail = ({
               <div className="flex flex-wrap gap-3">
                 {company.social.linkedin && (
                   <Link href={company.social.linkedin} target="_blank" className="p-3 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/15 hover:text-primary transition-all text-muted-foreground backdrop-blur-xl">
-                    <Linkedin className="h-5 w-5" />
+                    <FaLinkedin className="h-5 w-5" />
                   </Link>
                 )}
                 {company.social.twitter && (
                   <Link href={company.social.twitter} target="_blank" className="p-3 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/15 hover:text-primary transition-all text-muted-foreground backdrop-blur-xl">
-                    <Twitter className="h-5 w-5" />
+                    <FaTwitter className="h-5 w-5" />
                   </Link>
                 )}
                 {company.social.github && (
                   <Link href={company.social.github} target="_blank" className="p-3 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/15 hover:text-primary transition-all text-muted-foreground backdrop-blur-xl">
-                    <Github className="h-5 w-5" />
+                    <FaGithub className="h-5 w-5" />
                   </Link>
                 )}
                 {company.social.youtube && (
                   <Link href={company.social.youtube} target="_blank" className="p-3 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/15 hover:text-primary transition-all text-muted-foreground backdrop-blur-xl">
-                    <Youtube className="h-5 w-5" />
+                    <FaYoutube className="h-5 w-5" />
                   </Link>
                 )}
                 {company.social.instagram && (
                   <Link href={company.social.instagram} target="_blank" className="p-3 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/15 hover:text-primary transition-all text-muted-foreground backdrop-blur-xl">
-                    <Instagram className="h-5 w-5" />
+                    <FaInstagram className="h-5 w-5" />
                   </Link>
                 )}
               </div>
