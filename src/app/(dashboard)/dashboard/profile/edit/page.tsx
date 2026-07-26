@@ -44,7 +44,71 @@ import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
 
-// Platform options
+// ============================================
+// TYPES
+// ============================================
+
+interface Profile {
+  id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  country: string | null;
+  city: string | null;
+  timezone: string | null;
+  experience_level: string | null;
+  current_occupation: string | null;
+  employer: string | null;
+  highest_education: string | null;
+  field_of_study: string | null;
+  school: string | null;
+  linkedin_url: string | null;
+  github_url: string | null;
+  website_url: string | null;
+  resume_url: string | null;
+  languages: string[];
+  skills: string[];
+  interests: string[];
+  opt_in_talent_pool: boolean;
+  is_public: boolean;
+  is_verified: boolean;
+  email_notifications: boolean;
+  job_alerts: boolean;
+  last_active_at: string | null;
+  created_at: string;
+  updated_at: string;
+  role: string;
+}
+
+interface FormData {
+  full_name: string;
+  username: string;
+  bio: string;
+  country: string;
+  city: string;
+  experience_level: string;
+  current_occupation: string;
+  employer: string;
+  highest_education: string;
+  field_of_study: string;
+  school: string;
+  linkedin_url: string;
+  github_url: string;
+  website_url: string;
+  languages: string[];
+  skills: string[];
+  interests: string[];
+  email_notifications: boolean;
+  job_alerts: boolean;
+  is_public: boolean;
+  opt_in_talent_pool: boolean;
+}
+
+// ============================================
+// CONSTANTS
+// ============================================
+
 const PLATFORM_OPTIONS = [
   'Outlier', 'Scale AI', 'Mercor', 'Alignerr', 'Surge AI',
   'Invisible', 'Remotasks', 'DataAnnotation', 'Toloka', 'Appen',
@@ -52,7 +116,6 @@ const PLATFORM_OPTIONS = [
   'AfterQuery', 'Terac'
 ];
 
-// Experience level options
 const EXPERIENCE_LEVELS = [
   { value: 'entry', label: 'Entry Level' },
   { value: 'mid', label: 'Mid Level' },
@@ -61,7 +124,6 @@ const EXPERIENCE_LEVELS = [
   { value: 'director', label: 'Director' },
 ];
 
-// Education options
 const EDUCATION_OPTIONS = [
   { value: 'high_school', label: 'High School' },
   { value: 'associate', label: 'Associate Degree' },
@@ -70,7 +132,6 @@ const EDUCATION_OPTIONS = [
   { value: 'phd', label: 'PhD' },
 ];
 
-// Country options
 const COUNTRY_OPTIONS = [
   'Nigeria', 'United States', 'United Kingdom', 'Canada', 'India',
   'Germany', 'Philippines', 'Brazil', 'Australia', 'Kenya',
@@ -84,22 +145,26 @@ const COUNTRY_OPTIONS = [
   'Zimbabwe'
 ];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function EditProfilePage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { addSuccess, addError } = useToast();
+  const { toast } = useToast();
   const { country: userCountry } = useCountry();
   const supabase = createClient();
 
-  // State using `any`
-  const [profile, setProfile] = useState<any>(null);
+  // State
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   // Form State
-  const [formData, setFormData] = useState<any>({
+  const [formData, setFormData] = useState<FormData>({
     full_name: '',
     username: '',
     bio: '',
@@ -145,7 +210,7 @@ export default function EditProfilePage() {
         throw profileRes.error;
       }
 
-      const profileData: any = profileRes.data || {};
+      const profileData = profileRes.data || {};
       setProfile(profileData);
 
       const platforms = platformsRes.data ? platformsRes.data.map((p: any) => p.platform_name) : [];
@@ -178,18 +243,18 @@ export default function EditProfilePage() {
       }
     } catch (error: any) {
       console.error('Error fetching profile:', error);
-      addError('Failed to load profile data');
+      toast.addError('Failed to load profile data');
     } finally {
       setIsLoading(false);
     }
-  }, [user, supabase, userCountry, addError]);
+  }, [user, supabase, userCountry, toast]);
 
   useEffect(() => {
     fetchProfile();
   }, [fetchProfile]);
 
   // Field Validation
-  const validateField = (field: string, value: any) => {
+  const validateField = (field: keyof FormData, value: any) => {
     const newErrors: Record<string, string> = {};
 
     switch (field) {
@@ -230,13 +295,13 @@ export default function EditProfilePage() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleBlur = (field: string) => {
+  const handleBlur = (field: keyof FormData) => {
     setTouched(prev => ({ ...prev, [field]: true }));
     validateField(field, formData[field]);
   };
 
-  const handleChange = (field: string, value: any) => {
-    setFormData((prev: any) => ({ ...prev, [field]: value }));
+  const handleChange = <K extends keyof FormData>(field: K, value: FormData[K]) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
     if (errors[field]) {
       validateField(field, value);
     }
@@ -248,7 +313,7 @@ export default function EditProfilePage() {
     if (!trimmed) return;
     if (formData[type]?.includes(trimmed)) return;
 
-    setFormData((prev: any) => ({
+    setFormData(prev => ({
       ...prev,
       [type]: [...(prev[type] || []), trimmed]
     }));
@@ -259,7 +324,7 @@ export default function EditProfilePage() {
   };
 
   const removeTag = (type: 'languages' | 'skills' | 'interests', value: string) => {
-    setFormData((prev: any) => ({
+    setFormData(prev => ({
       ...prev,
       [type]: prev[type].filter((item: string) => item !== value)
     }));
@@ -285,12 +350,12 @@ export default function EditProfilePage() {
 
     let isValid = true;
     ['full_name', 'username'].forEach(field => {
-      const valid = validateField(field, formData[field]);
+      const valid = validateField(field as keyof FormData, formData[field as keyof FormData]);
       if (!valid) isValid = false;
     });
 
     if (!isValid) {
-      addError('Please fix validation errors before saving');
+      toast.addError('Please fix validation errors before saving');
       return;
     }
 
@@ -340,11 +405,11 @@ export default function EditProfilePage() {
         if (insertError) throw insertError;
       }
 
-      addSuccess('Profile saved successfully!');
+      toast.addSuccess('Profile saved successfully!');
       router.push('/dashboard/profile');
     } catch (error: any) {
       console.error('Error updating profile:', error);
-      addError('Failed to update profile');
+      toast.addError('Failed to update profile');
     } finally {
       setIsSaving(false);
     }

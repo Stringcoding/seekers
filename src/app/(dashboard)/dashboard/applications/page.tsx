@@ -39,7 +39,45 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
-// Application status colors with glassmorphism styling
+// ============================================
+// TYPES
+// ============================================
+
+interface Application {
+  id: string;
+  job_id: string;
+  status: 'pending' | 'reviewed' | 'shortlisted' | 'rejected' | 'hired' | 'withdrawn';
+  referred: boolean;
+  referral_code: string | null;
+  notes: string | null;
+  applied_at: string;
+  updated_at: string;
+  jobs: {
+    id: string;
+    title: string;
+    slug: string;
+    company_id: string;
+    location: string;
+    salary: string | null;
+    salary_min: number | null;
+    salary_max: number | null;
+    salary_currency: string | null;
+    salary_type: string | null;
+    type: string | null;
+    is_remote: boolean;
+    companies: {
+      id: string;
+      name: string;
+      slug: string;
+      logo_url: string | null;
+    } | null;
+  } | null;
+}
+
+// ============================================
+// CONSTANTS
+// ============================================
+
 const STATUS_COLORS: Record<string, string> = {
   pending: 'bg-amber-500/10 text-amber-500 border-amber-500/20 shadow-amber-500/5',
   reviewed: 'bg-blue-500/10 text-blue-500 border-blue-500/20 shadow-blue-500/5',
@@ -75,13 +113,17 @@ const SORT_OPTIONS = [
   { value: 'company', label: 'By Company' },
 ];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function ApplicationsPage() {
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const supabase = createClient();
 
   // State
-  const [applications, setApplications] = useState<any[]>([]);
+  const [applications, setApplications] = useState<Application[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -145,7 +187,7 @@ export default function ApplicationsPage() {
   }, [user, supabase, toast]);
 
   // Filter applications
-  const filteredApplications = applications.filter((app: any) => {
+  const filteredApplications = applications.filter((app) => {
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       const jobTitle = app.jobs?.title?.toLowerCase() || '';
@@ -163,7 +205,7 @@ export default function ApplicationsPage() {
   });
 
   // Sort applications
-  const sortedApplications = [...filteredApplications].sort((a: any, b: any) => {
+  const sortedApplications = [...filteredApplications].sort((a, b) => {
     switch (sortBy) {
       case 'newest':
         return new Date(b.applied_at).getTime() - new Date(a.applied_at).getTime();
@@ -179,7 +221,7 @@ export default function ApplicationsPage() {
   });
 
   // Calculate status counts
-  const statusCounts = applications.reduce((acc: Record<string, number>, app: any) => {
+  const statusCounts = applications.reduce((acc: Record<string, number>, app) => {
     acc[app.status] = (acc[app.status] || 0) + 1;
     return acc;
   }, {});
@@ -196,8 +238,8 @@ export default function ApplicationsPage() {
 
       if (error) throw error;
 
-      setApplications((prev: any[]) =>
-        prev.map((app: any) =>
+      setApplications((prev) =>
+        prev.map((app) =>
           app.id === applicationId ? { ...app, status: 'withdrawn' } : app
         )
       );
@@ -228,7 +270,7 @@ export default function ApplicationsPage() {
       'per-project': '/project',
       'per-task': '/task',
     };
-    return labels[type as string] || '';
+    return labels[type || ''] || '';
   };
 
   // Glass Skeleton Loading State
@@ -454,7 +496,7 @@ export default function ApplicationsPage() {
             viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
           )}
         >
-          {sortedApplications.map((application: any) => {
+          {sortedApplications.map((application) => {
             const job = application.jobs;
             const company = job?.companies;
             const isWithdrawn = application.status === 'withdrawn';
@@ -600,7 +642,7 @@ export default function ApplicationsPage() {
           <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-6">
             {searchQuery || statusFilter !== 'all'
               ? 'No applications match your active filter parameters. Try clearing your filters.'
-              : 'You haven’t submitted any applications yet. Explore available roles and launch your career.'}
+              : 'You haven\'t submitted any applications yet. Explore available roles and launch your career.'}
           </p>
           {searchQuery || statusFilter !== 'all' ? (
             <Button

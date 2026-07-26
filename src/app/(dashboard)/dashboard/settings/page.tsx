@@ -48,6 +48,10 @@ import { useTheme } from '@/providers/theme-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
+// ============================================
+// TYPES
+// ============================================
+
 interface SettingsState {
   // Profile Settings
   full_name: string;
@@ -105,6 +109,37 @@ interface SettingsState {
   currency: string;
 }
 
+interface Profile {
+  id: string;
+  full_name: string | null;
+  username: string | null;
+  bio: string | null;
+  country: string | null;
+  city: string | null;
+  experience_level: string | null;
+  current_occupation: string | null;
+  employer: string | null;
+  highest_education: string | null;
+  field_of_study: string | null;
+  school: string | null;
+  linkedin_url: string | null;
+  github_url: string | null;
+  website_url: string | null;
+  languages: string[];
+  skills: string[];
+  interests: string[];
+  email_notifications: boolean;
+  job_alerts: boolean;
+  is_public: boolean;
+  opt_in_talent_pool: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function SettingsPage() {
   const router = useRouter();
   const { user, signOut, loading: authLoading } = useAuth();
@@ -113,7 +148,7 @@ export default function SettingsPage() {
   const supabase = createClient();
 
   // State
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [activeSection, setActiveSection] = useState('profile');
@@ -194,7 +229,7 @@ export default function SettingsPage() {
         setProfile(profileData);
 
         if (profileData) {
-          setSettings((prev: any) => ({
+          setSettings((prev) => ({
             ...prev,
             full_name: profileData.full_name || '',
             username: profileData.username || '',
@@ -233,8 +268,8 @@ export default function SettingsPage() {
   }, [user, supabase, toast]);
 
   // Handle settings change
-  const handleChange = (field: string, value: any) => {
-    setSettings((prev: any) => ({ ...prev, [field]: value }));
+  const handleChange = <K extends keyof SettingsState>(field: K, value: SettingsState[K]) => {
+    setSettings((prev) => ({ ...prev, [field]: value }));
   };
 
   // Handle save settings
@@ -273,7 +308,7 @@ export default function SettingsPage() {
       if (error) throw error;
 
       toast.addSuccess('Settings updated successfully!');
-      setProfile({ ...profile, ...settings });
+      setProfile({ ...profile, ...settings } as Profile);
 
     } catch (error: any) {
       console.error('Error updating settings:', error);
@@ -681,7 +716,7 @@ export default function SettingsPage() {
                       </div>
                       <GlassSwitch
                         checked={Boolean((settings as any)[key])}
-                        onChange={() => handleChange(key, !(settings as any)[key])}
+                        onChange={() => handleChange(key as keyof SettingsState, !(settings as any)[key])}
                       />
                     </div>
                   ))}
@@ -716,7 +751,7 @@ export default function SettingsPage() {
                       </div>
                       <GlassSwitch
                         checked={Boolean((settings as any)[key])}
-                        onChange={() => handleChange(key, !(settings as any)[key])}
+                        onChange={() => handleChange(key as keyof SettingsState, !(settings as any)[key])}
                       />
                     </div>
                   ))}
@@ -880,7 +915,7 @@ export default function SettingsPage() {
                         <button
                           key={mode.id}
                           type="button"
-                          onClick={() => handleChange('theme_mode', mode.id)}
+                          onClick={() => handleChange('theme_mode', mode.id as 'light' | 'dark' | 'system')}
                           className={cn(
                             'flex flex-col items-center justify-center p-4 rounded-xl border-2 transition-all duration-200 bg-background/30 backdrop-blur-md',
                             settings.theme_mode === mode.id

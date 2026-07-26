@@ -46,7 +46,71 @@ import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
 
-// Platform metadata mapping with fallbacks
+// ============================================
+// TYPES
+// ============================================
+
+interface Profile {
+  id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  country: string | null;
+  city: string | null;
+  timezone: string | null;
+  experience_level: string | null;
+  current_occupation: string | null;
+  employer: string | null;
+  highest_education: string | null;
+  field_of_study: string | null;
+  school: string | null;
+  linkedin_url: string | null;
+  github_url: string | null;
+  website_url: string | null;
+  resume_url: string | null;
+  languages: string[];
+  skills: string[];
+  interests: string[];
+  opt_in_talent_pool: boolean;
+  is_public: boolean;
+  is_verified: boolean;
+  email_notifications: boolean;
+  job_alerts: boolean;
+  last_active_at: string | null;
+  created_at: string;
+  updated_at: string;
+  role: string;
+}
+
+interface FormData {
+  full_name: string;
+  username: string;
+  bio: string;
+  country: string;
+  city: string;
+  experience_level: string;
+  current_occupation: string;
+  employer: string;
+  highest_education: string;
+  field_of_study: string;
+  school: string;
+  linkedin_url: string;
+  github_url: string;
+  website_url: string;
+  languages: string[];
+  skills: string[];
+  interests: string[];
+  email_notifications: boolean;
+  job_alerts: boolean;
+  is_public: boolean;
+  opt_in_talent_pool: boolean;
+}
+
+// ============================================
+// CONSTANTS
+// ============================================
+
 const POPULAR_PLATFORMS = [
   'Outlier',
   'Scale AI',
@@ -60,18 +124,20 @@ const POPULAR_PLATFORMS = [
   'Appen',
 ];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function ProfilePage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { addSuccess, addError } = useToast();
+  const { toast } = useToast();
   const { country: defaultCountry } = useCountry();
-
-  // Initialize Supabase client
   const supabase = createClient();
 
-  // State using flexible `any` types
-  const [profile, setProfile] = useState<any>(null);
-  const [userPlatforms, setUserPlatforms] = useState<any[]>([]);
+  // State
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [userPlatforms, setUserPlatforms] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -83,7 +149,7 @@ export default function ProfilePage() {
   const [interestInput, setInterestInput] = useState('');
 
   // Form state
-  const [formData, setFormData] = useState<any>({
+  const [formData, setFormData] = useState<FormData>({
     full_name: '',
     username: '',
     bio: '',
@@ -161,38 +227,38 @@ export default function ProfilePage() {
       });
     } catch (error: any) {
       console.error('Error fetching profile data:', error);
-      addError('Failed to load profile details');
+      toast.addError('Failed to load profile details');
     } finally {
       setIsLoading(false);
     }
-  }, [user, supabase, defaultCountry, addError]);
+  }, [user, supabase, defaultCountry, toast]);
 
   useEffect(() => {
     fetchProfileData();
   }, [fetchProfileData]);
 
   // Handle Form Change
-  const handleInputChange = (field: string, value: any) => {
-    setFormData((prev: any) => ({ ...prev, [field]: value }));
+  const handleInputChange = <K extends keyof FormData>(field: K, value: FormData[K]) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
   // Helper Array Push/Remove for Tags
-  const handleAddTag = (field: string, inputVal: string, setInputVal: (v: string) => void) => {
+  const handleAddTag = (field: keyof FormData, inputVal: string, setInputVal: (v: string) => void) => {
     const trimmed = inputVal.trim();
     if (!trimmed) return;
-    if (!formData[field]?.includes(trimmed)) {
-      setFormData((prev: any) => ({
+    if (!(formData[field] as string[])?.includes(trimmed)) {
+      setFormData((prev) => ({
         ...prev,
-        [field]: [...(prev[field] || []), trimmed],
+        [field]: [...(prev[field] as string[]), trimmed],
       }));
     }
     setInputVal('');
   };
 
-  const handleRemoveTag = (field: string, tagToRemove: string) => {
-    setFormData((prev: any) => ({
+  const handleRemoveTag = (field: keyof FormData, tagToRemove: string) => {
+    setFormData((prev) => ({
       ...prev,
-      [field]: prev[field].filter((tag: string) => tag !== tagToRemove),
+      [field]: (prev[field] as string[]).filter((tag: string) => tag !== tagToRemove),
     }));
   };
 
@@ -202,7 +268,7 @@ export default function ProfilePage() {
     setIsSaving(true);
 
     try {
-      const payload: any = {
+      const payload = {
         id: user.id,
         full_name: formData.full_name,
         username: formData.username,
@@ -232,12 +298,12 @@ export default function ProfilePage() {
 
       if (error) throw error;
 
-      setProfile({ ...profile, ...payload });
+      setProfile({ ...profile, ...payload } as Profile);
       setIsEditing(false);
-      addSuccess('Profile updated successfully!');
+      toast.addSuccess('Profile updated successfully!');
     } catch (error: any) {
       console.error('Error saving profile:', error);
-      addError('Failed to save profile changes');
+      toast.addError('Failed to save profile changes');
     } finally {
       setIsSaving(false);
     }

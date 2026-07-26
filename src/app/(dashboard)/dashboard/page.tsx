@@ -40,7 +40,10 @@ import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
 
-// Simplified Interfaces
+// ============================================
+// TYPES
+// ============================================
+
 interface DashboardStats {
   savedJobsCount: number;
   applicationsCount: number;
@@ -49,6 +52,70 @@ interface DashboardStats {
   successfulApplications: number;
   unreadNotifications: number;
 }
+
+interface Profile {
+  id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  country: string | null;
+  city: string | null;
+  experience_level: string | null;
+  current_occupation: string | null;
+  employer: string | null;
+  opt_in_talent_pool: boolean;
+  is_verified: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+interface SavedJob {
+  id: string;
+  job_id: string;
+  created_at: string;
+  jobs: {
+    title: string | null;
+    company: string | null;
+    location: string | null;
+    salary: string | null;
+    slug: string | null;
+  } | null;
+}
+
+interface Application {
+  id: string;
+  job_id: string;
+  status: string;
+  applied_at: string;
+  jobs: {
+    title: string | null;
+    company: string | null;
+    location: string | null;
+    salary: string | null;
+    slug: string | null;
+  } | null;
+}
+
+interface Notification {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  is_read: boolean;
+  created_at: string;
+  link: string | null;
+}
+
+interface Activity {
+  id: string;
+  action_type: string;
+  created_at: string;
+  metadata: any;
+}
+
+// ============================================
+// COMPONENT
+// ============================================
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -59,7 +126,7 @@ export default function DashboardPage() {
 
   // State
   const [isLoading, setIsLoading] = useState(true);
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [stats, setStats] = useState<DashboardStats>({
     savedJobsCount: 0,
     applicationsCount: 0,
@@ -68,10 +135,10 @@ export default function DashboardPage() {
     successfulApplications: 0,
     unreadNotifications: 0,
   });
-  const [recentActivity, setRecentActivity] = useState<any[]>([]);
-  const [savedJobs, setSavedJobs] = useState<any[]>([]);
-  const [recentApplications, setRecentApplications] = useState<any[]>([]);
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [recentActivity, setRecentActivity] = useState<Activity[]>([]);
+  const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
+  const [recentApplications, setRecentApplications] = useState<Application[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [activeTab, setActiveTab] = useState<'overview' | 'saved' | 'applications'>('overview');
 
   // Redirect if not authenticated
@@ -99,16 +166,55 @@ export default function DashboardPage() {
         if (profileError) throw profileError;
         setProfile(profileData);
 
-        // 2. Fetch dashboard stats
-        const { data: statsData, error: statsError } = await supabase
-          .rpc('get_user_dashboard_stats', {
-            user_id: user.id
-          });
+        // 2. Fetch stats - manual aggregation
+        // Saved jobs count
+        const { count: savedCount } = await supabase
+          .from('saved_jobs')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', user.id);
 
-        if (statsError) throw statsError;
-        if (statsData && statsData.length > 0) {
-          setStats(statsData[0]);
-        }
+        // Applications count
+        const { count: appCount } = await supabase
+          .from('applications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', user.id);
+
+        // Pending applications
+        const { count: pendingCount } = await supabase
+          .from('applications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .eq('status', 'pending');
+
+        // Reviewed applications
+        const { count: reviewedCount } = await supabase
+          .from('applications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .eq('status', 'reviewed');
+
+        // Successful applications (hired or offered)
+        const { count: successCount } = await supabase
+          .from('applications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .in('status', ['hired', 'offered', 'accepted']);
+
+        // Unread notifications
+        const { count: unreadCount } = await supabase
+          .from('notifications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .eq('is_read', false);
+
+        setStats({
+          savedJobsCount: savedCount || 0,
+          applicationsCount: appCount || 0,
+          pendingApplications: pendingCount || 0,
+          reviewedApplications: reviewedCount || 0,
+          successfulApplications: successCount || 0,
+          unreadNotifications: unreadCount || 0,
+        });
 
         // 3. Fetch saved jobs
         const { data: savedJobsData, error: savedJobsError } = await supabase
@@ -215,10 +321,9 @@ export default function DashboardPage() {
       const notificationIds = notifications.map(n => n.id);
 
       const { error } = await supabase
-        .rpc('mark_notifications_read', {
-          user_id: user.id,
-          notification_ids: notificationIds
-        });
+        .from('notifications')
+        .update({ is_read: true, read_at: new Date().toISOString() })
+        .in('id', notificationIds);
 
       if (error) throw error;
 
@@ -337,9 +442,9 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="text-3xl font-bold tracking-tight mt-3">{stats.savedJobsCount}</div>
-            <Link href="#" onClick={() => setActiveTab('saved')} className="text-xs text-primary hover:underline font-medium mt-2 inline-flex items-center gap-1">
+            <button onClick={() => setActiveTab('saved')} className="text-xs text-primary hover:underline font-medium mt-2 inline-flex items-center gap-1">
               Manage saved roles <ChevronRight className="h-3 w-3" />
-            </Link>
+            </button>
           </Card>
 
           {/* Applications Stat */}
@@ -351,9 +456,9 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="text-3xl font-bold tracking-tight mt-3">{stats.applicationsCount}</div>
-            <Link href="#" onClick={() => setActiveTab('applications')} className="text-xs text-purple-400 hover:underline font-medium mt-2 inline-flex items-center gap-1">
+            <button onClick={() => setActiveTab('applications')} className="text-xs text-purple-400 hover:underline font-medium mt-2 inline-flex items-center gap-1">
               View application history <ChevronRight className="h-3 w-3" />
-            </Link>
+            </button>
           </Card>
 
           {/* Pending Reviews Stat */}
@@ -433,22 +538,22 @@ export default function DashboardPage() {
 
                   {recentActivity.length > 0 ? (
                     <div className="space-y-4">
-                      {recentActivity.map((activity: any) => (
+                      {recentActivity.map((activity) => (
                         <div key={activity.id} className="flex items-start gap-3.5 pb-4 border-b border-border/30 last:border-0 last:pb-0">
                           <div className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 mt-0.5">
-                            {activity.action_type === 'job_saved' && <Bookmark className="h-4 w-4" />}
-                            {activity.action_type === 'job_applied' && <Briefcase className="h-4 w-4" />}
+                            {activity.action_type === 'saved_job' && <Bookmark className="h-4 w-4" />}
+                            {activity.action_type === 'applied_job' && <Briefcase className="h-4 w-4" />}
                             {activity.action_type === 'profile_updated' && <User className="h-4 w-4" />}
-                            {!['job_saved', 'job_applied', 'profile_updated'].includes(activity.action_type) && (
+                            {!['saved_job', 'applied_job', 'profile_updated'].includes(activity.action_type) && (
                               <Zap className="h-4 w-4" />
                             )}
                           </div>
                           <div className="flex-1">
                             <p className="text-sm font-medium">
-                              {activity.action_type === 'job_saved' && 'Saved a new job listing'}
-                              {activity.action_type === 'job_applied' && 'Submitted an application'}
-                              {activity.action_type === 'profile_updated' && 'Updated target resume profile'}
-                              {!['job_saved', 'job_applied', 'profile_updated'].includes(activity.action_type) && (
+                              {activity.action_type === 'saved_job' && 'Saved a new job listing'}
+                              {activity.action_type === 'applied_job' && 'Submitted an application'}
+                              {activity.action_type === 'profile_updated' && 'Updated your profile'}
+                              {!['saved_job', 'applied_job', 'profile_updated'].includes(activity.action_type) && (
                                 activity.action_type?.replace(/_/g, ' ') || 'Activity recorded'
                               )}
                             </p>
@@ -475,7 +580,7 @@ export default function DashboardPage() {
                   )}
                 </Card>
 
-                {/* Recommended Jobs Card */}
+                {/* Recommended Jobs Card - Static placeholder */}
                 <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl">
                   <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
                     <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
@@ -550,7 +655,7 @@ export default function DashboardPage() {
 
                 {savedJobs.length > 0 ? (
                   <div className="space-y-4">
-                    {savedJobs.map((savedJob: any) => (
+                    {savedJobs.map((savedJob) => (
                       <div key={savedJob.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
                         <div className="flex items-start justify-between">
                           <div>
@@ -609,7 +714,7 @@ export default function DashboardPage() {
 
                 {recentApplications.length > 0 ? (
                   <div className="space-y-4">
-                    {recentApplications.map((app: any) => {
+                    {recentApplications.map((app) => {
                       const status = app.status || 'pending';
                       return (
                         <div key={app.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
@@ -714,16 +819,16 @@ export default function DashboardPage() {
                     <Search className="h-3.5 w-3.5 text-primary" /> Search
                   </Button>
                 </Link>
-                <Link href="#" onClick={() => setActiveTab('saved')}>
+                <button onClick={() => setActiveTab('saved')} className="w-full">
                   <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
                     <Bookmark className="h-3.5 w-3.5 text-amber-400" /> Saved
                   </Button>
-                </Link>
-                <Link href="#" onClick={() => setActiveTab('applications')}>
+                </button>
+                <button onClick={() => setActiveTab('applications')} className="w-full">
                   <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
                     <Briefcase className="h-3.5 w-3.5 text-purple-400" /> Applications
                   </Button>
-                </Link>
+                </button>
                 <Link href="/dashboard/talent-pool">
                   <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
                     <Users className="h-3.5 w-3.5 text-emerald-400" /> Talent Pool
@@ -750,7 +855,7 @@ export default function DashboardPage() {
 
               {notifications.length > 0 ? (
                 <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
-                  {notifications.slice(0, 5).map((n: any) => (
+                  {notifications.slice(0, 5).map((n) => (
                     <div key={n.id} className="p-3 rounded-xl bg-muted/30 border border-border/30 text-xs space-y-1 relative group">
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-semibold text-foreground leading-snug">{n.title}</p>

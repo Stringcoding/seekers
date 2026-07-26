@@ -40,7 +40,60 @@ import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
 
-// Options Constants
+// ============================================
+// TYPES
+// ============================================
+
+interface Profile {
+  id: string;
+  full_name: string | null;
+  username: string | null;
+  country: string | null;
+  city: string | null;
+  experience_level: string | null;
+  current_occupation: string | null;
+  employer: string | null;
+  skills: string[];
+  opt_in_talent_pool: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+interface TalentPoolEntry {
+  id: string;
+  user_id: string;
+  is_active: boolean;
+  availability_status: string;
+  preferred_roles: string[];
+  preferred_countries: string[];
+  preferred_employment_types: string[];
+  salary_expectation_min: number | null;
+  salary_expectation_max: number | null;
+  salary_currency: string;
+  willing_to_relocate: boolean;
+  available_from: string | null;
+  last_updated: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface FormData {
+  is_active: boolean;
+  availability_status: string;
+  preferred_roles: string[];
+  preferred_countries: string[];
+  preferred_employment_types: string[];
+  salary_expectation_min: string;
+  salary_expectation_max: string;
+  salary_currency: string;
+  willing_to_relocate: boolean;
+  available_from: string;
+}
+
+// ============================================
+// CONSTANTS
+// ============================================
+
 const EXPERIENCE_LEVELS = [
   { value: 'entry', label: 'Entry Level' },
   { value: 'mid', label: 'Mid Level' },
@@ -86,6 +139,10 @@ const AVAILABILITY_STATUS = [
   { value: 'not_looking', label: 'Not Looking', icon: '⏸️', color: 'text-slate-400 bg-slate-500/10 border-slate-500/20' },
 ];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function TalentPoolPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
@@ -94,15 +151,15 @@ export default function TalentPoolPage() {
   const supabase = createClient();
 
   // State
-  const [profile, setProfile] = useState<any>(null);
-  const [talentPoolEntry, setTalentPoolEntry] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [talentPoolEntry, setTalentPoolEntry] = useState<TalentPoolEntry | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isOptingIn, setIsOptingIn] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
   // Form state
-  const [formData, setFormData] = useState<any>({
+  const [formData, setFormData] = useState<FormData>({
     is_active: false,
     availability_status: 'actively_looking',
     preferred_roles: [],
@@ -160,7 +217,7 @@ export default function TalentPoolPage() {
             available_from: talentData.available_from || '',
           });
         } else {
-          setFormData((prev: any) => ({
+          setFormData((prev) => ({
             ...prev,
             preferred_countries: profileData?.country ? [profileData.country] : [],
           }));
@@ -182,7 +239,7 @@ export default function TalentPoolPage() {
     setIsOptingIn(true);
 
     try {
-      const payload: any = {
+      const payload = {
         user_id: user?.id,
         is_active: true,
         availability_status: formData.availability_status,
@@ -218,7 +275,7 @@ export default function TalentPoolPage() {
 
       if (profileError) throw profileError;
 
-      setProfile((prev: any) => ({ ...prev, opt_in_talent_pool: true }));
+      setProfile((prev) => prev ? { ...prev, opt_in_talent_pool: true } : null);
       toast.addSuccess('Welcome! You are now live in the Talent Pool 🎉');
       window.location.reload();
 
@@ -251,8 +308,8 @@ export default function TalentPoolPage() {
 
       if (profileError) throw profileError;
 
-      setProfile((prev: any) => ({ ...prev, opt_in_talent_pool: false }));
-      setFormData((prev: any) => ({ ...prev, is_active: false }));
+      setProfile((prev) => prev ? { ...prev, opt_in_talent_pool: false } : null);
+      setFormData((prev) => ({ ...prev, is_active: false }));
       toast.addSuccess('Your profile is now hidden from the Talent Pool');
 
     } catch (error: any) {
@@ -302,7 +359,7 @@ export default function TalentPoolPage() {
     const trimmed = value.trim();
     if (!trimmed || formData[type]?.includes(trimmed)) return;
 
-    setFormData((prev: any) => ({
+    setFormData((prev) => ({
       ...prev,
       [type]: [...(prev[type] || []), trimmed]
     }));
@@ -313,7 +370,7 @@ export default function TalentPoolPage() {
   };
 
   const removeTag = (type: 'preferred_roles' | 'preferred_countries' | 'preferred_employment_types', value: string) => {
-    setFormData((prev: any) => ({
+    setFormData((prev) => ({
       ...prev,
       [type]: prev[type].filter((item: string) => item !== value)
     }));
@@ -443,7 +500,7 @@ export default function TalentPoolPage() {
                         <button
                           key={status.value}
                           type="button"
-                          onClick={() => setFormData((prev: any) => ({ ...prev, availability_status: status.value }))}
+                          onClick={() => setFormData((prev) => ({ ...prev, availability_status: status.value }))}
                           className={cn(
                             'flex items-center gap-2.5 p-3 rounded-xl border text-sm font-medium transition-all text-left',
                             isSelected
@@ -494,7 +551,7 @@ export default function TalentPoolPage() {
 
                   {/* Selected Tags */}
                   <div className="flex flex-wrap gap-2">
-                    {formData.preferred_roles.map((role: string) => (
+                    {formData.preferred_roles.map((role) => (
                       <Badge key={role} variant="secondary" className="px-2.5 py-1 rounded-lg border border-primary/20 bg-primary/10 text-primary gap-1.5">
                         {role}
                         <X className="h-3 w-3 cursor-pointer hover:text-destructive transition-colors" onClick={() => removeTag('preferred_roles', role)} />
@@ -523,7 +580,7 @@ export default function TalentPoolPage() {
                       </Button>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {formData.preferred_countries.map((country: string) => (
+                      {formData.preferred_countries.map((country) => (
                         <Badge key={country} variant="outline" className="px-2.5 py-1 rounded-lg bg-muted/40 gap-1.5">
                           {country}
                           <X className="h-3 w-3 cursor-pointer hover:text-destructive" onClick={() => removeTag('preferred_countries', country)} />
@@ -574,7 +631,7 @@ export default function TalentPoolPage() {
                       <Input
                         type="number"
                         value={formData.salary_expectation_min}
-                        onChange={(e) => setFormData((prev: any) => ({ ...prev, salary_expectation_min: e.target.value }))}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
                         placeholder="e.g. 15000"
                         className="bg-background/80 border-border/60 rounded-xl"
                       />
@@ -584,7 +641,7 @@ export default function TalentPoolPage() {
                       <Input
                         type="number"
                         value={formData.salary_expectation_max}
-                        onChange={(e) => setFormData((prev: any) => ({ ...prev, salary_expectation_max: e.target.value }))}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
                         placeholder="e.g. 45000"
                         className="bg-background/80 border-border/60 rounded-xl"
                       />
@@ -593,7 +650,7 @@ export default function TalentPoolPage() {
                       <span className="text-[11px] text-muted-foreground mb-1 block">Currency</span>
                       <select
                         value={formData.salary_currency}
-                        onChange={(e) => setFormData((prev: any) => ({ ...prev, salary_currency: e.target.value }))}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, salary_currency: e.target.value }))}
                         className="w-full h-10 rounded-xl border border-border/60 bg-background/80 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
                       >
                         <option value="USD">USD ($)</option>
@@ -614,7 +671,7 @@ export default function TalentPoolPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setFormData((prev: any) => ({ ...prev, willing_to_relocate: !prev.willing_to_relocate }))}
+                    onClick={() => setFormData((prev) => ({ ...prev, willing_to_relocate: !prev.willing_to_relocate }))}
                     className={cn(
                       'w-12 h-6 rounded-full transition-colors relative flex items-center px-0.5',
                       formData.willing_to_relocate ? 'bg-primary' : 'bg-muted-foreground/30'
@@ -715,7 +772,7 @@ export default function TalentPoolPage() {
                       </label>
                       <select
                         value={formData.availability_status}
-                        onChange={(e) => setFormData((prev: any) => ({ ...prev, availability_status: e.target.value }))}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, availability_status: e.target.value }))}
                         className="w-full h-10 rounded-xl border border-border/60 bg-background/80 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
                       >
                         {AVAILABILITY_STATUS.map((s) => (
@@ -742,7 +799,7 @@ export default function TalentPoolPage() {
                         </Button>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {formData.preferred_roles.map((role: string) => (
+                        {formData.preferred_roles.map((role) => (
                           <Badge key={role} variant="secondary" className="px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/20 gap-1.5">
                             {role}
                             <X className="h-3 w-3 cursor-pointer hover:text-destructive" onClick={() => removeTag('preferred_roles', role)} />
@@ -767,7 +824,7 @@ export default function TalentPoolPage() {
                         </Button>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {formData.preferred_countries.map((country: string) => (
+                        {formData.preferred_countries.map((country) => (
                           <Badge key={country} variant="outline" className="px-2.5 py-1 rounded-lg bg-muted/40 gap-1.5">
                             {country}
                             <X className="h-3 w-3 cursor-pointer hover:text-destructive" onClick={() => removeTag('preferred_countries', country)} />
@@ -783,7 +840,7 @@ export default function TalentPoolPage() {
                         <Input
                           type="number"
                           value={formData.salary_expectation_min}
-                          onChange={(e) => setFormData((prev: any) => ({ ...prev, salary_expectation_min: e.target.value }))}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
                           className="bg-background/80 border-border/60 rounded-xl"
                         />
                       </div>
@@ -792,7 +849,7 @@ export default function TalentPoolPage() {
                         <Input
                           type="number"
                           value={formData.salary_expectation_max}
-                          onChange={(e) => setFormData((prev: any) => ({ ...prev, salary_expectation_max: e.target.value }))}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
                           className="bg-background/80 border-border/60 rounded-xl"
                         />
                       </div>
@@ -803,7 +860,7 @@ export default function TalentPoolPage() {
                       <span className="text-sm font-medium">Open to Relocate</span>
                       <button
                         type="button"
-                        onClick={() => setFormData((prev: any) => ({ ...prev, willing_to_relocate: !prev.willing_to_relocate }))}
+                        onClick={() => setFormData((prev) => ({ ...prev, willing_to_relocate: !prev.willing_to_relocate }))}
                         className={cn(
                           'w-11 h-6 rounded-full transition-colors relative flex items-center px-0.5',
                           formData.willing_to_relocate ? 'bg-primary' : 'bg-muted-foreground/30'
@@ -846,7 +903,7 @@ export default function TalentPoolPage() {
                       </span>
                       <div className="flex flex-wrap gap-2">
                         {formData.preferred_roles.length > 0 ? (
-                          formData.preferred_roles.map((role: string) => (
+                          formData.preferred_roles.map((role) => (
                             <Badge key={role} variant="secondary" className="px-3 py-1 rounded-xl bg-primary/10 text-primary border border-primary/20">
                               {role}
                             </Badge>
@@ -863,7 +920,7 @@ export default function TalentPoolPage() {
                       </span>
                       <div className="flex flex-wrap gap-2">
                         {formData.preferred_countries.length > 0 ? (
-                          formData.preferred_countries.map((country: string) => (
+                          formData.preferred_countries.map((country) => (
                             <Badge key={country} variant="outline" className="px-3 py-1 rounded-xl bg-muted/30">
                               <Globe className="h-3 w-3 mr-1 text-muted-foreground" />
                               {country}
@@ -881,7 +938,7 @@ export default function TalentPoolPage() {
                       </span>
                       <div className="flex flex-wrap gap-2">
                         {formData.preferred_employment_types.length > 0 ? (
-                          formData.preferred_employment_types.map((type: string) => {
+                          formData.preferred_employment_types.map((type) => {
                             const label = EMPLOYMENT_TYPES.find(t => t.value === type)?.label || type;
                             return (
                               <Badge key={type} variant="outline" className="px-3 py-1 rounded-xl bg-muted/30">

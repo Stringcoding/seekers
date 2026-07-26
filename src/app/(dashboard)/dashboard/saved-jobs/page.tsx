@@ -37,7 +37,46 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
-// Job type styling (Glassmorphic pill variants)
+// ============================================
+// TYPES
+// ============================================
+
+interface SavedJob {
+  id: string;
+  job_id: string;
+  notes: string | null;
+  created_at: string;
+  jobs: {
+    id: string;
+    title: string;
+    slug: string;
+    company_id: string;
+    location: string | null;
+    salary: string | null;
+    salary_min: number | null;
+    salary_max: number | null;
+    salary_currency: string | null;
+    salary_type: string | null;
+    type: string | null;
+    is_remote: boolean;
+    is_featured: boolean;
+    is_urgent: boolean;
+    experience_level: string | null;
+    posted_at: string | null;
+    companies: {
+      id: string;
+      name: string;
+      slug: string;
+      logo_url: string | null;
+      is_verified: boolean;
+    } | null;
+  } | null;
+}
+
+// ============================================
+// CONSTANTS
+// ============================================
+
 const TYPE_STYLES: Record<string, string> = {
   'contract': 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 backdrop-blur-md',
   'full-time': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 backdrop-blur-md',
@@ -46,7 +85,6 @@ const TYPE_STYLES: Record<string, string> = {
   'freelance': 'bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-500/20 backdrop-blur-md',
 };
 
-// Sort options
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
   { value: 'oldest', label: 'Oldest First' },
@@ -55,6 +93,10 @@ const SORT_OPTIONS = [
   { value: 'company', label: 'By Company' },
 ];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function SavedJobsPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
@@ -62,7 +104,7 @@ export default function SavedJobsPage() {
   const supabase = createClient();
 
   // State
-  const [savedJobs, setSavedJobs] = useState<any[]>([]);
+  const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('newest');
@@ -127,7 +169,7 @@ export default function SavedJobsPage() {
   }, [user, supabase, toast]);
 
   // Filter saved jobs
-  const filteredJobs = savedJobs.filter((item: any) => {
+  const filteredJobs = savedJobs.filter((item) => {
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       const jobTitle = item.jobs?.title?.toLowerCase() || '';
@@ -140,7 +182,7 @@ export default function SavedJobsPage() {
   });
 
   // Sort jobs
-  const sortedJobs = [...filteredJobs].sort((a: any, b: any) => {
+  const sortedJobs = [...filteredJobs].sort((a, b) => {
     switch (sortBy) {
       case 'newest':
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
@@ -169,7 +211,7 @@ export default function SavedJobsPage() {
 
       if (error) throw error;
 
-      setSavedJobs(prev => prev.filter((item: any) => item.id !== savedJobId));
+      setSavedJobs(prev => prev.filter((item) => item.id !== savedJobId));
       toast.addSuccess('Job removed from saved list');
     } catch (error: any) {
       console.error('Error removing saved job:', error);
@@ -188,7 +230,7 @@ export default function SavedJobsPage() {
       const { error } = await supabase
         .from('saved_jobs')
         .delete()
-        .eq('user_id', user.id);
+        .eq('user_id', user?.id);
 
       if (error) throw error;
 
@@ -207,7 +249,8 @@ export default function SavedJobsPage() {
     if (!job) return 'N/A';
     if (job.salary) return job.salary;
     if (job.salary_min && job.salary_max) {
-      return `$${job.salary_min.toLocaleString()} - $${job.salary_max.toLocaleString()}`;
+      const currency = job.salary_currency || '$';
+      return `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
     }
     return 'Negotiable';
   };
@@ -399,7 +442,7 @@ export default function SavedJobsPage() {
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="gap-1.5 py-1 px-3 bg-white/40 dark:bg-slate-800/40 backdrop-blur-md border-white/20 dark:border-white/10">
               <Sparkles className="h-3 w-3 text-amber-500 fill-amber-500/20" />
-              <span>{sortedJobs.filter((j: any) => j.jobs?.is_featured).length} Featured</span>
+              <span>{sortedJobs.filter((j) => j.jobs?.is_featured).length} Featured</span>
             </Badge>
           </div>
         )}
@@ -411,7 +454,7 @@ export default function SavedJobsPage() {
           'grid gap-6',
           viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
         )}>
-          {sortedJobs.map((item: any) => {
+          {sortedJobs.map((item) => {
             const job = item.jobs;
             const company = job?.companies;
 
@@ -599,15 +642,15 @@ export default function SavedJobsPage() {
               <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mt-1">Saved Total</div>
             </div>
             <div className="text-center p-2 pt-4 md:pt-2">
-              <div className="text-2xl font-black text-amber-500">{savedJobs.filter((j: any) => j.jobs?.is_featured).length}</div>
+              <div className="text-2xl font-black text-amber-500">{savedJobs.filter((j) => j.jobs?.is_featured).length}</div>
               <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mt-1">Featured</div>
             </div>
             <div className="text-center p-2 pt-4 md:pt-2">
-              <div className="text-2xl font-black text-emerald-500">{savedJobs.filter((j: any) => j.jobs?.is_remote).length}</div>
+              <div className="text-2xl font-black text-emerald-500">{savedJobs.filter((j) => j.jobs?.is_remote).length}</div>
               <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mt-1">Remote</div>
             </div>
             <div className="text-center p-2 pt-4 md:pt-2">
-              <div className="text-2xl font-black text-rose-500">{savedJobs.filter((j: any) => j.jobs?.is_urgent).length}</div>
+              <div className="text-2xl font-black text-rose-500">{savedJobs.filter((j) => j.jobs?.is_urgent).length}</div>
               <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mt-1">Urgent</div>
             </div>
           </div>
