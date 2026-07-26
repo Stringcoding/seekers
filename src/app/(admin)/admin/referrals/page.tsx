@@ -40,7 +40,60 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
-// Filter & Sort Configs
+// ============================================
+// TYPES
+// ============================================
+
+interface Referral {
+  id: string;
+  job_id: string | null;
+  user_id: string | null;
+  referral_code: string;
+  referred_user_id: string | null;
+  referred_email: string | null;
+  status: 'pending' | 'converted' | 'paid' | 'expired';
+  commission_amount: number;
+  commission_currency: string;
+  clicked_at: string | null;
+  converted_at: string | null;
+  paid_at: string | null;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+  job_title: string;
+  referrer_name: string;
+  referred_name: string;
+}
+
+interface ReferralStats {
+  total_referrals: number;
+  total_conversions: number;
+  total_paid: number;
+  total_commission: number;
+  pending_commission: number;
+  conversion_rate: number;
+  average_commission: number;
+  monthly_data: MonthlyData[];
+}
+
+interface MonthlyData {
+  month: string;
+  referrals: number;
+  conversions: number;
+  commission: number;
+}
+
+interface FormData {
+  referral_code: string;
+  commission_amount: string;
+  commission_currency: string;
+  expires_at: string;
+}
+
+// ============================================
+// CONSTANTS
+// ============================================
+
 const STATUS_OPTIONS = [
   { value: 'all', label: 'All Statuses' },
   { value: 'pending', label: 'Pending' },
@@ -57,6 +110,10 @@ const SORT_OPTIONS = [
   { value: 'status', label: 'By Status' },
 ];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function AdminReferralsPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
@@ -64,8 +121,8 @@ export default function AdminReferralsPage() {
   const supabase = createClient();
 
   // State
-  const [referrals, setReferrals] = useState<any[]>([]);
-  const [stats, setStats] = useState<any>(null);
+  const [referrals, setReferrals] = useState<Referral[]>([]);
+  const [stats, setStats] = useState<ReferralStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -75,7 +132,7 @@ export default function AdminReferralsPage() {
   const [isCreating, setIsCreating] = useState(false);
 
   // Form state
-  const [formData, setFormData] = useState<any>({
+  const [formData, setFormData] = useState<FormData>({
     referral_code: '',
     commission_amount: '',
     commission_currency: 'USD',
@@ -118,20 +175,20 @@ export default function AdminReferralsPage() {
 
       if (referralsError) throw referralsError;
 
-      const transformedReferrals = (referralsData || []).map((item: any) => ({
+      const transformedReferrals: Referral[] = (referralsData || []).map((item: any) => ({
         id: item.id,
         job_id: item.job_id,
         user_id: item.user_id,
         referral_code: item.referral_code || '',
-        referred_user_id: item.referred_user_id,
-        referred_email: item.referred_email,
+        referred_user_id: item.referred_user_id || null,
+        referred_email: item.referred_email || null,
         status: item.status || 'pending',
         commission_amount: item.commission_amount || 0,
         commission_currency: item.commission_currency || 'USD',
-        clicked_at: item.clicked_at,
-        converted_at: item.converted_at,
-        paid_at: item.paid_at,
-        expires_at: item.expires_at,
+        clicked_at: item.clicked_at || null,
+        converted_at: item.converted_at || null,
+        paid_at: item.paid_at || null,
+        expires_at: item.expires_at || null,
         created_at: item.created_at,
         updated_at: item.updated_at,
         job_title: item.jobs?.title || 'General Referral',
@@ -144,15 +201,15 @@ export default function AdminReferralsPage() {
       // Calculations for stats dashboard
       const totalReferrals = transformedReferrals.length;
       const totalConversions = transformedReferrals.filter(
-        (r: any) => r.status === 'converted' || r.status === 'paid'
+        (r) => r.status === 'converted' || r.status === 'paid'
       ).length;
-      const totalPaid = transformedReferrals.filter((r: any) => r.status === 'paid').length;
+      const totalPaid = transformedReferrals.filter((r) => r.status === 'paid').length;
       const totalCommission = transformedReferrals.reduce(
-        (sum: number, r: any) => sum + (r.commission_amount || 0), 0
+        (sum, r) => sum + (r.commission_amount || 0), 0
       );
       const pendingCommission = transformedReferrals
-        .filter((r: any) => r.status === 'pending' || r.status === 'converted')
-        .reduce((sum: number, r: any) => sum + (r.commission_amount || 0), 0);
+        .filter((r) => r.status === 'pending' || r.status === 'converted')
+        .reduce((sum, r) => sum + (r.commission_amount || 0), 0);
 
       setStats({
         total_referrals: totalReferrals,
@@ -173,18 +230,18 @@ export default function AdminReferralsPage() {
     }
   };
 
-  const generateMonthlyData = (referralsList: any[]) => {
+  const generateMonthlyData = (referralsList: Referral[]): MonthlyData[] => {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return months.map((month, index) => {
-      const monthReferrals = referralsList.filter((r: any) => {
+      const monthReferrals = referralsList.filter((r) => {
         const date = new Date(r.created_at);
         return date.getMonth() === index;
       });
       return {
         month,
         referrals: monthReferrals.length,
-        conversions: monthReferrals.filter((r: any) => r.status === 'converted' || r.status === 'paid').length,
-        commission: monthReferrals.reduce((sum: number, r: any) => sum + (r.commission_amount || 0), 0),
+        conversions: monthReferrals.filter((r) => r.status === 'converted' || r.status === 'paid').length,
+        commission: monthReferrals.reduce((sum, r) => sum + (r.commission_amount || 0), 0),
       };
     });
   };
@@ -213,8 +270,8 @@ export default function AdminReferralsPage() {
 
       if (error) throw error;
 
-      setReferrals(prev => prev.map((r: any) =>
-        r.id === id ? { ...r, status } : r
+      setReferrals(prev => prev.map((r) =>
+        r.id === id ? { ...r, status: status as Referral['status'] } : r
       ));
 
       toast.addSuccess(`Status updated to ${status}`);
@@ -236,7 +293,7 @@ export default function AdminReferralsPage() {
 
       if (error) throw error;
 
-      setReferrals(prev => prev.filter((r: any) => r.id !== id));
+      setReferrals(prev => prev.filter((r) => r.id !== id));
       toast.addSuccess('Referral record deleted');
 
     } catch (error: any) {
@@ -268,14 +325,28 @@ export default function AdminReferralsPage() {
 
       if (error) throw error;
 
-      setReferrals(prev => [{
-        ...data,
+      const newReferral: Referral = {
+        id: data.id,
+        job_id: data.job_id || null,
+        user_id: data.user_id || null,
+        referral_code: data.referral_code || '',
+        referred_user_id: data.referred_user_id || null,
+        referred_email: data.referred_email || null,
+        status: data.status || 'pending',
+        commission_amount: data.commission_amount || 0,
+        commission_currency: data.commission_currency || 'USD',
+        clicked_at: data.clicked_at || null,
+        converted_at: data.converted_at || null,
+        paid_at: data.paid_at || null,
+        expires_at: data.expires_at || null,
+        created_at: data.created_at,
+        updated_at: data.updated_at,
         job_title: 'General Referral',
         referrer_name: 'System Admin',
         referred_name: 'N/A',
-        status: 'pending',
-      }, ...prev]);
+      };
 
+      setReferrals(prev => [newReferral, ...prev]);
       setIsCreating(false);
       setFormData({
         referral_code: '',
@@ -335,7 +406,7 @@ export default function AdminReferralsPage() {
   };
 
   // Filter logic
-  const filteredReferrals = referrals.filter((ref: any) => {
+  const filteredReferrals = referrals.filter((ref) => {
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       const matchesSearch =
@@ -351,7 +422,7 @@ export default function AdminReferralsPage() {
   });
 
   // Sort logic
-  const sortedReferrals = [...filteredReferrals].sort((a: any, b: any) => {
+  const sortedReferrals = [...filteredReferrals].sort((a, b) => {
     switch (sortBy) {
       case 'newest':
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
@@ -527,8 +598,8 @@ export default function AdminReferralsPage() {
             </div>
 
             <div className="grid grid-cols-6 sm:grid-cols-12 gap-2 pt-4 border-t border-border/40">
-              {stats.monthly_data.map((data: any, index: number) => {
-                const maxVal = Math.max(...stats.monthly_data.map((d: any) => d.referrals)) || 1;
+              {stats.monthly_data.map((data, index) => {
+                const maxVal = Math.max(...stats.monthly_data.map((d) => d.referrals)) || 1;
                 const refHeight = Math.round((data.referrals / maxVal) * 100);
                 const convHeight = Math.round((data.conversions / maxVal) * 100);
 
@@ -579,7 +650,7 @@ export default function AdminReferralsPage() {
                 </label>
                 <Input
                   value={formData.referral_code}
-                  onChange={(e) => setFormData((prev: any) => ({ ...prev, referral_code: e.target.value }))}
+                  onChange={(e) => setFormData(prev => ({ ...prev, referral_code: e.target.value }))}
                   className={cn(
                     'rounded-xl bg-background/50 border-white/10 backdrop-blur-md focus:border-primary',
                     formErrors.referral_code && 'border-destructive'
@@ -598,7 +669,7 @@ export default function AdminReferralsPage() {
                 <Input
                   type="number"
                   value={formData.commission_amount}
-                  onChange={(e) => setFormData((prev: any) => ({ ...prev, commission_amount: e.target.value }))}
+                  onChange={(e) => setFormData(prev => ({ ...prev, commission_amount: e.target.value }))}
                   className="rounded-xl bg-background/50 border-white/10 backdrop-blur-md focus:border-primary"
                   placeholder="e.g. 50.00"
                 />
@@ -611,7 +682,7 @@ export default function AdminReferralsPage() {
                 <Input
                   type="date"
                   value={formData.expires_at}
-                  onChange={(e) => setFormData((prev: any) => ({ ...prev, expires_at: e.target.value }))}
+                  onChange={(e) => setFormData(prev => ({ ...prev, expires_at: e.target.value }))}
                   className="rounded-xl bg-background/50 border-white/10 backdrop-blur-md focus:border-primary"
                 />
               </div>
@@ -710,7 +781,7 @@ export default function AdminReferralsPage() {
         {sortedReferrals.length > 0 ? (
           viewMode === 'grid' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {sortedReferrals.map((referral: any) => (
+              {sortedReferrals.map((referral) => (
                 <Card
                   key={referral.id}
                   className="p-5 rounded-3xl bg-card/40 backdrop-blur-xl border-white/10 dark:border-white/5 hover:border-primary/40 shadow-lg hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
@@ -815,7 +886,7 @@ export default function AdminReferralsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/30 text-sm">
-                    {sortedReferrals.map((referral: any) => (
+                    {sortedReferrals.map((referral) => (
                       <tr key={referral.id} className="hover:bg-white/5 transition-colors">
                         <td className="py-3.5 px-5 font-mono font-medium">
                           <div className="flex items-center gap-2">

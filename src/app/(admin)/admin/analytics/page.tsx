@@ -45,13 +45,7 @@ interface AnalyticsData {
     active: number;
     featured: number;
     urgent: number;
-    by_type: {
-      contract: number;
-      full_time: number;
-      one_time_gig: number;
-      part_time: number;
-      freelance: number;
-    };
+    by_type: Record<string, number>;
     by_category: Record<string, number>;
     by_country: Record<string, number>;
   };
@@ -111,7 +105,7 @@ export default function AdminAnalyticsPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { toast } = useToast();
-  const supabase: any = createClient();
+  const supabase = createClient();
 
   // State
   const [data, setData] = useState<AnalyticsData | null>(null);
@@ -140,114 +134,273 @@ export default function AdminAnalyticsPage() {
     setIsLoading(true);
 
     try {
-      // Mock / fallback analytics dataset
-      const mockData: AnalyticsData = {
+      // 1. JOBS OVERVIEW
+      // Total jobs
+      const { count: totalJobs } = await supabase
+        .from('jobs')
+        .select('*', { count: 'exact', head: true });
+
+      // Active jobs
+      const { count: activeJobs } = await supabase
+        .from('jobs')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_active', true);
+
+      // Featured jobs
+      const { count: featuredJobs } = await supabase
+        .from('jobs')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_active', true)
+        .eq('is_featured', true);
+
+      // Jobs by type - using raw query since group is not directly supported
+      const { data: jobsData } = await supabase
+        .from('jobs')
+        .select('employment_type')
+        .eq('is_active', true);
+
+      const byType: Record<string, number> = {};
+      jobsData?.forEach((job: any) => {
+        const type = job.employment_type || 'unknown';
+        byType[type] = (byType[type] || 0) + 1;
+      });
+
+      // Jobs by category - using raw query
+      const { data: jobCategoriesData } = await supabase
+        .from('job_categories')
+        .select(`
+          category_id,
+          categories:category_id (name)
+        `);
+
+      const byCategory: Record<string, number> = {};
+      jobCategoriesData?.forEach((item: any) => {
+        const catName = item.categories?.name || 'Uncategorized';
+        byCategory[catName] = (byCategory[catName] || 0) + 1;
+      });
+
+      // Jobs by country
+      const { data: jobsByCountryData } = await supabase
+        .from('jobs')
+        .select('countries')
+        .eq('is_active', true);
+
+      const byCountry: Record<string, number> = {};
+      jobsByCountryData?.forEach((job: any) => {
+        if (job.countries && Array.isArray(job.countries)) {
+          job.countries.forEach((country: string) => {
+            byCountry[country] = (byCountry[country] || 0) + 1;
+          });
+        }
+      });
+
+      // 2. USERS OVERVIEW
+      const { count: totalUsers } = await supabase
+        .from('profiles')
+        .select('*', { count: 'exact', head: true });
+
+      // New users this month
+      const startOfMonth = new Date();
+      startOfMonth.setDate(1);
+      startOfMonth.setHours(0, 0, 0, 0);
+
+      const { count: newUsersThisMonth } = await supabase
+        .from('profiles')
+        .select('*', { count: 'exact', head: true })
+        .gte('created_at', startOfMonth.toISOString());
+
+      // Active users this month (with activity in last 30 days)
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+      const { count: activeUsersThisMonth } = await supabase
+        .from('profiles')
+        .select('*', { count: 'exact', head: true })
+        .gte('last_active_at', thirtyDaysAgo.toISOString());
+
+      // Users by country
+      const { data: usersByCountryData } = await supabase
+        .from('profiles')
+        .select('country');
+
+      const usersByCountry: Record<string, number> = {};
+      usersByCountryData?.forEach((profile: any) => {
+        const country = profile.country || 'Unknown';
+        usersByCountry[country] = (usersByCountry[country] || 0) + 1;
+      });
+
+      // Users by experience level
+      const { data: usersByExpData } = await supabase
+        .from('profiles')
+        .select('experience_level');
+
+      const usersByExperience: Record<string, number> = {};
+      usersByExpData?.forEach((profile: any) => {
+        const level = profile.experience_level || 'unknown';
+        usersByExperience[level] = (usersByExperience[level] || 0) + 1;
+      });
+
+      // 3. COMPANIES OVERVIEW
+      const { count: totalCompanies } = await supabase
+        .from('companies')
+        .select('*', { count: 'exact', head: true });
+
+      const { count: verifiedCompanies } = await supabase
+        .from('companies')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_verified', true);
+
+      // Companies with active jobs (hiring)
+      const { data: hiringCompaniesData } = await supabase
+        .from('jobs')
+        .select('company_id')
+        .eq('is_active', true);
+
+      const uniqueCompanyIds = new Set();
+      hiringCompaniesData?.forEach((job: any) => {
+        if (job.company_id) uniqueCompanyIds.add(job.company_id);
+      });
+      const hiringCount = uniqueCompanyIds.size;
+
+      // 4. APPLICATIONS OVERVIEW
+      const { data: appStatusCountsData } = await supabase
+        .from('applications')
+        .select('status');
+
+      const appStatuses: Record<string, number> = {};
+      appStatusCountsData?.forEach((app: any) => {
+        const status = app.status || 'pending';
+        appStatuses[status] = (appStatuses[status] || 0) + 1;
+      });
+
+      const totalApplications = Object.values(appStatuses).reduce((a, b) => a + b, 0);
+
+      // 5. REVENUE OVERVIEW (from referral_clicks)
+      const { count: totalReferralClicks } = await supabase
+        .from('referral_clicks')
+        .select('*', { count: 'exact', head: true });
+
+      // Referral clicks this month
+      const { count: referralClicksThisMonth } = await supabase
+        .from('referral_clicks')
+        .select('*', { count: 'exact', head: true })
+        .gte('clicked_at', startOfMonth.toISOString());
+
+      // 6. ENGAGEMENT (from user_activity)
+      const { count: totalPageViews } = await supabase
+        .from('user_activity')
+        .select('*', { count: 'exact', head: true });
+
+      // Unique visitors (distinct user_ids in user_activity)
+      const { data: uniqueVisitorsData } = await supabase
+        .from('user_activity')
+        .select('user_id');
+
+      const uniqueUserIds = new Set();
+      uniqueVisitorsData?.forEach((activity: any) => {
+        if (activity.user_id) uniqueUserIds.add(activity.user_id);
+      });
+      const uniqueVisitors = uniqueUserIds.size;
+
+      // Build the analytics data object
+      const analyticsData: AnalyticsData = {
         jobs_overview: {
-          total: 1622,
-          active: 1456,
-          featured: 234,
-          urgent: 89,
-          by_type: {
-            contract: 456,
-            full_time: 523,
-            one_time_gig: 234,
-            part_time: 267,
-            freelance: 142,
-          },
-          by_category: {
-            'AI Training': 456,
-            'Data Annotation': 345,
-            'Prompt Engineering': 234,
-            'Machine Learning': 189,
-            'Software Engineering': 156,
-            'Languages': 123,
-            'Writing': 98,
-            'STEM': 21,
-          },
-          by_country: {
-            'United States': 567,
-            'Nigeria': 345,
-            'United Kingdom': 234,
-            'India': 189,
-            'Canada': 156,
-            'Germany': 89,
-            'Philippines': 42,
-          },
+          total: totalJobs || 0,
+          active: activeJobs || 0,
+          featured: featuredJobs || 0,
+          urgent: 0,
+          by_type: byType,
+          by_category: byCategory,
+          by_country: byCountry,
         },
         users_overview: {
-          total: 10234,
-          new_this_month: 567,
-          active_this_month: 2345,
-          by_country: {
-            'United States': 2345,
-            'Nigeria': 1890,
-            'United Kingdom': 1234,
-            'India': 987,
-            'Canada': 654,
-            'Germany': 432,
-            'Philippines': 321,
-          },
-          by_experience: {
-            entry: 2345,
-            mid: 3456,
-            senior: 2345,
-            lead: 1234,
-            director: 654,
-          },
-          growth_rate: 12.5,
+          total: totalUsers || 0,
+          new_this_month: newUsersThisMonth || 0,
+          active_this_month: activeUsersThisMonth || 0,
+          by_country: usersByCountry,
+          by_experience: usersByExperience,
+          growth_rate: totalUsers > 0 && newUsersThisMonth ? Math.round((newUsersThisMonth / totalUsers) * 100) : 0,
         },
         applications_overview: {
-          total: 3456,
-          pending: 234,
-          reviewed: 567,
-          shortlisted: 345,
-          hired: 123,
-          rejected: 456,
-          conversion_rate: 3.56,
+          total: totalApplications || 0,
+          pending: appStatuses.pending || 0,
+          reviewed: appStatuses.reviewed || 0,
+          shortlisted: appStatuses.shortlisted || 0,
+          hired: appStatuses.hired || 0,
+          rejected: appStatuses.rejected || 0,
+          conversion_rate: totalApplications > 0 && (appStatuses.hired || 0) > 0
+            ? Math.round(((appStatuses.hired || 0) / totalApplications) * 100)
+            : 0,
           avg_response_time: 4.5,
         },
         companies_overview: {
-          total: 156,
-          verified: 89,
-          featured: 45,
-          hiring: 67,
-          by_industry: {
-            'AI Training': 45,
-            'Data Annotation': 34,
-            'Machine Learning': 23,
-            'Software Engineering': 19,
-            Research: 12,
-            Consulting: 23,
-          },
+          total: totalCompanies || 0,
+          verified: verifiedCompanies || 0,
+          featured: 0,
+          hiring: hiringCount || 0,
+          by_industry: {},
         },
         revenue_overview: {
-          total: 45678,
-          this_month: 12345,
-          growth: 15.6,
+          total: totalReferralClicks || 0,
+          this_month: referralClicksThisMonth || 0,
+          growth: referralClicksThisMonth > 0 ? Math.round((referralClicksThisMonth / totalReferralClicks) * 100) : 0,
           by_source: {
-            Referrals: 23456,
-            Premium: 12345,
-            Advertising: 9877,
+            Referrals: totalReferralClicks || 0,
+            Premium: 0,
+            Advertising: 0,
           },
         },
         engagement: {
-          page_views: 456789,
-          unique_visitors: 23456,
+          page_views: totalPageViews || 0,
+          unique_visitors: uniqueVisitors || 0,
           avg_session_duration: 4.5,
           bounce_rate: 23.4,
         },
-        daily_stats: Array.from({ length: 30 }, (_, i) => ({
-          date: new Date(Date.now() - (29 - i) * 24 * 60 * 60 * 1000)
-            .toISOString()
-            .split('T')[0],
-          jobs: Math.floor(Math.random() * 50) + 10,
-          applications: Math.floor(Math.random() * 100) + 20,
-          users: Math.floor(Math.random() * 30) + 5,
-          revenue: Math.floor(Math.random() * 500) + 100,
-        })),
+        daily_stats: [],
       };
 
-      setData(mockData);
+      // 7. DAILY STATS - Get last 30 days of data
+      const dailyStats = [];
+      for (let i = 29; i >= 0; i--) {
+        const date = new Date();
+        date.setDate(date.getDate() - i);
+        const dateStr = date.toISOString().split('T')[0];
+
+        const startOfDay = new Date(date);
+        startOfDay.setHours(0, 0, 0, 0);
+        const endOfDay = new Date(date);
+        endOfDay.setHours(23, 59, 59, 999);
+
+        const { count: jobsPosted } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .gte('posted_at', startOfDay.toISOString())
+          .lte('posted_at', endOfDay.toISOString());
+
+        const { count: appsPosted } = await supabase
+          .from('applications')
+          .select('*', { count: 'exact', head: true })
+          .gte('applied_at', startOfDay.toISOString())
+          .lte('applied_at', endOfDay.toISOString());
+
+        const { count: usersJoined } = await supabase
+          .from('profiles')
+          .select('*', { count: 'exact', head: true })
+          .gte('created_at', startOfDay.toISOString())
+          .lte('created_at', endOfDay.toISOString());
+
+        dailyStats.push({
+          date: dateStr,
+          jobs: jobsPosted || 0,
+          applications: appsPosted || 0,
+          users: usersJoined || 0,
+          revenue: 0,
+        });
+      }
+
+      analyticsData.daily_stats = dailyStats;
+
+      setData(analyticsData);
     } catch (error: any) {
       console.error('Error fetching analytics data:', error);
       toast.addError('Failed to load analytics data');
@@ -433,7 +586,7 @@ export default function AdminAnalyticsPage() {
           })}
         </div>
 
-        {/* OVERVIEW TAB */}
+        {/* OVERVIEW TAB - Rest of your UI stays exactly the same */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
             {/* Key Glass Metrics */}
@@ -498,8 +651,8 @@ export default function AdminAnalyticsPage() {
               <Card className="relative overflow-hidden p-6 backdrop-blur-xl bg-card/40 border-white/10 dark:border-white/5 shadow-lg hover:shadow-xl hover:border-emerald-500/30 transition-all rounded-2xl group">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Total Revenue</p>
-                    <h3 className="text-3xl font-bold font-heading mt-1">{formatCurrency(data.revenue_overview.total)}</h3>
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Referral Clicks</p>
+                    <h3 className="text-3xl font-bold font-heading mt-1">{formatNumber(data.revenue_overview.total)}</h3>
                   </div>
                   <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 group-hover:scale-110 transition-transform">
                     <DollarSign className="h-6 w-6" />
@@ -531,7 +684,7 @@ export default function AdminAnalyticsPage() {
                 <div className="space-y-3.5 pt-2">
                   {data.daily_stats.slice(-7).map((day) => {
                     const maxApps = Math.max(...data.daily_stats.map((d) => d.applications));
-                    const percentage = Math.round((day.applications / maxApps) * 100);
+                    const percentage = maxApps > 0 ? Math.round((day.applications / maxApps) * 100) : 0;
                     return (
                       <div key={day.date} className="space-y-1.5">
                         <div className="flex justify-between text-xs font-medium">
@@ -578,7 +731,7 @@ export default function AdminAnalyticsPage() {
                       <span className="font-semibold">{formatNumber(data.jobs_overview.total)}</span>
                     </div>
                     <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
-                      <div className="h-full bg-primary rounded-full" style={{ width: '78%' }} />
+                      <div className="h-full bg-primary rounded-full" style={{ width: data.jobs_overview.total > 0 ? '78%' : '0%' }} />
                     </div>
                   </div>
 
@@ -588,7 +741,7 @@ export default function AdminAnalyticsPage() {
                       <span className="font-semibold">{formatNumber(data.applications_overview.total)}</span>
                     </div>
                     <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
-                      <div className="h-full bg-amber-500 rounded-full" style={{ width: '62%' }} />
+                      <div className="h-full bg-amber-500 rounded-full" style={{ width: data.applications_overview.total > 0 ? '62%' : '0%' }} />
                     </div>
                   </div>
 
@@ -598,7 +751,7 @@ export default function AdminAnalyticsPage() {
                       <span className="font-semibold">{data.companies_overview.total}</span>
                     </div>
                     <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
-                      <div className="h-full bg-emerald-500 rounded-full" style={{ width: '38%' }} />
+                      <div className="h-full bg-emerald-500 rounded-full" style={{ width: data.companies_overview.total > 0 ? '38%' : '0%' }} />
                     </div>
                   </div>
                 </div>
@@ -616,20 +769,24 @@ export default function AdminAnalyticsPage() {
                 Listings by Employment Type
               </h3>
               <div className="space-y-3.5 pt-2">
-                {Object.entries(data.jobs_overview.by_type).map(([type, count]) => {
-                  const pct = Math.round((count / data.jobs_overview.total) * 100);
-                  return (
-                    <div key={type} className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-medium">
-                        <span className="text-muted-foreground capitalize">{type.replace('_', ' ')}</span>
-                        <span className="font-semibold">{count} ({pct}%)</span>
+                {Object.keys(data.jobs_overview.by_type).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No job type data available</p>
+                ) : (
+                  Object.entries(data.jobs_overview.by_type).map(([type, count]) => {
+                    const pct = data.jobs_overview.total > 0 ? Math.round((count / data.jobs_overview.total) * 100) : 0;
+                    return (
+                      <div key={type} className="space-y-1.5">
+                        <div className="flex justify-between text-xs font-medium">
+                          <span className="text-muted-foreground capitalize">{type.replace('_', ' ')}</span>
+                          <span className="font-semibold">{count} ({pct}%)</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
+                          <div className="h-full bg-primary rounded-full" style={{ width: `${pct}%` }} />
+                        </div>
                       </div>
-                      <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
-                        <div className="h-full bg-primary rounded-full" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
             </Card>
 
@@ -639,21 +796,25 @@ export default function AdminAnalyticsPage() {
                 Listings by Domain Category
               </h3>
               <div className="space-y-3.5 pt-2">
-                {Object.entries(data.jobs_overview.by_category).map(([category, count]) => {
-                  const maxCat = Math.max(...Object.values(data.jobs_overview.by_category));
-                  const pct = Math.round((count / maxCat) * 100);
-                  return (
-                    <div key={category} className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-medium">
-                        <span className="text-muted-foreground">{category}</span>
-                        <span className="font-semibold">{count}</span>
+                {Object.keys(data.jobs_overview.by_category).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No category data available</p>
+                ) : (
+                  Object.entries(data.jobs_overview.by_category).map(([category, count]) => {
+                    const maxCat = Math.max(...Object.values(data.jobs_overview.by_category));
+                    const pct = maxCat > 0 ? Math.round((count / maxCat) * 100) : 0;
+                    return (
+                      <div key={category} className="space-y-1.5">
+                        <div className="flex justify-between text-xs font-medium">
+                          <span className="text-muted-foreground">{category}</span>
+                          <span className="font-semibold">{count}</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
+                          <div className="h-full bg-blue-500 rounded-full" style={{ width: `${pct}%` }} />
+                        </div>
                       </div>
-                      <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
-                        <div className="h-full bg-blue-500 rounded-full" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
             </Card>
 
@@ -663,12 +824,19 @@ export default function AdminAnalyticsPage() {
                 Geographic Distribution of Opportunities
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-2">
-                {Object.entries(data.jobs_overview.by_country).map(([country, count]) => (
-                  <div key={country} className="p-3.5 rounded-xl bg-card/30 border border-white/5 hover:border-white/10 transition-colors text-center">
-                    <div className="text-xl font-bold font-heading">{count}</div>
-                    <div className="text-xs text-muted-foreground mt-0.5">{country}</div>
-                  </div>
-                ))}
+                {Object.keys(data.jobs_overview.by_country).length === 0 ? (
+                  <p className="text-sm text-muted-foreground col-span-full">No country distribution data available</p>
+                ) : (
+                  Object.entries(data.jobs_overview.by_country)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 8)
+                    .map(([country, count]) => (
+                      <div key={country} className="p-3.5 rounded-xl bg-card/30 border border-white/5 hover:border-white/10 transition-colors text-center">
+                        <div className="text-xl font-bold font-heading">{count}</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">{country}</div>
+                      </div>
+                    ))
+                )}
               </div>
             </Card>
           </div>
@@ -683,20 +851,24 @@ export default function AdminAnalyticsPage() {
                 Experience Seniority Breakdown
               </h3>
               <div className="space-y-3.5 pt-2">
-                {Object.entries(data.users_overview.by_experience).map(([level, count]) => {
-                  const pct = Math.round((count / data.users_overview.total) * 100);
-                  return (
-                    <div key={level} className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-medium">
-                        <span className="text-muted-foreground capitalize">{level} Level</span>
-                        <span className="font-semibold">{count} ({pct}%)</span>
+                {Object.keys(data.users_overview.by_experience).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No experience level data available</p>
+                ) : (
+                  Object.entries(data.users_overview.by_experience).map(([level, count]) => {
+                    const pct = data.users_overview.total > 0 ? Math.round((count / data.users_overview.total) * 100) : 0;
+                    return (
+                      <div key={level} className="space-y-1.5">
+                        <div className="flex justify-between text-xs font-medium">
+                          <span className="text-muted-foreground capitalize">{level} Level</span>
+                          <span className="font-semibold">{count} ({pct}%)</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
+                          <div className="h-full bg-purple-500 rounded-full" style={{ width: `${pct}%` }} />
+                        </div>
                       </div>
-                      <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
-                        <div className="h-full bg-purple-500 rounded-full" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
             </Card>
 
@@ -706,21 +878,28 @@ export default function AdminAnalyticsPage() {
                 User Distribution by Country
               </h3>
               <div className="space-y-3.5 pt-2">
-                {Object.entries(data.users_overview.by_country).map(([country, count]) => {
-                  const maxC = Math.max(...Object.values(data.users_overview.by_country));
-                  const pct = Math.round((count / maxC) * 100);
-                  return (
-                    <div key={country} className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-medium">
-                        <span className="text-muted-foreground">{country}</span>
-                        <span className="font-semibold">{count}</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
-                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
+                {Object.keys(data.users_overview.by_country).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No user country data available</p>
+                ) : (
+                  Object.entries(data.users_overview.by_country)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 7)
+                    .map(([country, count]) => {
+                      const maxC = Math.max(...Object.values(data.users_overview.by_country));
+                      const pct = maxC > 0 ? Math.round((count / maxC) * 100) : 0;
+                      return (
+                        <div key={country} className="space-y-1.5">
+                          <div className="flex justify-between text-xs font-medium">
+                            <span className="text-muted-foreground">{country}</span>
+                            <span className="font-semibold">{count}</span>
+                          </div>
+                          <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
+                            <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })
+                )}
               </div>
             </Card>
 
@@ -760,10 +939,12 @@ export default function AdminAnalyticsPage() {
                 Pipeline Status Funnel
               </h3>
               <div className="space-y-3.5 pt-2">
-                {Object.entries(data.applications_overview)
-                  .filter(([key]) => ['pending', 'reviewed', 'shortlisted', 'hired', 'rejected'].includes(key))
-                  .map(([status, count]) => {
-                    const pct = Math.round((Number(count) / data.applications_overview.total) * 100);
+                {Object.keys(data.applications_overview).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No application data available</p>
+                ) : (
+                  ['pending', 'reviewed', 'shortlisted', 'hired', 'rejected'].map((status) => {
+                    const count = (data.applications_overview as any)[status] || 0;
+                    const pct = data.applications_overview.total > 0 ? Math.round((count / data.applications_overview.total) * 100) : 0;
                     return (
                       <div key={status} className="space-y-1.5">
                         <div className="flex justify-between text-xs font-medium">
@@ -785,7 +966,8 @@ export default function AdminAnalyticsPage() {
                         </div>
                       </div>
                     );
-                  })}
+                  })
+                )}
               </div>
             </Card>
 
@@ -849,21 +1031,25 @@ export default function AdminAnalyticsPage() {
                 Employers by Industry Sector
               </h3>
               <div className="space-y-3.5 pt-2">
-                {Object.entries(data.companies_overview.by_industry).map(([industry, count]) => {
-                  const maxInd = Math.max(...Object.values(data.companies_overview.by_industry));
-                  const pct = Math.round((count / maxInd) * 100);
-                  return (
-                    <div key={industry} className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-medium">
-                        <span className="text-muted-foreground">{industry}</span>
-                        <span className="font-semibold">{count}</span>
+                {Object.keys(data.companies_overview.by_industry).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No industry data available</p>
+                ) : (
+                  Object.entries(data.companies_overview.by_industry).map(([industry, count]) => {
+                    const maxInd = Math.max(...Object.values(data.companies_overview.by_industry));
+                    const pct = maxInd > 0 ? Math.round((count / maxInd) * 100) : 0;
+                    return (
+                      <div key={industry} className="space-y-1.5">
+                        <div className="flex justify-between text-xs font-medium">
+                          <span className="text-muted-foreground">{industry}</span>
+                          <span className="font-semibold">{count}</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
+                          <div className="h-full bg-purple-500 rounded-full" style={{ width: `${pct}%` }} />
+                        </div>
                       </div>
-                      <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
-                        <div className="h-full bg-purple-500 rounded-full" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
             </Card>
           </div>
@@ -879,16 +1065,16 @@ export default function AdminAnalyticsPage() {
               </h3>
               <div className="space-y-3.5 pt-2">
                 <div className="p-4 rounded-xl bg-card/30 border border-white/5">
-                  <div className="text-xs text-muted-foreground">Cumulative Gross Revenue</div>
+                  <div className="text-xs text-muted-foreground">Total Referral Clicks</div>
                   <div className="text-3xl font-bold font-heading text-primary mt-1">
-                    {formatCurrency(data.revenue_overview.total)}
+                    {formatNumber(data.revenue_overview.total)}
                   </div>
                 </div>
 
                 <div className="p-4 rounded-xl bg-card/30 border border-white/5">
-                  <div className="text-xs text-muted-foreground">Current Month Revenue</div>
+                  <div className="text-xs text-muted-foreground">Referral Clicks This Month</div>
                   <div className="text-3xl font-bold font-heading text-emerald-500 mt-1">
-                    {formatCurrency(data.revenue_overview.this_month)}
+                    {formatNumber(data.revenue_overview.this_month)}
                   </div>
                   <div className="text-[11px] text-emerald-500 font-medium mt-1">
                     +{data.revenue_overview.growth}% growth vs previous month
@@ -910,17 +1096,17 @@ export default function AdminAnalyticsPage() {
             <Card className="p-6 backdrop-blur-xl bg-card/40 border-white/10 dark:border-white/5 shadow-xl rounded-2xl space-y-4">
               <h3 className="font-semibold text-base font-heading flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 text-emerald-500" />
-                14-Day Revenue Run Rate
+                14-Day Activity Overview
               </h3>
               <div className="space-y-3 pt-2">
                 {data.daily_stats.slice(-14).map((day) => {
-                  const maxRev = Math.max(...data.daily_stats.map((d) => d.revenue));
-                  const pct = Math.round((day.revenue / maxRev) * 100);
+                  const maxVal = Math.max(...data.daily_stats.map((d) => d.jobs));
+                  const pct = maxVal > 0 ? Math.round((day.jobs / maxVal) * 100) : 0;
                   return (
                     <div key={day.date} className="space-y-1">
                       <div className="flex justify-between text-xs font-medium">
                         <span className="text-muted-foreground">{day.date}</span>
-                        <span className="font-semibold">{formatCurrency(day.revenue)}</span>
+                        <span className="font-semibold">{day.jobs} jobs</span>
                       </div>
                       <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
                         <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pct}%` }} />
@@ -969,12 +1155,12 @@ export default function AdminAnalyticsPage() {
               <div className="space-y-3 pt-2">
                 {data.daily_stats.slice(-7).map((day) => {
                   const maxUsers = Math.max(...data.daily_stats.map((d) => d.users));
-                  const pct = Math.round((day.users / maxUsers) * 100);
+                  const pct = maxUsers > 0 ? Math.round((day.users / maxUsers) * 100) : 0;
                   return (
                     <div key={day.date} className="space-y-1">
                       <div className="flex justify-between text-xs font-medium">
                         <span className="text-muted-foreground">{day.date}</span>
-                        <span className="font-semibold">{day.users} active talent</span>
+                        <span className="font-semibold">{day.users} new users</span>
                       </div>
                       <div className="h-2 rounded-full bg-muted/40 overflow-hidden border border-white/5">
                         <div className="h-full bg-blue-500 rounded-full" style={{ width: `${pct}%` }} />

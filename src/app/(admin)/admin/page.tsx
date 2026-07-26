@@ -33,7 +33,10 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
-// Interfaces using standard JS types
+// ============================================
+// TYPES
+// ============================================
+
 interface DashboardStats {
   totalJobs: number;
   activeJobs: number;
@@ -73,11 +76,15 @@ interface RecentApplication {
   applied_at: string;
 }
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function AdminDashboard() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { toast } = useToast();
-  const supabase: any = createClient();
+  const supabase = createClient();
 
   // State
   const [stats, setStats] = useState<DashboardStats>({
@@ -117,16 +124,54 @@ export default function AdminDashboard() {
     setIsLoading(true);
 
     try {
-      // Fetch stats using RPC function (cast as any to bypass strict RPC types)
-      const { data: statsData, error: statsError } = await supabase
-        .rpc('get_admin_dashboard_stats');
+      // 1. Get counts from jobs table
+      const { count: totalJobs } = await supabase
+        .from('jobs')
+        .select('*', { count: 'exact', head: true });
 
-      if (statsError) throw statsError;
-      if (statsData && statsData.length > 0) {
-        setStats(statsData[0] as DashboardStats);
-      }
+      const { count: activeJobs } = await supabase
+        .from('jobs')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_active', true);
 
-      // Fetch recent jobs
+      const { count: featuredJobs } = await supabase
+        .from('jobs')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_active', true)
+        .eq('is_featured', true);
+
+      const { count: urgentJobs } = await supabase
+        .from('jobs')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_active', true)
+        .eq('is_urgent', true);
+
+      // 2. Get companies count
+      const { count: totalCompanies } = await supabase
+        .from('companies')
+        .select('*', { count: 'exact', head: true });
+
+      // 3. Get users count
+      const { count: totalUsers } = await supabase
+        .from('profiles')
+        .select('*', { count: 'exact', head: true });
+
+      // 4. Get applications count
+      const { count: totalApplications } = await supabase
+        .from('applications')
+        .select('*', { count: 'exact', head: true });
+
+      const { count: pendingApplications } = await supabase
+        .from('applications')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'pending');
+
+      // 5. Get referral clicks count (as revenue)
+      const { count: referralClicks } = await supabase
+        .from('referral_clicks')
+        .select('*', { count: 'exact', head: true });
+
+      // 6. Get recent jobs with company names
       const { data: jobsData, error: jobsError } = await supabase
         .from('jobs')
         .select(`
@@ -134,66 +179,119 @@ export default function AdminDashboard() {
           title,
           status,
           posted_at,
-          applications_count,
-          companies:company_id (name)
+          company_id,
+          companies:company_id (
+            name
+          )
         `)
         .order('posted_at', { ascending: false })
         .limit(5);
 
       if (jobsError) throw jobsError;
-      setRecentJobs(
-        ((jobsData as any[]) || []).map((job: any) => ({
-          id: job.id,
-          title: job.title,
-          company: job.companies?.name || 'Unknown',
-          status: job.status || 'active',
-          posted_at: job.posted_at,
-          applications: job.applications_count || 0,
-        }))
+
+      // Get application counts per job
+      const recentJobsWithApps = await Promise.all(
+        (jobsData || []).map(async (job: any) => {
+          const { count: appCount } = await supabase
+            .from('applications')
+            .select('*', { count: 'exact', head: true })
+            .eq('job_id', job.id);
+
+          return {
+            id: job.id,
+            title: job.title,
+            company: job.companies?.name || 'Unknown',
+            status: job.status || 'active',
+            posted_at: job.posted_at,
+            applications: appCount || 0,
+          };
+        })
       );
 
-      // Fetch recent users
+      setRecentJobs(recentJobsWithApps);
+
+      // 7. Get recent users
       const { data: usersData, error: usersError } = await supabase
         .from('profiles')
-        .select('id, full_name, email, created_at, role')
+        .select('id, full_name, role, created_at')
         .order('created_at', { ascending: false })
         .limit(5);
 
       if (usersError) throw usersError;
-      setRecentUsers(
-        ((usersData as any[]) || []).map((u: any) => ({
+
+      // Try to get emails from auth.users (may not work without service role)
+      let authUsers: any = null;
+      try {
+        const { data, error } = await supabase.auth.admin.listUsers();
+        if (!error) {
+          authUsers = data;
+        }
+      } catch (e) {
+        // Auth admin not available, continue without emails
+      }
+
+      const recentUsersWithEmail = (usersData || []).map((u: any) => {
+        const authUser = authUsers?.users?.find((au: any) => au.id === u.id);
+        return {
           id: u.id,
           full_name: u.full_name || 'Anonymous User',
-          email: u.email || 'No email registered',
+          email: authUser?.email || u.email || 'No email registered',
           created_at: u.created_at,
           role: u.role || 'user',
-        }))
-      );
+        };
+      });
 
-      // Fetch recent applications
+      setRecentUsers(recentUsersWithEmail);
+
+      // 8. Get recent applications with related data
       const { data: appsData, error: appsError } = await supabase
         .from('applications')
         .select(`
           id,
           status,
           applied_at,
-          profiles:user_id (full_name),
-          jobs:job_id (title, companies:company_id (name))
+          job_id,
+          user_id,
+          jobs:job_id (
+            title,
+            company_id,
+            companies:company_id (
+              name
+            )
+          ),
+          profiles:user_id (
+            full_name
+          )
         `)
         .order('applied_at', { ascending: false })
         .limit(5);
 
       if (appsError) throw appsError;
-      setRecentApplications(
-        ((appsData as any[]) || []).map((app: any) => ({
-          id: app.id,
-          job_title: app.jobs?.title || 'Unknown Position',
-          company: app.jobs?.companies?.name || 'Unknown Company',
-          applicant: app.profiles?.full_name || 'Applicant',
-          status: app.status || 'pending',
-          applied_at: app.applied_at,
-        }))
-      );
+
+      const recentApps = (appsData || []).map((app: any) => ({
+        id: app.id,
+        job_title: app.jobs?.title || 'Unknown Position',
+        company: app.jobs?.companies?.name || 'Unknown Company',
+        applicant: app.profiles?.full_name || 'Applicant',
+        status: app.status || 'pending',
+        applied_at: app.applied_at,
+      }));
+
+      setRecentApplications(recentApps);
+
+      // 9. Set stats
+      setStats({
+        totalJobs: totalJobs || 0,
+        activeJobs: activeJobs || 0,
+        totalCompanies: totalCompanies || 0,
+        totalUsers: totalUsers || 0,
+        totalApplications: totalApplications || 0,
+        pendingApplications: pendingApplications || 0,
+        featuredJobs: featuredJobs || 0,
+        urgentJobs: urgentJobs || 0,
+        revenue: (referralClicks || 0) * 5, // Placeholder: $5 per referral click
+        growth: totalJobs > 0 ? Math.round((activeJobs || 0) / totalJobs * 100) : 0,
+      });
 
     } catch (error: any) {
       console.error('Error fetching dashboard data:', error);

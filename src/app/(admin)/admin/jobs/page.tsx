@@ -42,7 +42,55 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
-// Employment type options
+// ============================================
+// TYPES
+// ============================================
+
+interface Job {
+  id: string;
+  title: string;
+  slug: string;
+  company_id: string;
+  description?: string;
+  requirements?: string;
+  responsibilities?: string;
+  benefits?: string;
+  location?: string;
+  is_remote: boolean;
+  countries: string[];
+  employment_type: string;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string;
+  salary_type: string;
+  experience_level: string;
+  application_url?: string;
+  referral_url?: string;
+  reference_id?: string;
+  is_featured: boolean;
+  is_urgent?: boolean;
+  status: string;
+  expires_at: string | null;
+  created_at?: string;
+  updated_at?: string;
+  companies?: {
+    name: string;
+    slug: string;
+  };
+  applications_count?: number;
+  views?: number;
+}
+
+interface Company {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+// ============================================
+// CONSTANTS
+// ============================================
+
 const EMPLOYMENT_TYPES = [
   { value: 'contract', label: 'Contract' },
   { value: 'full-time', label: 'Full-Time' },
@@ -51,7 +99,6 @@ const EMPLOYMENT_TYPES = [
   { value: 'freelance', label: 'Freelance' },
 ];
 
-// Job status options
 const JOB_STATUSES = [
   { value: 'active', label: 'Active' },
   { value: 'paused', label: 'Paused' },
@@ -60,15 +107,19 @@ const JOB_STATUSES = [
   { value: 'archived', label: 'Archived' },
 ];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function AdminJobsPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { toast } = useToast();
   const supabase = createClient();
 
-  // State using loose dynamic types (any)
-  const [jobs, setJobs] = useState<any[]>([]);
-  const [companies, setCompanies] = useState<any[]>([]);
+  // State
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -79,7 +130,7 @@ export default function AdminJobsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form state
-  const [formData, setFormData] = useState<any>({
+  const [formData, setFormData] = useState<Partial<Job>>({
     title: '',
     slug: '',
     company_id: '',
@@ -126,7 +177,7 @@ export default function AdminJobsPage() {
     setIsLoading(true);
     try {
       // Fetch companies for dropdown
-      const { data: companiesData, error: companiesError } = await (supabase as any)
+      const { data: companiesData, error: companiesError } = await supabase
         .from('companies')
         .select('id, name, slug')
         .order('name');
@@ -135,7 +186,7 @@ export default function AdminJobsPage() {
       setCompanies(companiesData || []);
 
       // Fetch jobs with company details
-      const { data: jobsData, error: jobsError } = await (supabase as any)
+      const { data: jobsData, error: jobsError } = await supabase
         .from('jobs')
         .select(`
           *,
@@ -174,9 +225,9 @@ export default function AdminJobsPage() {
 
   // Handle form changes
   const handleFormChange = (field: string, value: any) => {
-    setFormData((prev: any) => ({ ...prev, [field]: value }));
+    setFormData(prev => ({ ...prev, [field]: value }));
     if (field === 'title') {
-      setFormData((prev: any) => ({ ...prev, slug: generateSlug(value) }));
+      setFormData(prev => ({ ...prev, slug: generateSlug(value) }));
     }
     if (formErrors[field]) {
       setFormErrors(prev => ({ ...prev, [field]: '' }));
@@ -204,12 +255,15 @@ export default function AdminJobsPage() {
     setIsSubmitting(true);
 
     try {
-      const { data: existing } = await (supabase as any)
+      // Check if slug exists for other jobs
+      const { data: existing, error: checkError } = await supabase
         .from('jobs')
         .select('slug')
         .eq('slug', formData.slug)
         .neq('id', id)
-        .single();
+        .maybeSingle();
+
+      if (checkError) throw checkError;
 
       if (existing) {
         setFormErrors({ slug: 'A job with this slug already exists' });
@@ -217,7 +271,7 @@ export default function AdminJobsPage() {
         return;
       }
 
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from('jobs')
         .update({
           title: formData.title,
@@ -253,7 +307,7 @@ export default function AdminJobsPage() {
     if (!confirm('Are you sure you want to delete this job? This action cannot be undone.')) return;
 
     try {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from('jobs')
         .delete()
         .eq('id', id);
@@ -274,7 +328,7 @@ export default function AdminJobsPage() {
     const newStatus = currentStatus === 'active' ? 'paused' : 'active';
 
     try {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from('jobs')
         .update({
           status: newStatus,
@@ -324,7 +378,7 @@ export default function AdminJobsPage() {
     setFormErrors({});
   };
 
-  const startEditing = (job: any) => {
+  const startEditing = (job: Job) => {
     setEditingId(job.id);
     setFormData({
       title: job.title,
@@ -383,7 +437,7 @@ export default function AdminJobsPage() {
     return colors[type] || 'bg-muted/50 text-muted-foreground border-border/50';
   };
 
-  const formatSalary = (job: any) => {
+  const formatSalary = (job: Job) => {
     if (job.salary_min && job.salary_max) {
       return `${job.salary_currency} ${job.salary_min.toLocaleString()} - ${job.salary_max.toLocaleString()}`;
     }

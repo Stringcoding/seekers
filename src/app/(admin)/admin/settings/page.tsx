@@ -36,7 +36,10 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
-// Settings interface
+// ============================================
+// TYPES
+// ============================================
+
 interface PlatformSettings {
   // General Settings
   site_name: string;
@@ -89,7 +92,10 @@ interface PlatformSettings {
   allow_admin_access: boolean;
 }
 
-// Accent Color options
+// ============================================
+// CONSTANTS
+// ============================================
+
 const COLOR_OPTIONS = [
   { value: '#0013f6', label: 'Primary Blue' },
   { value: '#7c3aed', label: 'Purple Glow' },
@@ -101,7 +107,6 @@ const COLOR_OPTIONS = [
   { value: '#0d9488', label: 'Teal Quantum' },
 ];
 
-// Font options
 const FONT_OPTIONS = [
   { value: 'Inter', label: 'Inter (Default)' },
   { value: 'Plus_Jakarta_Sans', label: 'Plus Jakarta Sans' },
@@ -111,11 +116,15 @@ const FONT_OPTIONS = [
   { value: 'Montserrat', label: 'Montserrat' },
 ];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function AdminSettingsPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { toast } = useToast();
-  const supabase: any = createClient();
+  const supabase = createClient();
 
   // State
   const [settings, setSettings] = useState<PlatformSettings>({
@@ -186,8 +195,7 @@ export default function AdminSettingsPage() {
   const fetchSettings = async () => {
     setIsLoading(true);
     try {
-      // Supabase query using standard untyped payload
-      const { data, error }: any = await supabase
+      const { data, error } = await supabase
         .from('platform_settings')
         .select('*')
         .maybeSingle();
@@ -205,7 +213,7 @@ export default function AdminSettingsPage() {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      const { error }: any = await supabase
+      const { error } = await supabase
         .from('platform_settings')
         .upsert(settings);
 

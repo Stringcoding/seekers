@@ -40,7 +40,10 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
-// Flexible Company Type
+// ============================================
+// TYPES
+// ============================================
+
 export interface Company {
   id: string;
   slug: string;
@@ -57,7 +60,6 @@ export interface Company {
   created_at?: string;
   updated_at?: string;
   job_count?: number;
-  [key: string]: any;
 }
 
 const COMPANY_SIZE_OPTIONS = [
@@ -71,11 +73,15 @@ const COMPANY_SIZE_OPTIONS = [
   '10000+',
 ];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function AdminCompaniesPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { toast } = useToast();
-  const supabase = createClient() as any;
+  const supabase = createClient();
 
   // State
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -89,7 +95,7 @@ export default function AdminCompaniesPage() {
   const [isCreating, setIsCreating] = useState(false);
 
   // Form state
-  const [formData, setFormData] = useState<Record<string, any>>({
+  const [formData, setFormData] = useState<Partial<Company>>({
     name: '',
     slug: '',
     description: '',
@@ -131,19 +137,19 @@ export default function AdminCompaniesPage() {
 
       if (error) throw error;
 
-      // Get job counts using loose typing
+      // Get job counts - manual aggregation
       const companiesWithCounts = await Promise.all(
-        (data || []).map(async (company: any) => {
-          const { count, error: countError } = await supabase
+        (data || []).map(async (company: Company) => {
+          const { data: jobData, error: countError } = await supabase
             .from('jobs')
-            .select('*', { count: 'exact', head: true })
+            .select('id')
             .eq('company_id', company.id);
 
           if (countError) throw countError;
 
           return {
             ...company,
-            job_count: count || 0,
+            job_count: jobData?.length || 0,
           };
         })
       );
@@ -208,11 +214,14 @@ export default function AdminCompaniesPage() {
     setIsSubmitting(true);
 
     try {
-      const { data: existing } = await supabase
+      // Check if slug exists
+      const { data: existing, error: checkError } = await supabase
         .from('companies')
         .select('slug')
         .eq('slug', formData.slug)
         .maybeSingle();
+
+      if (checkError) throw checkError;
 
       if (existing) {
         setFormErrors({ slug: 'A company with this slug already exists' });
@@ -259,12 +268,15 @@ export default function AdminCompaniesPage() {
     setIsSubmitting(true);
 
     try {
-      const { data: existing } = await supabase
+      // Check if slug exists for other companies
+      const { data: existing, error: checkError } = await supabase
         .from('companies')
         .select('slug')
         .eq('slug', formData.slug)
         .neq('id', id)
         .maybeSingle();
+
+      if (checkError) throw checkError;
 
       if (existing) {
         setFormErrors({ slug: 'A company with this slug already exists' });
@@ -311,13 +323,16 @@ export default function AdminCompaniesPage() {
     if (!confirm('Are you sure you want to delete this company? This action cannot be undone.')) return;
 
     try {
-      const { count } = await supabase
+      // Check if company has jobs
+      const { data: jobData, error: checkError } = await supabase
         .from('jobs')
-        .select('*', { count: 'exact', head: true })
+        .select('id')
         .eq('company_id', id);
 
-      if (count && count > 0) {
-        toast.addError(`Cannot delete company with ${count} associated jobs. Remove the jobs first.`);
+      if (checkError) throw checkError;
+
+      if (jobData && jobData.length > 0) {
+        toast.addError(`Cannot delete company with ${jobData.length} associated jobs. Remove the jobs first.`);
         return;
       }
 
@@ -444,6 +459,7 @@ export default function AdminCompaniesPage() {
     return true;
   });
 
+  // Loading Skeleton
   if (isLoading || authLoading) {
     return (
       <div className="min-h-screen relative p-6 md:p-10 space-y-8 max-w-7xl mx-auto">
@@ -461,7 +477,27 @@ export default function AdminCompaniesPage() {
     );
   }
 
-  if (!isAdmin) return null;
+  // Access Denied
+  if (!isAdmin) {
+    return (
+      <div className="container mx-auto px-4 py-16 text-center max-w-md">
+        <div className="p-8 backdrop-blur-xl bg-card/40 border border-destructive/20 rounded-3xl shadow-2xl">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-destructive/10 border border-destructive/20 flex items-center justify-center mb-5 text-destructive">
+            <ShieldCheck className="h-8 w-8" />
+          </div>
+          <h1 className="text-2xl font-bold font-heading mb-2">Access Restricted</h1>
+          <p className="text-sm text-muted-foreground mb-6">
+            Administrator rights are required to manage company profiles.
+          </p>
+          <Link href="/admin">
+            <Button className="w-full rounded-xl bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25">
+              Return to Control Panel
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-screen text-foreground p-4 sm:p-6 md:p-10 transition-colors duration-300">
@@ -897,9 +933,8 @@ export default function AdminCompaniesPage() {
                             className={cn(
                               'p-2 rounded-xl transition-all duration-200',
                               company.is_verified
-                                ? 'text-emerald-500 bg-emerald-500/10'
-                                  ? 'hover:bg-emerald-500/20'
-                                  : 'text-muted-foreground hover:bg-card/60'
+                                ? 'text-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20'
+                                : 'text-muted-foreground hover:bg-card/60'
                             )}
                             title="Toggle Verification"
                           >
@@ -911,7 +946,7 @@ export default function AdminCompaniesPage() {
                             className={cn(
                               'p-2 rounded-xl transition-all duration-200',
                               company.is_featured
-                                ? 'text-amber-500 bg-amber-500/10'
+                                ? 'text-amber-500 bg-amber-500/10 hover:bg-amber-500/20'
                                 : 'text-muted-foreground hover:bg-card/60'
                             )}
                             title="Toggle Featured"

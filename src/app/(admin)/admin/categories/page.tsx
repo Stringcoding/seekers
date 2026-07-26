@@ -35,7 +35,10 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
-// Flexible Interfaces using standard JS types
+// ============================================
+// TYPES
+// ============================================
+
 interface Category {
   id: string;
   slug: string;
@@ -52,7 +55,14 @@ interface Category {
   job_count?: number;
 }
 
-// Color option definitions
+interface CategoryWithChildren extends Category {
+  children: CategoryWithChildren[];
+}
+
+// ============================================
+// CONSTANTS
+// ============================================
+
 const COLOR_OPTIONS = [
   { value: 'blue', label: 'Blue', bgClass: 'bg-blue-500' },
   { value: 'purple', label: 'Purple', bgClass: 'bg-purple-500' },
@@ -68,7 +78,6 @@ const COLOR_OPTIONS = [
   { value: 'cyan', label: 'Cyan', bgClass: 'bg-cyan-500' },
 ];
 
-// Simplified Icon Options
 const ICON_OPTIONS = [
   { value: '💼', label: 'Briefcase' },
   { value: '📊', label: 'Chart' },
@@ -88,16 +97,18 @@ const ICON_OPTIONS = [
   { value: '🔒', label: 'Security' },
 ];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function AdminCategoriesPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { toast } = useToast();
-
-  // Supabase client instance with loosened typing
-  const supabase: any = createClient();
+  const supabase = createClient();
 
   // State Management
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<CategoryWithChildren[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -139,6 +150,7 @@ export default function AdminCategoriesPage() {
     setIsLoading(true);
 
     try {
+      // Fetch all categories
       const { data, error } = await supabase
         .from('categories')
         .select('*')
@@ -146,30 +158,31 @@ export default function AdminCategoriesPage() {
 
       if (error) throw error;
 
-      // Fetch job counts per category
+      // Fetch job counts per category - manual aggregation
       const categoriesWithCounts = await Promise.all(
         (data || []).map(async (category: Category) => {
-          const { count, error: countError } = await supabase
+          // Count jobs linked to this category
+          const { data: jobData, error: countError } = await supabase
             .from('job_categories')
-            .select('*', { count: 'exact', head: true })
+            .select('job_id')
             .eq('category_id', category.id);
 
           if (countError) throw countError;
 
           return {
             ...category,
-            job_count: count || 0,
+            job_count: jobData?.length || 0,
           };
         })
       );
 
       // Build hierarchical tree structure
-      const categoryMap = new Map<string, Category>();
-      categoriesWithCounts.forEach((cat) =>
-        categoryMap.set(cat.id, { ...cat, children: [] })
-      );
+      const categoryMap = new Map<string, CategoryWithChildren>();
+      categoriesWithCounts.forEach((cat: Category) => {
+        categoryMap.set(cat.id, { ...cat, children: [] });
+      });
 
-      const rootCategories: Category[] = [];
+      const rootCategories: CategoryWithChildren[] = [];
       categoryMap.forEach((cat) => {
         if (cat.parent_id) {
           const parent = categoryMap.get(cat.parent_id);
@@ -179,6 +192,13 @@ export default function AdminCategoriesPage() {
           }
         } else {
           rootCategories.push(cat);
+        }
+      });
+
+      // Sort children by sort_order
+      rootCategories.forEach((cat) => {
+        if (cat.children) {
+          cat.children.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
         }
       });
 
@@ -237,11 +257,14 @@ export default function AdminCategoriesPage() {
     setIsSubmitting(true);
 
     try {
-      const { data: existing } = await supabase
+      // Check if slug exists
+      const { data: existing, error: checkError } = await supabase
         .from('categories')
         .select('slug')
         .eq('slug', formData.slug)
-        .single();
+        .maybeSingle();
+
+      if (checkError) throw checkError;
 
       if (existing) {
         setFormErrors({ slug: 'A category with this slug already exists' });
@@ -266,7 +289,13 @@ export default function AdminCategoriesPage() {
 
       if (error) throw error;
 
-      setCategories((prev) => [...prev, { ...data, children: [], job_count: 0 }]);
+      const newCategory: CategoryWithChildren = {
+        ...data,
+        children: [],
+        job_count: 0,
+      };
+
+      setCategories((prev) => [...prev, newCategory]);
       setIsCreating(false);
       setFormData({
         name: '',
@@ -293,12 +322,15 @@ export default function AdminCategoriesPage() {
     setIsSubmitting(true);
 
     try {
-      const { data: existing } = await supabase
+      // Check if slug exists for other categories
+      const { data: existing, error: checkError } = await supabase
         .from('categories')
         .select('slug')
         .eq('slug', formData.slug)
         .neq('id', id)
-        .single();
+        .maybeSingle();
+
+      if (checkError) throw checkError;
 
       if (existing) {
         setFormErrors({ slug: 'A category with this slug already exists' });
@@ -324,12 +356,12 @@ export default function AdminCategoriesPage() {
 
       if (error) throw error;
 
-      const updateCategoryInTree = (cats: Category[]): Category[] => {
+      const updateCategoryInTree = (cats: CategoryWithChildren[]): CategoryWithChildren[] => {
         return cats.map((cat) => {
           if (cat.id === id) {
             return { ...cat, ...data };
           }
-          if (cat.children) {
+          if (cat.children && cat.children.length > 0) {
             return { ...cat, children: updateCategoryInTree(cat.children) };
           }
           return cat;
@@ -364,16 +396,17 @@ export default function AdminCategoriesPage() {
       return;
 
     try {
-      const { count, error: countError } = await supabase
+      // Check if category has jobs
+      const { data: jobData, error: countError } = await supabase
         .from('job_categories')
-        .select('*', { count: 'exact', head: true })
+        .select('job_id')
         .eq('category_id', id);
 
       if (countError) throw countError;
 
-      if (count && count > 0) {
+      if (jobData && jobData.length > 0) {
         toast.addError(
-          `Cannot delete category with ${count} associated jobs. Remove or reassign those jobs first.`
+          `Cannot delete category with ${jobData.length} associated jobs. Remove or reassign those jobs first.`
         );
         return;
       }
@@ -382,10 +415,10 @@ export default function AdminCategoriesPage() {
 
       if (error) throw error;
 
-      const removeCategoryFromTree = (cats: Category[]): Category[] => {
+      const removeCategoryFromTree = (cats: CategoryWithChildren[]): CategoryWithChildren[] => {
         return cats.filter((cat) => {
           if (cat.id === id) return false;
-          if (cat.children) {
+          if (cat.children && cat.children.length > 0) {
             cat.children = removeCategoryFromTree(cat.children);
           }
           return true;
@@ -412,12 +445,12 @@ export default function AdminCategoriesPage() {
 
       if (error) throw error;
 
-      const updateCategoryInTree = (cats: Category[]): Category[] => {
+      const updateCategoryInTree = (cats: CategoryWithChildren[]): CategoryWithChildren[] => {
         return cats.map((cat) => {
           if (cat.id === id) {
             return { ...cat, is_active: !currentStatus };
           }
-          if (cat.children) {
+          if (cat.children && cat.children.length > 0) {
             return { ...cat, children: updateCategoryInTree(cat.children) };
           }
           return cat;
@@ -475,14 +508,14 @@ export default function AdminCategoriesPage() {
     return true;
   });
 
-  const getParentOptions = (excludeId?: string) => {
+  const getParentOptions = (excludeId?: string): Category[] => {
     const options: Category[] = [];
-    const traverse = (cats: Category[], prefix = '') => {
+    const traverse = (cats: CategoryWithChildren[], prefix = '') => {
       cats.forEach((cat) => {
         if (cat.id !== excludeId) {
           options.push({ ...cat, name: prefix + cat.name });
         }
-        if (cat.children && cat.id !== excludeId) {
+        if (cat.children && cat.children.length > 0 && cat.id !== excludeId) {
           traverse(cat.children, prefix + '— ');
         }
       });

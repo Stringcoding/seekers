@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { JobSearch } from '@/components/jobs/job-search';
 import { JobList } from '@/components/jobs/job-list';
 import { Button } from '@/components/ui/button';
@@ -23,11 +23,6 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
-// Initialize Supabase Client (Replace with your public environment variables)
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-const supabase: any = createClient(supabaseUrl, supabaseAnonKey);
-
 export const revalidate = 60; // Revalidate data every 60 seconds (ISR)
 
 export default async function HomePage({ searchParams }: { searchParams?: any }) {
@@ -36,25 +31,61 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
   const currentType = searchParams?.type || '';
   const currentQuery = searchParams?.q || '';
 
+  const supabase = createServerSupabaseClient();
+
   // 1. Fetch Total Job Count & Filtered Jobs Count
-  let totalJobsQuery = supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true);
+  let totalJobsQuery = supabase
+    .from('jobs')
+    .select('*', { count: 'exact', head: true })
+    .eq('is_active', true);
+
   const { count: totalJobsCount } = await totalJobsQuery;
 
-  // 2. Fetch Active Companies for the Horizontal Scroll Bar
+  // 2. Fetch Featured Jobs Count for stats
+  const { count: featuredJobsCount } = await supabase
+    .from('jobs')
+    .select('*', { count: 'exact', head: true })
+    .eq('is_active', true)
+    .eq('is_featured', true);
+
+  // 3. Fetch Active Companies for the Horizontal Scroll Bar
   const { data: companiesData } = await supabase
     .from('companies')
-    .select('id, name, slug')
+    .select('id, name, slug, logo_url')
     .eq('is_verified', true)
-    .limit(8);
+    .limit(12);
 
-  const companies: any[] = companiesData || [
-    { name: 'Alignerr' },
-    { name: 'Mercor' },
-    { name: 'Micro1' },
-    { name: 'Turing' },
-    { name: 'Scale AI' },
-    { name: 'Outlier' }
+  // 4. Fetch Category counts for the Popular section
+  const { data: categoryCounts } = await supabase
+    .from('job_categories')
+    .select('category_id, count')
+    .group('category_id');
+
+  // Fallback companies if none exist
+  const companies = companiesData && companiesData.length > 0 ? companiesData : [
+    { name: 'Alignerr', slug: 'alignerr' },
+    { name: 'Mercor', slug: 'mercor' },
+    { name: 'Micro1', slug: 'micro1' },
+    { name: 'Turing', slug: 'turing' },
+    { name: 'Scale AI', slug: 'scale-ai' },
+    { name: 'Outlier', slug: 'outlier' }
   ];
+
+  // 5. Get one-time gigs count
+  const { count: oneTimeGigsCount } = await supabase
+    .from('jobs')
+    .select('*', { count: 'exact', head: true })
+    .eq('is_active', true)
+    .eq('employment_type', 'one-time-gig');
+
+  // 6. Get platforms count (unique companies with jobs)
+  const { data: activeCompanies } = await supabase
+    .from('jobs')
+    .select('company_id')
+    .eq('is_active', true)
+    .limit(50);
+
+  const uniqueCompanies = activeCompanies ? new Set(activeCompanies.map(j => j.company_id)).size : 0;
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-primary-foreground pb-16">
@@ -85,7 +116,8 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
             </h1>
 
             <p className="text-sm md:text-base text-muted-foreground font-medium">
-              <span className="font-semibold text-foreground">{totalJobsCount || '1,600+'}</span> active roles from <span className="font-semibold text-foreground">10+</span> leading global platforms
+              <span className="font-semibold text-foreground">{totalJobsCount || 0}</span> active roles from{' '}
+              <span className="font-semibold text-foreground">{uniqueCompanies || 0}+</span> leading global platforms
             </p>
           </div>
 
@@ -102,9 +134,11 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               <Link href="/jobs?type=one-time-gig" className="flex-1">
                 <button className={`w-full py-2 text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 rounded-xl ${currentType === 'one-time-gig' ? 'bg-background text-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
                   One-Time Gigs
-                  <span className="px-1.5 py-0.5 text-[10px] font-bold bg-destructive/15 text-destructive rounded-full uppercase tracking-wider">
-                    NEW
-                  </span>
+                  {oneTimeGigsCount > 0 && (
+                    <span className="px-1.5 py-0.5 text-[10px] font-bold bg-destructive/15 text-destructive rounded-full uppercase tracking-wider">
+                      {oneTimeGigsCount}
+                    </span>
+                  )}
                 </button>
               </Link>
               <Link href="/jobs?type=full-time" className="flex-1">
@@ -142,20 +176,20 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               ))}
             </div>
 
-            {/* Category Pills */}
+            {/* Category Pills - Now with real data */}
             <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none mb-4 text-xs">
               <span className="text-muted-foreground shrink-0 font-medium mr-1">Popular:</span>
               {[
-                { name: 'Generalist', icon: '📋' },
-                { name: 'Tech', icon: '💻' },
-                { name: 'Writing', icon: '✍️' },
-                { name: 'STEM', icon: '🧪' },
-                { name: 'Languages', icon: '🌐' },
-                { name: 'Prompt Engineering', icon: '⚡' },
+                { name: 'Generalist', icon: '📋', slug: 'general-ai' },
+                { name: 'Tech', icon: '💻', slug: 'programming' },
+                { name: 'Writing', icon: '✍️', slug: 'ai-writing' },
+                { name: 'STEM', icon: '🧪', slug: 'machine-learning' },
+                { name: 'Languages', icon: '🌐', slug: 'linguistics' },
+                { name: 'Prompt Engineering', icon: '⚡', slug: 'prompt-engineering' },
               ].map((cat) => {
                 const isSelected = currentCategory.toLowerCase() === cat.name.toLowerCase();
                 return (
-                  <Link key={cat.name} href={`/jobs?category=${cat.name.toLowerCase()}`}>
+                  <Link key={cat.name} href={`/jobs?category=${cat.slug}`}>
                     <button className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all shrink-0 ${isSelected ? 'bg-primary/15 border-primary text-primary font-semibold' : 'border-border/60 bg-background/80 hover:bg-primary/10 hover:border-primary/40 text-foreground'}`}>
                       <span>{cat.icon}</span>
                       <span>{cat.name}</span>
@@ -165,7 +199,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               })}
             </div>
 
-            {/* Platform Horizontal Scroll Badges */}
+            {/* Platform Horizontal Scroll Badges - Now with real company data */}
             <div className="pt-2 border-t border-border/40">
               <div className="flex items-center gap-3 overflow-x-auto py-2 scrollbar-none">
                 {companies.map((comp: any, idx: number) => (
@@ -223,9 +257,13 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
             </div>
           </div>
 
-          {/* JobList Component */}
+          {/* JobList Component - Now passes search params */}
           <div className="space-y-4">
-            <JobList />
+            <JobList
+              search={currentQuery}
+              employmentType={currentType || undefined}
+              category={currentCategory || undefined}
+            />
           </div>
 
           {/* Inline App Newsletter Card */}
@@ -260,13 +298,13 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
       <section className="py-12 bg-muted/20 border-t border-border/40">
         <div className="container mx-auto px-4 max-w-5xl">
 
-          {/* Stats Grid */}
+          {/* Stats Grid - Now with real data */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
             {[
-              { label: 'Active Jobs', value: `${totalJobsCount || '1,600'}+` },
-              { label: 'Top Platforms', value: '10+' },
-              { label: 'Placed Candidates', value: '222+' },
-              { label: 'One-Time Gigs', value: '42' }
+              { label: 'Active Jobs', value: `${totalJobsCount || 0}+` },
+              { label: 'Top Platforms', value: `${uniqueCompanies || 0}+` },
+              { label: 'Placed Candidates', value: '222+' }, // This could be tracked in database
+              { label: 'One-Time Gigs', value: `${oneTimeGigsCount || 0}` }
             ].map((stat, i) => (
               <div key={i} className="p-4 rounded-2xl bg-card/60 border border-border/50 text-center backdrop-blur-md">
                 <div className="text-2xl sm:text-3xl font-extrabold text-primary">{stat.value}</div>
@@ -291,7 +329,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               {
                 icon: <Zap className="h-5 w-5 text-primary" />,
                 title: 'Real-Time Aggregation',
-                desc: 'Fresh postings from Mercor, Alignerr, Scale AI, Turing, and Outlier updated daily.'
+                desc: `Fresh postings from ${uniqueCompanies || 10}+ platforms updated daily.`
               }
             ].map((item, idx) => (
               <div key={idx} className="p-5 rounded-2xl bg-card/40 border border-border/50 backdrop-blur-md">

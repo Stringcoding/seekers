@@ -40,14 +40,76 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
-// Role options
+// ============================================
+// TYPES
+// ============================================
+
+interface UserProfile {
+  id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  country: string | null;
+  city: string | null;
+  timezone: string | null;
+  experience_level: string | null;
+  current_occupation: string | null;
+  employer: string | null;
+  highest_education: string | null;
+  field_of_study: string | null;
+  school: string | null;
+  linkedin_url: string | null;
+  github_url: string | null;
+  website_url: string | null;
+  resume_url: string | null;
+  languages: any;
+  skills: string[];
+  interests: string[];
+  opt_in_talent_pool: boolean;
+  is_public: boolean;
+  is_verified: boolean;
+  email_notifications: boolean;
+  job_alerts: boolean;
+  last_active_at: string | null;
+  created_at: string;
+  updated_at: string;
+  role: 'user' | 'admin' | 'company';
+  email?: string;
+  applications_count?: number;
+  saved_jobs_count?: number;
+}
+
+interface FormData {
+  full_name: string;
+  username: string;
+  country: string;
+  experience_level: string;
+  current_occupation: string;
+  employer: string;
+  highest_education: string;
+  field_of_study: string;
+  school: string;
+  bio: string;
+  linkedin_url: string;
+  github_url: string;
+  website_url: string;
+  role: string;
+  is_verified: boolean;
+  opt_in_talent_pool: boolean;
+  is_public: boolean;
+}
+
+// ============================================
+// CONSTANTS
+// ============================================
+
 const ROLE_OPTIONS = [
   { value: 'user', label: 'User' },
   { value: 'admin', label: 'Admin' },
-  { value: 'super_admin', label: 'Super Admin' },
+  { value: 'company', label: 'Company' },
 ];
 
-// Experience level options
 const EXPERIENCE_LEVELS = [
   { value: 'entry', label: 'Entry Level' },
   { value: 'mid', label: 'Mid Level' },
@@ -56,7 +118,6 @@ const EXPERIENCE_LEVELS = [
   { value: 'director', label: 'Director' },
 ];
 
-// Sort options
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
   { value: 'oldest', label: 'Oldest First' },
@@ -65,14 +126,18 @@ const SORT_OPTIONS = [
   { value: 'talent_pool', label: 'Talent Pool' },
 ];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function AdminUsersPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { toast } = useToast();
   const supabase = createClient();
 
-  // Dynamic state using 'any'
-  const [users, setUsers] = useState<any[]>([]);
+  // State
+  const [users, setUsers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -84,7 +149,7 @@ export default function AdminUsersPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form state for editing
-  const [formData, setFormData] = useState<any>({
+  const [formData, setFormData] = useState<FormData>({
     full_name: '',
     username: '',
     country: '',
@@ -125,44 +190,50 @@ export default function AdminUsersPage() {
     setIsLoading(true);
 
     try {
-      const { data: profilesData, error: profilesError } = await (supabase as any)
+      // Fetch profiles
+      const { data: profilesData, error: profilesError } = await supabase
         .from('profiles')
         .select('*')
         .order('created_at', { ascending: false });
 
       if (profilesError) throw profilesError;
 
-      // Attempt to fetch email from auth admin endpoint
+      // Fetch emails from auth.users (if available)
       let authUsers: any = null;
       try {
-        const res = await (supabase as any).auth.admin.listUsers();
-        authUsers = res.data;
+        // This may not work if the service role key is not available
+        const { data, error } = await supabase.auth.admin.listUsers();
+        if (!error) {
+          authUsers = data;
+        }
       } catch (e) {
-        console.warn('Admin listUsers unavailable or unauthorized:', e);
+        console.warn('Admin listUsers unavailable:', e);
       }
 
+      // Build user objects
       const usersWithEmail = (profilesData || []).map((profile: any) => {
         const authUser = authUsers?.users?.find((u: any) => u.id === profile.id);
         return {
           ...profile,
-          email: authUser?.email || profile.email || 'No email available',
+          email: authUser?.email || profile.email || 'Email not available',
           email_confirmed_at: authUser?.email_confirmed_at || null,
         };
       });
 
-      // Fetch saved jobs & applications counts concurrently
+      // Fetch counts for each user
       const usersWithCounts = await Promise.all(
         usersWithEmail.map(async (u: any) => {
-          const [{ count: savedCount }, { count: appCount }] = await Promise.all([
-            (supabase as any)
-              .from('saved_jobs')
-              .select('*', { count: 'exact', head: true })
-              .eq('user_id', u.id),
-            (supabase as any)
-              .from('applications')
-              .select('*', { count: 'exact', head: true })
-              .eq('user_id', u.id),
-          ]);
+          // Get saved jobs count
+          const { count: savedCount } = await supabase
+            .from('saved_jobs')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', u.id);
+
+          // Get applications count
+          const { count: appCount } = await supabase
+            .from('applications')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', u.id);
 
           return {
             ...u,
@@ -188,8 +259,8 @@ export default function AdminUsersPage() {
     toast.addSuccess('Users refreshed');
   };
 
-  const handleFormChange = (field: string, value: any) => {
-    setFormData((prev: any) => ({ ...prev, [field]: value }));
+  const handleFormChange = (field: keyof FormData, value: any) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
     if (formErrors[field]) {
       setFormErrors((prev) => ({ ...prev, [field]: '' }));
     }
@@ -210,22 +281,22 @@ export default function AdminUsersPage() {
     setIsSubmitting(true);
 
     try {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from('profiles')
         .update({
           full_name: formData.full_name,
           username: formData.username,
-          country: formData.country,
-          experience_level: formData.experience_level,
-          current_occupation: formData.current_occupation,
-          employer: formData.employer,
-          highest_education: formData.highest_education,
-          field_of_study: formData.field_of_study,
-          school: formData.school,
-          bio: formData.bio,
-          linkedin_url: formData.linkedin_url,
-          github_url: formData.github_url,
-          website_url: formData.website_url,
+          country: formData.country || null,
+          experience_level: formData.experience_level || null,
+          current_occupation: formData.current_occupation || null,
+          employer: formData.employer || null,
+          highest_education: formData.highest_education || null,
+          field_of_study: formData.field_of_study || null,
+          school: formData.school || null,
+          bio: formData.bio || null,
+          linkedin_url: formData.linkedin_url || null,
+          github_url: formData.github_url || null,
+          website_url: formData.website_url || null,
           role: formData.role,
           is_verified: formData.is_verified,
           opt_in_talent_pool: formData.opt_in_talent_pool,
@@ -254,17 +325,19 @@ export default function AdminUsersPage() {
     if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) return;
 
     try {
-      const { error: profileError } = await (supabase as any)
+      // Delete from profiles
+      const { error: profileError } = await supabase
         .from('profiles')
         .delete()
         .eq('id', id);
 
       if (profileError) throw profileError;
 
+      // Try to delete from auth (may fail without service role)
       try {
-        await (supabase as any).auth.admin.deleteUser(id);
+        await supabase.auth.admin.deleteUser(id);
       } catch (e) {
-        console.warn('Auth user deletion skipped or failed:', e);
+        console.warn('Auth user deletion skipped:', e);
       }
 
       setUsers((prev) => prev.filter((u) => u.id !== id));
@@ -278,14 +351,14 @@ export default function AdminUsersPage() {
   const handleToggleRole = async (id: string, currentRole: string) => {
     const newRole = currentRole === 'user' ? 'admin' : 'user';
     try {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from('profiles')
         .update({ role: newRole, updated_at: new Date().toISOString() })
         .eq('id', id);
 
       if (error) throw error;
 
-      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role: newRole } : u)));
+      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role: newRole as any } : u)));
       toast.addSuccess(`User role set to ${newRole}`);
     } catch (error: any) {
       console.error('Error toggling role:', error);
@@ -295,7 +368,7 @@ export default function AdminUsersPage() {
 
   const handleToggleVerified = async (id: string, currentStatus: boolean) => {
     try {
-      const { error } = await (supabase as any)
+      const { error } = await supabase
         .from('profiles')
         .update({ is_verified: !currentStatus, updated_at: new Date().toISOString() })
         .eq('id', id);
@@ -333,7 +406,7 @@ export default function AdminUsersPage() {
     setFormErrors({});
   };
 
-  const startEditing = (u: any) => {
+  const startEditing = (u: UserProfile) => {
     setEditingId(u.id);
     setFormData({
       full_name: u.full_name || '',
@@ -364,10 +437,10 @@ export default function AdminUsersPage() {
 
   const getRoleBadgeClass = (role: string) => {
     switch (role) {
-      case 'super_admin':
-        return 'bg-purple-500/10 text-purple-500 border-purple-500/20';
       case 'admin':
         return 'bg-amber-500/10 text-amber-500 border-amber-500/20';
+      case 'company':
+        return 'bg-purple-500/10 text-purple-500 border-purple-500/20';
       default:
         return 'bg-blue-500/10 text-blue-500 border-blue-500/20';
     }
@@ -518,7 +591,7 @@ export default function AdminUsersPage() {
             </div>
             <div>
               <div className="text-2xl font-extrabold font-heading text-amber-500">
-                {users.filter((u) => u.role === 'admin' || u.role === 'super_admin').length}
+                {users.filter((u) => u.role === 'admin').length}
               </div>
               <div className="text-[11px] text-muted-foreground uppercase font-semibold">Admins</div>
             </div>
@@ -824,7 +897,7 @@ export default function AdminUsersPage() {
                           onClick={() => handleToggleRole(u.id, u.role || 'user')}
                           className={cn(
                             'p-1.5 rounded-xl transition-all',
-                            u.role === 'admin' || u.role === 'super_admin' ? 'text-amber-500 hover:bg-amber-500/10' : 'text-muted-foreground hover:bg-background/80'
+                            u.role === 'admin' ? 'text-amber-500 hover:bg-amber-500/10' : 'text-muted-foreground hover:bg-background/80'
                           )}
                           title="Toggle Admin Privilege"
                         >
@@ -924,7 +997,7 @@ export default function AdminUsersPage() {
                           <button
                             type="button"
                             onClick={() => handleToggleRole(u.id, u.role || 'user')}
-                            className={cn('p-1.5 rounded-lg transition-all', u.role === 'admin' || u.role === 'super_admin' ? 'text-amber-500' : 'text-muted-foreground')}
+                            className={cn('p-1.5 rounded-lg transition-all', u.role === 'admin' ? 'text-amber-500' : 'text-muted-foreground')}
                             title="Toggle Admin"
                           >
                             <Crown className="h-4 w-4" />
