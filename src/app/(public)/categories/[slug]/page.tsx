@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -26,27 +26,36 @@ import {
     Brain,
     DollarSign,
     Award,
-    Heart
+    Heart,
+    Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { JobCard } from '@/components/jobs/job-card';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
 
-// Interface definitions
-export interface Job {
+// =============================================
+// TYPES
+// =============================================
+
+interface Job {
     id: string;
     title: string;
     slug: string;
     company: string;
     companyLogo: string;
+    companyId?: string;
     location: string;
     salary: string;
     salaryMin: number;
     salaryMax: number;
     salaryCurrency: string;
-    salaryType: 'hourly' | 'yearly' | 'per-project';
+    salaryType: 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task';
     postedAt: string;
     postedTime: string;
     type: 'contract' | 'full-time' | 'part-time' | 'one-time-gig' | 'freelance';
@@ -54,278 +63,160 @@ export interface Job {
     isFeatured: boolean;
     isRemote: boolean;
     isUrgent: boolean;
-    experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director';
+    experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director' | null;
     views: number;
     applicationCount: number;
 }
 
-// Mock job data with static dates to prevent SSR hydration mismatches
-const ALL_JOBS: Job[] = [
-    {
-        id: '1',
-        title: 'AI Training Specialist - Contract',
-        slug: 'ai-training-specialist-contract',
-        company: 'Mercor',
-        companyLogo: '',
-        location: 'Remote',
-        salary: '$45-65/hr',
-        salaryMin: 45,
-        salaryMax: 65,
-        salaryCurrency: 'USD',
-        salaryType: 'hourly',
-        postedAt: '2026-07-25T02:00:00.000Z',
-        postedTime: '2h ago',
-        type: 'contract',
-        category: ['AI Training', 'Writing'],
-        isFeatured: true,
-        isRemote: true,
-        isUrgent: true,
-        experienceLevel: 'mid',
-        views: 234,
-        applicationCount: 45,
-    },
-    {
-        id: '2',
-        title: 'Prompt Engineer - Full-Time',
-        slug: 'prompt-engineer-full-time',
-        company: 'Turing',
-        companyLogo: '',
-        location: 'Remote',
-        salary: '$120-150k/yr',
-        salaryMin: 120000,
-        salaryMax: 150000,
-        salaryCurrency: 'USD',
-        salaryType: 'yearly',
-        postedAt: '2026-07-24T23:00:00.000Z',
-        postedTime: '5h ago',
-        type: 'full-time',
-        category: ['Prompt Engineering', 'AI Training'],
-        isFeatured: true,
-        isRemote: true,
-        isUrgent: false,
-        experienceLevel: 'senior',
-        views: 312,
-        applicationCount: 67,
-    },
-    {
-        id: '3',
-        title: 'Data Annotation Specialist - Part-Time',
-        slug: 'data-annotation-specialist-part-time',
-        company: 'Scale AI',
-        companyLogo: '',
-        location: 'Remote',
-        salary: '$25-35/hr',
-        salaryMin: 25,
-        salaryMax: 35,
-        salaryCurrency: 'USD',
-        salaryType: 'hourly',
-        postedAt: '2026-07-24T20:00:00.000Z',
-        postedTime: '8h ago',
-        type: 'part-time',
-        category: ['Data Annotation', 'AI Training'],
-        isFeatured: false,
-        isRemote: true,
-        isUrgent: false,
-        experienceLevel: 'entry',
-        views: 145,
-        applicationCount: 34,
-    },
-    {
-        id: '4',
-        title: 'Machine Learning Engineer - Full-Time',
-        slug: 'machine-learning-engineer-full-time',
-        company: 'Outlier',
-        companyLogo: '',
-        location: 'Remote',
-        salary: '$130-170k/yr',
-        salaryMin: 130000,
-        salaryMax: 170000,
-        salaryCurrency: 'USD',
-        salaryType: 'yearly',
-        postedAt: '2026-07-24T16:00:00.000Z',
-        postedTime: '12h ago',
-        type: 'full-time',
-        category: ['Machine Learning', 'STEM'],
-        isFeatured: true,
-        isRemote: true,
-        isUrgent: false,
-        experienceLevel: 'senior',
-        views: 423,
-        applicationCount: 89,
-    },
-    {
-        id: '5',
-        title: 'Bilingual Writer - Spanish (Spain)',
-        slug: 'bilingual-writer-spanish',
-        company: 'Mercor',
-        companyLogo: '',
-        location: 'Remote',
-        salary: '$35-45/hr',
-        salaryMin: 35,
-        salaryMax: 45,
-        salaryCurrency: 'USD',
-        salaryType: 'hourly',
-        postedAt: '2026-07-24T10:00:00.000Z',
-        postedTime: '18h ago',
-        type: 'contract',
-        category: ['Writing', 'Languages'],
-        isFeatured: false,
-        isRemote: true,
-        isUrgent: false,
-        experienceLevel: 'mid',
-        views: 178,
-        applicationCount: 41,
-    },
-    {
-        id: '6',
-        title: 'Software Engineering - Research & Evaluation',
-        slug: 'software-engineering-research-evaluation',
-        company: 'Terac',
-        companyLogo: '',
-        location: 'Remote',
-        salary: '~$350 per project',
-        salaryMin: 300,
-        salaryMax: 400,
-        salaryCurrency: 'USD',
-        salaryType: 'per-project',
-        postedAt: '2026-07-25T03:00:00.000Z',
-        postedTime: '1h ago',
-        type: 'one-time-gig',
-        category: ['Software Engineering', 'AI Training'],
-        isFeatured: true,
-        isRemote: true,
-        isUrgent: false,
-        experienceLevel: 'mid',
-        views: 156,
-        applicationCount: 23,
-    },
-    {
-        id: '7',
-        title: 'Mathematics AI Model Trainer',
-        slug: 'mathematics-ai-model-trainer',
-        company: 'Outlier',
-        companyLogo: '',
-        location: 'Remote',
-        salary: '$40-60/hr',
-        salaryMin: 40,
-        salaryMax: 60,
-        salaryCurrency: 'USD',
-        salaryType: 'hourly',
-        postedAt: '2026-07-23T04:00:00.000Z',
-        postedTime: '2d ago',
-        type: 'contract',
-        category: ['Mathematics', 'STEM'],
-        isFeatured: false,
-        isRemote: true,
-        isUrgent: false,
-        experienceLevel: 'mid',
-        views: 78,
-        applicationCount: 11,
-    }
-];
+interface CategoryInfo {
+    icon: React.ReactNode;
+    description: string;
+    name: string;
+}
 
-// Category information catalog
-const CATEGORY_INFO: Record<string, { icon: React.ReactNode; description: string }> = {
+// =============================================
+// CONSTANTS
+// =============================================
+
+const CATEGORY_INFO: Record<string, CategoryInfo> = {
     'writing': {
         icon: <BookOpen className="h-6 w-6 text-purple-600 dark:text-purple-400" />,
-        description: 'AI content writing, technical copywriting, and prompt drafting roles.'
+        description: 'AI content writing, technical copywriting, and prompt drafting roles.',
+        name: 'Writing'
     },
     'languages': {
         icon: <Globe className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
-        description: 'Multilingual AI model training, localization, and language evaluation.'
+        description: 'Multilingual AI model training, localization, and language evaluation.',
+        name: 'Languages'
     },
     'stem': {
         icon: <Rocket className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />,
-        description: 'Science, Technology, Engineering, and Math research and AI training.'
+        description: 'Science, Technology, Engineering, and Math research and AI training.',
+        name: 'STEM'
     },
     'programming': {
         icon: <Code className="h-6 w-6 text-orange-600 dark:text-orange-400" />,
-        description: 'Software development, code review, and algorithmic training for LLMs.'
+        description: 'Software development, code review, and algorithmic training for LLMs.',
+        name: 'Programming'
     },
     'data-annotation': {
         icon: <Hash className="h-6 w-6 text-cyan-600 dark:text-cyan-400" />,
-        description: 'Data labeling, reinforcement learning (RLHF), and quality auditing.'
+        description: 'Data labeling, reinforcement learning (RLHF), and quality auditing.',
+        name: 'Data Annotation'
     },
     'prompt-engineering': {
         icon: <PenTool className="h-6 w-6 text-pink-600 dark:text-pink-400" />,
-        description: 'Crafting complex system prompts, evaluation benchmarks, and workflows.'
+        description: 'Crafting complex system prompts, evaluation benchmarks, and workflows.',
+        name: 'Prompt Engineering'
     },
     'cybersecurity': {
         icon: <Shield className="h-6 w-6 text-red-600 dark:text-red-400" />,
-        description: 'Red-teaming, security analysis, and vulnerability testing for AI systems.'
+        description: 'Red-teaming, security analysis, and vulnerability testing for AI systems.',
+        name: 'Cybersecurity'
     },
     'healthcare': {
         icon: <Heart className="h-6 w-6 text-rose-600 dark:text-rose-400" />,
-        description: 'Medical AI evaluation, clinical dataset labeling, and health research.'
+        description: 'Medical AI evaluation, clinical dataset labeling, and health research.',
+        name: 'Healthcare'
     },
     'finance': {
         icon: <DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />,
-        description: 'Financial modeling, quantitative analysis, and economics AI evaluation.'
+        description: 'Financial modeling, quantitative analysis, and economics AI evaluation.',
+        name: 'Finance'
     },
     'legal': {
         icon: <Award className="h-6 w-6 text-purple-600 dark:text-purple-400" />,
-        description: 'Legal compliance research, contract analysis, and legal AI training.'
+        description: 'Legal compliance research, contract analysis, and legal AI training.',
+        name: 'Legal'
     },
     'mathematics': {
         icon: <Calculator className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
-        description: 'Advanced math reasoning, step-by-step problem evaluation, and proofing.'
+        description: 'Advanced math reasoning, step-by-step problem evaluation, and proofing.',
+        name: 'Mathematics'
     },
     'physics': {
         icon: <Rocket className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />,
-        description: 'Theoretical physics computational modeling and scientific reasoning.'
+        description: 'Theoretical physics computational modeling and scientific reasoning.',
+        name: 'Physics'
     },
     'chemistry': {
         icon: <FlaskConical className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />,
-        description: 'Molecular modeling, chemical synthesis validation, and research.'
+        description: 'Molecular modeling, chemical synthesis validation, and research.',
+        name: 'Chemistry'
     },
     'ai-safety': {
         icon: <Shield className="h-6 w-6 text-amber-600 dark:text-amber-400" />,
-        description: 'AI alignment, ethical safety frameworks, and risk evaluation.'
+        description: 'AI alignment, ethical safety frameworks, and risk evaluation.',
+        name: 'AI Safety'
     },
     'machine-learning': {
         icon: <Brain className="h-6 w-6 text-purple-600 dark:text-purple-400" />,
-        description: 'Core ML engineering, fine-tuning, model architecture, and infrastructure.'
+        description: 'Core ML engineering, fine-tuning, model architecture, and infrastructure.',
+        name: 'Machine Learning'
     },
     'software-engineering': {
         icon: <Code className="h-6 w-6 text-orange-600 dark:text-orange-400" />,
-        description: 'Building tools, evaluation pipelines, and integrations for AI models.'
+        description: 'Building tools, evaluation pipelines, and integrations for AI models.',
+        name: 'Software Engineering'
     },
     'business': {
         icon: <Briefcase className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
-        description: 'Strategic consulting, market analysis, and enterprise AI workflows.'
+        description: 'Strategic consulting, market analysis, and enterprise AI workflows.',
+        name: 'Business'
+    },
+    'general-ai': {
+        icon: <Brain className="h-6 w-6 text-primary" />,
+        description: 'General AI training, evaluation, and annotation roles across multiple domains.',
+        name: 'General AI'
+    },
+    'translation': {
+        icon: <Globe className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
+        description: 'Translation, localization, and cross-lingual AI model training.',
+        name: 'Translation'
+    },
+    'linguistics': {
+        icon: <BookOpen className="h-6 w-6 text-rose-600 dark:text-rose-400" />,
+        description: 'Linguistic analysis, semantics, and natural language understanding.',
+        name: 'Linguistics'
+    },
+    'ai-writing': {
+        icon: <PenTool className="h-6 w-6 text-purple-600 dark:text-purple-400" />,
+        description: 'AI content generation, copywriting, and creative writing evaluation.',
+        name: 'AI Writing'
+    },
+    'coding': {
+        icon: <Code className="h-6 w-6 text-orange-600 dark:text-orange-400" />,
+        description: 'Coding, programming, and software development for AI systems.',
+        name: 'Coding'
+    },
+    'computer-vision': {
+        icon: <Eye className="h-6 w-6 text-cyan-600 dark:text-cyan-400" />,
+        description: 'Computer vision, image recognition, and visual AI training.',
+        name: 'Computer Vision'
     },
 };
 
-const getCategoryDisplayName = (slug: string) => {
-    const names: Record<string, string> = {
-        'writing': 'Writing',
-        'languages': 'Languages',
-        'stem': 'STEM',
-        'programming': 'Programming',
-        'data-annotation': 'Data Annotation',
-        'prompt-engineering': 'Prompt Engineering',
-        'cybersecurity': 'Cybersecurity',
-        'healthcare': 'Healthcare',
-        'finance': 'Finance',
-        'legal': 'Legal',
-        'mathematics': 'Mathematics',
-        'physics': 'Physics',
-        'chemistry': 'Chemistry',
-        'ai-safety': 'AI Safety',
-        'machine-learning': 'Machine Learning',
-        'software-engineering': 'Software Engineering',
-        'business': 'Business',
-    };
-    return names[slug] || slug.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase());
+const getCategoryDisplayName = (slug: string): string => {
+    return CATEGORY_INFO[slug]?.name || slug.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase());
 };
+
+// =============================================
+// COMPONENT
+// =============================================
 
 export default function CategoryPage() {
     const params = useParams();
     const router = useRouter();
+    const { toast } = useToast();
+    const { user } = useAuth();
+    const supabase = createClient();
+
     const slug = (params?.slug as string) || '';
 
-    const categoryName = getCategoryDisplayName(slug);
-    const categoryInfo = CATEGORY_INFO[slug];
+    const [jobs, setJobs] = useState<Job[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [categoryName, setCategoryName] = useState('');
+    const [categoryInfo, setCategoryInfo] = useState<CategoryInfo | null>(null);
 
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [sortBy, setSortBy] = useState('newest');
@@ -336,12 +227,194 @@ export default function CategoryPage() {
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
     const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
 
-    // Filter jobs by current category slug
-    const categoryJobs = useMemo(() => {
-        return ALL_JOBS.filter(job =>
-            job.category.some(cat => cat.toLowerCase().replace(/\s+/g, '-') === slug)
-        );
-    }, [slug]);
+    // Fetch jobs for this category
+    useEffect(() => {
+        const fetchCategoryJobs = async () => {
+            setIsLoading(true);
+
+            try {
+                // 1. Get category ID from slug
+                const { data: categoryData, error: categoryError } = await supabase
+                    .from('categories')
+                    .select('id, name, icon, description')
+                    .eq('slug', slug)
+                    .eq('is_active', true)
+                    .single();
+
+                if (categoryError) throw categoryError;
+
+                setCategoryName(categoryData.name);
+                setCategoryInfo({
+                    icon: CATEGORY_INFO[slug]?.icon || <Hash className="h-6 w-6 text-primary" />,
+                    description: categoryData.description || CATEGORY_INFO[slug]?.description || `Explore ${categoryData.name} opportunities.`,
+                    name: categoryData.name,
+                });
+
+                // 2. Get jobs linked to this category via job_categories
+                const { data: jobCategoryData, error: jobCategoryError } = await supabase
+                    .from('job_categories')
+                    .select('job_id')
+                    .eq('category_id', categoryData.id);
+
+                if (jobCategoryError) throw jobCategoryError;
+
+                const jobIds = jobCategoryData?.map(item => item.job_id) || [];
+
+                if (jobIds.length === 0) {
+                    setJobs([]);
+                    setIsLoading(false);
+                    return;
+                }
+
+                // 3. Get job details with company info
+                const { data: jobsData, error: jobsError } = await supabase
+                    .from('jobs')
+                    .select(`
+                        id,
+                        title,
+                        slug,
+                        location,
+                        salary,
+                        salary_min,
+                        salary_max,
+                        salary_currency,
+                        salary_type,
+                        posted_at,
+                        employment_type,
+                        is_featured,
+                        is_remote,
+                        is_urgent,
+                        experience_level,
+                        views,
+                        applications_count,
+                        companies (
+                            id,
+                            name,
+                            slug,
+                            logo_url
+                        )
+                    `)
+                    .in('id', jobIds)
+                    .eq('is_active', true);
+
+                if (jobsError) throw jobsError;
+
+                // 4. Get categories for each job
+                const jobsWithCategories = await Promise.all(
+                    (jobsData || []).map(async (job: any) => {
+                        const { data: catData } = await supabase
+                            .from('job_categories')
+                            .select(`
+                                categories (
+                                    name
+                                )
+                            `)
+                            .eq('job_id', job.id);
+
+                        const categories = catData?.map((item: any) => item.categories?.name).filter(Boolean) || ['General'];
+
+                        // Calculate posted time
+                        const postedDate = new Date(job.posted_at);
+                        const now = new Date();
+                        const diffMs = now.getTime() - postedDate.getTime();
+                        const diffMins = Math.floor(diffMs / 60000);
+                        let postedTime = 'Just now';
+                        if (diffMins >= 60) {
+                            const hours = Math.floor(diffMins / 60);
+                            postedTime = `${hours}h ago`;
+                            if (hours >= 24) {
+                                const days = Math.floor(hours / 24);
+                                postedTime = `${days}d ago`;
+                            }
+                        } else if (diffMins > 0) {
+                            postedTime = `${diffMins}m ago`;
+                        }
+
+                        // Format salary display
+                        let salaryDisplay = 'Competitive';
+                        if (job.salary) {
+                            salaryDisplay = job.salary;
+                        } else if (job.salary_min && job.salary_max) {
+                            const currency = job.salary_currency || '$';
+                            salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+                        }
+
+                        const typeMap: Record<string, 'contract' | 'full-time' | 'part-time' | 'one-time-gig' | 'freelance'> = {
+                            'contract': 'contract',
+                            'full-time': 'full-time',
+                            'part-time': 'part-time',
+                            'one-time-gig': 'one-time-gig',
+                            'freelance': 'freelance',
+                        };
+
+                        const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director'> = {
+                            'entry': 'entry',
+                            'mid': 'mid',
+                            'senior': 'senior',
+                            'lead': 'lead',
+                            'director': 'director',
+                        };
+
+                        return {
+                            id: job.id,
+                            title: job.title,
+                            slug: job.slug,
+                            company: job.companies?.name || 'Unknown Company',
+                            companyLogo: job.companies?.logo_url || '',
+                            companyId: job.companies?.id,
+                            location: job.location || 'Remote',
+                            salary: salaryDisplay,
+                            salaryMin: job.salary_min || 0,
+                            salaryMax: job.salary_max || 0,
+                            salaryCurrency: job.salary_currency || 'USD',
+                            salaryType: job.salary_type || 'hourly',
+                            postedAt: job.posted_at,
+                            postedTime: postedTime,
+                            type: typeMap[job.employment_type] || 'contract',
+                            category: categories,
+                            isFeatured: job.is_featured || false,
+                            isRemote: job.is_remote || false,
+                            isUrgent: job.is_urgent || false,
+                            experienceLevel: expMap[job.experience_level] || null,
+                            views: job.views || 0,
+                            applicationCount: job.applications_count || 0,
+                        };
+                    })
+                );
+
+                setJobs(jobsWithCategories);
+
+            } catch (error: any) {
+                console.error('Error fetching category jobs:', error);
+                toast.addError('Failed to load category jobs');
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        if (slug) {
+            fetchCategoryJobs();
+        }
+    }, [slug, supabase, toast]);
+
+    // Check saved jobs
+    useEffect(() => {
+        if (!user || jobs.length === 0) return;
+
+        const checkSaved = async () => {
+            const jobIds = jobs.map(j => j.id);
+            const { data } = await supabase
+                .from('saved_jobs')
+                .select('job_id')
+                .eq('user_id', user.id)
+                .in('job_id', jobIds);
+
+            const savedSet = new Set(data?.map(item => item.job_id) || []);
+            setSavedJobs(savedSet);
+        };
+
+        checkSaved();
+    }, [user, jobs, supabase]);
 
     const toggleSaveJob = (jobId: string) => {
         setSavedJobs(prev => {
@@ -354,7 +427,7 @@ export default function CategoryPage() {
 
     // Filter & Sort Pipeline
     const filteredAndSortedJobs = useMemo(() => {
-        return categoryJobs
+        return jobs
             .filter(job => {
                 if (searchQuery) {
                     const query = searchQuery.toLowerCase();
@@ -388,7 +461,7 @@ export default function CategoryPage() {
                         return 0;
                 }
             });
-    }, [categoryJobs, searchQuery, selectedTypes, selectedExperience, sortBy]);
+    }, [jobs, searchQuery, selectedTypes, selectedExperience, sortBy]);
 
     const toggleFilter = (type: 'types' | 'experience', value: string) => {
         if (type === 'types') {
@@ -429,6 +502,93 @@ export default function CategoryPage() {
         { value: 'popular', label: 'Most Popular' },
     ];
 
+    // Loading state
+    if (isLoading) {
+        return (
+            <div className="min-h-screen bg-background text-foreground">
+                <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-transparent border-b">
+                    <div className="container mx-auto px-4 py-10 md:py-14">
+                        <div className="max-w-4xl">
+                            <Skeleton className="h-10 w-48 mb-6" />
+                            <div className="flex items-start md:items-center gap-4">
+                                <Skeleton className="h-14 w-14 rounded-2xl" />
+                                <div className="space-y-2">
+                                    <Skeleton className="h-8 w-48" />
+                                    <Skeleton className="h-4 w-96" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <section className="container mx-auto px-4 py-8">
+                    <div className="flex items-center justify-between mb-4">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-4 w-24" />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {[...Array(4)].map((_, i) => (
+                            <Skeleton key={i} className="h-64 rounded-2xl" />
+                        ))}
+                    </div>
+                </section>
+            </div>
+        );
+    }
+
+    // No jobs found
+    if (jobs.length === 0) {
+        return (
+            <div className="min-h-screen bg-background text-foreground">
+                <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-transparent border-b">
+                    <div className="container mx-auto px-4 py-10 md:py-14">
+                        <div className="max-w-4xl">
+                            <Link
+                                href="/jobs"
+                                className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-primary transition-colors mb-6 group"
+                            >
+                                <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
+                                Back to All Opportunities
+                            </Link>
+
+                            <div className="flex items-start md:items-center gap-4">
+                                <div className="p-3.5 rounded-2xl bg-background border shadow-sm ring-1 ring-border/50">
+                                    {CATEGORY_INFO[slug]?.icon || <Hash className="h-6 w-6 text-primary" />}
+                                </div>
+                                <div className="space-y-1">
+                                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
+                                        {getCategoryDisplayName(slug)} Jobs
+                                    </h1>
+                                    <p className="text-muted-foreground text-sm max-w-2xl leading-relaxed">
+                                        No active positions available in this category at the moment.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <section className="container mx-auto px-4 py-12">
+                    <div className="text-center py-16 px-4 border border-dashed rounded-2xl bg-muted/10">
+                        <div className="w-12 h-12 mx-auto rounded-full bg-muted flex items-center justify-center mb-4 text-muted-foreground">
+                            <Briefcase className="h-6 w-6" />
+                        </div>
+                        <h3 className="text-base font-semibold mb-1">No roles available</h3>
+                        <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-6">
+                            There are currently no active opportunities in <span className="font-medium">{getCategoryDisplayName(slug)}</span>.
+                        </p>
+                        <Link href="/jobs">
+                            <Button size="sm" className="gap-2 text-xs">
+                                Browse All Jobs
+                            </Button>
+                        </Link>
+                    </div>
+                </section>
+            </div>
+        );
+    }
+
+    const displayName = categoryName || getCategoryDisplayName(slug);
+    const info = categoryInfo || CATEGORY_INFO[slug];
+
     return (
         <div className="min-h-screen bg-background text-foreground">
             {/* Dynamic Ambient Header */}
@@ -446,19 +606,19 @@ export default function CategoryPage() {
 
                         <div className="flex items-start md:items-center gap-4">
                             <div className="p-3.5 rounded-2xl bg-background border shadow-sm ring-1 ring-border/50">
-                                {categoryInfo?.icon || <Hash className="h-6 w-6 text-primary" />}
+                                {info?.icon || <Hash className="h-6 w-6 text-primary" />}
                             </div>
                             <div className="space-y-1">
                                 <div className="flex flex-wrap items-center gap-3">
                                     <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-                                        {categoryName} Jobs
+                                        {displayName} Jobs
                                     </h1>
                                     <Badge variant="secondary" className="px-2.5 py-0.5 font-semibold text-xs rounded-full">
-                                        {categoryJobs.length} {categoryJobs.length === 1 ? 'position' : 'positions'}
+                                        {jobs.length} {jobs.length === 1 ? 'position' : 'positions'}
                                     </Badge>
                                 </div>
                                 <p className="text-muted-foreground text-sm max-w-2xl leading-relaxed">
-                                    {categoryInfo?.description || `Explore vetted remote AI training, evaluation, and domain expert roles in ${categoryName}.`}
+                                    {info?.description || `Explore vetted remote AI training, evaluation, and domain expert roles in ${displayName}.`}
                                 </p>
                             </div>
                         </div>
@@ -475,7 +635,7 @@ export default function CategoryPage() {
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 type="text"
-                                placeholder={`Search ${categoryName} roles or companies...`}
+                                placeholder={`Search ${displayName} roles or companies...`}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 className="pl-9 pr-8 h-9 text-sm bg-muted/30 focus:bg-background transition-colors"
@@ -669,7 +829,7 @@ export default function CategoryPage() {
                         </div>
                         <h3 className="text-base font-semibold mb-1">No matching roles found</h3>
                         <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-6">
-                            We couldn't find any opportunities in <span className="font-medium">{categoryName}</span> matching your active search or filter criteria.
+                            We couldn't find any opportunities in <span className="font-medium">{displayName}</span> matching your active search or filter criteria.
                         </p>
                         {(searchQuery || totalFilters > 0) && (
                             <Button

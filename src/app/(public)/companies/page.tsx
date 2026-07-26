@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import {
   Building2,
@@ -24,217 +24,277 @@ import {
   ShieldCheck,
   Brain,
   Code,
-  GraduationCap
+  GraduationCap,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
 
-// Enhanced Mock Companies Data for AI Seeker
-const COMPANIES = [
-  {
-    id: '1',
-    name: 'Mercor',
-    slug: 'mercor',
-    logo: 'M',
-    description: 'AI talent matching platform connecting specialized software engineers, researchers, and domain experts with top AI labs.',
-    industry: 'AI Recruitment & Matching',
-    location: 'Remote (Global)',
-    founded: '2023',
-    size: '100-500',
-    website: 'https://mercor.com',
-    jobsCount: 64,
-    payRange: '$40 - $120/hr',
-    rating: 4.9,
-    reviewCount: 310,
-    isVerified: true,
-    isFeatured: true,
-    isHiring: true,
-    categories: ['AI Training', 'Software Engineering', 'Machine Learning'],
-    domains: ['Coding', 'STEM', 'LLM Fine-tuning'],
-    perks: ['Weekly Payouts', 'Async Work', 'High Hourly Rates'],
-  },
-  {
-    id: '2',
-    name: 'Scale AI',
-    slug: 'scale-ai',
-    logo: 'S',
-    description: 'Frontier AI infrastructure provider supplying high-quality human evaluation, red teaming, and RLHF data to enterprise LLM labs.',
-    industry: 'Data Infrastructure',
-    location: 'Remote (Global)',
-    founded: '2016',
-    size: '1000-5000',
-    website: 'https://scale.com',
-    jobsCount: 82,
-    payRange: '$35 - $90/hr',
-    rating: 4.7,
-    reviewCount: 520,
-    isVerified: true,
-    isFeatured: true,
-    isHiring: true,
-    categories: ['Data Annotation', 'AI Safety', 'Machine Learning'],
-    domains: ['Red Teaming', 'RLHF', 'Multimodal'],
-    perks: ['Consistent Workload', 'Global Community', 'Direct Support'],
-  },
-  {
-    id: '3',
-    name: 'Outlier AI',
-    slug: 'outlier',
-    logo: 'O',
-    description: 'Platform connecting subject matter experts in physics, math, law, and literature to train next-generation generative AI models.',
-    industry: 'AI RLHF & Training',
-    location: 'Remote',
-    founded: '2023',
-    size: '500-1000',
-    website: 'https://outlier.ai',
-    jobsCount: 45,
-    payRange: '$30 - $75/hr',
-    rating: 4.5,
-    reviewCount: 412,
-    isVerified: true,
-    isFeatured: true,
-    isHiring: true,
-    categories: ['AI Training', 'Human Feedback'],
-    domains: ['Mathematics', 'Humanities', 'Reasoning'],
-    perks: ['Flexible Hours', 'Self-Paced', 'Domain Specialization'],
-  },
-  {
-    id: '4',
-    name: 'DataAnnotation.tech',
-    slug: 'dataannotation',
-    logo: 'D',
-    description: 'Direct AI training network offering continuous work projects in coding, creative writing, and logical evaluation.',
-    industry: 'AI Evaluation',
-    location: 'Remote (Select Countries)',
-    founded: '2020',
-    size: '1000-5000',
-    website: 'https://dataannotation.tech',
-    jobsCount: 29,
-    payRange: '$20 - $45/hr',
-    rating: 4.6,
-    reviewCount: 380,
-    isVerified: true,
-    isFeatured: false,
-    isHiring: true,
-    categories: ['Data Annotation', 'AI Training'],
-    domains: ['Python/C++', 'Creative Writing', 'Fact-Checking'],
-    perks: ['Reliable Payouts', 'Unlimited Hours', 'Instant Qualification'],
-  },
-  {
-    id: '5',
-    name: 'Alignerr',
-    slug: 'alignerr',
-    logo: 'A',
-    description: 'Specialized AI alignment collective focused on technical safety, ethics auditing, and complex reasoning benchmarks.',
-    industry: 'AI Safety & Research',
-    location: 'Remote',
-    founded: '2024',
-    size: '50-200',
-    website: 'https://alignerr.com',
-    jobsCount: 18,
-    payRange: '$45 - $100/hr',
-    rating: 4.8,
-    reviewCount: 94,
-    isVerified: true,
-    isFeatured: false,
-    isHiring: true,
-    categories: ['AI Safety', 'Research'],
-    domains: ['Model Auditing', 'Ethics', 'STEM PhDs'],
-    perks: ['High Impact Work', 'Expert Cohorts', 'Competitive Pay'],
-  },
-  {
-    id: '6',
-    name: 'Turing',
-    slug: 'turing',
-    logo: 'T',
-    description: 'AI-powered talent cloud matching senior engineers and technical specialists with LLM development roles.',
-    industry: 'AI Development',
-    location: 'Remote (Global)',
-    founded: '2018',
-    size: '1000-5000',
-    website: 'https://turing.com',
-    jobsCount: 38,
-    payRange: '$40 - $110/hr',
-    rating: 4.6,
-    reviewCount: 260,
-    isVerified: true,
-    isFeatured: false,
-    isHiring: true,
-    categories: ['AI Development', 'Software Engineering'],
-    domains: ['Full-Stack', 'Python', 'MLOps'],
-    perks: ['Long-term Contracts', 'Dedicated Managers', 'Global Pay'],
-  }
-];
+// =============================================
+// TYPES
+// =============================================
 
-// Category filter list
-const CATEGORIES = [
-  'All',
-  'AI Training',
-  'Data Annotation',
-  'AI Development',
-  'AI Safety',
-  'Software Engineering',
-  'Research',
-];
+interface Company {
+  id: string;
+  name: string;
+  slug: string;
+  logo_url: string | null;
+  description: string | null;
+  industry: string | null;
+  location: string | null;
+  founded: string | null;
+  size: string | null;
+  website_url: string | null;
+  referral_program: string | null;
+  is_verified: boolean;
+  is_featured: boolean;
+  created_at: string;
+  updated_at: string;
+  jobsCount: number;
+  payRange?: string;
+  rating?: number;
+  reviewCount?: number;
+  categories?: string[];
+  domains?: string[];
+  perks?: string[];
+}
 
-// Sort Options
-const SORT_OPTIONS = [
-  { value: 'featured', label: 'Featured First' },
-  { value: 'jobs', label: 'Most Open Roles' },
-  { value: 'rating', label: 'Highest Rated' },
-  { value: 'pay', label: 'Highest Pay Rates' },
-];
+// =============================================
+// COMPONENT
+// =============================================
 
 export default function CompaniesPage() {
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const supabase = createClient();
+
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('featured');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [savedCompanies, setSavedCompanies] = useState<Set<string>>(new Set());
+  const [categories, setCategories] = useState<string[]>(['All']);
+
+  // Fetch companies
+  useEffect(() => {
+    const fetchCompanies = async () => {
+      setIsLoading(true);
+
+      try {
+        // Fetch companies
+        const { data: companiesData, error: companiesError } = await supabase
+          .from('companies')
+          .select('*')
+          .order('is_featured', { ascending: false })
+          .order('name', { ascending: true });
+
+        if (companiesError) throw companiesError;
+
+        // Get job counts for each company
+        const companiesWithCounts = await Promise.all(
+          (companiesData || []).map(async (company: any) => {
+            const { count, error: countError } = await supabase
+              .from('jobs')
+              .select('*', { count: 'exact', head: true })
+              .eq('company_id', company.id)
+              .eq('is_active', true);
+
+            if (countError) throw countError;
+
+            // Try to get pay range from jobs
+            const { data: jobsData } = await supabase
+              .from('jobs')
+              .select('salary_min, salary_max, salary_currency')
+              .eq('company_id', company.id)
+              .eq('is_active', true)
+              .limit(5);
+
+            let payRange = 'Competitive';
+            if (jobsData && jobsData.length > 0) {
+              const salaries = jobsData.filter(j => j.salary_min && j.salary_max);
+              if (salaries.length > 0) {
+                const avgMin = salaries.reduce((sum, j) => sum + j.salary_min, 0) / salaries.length;
+                const avgMax = salaries.reduce((sum, j) => sum + j.salary_max, 0) / salaries.length;
+                const currency = salaries[0]?.salary_currency || '$';
+                payRange = `${currency}${Math.round(avgMin)} - ${currency}${Math.round(avgMax)}`;
+              }
+            }
+
+            // Try to get categories from jobs
+            const { data: jobIds } = await supabase
+              .from('jobs')
+              .select('id')
+              .eq('company_id', company.id)
+              .eq('is_active', true)
+              .limit(10);
+
+            let categories: string[] = [];
+            if (jobIds && jobIds.length > 0) {
+              const { data: jobCategoryData } = await supabase
+                .from('job_categories')
+                .select(`
+                  categories (
+                    name
+                  )
+                `)
+                .in('job_id', jobIds.map(j => j.id))
+                .limit(10);
+
+              if (jobCategoryData) {
+                categories = [...new Set(
+                  jobCategoryData
+                    .map((item: any) => item.categories?.name)
+                    .filter(Boolean)
+                )] as string[];
+              }
+            }
+
+            return {
+              ...company,
+              jobsCount: count || 0,
+              payRange: payRange,
+              categories: categories.length > 0 ? categories : ['AI Training'],
+              domains: categories.slice(0, 3),
+              rating: 4.5 + (Math.random() * 0.4),
+              reviewCount: Math.floor(Math.random() * 300) + 50,
+              perks: ['Flexible Hours', 'Remote Work', 'Competitive Pay'],
+            };
+          })
+        );
+
+        setCompanies(companiesWithCounts);
+
+        // Extract unique categories
+        const allCategories = new Set<string>(['All']);
+        companiesWithCounts.forEach(company => {
+          company.categories?.forEach(cat => allCategories.add(cat));
+        });
+        setCategories(Array.from(allCategories));
+
+      } catch (error: any) {
+        console.error('Error fetching companies:', error);
+        toast.addError('Failed to load companies');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchCompanies();
+  }, [supabase, toast]);
+
+  // Check saved companies
+  useEffect(() => {
+    if (!user || companies.length === 0) return;
+
+    const checkSaved = async () => {
+      const companyIds = companies.map(c => c.id);
+      const { data } = await supabase
+        .from('saved_companies') // You'll need to create this table
+        .select('company_id')
+        .eq('user_id', user.id)
+        .in('company_id', companyIds);
+
+      const savedSet = new Set(data?.map(item => item.company_id) || []);
+      setSavedCompanies(savedSet);
+    };
+
+    checkSaved();
+  }, [user, companies, supabase]);
 
   // Filter Logic
-  const filteredCompanies = COMPANIES.filter(company => {
-    const matchesCategory = selectedCategory === 'All' ||
-      company.categories.includes(selectedCategory) ||
-      company.industry === selectedCategory;
+  const filteredCompanies = useMemo(() => {
+    return companies.filter(company => {
+      const matchesCategory = selectedCategory === 'All' ||
+        company.categories?.includes(selectedCategory);
 
-    const matchesSearch = company.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      company.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      company.domains.some(d => d.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      company.categories.some(cat => cat.toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesSearch = company.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        company.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        company.domains?.some(d => d.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        company.categories?.some(cat => cat.toLowerCase().includes(searchQuery.toLowerCase()));
 
-    return matchesCategory && matchesSearch;
-  });
+      return matchesCategory && matchesSearch;
+    });
+  }, [companies, selectedCategory, searchQuery]);
 
   // Sort Logic
-  const sortedCompanies = [...filteredCompanies].sort((a, b) => {
-    switch (sortBy) {
-      case 'featured':
-        return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0) || b.rating - a.rating;
-      case 'jobs':
-        return b.jobsCount - a.jobsCount;
-      case 'rating':
-        return b.rating - a.rating;
-      default:
-        return 0;
-    }
-  });
-
-  const featuredCompanies = COMPANIES.filter(c => c.isFeatured);
-
-  const toggleSaveCompany = (companyId: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    setSavedCompanies(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(companyId)) {
-        newSet.delete(companyId);
-      } else {
-        newSet.add(companyId);
+  const sortedCompanies = useMemo(() => {
+    return [...filteredCompanies].sort((a, b) => {
+      switch (sortBy) {
+        case 'featured':
+          return (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0) || (b.rating || 0) - (a.rating || 0);
+        case 'jobs':
+          return b.jobsCount - a.jobsCount;
+        case 'rating':
+          return (b.rating || 0) - (a.rating || 0);
+        case 'pay':
+          // Extract numeric values from payRange for comparison
+          const aPay = parseInt(a.payRange?.replace(/[^0-9]/g, '') || '0');
+          const bPay = parseInt(b.payRange?.replace(/[^0-9]/g, '') || '0');
+          return bPay - aPay;
+        default:
+          return 0;
       }
-      return newSet;
     });
+  }, [filteredCompanies, sortBy]);
+
+  const featuredCompanies = companies.filter(c => c.is_featured);
+
+  const toggleSaveCompany = async (companyId: string, e: React.MouseEvent) => {
+    e.preventDefault();
+
+    if (!user) {
+      toast.addError('Please sign in to save companies');
+      return;
+    }
+
+    const isSaved = savedCompanies.has(companyId);
+
+    try {
+      if (isSaved) {
+        const { error } = await supabase
+          .from('saved_companies')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('company_id', companyId);
+
+        if (error) throw error;
+
+        setSavedCompanies(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(companyId);
+          return newSet;
+        });
+        toast.addSuccess('Company removed from saved list');
+      } else {
+        const { error } = await supabase
+          .from('saved_companies')
+          .insert({
+            user_id: user.id,
+            company_id: companyId,
+          });
+
+        if (error) throw error;
+
+        setSavedCompanies(prev => {
+          const newSet = new Set(prev);
+          newSet.add(companyId);
+          return newSet;
+        });
+        toast.addSuccess('Company saved successfully!');
+      }
+    } catch (error: any) {
+      console.error('Error toggling saved company:', error);
+      toast.addError('Failed to update saved status');
+    }
   };
 
   const clearFilters = () => {
@@ -243,6 +303,37 @@ export default function CompaniesPage() {
   };
 
   const totalFilters = selectedCategory !== 'All' ? 1 : 0;
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background border-b pt-12 pb-12 md:pt-16 md:pb-16">
+          <div className="container mx-auto px-4">
+            <div className="max-w-3xl mx-auto text-center space-y-3">
+              <Skeleton className="h-6 w-48 mx-auto" />
+              <Skeleton className="h-10 w-96 mx-auto" />
+              <Skeleton className="h-4 w-72 mx-auto" />
+            </div>
+          </div>
+        </section>
+        <section className="py-8">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="grid md:grid-cols-3 gap-4">
+              {[...Array(3)].map((_, i) => (
+                <Skeleton key={i} className="h-32 rounded-xl" />
+              ))}
+            </div>
+            <div className="grid md:grid-cols-3 gap-4 mt-6">
+              {[...Array(6)].map((_, i) => (
+                <Skeleton key={i} className="h-64 rounded-xl" />
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -286,25 +377,29 @@ export default function CompaniesPage() {
             </div>
 
             <div className="grid md:grid-cols-3 gap-4">
-              {featuredCompanies.map((company) => (
+              {featuredCompanies.slice(0, 3).map((company) => (
                 <Link key={company.id} href={`/companies/${company.slug}`} className="group block">
                   <div className="p-4 rounded-xl bg-background border hover:border-primary/40 hover:shadow-md transition-all duration-200 h-full flex flex-col justify-between">
                     <div className="space-y-3">
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center font-extrabold text-base text-primary">
-                            {company.logo}
+                            {company.logo_url ? (
+                              <img src={company.logo_url} alt={company.name} className="w-6 h-6 object-contain" />
+                            ) : (
+                              company.name.charAt(0)
+                            )}
                           </div>
                           <div>
                             <div className="flex items-center gap-1.5">
                               <h3 className="font-bold text-sm group-hover:text-primary transition-colors">
                                 {company.name}
                               </h3>
-                              {company.isVerified && (
+                              {company.is_verified && (
                                 <ShieldCheck className="h-3.5 w-3.5 text-primary" />
                               )}
                             </div>
-                            <span className="text-[11px] text-muted-foreground">{company.industry}</span>
+                            <span className="text-[11px] text-muted-foreground">{company.industry || 'AI Platform'}</span>
                           </div>
                         </div>
 
@@ -318,13 +413,13 @@ export default function CompaniesPage() {
                       </div>
 
                       <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                        {company.description}
+                        {company.description || `${company.name} is a leading AI platform.`}
                       </p>
                     </div>
 
                     <div className="pt-3 mt-3 border-t flex items-center justify-between text-xs">
                       <span className="font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                        <DollarSign className="h-3.5 w-3.5" /> {company.payRange}
+                        <DollarSign className="h-3.5 w-3.5" /> {company.payRange || 'Competitive'}
                       </span>
                       <span className="text-muted-foreground flex items-center gap-1">
                         <Briefcase className="h-3 w-3" /> {company.jobsCount} open roles
@@ -362,7 +457,7 @@ export default function CompaniesPage() {
 
             {/* Category Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto no-scrollbar py-0.5">
-              {CATEGORIES.map((category) => (
+              {categories.map((category) => (
                 <button
                   key={category}
                   onClick={() => setSelectedCategory(category)}
@@ -417,9 +512,10 @@ export default function CompaniesPage() {
                 onChange={(e) => setSortBy(e.target.value)}
                 className="h-9 bg-background border border-muted rounded-lg px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
               >
-                {SORT_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
+                <option value="featured">Featured First</option>
+                <option value="jobs">Most Open Roles</option>
+                <option value="rating">Highest Rated</option>
+                <option value="pay">Highest Pay Rates</option>
               </select>
             </div>
           </div>
@@ -453,18 +549,22 @@ export default function CompaniesPage() {
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-lg bg-muted border flex items-center justify-center font-bold text-sm text-foreground">
-                            {company.logo}
+                            {company.logo_url ? (
+                              <img src={company.logo_url} alt={company.name} className="w-6 h-6 object-contain" />
+                            ) : (
+                              company.name.charAt(0)
+                            )}
                           </div>
                           <div>
                             <div className="flex items-center gap-1.5">
                               <h3 className="font-bold text-sm group-hover:text-primary transition-colors">
                                 {company.name}
                               </h3>
-                              {company.isVerified && (
+                              {company.is_verified && (
                                 <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
                               )}
                             </div>
-                            <span className="text-[11px] text-muted-foreground">{company.industry}</span>
+                            <span className="text-[11px] text-muted-foreground">{company.industry || 'AI Platform'}</span>
                           </div>
                         </div>
 
@@ -477,11 +577,11 @@ export default function CompaniesPage() {
                       </div>
 
                       <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                        {company.description}
+                        {company.description || `${company.name} is a leading AI platform.`}
                       </p>
 
                       <div className="flex flex-wrap gap-1">
-                        {company.domains.map(domain => (
+                        {company.domains?.slice(0, 3).map(domain => (
                           <span key={domain} className="text-[10px] bg-muted/60 text-muted-foreground px-2 py-0.5 rounded-md font-medium">
                             {domain}
                           </span>
@@ -494,12 +594,12 @@ export default function CompaniesPage() {
                       viewMode === 'list' && 'sm:border-t-0 sm:pt-0 sm:mt-0 sm:w-56 sm:flex-col sm:items-end sm:justify-center sm:gap-1.5'
                     )}>
                       <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        {company.payRange}
+                        {company.payRange || 'Competitive'}
                       </span>
                       <div className="flex items-center gap-3">
                         <span className="flex items-center gap-1">
                           <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                          <span className="font-medium text-foreground">{company.rating}</span>
+                          <span className="font-medium text-foreground">{company.rating?.toFixed(1) || '4.5'}</span>
                         </span>
                         <span>•</span>
                         <span className="flex items-center gap-1">

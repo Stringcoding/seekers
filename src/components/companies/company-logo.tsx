@@ -28,7 +28,10 @@ import {
 import { cn } from '@/lib/utils/cn';
 import { Skeleton } from '@/components/ui/skeleton';
 
-// Types
+// =============================================
+// TYPES
+// =============================================
+
 export interface CompanyLogoProps {
   name: string;
   logoUrl?: string | null;
@@ -51,8 +54,33 @@ export interface CompanyLogoProps {
   width?: number;
   height?: number;
   alt?: string;
-  [key: string]: any;
 }
+
+export interface CompanyLogoWithTooltipProps extends CompanyLogoProps {
+  tooltip?: string;
+  tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
+}
+
+export interface CompanyLogoGroupProps {
+  companies: Array<{
+    name: string;
+    logoUrl?: string | null;
+    logo_url?: string | null;
+    slug?: string;
+    id?: string;
+    [key: string]: any;
+  }>;
+  className?: string;
+  size?: CompanyLogoProps['size'];
+  max?: number;
+  spacing?: 'sm' | 'default' | 'lg';
+  showTooltips?: boolean;
+  onCompanyClick?: (slug: string) => void;
+}
+
+// =============================================
+// CONSTANTS
+// =============================================
 
 // Company logo color palette optimized for glassmorphism
 const getCompanyColor = (name: string) => {
@@ -101,6 +129,24 @@ const badgeStyles = {
   hiring: 'bg-primary/20 text-primary border border-primary/30 backdrop-blur-xl animate-pulse',
 };
 
+const variantClasses = {
+  default: 'rounded-xl',
+  rounded: 'rounded-2xl',
+  circle: 'rounded-full',
+  square: 'rounded-none',
+};
+
+const badgePositionClasses = {
+  'top-right': '-top-1 -right-1',
+  'bottom-right': '-bottom-1 -right-1',
+  'top-left': '-top-1 -left-1',
+  'bottom-left': '-bottom-1 -left-1',
+};
+
+// =============================================
+// 1. COMPANY LOGO COMPONENT
+// =============================================
+
 export const CompanyLogo = ({
   name,
   logoUrl,
@@ -134,20 +180,6 @@ export const CompanyLogo = ({
 
   const sizeClasses = sizeMap[size];
   const colorClasses = getCompanyColor(name);
-
-  const variantClasses = {
-    default: 'rounded-xl',
-    rounded: 'rounded-2xl',
-    circle: 'rounded-full',
-    square: 'rounded-none',
-  };
-
-  const badgePositionClasses = {
-    'top-right': '-top-1 -right-1',
-    'bottom-right': '-bottom-1 -right-1',
-    'top-left': '-top-1 -left-1',
-    'bottom-left': '-bottom-1 -left-1',
-  };
 
   const handleError = () => {
     setHasError(true);
@@ -268,11 +300,6 @@ export const CompanyLogo = ({
 // 2. COMPANY LOGO WITH TOOLTIP
 // =============================================
 
-export interface CompanyLogoWithTooltipProps extends CompanyLogoProps {
-  tooltip?: string;
-  tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
-}
-
 export const CompanyLogoWithTooltip = ({
   tooltip,
   tooltipPosition = 'top',
@@ -313,21 +340,6 @@ export const CompanyLogoWithTooltip = ({
 // =============================================
 // 3. COMPANY LOGO GROUP
 // =============================================
-
-export interface CompanyLogoGroupProps {
-  companies: Array<{
-    name: string;
-    logoUrl?: string | null;
-    slug?: string;
-    [key: string]: any;
-  }>;
-  className?: string;
-  size?: CompanyLogoProps['size'];
-  max?: number;
-  spacing?: 'sm' | 'default' | 'lg';
-  showTooltips?: boolean;
-  onCompanyClick?: (slug: string) => void;
-}
 
 export const CompanyLogoGroup = ({
   companies,

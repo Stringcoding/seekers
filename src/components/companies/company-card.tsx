@@ -26,7 +26,10 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 
-// Types
+// =============================================
+// TYPES
+// =============================================
+
 export interface Company {
   id: string;
   slug: string;
@@ -53,7 +56,6 @@ export interface Company {
     twitter?: string;
     github?: string;
   };
-  [key: string]: any;
 }
 
 export interface CompanyCardProps {
@@ -70,6 +72,10 @@ export interface CompanyCardProps {
   loading?: boolean;
   index?: number;
 }
+
+// =============================================
+// COMPONENT
+// =============================================
 
 export const CompanyCard = ({
   company,
@@ -121,21 +127,27 @@ export const CompanyCard = ({
   const handleSave = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsSavedState(!isSavedState);
+    const newSavedState = !isSavedState;
+    setIsSavedState(newSavedState);
     onSave?.(company.id);
   };
 
   // Handle share
-  const handleShare = (e: React.MouseEvent) => {
+  const handleShare = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     onShare?.(company.id);
+
     if (navigator.share) {
-      navigator.share({
-        title: `${company.name} - Company`,
-        text: `Check out ${company.name} on AI Seeker`,
-        url: `${window.location.origin}/companies/${company.slug}`,
-      });
+      try {
+        await navigator.share({
+          title: `${company.name} - Company`,
+          text: `Check out ${company.name} on AI Seeker`,
+          url: `${window.location.origin}/companies/${company.slug}`,
+        });
+      } catch {
+        // User cancelled share dialog
+      }
     }
   };
 
@@ -173,7 +185,14 @@ export const CompanyCard = ({
             getLogoGradient(index)
           )}>
             {company.logo_url ? (
-              <img src={company.logo_url} alt={company.name} className="w-9 h-9 rounded-lg object-cover" />
+              <img
+                src={company.logo_url}
+                alt={company.name}
+                className="w-9 h-9 rounded-lg object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
+              />
             ) : (
               getInitials(company.name)
             )}
@@ -223,7 +242,14 @@ export const CompanyCard = ({
               getLogoGradient(index)
             )}>
               {company.logo_url ? (
-                <img src={company.logo_url} alt={company.name} className="w-10 h-10 rounded-xl object-cover" />
+                <img
+                  src={company.logo_url}
+                  alt={company.name}
+                  className="w-10 h-10 rounded-xl object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = 'none';
+                  }}
+                />
               ) : (
                 getInitials(company.name)
               )}
@@ -294,7 +320,14 @@ export const CompanyCard = ({
               getLogoGradient(index)
             )}>
               {company.logo_url ? (
-                <img src={company.logo_url} alt={company.name} className="w-14 h-14 rounded-xl object-cover" />
+                <img
+                  src={company.logo_url}
+                  alt={company.name}
+                  className="w-14 h-14 rounded-xl object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = 'none';
+                  }}
+                />
               ) : (
                 getInitials(company.name)
               )}
@@ -390,7 +423,14 @@ export const CompanyCard = ({
             isHovered && 'scale-105'
           )}>
             {company.logo_url ? (
-              <img src={company.logo_url} alt={company.name} className="w-13 h-13 rounded-xl object-cover" />
+              <img
+                src={company.logo_url}
+                alt={company.name}
+                className="w-13 h-13 rounded-xl object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
+              />
             ) : (
               getInitials(company.name)
             )}

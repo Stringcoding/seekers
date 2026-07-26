@@ -28,7 +28,8 @@ import {
   Linkedin,
   Github,
   Youtube,
-  Instagram
+  Instagram,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -38,7 +39,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@/providers/toast-provider';
 
-// Types
+// =============================================
+// TYPES
+// =============================================
+
 export interface CompanyDetailData {
   id: string;
   slug: string;
@@ -70,11 +74,32 @@ export interface CompanyDetailData {
     youtube?: string;
     instagram?: string;
     facebook?: string;
-    [key: string]: any;
   };
-  jobs?: Array<any>;
-  reviews?: Array<any>;
-  [key: string]: any;
+  jobs?: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    location: string;
+    is_remote: boolean;
+    salary: string;
+    type: string;
+    is_featured: boolean;
+    is_urgent: boolean;
+    posted_at: string;
+    [key: string]: any;
+  }>;
+  reviews?: Array<{
+    id: string;
+    author: string;
+    authorAvatar?: string;
+    role: string;
+    rating: number;
+    content: string;
+    comment?: string;
+    date: string;
+    isVerified: boolean;
+    [key: string]: any;
+  }>;
 }
 
 export interface CompanyDetailProps {
@@ -85,6 +110,10 @@ export interface CompanyDetailProps {
   isSaved?: boolean;
   loading?: boolean;
 }
+
+// =============================================
+// COMPONENT
+// =============================================
 
 export const CompanyDetail = ({
   company,
@@ -132,29 +161,34 @@ export const CompanyDetail = ({
   };
 
   // Handle copy link
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setIsCopied(true);
-    toast.addSuccess('Link copied to clipboard');
-    setTimeout(() => setIsCopied(false), 3000);
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setIsCopied(true);
+      toast.addSuccess('Link copied to clipboard');
+      setTimeout(() => setIsCopied(false), 3000);
+    } catch {
+      toast.addError('Failed to copy link');
+    }
   };
 
   // Handle save toggle
   const handleSave = () => {
-    setIsSavedState(!isSavedState);
+    const newSavedState = !isSavedState;
+    setIsSavedState(newSavedState);
     onSave?.(company.id);
-    toast.addSuccess(isSavedState ? 'Company removed from saved' : 'Company saved successfully');
+    toast.addSuccess(newSavedState ? 'Company saved successfully' : 'Company removed from saved');
   };
 
   // Handle share
   const handleShare = () => {
     onShare?.(company.id);
-    if (navigator.share) {
+    if (typeof navigator !== 'undefined' && navigator.share) {
       navigator.share({
         title: `${company.name} - Company`,
         text: `Check out ${company.name} on AI Seeker`,
         url: `${window.location.origin}/companies/${company.slug}`,
-      });
+      }).catch(() => { });
     }
   };
 
@@ -164,7 +198,7 @@ export const CompanyDetail = ({
       return { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
     }
     const distribution: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
-    company.reviews.forEach((review: any) => {
+    company.reviews.forEach((review) => {
       const rating = review.rating || 5;
       distribution[rating] = (distribution[rating] || 0) + 1;
     });
@@ -174,7 +208,7 @@ export const CompanyDetail = ({
   // Get average rating
   const getAverageRating = () => {
     if (!company.reviews || company.reviews.length === 0) return company.rating || 0;
-    const sum = company.reviews.reduce((acc: number, review: any) => acc + (review.rating || 0), 0);
+    const sum = company.reviews.reduce((acc, review) => acc + (review.rating || 0), 0);
     return sum / company.reviews.length;
   };
 
@@ -213,7 +247,14 @@ export const CompanyDetail = ({
             getLogoGradient(company.name)
           )}>
             {company.logo_url ? (
-              <img src={company.logo_url} alt={company.name} className="w-16 h-16 rounded-xl object-cover" />
+              <img
+                src={company.logo_url}
+                alt={company.name}
+                className="w-16 h-16 rounded-xl object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
+              />
             ) : (
               getInitials(company.name)
             )}
@@ -482,7 +523,7 @@ export const CompanyDetail = ({
         {/* Jobs Tab Content */}
         <TabsContent value="jobs" className="space-y-4 focus-visible:outline-none">
           {company.jobs && company.jobs.length > 0 ? (
-            company.jobs.map((job: any) => (
+            company.jobs.map((job) => (
               <Link key={job.id || job.slug} href={`/jobs/${job.slug}`} className="block">
                 <Card className="p-6 rounded-3xl bg-white/5 backdrop-blur-2xl border border-white/10 hover:border-primary/40 hover:bg-white/[0.07] hover:shadow-2xl transition-all group">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -605,7 +646,7 @@ export const CompanyDetail = ({
               </Card>
 
               {/* Individual Reviews */}
-              {company.reviews.map((review: any) => (
+              {company.reviews.map((review) => (
                 <Card key={review.id || review.author} className="p-6 rounded-3xl bg-white/5 backdrop-blur-2xl border border-white/10 shadow-xl">
                   <div className="flex items-start gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary/20 to-purple-500/20 border border-primary/30 flex items-center justify-center text-sm font-bold text-primary flex-shrink-0 shadow-inner">

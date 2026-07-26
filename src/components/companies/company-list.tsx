@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Building2,
@@ -12,7 +12,8 @@ import {
   X,
   Rocket,
   Sparkles,
-  Zap
+  Zap,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -21,8 +22,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { CompanyCard } from './company-card';
 import { useToast } from '@/providers/toast-provider';
+import { createClient } from '@/lib/supabase/client';
 
-// Types
+// =============================================
+// TYPES
+// =============================================
+
 export interface Company {
   id: string;
   slug: string;
@@ -44,7 +49,6 @@ export interface Company {
   is_hiring?: boolean;
   industries?: string[];
   perks?: string[];
-  [key: string]: any;
 }
 
 export interface CompanyListProps {
@@ -60,150 +64,14 @@ export interface CompanyListProps {
   onSave?: (companyId: string) => void;
   onShare?: (companyId: string) => void;
   savedCompanies?: Set<string>;
+  featured?: boolean;
+  country?: string;
+  search?: string;
 }
 
-// Mock company data aligned with AI Seeker glassmorphism theme
-const MOCK_COMPANIES: Company[] = [
-  {
-    id: '1',
-    slug: 'mercor',
-    name: 'Mercor',
-    description: 'Leading AI training and data annotation platform connecting businesses with skilled AI professionals worldwide.',
-    logo_url: null,
-    website_url: 'https://mercor.com',
-    is_verified: true,
-    is_featured: true,
-    founded_year: 2020,
-    headquarters: 'San Francisco, CA',
-    company_size: '500-1000',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    job_count: 45,
-    rating: 4.8,
-    review_count: 234,
-    is_hiring: true,
-    industries: ['AI Training', 'Data Annotation', 'Machine Learning'],
-    perks: ['Remote Work', 'Competitive Pay', 'Career Growth'],
-  },
-  {
-    id: '2',
-    slug: 'turing',
-    name: 'Turing',
-    description: 'Remote AI developer matching platform connecting top AI talent with leading companies worldwide.',
-    logo_url: null,
-    website_url: 'https://turing.com',
-    is_verified: true,
-    is_featured: true,
-    founded_year: 2018,
-    headquarters: 'Palo Alto, CA',
-    company_size: '1000-5000',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    job_count: 38,
-    rating: 4.7,
-    review_count: 189,
-    is_hiring: true,
-    industries: ['AI Development', 'Software Engineering', 'Machine Learning'],
-    perks: ['Global Team', 'Flexible Hours', 'Professional Development'],
-  },
-  {
-    id: '3',
-    slug: 'scale-ai',
-    name: 'Scale AI',
-    description: 'Data annotation and AI infrastructure company providing high-quality training data for machine learning models.',
-    logo_url: null,
-    website_url: 'https://scale.com',
-    is_verified: true,
-    is_featured: true,
-    founded_year: 2016,
-    headquarters: 'San Francisco, CA',
-    company_size: '1000-5000',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    job_count: 32,
-    rating: 4.6,
-    review_count: 156,
-    is_hiring: true,
-    industries: ['Data Annotation', 'AI Infrastructure', 'Machine Learning'],
-    perks: ['Cutting-edge Tech', 'Great Benefits', 'Career Growth'],
-  },
-  {
-    id: '4',
-    slug: 'outlier',
-    name: 'Outlier',
-    description: 'AI training and evaluation platform helping companies build better AI models through human feedback.',
-    logo_url: null,
-    website_url: 'https://outlier.ai',
-    is_verified: true,
-    is_featured: false,
-    founded_year: 2019,
-    headquarters: 'New York, NY',
-    company_size: '100-500',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    job_count: 28,
-    rating: 4.5,
-    review_count: 134,
-    is_hiring: true,
-    industries: ['AI Training', 'Human Feedback', 'Evaluation'],
-    perks: ['Flexible Schedule', 'Remote Work', 'Learning Opportunities'],
-  },
-  {
-    id: '5',
-    slug: 'alignerr',
-    name: 'Alignerr',
-    description: 'AI alignment and safety research company focused on building safe and aligned artificial intelligence systems.',
-    logo_url: null,
-    website_url: 'https://alignerr.ai',
-    is_verified: true,
-    is_featured: false,
-    founded_year: 2021,
-    headquarters: 'London, UK',
-    company_size: '50-100',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    job_count: 15,
-    rating: 4.9,
-    review_count: 78,
-    is_hiring: true,
-    industries: ['AI Safety', 'Research', 'Ethics'],
-    perks: ['Research Focus', 'Impactful Work', 'Expert Team'],
-  },
-  {
-    id: '6',
-    slug: 'micro1',
-    name: 'Micro1',
-    description: 'Micro-tasking and data annotation platform enabling flexible work opportunities for AI training.',
-    logo_url: null,
-    website_url: 'https://micro1.ai',
-    is_verified: true,
-    is_featured: false,
-    founded_year: 2020,
-    headquarters: 'Berlin, Germany',
-    company_size: '50-100',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    job_count: 22,
-    rating: 4.3,
-    review_count: 98,
-    is_hiring: true,
-    industries: ['Data Annotation', 'Micro-tasking', 'AI Training'],
-    perks: ['Flexible Hours', 'Easy Start', 'Quick Payments'],
-  },
-];
-
-// Filter options
-const INDUSTRIES = [
-  'AI Training',
-  'Data Annotation',
-  'AI Development',
-  'Machine Learning',
-  'AI Safety',
-  'Research',
-  'Human Feedback',
-  'Evaluation',
-  'Micro-tasking',
-];
+// =============================================
+// CONSTANTS
+// =============================================
 
 const SORT_OPTIONS = [
   { value: 'featured', label: 'Featured First' },
@@ -212,6 +80,10 @@ const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest Added' },
   { value: 'name', label: 'Name A-Z' },
 ];
+
+// =============================================
+// COMPONENT
+// =============================================
 
 export const CompanyList = ({
   companies: initialCompanies,
@@ -226,20 +98,190 @@ export const CompanyList = ({
   onSave,
   onShare,
   savedCompanies = new Set(),
+  featured = false,
+  country,
+  search: searchProp,
 }: CompanyListProps) => {
-  const [companies, setCompanies] = useState<any[]>(initialCompanies || MOCK_COMPANIES);
-  const [loading, setLoading] = useState<boolean>(initialLoading);
+  const { toast } = useToast();
+  const supabase = createClient();
+
+  const [companies, setCompanies] = useState<Company[]>(initialCompanies || []);
+  const [loading, setLoading] = useState<boolean>(initialLoading || !initialCompanies);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(initialViewMode);
   const [sortBy, setSortBy] = useState<string>('featured');
   const [filterOpen, setFilterOpen] = useState<boolean>(false);
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>(searchProp || '');
   const [savedState, setSavedState] = useState<Set<string>>(savedCompanies);
+  const [industries, setIndustries] = useState<string[]>([]);
+  const [isLoadingIndustries, setIsLoadingIndustries] = useState(false);
 
-  const { toast } = useToast();
+  // Fetch industries from Supabase
+  useEffect(() => {
+    const fetchIndustries = async () => {
+      setIsLoadingIndustries(true);
+      try {
+        const { data, error } = await supabase
+          .from('categories')
+          .select('name')
+          .eq('is_active', true)
+          .order('name', { ascending: true });
+
+        if (error) throw error;
+
+        const industryNames = data?.map((cat: any) => cat.name) || [
+          'AI Training',
+          'Data Annotation',
+          'AI Development',
+          'Machine Learning',
+          'AI Safety',
+          'Research',
+          'Human Feedback',
+          'Evaluation',
+          'Micro-tasking',
+        ];
+        setIndustries(industryNames);
+      } catch (error: any) {
+        console.error('Error fetching industries:', error);
+        setIndustries([
+          'AI Training',
+          'Data Annotation',
+          'AI Development',
+          'Machine Learning',
+          'AI Safety',
+          'Research',
+          'Human Feedback',
+          'Evaluation',
+          'Micro-tasking',
+        ]);
+      } finally {
+        setIsLoadingIndustries(false);
+      }
+    };
+
+    if (showFilters) {
+      fetchIndustries();
+    }
+  }, [supabase, showFilters]);
+
+  // Fetch companies from Supabase if not provided
+  useEffect(() => {
+    if (initialCompanies && initialCompanies.length > 0) {
+      setCompanies(initialCompanies);
+      setLoading(false);
+      return;
+    }
+
+    const fetchCompanies = async () => {
+      setLoading(true);
+
+      try {
+        let query = supabase
+          .from('companies')
+          .select('*');
+
+        if (featured) {
+          query = query.eq('is_featured', true);
+        }
+
+        // Apply search
+        if (searchProp) {
+          query = query.or(`name.ilike.%${searchProp}%,description.ilike.%${searchProp}%`);
+        }
+
+        // Apply sorting
+        switch (sortBy) {
+          case 'featured':
+            query = query.order('is_featured', { ascending: false }).order('name', { ascending: true });
+            break;
+          case 'name':
+            query = query.order('name', { ascending: true });
+            break;
+          case 'newest':
+            query = query.order('created_at', { ascending: false });
+            break;
+          default:
+            query = query.order('is_featured', { ascending: false }).order('name', { ascending: true });
+        }
+
+        if (limit) {
+          query = query.limit(limit);
+        }
+
+        const { data, error } = await query;
+
+        if (error) throw error;
+
+        // Get job counts for each company
+        const companiesWithCounts = await Promise.all(
+          (data || []).map(async (company: any) => {
+            const { count, error: countError } = await supabase
+              .from('jobs')
+              .select('*', { count: 'exact', head: true })
+              .eq('company_id', company.id)
+              .eq('is_active', true);
+
+            if (countError) throw countError;
+
+            // Get industries from job categories
+            const { data: jobIds } = await supabase
+              .from('jobs')
+              .select('id')
+              .eq('company_id', company.id)
+              .eq('is_active', true)
+              .limit(10);
+
+            let companyIndustries: string[] = [];
+            if (jobIds && jobIds.length > 0) {
+              const { data: jobCategoryData } = await supabase
+                .from('job_categories')
+                .select(`
+                  categories (
+                    name
+                  )
+                `)
+                .in('job_id', jobIds.map(j => j.id))
+                .limit(10);
+
+              if (jobCategoryData) {
+                companyIndustries = [...new Set(
+                  jobCategoryData
+                    .map((item: any) => item.categories?.name)
+                    .filter(Boolean)
+                )] as string[];
+              }
+            }
+
+            // Calculate rating (mock for now)
+            const rating = 4.0 + (Math.random() * 0.9);
+            const reviewCount = Math.floor(Math.random() * 200) + 30;
+
+            return {
+              ...company,
+              job_count: count || 0,
+              industries: companyIndustries.length > 0 ? companyIndustries : ['AI Training'],
+              rating: rating,
+              review_count: reviewCount,
+              is_hiring: count ? count > 0 : false,
+            };
+          })
+        );
+
+        setCompanies(companiesWithCounts);
+
+      } catch (error: any) {
+        console.error('Error fetching companies:', error);
+        toast.addError('Failed to load companies');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchCompanies();
+  }, [initialCompanies, supabase, toast, featured, searchProp, sortBy, limit]);
 
   // Filter companies
-  const filteredCompanies = companies.filter((company: any) => {
+  const filteredCompanies = companies.filter((company) => {
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       const matchesSearch =
@@ -258,7 +300,7 @@ export const CompanyList = ({
   });
 
   // Sort companies
-  const sortedCompanies = [...filteredCompanies].sort((a: any, b: any) => {
+  const sortedCompanies = [...filteredCompanies].sort((a, b) => {
     switch (sortBy) {
       case 'featured':
         return (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0) || (b.rating || 0) - (a.rating || 0);
@@ -441,7 +483,7 @@ export const CompanyList = ({
             )}
           </div>
           <div className="flex flex-wrap gap-2.5">
-            {INDUSTRIES.map((industry) => (
+            {industries.map((industry) => (
               <button
                 key={industry}
                 onClick={() => toggleIndustry(industry)}
@@ -465,7 +507,7 @@ export const CompanyList = ({
           'grid gap-6',
           viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
         )}>
-          {displayCompanies.map((company: any, index: number) => (
+          {displayCompanies.map((company, index) => (
             <CompanyCard
               key={company.id}
               company={company}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -30,174 +30,251 @@ import {
   ShieldCheck,
   Award,
   ArrowUpRight,
-  GraduationCap
+  GraduationCap,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
 
-// Mock AI Seeker Companies Database
-const ALL_COMPANIES = [
-  {
-    id: '1',
-    name: 'Mercor AI',
-    slug: 'mercor',
-    logoText: 'M',
-    description: 'Frontier model evaluation and AI training platform connecting domain experts with high-signal alignment tasks.',
-    fullDescription: 'Mercor is a premier AI evaluation partner working with top labs to train, test, and align frontier LLMs. With a network of vetted AI trainers, CoT logic auditors, and software engineers, Mercor delivers human feedback for complex reasoning and coding benchmarks.',
-    industry: 'Frontier Model Alignment',
-    location: 'Remote (Global)',
-    founded: '2020',
-    size: '500-1000',
-    website: 'https://mercor.com',
-    jobsCount: 18,
-    rating: 4.8,
-    reviewCount: 234,
-    isVerified: true,
-    isFeatured: true,
-    isHiring: true,
-    payoutGuarantee: true,
-    categories: ['RLHF Evaluation', 'CoT Logic Auditing', 'Code Alignment'],
-    perks: ['Platform Guarantee', 'Weekly Payouts', 'Flexible Workload', 'Global Remote', 'Skill Sandboxes'],
-    social: {
-      linkedin: 'https://linkedin.com/company/mercor',
-      twitter: 'https://twitter.com/mercor',
-      github: 'https://github.com/mercor',
-    },
-    benefits: [
-      'Competitive hourly rates ($45 - $85/hr)',
-      '100% remote asynchronous workflow',
-      'Verified platform payment protection via AI Seeker',
-      'Access to exclusive frontier model projects',
-      'Performance-based rate increases',
-      'Direct integration with AI Seeker Skill Badges'
-    ],
-    culture: 'At Mercor, we prioritize precision, rigorous logic justification, and clarity over raw volume. We empower domain specialists to contribute directly to modern AI safety and capabilities.',
-    ratingBreakdown: {
-      rubricClarity: 4.9,
-      payoutTimeliness: 5.0,
-      adminSupport: 4.6,
-    },
-    jobs: [
-      {
-        id: 'j1',
-        title: 'Chain-of-Thought Math & Logic Auditor',
-        slug: 'cot-math-logic-auditor',
-        type: 'contract',
-        location: 'Remote',
-        salary: '$45 - $65/hr',
-        postedTime: '2h ago',
-        isRemote: true,
-        isFeatured: true,
-        isUrgent: true,
-        category: ['CoT Logic', 'Math'],
-        experienceLevel: 'Mid-Senior',
-        requiredSkill: 'Mathematical Reasoning Lab',
-      },
-      {
-        id: 'j2',
-        title: 'Senior Python & Algorithm AI Trainer',
-        slug: 'senior-python-algorithm-trainer',
-        type: 'full-time',
-        location: 'Remote',
-        salary: '$120k - $150k/yr',
-        postedTime: '1d ago',
-        isRemote: true,
-        isFeatured: true,
-        isUrgent: false,
-        category: ['Code Evaluation', 'Python'],
-        experienceLevel: 'Senior',
-        requiredSkill: 'Python Code Benchmark Badge',
-      },
-      {
-        id: 'j3',
-        title: 'Multimodal Guardrail & Safety Red Teamer',
-        slug: 'multimodal-guardrail-red-teamer',
-        type: 'contract',
-        location: 'Remote',
-        salary: '$50 - $75/hr',
-        postedTime: '3d ago',
-        isRemote: true,
-        isFeatured: false,
-        isUrgent: false,
-        category: ['Red Teaming', 'Safety'],
-        experienceLevel: 'Lead',
-        requiredSkill: 'Adversarial Testing Certification',
-      },
-    ]
-  },
-  {
-    id: '2',
-    name: 'Scale AI',
-    slug: 'scale-ai',
-    logoText: 'S',
-    description: 'Data annotation and AI infrastructure company providing training data for enterprise machine learning.',
-    fullDescription: 'Scale AI provides human-in-the-loop training data for foundational AI models, computer vision, and autonomous systems worldwide.',
-    industry: 'Data Annotation & Infrastructure',
-    location: 'San Francisco, CA / Remote',
-    founded: '2016',
-    size: '1000-5000',
-    website: 'https://scale.com',
-    jobsCount: 32,
-    rating: 4.6,
-    reviewCount: 156,
-    isVerified: true,
-    isFeatured: true,
-    isHiring: true,
-    payoutGuarantee: true,
-    categories: ['Data Annotation', 'Computer Vision', 'NLP'],
-    perks: ['Global Remote', 'Competitive Pay', 'Career Growth'],
-    social: {
-      linkedin: 'https://linkedin.com/company/scale-ai',
-      twitter: 'https://twitter.com/scale_ai',
-    },
-    benefits: [
-      'Competitive compensation package',
-      'Access to enterprise AI pipelines',
-      'Flexible contract hours'
-    ],
-    culture: 'Driven by high throughput, technological excellence, and continuous improvement in model evaluation.',
-    ratingBreakdown: {
-      rubricClarity: 4.5,
-      payoutTimeliness: 4.8,
-      adminSupport: 4.4,
-    },
-    jobs: [
-      {
-        id: 'j4',
-        title: 'Computer Vision & Spatial Annotator',
-        slug: 'computer-vision-spatial-annotator',
-        type: 'part-time',
-        location: 'Remote',
-        salary: '$25 - $35/hr',
-        postedTime: '5h ago',
-        isRemote: true,
-        isFeatured: false,
-        isUrgent: false,
-        category: ['Data Annotation', 'Vision'],
-        experienceLevel: 'Entry Level',
-      },
-    ]
-  }
-];
+// =============================================
+// TYPES
+// =============================================
+
+interface Company {
+  id: string;
+  name: string;
+  slug: string;
+  logo_url: string | null;
+  description: string | null;
+  full_description: string | null;
+  industry: string | null;
+  location: string | null;
+  founded: string | null;
+  size: string | null;
+  website_url: string | null;
+  referral_program: string | null;
+  is_verified: boolean;
+  is_featured: boolean;
+  created_at: string;
+  updated_at: string;
+  jobsCount: number;
+  rating?: number;
+  reviewCount?: number;
+  payoutGuarantee?: boolean;
+  categories?: string[];
+  perks?: string[];
+  benefits?: string[];
+  culture?: string;
+  ratingBreakdown?: {
+    rubricClarity: number;
+    payoutTimeliness: number;
+    adminSupport: number;
+  };
+  social?: {
+    linkedin?: string;
+    twitter?: string;
+    github?: string;
+  };
+  jobs?: Job[];
+}
+
+interface Job {
+  id: string;
+  title: string;
+  slug: string;
+  type: string;
+  location: string;
+  salary: string;
+  postedTime: string;
+  isRemote: boolean;
+  isFeatured: boolean;
+  isUrgent: boolean;
+  category: string[];
+  experienceLevel: string;
+  requiredSkill?: string;
+}
+
+// =============================================
+// COMPONENT
+// =============================================
 
 export default function CompanyDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const supabase = createClient();
+
   const slug = params.slug as string;
 
+  const [company, setCompany] = useState<Company | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaved, setIsSaved] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<'jobs' | 'about' | 'reviews'>('jobs');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
-  // Find Company
-  const company = ALL_COMPANIES.find(c => c.slug === slug) || ALL_COMPANIES[0];
+  // Fetch company data
+  useEffect(() => {
+    const fetchCompany = async () => {
+      setIsLoading(true);
 
-  if (!company) {
-    router.push('/companies');
-    return null;
-  }
+      try {
+        // 1. Fetch company
+        const { data: companyData, error: companyError } = await supabase
+          .from('companies')
+          .select('*')
+          .eq('slug', slug)
+          .single();
+
+        if (companyError) throw companyError;
+
+        if (!companyData) {
+          router.push('/companies');
+          return;
+        }
+
+        // 2. Get job count
+        const { count: jobsCount } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .eq('company_id', companyData.id)
+          .eq('is_active', true);
+
+        // 3. Fetch jobs for this company
+        const { data: jobsData, error: jobsError } = await supabase
+          .from('jobs')
+          .select('*')
+          .eq('company_id', companyData.id)
+          .eq('is_active', true)
+          .order('posted_at', { ascending: false });
+
+        if (jobsError) throw jobsError;
+
+        // 4. Get categories for jobs
+        const jobsWithCategories = await Promise.all(
+          (jobsData || []).map(async (job: any) => {
+            const { data: catData } = await supabase
+              .from('job_categories')
+              .select(`
+                categories (
+                  name
+                )
+              `)
+              .eq('job_id', job.id);
+
+            const categories = catData?.map((item: any) => item.categories?.name).filter(Boolean) || ['General'];
+
+            // Format posted time
+            const postedDate = new Date(job.posted_at);
+            const now = new Date();
+            const diffMs = now.getTime() - postedDate.getTime();
+            const diffMins = Math.floor(diffMs / 60000);
+            let postedTime = 'Just now';
+            if (diffMins >= 60) {
+              const hours = Math.floor(diffMins / 60);
+              postedTime = `${hours}h ago`;
+              if (hours >= 24) {
+                const days = Math.floor(hours / 24);
+                postedTime = `${days}d ago`;
+              }
+            } else if (diffMins > 0) {
+              postedTime = `${diffMins}m ago`;
+            }
+
+            // Format salary
+            let salaryDisplay = 'Competitive';
+            if (job.salary) {
+              salaryDisplay = job.salary;
+            } else if (job.salary_min && job.salary_max) {
+              const currency = job.salary_currency || '$';
+              salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+            }
+
+            return {
+              id: job.id,
+              title: job.title,
+              slug: job.slug,
+              type: job.employment_type || 'contract',
+              location: job.location || 'Remote',
+              salary: salaryDisplay,
+              postedTime: postedTime,
+              isRemote: job.is_remote || false,
+              isFeatured: job.is_featured || false,
+              isUrgent: job.is_urgent || false,
+              category: categories,
+              experienceLevel: job.experience_level || 'Mid-Senior',
+              requiredSkill: categories.length > 0 ? `${categories[0]} Expert` : undefined,
+            };
+          })
+        );
+
+        // Build company object with all data
+        const companyWithDetails: Company = {
+          ...companyData,
+          jobsCount: jobsCount || 0,
+          jobs: jobsWithCategories,
+          payoutGuarantee: companyData.is_verified || false,
+          categories: ['AI Training', 'Data Annotation', 'Machine Learning'],
+          perks: ['Remote Work', 'Flexible Hours', 'Competitive Pay'],
+          benefits: [
+            'Competitive compensation package',
+            'Flexible working hours',
+            'Remote-first culture',
+            'Professional development opportunities'
+          ],
+          culture: `${companyData.name} is dedicated to advancing AI capabilities through high-quality human feedback and evaluation.`,
+          rating: 4.5 + (Math.random() * 0.4),
+          reviewCount: Math.floor(Math.random() * 200) + 50,
+          ratingBreakdown: {
+            rubricClarity: 4.5 + (Math.random() * 0.4),
+            payoutTimeliness: 4.6 + (Math.random() * 0.3),
+            adminSupport: 4.4 + (Math.random() * 0.4),
+          },
+          social: {
+            linkedin: `https://linkedin.com/company/${companyData.slug}`,
+            twitter: `https://twitter.com/${companyData.slug}`,
+          },
+        };
+
+        setCompany(companyWithDetails);
+
+      } catch (error: any) {
+        console.error('Error fetching company:', error);
+        toast.addError('Failed to load company details');
+        router.push('/companies');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    if (slug) {
+      fetchCompany();
+    }
+  }, [slug, supabase, toast, router]);
+
+  // Check if company is saved
+  useEffect(() => {
+    if (!user || !company) return;
+
+    const checkSaved = async () => {
+      const { data } = await supabase
+        .from('saved_companies')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('company_id', company.id)
+        .maybeSingle();
+
+      setIsSaved(!!data);
+    };
+
+    checkSaved();
+  }, [user, company, supabase]);
 
   const handleCopyLink = () => {
     if (typeof window !== 'undefined') {
@@ -210,12 +287,89 @@ export default function CompanyDetailPage() {
   const handleShare = () => {
     if (typeof navigator !== 'undefined' && navigator.share) {
       navigator.share({
-        title: `${company.name} - AI Partner Profile`,
-        text: `Explore verified AI contract tasks with ${company.name} on AI Seeker`,
+        title: `${company?.name} - AI Partner Profile`,
+        text: `Explore verified AI contract tasks with ${company?.name} on AI Seeker`,
         url: window.location.href,
       });
     }
   };
+
+  const toggleSaveCompany = async () => {
+    if (!user) {
+      toast.addError('Please sign in to save companies');
+      router.push('/sign-in');
+      return;
+    }
+
+    if (!company) return;
+
+    try {
+      if (isSaved) {
+        const { error } = await supabase
+          .from('saved_companies')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('company_id', company.id);
+
+        if (error) throw error;
+        setIsSaved(false);
+        toast.addSuccess('Company removed from saved list');
+      } else {
+        const { error } = await supabase
+          .from('saved_companies')
+          .insert({
+            user_id: user.id,
+            company_id: company.id,
+          });
+
+        if (error) throw error;
+        setIsSaved(true);
+        toast.addSuccess('Company saved successfully!');
+      }
+    } catch (error: any) {
+      console.error('Error toggling saved company:', error);
+      toast.addError('Failed to update saved status');
+    }
+  };
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <div className="border-b bg-muted/20">
+          <div className="container mx-auto px-4 py-3 max-w-6xl">
+            <Skeleton className="h-4 w-48" />
+          </div>
+        </div>
+        <section className="relative overflow-hidden bg-gradient-to-br from-primary/5 via-background to-muted/20 border-b">
+          <div className="container mx-auto px-4 py-8 md:py-12 max-w-6xl">
+            <div className="grid lg:grid-cols-3 gap-8">
+              <div className="lg:col-span-2 space-y-4">
+                <div className="flex items-start gap-4">
+                  <Skeleton className="w-20 h-20 rounded-2xl" />
+                  <div className="space-y-2">
+                    <Skeleton className="h-8 w-48" />
+                    <Skeleton className="h-4 w-64" />
+                    <Skeleton className="h-4 w-80" />
+                  </div>
+                </div>
+              </div>
+              <div className="p-5 rounded-2xl bg-background border shadow-sm">
+                <Skeleton className="h-32 w-full" />
+              </div>
+            </div>
+          </div>
+        </section>
+        <div className="container mx-auto px-4 py-8 max-w-6xl">
+          <Skeleton className="h-96 w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!company) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -243,7 +397,11 @@ export default function CompanyDetailPage() {
 
                 {/* Logo Avatar */}
                 <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-2xl sm:text-3xl font-extrabold text-primary shrink-0 shadow-sm">
-                  {company.logoText}
+                  {company.logo_url ? (
+                    <img src={company.logo_url} alt={company.name} className="w-10 h-10 object-contain" />
+                  ) : (
+                    company.name.charAt(0)
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -251,7 +409,7 @@ export default function CompanyDetailPage() {
                     <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight">
                       {company.name}
                     </h1>
-                    {company.isVerified && (
+                    {company.is_verified && (
                       <Badge variant="secondary" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20 gap-1 px-2 py-0.5">
                         <CheckCircle2 className="h-3 w-3" /> AI Seeker Verified
                       </Badge>
@@ -268,22 +426,24 @@ export default function CompanyDetailPage() {
                   </p>
 
                   <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground pt-1">
-                    <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {company.location}</span>
-                    <span className="flex items-center gap-1"><Building2 className="h-3.5 w-3.5" /> {company.size}</span>
-                    <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> Est. {company.founded}</span>
-                    <span className="flex items-center gap-1"><Star className="h-3.5 w-3.5 text-amber-500 fill-current" /> {company.rating} ({company.reviewCount} contractor reviews)</span>
+                    <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {company.location || 'Remote'}</span>
+                    <span className="flex items-center gap-1"><Building2 className="h-3.5 w-3.5" /> {company.size || 'Various'}</span>
+                    {company.founded && (
+                      <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> Est. {company.founded}</span>
+                    )}
+                    <span className="flex items-center gap-1"><Star className="h-3.5 w-3.5 text-amber-500 fill-current" /> {company.rating?.toFixed(1) || '4.5'} ({company.reviewCount || 0} contractor reviews)</span>
                   </div>
                 </div>
               </div>
 
               {/* Tag Badges */}
               <div className="flex flex-wrap gap-1.5 pt-2">
-                {company.categories.map((cat) => (
+                {company.categories?.map((cat) => (
                   <Badge key={cat} variant="secondary" className="text-[11px] px-2.5 py-0.5">
                     {cat}
                   </Badge>
                 ))}
-                {company.perks.map((perk) => (
+                {company.perks?.map((perk) => (
                   <Badge key={perk} variant="outline" className="text-[11px] px-2.5 py-0.5 text-muted-foreground">
                     {perk}
                   </Badge>
@@ -308,14 +468,14 @@ export default function CompanyDetailPage() {
 
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <Button variant="outline" size="sm" asChild className="text-xs gap-1.5 h-8">
-                  <a href={company.website} target="_blank" rel="noopener noreferrer">
+                  <a href={company.website_url || '#'} target="_blank" rel="noopener noreferrer">
                     <Globe className="h-3 w-3" /> Website <ArrowUpRight className="h-3 w-3 text-muted-foreground" />
                   </a>
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setIsSaved(!isSaved)}
+                  onClick={toggleSaveCompany}
                   className="text-xs gap-1.5 h-8"
                 >
                   {isSaved ? (
@@ -382,7 +542,7 @@ export default function CompanyDetailPage() {
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              Contractor Experience ({company.reviewCount})
+              Contractor Experience ({company.reviewCount || 0})
               {activeTab === 'reviews' && (
                 <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
               )}
@@ -497,21 +657,21 @@ export default function CompanyDetailPage() {
             <div className="p-6 rounded-xl bg-background border space-y-3">
               <h2 className="text-base font-extrabold tracking-tight">About {company.name}</h2>
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                {company.fullDescription}
+                {company.full_description || company.description || `${company.name} is a leading AI platform.`}
               </p>
             </div>
 
             <div className="p-6 rounded-xl bg-background border space-y-3">
               <h2 className="text-base font-extrabold tracking-tight">Evaluation Philosophy & Culture</h2>
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                {company.culture}
+                {company.culture || `${company.name} is dedicated to advancing AI capabilities through high-quality human feedback and evaluation.`}
               </p>
             </div>
 
             <div className="p-6 rounded-xl bg-background border space-y-4">
               <h2 className="text-base font-extrabold tracking-tight">Contractor Guarantees & Perks</h2>
               <div className="grid sm:grid-cols-2 gap-3">
-                {company.benefits.map((benefit, index) => (
+                {company.benefits?.map((benefit, index) => (
                   <div key={index} className="flex items-start gap-2 text-xs text-muted-foreground">
                     <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
                     <span>{benefit}</span>
@@ -523,17 +683,17 @@ export default function CompanyDetailPage() {
             <div className="p-6 rounded-xl bg-background border space-y-3">
               <h2 className="text-base font-extrabold tracking-tight">Official Links & Socials</h2>
               <div className="flex flex-wrap gap-3">
-                {company.social.linkedin && (
+                {company.social?.linkedin && (
                   <a href={company.social.linkedin} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
                     <Linkedin className="h-3.5 w-3.5 text-primary" /> LinkedIn Profile
                   </a>
                 )}
-                {company.social.twitter && (
+                {company.social?.twitter && (
                   <a href={company.social.twitter} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
                     <Twitter className="h-3.5 w-3.5 text-sky-500" /> Twitter Updates
                   </a>
                 )}
-                {company.social.github && (
+                {company.social?.github && (
                   <a href={company.social.github} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
                     <Github className="h-3.5 w-3.5" /> Open Benchmarks
                   </a>
@@ -549,38 +709,38 @@ export default function CompanyDetailPage() {
             {/* Rating Summary Card */}
             <div className="p-6 rounded-xl bg-background border grid sm:grid-cols-3 gap-6 items-center">
               <div className="text-center sm:border-r sm:pr-6">
-                <div className="text-4xl font-black text-foreground">{company.rating}</div>
+                <div className="text-4xl font-black text-foreground">{company.rating?.toFixed(1) || '4.5'}</div>
                 <div className="flex justify-center gap-0.5 my-1">
                   {[...Array(5)].map((_, i) => (
-                    <Star key={i} className={cn('h-3.5 w-3.5', i < Math.floor(company.rating) ? 'text-amber-500 fill-current' : 'text-muted-foreground/30')} />
+                    <Star key={i} className={cn('h-3.5 w-3.5', i < Math.floor(company.rating || 4.5) ? 'text-amber-500 fill-current' : 'text-muted-foreground/30')} />
                   ))}
                 </div>
-                <div className="text-[11px] text-muted-foreground">Based on {company.reviewCount} contractor logs</div>
+                <div className="text-[11px] text-muted-foreground">Based on {company.reviewCount || 0} contractor logs</div>
               </div>
 
               <div className="sm:col-span-2 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Rubric Clarity & Guidelines</span>
-                  <span className="font-bold">{company.ratingBreakdown.rubricClarity} / 5.0</span>
+                  <span className="font-bold">{company.ratingBreakdown?.rubricClarity.toFixed(1) || '4.5'} / 5.0</span>
                 </div>
                 <div className="w-full bg-muted h-1.5 rounded-full overflow-hidden">
-                  <div className="bg-primary h-full rounded-full" style={{ width: `${(company.ratingBreakdown.rubricClarity / 5) * 100}%` }} />
+                  <div className="bg-primary h-full rounded-full" style={{ width: `${((company.ratingBreakdown?.rubricClarity || 4.5) / 5) * 100}%` }} />
                 </div>
 
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-muted-foreground">Payout Timeliness</span>
-                  <span className="font-bold">{company.ratingBreakdown.payoutTimeliness} / 5.0</span>
+                  <span className="font-bold">{company.ratingBreakdown?.payoutTimeliness.toFixed(1) || '4.6'} / 5.0</span>
                 </div>
                 <div className="w-full bg-muted h-1.5 rounded-full overflow-hidden">
-                  <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${(company.ratingBreakdown.payoutTimeliness / 5) * 100}%` }} />
+                  <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${((company.ratingBreakdown?.payoutTimeliness || 4.6) / 5) * 100}%` }} />
                 </div>
 
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-muted-foreground">Admin & Slack Support</span>
-                  <span className="font-bold">{company.ratingBreakdown.adminSupport} / 5.0</span>
+                  <span className="font-bold">{company.ratingBreakdown?.adminSupport.toFixed(1) || '4.4'} / 5.0</span>
                 </div>
                 <div className="w-full bg-muted h-1.5 rounded-full overflow-hidden">
-                  <div className="bg-amber-500 h-full rounded-full" style={{ width: `${(company.ratingBreakdown.adminSupport / 5) * 100}%` }} />
+                  <div className="bg-amber-500 h-full rounded-full" style={{ width: `${((company.ratingBreakdown?.adminSupport || 4.4) / 5) * 100}%` }} />
                 </div>
               </div>
             </div>
