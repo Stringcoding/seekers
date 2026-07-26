@@ -21,8 +21,13 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { useDebounce } from '@/lib/hooks/use-debounce';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
 
-// Types
+// =============================================
+// TYPES
+// =============================================
+
 export interface SearchSuggestion {
   id: string;
   type: 'job' | 'company' | 'category' | 'skill' | 'trending' | 'recent';
@@ -57,17 +62,9 @@ export interface SearchBarProps {
   onClear?: () => void;
 }
 
-// Mock suggestions
-const MOCK_SUGGESTIONS: SearchSuggestion[] = [
-  { id: '1', type: 'job', label: 'AI Training Specialist', icon: <Briefcase className="h-4 w-4" />, count: 45 },
-  { id: '2', type: 'job', label: 'Prompt Engineer', icon: <Briefcase className="h-4 w-4" />, count: 32 },
-  { id: '3', type: 'company', label: 'Mercor', icon: <Building2 className="h-4 w-4" />, count: 12 },
-  { id: '4', type: 'company', label: 'Turing', icon: <Building2 className="h-4 w-4" />, count: 8 },
-  { id: '5', type: 'category', label: 'Data Annotation', icon: <Hash className="h-4 w-4" />, count: 156 },
-  { id: '6', type: 'category', label: 'Machine Learning', icon: <Hash className="h-4 w-4" />, count: 89 },
-  { id: '7', type: 'skill', label: 'Python', icon: <Zap className="h-4 w-4" />, count: 234 },
-  { id: '8', type: 'skill', label: 'JavaScript', icon: <Zap className="h-4 w-4" />, count: 167 },
-];
+// =============================================
+// CONSTANTS
+// =============================================
 
 const TRENDING_SEARCHES = [
   'AI Training',
@@ -80,6 +77,32 @@ const TRENDING_SEARCHES = [
   'Translation',
 ];
 
+const VARIANT_STYLES = {
+  default: 'bg-background/80 dark:bg-slate-900/80 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-lg shadow-black/5',
+  hero: 'bg-background/70 dark:bg-slate-950/70 backdrop-blur-2xl border-2 border-white/30 dark:border-white/15 shadow-2xl shadow-primary/10',
+  compact: 'bg-muted/60 dark:bg-slate-900/60 backdrop-blur-md border border-border/60',
+  minimal: 'bg-transparent border-0 shadow-none',
+};
+
+const SIZE_STYLES = {
+  sm: 'h-9 text-xs px-3',
+  default: 'h-11 text-sm px-4',
+  lg: 'h-14 text-base px-5',
+};
+
+const ROUNDED_STYLES = {
+  none: 'rounded-none',
+  sm: 'rounded-lg',
+  default: 'rounded-xl',
+  lg: 'rounded-2xl',
+  xl: 'rounded-3xl',
+  full: 'rounded-full',
+};
+
+// =============================================
+// COMPONENT
+// =============================================
+
 export const SearchBar = ({
   placeholder = 'Search jobs, companies, or skills...',
   className,
@@ -87,7 +110,7 @@ export const SearchBar = ({
   onSuggestionClick,
   autoFocus = false,
   variant = 'default',
-  suggestions: initialSuggestions = MOCK_SUGGESTIONS,
+  suggestions: initialSuggestions = [],
   trendingSearches: initialTrending = TRENDING_SEARCHES,
   recentSearches: initialRecent = [],
   showVoiceSearch = true,
@@ -104,12 +127,15 @@ export const SearchBar = ({
   onClear,
 }: SearchBarProps) => {
   const router = useRouter();
+  const { toast } = useToast();
+  const supabase = createClient();
+
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
-  const [trendingSearches, setTrendingSearches] = useState(initialTrending);
+  const [trendingSearches] = useState(initialTrending);
   const [recentSearches, setRecentSearches] = useState<string[]>(initialRecent);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [showTrendingState, setShowTrendingState] = useState(true);
@@ -145,7 +171,7 @@ export const SearchBar = ({
     });
   }, []);
 
-  // Generate suggestions based on query
+  // Fetch real suggestions from Supabase
   useEffect(() => {
     if (!debouncedQuery.trim()) {
       setShowTrendingState(true);
@@ -154,38 +180,110 @@ export const SearchBar = ({
       return;
     }
 
-    setIsLoading(true);
-    setShowTrendingState(false);
+    const fetchSuggestions = async () => {
+      setIsLoading(true);
+      setShowTrendingState(false);
 
-    const queryLower = debouncedQuery.toLowerCase();
-    const filtered = initialSuggestions.filter(s =>
-      s.label.toLowerCase().includes(queryLower)
-    );
+      try {
+        const queryLower = debouncedQuery.toLowerCase();
+        const newSuggestions: SearchSuggestion[] = [];
 
-    if (debouncedQuery.length > 2) {
-      const extraSuggestions: SearchSuggestion[] = [
-        {
-          id: 'extra-1',
-          type: 'job',
-          label: `${debouncedQuery} AI Trainer`,
-          icon: <Briefcase className="h-4 w-4" />,
-          count: Math.floor(Math.random() * 50) + 10,
-        },
-        {
-          id: 'extra-2',
-          type: 'skill',
-          label: `${debouncedQuery} Development`,
-          icon: <Zap className="h-4 w-4" />,
-          count: Math.floor(Math.random() * 30) + 5,
-        },
-      ];
-      setSuggestions([...filtered, ...extraSuggestions]);
-    } else {
-      setSuggestions(filtered);
-    }
+        // 1. Search jobs
+        const { data: jobsData } = await supabase
+          .from('jobs')
+          .select('id, title, slug')
+          .ilike('title', `%${queryLower}%`)
+          .eq('is_active', true)
+          .limit(3);
 
-    setIsLoading(false);
-  }, [debouncedQuery, initialSuggestions]);
+        jobsData?.forEach((job: any) => {
+          newSuggestions.push({
+            id: `job-${job.id}`,
+            type: 'job',
+            label: job.title,
+            icon: <Briefcase className="h-4 w-4" />,
+            slug: job.slug,
+          });
+        });
+
+        // 2. Search companies
+        const { data: companiesData } = await supabase
+          .from('companies')
+          .select('id, name, slug')
+          .ilike('name', `%${queryLower}%`)
+          .limit(2);
+
+        companiesData?.forEach((company: any) => {
+          newSuggestions.push({
+            id: `company-${company.id}`,
+            type: 'company',
+            label: company.name,
+            icon: <Building2 className="h-4 w-4" />,
+            slug: company.slug,
+          });
+        });
+
+        // 3. Search categories
+        const { data: categoriesData } = await supabase
+          .from('categories')
+          .select('id, name, slug')
+          .ilike('name', `%${queryLower}%`)
+          .eq('is_active', true)
+          .limit(2);
+
+        categoriesData?.forEach((cat: any) => {
+          newSuggestions.push({
+            id: `category-${cat.id}`,
+            type: 'category',
+            label: cat.name,
+            icon: <Hash className="h-4 w-4" />,
+            slug: cat.slug,
+          });
+        });
+
+        // 4. If no results, add fallback suggestions
+        if (newSuggestions.length === 0 && debouncedQuery.length > 1) {
+          newSuggestions.push({
+            id: 'fallback-1',
+            type: 'job',
+            label: `${debouncedQuery} AI Trainer`,
+            icon: <Briefcase className="h-4 w-4" />,
+          });
+          newSuggestions.push({
+            id: 'fallback-2',
+            type: 'skill',
+            label: `${debouncedQuery} Specialist`,
+            icon: <Zap className="h-4 w-4" />,
+          });
+        }
+
+        setSuggestions(newSuggestions.slice(0, 8));
+
+      } catch (error: any) {
+        console.error('Error fetching suggestions:', error);
+        // Fallback to static suggestions
+        const fallback: SearchSuggestion[] = [
+          {
+            id: 'fallback-1',
+            type: 'job',
+            label: `${debouncedQuery} AI Trainer`,
+            icon: <Briefcase className="h-4 w-4" />,
+          },
+          {
+            id: 'fallback-2',
+            type: 'skill',
+            label: `${debouncedQuery} Development`,
+            icon: <Zap className="h-4 w-4" />,
+          },
+        ];
+        setSuggestions(fallback);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchSuggestions();
+  }, [debouncedQuery, supabase]);
 
   // Handle click outside
   useEffect(() => {
@@ -271,7 +369,7 @@ export const SearchBar = ({
   const handleVoiceSearch = () => {
     const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognitionAPI) {
-      alert('Voice search is not supported in your browser');
+      toast.addError('Voice search is not supported in your browser');
       return;
     }
 
@@ -289,7 +387,10 @@ export const SearchBar = ({
       setIsListening(false);
     };
 
-    recognition.onerror = () => setIsListening(false);
+    recognition.onerror = () => {
+      setIsListening(false);
+      toast.addError('Voice recognition failed. Please try again.');
+    };
     recognition.onend = () => setIsListening(false);
     recognition.start();
   };
@@ -380,29 +481,6 @@ export const SearchBar = ({
 
   const displayItems = getDisplayItems();
 
-  // Glassmorphism Variant Styles
-  const variantStyles = {
-    default: 'bg-background/80 dark:bg-slate-900/80 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-lg shadow-black/5',
-    hero: 'bg-background/70 dark:bg-slate-950/70 backdrop-blur-2xl border-2 border-white/30 dark:border-white/15 shadow-2xl shadow-primary/10',
-    compact: 'bg-muted/60 dark:bg-slate-900/60 backdrop-blur-md border border-border/60',
-    minimal: 'bg-transparent border-0 shadow-none',
-  };
-
-  const sizeStyles = {
-    sm: 'h-9 text-xs px-3',
-    default: 'h-11 text-sm px-4',
-    lg: 'h-14 text-base px-5',
-  };
-
-  const roundedStyles = {
-    none: 'rounded-none',
-    sm: 'rounded-lg',
-    default: 'rounded-xl',
-    lg: 'rounded-2xl',
-    xl: 'rounded-3xl',
-    full: 'rounded-full',
-  };
-
   if (loading) {
     return (
       <div className={cn('flex items-center gap-3', className)}>
@@ -411,6 +489,9 @@ export const SearchBar = ({
       </div>
     );
   }
+
+  // Show recent searches when query is empty and not showing trending
+  const showRecentSearches = !query && showRecent && recentSearches.length > 0;
 
   return (
     <div
@@ -431,9 +512,9 @@ export const SearchBar = ({
       {/* Main Search Bar Wrapper */}
       <div className={cn(
         'relative flex items-center w-full transition-all duration-300 z-10',
-        variantStyles[variant],
+        VARIANT_STYLES[variant as keyof typeof VARIANT_STYLES] || VARIANT_STYLES.default,
         isFocused ? 'ring-2 ring-primary/40 shadow-xl shadow-primary/10' : 'hover:border-primary/40',
-        roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default,
+        ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default,
         fullWidth && 'w-full'
       )}>
         {/* Search Icon */}
@@ -464,7 +545,7 @@ export const SearchBar = ({
           className={cn(
             'flex-1 bg-transparent outline-none px-3 font-medium text-foreground',
             'placeholder:text-muted-foreground/60',
-            sizeStyles[size],
+            SIZE_STYLES[size as keyof typeof SIZE_STYLES] || SIZE_STYLES.default,
             disabled && 'opacity-50 cursor-not-allowed'
           )}
           aria-label="Search"
@@ -539,7 +620,7 @@ export const SearchBar = ({
           )}
         >
           {/* Recent Searches Section */}
-          {!query && showRecent && recentSearches.length > 0 && (
+          {showRecentSearches && (
             <div className="border-b border-border/50 p-2">
               <div className="flex items-center justify-between px-3 py-1.5">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">

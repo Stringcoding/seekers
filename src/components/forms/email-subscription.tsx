@@ -20,8 +20,12 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@/providers/toast-provider';
+import { createClient } from '@/lib/supabase/client';
 
-// Types
+// =============================================
+// TYPES
+// =============================================
+
 export interface EmailSubscriptionProps {
   className?: string;
   variant?: 'default' | 'compact' | 'minimal' | 'hero';
@@ -47,6 +51,36 @@ export interface EmailSubscriptionProps {
   rounded?: 'none' | 'sm' | 'default' | 'lg' | 'xl' | 'full';
   autoFocus?: boolean;
 }
+
+// =============================================
+// CONSTANTS
+// =============================================
+
+const SIZE_STYLES = {
+  sm: 'h-9 text-xs',
+  default: 'h-11 text-sm',
+  lg: 'h-13 text-base',
+};
+
+const ROUNDED_STYLES = {
+  none: 'rounded-none',
+  sm: 'rounded-lg',
+  default: 'rounded-xl',
+  lg: 'rounded-2xl',
+  xl: 'rounded-3xl',
+  full: 'rounded-full',
+};
+
+const VARIANT_STYLES = {
+  default: 'bg-background/80 dark:bg-slate-900/80 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-xl shadow-black/5',
+  compact: 'bg-muted/50 dark:bg-slate-900/50 backdrop-blur-md border border-border/60 shadow-md',
+  minimal: 'bg-transparent border-0 shadow-none',
+  hero: 'bg-background/70 dark:bg-slate-950/70 backdrop-blur-2xl border-2 border-white/30 dark:border-white/15 shadow-2xl shadow-primary/10',
+};
+
+// =============================================
+// COMPONENT
+// =============================================
 
 export const EmailSubscription = ({
   className,
@@ -78,6 +112,8 @@ export const EmailSubscription = ({
   autoFocus = false,
 }: EmailSubscriptionProps) => {
   const { toast } = useToast();
+  const supabase = createClient();
+
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(initialLoading);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -108,11 +144,43 @@ export const EmailSubscription = ({
     setIsLoading(true);
 
     try {
+      // Check if email already exists
+      const { data: existing, error: checkError } = await supabase
+        .from('subscribers')
+        .select('email')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (checkError) throw checkError;
+
+      if (existing) {
+        // If already subscribed but inactive, reactivate
+        const { error: updateError } = await supabase
+          .from('subscribers')
+          .update({
+            is_active: true,
+            unsubscribed_at: null,
+            subscribed_at: new Date().toISOString(),
+          })
+          .eq('email', email);
+
+        if (updateError) throw updateError;
+      } else {
+        // Insert new subscriber
+        const { error: insertError } = await supabase
+          .from('subscribers')
+          .insert({
+            email: email,
+            subscribed_at: new Date().toISOString(),
+            is_active: true,
+          });
+
+        if (insertError) throw insertError;
+      }
+
+      // If custom onSubscribe is provided, use it
       if (onSubscribe) {
         await onSubscribe(email);
-      } else {
-        // Simulate API call
-        await new Promise(resolve => setTimeout(resolve, 1500));
       }
 
       setIsSuccess(true);
@@ -141,31 +209,6 @@ export const EmailSubscription = ({
     }
   };
 
-  // Size styles
-  const sizeStyles = {
-    sm: 'h-9 text-xs',
-    default: 'h-11 text-sm',
-    lg: 'h-13 text-base',
-  };
-
-  // Rounded styles
-  const roundedStyles = {
-    none: 'rounded-none',
-    sm: 'rounded-lg',
-    default: 'rounded-xl',
-    lg: 'rounded-2xl',
-    xl: 'rounded-3xl',
-    full: 'rounded-full',
-  };
-
-  // Glassmorphic Variant Styles
-  const variantStyles = {
-    default: 'bg-background/80 dark:bg-slate-900/80 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-xl shadow-black/5',
-    compact: 'bg-muted/50 dark:bg-slate-900/50 backdrop-blur-md border border-border/60 shadow-md',
-    minimal: 'bg-transparent border-0 shadow-none',
-    hero: 'bg-background/70 dark:bg-slate-950/70 backdrop-blur-2xl border-2 border-white/30 dark:border-white/15 shadow-2xl shadow-primary/10',
-  };
-
   // Loading state
   if (initialLoading) {
     return (
@@ -181,7 +224,7 @@ export const EmailSubscription = ({
     return (
       <Card className={cn(
         'p-8 text-center bg-background/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-2xl shadow-emerald-500/10',
-        roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default,
+        ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default,
         className
       )}>
         <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-4 animate-in zoom-in-50 duration-300">
@@ -215,7 +258,7 @@ export const EmailSubscription = ({
             onBlur={handleBlur}
             className={cn(
               'pl-10 bg-background/80 dark:bg-slate-900/80 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-sm transition-all duration-300 focus:ring-2 focus:ring-primary/40',
-              roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default,
+              ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default,
               error && 'border-destructive'
             )}
             disabled={disabled || isLoading}
@@ -227,7 +270,7 @@ export const EmailSubscription = ({
           disabled={disabled || isLoading || !email}
           className={cn(
             'gap-1.5 font-medium shadow-md transition-all duration-300 hover:shadow-primary/25 hover:scale-[1.02] active:scale-[0.98]',
-            roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default
+            ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default
           )}
         >
           {isLoading ? (
@@ -248,7 +291,7 @@ export const EmailSubscription = ({
     return (
       <Card className={cn(
         'p-5 bg-background/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-xl',
-        roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default,
+        ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default,
         className
       )}>
         <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -275,7 +318,7 @@ export const EmailSubscription = ({
                 onBlur={handleBlur}
                 className={cn(
                   'bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border-border/80 transition-all duration-300',
-                  roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default,
+                  ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default,
                   error && 'border-destructive'
                 )}
                 disabled={disabled || isLoading}
@@ -286,7 +329,7 @@ export const EmailSubscription = ({
               disabled={disabled || isLoading || !email}
               className={cn(
                 'gap-1.5 font-medium shadow-md transition-all duration-300 hover:shadow-primary/25',
-                roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default
+                ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default
               )}
             >
               {isLoading ? (
@@ -351,7 +394,7 @@ export const EmailSubscription = ({
               onBlur={handleBlur}
               className={cn(
                 'pl-11 h-12 text-base bg-background/80 dark:bg-slate-900/80 backdrop-blur-xl border-2 border-white/30 dark:border-white/15 shadow-xl transition-all duration-300 focus:ring-2 focus:ring-primary/40',
-                roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default,
+                ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default,
                 error && 'border-destructive'
               )}
               disabled={disabled || isLoading}
@@ -364,7 +407,7 @@ export const EmailSubscription = ({
             size="lg"
             className={cn(
               'gap-2 h-12 px-7 font-medium bg-gradient-to-r from-primary to-purple-600 text-white shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300',
-              roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default
+              ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default
             )}
           >
             {isLoading ? (
@@ -417,7 +460,7 @@ export const EmailSubscription = ({
   return (
     <Card className={cn(
       'p-6 bg-background/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-2xl shadow-black/5',
-      roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default,
+      ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default,
       className
     )}>
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -448,8 +491,8 @@ export const EmailSubscription = ({
               onBlur={handleBlur}
               className={cn(
                 'pl-10 bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border-border/80 transition-all duration-300',
-                roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default,
-                sizeStyles[size],
+                ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default,
+                SIZE_STYLES[size as keyof typeof SIZE_STYLES] || SIZE_STYLES.default,
                 error && 'border-destructive'
               )}
               disabled={disabled || isLoading}
@@ -461,8 +504,8 @@ export const EmailSubscription = ({
             disabled={disabled || isLoading || !email}
             className={cn(
               'gap-2 font-medium shadow-md transition-all duration-300 hover:shadow-primary/25 hover:scale-[1.02] active:scale-[0.98]',
-              sizeStyles[size],
-              roundedStyles[rounded as keyof typeof roundedStyles] || roundedStyles.default
+              SIZE_STYLES[size as keyof typeof SIZE_STYLES] || SIZE_STYLES.default,
+              ROUNDED_STYLES[rounded as keyof typeof ROUNDED_STYLES] || ROUNDED_STYLES.default
             )}
           >
             {isLoading ? (

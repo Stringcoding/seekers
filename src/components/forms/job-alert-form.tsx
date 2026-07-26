@@ -57,8 +57,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import { createClient } from '@/lib/supabase/client';
 
-// Types
+// =============================================
+// TYPES
+// =============================================
+
 export interface JobAlert {
   id?: string;
   user_id?: string;
@@ -79,7 +83,7 @@ export interface JobAlert {
 export interface JobAlertFormProps {
   className?: string;
   alert?: JobAlert;
-  onSave?: (alert: any) => void;
+  onSave?: (alert: JobAlert) => void;
   onDelete?: (alertId: string) => void;
   onCancel?: () => void;
   loading?: boolean;
@@ -87,7 +91,10 @@ export interface JobAlertFormProps {
   readOnly?: boolean;
 }
 
-// Options
+// =============================================
+// CONSTANTS
+// =============================================
+
 const CATEGORIES = [
   'AI Training',
   'Data Annotation',
@@ -149,6 +156,10 @@ const FREQUENCY_OPTIONS = [
   { value: 'weekly', label: 'Weekly' },
 ];
 
+// =============================================
+// COMPONENT
+// =============================================
+
 export const JobAlertForm = ({
   className,
   alert,
@@ -161,6 +172,7 @@ export const JobAlertForm = ({
 }: JobAlertFormProps) => {
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
+  const supabase = createClient();
 
   const [isLoading, setIsLoading] = useState(initialLoading);
   const [isSaving, setIsSaving] = useState(false);
@@ -242,10 +254,51 @@ export const JobAlertForm = ({
     setIsSaving(true);
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Save to Supabase
+      const payload = {
+        user_id: user?.id,
+        keywords: formData.keywords,
+        categories: formData.categories,
+        countries: formData.countries,
+        employment_types: formData.employment_types,
+        experience_levels: formData.experience_levels,
+        salary_min: formData.salary_min,
+        salary_max: formData.salary_max,
+        salary_currency: formData.salary_currency,
+        frequency: formData.frequency,
+        is_active: formData.is_active,
+        updated_at: new Date().toISOString(),
+      };
 
-      onSave?.(formData);
-      toast.addSuccess('Job alert saved successfully! 🎉');
+      let result;
+      if (alert?.id) {
+        // Update existing alert
+        const { data, error } = await supabase
+          .from('job_alerts')
+          .update(payload)
+          .eq('id', alert.id)
+          .select()
+          .single();
+
+        if (error) throw error;
+        result = data;
+      } else {
+        // Create new alert
+        const { data, error } = await supabase
+          .from('job_alerts')
+          .insert({
+            ...payload,
+            created_at: new Date().toISOString(),
+          })
+          .select()
+          .single();
+
+        if (error) throw error;
+        result = data;
+      }
+
+      toast.addSuccess(alert?.id ? 'Job alert updated successfully! 🎉' : 'Job alert created successfully! 🎉');
+      onSave?.(result);
 
     } catch (error: any) {
       console.error('Error saving job alert:', error);
@@ -263,9 +316,15 @@ export const JobAlertForm = ({
     setIsDeleting(true);
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      onDelete?.(alert.id);
+      const { error } = await supabase
+        .from('job_alerts')
+        .delete()
+        .eq('id', alert.id);
+
+      if (error) throw error;
+
       toast.addSuccess('Job alert deleted successfully');
+      onDelete?.(alert.id);
 
     } catch (error: any) {
       console.error('Error deleting job alert:', error);
@@ -472,7 +531,7 @@ export const JobAlertForm = ({
     );
   }
 
-  // Default variant (Glassmorphic Masterpiece)
+  // Default variant
   return (
     <Card className={cn('p-6 sm:p-8 bg-background/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-2xl rounded-3xl relative overflow-hidden', className)}>
       {/* Decorative ambient glow */}
