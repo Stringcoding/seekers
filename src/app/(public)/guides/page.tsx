@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -24,139 +24,54 @@ import {
   Code2,
   ShieldAlert,
   SlidersHorizontal,
-  TrendingUp
+  TrendingUp,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
 
-// Mock AI Training Guides Data
-const GUIDES = [
-  {
-    id: '1',
-    title: 'Passing AI Qualification Exams: Scale AI, Mercor & Outlier',
-    slug: 'passing-ai-qualification-exams-guide',
-    excerpt: 'Step-by-step strategies to pass baseline logic, coding, and domain qualification assessments on major AI training platforms on your first attempt.',
-    author: 'Dr. Elena Rostova',
-    authorRole: 'Senior RLHF Specialist',
-    category: 'Career & Hiring',
-    tags: ['Qualifications', 'RLHF', 'Onboarding'],
-    readTime: 12,
-    views: 8420,
-    likes: 912,
-    date: '2026-02-10',
-    isFeatured: true,
-    isPopular: true,
-    isNew: false,
-    level: 'Beginner',
-    steps: 7,
-  },
-  {
-    id: '2',
-    title: 'Advanced RLHF Red Teaming: Boundary & Safety Testing',
-    slug: 'advanced-rlhf-red-teaming-boundary-safety-testing',
-    excerpt: 'Master adversarial prompt techniques, jailbreak detection, and harm taxonomy evaluations for frontier AI safety models.',
-    author: 'Marcus Vance',
-    authorRole: 'AI Safety Researcher',
-    category: 'AI Safety',
-    tags: ['Red Teaming', 'Safety', 'Prompting'],
-    readTime: 18,
-    views: 6150,
-    likes: 740,
-    date: '2026-02-01',
-    isFeatured: true,
-    isPopular: true,
-    isNew: false,
-    level: 'Advanced',
-    steps: 10,
-  },
-  {
-    id: '3',
-    title: 'LaTeX & Mathematical Reasoning for Model Fine-Tuning',
-    slug: 'latex-mathematical-reasoning-model-fine-tuning',
-    excerpt: 'A complete playbook on formatting complex step-by-step math proofs, multi-variable calculus, and physics reasoning for model evaluation.',
-    author: 'Sarah Chen',
-    authorRole: 'Math Domain Lead',
-    category: 'STEM & Math',
-    tags: ['Mathematics', 'LaTeX', 'Reasoning'],
-    readTime: 14,
-    views: 4320,
-    likes: 510,
-    date: '2026-01-20',
-    isFeatured: false,
-    isPopular: true,
-    isNew: false,
-    level: 'Intermediate',
-    steps: 8,
-  },
-  {
-    id: '4',
-    title: 'Code Evaluation Benchmarks: Python & C++ Multi-Turn Auditing',
-    slug: 'code-evaluation-benchmarks-python-cpp-auditing',
-    excerpt: 'How to write edge-case test suites, optimize space/time complexity explanations, and rank generated code completions effectively.',
-    author: 'Alex Rivera',
-    authorRole: 'Lead Technical Annotator',
-    category: 'Code Evaluation',
-    tags: ['Python', 'Code Quality', 'Algorithms'],
-    readTime: 15,
-    views: 3890,
-    likes: 420,
-    date: '2026-01-15',
-    isFeatured: false,
-    isPopular: false,
-    isNew: true,
-    level: 'Advanced',
-    steps: 6,
-  },
-  {
-    id: '5',
-    title: 'Chain-of-Thought (CoT) Prompting & Multimodal Verification',
-    slug: 'chain-of-thought-prompting-multimodal-verification',
-    excerpt: 'Deconstruct complex visual and textual reasoning tasks into structured CoT steps that maximize model alignment scores.',
-    author: 'Dr. Elena Rostova',
-    authorRole: 'Senior RLHF Specialist',
-    category: 'Prompt Engineering',
-    tags: ['CoT', 'Prompting', 'Multimodal'],
-    readTime: 10,
-    views: 2980,
-    likes: 310,
-    date: '2026-01-08',
-    isFeatured: false,
-    isPopular: false,
-    isNew: true,
-    level: 'Intermediate',
-    steps: 5,
-  },
-  {
-    id: '6',
-    title: 'Maximizing Earnings as an Async AI Domain Specialist',
-    slug: 'maximizing-earnings-async-ai-domain-specialist',
-    excerpt: 'Best practices for managing multi-platform project queues, maintaining high worker accuracy ratings, and scaling your hourly rates.',
-    author: 'Michael Okafor',
-    authorRole: 'AI Career Coach',
-    category: 'Career & Hiring',
-    tags: ['Earnings', 'Productivity', 'Freelancing'],
-    readTime: 9,
-    views: 5120,
-    likes: 680,
-    date: '2025-12-28',
-    isFeatured: false,
-    isPopular: true,
-    isNew: false,
-    level: 'Beginner',
-    steps: 5,
-  },
-];
+// =============================================
+// TYPES
+// =============================================
 
-// Level Badging Styles
+export interface Guide {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  author: string;
+  authorRole: string;
+  category: string;
+  tags: string[];
+  readTime: number;
+  views: number;
+  likes: number;
+  date: string;
+  isFeatured: boolean;
+  isPopular: boolean;
+  isNew: boolean;
+  level: 'Beginner' | 'Intermediate' | 'Advanced';
+  steps: number;
+  content?: string;
+  coverImage?: string;
+}
+
+// =============================================
+// CONSTANTS
+// =============================================
+
 const LEVEL_STYLES: Record<string, string> = {
   'Beginner': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
   'Intermediate': 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
   'Advanced': 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
 };
 
-// Filter Categories
 const CATEGORIES = [
   { name: 'All', icon: <BookOpen className="h-3.5 w-3.5" /> },
   { name: 'Career & Hiring', icon: <Briefcase className="h-3.5 w-3.5" /> },
@@ -166,7 +81,6 @@ const CATEGORIES = [
   { name: 'Prompt Engineering', icon: <Rocket className="h-3.5 w-3.5" /> },
 ];
 
-// Sort Options
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
   { value: 'popular', label: 'Most Popular' },
@@ -174,57 +88,251 @@ const SORT_OPTIONS = [
   { value: 'shortest', label: 'Shortest Read' },
 ];
 
+// =============================================
+// COMPONENT
+// =============================================
+
 export default function GuidesPage() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const supabase = createClient();
+
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('newest');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [savedGuides, setSavedGuides] = useState<Set<string>>(new Set());
 
+  // Fetch guides from Supabase
+  useEffect(() => {
+    const fetchGuides = async () => {
+      setIsLoading(true);
+
+      try {
+        // Fetch blog posts (guides)
+        const { data, error } = await supabase
+          .from('blog_posts')
+          .select('*')
+          .eq('is_published', true)
+          .order('published_at', { ascending: false });
+
+        if (error) throw error;
+
+        // Transform blog posts to Guide format
+        const transformedGuides: Guide[] = (data || []).map((post: any) => {
+          // Parse tags from content or use default
+          let tags: string[] = ['AI Training', 'RLHF'];
+          try {
+            if (post.tags) {
+              tags = Array.isArray(post.tags) ? post.tags : JSON.parse(post.tags);
+            }
+          } catch {
+            tags = ['AI Training', 'RLHF'];
+          }
+
+          // Determine level based on content length or metadata
+          let level: 'Beginner' | 'Intermediate' | 'Advanced' = 'Intermediate';
+          if (post.metadata && post.metadata.level) {
+            level = post.metadata.level;
+          } else if (post.content) {
+            const wordCount = post.content.split(/\s+/).length;
+            if (wordCount < 500) level = 'Beginner';
+            else if (wordCount > 1500) level = 'Advanced';
+          }
+
+          // Determine category
+          let category = 'Career & Hiring';
+          if (post.category) {
+            const catMap: Record<string, string> = {
+              'career': 'Career & Hiring',
+              'safety': 'AI Safety',
+              'stem': 'STEM & Math',
+              'code': 'Code Evaluation',
+              'prompt': 'Prompt Engineering',
+            };
+            category = catMap[post.category] || 'Career & Hiring';
+          }
+
+          // Calculate read time (approx 200 words per minute)
+          const wordCount = post.content ? post.content.split(/\s+/).length : 500;
+          const readTime = Math.max(3, Math.round(wordCount / 200));
+
+          // Determine if featured (based on metadata or first 2 posts)
+          const isFeatured = post.is_featured || post.metadata?.featured || false;
+
+          return {
+            id: post.id,
+            title: post.title,
+            slug: post.slug,
+            excerpt: post.excerpt || post.content?.substring(0, 150) + '...' || 'Read this guide to level up your AI training skills.',
+            author: post.author_name || 'AI Seeker Team',
+            authorRole: post.author_role || 'AI Training Specialist',
+            category: category,
+            tags: tags,
+            readTime: post.read_time || readTime,
+            views: post.views || 0,
+            likes: 0,
+            date: post.published_at || post.created_at,
+            isFeatured: isFeatured,
+            isPopular: (post.views || 0) > 1000,
+            isNew: new Date(post.published_at || post.created_at) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+            level: level,
+            steps: Math.min(10, Math.max(3, Math.floor(Math.random() * 8) + 3)),
+            content: post.content,
+            coverImage: post.cover_image,
+          };
+        });
+
+        setGuides(transformedGuides);
+
+      } catch (error: any) {
+        console.error('Error fetching guides:', error);
+        toast.addError('Failed to load guides');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchGuides();
+  }, [supabase, toast]);
+
+  // Check saved guides
+  useEffect(() => {
+    if (!user || guides.length === 0) return;
+
+    const checkSaved = async () => {
+      const guideIds = guides.map(g => g.id);
+      const { data } = await supabase
+        .from('saved_blog_posts')
+        .select('blog_post_id')
+        .eq('user_id', user.id)
+        .in('blog_post_id', guideIds);
+
+      const savedSet = new Set(data?.map(item => item.blog_post_id) || []);
+      setSavedGuides(savedSet);
+    };
+
+    checkSaved();
+  }, [user, guides, supabase]);
+
   // Filter Logic
-  const filteredGuides = GUIDES.filter(guide => {
-    const matchesCategory = selectedCategory === 'All' || guide.category === selectedCategory;
-    const matchesSearch = guide.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      guide.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      guide.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchesCategory && matchesSearch;
-  });
+  const filteredGuides = useMemo(() => {
+    return guides.filter(guide => {
+      const matchesCategory = selectedCategory === 'All' || guide.category === selectedCategory;
+      const matchesSearch = guide.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        guide.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        guide.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()));
+      return matchesCategory && matchesSearch;
+    });
+  }, [guides, selectedCategory, searchQuery]);
 
   // Sort Logic
-  const sortedGuides = [...filteredGuides].sort((a, b) => {
-    switch (sortBy) {
-      case 'newest':
-        return new Date(b.date).getTime() - new Date(a.date).getTime();
-      case 'popular':
-        return b.views - a.views;
-      case 'longest':
-        return b.readTime - a.readTime;
-      case 'shortest':
-        return a.readTime - b.readTime;
-      default:
-        return 0;
-    }
-  });
-
-  const featuredGuides = GUIDES.filter(g => g.isFeatured);
-
-  const toggleSaveGuide = (guideId: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    setSavedGuides(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(guideId)) {
-        newSet.delete(guideId);
-      } else {
-        newSet.add(guideId);
+  const sortedGuides = useMemo(() => {
+    return [...filteredGuides].sort((a, b) => {
+      switch (sortBy) {
+        case 'newest':
+          return new Date(b.date).getTime() - new Date(a.date).getTime();
+        case 'popular':
+          return b.views - a.views;
+        case 'longest':
+          return b.readTime - a.readTime;
+        case 'shortest':
+          return a.readTime - b.readTime;
+        default:
+          return 0;
       }
-      return newSet;
     });
+  }, [filteredGuides, sortBy]);
+
+  const featuredGuides = guides.filter(g => g.isFeatured);
+
+  const toggleSaveGuide = async (guideId: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!user) {
+      toast.addError('Please sign in to save guides');
+      return;
+    }
+
+    const isSaved = savedGuides.has(guideId);
+
+    try {
+      if (isSaved) {
+        const { error } = await supabase
+          .from('saved_blog_posts')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('blog_post_id', guideId);
+
+        if (error) throw error;
+
+        setSavedGuides(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(guideId);
+          return newSet;
+        });
+        toast.addSuccess('Guide removed from saved');
+      } else {
+        const { error } = await supabase
+          .from('saved_blog_posts')
+          .insert({
+            user_id: user.id,
+            blog_post_id: guideId,
+          });
+
+        if (error) throw error;
+
+        setSavedGuides(prev => {
+          const newSet = new Set(prev);
+          newSet.add(guideId);
+          return newSet;
+        });
+        toast.addSuccess('Guide saved successfully');
+      }
+    } catch (error: any) {
+      console.error('Error toggling saved guide:', error);
+      toast.addError('Failed to update saved status');
+    }
   };
 
   const clearFilters = () => {
     setSelectedCategory('All');
     setSearchQuery('');
   };
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background border-b pt-12 pb-12 md:pt-16 md:pb-16">
+          <div className="container mx-auto px-4">
+            <div className="max-w-3xl mx-auto text-center space-y-3">
+              <Skeleton className="h-6 w-48 mx-auto" />
+              <Skeleton className="h-12 w-96 mx-auto" />
+              <Skeleton className="h-4 w-72 mx-auto" />
+            </div>
+          </div>
+        </section>
+        <section className="py-8">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="grid md:grid-cols-2 gap-4">
+              {[...Array(2)].map((_, i) => (
+                <Skeleton key={i} className="h-48 rounded-xl" />
+              ))}
+            </div>
+            <div className="grid md:grid-cols-3 gap-4 mt-6">
+              {[...Array(6)].map((_, i) => (
+                <Skeleton key={i} className="h-64 rounded-xl" />
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -268,7 +376,7 @@ export default function GuidesPage() {
             </div>
 
             <div className="grid md:grid-cols-2 gap-4">
-              {featuredGuides.map((guide) => (
+              {featuredGuides.slice(0, 2).map((guide) => (
                 <Link key={guide.id} href={`/guides/${guide.slug}`} className="group block">
                   <div className="p-5 rounded-xl bg-background border hover:border-primary/40 hover:shadow-md transition-all duration-200 h-full flex flex-col justify-between">
                     <div className="space-y-3">
@@ -436,11 +544,14 @@ export default function GuidesPage() {
                       </p>
 
                       <div className="flex flex-wrap gap-1 pt-1">
-                        {guide.tags.map(tag => (
+                        {guide.tags.slice(0, 3).map(tag => (
                           <span key={tag} className="text-[10px] bg-muted/60 text-muted-foreground px-2 py-0.5 rounded-md font-medium">
                             #{tag}
                           </span>
                         ))}
+                        {guide.tags.length > 3 && (
+                          <span className="text-[10px] text-muted-foreground px-1">+{guide.tags.length - 3}</span>
+                        )}
                       </div>
                     </div>
 

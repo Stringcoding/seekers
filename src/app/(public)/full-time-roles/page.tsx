@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Briefcase,
   Search,
@@ -16,13 +16,22 @@ import {
   Award,
   Sparkles,
   RotateCcw,
-  Check
+  Check,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { JobCard } from '@/components/jobs/job-card';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
+
+// =============================================
+// TYPES
+// =============================================
 
 export interface Job {
   id: string;
@@ -30,12 +39,13 @@ export interface Job {
   slug: string;
   company: string;
   companyLogo: string;
+  companyId?: string;
   location: string;
   salary: string;
   salaryMin: number;
   salaryMax: number;
   salaryCurrency: string;
-  salaryType: 'yearly' | 'hourly';
+  salaryType: 'yearly' | 'hourly' | 'monthly' | 'per-project' | 'per-task';
   postedAt: string;
   postedTime: string;
   type: 'full-time' | 'contract' | 'part-time' | 'freelance' | 'one-time-gig';
@@ -43,7 +53,7 @@ export interface Job {
   isFeatured: boolean;
   isRemote: boolean;
   isUrgent: boolean;
-  experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director';
+  experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director' | null;
   views: number;
   applicationCount: number;
   description: string;
@@ -51,250 +61,9 @@ export interface Job {
   saved?: boolean;
 }
 
-// Mock full-time job data
-const FULL_TIME_JOBS: Job[] = [
-  {
-    id: '1',
-    title: 'Senior AI Training Specialist',
-    slug: 'senior-ai-training-specialist',
-    company: 'Mercor',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$120-150k/yr',
-    salaryMin: 120000,
-    salaryMax: 150000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    postedAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-    postedTime: '2h ago',
-    type: 'full-time',
-    category: ['AI Training', 'Machine Learning'],
-    isFeatured: true,
-    isRemote: true,
-    isUrgent: true,
-    experienceLevel: 'senior',
-    views: 342,
-    applicationCount: 67,
-    description: 'Lead AI training initiatives for cutting-edge LLM projects. Work with top-tier clients and shape the future of AI.',
-    requirements: ['5+ years AI/ML experience', 'Strong Python skills', 'Experience with LLMs'],
-  },
-  {
-    id: '2',
-    title: 'Machine Learning Engineer',
-    slug: 'machine-learning-engineer',
-    company: 'Turing',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$130-170k/yr',
-    salaryMin: 130000,
-    salaryMax: 170000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    postedAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-    postedTime: '5h ago',
-    type: 'full-time',
-    category: ['Machine Learning', 'STEM'],
-    isFeatured: true,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'senior',
-    views: 423,
-    applicationCount: 89,
-    description: 'Build and deploy machine learning models for enterprise AI solutions. Join a world-class engineering team.',
-  },
-  {
-    id: '3',
-    title: 'Prompt Engineering Lead',
-    slug: 'prompt-engineering-lead',
-    company: 'Scale AI',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$140-180k/yr',
-    salaryMin: 140000,
-    salaryMax: 180000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    postedAt: new Date(Date.now() - 3600000 * 8).toISOString(),
-    postedTime: '8h ago',
-    type: 'full-time',
-    category: ['Prompt Engineering', 'AI Training'],
-    isFeatured: true,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'lead',
-    views: 289,
-    applicationCount: 45,
-    description: 'Lead a team of prompt engineers to develop state-of-the-art LLM interactions. Drive innovation in AI communication.',
-  },
-  {
-    id: '4',
-    title: 'Data Annotation Manager',
-    slug: 'data-annotation-manager',
-    company: 'Outlier',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$90-120k/yr',
-    salaryMin: 90000,
-    salaryMax: 120000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    postedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-    postedTime: '12h ago',
-    type: 'full-time',
-    category: ['Data Annotation', 'AI Training'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid',
-    views: 178,
-    applicationCount: 34,
-    description: 'Manage data annotation projects for AI training. Ensure quality control and team coordination.',
-  },
-  {
-    id: '5',
-    title: 'AI Quality Assurance Engineer',
-    slug: 'ai-quality-assurance-engineer',
-    company: 'Alignerr',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$100-140k/yr',
-    salaryMin: 100000,
-    salaryMax: 140000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    postedAt: new Date(Date.now() - 3600000 * 18).toISOString(),
-    postedTime: '18h ago',
-    type: 'full-time',
-    category: ['AI Training', 'Data Annotation'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid',
-    views: 156,
-    applicationCount: 28,
-    description: 'Ensure the quality and accuracy of AI training data. Develop testing methodologies and quality metrics.',
-  },
-  {
-    id: '6',
-    title: 'Senior AI Content Writer',
-    slug: 'senior-ai-content-writer',
-    company: 'Micro1',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$80-110k/yr',
-    salaryMin: 80000,
-    salaryMax: 110000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    postedAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-    postedTime: '1d ago',
-    type: 'full-time',
-    category: ['Writing', 'AI Training'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'senior',
-    views: 134,
-    applicationCount: 22,
-    description: 'Create high-quality content for AI training datasets. Work with diverse topics and writing styles.',
-  },
-  {
-    id: '7',
-    title: 'NLP Research Scientist',
-    slug: 'nlp-research-scientist',
-    company: 'Vetto',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$150-200k/yr',
-    salaryMin: 150000,
-    salaryMax: 200000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    postedAt: new Date(Date.now() - 3600000 * 30).toISOString(),
-    postedTime: '1d ago',
-    type: 'full-time',
-    category: ['Machine Learning', 'STEM'],
-    isFeatured: true,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'director',
-    views: 234,
-    applicationCount: 31,
-    description: 'Lead NLP research initiatives and develop state-of-the-art language models for enterprise applications.',
-  },
-  {
-    id: '8',
-    title: 'AI Product Manager',
-    slug: 'ai-product-manager',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$130-170k/yr',
-    salaryMin: 130000,
-    salaryMax: 170000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    postedAt: new Date(Date.now() - 3600000 * 36).toISOString(),
-    postedTime: '1d ago',
-    type: 'full-time',
-    category: ['AI Training', 'Business'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'lead',
-    views: 189,
-    applicationCount: 27,
-    description: 'Drive AI product strategy and roadmap. Work with engineering teams to deliver innovative AI solutions.',
-  },
-  {
-    id: '9',
-    title: 'Bilingual AI Trainer - German',
-    slug: 'bilingual-ai-trainer-german',
-    company: 'Mercor',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$85-115k/yr',
-    salaryMin: 85000,
-    salaryMax: 115000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    postedAt: new Date(Date.now() - 3600000 * 42).toISOString(),
-    postedTime: '1d ago',
-    type: 'full-time',
-    category: ['Languages', 'AI Training'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid',
-    views: 98,
-    applicationCount: 15,
-    description: 'Train AI models in German language. Ensure cultural accuracy and linguistic quality.',
-  },
-  {
-    id: '10',
-    title: 'AI Safety & Ethics Specialist',
-    slug: 'ai-safety-ethics-specialist',
-    company: 'Turing',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$120-160k/yr',
-    salaryMin: 120000,
-    salaryMax: 160000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    postedAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-    postedTime: '2d ago',
-    type: 'full-time',
-    category: ['AI Safety', 'AI Training'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'senior',
-    views: 145,
-    applicationCount: 19,
-    description: 'Ensure AI systems are safe, ethical, and aligned with human values. Develop safety protocols and guidelines.',
-  },
-];
+// =============================================
+// CONSTANTS
+// =============================================
 
 const JOB_TYPES = [
   { value: 'full-time', label: 'Full-Time' },
@@ -332,7 +101,17 @@ const SORT_OPTIONS = [
   { value: 'popular', label: 'Most Popular' },
 ];
 
+// =============================================
+// COMPONENT
+// =============================================
+
 export default function FullTimeRolesPage() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const supabase = createClient();
+
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('newest');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -342,6 +121,176 @@ export default function FullTimeRolesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
+
+  // Fetch jobs from Supabase
+  useEffect(() => {
+    const fetchJobs = async () => {
+      setIsLoading(true);
+
+      try {
+        // Fetch full-time jobs with company details
+        const { data, error } = await supabase
+          .from('jobs')
+          .select(`
+            id,
+            title,
+            slug,
+            company_id,
+            location,
+            description,
+            salary,
+            salary_min,
+            salary_max,
+            salary_currency,
+            salary_type,
+            posted_at,
+            employment_type,
+            is_featured,
+            is_remote,
+            is_urgent,
+            experience_level,
+            views,
+            applications_count,
+            companies (
+              id,
+              name,
+              slug,
+              logo_url
+            )
+          `)
+          .eq('is_active', true)
+          .eq('employment_type', 'full-time')
+          .order('posted_at', { ascending: false });
+
+        if (error) throw error;
+
+        // Get categories and application counts for each job
+        const jobsWithDetails = await Promise.all(
+          (data || []).map(async (job: any) => {
+            // Get categories
+            const { data: catData } = await supabase
+              .from('job_categories')
+              .select(`
+                categories (
+                  name
+                )
+              `)
+              .eq('job_id', job.id);
+
+            const categories = catData?.map((item: any) => item.categories?.name).filter(Boolean) || ['General'];
+
+            // Get application count if not provided
+            let appCount = job.applications_count || 0;
+            if (!job.applications_count) {
+              const { count } = await supabase
+                .from('applications')
+                .select('*', { count: 'exact', head: true })
+                .eq('job_id', job.id);
+              appCount = count || 0;
+            }
+
+            // Format salary
+            let salaryDisplay = 'Competitive';
+            if (job.salary) {
+              salaryDisplay = job.salary;
+            } else if (job.salary_min && job.salary_max) {
+              const currency = job.salary_currency || '$';
+              salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+            }
+
+            // Calculate posted time
+            const postedDate = new Date(job.posted_at);
+            const now = new Date();
+            const diffMs = now.getTime() - postedDate.getTime();
+            const diffMins = Math.floor(diffMs / 60000);
+            let postedTime = 'Just now';
+            if (diffMins >= 60) {
+              const hours = Math.floor(diffMins / 60);
+              postedTime = `${hours}h ago`;
+              if (hours >= 24) {
+                const days = Math.floor(hours / 24);
+                postedTime = `${days}d ago`;
+              }
+            } else if (diffMins > 0) {
+              postedTime = `${diffMins}m ago`;
+            }
+
+            const salaryTypeMap: Record<string, 'yearly' | 'hourly' | 'monthly' | 'per-project' | 'per-task'> = {
+              'yearly': 'yearly',
+              'hourly': 'hourly',
+              'monthly': 'monthly',
+              'per-project': 'per-project',
+              'per-task': 'per-task',
+            };
+
+            const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director'> = {
+              'entry': 'entry',
+              'mid': 'mid',
+              'senior': 'senior',
+              'lead': 'lead',
+              'director': 'director',
+            };
+
+            return {
+              id: job.id,
+              title: job.title,
+              slug: job.slug,
+              company: job.companies?.name || 'Unknown Company',
+              companyLogo: job.companies?.logo_url || '',
+              companyId: job.companies?.id,
+              location: job.location || 'Remote',
+              salary: salaryDisplay,
+              salaryMin: job.salary_min || 0,
+              salaryMax: job.salary_max || 0,
+              salaryCurrency: job.salary_currency || 'USD',
+              salaryType: salaryTypeMap[job.salary_type] || 'yearly',
+              postedAt: job.posted_at,
+              postedTime: postedTime,
+              type: 'full-time',
+              category: categories,
+              isFeatured: job.is_featured || false,
+              isRemote: job.is_remote || false,
+              isUrgent: job.is_urgent || false,
+              experienceLevel: expMap[job.experience_level] || null,
+              views: job.views || 0,
+              applicationCount: appCount || 0,
+              description: job.description || `Join ${job.companies?.name || 'a leading AI company'} as a ${job.title}.`,
+              requirements: [],
+            };
+          })
+        );
+
+        setJobs(jobsWithDetails);
+
+      } catch (error: any) {
+        console.error('Error fetching full-time jobs:', error);
+        toast.addError('Failed to load jobs');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchJobs();
+  }, [supabase, toast]);
+
+  // Check saved jobs
+  useEffect(() => {
+    if (!user || jobs.length === 0) return;
+
+    const checkSaved = async () => {
+      const jobIds = jobs.map(j => j.id);
+      const { data } = await supabase
+        .from('saved_jobs')
+        .select('job_id')
+        .eq('user_id', user.id)
+        .in('job_id', jobIds);
+
+      const savedSet = new Set(data?.map(item => item.job_id) || []);
+      setSavedJobs(savedSet);
+    };
+
+    checkSaved();
+  }, [user, jobs, supabase]);
 
   // Toggle saved status for a job
   const toggleSaveJob = (jobId: string) => {
@@ -358,7 +307,7 @@ export default function FullTimeRolesPage() {
 
   // Filter jobs
   const filteredJobs = useMemo(() => {
-    return FULL_TIME_JOBS.filter((job) => {
+    return jobs.filter((job) => {
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
         const matchesSearch =
@@ -382,7 +331,7 @@ export default function FullTimeRolesPage() {
 
       return true;
     });
-  }, [searchQuery, selectedTypes, selectedCategories, selectedExperience]);
+  }, [jobs, searchQuery, selectedTypes, selectedCategories, selectedExperience]);
 
   // Sort jobs
   const sortedJobs = useMemo(() => {
@@ -432,12 +381,35 @@ export default function FullTimeRolesPage() {
     setSearchQuery('');
   };
 
-  // Active filter count logic
   const activeFiltersCount =
     (selectedTypes.length > 0 ? selectedTypes.length : 0) +
     selectedCategories.length +
     selectedExperience.length +
     (searchQuery ? 1 : 0);
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <section className="relative overflow-hidden bg-gradient-to-b from-primary/10 via-primary/5 to-transparent border-b border-border/40 py-12 md:py-16">
+          <div className="container mx-auto px-4">
+            <div className="max-w-3xl mx-auto text-center md:text-left">
+              <Skeleton className="h-6 w-32 mb-4" />
+              <Skeleton className="h-12 w-96 mb-4" />
+              <Skeleton className="h-6 w-72" />
+            </div>
+          </div>
+        </section>
+        <section className="container mx-auto px-4 py-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
+            {[...Array(6)].map((_, i) => (
+              <Skeleton key={i} className="h-64 rounded-2xl" />
+            ))}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -451,7 +423,7 @@ export default function FullTimeRolesPage() {
           <div className="max-w-3xl mx-auto text-center md:text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-semibold mb-4">
               <Briefcase className="h-3.5 w-3.5" />
-              <span>{FULL_TIME_JOBS.length}+ Verified Positions</span>
+              <span>{jobs.length}+ Verified Positions</span>
             </div>
 
             <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight mb-4 font-heading">

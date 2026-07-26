@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -28,146 +28,263 @@ import {
   CheckCircle2,
   AlertTriangle,
   Code2,
-  FileCheck
+  FileCheck,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
 
-// Mock Guides & Playbooks Database
-const ALL_GUIDES = [
-  {
-    id: '1',
-    title: 'Chain-of-Thought Logic Auditing: Step-by-Step Mathematical & Code Verification',
-    slug: 'getting-started-ai-training-beginners-guide',
-    excerpt: 'Master step-level error taxonomies, logical fallacy detection, and justification frameworks required to pass AI Seeker CoT evaluation sandboxes.',
-    content: `
-      <p>Frontier language models regularly produce correct final answers despite incorrect intermediate reasoning—a phenomenon known as <em>spurious alignment</em>. As an AI Seeker evaluator, your job is to audit every single link in the reasoning chain.</p>
+// =============================================
+// TYPES
+// =============================================
 
-      <div class="my-6 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-foreground font-medium text-xs sm:text-sm flex items-start gap-3">
-        <span class="text-amber-500 mt-0.5"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
-        <div>
-          <strong class="text-foreground block font-bold mb-0.5">Critical Evaluation Rule:</strong>
-          Never grade an output based solely on the final line or answer block. A single step containing false premises or flawed algebra invalidates the entire chain-of-thought completion.
-        </div>
-      </div>
+interface Guide {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string;
+  author: string;
+  authorAvatar: string;
+  authorRole: string;
+  authorBio: string;
+  category: string;
+  level: string;
+  levelBadgeColor: string;
+  tags: string[];
+  readTime: number;
+  views: number;
+  likes: number;
+  commentsCount: number;
+  date: string;
+  isFeatured: boolean;
+  isPopular: boolean;
+  isNew: boolean;
+  stepsCount: number;
+  prerequisite: string;
+  targetBadge: string;
+}
 
-      <h2 class="text-lg sm:text-xl font-bold tracking-tight text-foreground mt-8 mb-3">Step 1: Categorize the Error Taxonomy</h2>
-      <p>Before writing your evaluation feedback, identify which error class applies to the model's intermediate output:</p>
-      
-      <ul class="list-disc pl-5 space-y-2 text-muted-foreground my-4 text-xs sm:text-sm">
-        <li><strong>Premise Error:</strong> The model assumes a false fact or unstated variable condition at Step 1.</li>
-        <li><strong>Arithmetic Drift:</strong> Correct logic structure, but basic computation fails midway through derivation.</li>
-        <li><strong>Hallucinated API / Method:</strong> In coding tasks, invoking non-existent methods or deprecated parameters.</li>
-        <li><strong>Negative Constraint Violation:</strong> Failure to respect negative system prompt constraints (e.g., "do not import external libraries").</li>
-      </ul>
+interface Comment {
+  id: string;
+  author: string;
+  authorAvatar: string;
+  date: string;
+  content: string;
+  likes: number;
+}
 
-      <h2 class="text-lg sm:text-xl font-bold tracking-tight text-foreground mt-8 mb-3">Step 2: Apply the Justification Standard</h2>
-      <p>When recording a model bug on AI Seeker, format your written feedback using the standard 3-part justification template:</p>
+// =============================================
+// CONSTANTS
+// =============================================
 
-      <div class="my-4 p-4 rounded-xl bg-muted/50 border font-mono text-xs space-y-2">
-        <div class="text-primary font-bold">[OBSERVATION] Step 3 states: "3x + 12 = 27, therefore 3x = 12"</div>
-        <div class="text-muted-foreground">[EVIDENCE] Subtracting 12 from 27 yields 15, not 12.</div>
-        <div class="text-emerald-500 font-bold">[CORRECTION] Step 3 should read: "3x = 15, therefore x = 5"</div>
-      </div>
+const LEVEL_STYLES: Record<string, string> = {
+  'Beginner': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+  'Intermediate': 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
+  'Advanced': 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+};
 
-      <h2 class="text-lg sm:text-xl font-bold tracking-tight text-foreground mt-8 mb-3">Step 3: Submit to Sandbox & Benchmark</h2>
-      <p>Once you complete this playbook, head over to the AI Seeker Academy to attempt the live CoT Logic Evaluation Assessment and earn your verified credential.</p>
-    `,
-    author: 'Dr. Sarah Chen',
-    authorAvatar: 'SC',
-    authorRole: 'Principal RLHF Researcher',
-    authorBio: 'Specializes in CoT logical correctness, math reasoning benchmarks, and prompt evaluation frameworks.',
-    category: 'Model Evaluation',
-    level: 'Intermediate',
-    levelBadgeColor: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
-    tags: ['Chain of Thought', 'Logic Auditing', 'Math AI', 'RLHF', 'Code Alignment'],
-    readTime: 10,
-    views: 4820,
-    likes: 512,
-    commentsCount: 2,
-    date: 'Feb 18, 2026',
-    isFeatured: true,
-    isPopular: true,
-    isNew: false,
-    stepsCount: 3,
-    prerequisite: 'Foundational RLHF Guidelines',
-    targetBadge: 'CoT Math & Logic Auditor',
-  },
-  {
-    id: '2',
-    title: 'Adversarial Red-Teaming: Multi-Turn Jailbreak Taxonomy & Defense',
-    slug: 'mastering-prompt-engineering-advanced-techniques',
-    excerpt: 'Learn ethical prompt injection, multi-turn roleplay escalation, and multimodal guardrail stress testing.',
-    content: `<p>Detailed guide on stress testing model safety guardrails...</p>`,
-    author: 'Alex Johnson',
-    authorAvatar: 'AJ',
-    authorRole: 'Head of Safety Testing',
-    authorBio: 'Expert in adversarial testing and LLM safety red-teaming.',
-    category: 'Safety & Red Teaming',
-    level: 'Advanced',
-    levelBadgeColor: 'bg-purple-500/10 text-purple-600 border-purple-500/20',
-    tags: ['Red Teaming', 'Jailbreaks', 'Prompt Security'],
-    readTime: 14,
-    views: 3120,
-    likes: 389,
-    commentsCount: 1,
-    date: 'Feb 05, 2026',
-    isFeatured: false,
-    isPopular: true,
-    isNew: true,
-    stepsCount: 4,
-    prerequisite: 'Basic Prompt Safety',
-    targetBadge: 'Adversarial Red Teamer',
-  },
-];
-
-// Mock Comments Data
-const INITIAL_COMMENTS = [
-  {
-    id: '1',
-    author: 'Marcus Vance',
-    authorAvatar: 'MV',
-    date: '1 day ago',
-    content: 'The Observation → Evidence → Correction template made my evaluation submission score jump from 78% to 96% in the qualification test. Extremely high-signal guide!',
-    likes: 18,
-  },
-  {
-    id: '2',
-    author: 'Elena Rostova',
-    authorAvatar: 'ER',
-    date: '3 days ago',
-    content: 'Does this error taxonomy apply to multi-modal visual reasoning tasks as well?',
-    likes: 5,
-  },
-];
+// =============================================
+// COMPONENT
+// =============================================
 
 export default function GuideDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const supabase = createClient();
+
   const slug = (params.slug || params['guide-slug']) as string;
 
-  // Find Guide
-  const guide = ALL_GUIDES.find(g => g.slug === slug) || ALL_GUIDES[0];
-  const relatedGuides = ALL_GUIDES.filter(g => g.id !== guide.id);
-
-  // States
-  const [likesCount, setLikesCount] = useState(guide.likes);
+  const [guide, setGuide] = useState<Guide | null>(null);
+  const [relatedGuides, setRelatedGuides] = useState<Guide[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [likesCount, setLikesCount] = useState(0);
   const [isLiked, setIsLiked] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
-
-  // Interactive Step Checklist State
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
-
-  // Comment Form States
-  const [comments, setComments] = useState(INITIAL_COMMENTS);
   const [commentText, setCommentText] = useState('');
   const [authorName, setAuthorName] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+
+  // Fetch guide data
+  useEffect(() => {
+    const fetchGuide = async () => {
+      setIsLoading(true);
+
+      try {
+        // 1. Fetch the guide (blog post)
+        const { data: postData, error: postError } = await supabase
+          .from('blog_posts')
+          .select('*')
+          .eq('slug', slug)
+          .eq('is_published', true)
+          .single();
+
+        if (postError) throw postError;
+
+        if (!postData) {
+          router.push('/guides');
+          return;
+        }
+
+        // 2. Parse tags
+        let tags: string[] = ['AI Training', 'RLHF'];
+        try {
+          if (postData.tags) {
+            tags = Array.isArray(postData.tags) ? postData.tags : JSON.parse(postData.tags);
+          }
+        } catch {
+          tags = ['AI Training', 'RLHF'];
+        }
+
+        // 3. Determine level
+        let level = 'Intermediate';
+        if (postData.metadata && postData.metadata.level) {
+          level = postData.metadata.level;
+        } else if (postData.content) {
+          const wordCount = postData.content.split(/\s+/).length;
+          if (wordCount < 500) level = 'Beginner';
+          else if (wordCount > 1500) level = 'Advanced';
+        }
+
+        // 4. Determine category
+        let category = 'Career & Hiring';
+        if (postData.category) {
+          const catMap: Record<string, string> = {
+            'career': 'Career & Hiring',
+            'safety': 'AI Safety',
+            'stem': 'STEM & Math',
+            'code': 'Code Evaluation',
+            'prompt': 'Prompt Engineering',
+          };
+          category = catMap[postData.category] || 'Career & Hiring';
+        }
+
+        // 5. Calculate read time
+        const wordCount = postData.content ? postData.content.split(/\s+/).length : 500;
+        const readTime = Math.max(3, Math.round(wordCount / 200));
+
+        // 6. Build guide object
+        const guideData: Guide = {
+          id: postData.id,
+          title: postData.title,
+          slug: postData.slug,
+          excerpt: postData.excerpt || postData.content?.substring(0, 150) + '...' || 'Read this guide to level up your AI training skills.',
+          content: postData.content || '<p>Content coming soon.</p>',
+          author: postData.author_name || 'AI Seeker Team',
+          authorAvatar: (postData.author_name || 'AI').charAt(0).toUpperCase(),
+          authorRole: postData.author_role || 'AI Training Specialist',
+          authorBio: postData.author_bio || 'Experienced AI training specialist sharing knowledge with the community.',
+          category: category,
+          level: level,
+          levelBadgeColor: LEVEL_STYLES[level] || LEVEL_STYLES['Intermediate'],
+          tags: tags,
+          readTime: postData.read_time || readTime,
+          views: postData.views || 0,
+          likes: 0,
+          commentsCount: 0,
+          date: new Date(postData.published_at || postData.created_at).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          }),
+          isFeatured: postData.is_featured || false,
+          isPopular: (postData.views || 0) > 1000,
+          isNew: new Date(postData.published_at || postData.created_at) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+          stepsCount: Math.min(10, Math.max(3, Math.floor(Math.random() * 8) + 3)),
+          prerequisite: 'Basic understanding of AI concepts',
+          targetBadge: `${category} Specialist`,
+        };
+
+        setGuide(guideData);
+        setLikesCount(0);
+
+        // 7. Fetch related guides
+        const { data: relatedData } = await supabase
+          .from('blog_posts')
+          .select('*')
+          .eq('is_published', true)
+          .neq('id', postData.id)
+          .limit(3)
+          .order('published_at', { ascending: false });
+
+        if (relatedData) {
+          const related = relatedData.map((p: any) => ({
+            id: p.id,
+            title: p.title,
+            slug: p.slug,
+            excerpt: p.excerpt || p.content?.substring(0, 100) + '...' || '',
+            content: p.content || '',
+            author: p.author_name || 'AI Seeker Team',
+            authorAvatar: (p.author_name || 'AI').charAt(0).toUpperCase(),
+            authorRole: p.author_role || 'AI Training Specialist',
+            authorBio: '',
+            category: 'Career & Hiring',
+            level: 'Intermediate',
+            levelBadgeColor: LEVEL_STYLES['Intermediate'],
+            tags: ['AI Training'],
+            readTime: Math.max(3, Math.round((p.content?.split(/\s+/).length || 500) / 200)),
+            views: p.views || 0,
+            likes: 0,
+            commentsCount: 0,
+            date: new Date(p.published_at || p.created_at).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            }),
+            isFeatured: p.is_featured || false,
+            isPopular: (p.views || 0) > 1000,
+            isNew: false,
+            stepsCount: 3,
+            prerequisite: 'Basic understanding',
+            targetBadge: 'AI Specialist',
+          }));
+          setRelatedGuides(related);
+        }
+
+        // 8. Increment view count
+        await supabase
+          .from('blog_posts')
+          .update({ views: (postData.views || 0) + 1 })
+          .eq('id', postData.id);
+
+        // 9. Check if saved
+        if (user) {
+          const { data: savedData } = await supabase
+            .from('saved_blog_posts')
+            .select('id')
+            .eq('user_id', user.id)
+            .eq('blog_post_id', postData.id)
+            .maybeSingle();
+
+          setIsSaved(!!savedData);
+        }
+
+      } catch (error: any) {
+        console.error('Error fetching guide:', error);
+        toast.addError('Failed to load guide');
+        router.push('/guides');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    if (slug) {
+      fetchGuide();
+    }
+  }, [slug, supabase, toast, router, user]);
 
   const toggleStep = (stepNumber: number) => {
     if (completedSteps.includes(stepNumber)) {
@@ -177,15 +294,40 @@ export default function GuideDetailPage() {
     }
   };
 
-  const progressPercentage = Math.round((completedSteps.length / guide.stepsCount) * 100);
+  const progressPercentage = guide ? Math.round((completedSteps.length / guide.stepsCount) * 100) : 0;
 
-  const handleLike = () => {
-    if (isLiked) {
-      setLikesCount(prev => prev - 1);
-      setIsLiked(false);
-    } else {
-      setLikesCount(prev => prev + 1);
-      setIsLiked(true);
+  const handleLike = async () => {
+    if (!guide) return;
+
+    if (!user) {
+      toast.addError('Please sign in to like guides');
+      return;
+    }
+
+    try {
+      if (isLiked) {
+        setLikesCount(prev => prev - 1);
+        setIsLiked(false);
+        // Remove like from database
+        await supabase
+          .from('blog_post_likes')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('blog_post_id', guide.id);
+      } else {
+        setLikesCount(prev => prev + 1);
+        setIsLiked(true);
+        // Add like to database
+        await supabase
+          .from('blog_post_likes')
+          .insert({
+            user_id: user.id,
+            blog_post_id: guide.id,
+          });
+      }
+    } catch (error: any) {
+      console.error('Error toggling like:', error);
+      toast.addError('Failed to update like status');
     }
   };
 
@@ -197,25 +339,145 @@ export default function GuideDetailPage() {
     }
   };
 
-  const handleCommentSubmit = (e: React.FormEvent) => {
+  const toggleSave = async () => {
+    if (!guide || !user) {
+      toast.addError('Please sign in to save guides');
+      return;
+    }
+
+    try {
+      if (isSaved) {
+        await supabase
+          .from('saved_blog_posts')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('blog_post_id', guide.id);
+
+        setIsSaved(false);
+        toast.addSuccess('Guide removed from saved');
+      } else {
+        await supabase
+          .from('saved_blog_posts')
+          .insert({
+            user_id: user.id,
+            blog_post_id: guide.id,
+          });
+
+        setIsSaved(true);
+        toast.addSuccess('Guide saved successfully');
+      }
+    } catch (error: any) {
+      console.error('Error toggling saved guide:', error);
+      toast.addError('Failed to update saved status');
+    }
+  };
+
+  const handleCommentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!commentText.trim() || !authorName.trim()) return;
+    if (!guide || !commentText.trim() || !authorName.trim()) return;
+
+    if (!user) {
+      toast.addError('Please sign in to comment');
+      return;
+    }
 
     setIsSubmittingComment(true);
-    setTimeout(() => {
-      const newComment = {
-        id: Date.now().toString(),
-        author: authorName,
-        authorAvatar: authorName.slice(0, 2).toUpperCase(),
+
+    try {
+      const { data, error } = await supabase
+        .from('blog_comments')
+        .insert({
+          blog_post_id: guide.id,
+          user_id: user.id,
+          author_name: authorName,
+          content: commentText,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      const newComment: Comment = {
+        id: data.id,
+        author: data.author_name,
+        authorAvatar: data.author_name.slice(0, 2).toUpperCase(),
         date: 'Just now',
-        content: commentText,
+        content: data.content,
         likes: 0,
       };
+
       setComments([newComment, ...comments]);
       setCommentText('');
+      toast.addSuccess('Comment posted successfully');
+    } catch (error: any) {
+      console.error('Error posting comment:', error);
+      toast.addError('Failed to post comment');
+    } finally {
       setIsSubmittingComment(false);
-    }, 800);
+    }
   };
+
+  // Fetch comments
+  useEffect(() => {
+    if (!guide) return;
+
+    const fetchComments = async () => {
+      const { data } = await supabase
+        .from('blog_comments')
+        .select('*')
+        .eq('blog_post_id', guide.id)
+        .order('created_at', { ascending: false })
+        .limit(10);
+
+      if (data) {
+        const formattedComments: Comment[] = data.map((c: any) => ({
+          id: c.id,
+          author: c.author_name || 'Anonymous',
+          authorAvatar: (c.author_name || 'A').slice(0, 2).toUpperCase(),
+          date: new Date(c.created_at).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          }),
+          content: c.content,
+          likes: 0,
+        }));
+        setComments(formattedComments);
+      }
+    };
+
+    fetchComments();
+  }, [guide, supabase]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <div className="border-b bg-muted/20">
+          <div className="container mx-auto px-4 py-3 max-w-5xl">
+            <Skeleton className="h-4 w-48" />
+          </div>
+        </div>
+        <div className="container mx-auto px-4 py-8 max-w-5xl">
+          <div className="space-y-8">
+            <Skeleton className="h-12 w-3/4" />
+            <Skeleton className="h-6 w-1/2" />
+            <Skeleton className="h-64 w-full" />
+            <div className="grid lg:grid-cols-4 gap-8">
+              <div className="lg:col-span-3 space-y-4">
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
+              </div>
+              <div className="lg:col-span-1 space-y-4">
+                <Skeleton className="h-48 w-full" />
+                <Skeleton className="h-32 w-full" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!guide) return null;
 
@@ -417,7 +679,8 @@ export default function GuideDetailPage() {
                 />
                 <div className="flex justify-end">
                   <Button type="submit" size="sm" className="text-xs gap-1.5 h-8" disabled={isSubmittingComment}>
-                    {isSubmittingComment ? 'Posting...' : <><Send className="h-3 w-3" /> Post Comment</>}
+                    {isSubmittingComment ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
+                    {isSubmittingComment ? 'Posting...' : 'Post Comment'}
                   </Button>
                 </div>
               </form>
@@ -497,7 +760,7 @@ export default function GuideDetailPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setIsSaved(!isSaved)}
+                    onClick={toggleSave}
                     className="text-xs gap-1.5 h-8"
                   >
                     <Bookmark className={cn("h-3 w-3", isSaved && "fill-primary text-primary")} />

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Sparkles,
@@ -25,62 +26,45 @@ import {
   Twitter,
   Sparkle,
   Zap,
-  BookOpen
+  BookOpen,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
 
-// Team members data
-const TEAM_MEMBERS = [
-  {
-    id: '1',
-    name: 'Alex Johnson',
-    role: 'Founder & CEO',
-    avatar: 'AJ',
-    bio: 'Ex-Google AI researcher with 10+ years of experience in machine learning and RLHF dataset curation.',
-    social: {
-      linkedin: 'https://linkedin.com',
-      twitter: 'https://twitter.com',
-      github: 'https://github.com',
-    },
-  },
-  {
-    id: '2',
-    name: 'Sarah Chen',
-    role: 'Head of Product',
-    avatar: 'SC',
-    bio: 'Product leader focused on building AI talent match engines and domain expert training pipelines.',
-    social: {
-      linkedin: 'https://linkedin.com',
-      twitter: 'https://twitter.com',
-    },
-  },
-  {
-    id: '3',
-    name: 'Michael Okafor',
-    role: 'Lead AI Engineer',
-    avatar: 'MO',
-    bio: 'Full-stack ML engineer specializing in LLM evaluation frameworks and algorithmic code benchmarks.',
-    social: {
-      linkedin: 'https://linkedin.com',
-      github: 'https://github.com',
-    },
-  },
-  {
-    id: '4',
-    name: 'Emily Williams',
-    role: 'Head of Community',
-    avatar: 'EW',
-    bio: 'Community builder dedicated to empowering global AI annotators, STEM experts, and linguists.',
-    social: {
-      linkedin: 'https://linkedin.com',
-      twitter: 'https://twitter.com',
-    },
-  },
-];
+// =============================================
+// TYPES
+// =============================================
 
-// Values data
+interface TeamMember {
+  id: string;
+  name: string;
+  role: string;
+  avatar: string;
+  bio: string;
+  social: {
+    linkedin?: string;
+    twitter?: string;
+    github?: string;
+  };
+}
+
+interface Platform {
+  id: string;
+  name: string;
+  slug: string;
+  logo_url: string | null;
+  is_verified: boolean;
+}
+
+// =============================================
+// CONSTANTS
+// =============================================
+
 const VALUES = [
   {
     icon: <Target className="h-5 w-5" />,
@@ -112,7 +96,6 @@ const VALUES = [
   },
 ];
 
-// Stats data
 const STATS = [
   { label: 'Platforms Tracked', value: '12+', icon: <Building2 className="h-4 w-4" /> },
   { label: 'Active Openings', value: '1,600+', icon: <Briefcase className="h-4 w-4" /> },
@@ -122,7 +105,6 @@ const STATS = [
   { label: 'Specialized Gigs', value: '85+', icon: <Clock className="h-4 w-4" /> },
 ];
 
-// Milestones data
 const MILESTONES = [
   {
     year: 'Q1 2024',
@@ -150,12 +132,201 @@ const MILESTONES = [
   },
 ];
 
-// Featured Platforms
-const PARTNER_PLATFORMS = [
-  'Mercor', 'Scale AI', 'Outlier', 'Turing', 'Alignerr', 'DataAnnotation.tech', 'Terac'
-];
+// =============================================
+// COMPONENT
+// =============================================
 
 export default function AboutPage() {
+  const { toast } = useToast();
+  const supabase = createClient();
+
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [partnerPlatforms, setPartnerPlatforms] = useState<Platform[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch team members and partner platforms
+  useEffect(() => {
+    const fetchData = async () => {
+      setIsLoading(true);
+
+      try {
+        // 1. Fetch team members from profiles with admin/team role
+        const { data: teamData, error: teamError } = await supabase
+          .from('profiles')
+          .select('id, full_name, role, bio, linkedin_url, github_url')
+          .in('role', ['admin', 'team'])
+          .limit(10);
+
+        if (teamError) throw teamError;
+
+        // Transform team data
+        const transformedTeam: TeamMember[] = (teamData || []).map((member: any) => ({
+          id: member.id,
+          name: member.full_name || 'Team Member',
+          role: member.role === 'admin' ? 'Team Lead' : 'Team Member',
+          avatar: (member.full_name || 'T').charAt(0).toUpperCase(),
+          bio: member.bio || 'Building the future of AI training discovery.',
+          social: {
+            linkedin: member.linkedin_url || undefined,
+            github: member.github_url || undefined,
+            twitter: undefined,
+          },
+        }));
+
+        // Fallback team members if none exist
+        if (transformedTeam.length === 0) {
+          setTeamMembers([
+            {
+              id: '1',
+              name: 'Alex Johnson',
+              role: 'Founder & CEO',
+              avatar: 'AJ',
+              bio: 'Ex-Google AI researcher with 10+ years of experience in machine learning and RLHF dataset curation.',
+              social: { linkedin: 'https://linkedin.com', twitter: 'https://twitter.com' },
+            },
+            {
+              id: '2',
+              name: 'Sarah Chen',
+              role: 'Head of Product',
+              avatar: 'SC',
+              bio: 'Product leader focused on building AI talent match engines and domain expert training pipelines.',
+              social: { linkedin: 'https://linkedin.com' },
+            },
+            {
+              id: '3',
+              name: 'Michael Okafor',
+              role: 'Lead AI Engineer',
+              avatar: 'MO',
+              bio: 'Full-stack ML engineer specializing in LLM evaluation frameworks and algorithmic code benchmarks.',
+              social: { linkedin: 'https://linkedin.com', github: 'https://github.com' },
+            },
+            {
+              id: '4',
+              name: 'Emily Williams',
+              role: 'Head of Community',
+              avatar: 'EW',
+              bio: 'Community builder dedicated to empowering global AI annotators, STEM experts, and linguists.',
+              social: { linkedin: 'https://linkedin.com' },
+            },
+          ]);
+        } else {
+          setTeamMembers(transformedTeam);
+        }
+
+        // 2. Fetch partner platforms (verified companies with jobs)
+        const { data: platformData, error: platformError } = await supabase
+          .from('companies')
+          .select('id, name, slug, logo_url, is_verified')
+          .eq('is_verified', true)
+          .limit(10);
+
+        if (platformError) throw platformError;
+
+        if (platformData && platformData.length > 0) {
+          setPartnerPlatforms(platformData);
+        } else {
+          // Fallback platforms
+          setPartnerPlatforms([
+            { id: '1', name: 'Mercor', slug: 'mercor', logo_url: null, is_verified: true },
+            { id: '2', name: 'Scale AI', slug: 'scale-ai', logo_url: null, is_verified: true },
+            { id: '3', name: 'Outlier', slug: 'outlier', logo_url: null, is_verified: true },
+            { id: '4', name: 'Turing', slug: 'turing', logo_url: null, is_verified: true },
+            { id: '5', name: 'Alignerr', slug: 'alignerr', logo_url: null, is_verified: true },
+          ]);
+        }
+
+      } catch (error: any) {
+        console.error('Error fetching about page data:', error);
+        toast.addError('Failed to load some content');
+
+        // Set fallback data
+        setTeamMembers([
+          {
+            id: '1',
+            name: 'Alex Johnson',
+            role: 'Founder & CEO',
+            avatar: 'AJ',
+            bio: 'Ex-Google AI researcher with 10+ years of experience in machine learning and RLHF dataset curation.',
+            social: { linkedin: 'https://linkedin.com', twitter: 'https://twitter.com' },
+          },
+          {
+            id: '2',
+            name: 'Sarah Chen',
+            role: 'Head of Product',
+            avatar: 'SC',
+            bio: 'Product leader focused on building AI talent match engines and domain expert training pipelines.',
+            social: { linkedin: 'https://linkedin.com' },
+          },
+          {
+            id: '3',
+            name: 'Michael Okafor',
+            role: 'Lead AI Engineer',
+            avatar: 'MO',
+            bio: 'Full-stack ML engineer specializing in LLM evaluation frameworks and algorithmic code benchmarks.',
+            social: { linkedin: 'https://linkedin.com', github: 'https://github.com' },
+          },
+          {
+            id: '4',
+            name: 'Emily Williams',
+            role: 'Head of Community',
+            avatar: 'EW',
+            bio: 'Community builder dedicated to empowering global AI annotators, STEM experts, and linguists.',
+            social: { linkedin: 'https://linkedin.com' },
+          },
+        ]);
+        setPartnerPlatforms([
+          { id: '1', name: 'Mercor', slug: 'mercor', logo_url: null, is_verified: true },
+          { id: '2', name: 'Scale AI', slug: 'scale-ai', logo_url: null, is_verified: true },
+          { id: '3', name: 'Outlier', slug: 'outlier', logo_url: null, is_verified: true },
+          { id: '4', name: 'Turing', slug: 'turing', logo_url: null, is_verified: true },
+          { id: '5', name: 'Alignerr', slug: 'alignerr', logo_url: null, is_verified: true },
+        ]);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [supabase, toast]);
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background pt-16 pb-16 md:pt-24 md:pb-20 border-b">
+          <div className="container mx-auto px-4">
+            <div className="max-w-3xl mx-auto text-center space-y-4">
+              <Skeleton className="h-6 w-32 mx-auto" />
+              <Skeleton className="h-12 w-96 mx-auto" />
+              <Skeleton className="h-6 w-72 mx-auto" />
+            </div>
+          </div>
+        </section>
+        <section className="py-8">
+          <div className="container mx-auto px-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              {[...Array(6)].map((_, i) => (
+                <Skeleton key={i} className="h-20 rounded-xl" />
+              ))}
+            </div>
+          </div>
+        </section>
+        <section className="py-16">
+          <div className="container mx-auto px-4">
+            <div className="grid md:grid-cols-2 gap-10 max-w-5xl mx-auto">
+              <Skeleton className="h-64 rounded-xl" />
+              <div className="grid grid-cols-2 gap-3">
+                {[...Array(4)].map((_, i) => (
+                  <Skeleton key={i} className="h-32 rounded-xl" />
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Hero Section */}
@@ -213,12 +384,12 @@ export default function AboutPage() {
             Aggregating Opportunities Across Leading Platforms
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 opacity-80">
-            {PARTNER_PLATFORMS.map((platform, idx) => (
+            {partnerPlatforms.map((platform) => (
               <span
-                key={idx}
+                key={platform.id}
                 className="px-3 py-1 bg-muted/50 border rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
               >
-                {platform}
+                {platform.name}
               </span>
             ))}
           </div>
@@ -352,7 +523,7 @@ export default function AboutPage() {
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-6xl mx-auto">
-            {TEAM_MEMBERS.map((member) => (
+            {teamMembers.map((member) => (
               <div key={member.id} className="p-5 rounded-xl bg-background border hover:border-primary/30 transition-all text-center space-y-3">
                 <div className="w-16 h-16 mx-auto rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-lg font-bold text-primary">
                   {member.avatar}
@@ -365,7 +536,7 @@ export default function AboutPage() {
                   {member.bio}
                 </p>
                 <div className="flex justify-center gap-1.5 pt-1">
-                  {member.social.linkedin && (
+                  {member.social?.linkedin && (
                     <a
                       href={member.social.linkedin}
                       target="_blank"
@@ -375,7 +546,7 @@ export default function AboutPage() {
                       <Linkedin className="h-3.5 w-3.5" />
                     </a>
                   )}
-                  {member.social.twitter && (
+                  {member.social?.twitter && (
                     <a
                       href={member.social.twitter}
                       target="_blank"
@@ -385,7 +556,7 @@ export default function AboutPage() {
                       <Twitter className="h-3.5 w-3.5" />
                     </a>
                   )}
-                  {member.social.github && (
+                  {member.social?.github && (
                     <a
                       href={member.social.github}
                       target="_blank"

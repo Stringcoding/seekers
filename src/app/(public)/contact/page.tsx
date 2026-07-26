@@ -27,15 +27,34 @@ import {
   AtSign,
   MessageCircle,
   Users,
-  Code2
+  Code2,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
 
-// Dedicated Support Channels
+// =============================================
+// TYPES
+// =============================================
+
+interface FormData {
+  name: string;
+  email: string;
+  inquiryType: string;
+  subject: string;
+  message: string;
+}
+
+// =============================================
+// CONSTANTS
+// =============================================
+
 const SUPPORT_CHANNELS = [
   {
     icon: <Headphones className="h-5 w-5" />,
@@ -79,7 +98,6 @@ const SUPPORT_CHANNELS = [
   },
 ];
 
-// Platform FAQs
 const FAQS = [
   {
     question: 'How do I pass the AI Seeker qualification assessment?',
@@ -107,7 +125,6 @@ const FAQS = [
   },
 ];
 
-// Global AI Hub Locations
 const OFFICES = [
   {
     city: 'San Francisco, CA',
@@ -129,8 +146,16 @@ const OFFICES = [
   },
 ];
 
+// =============================================
+// COMPONENT
+// =============================================
+
 export default function ContactPage() {
-  const [formData, setFormData] = useState({
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const supabase = createClient();
+
+  const [formData, setFormData] = useState<FormData>({
     name: '',
     email: '',
     inquiryType: 'evaluator',
@@ -140,6 +165,31 @@ export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Pre-fill form with user data if logged in
+  useState(() => {
+    if (user) {
+      // Fetch user profile to pre-fill name
+      const fetchProfile = async () => {
+        try {
+          const { data } = await supabase
+            .from('profiles')
+            .select('full_name')
+            .eq('id', user.id)
+            .single();
+
+          if (data?.full_name) {
+            setFormData(prev => ({ ...prev, name: data.full_name || '', email: user.email || '' }));
+          } else {
+            setFormData(prev => ({ ...prev, email: user.email || '' }));
+          }
+        } catch {
+          // Silently fail - user can fill manually
+        }
+      };
+      fetchProfile();
+    }
+  }, [user, supabase]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -169,15 +219,30 @@ export default function ContactPage() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateForm()) return;
 
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      // Insert contact message into database
+      const { error } = await supabase
+        .from('contact_messages')
+        .insert({
+          name: formData.name,
+          email: formData.email,
+          inquiry_type: formData.inquiryType,
+          subject: formData.subject,
+          message: formData.message,
+          user_id: user?.id || null,
+          status: 'pending',
+        });
+
+      if (error) throw error;
+
       setIsSubmitted(true);
+      toast.addSuccess('Message sent successfully! We\'ll respond within 24 hours.');
       setFormData({
         name: '',
         email: '',
@@ -185,7 +250,13 @@ export default function ContactPage() {
         subject: '',
         message: '',
       });
-    }, 1200);
+
+    } catch (error: any) {
+      console.error('Error submitting contact form:', error);
+      toast.addError('Failed to send message. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -405,7 +476,7 @@ export default function ContactPage() {
                     >
                       {isSubmitting ? (
                         <>
-                          <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           Sending Inquiry...
                         </>
                       ) : (

@@ -1,38 +1,47 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { 
-  Clock, 
-  Search, 
-  Grid3x3, 
-  List, 
-  ChevronDown, 
-  Sparkles, 
-  Zap, 
-  X, 
-  SlidersHorizontal, 
-  DollarSign, 
+import {
+  Clock,
+  Search,
+  Grid3x3,
+  List,
+  ChevronDown,
+  Sparkles,
+  Zap,
+  X,
+  SlidersHorizontal,
+  DollarSign,
   Briefcase,
   Layers,
   RotateCcw,
   CheckCircle2,
   TrendingUp,
-  Globe
+  Globe,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { JobCard } from '@/components/jobs/job-card';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
 
-// Types
+// =============================================
+// TYPES
+// =============================================
+
 export interface OneTimeGig {
   id: string;
   title: string;
   slug: string;
   company: string;
   companyLogo?: string;
+  companyId?: string;
   location: string;
   salary: string;
   salaryMin: number;
@@ -46,7 +55,7 @@ export interface OneTimeGig {
   isFeatured: boolean;
   isRemote: boolean;
   isUrgent: boolean;
-  experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director';
+  experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director' | null;
   views: number;
   applicationCount: number;
   description: string;
@@ -54,271 +63,10 @@ export interface OneTimeGig {
   projectType: string;
 }
 
-// Mock Data
-const ONE_TIME_GIGS: OneTimeGig[] = [
-  {
-    id: '1',
-    title: 'Legal Professionals: Interview on Day-to-Day Workflows',
-    slug: 'legal-professionals-interview-workflows',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$350 per project',
-    salaryMin: 300,
-    salaryMax: 400,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project',
-    postedAt: new Date(Date.now() - 3600000 * 1).toISOString(),
-    postedTime: '1h ago',
-    type: 'one-time-gig',
-    category: ['Legal', 'AI Training'],
-    isFeatured: true,
-    isRemote: true,
-    isUrgent: true,
-    experienceLevel: 'senior',
-    views: 234,
-    applicationCount: 45,
-    description: 'Share your expertise as a legal professional. Participate in an interview about your day-to-day workflows and help train AI systems.',
-    duration: '60-90 min',
-    projectType: 'Interview',
-  },
-  {
-    id: '2',
-    title: 'CAD Engineers: Parametric Modeling and Modification Tasks',
-    slug: 'cad-engineers-parametric-modeling',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$300 per project',
-    salaryMin: 250,
-    salaryMax: 350,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project',
-    postedAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-    postedTime: '2h ago',
-    type: 'one-time-gig',
-    category: ['STEM', 'Engineering'],
-    isFeatured: true,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid',
-    views: 189,
-    applicationCount: 32,
-    description: 'CAD engineers needed for parametric modeling and modification tasks. Help improve AI capabilities in engineering design.',
-    duration: '120-180 min',
-    projectType: 'Modeling',
-  },
-  {
-    id: '3',
-    title: 'Insurance Adjusters and Underwriters: Day-to-Day Workflows',
-    slug: 'insurance-adjusters-underwriters-workflows',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$300 per project',
-    salaryMin: 250,
-    salaryMax: 350,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project',
-    postedAt: new Date(Date.now() - 3600000 * 3).toISOString(),
-    postedTime: '3h ago',
-    type: 'one-time-gig',
-    category: ['Finance', 'Insurance'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid',
-    views: 156,
-    applicationCount: 28,
-    description: 'Insurance professionals needed to share insights about daily workflows. Help train AI systems for the insurance industry.',
-    duration: '60-90 min',
-    projectType: 'Interview',
-  },
-  {
-    id: '4',
-    title: 'US ENTs: Survey on Patient Care Pathways',
-    slug: 'us-ents-survey-patient-care',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$300 per project',
-    salaryMin: 250,
-    salaryMax: 350,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project',
-    postedAt: new Date(Date.now() - 3600000 * 4).toISOString(),
-    postedTime: '4h ago',
-    type: 'one-time-gig',
-    category: ['Healthcare', 'Medical'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'senior',
-    views: 134,
-    applicationCount: 22,
-    description: 'US-based ENTs needed for a survey on patient care pathways. Help improve AI in healthcare diagnostics.',
-    duration: '45-60 min',
-    projectType: 'Survey',
-  },
-  {
-    id: '5',
-    title: 'Influencer Marketing Professionals: Creator Discovery',
-    slug: 'influencer-marketing-creator-discovery',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$250 per project',
-    salaryMin: 200,
-    salaryMax: 300,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project',
-    postedAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-    postedTime: '5h ago',
-    type: 'one-time-gig',
-    category: ['Marketing', 'Business'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid',
-    views: 178,
-    applicationCount: 41,
-    description: 'Share your expertise in influencer marketing and creator discovery workflows. Help train AI for marketing applications.',
-    duration: '45-60 min',
-    projectType: 'Interview',
-  },
-  {
-    id: '6',
-    title: 'Retail Investors: Interview on Personal Finance Management',
-    slug: 'retail-investors-personal-finance',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$250 per project',
-    salaryMin: 200,
-    salaryMax: 300,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project',
-    postedAt: new Date(Date.now() - 3600000 * 6).toISOString(),
-    postedTime: '6h ago',
-    type: 'one-time-gig',
-    category: ['Finance', 'Investment'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'entry',
-    views: 145,
-    applicationCount: 34,
-    description: 'Retail investors needed for an interview on personal finance management. Help improve AI in financial advisory.',
-    duration: '45-60 min',
-    projectType: 'Interview',
-  },
-  {
-    id: '7',
-    title: 'QuickBooks Users: Walkthrough of a Complex Workflow',
-    slug: 'quickbooks-users-complex-workflow',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$200 per project',
-    salaryMin: 150,
-    salaryMax: 250,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project',
-    postedAt: new Date(Date.now() - 3600000 * 7).toISOString(),
-    postedTime: '7h ago',
-    type: 'one-time-gig',
-    category: ['Finance', 'Accounting'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid',
-    views: 123,
-    applicationCount: 19,
-    description: 'QuickBooks users needed to walk through complex workflows. Help train AI for accounting applications.',
-    duration: '60-90 min',
-    projectType: 'Walkthrough',
-  },
-  {
-    id: '8',
-    title: 'Business Professionals: Diary Study on Enterprise News Tools',
-    slug: 'business-professionals-enterprise-news',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$200 per project',
-    salaryMin: 150,
-    salaryMax: 250,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project',
-    postedAt: new Date(Date.now() - 3600000 * 8).toISOString(),
-    postedTime: '8h ago',
-    type: 'one-time-gig',
-    category: ['Business', 'Technology'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid',
-    views: 98,
-    applicationCount: 15,
-    description: 'Business professionals needed for a diary study on enterprise news tools. Help improve AI in business intelligence.',
-    duration: '2-3 days',
-    projectType: 'Diary Study',
-  },
-  {
-    id: '9',
-    title: 'Marketing Professionals: Feedback on Klaviyo Workflows',
-    slug: 'marketing-professionals-klaviyo-feedback',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$100 per project',
-    salaryMin: 80,
-    salaryMax: 120,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project',
-    postedAt: new Date(Date.now() - 3600000 * 10).toISOString(),
-    postedTime: '10h ago',
-    type: 'one-time-gig',
-    category: ['Marketing', 'Email'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'entry',
-    views: 87,
-    applicationCount: 12,
-    description: 'Marketing professionals with Klaviyo experience needed for workflow feedback. Help improve AI in marketing automation.',
-    duration: '30-45 min',
-    projectType: 'Feedback',
-  },
-  {
-    id: '10',
-    title: 'Mechanical Engineers: Project on Change Workflows',
-    slug: 'mechanical-engineers-change-workflows',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$100 per project',
-    salaryMin: 80,
-    salaryMax: 120,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project',
-    postedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-    postedTime: '12h ago',
-    type: 'one-time-gig',
-    category: ['STEM', 'Engineering'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid',
-    views: 76,
-    applicationCount: 8,
-    description: 'Mechanical engineers needed for a project on change workflows. Help improve AI in engineering processes.',
-    duration: '45-60 min',
-    projectType: 'Project',
-  },
-];
+// =============================================
+// CONSTANTS
+// =============================================
 
-// Options
 const CATEGORIES = [
   'Legal',
   'STEM',
@@ -358,7 +106,17 @@ const SORT_OPTIONS = [
   { value: 'popular', label: 'Most Popular' },
 ];
 
+// =============================================
+// COMPONENT
+// =============================================
+
 export default function OneTimeGigsPage() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const supabase = createClient();
+
+  const [gigs, setGigs] = useState<OneTimeGig[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('newest');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -368,6 +126,185 @@ export default function OneTimeGigsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
+
+  // Fetch one-time gigs from Supabase
+  useEffect(() => {
+    const fetchGigs = async () => {
+      setIsLoading(true);
+
+      try {
+        // Fetch one-time gig jobs with company details
+        const { data, error } = await supabase
+          .from('jobs')
+          .select(`
+            id,
+            title,
+            slug,
+            company_id,
+            location,
+            description,
+            salary,
+            salary_min,
+            salary_max,
+            salary_currency,
+            posted_at,
+            employment_type,
+            is_featured,
+            is_remote,
+            is_urgent,
+            experience_level,
+            views,
+            applications_count,
+            companies (
+              id,
+              name,
+              slug,
+              logo_url
+            )
+          `)
+          .eq('is_active', true)
+          .eq('employment_type', 'one-time-gig')
+          .order('posted_at', { ascending: false });
+
+        if (error) throw error;
+
+        // Get categories and application counts for each gig
+        const gigsWithDetails = await Promise.all(
+          (data || []).map(async (job: any) => {
+            // Get categories
+            const { data: catData } = await supabase
+              .from('job_categories')
+              .select(`
+                categories (
+                  name
+                )
+              `)
+              .eq('job_id', job.id);
+
+            const categories = catData?.map((item: any) => item.categories?.name).filter(Boolean) || ['General'];
+
+            // Get application count if not provided
+            let appCount = job.applications_count || 0;
+            if (!job.applications_count) {
+              const { count } = await supabase
+                .from('applications')
+                .select('*', { count: 'exact', head: true })
+                .eq('job_id', job.id);
+              appCount = count || 0;
+            }
+
+            // Calculate posted time
+            const postedDate = new Date(job.posted_at);
+            const now = new Date();
+            const diffMs = now.getTime() - postedDate.getTime();
+            const diffMins = Math.floor(diffMs / 60000);
+            let postedTime = 'Just now';
+            if (diffMins >= 60) {
+              const hours = Math.floor(diffMins / 60);
+              postedTime = `${hours}h ago`;
+              if (hours >= 24) {
+                const days = Math.floor(hours / 24);
+                postedTime = `${days}d ago`;
+              }
+            } else if (diffMins > 0) {
+              postedTime = `${diffMins}m ago`;
+            }
+
+            // Format salary
+            let salaryDisplay = 'Competitive';
+            if (job.salary) {
+              salaryDisplay = job.salary;
+            } else if (job.salary_min && job.salary_max) {
+              const currency = job.salary_currency || '$';
+              salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+            }
+
+            // Determine project type from categories or description
+            let projectType = 'Project';
+            const descLower = (job.description || '').toLowerCase();
+            if (descLower.includes('interview')) projectType = 'Interview';
+            else if (descLower.includes('survey')) projectType = 'Survey';
+            else if (descLower.includes('modeling')) projectType = 'Modeling';
+            else if (descLower.includes('walkthrough')) projectType = 'Walkthrough';
+            else if (descLower.includes('diary')) projectType = 'Diary Study';
+            else if (descLower.includes('feedback')) projectType = 'Feedback';
+
+            // Estimate duration
+            let duration = '60-90 min';
+            if (projectType === 'Survey') duration = '45-60 min';
+            else if (projectType === 'Modeling') duration = '120-180 min';
+            else if (projectType === 'Diary Study') duration = '2-3 days';
+            else if (projectType === 'Feedback') duration = '30-45 min';
+
+            const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director'> = {
+              'entry': 'entry',
+              'mid': 'mid',
+              'senior': 'senior',
+              'lead': 'lead',
+              'director': 'director',
+            };
+
+            return {
+              id: job.id,
+              title: job.title,
+              slug: job.slug,
+              company: job.companies?.name || 'Unknown Company',
+              companyLogo: job.companies?.logo_url || '',
+              companyId: job.companies?.id,
+              location: job.location || 'Remote',
+              salary: salaryDisplay,
+              salaryMin: job.salary_min || 0,
+              salaryMax: job.salary_max || 0,
+              salaryCurrency: job.salary_currency || 'USD',
+              salaryType: 'per-project' as const,
+              postedAt: job.posted_at,
+              postedTime: postedTime,
+              type: 'one-time-gig' as const,
+              category: categories,
+              isFeatured: job.is_featured || false,
+              isRemote: job.is_remote || false,
+              isUrgent: job.is_urgent || false,
+              experienceLevel: expMap[job.experience_level] || null,
+              views: job.views || 0,
+              applicationCount: appCount || 0,
+              description: job.description || `Participate in a ${projectType.toLowerCase()} project with ${job.companies?.name || 'a leading AI company'}.`,
+              duration: duration,
+              projectType: projectType,
+            };
+          })
+        );
+
+        setGigs(gigsWithDetails);
+
+      } catch (error: any) {
+        console.error('Error fetching one-time gigs:', error);
+        toast.addError('Failed to load gigs');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchGigs();
+  }, [supabase, toast]);
+
+  // Check saved jobs
+  useEffect(() => {
+    if (!user || gigs.length === 0) return;
+
+    const checkSaved = async () => {
+      const jobIds = gigs.map(g => g.id);
+      const { data } = await supabase
+        .from('saved_jobs')
+        .select('job_id')
+        .eq('user_id', user.id)
+        .in('job_id', jobIds);
+
+      const savedSet = new Set(data?.map(item => item.job_id) || []);
+      setSavedJobs(savedSet);
+    };
+
+    checkSaved();
+  }, [user, gigs, supabase]);
 
   // Save/Unsave job handler
   const toggleSaveJob = (jobId: string) => {
@@ -384,7 +321,7 @@ export default function OneTimeGigsPage() {
 
   // Filter & Sort Logic
   const filteredGigs = useMemo(() => {
-    return ONE_TIME_GIGS.filter(gig => {
+    return gigs.filter(gig => {
       // Search
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
@@ -413,7 +350,7 @@ export default function OneTimeGigsPage() {
 
       return true;
     });
-  }, [searchQuery, selectedCategories, selectedProjectTypes, selectedExperience]);
+  }, [gigs, searchQuery, selectedCategories, selectedProjectTypes, selectedExperience]);
 
   const sortedGigs = useMemo(() => {
     return [...filteredGigs].sort((a, b) => {
@@ -466,18 +403,43 @@ export default function OneTimeGigsPage() {
 
   // Stats calculation
   const stats = useMemo(() => {
-    const totalPayout = ONE_TIME_GIGS.reduce((sum, g) => sum + (g.salaryMin || 0), 0);
-    const avg = Math.round(totalPayout / ONE_TIME_GIGS.length);
-    const uniqueTypes = new Set(ONE_TIME_GIGS.map(g => g.projectType)).size;
+    if (gigs.length === 0) return { avgPayout: 0, projectTypesCount: 0 };
+    const totalPayout = gigs.reduce((sum, g) => sum + (g.salaryMin || 0), 0);
+    const avg = Math.round(totalPayout / gigs.length);
+    const uniqueTypes = new Set(gigs.map(g => g.projectType)).size;
     return { avgPayout: avg, projectTypesCount: uniqueTypes };
-  }, []);
+  }, [gigs]);
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <section className="relative overflow-hidden border-b bg-gradient-to-b from-primary/5 via-background to-background pt-10 pb-12 md:pt-16 md:pb-20">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="flex flex-col items-start gap-4 max-w-3xl">
+              <Skeleton className="h-6 w-48" />
+              <Skeleton className="h-12 w-96" />
+              <Skeleton className="h-6 w-72" />
+            </div>
+          </div>
+        </section>
+        <section className="container mx-auto px-4 py-8 max-w-6xl">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[...Array(6)].map((_, i) => (
+              <Skeleton key={i} className="h-64 rounded-2xl" />
+            ))}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/20">
       {/* Hero Header */}
       <section className="relative overflow-hidden border-b bg-gradient-to-b from-primary/5 via-background to-background pt-10 pb-12 md:pt-16 md:pb-20">
         <div className="absolute inset-0 bg-grid-white/10 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))]" />
-        
+
         <div className="container relative mx-auto px-4 max-w-6xl">
           <div className="flex flex-col items-start gap-4 max-w-3xl">
             <Badge variant="outline" className="gap-1.5 py-1 px-3 text-sm font-medium rounded-full bg-primary/10 text-primary border-primary/20 backdrop-blur-sm">
@@ -503,7 +465,7 @@ export default function OneTimeGigsPage() {
             <div className="p-2">
               <div className="text-xl sm:text-2xl font-bold text-foreground flex items-center justify-center gap-1">
                 <Briefcase className="h-4 w-4 text-primary" />
-                {ONE_TIME_GIGS.length}
+                {gigs.length}
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">Active Opportunities</div>
             </div>
