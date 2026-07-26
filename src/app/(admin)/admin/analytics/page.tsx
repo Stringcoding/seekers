@@ -104,7 +104,8 @@ interface AnalyticsFilters {
 export default function AdminAnalyticsPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Destructure individual toast methods
+  const { addError, addSuccess, addInfo } = useToast();
   const supabase = createClient();
 
   // State
@@ -120,9 +121,9 @@ export default function AdminAnalyticsPage() {
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
-      toast.addError('Access denied. Admin privileges required.');
+      addError('Access denied. Admin privileges required.');
     }
-  }, [user, authLoading, isAdmin, router, toast]);
+  }, [user, authLoading, isAdmin, router, addError]);
 
   // Fetch analytics data
   useEffect(() => {
@@ -403,7 +404,7 @@ export default function AdminAnalyticsPage() {
       setData(analyticsData);
     } catch (error: any) {
       console.error('Error fetching analytics data:', error);
-      toast.addError('Failed to load analytics data');
+      addError('Failed to load analytics data');
     } finally {
       setIsLoading(false);
     }
@@ -413,11 +414,11 @@ export default function AdminAnalyticsPage() {
     setIsRefreshing(true);
     await fetchAnalyticsData();
     setIsRefreshing(false);
-    toast.addSuccess('Analytics metrics updated');
+    addSuccess('Analytics metrics updated');
   };
 
   const handleExport = () => {
-    toast.addInfo('Exporting analytics snapshot...');
+    addInfo('Exporting analytics snapshot...');
   };
 
   const formatCurrency = (amount: number) => {
