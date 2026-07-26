@@ -1,0 +1,784 @@
+src
+ ┣ app
+ ┃ ┣ (admin)
+ ┃ ┃ ┗ admin
+ ┃ ┃ ┃ ┣ analytics
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┣ categories
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┣ companies
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┣ jobs
+ ┃ ┃ ┃ ┃ ┣ new
+ ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┣ referrals
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┣ settings
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┣ users
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┣ (auth)
+ ┃ ┃ ┣ forgot-password
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┣ reset-password
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┣ sign-in
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┣ sign-up
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┗ verify-email
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┣ (dashboard)
+ ┃ ┃ ┗ dashboard
+ ┃ ┃ ┃ ┣ applications
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┣ profile
+ ┃ ┃ ┃ ┃ ┣ edit
+ ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┣ saved-jobs
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┣ settings
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┣ talent-pool
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┣ (public)
+ ┃ ┃ ┣ about
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┣ academy
+ ┃ ┃ ┃ ┣ [course-slug]
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┣ blog
+ ┃ ┃ ┃ ┣ [slug]
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┣ categories
+ ┃ ┃ ┃ ┗ [slug]
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┣ companies
+ ┃ ┃ ┃ ┣ [slug]
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┣ contact
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┣ full-time-roles
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┣ guides
+ ┃ ┃ ┃ ┣ [slug]
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┣ jobs
+ ┃ ┃ ┃ ┣ [slug]
+ ┃ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┃ ┗ one-time-gigs
+ ┃ ┃ ┃ ┗ page.tsx
+ ┃ ┣ favicon.ico
+ ┃ ┣ globals.css
+ ┃ ┣ layout.tsx
+ ┃ ┗ page.tsx
+ ┣ components
+ ┃ ┣ academy
+ ┃ ┃ ┣ certification-badge.tsx
+ ┃ ┃ ┣ course-card.tsx
+ ┃ ┃ ┗ course-progress.tsx
+ ┃ ┣ admin
+ ┃ ┃ ┣ admin-stats.tsx
+ ┃ ┃ ┗ recent-jobs.tsx
+ ┃ ┣ analytics
+ ┃ ┃ ┣ country-stats.tsx
+ ┃ ┃ ┣ job-stats.tsx
+ ┃ ┃ ┗ referral-stats.tsx
+ ┃ ┣ blog
+ ┃ ┃ ┗ blog-list.tsx
+ ┃ ┣ companies
+ ┃ ┃ ┣ company-card.tsx
+ ┃ ┃ ┣ company-detail.tsx
+ ┃ ┃ ┣ company-list.tsx
+ ┃ ┃ ┗ company-logo.tsx
+ ┃ ┣ dashboard
+ ┃ ┃ ┣ application-list.tsx
+ ┃ ┃ ┣ dashboard-stats.tsx
+ ┃ ┃ ┗ saved-jobs-preview.tsx
+ ┃ ┣ forms
+ ┃ ┃ ┣ email-subscription.tsx
+ ┃ ┃ ┣ job-alert-form.tsx
+ ┃ ┃ ┗ search-bar.tsx
+ ┃ ┣ gigs
+ ┃ ┃ ┣ gig-card.tsx
+ ┃ ┃ ┗ gig-list.tsx
+ ┃ ┣ jobs
+ ┃ ┃ ┣ category-section.tsx
+ ┃ ┃ ┣ featured-jobs.tsx
+ ┃ ┃ ┣ job-apply-button.tsx
+ ┃ ┃ ┣ job-card.tsx
+ ┃ ┃ ┣ job-detail.tsx
+ ┃ ┃ ┣ job-filters.tsx
+ ┃ ┃ ┣ job-list.tsx
+ ┃ ┃ ┣ job-reference-id.tsx
+ ┃ ┃ ┣ job-save-button.tsx
+ ┃ ┃ ┣ job-search.tsx
+ ┃ ┃ ┗ saved-job-list.tsx
+ ┃ ┣ layout
+ ┃ ┃ ┣ country-selector.tsx
+ ┃ ┃ ┣ footer.tsx
+ ┃ ┃ ┣ header.tsx
+ ┃ ┃ ┣ mobile-nav.tsx
+ ┃ ┃ ┗ sidebar.tsx
+ ┃ ┣ modals
+ ┃ ┃ ┣ apply-modal.tsx
+ ┃ ┃ ┣ report-job-modal.tsx
+ ┃ ┃ ┗ share-job-modal.tsx
+ ┃ ┣ profile
+ ┃ ┃ ┣ language-selector.tsx
+ ┃ ┃ ┣ platform-selector.tsx
+ ┃ ┃ ┣ profile-completeness.tsx
+ ┃ ┃ ┣ profile-form.tsx
+ ┃ ┃ ┗ talent-pool-opt-in.tsx
+ ┃ ┣ shared
+ ┃ ┃ ┣ breadcrumb.tsx
+ ┃ ┃ ┣ empty-state.tsx
+ ┃ ┃ ┣ error-boundary.tsx
+ ┃ ┃ ┣ loading-spinner.tsx
+ ┃ ┃ ┣ pagination.tsx
+ ┃ ┃ ┗ theme-toggle.tsx
+ ┃ ┗ ui
+ ┃ ┃ ┣ avatar.tsx
+ ┃ ┃ ┣ badge.tsx
+ ┃ ┃ ┣ button.tsx
+ ┃ ┃ ┣ card.tsx
+ ┃ ┃ ┣ dialog.tsx
+ ┃ ┃ ┣ dropdown-menu.tsx
+ ┃ ┃ ┣ input.tsx
+ ┃ ┃ ┣ progress.tsx
+ ┃ ┃ ┣ select.tsx
+ ┃ ┃ ┣ skeleton.tsx
+ ┃ ┃ ┣ tabs.tsx
+ ┃ ┃ ┣ textarea.tsx
+ ┃ ┃ ┣ toast.tsx
+ ┃ ┃ ┗ tooltip.tsx
+ ┣ lib
+ ┃ ┣ actions
+ ┃ ┃ ┣ analytics
+ ┃ ┃ ┣ auth
+ ┃ ┃ ┣ companies
+ ┃ ┃ ┣ jobs
+ ┃ ┃ ┗ profile
+ ┃ ┣ constants
+ ┃ ┃ ┣ categories.ts
+ ┃ ┃ ┣ countries.ts
+ ┃ ┃ ┣ employment-types.ts
+ ┃ ┃ ┣ experience-levels.ts
+ ┃ ┃ ┣ platforms.ts
+ ┃ ┃ ┗ routes.ts
+ ┃ ┣ hooks
+ ┃ ┃ ┣ use-auth.ts
+ ┃ ┃ ┣ use-country.ts
+ ┃ ┃ ┣ use-debounce.ts
+ ┃ ┃ ┣ use-filters.ts
+ ┃ ┃ ┣ use-jobs.ts
+ ┃ ┃ ┣ use-local-storage.ts
+ ┃ ┃ ┗ use-toast.ts
+ ┃ ┣ supabase
+ ┃ ┃ ┣ client.ts
+ ┃ ┃ ┣ server.ts
+ ┃ ┃ ┗ types.ts
+ ┃ ┗ utils
+ ┃ ┃ ┗ cn.ts
+ ┣ providers
+ ┃ ┣ auth-provider.tsx
+ ┃ ┣ country-provider.tsx
+ ┃ ┣ theme-provider.tsx
+ ┃ ┗ toast-provider.tsx
+ ┣ styles
+ ┃ ┗ globals.css
+ ┗ types
+ ┃ ┣ analytics.ts
+ ┃ ┣ category.ts
+ ┃ ┣ company.ts
+ ┃ ┣ gig.ts
+ ┃ ┣ index.ts
+ ┃ ┣ job.ts
+ ┃ ┗ user.ts
+ That's a solid concept. The website you're describing is more than just a job board—it's an **AI Jobs Discovery and Referral Platform**. Its main goal is to help people around the world find AI jobs that are relevant to their country while allowing you to earn referral commissions from companies that offer referral programs.
+
+Below is a complete product specification you can hand to a developer.
+
+---
+
+# AI Jobs Discovery & Referral Platform
+
+## Project Overview
+
+The platform is a global AI jobs website that aggregates AI training, AI data annotation, AI engineering, AI writing, AI evaluation, and AI research jobs from multiple companies into one website.
+
+The website automatically detects or asks for the visitor's country and prioritizes jobs available in that country. It also displays global remote AI jobs that anyone can apply for.
+
+When a visitor clicks **Apply**, they are redirected to the official job application page using a referral link (where applicable). The platform never processes applications itself—it simply helps users discover opportunities and apply on the employer's website.
+
+---
+
+# Primary Goal
+
+The purpose of the website is to:
+
+* Help users discover legitimate AI jobs quickly.
+* Show jobs based on the user's country.
+* Display worldwide AI opportunities.
+* Aggregate jobs from many AI companies into one platform.
+* Earn referral commissions when supported by partner companies.
+* Become the largest directory of AI training and AI work opportunities.
+
+---
+
+# User Experience
+
+When a visitor enters the website for the first time:
+
+### Automatic Country Detection
+
+The system should automatically detect the visitor's country.
+
+For example:
+
+Nigeria
+
+United States
+
+Canada
+
+India
+
+Kenya
+
+Germany
+
+United Kingdom
+
+Philippines
+
+Brazil
+
+Australia
+
+If automatic detection is unavailable or incorrect, the user should be able to manually change their country.
+
+The selected country should be remembered for future visits.
+
+---
+
+# Homepage
+
+The homepage should immediately show:
+
+A clean modern design.
+
+Large search bar.
+
+Country selector.
+
+Popular categories.
+
+Featured jobs.
+
+Latest jobs.
+
+Popular AI companies.
+
+Trending opportunities.
+
+Remote jobs.
+
+Recently added jobs.
+
+---
+
+# Search
+
+Users should be able to search by:
+
+Job title
+
+Company
+
+Skill
+
+Programming language
+
+Category
+
+Keyword
+
+Examples:
+
+JavaScript
+
+React
+
+Python
+
+Writing
+
+Prompt Engineering
+
+Mathematics
+
+Translation
+
+Data Annotation
+
+AI Trainer
+
+LLM
+
+Machine Learning
+
+---
+
+# Filters
+
+Users should be able to filter by:
+
+Country
+
+Remote
+
+Worldwide
+
+Contract
+
+Part-time
+
+Full-time
+
+One-time Gig
+
+Hourly
+
+Fixed Price
+
+Experience Level
+
+Company
+
+Category
+
+Salary
+
+Newest
+
+Highest Paying
+
+Featured
+
+---
+
+# Job Categories
+
+The website should organize jobs into categories such as:
+
+AI Writing
+
+Programming
+
+Software Engineering
+
+Data Annotation
+
+Prompt Engineering
+
+Translation
+
+Linguistics
+
+Voice Recording
+
+Speech Collection
+
+Coding
+
+Cybersecurity
+
+Machine Learning
+
+Computer Vision
+
+Healthcare
+
+Mathematics
+
+Physics
+
+Chemistry
+
+Legal
+
+Finance
+
+Education
+
+Customer Support
+
+AI Safety
+
+General AI Training
+
+---
+
+# Job Details Page
+
+Every job page should contain:
+
+Job title
+
+Company
+
+Company logo
+
+Location
+
+Remote availability
+
+Salary or pay range
+
+Payment type
+
+Employment type
+
+Experience required
+
+Required skills
+
+Full description
+
+Responsibilities
+
+Requirements
+
+Benefits
+
+Application deadline (if available)
+
+Date posted
+
+Estimated application time
+
+Official company information
+
+Job reference ID (if applicable)
+
+---
+
+# Apply Section
+
+The Apply section is the most important part.
+
+If a referral link exists:
+
+The Apply button should redirect users using your referral link.
+
+If no referral link exists:
+
+The Apply button should redirect directly to the official job page.
+
+Users should never notice any difference in the experience.
+
+Below the Apply button, include a short notice such as:
+
+"Applying through this link helps support our platform at no additional cost to you."
+
+This creates transparency.
+
+---
+
+# Country-Based Recommendations
+
+If a user is in Nigeria, prioritize:
+
+Jobs available in Nigeria.
+
+Remote jobs accepting Nigerians.
+
+Worldwide jobs.
+
+If a user is in Canada:
+
+Canadian jobs.
+
+Remote jobs for Canada.
+
+Worldwide jobs.
+
+The same logic applies to every supported country.
+
+---
+
+# Company Pages
+
+Every company should have its own profile page.
+
+Examples:
+
+Mercor
+
+Micro1
+
+Alignerr
+
+Turing
+
+Outlier
+
+SME Careers
+
+Vetto
+
+Terac
+
+Invisible Technologies
+
+DataForce
+
+TELUS Digital
+
+Scale AI
+
+Each company page should include:
+
+About the company
+
+Available jobs
+
+Payment information (if public)
+
+Application process
+
+Countries accepted
+
+Remote availability
+
+Official website
+
+Frequently asked questions
+
+---
+
+# Latest Jobs
+
+The platform should highlight:
+
+New jobs added today.
+
+Jobs added this week.
+
+Recently updated jobs.
+
+Trending jobs.
+
+Featured jobs.
+
+---
+
+# Notifications
+
+Users should be able to:
+
+Save jobs.
+
+Receive email notifications.
+
+Receive browser notifications.
+
+Follow companies.
+
+Receive alerts when new jobs matching their skills become available.
+
+---
+
+# User Accounts
+
+Users can optionally create an account.
+
+Features include:
+
+Saved jobs
+
+Application history
+
+Favorite companies
+
+Job alerts
+
+Profile
+
+Preferred country
+
+Preferred categories
+
+Preferred skills
+
+Notification settings
+
+Users should also be able to use the site without creating an account.
+
+---
+
+# Admin Dashboard
+
+The admin dashboard manages the entire platform.
+
+It should allow administrators to:
+
+Create new jobs.
+
+Edit jobs.
+
+Delete jobs.
+
+Archive expired jobs.
+
+Manage companies.
+
+Upload company logos.
+
+Manage countries.
+
+Manage categories.
+
+Manage users.
+
+Manage notifications.
+
+Feature jobs.
+
+View referral links.
+
+Update referral links.
+
+View click analytics.
+
+Manage homepage banners.
+
+Manage blog posts.
+
+Manage FAQs.
+
+Review user reports.
+
+Approve community-submitted jobs (if enabled).
+
+---
+
+# Analytics
+
+The platform should track:
+
+Total visitors.
+
+Visitors by country.
+
+Most viewed jobs.
+
+Most clicked jobs.
+
+Most popular companies.
+
+Most searched keywords.
+
+Referral link clicks.
+
+Conversion statistics (where available).
+
+Device type.
+
+Browser.
+
+Returning visitors.
+
+Daily and monthly growth.
+
+These analytics help improve the platform over time.
+
+---
+
+# Blog Section
+
+Include a blog with content such as:
+
+How to get AI jobs.
+
+How to pass AI assessments.
+
+Best AI companies.
+
+Remote work tips.
+
+Interview preparation.
+
+Programming advice.
+
+AI industry news.
+
+This also improves search engine visibility.
+
+---
+
+# Referral Management
+
+Each job record should support:
+
+An official application URL.
+
+An optional referral URL.
+
+A referral identifier.
+
+Notes about the referral program.
+
+The platform should automatically use the referral URL when available.
+
+If no referral exists, it should use the official URL.
+
+---
+
+# Trust & Transparency
+
+The website should clearly state:
+
+It is not the employer.
+
+Applications are completed on the employer's website.
+
+Some links may be referral links.
+
+Users are never charged to apply.
+
+Only legitimate opportunities are listed.
+
+---
+
+# Future Features
+
+As the platform grows, consider adding:
+
+* AI-powered job recommendations based on a user's skills and interests.
+* Resume builder and resume review.
+* AI interview practice.
+* Salary insights.
+* Community reviews of AI companies.
+* Discussion forums.
+* Mobile app for iOS and Android.
+* API integrations (where companies permit them) to automatically refresh job listings instead of entering every job manually.
+
+This specification gives a developer a clear picture of the product vision, user experience, frontend behavior, backend responsibilities, and long-term roadmap without tying the implementation to a specific programming language or framework.
+
+
+
+
+i want you change the mockup real-time database if is required if is not you give me use reason  .
+
+ /*remove the github and replace it with react-icons. modify it to align with our concept ,featuring a beautiful design,modern and intuitive UI designthat reflects our vision and theme and consistencu with glassmorphism design. ensure the interface is visually appealing,user-friendly,responsive acress all devices,and fllow industry best practice.remember we are not using supabase type we are using any.*/

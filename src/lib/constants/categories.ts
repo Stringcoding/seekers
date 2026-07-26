@@ -1,0 +1,17 @@
+export const CATEGORIES = [
+  { id: 'writing', label: 'Writing' },
+  { id: 'languages', label: 'Languages' },
+  { id: 'stem', label: 'STEM' },
+  { id: 'programming', label: 'Programming' },
+  { id: 'data-annotation', label: 'Data Annotation' },
+  { id: 'prompt-engineering', label: 'Prompt Engineering' },
+  { id: 'translation', label: 'Translation' },
+  { id: 'linguistics', label: 'Linguistics' },
+  { id: 'cybersecurity', label: 'Cybersecurity' },
+  { id: 'healthcare', label: 'Healthcare' },
+  { id: 'finance', label: 'Finance' },
+  { id: 'legal', label: 'Legal' },
+  { id: 'mathematics', label: 'Mathematics' },
+  { id: 'physics', label: 'Physics' },
+  { id: 'chemistry', label: 'Chemistry' },
+];
