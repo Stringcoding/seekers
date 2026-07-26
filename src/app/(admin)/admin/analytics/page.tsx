@@ -104,7 +104,7 @@ interface AnalyticsFilters {
 export default function AdminAnalyticsPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  // ✅ FIXED: Destructure individual toast methods
+  // ✅ FIXED: Use individual toast methods
   const { addError, addSuccess, addInfo } = useToast();
   const supabase = createClient();
 
@@ -320,7 +320,10 @@ export default function AdminAnalyticsPage() {
           active_this_month: activeUsersThisMonth || 0,
           by_country: usersByCountry,
           by_experience: usersByExperience,
-          growth_rate: totalUsers > 0 && newUsersThisMonth ? Math.round((newUsersThisMonth / totalUsers) * 100) : 0,
+          // ✅ FIXED: Added null checks
+          growth_rate: (totalUsers || 0) > 0 && (newUsersThisMonth || 0) > 0
+            ? Math.round(((newUsersThisMonth || 0) / (totalUsers || 0)) * 100)
+            : 0,
         },
         applications_overview: {
           total: totalApplications || 0,
@@ -344,7 +347,9 @@ export default function AdminAnalyticsPage() {
         revenue_overview: {
           total: totalReferralClicks || 0,
           this_month: referralClicksThisMonth || 0,
-          growth: referralClicksThisMonth > 0 ? Math.round((referralClicksThisMonth / totalReferralClicks) * 100) : 0,
+          growth: (totalReferralClicks || 0) > 0
+            ? Math.round(((referralClicksThisMonth || 0) / (totalReferralClicks || 0)) * 100)
+            : 0,
           by_source: {
             Referrals: totalReferralClicks || 0,
             Premium: 0,
