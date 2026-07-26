@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
     Bookmark,
@@ -21,19 +21,37 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { useAuth } from '@/providers/auth-provider';
+import { useToast } from '@/providers/toast-provider';
+import { createClient } from '@/lib/supabase/client';
 
-// Types with flexible any support
+// =============================================
+// TYPES
+// =============================================
+
 export interface SavedJobItem {
     id: string;
+    job_id?: string;
     title: string;
     company: string;
+    company_id?: string;
     logo?: string;
+    company_logo?: string;
     location: string;
     salary?: string;
+    salary_min?: number;
+    salary_max?: number;
+    salary_currency?: string;
     type?: string;
+    employment_type?: string;
     savedAt?: string;
+    created_at?: string;
     deadline?: string;
     url?: string;
+    slug?: string;
+    is_remote?: boolean;
+    is_featured?: boolean;
+    is_urgent?: boolean;
     [key: string]: any;
 }
 
@@ -44,72 +62,166 @@ export interface SavedJobsPreviewProps {
     onUnsave?: (id: string) => void;
     onApply?: (job: SavedJobItem) => void;
     className?: string;
-    [key: string]: any;
+    showViewAll?: boolean;
+    title?: string;
+    subtitle?: string;
 }
 
-// Default mock saved jobs tailored for modern tech roles
-const DEFAULT_SAVED_JOBS: SavedJobItem[] = [
-    {
-        id: 'job-1',
-        title: 'Senior Frontend Engineer',
-        company: 'Vercel',
-        location: 'Remote, US',
-        salary: '$140k - $180k',
-        type: 'Full-time',
-        savedAt: '2 hours ago',
-        url: '#',
-    },
-    {
-        id: 'job-2',
-        title: 'Next.js React Developer',
-        company: 'Supabase',
-        location: 'Remote',
-        salary: '$120k - $150k',
-        type: 'Full-time',
-        savedAt: '1 day ago',
-        url: '#',
-    },
-    {
-        id: 'job-3',
-        title: 'UI/UX Frontend Specialist',
-        company: 'Linear',
-        location: 'San Francisco, CA',
-        salary: '$150k - $190k',
-        type: 'Full-time',
-        savedAt: '3 days ago',
-        url: '#',
-    },
-];
+// =============================================
+// COMPONENT
+// =============================================
 
 export const SavedJobsPreview = ({
-    jobs = DEFAULT_SAVED_JOBS,
-    loading = false,
+    jobs: initialJobs,
+    loading: initialLoading = false,
     maxItems = 3,
     onUnsave,
     onApply,
     className,
-    ...props
+    showViewAll = true,
+    title = 'Saved Jobs',
+    subtitle = 'Quick access to your bookmarked positions',
 }: SavedJobsPreviewProps) => {
-    const [savedJobsList, setSavedJobsList] = useState<SavedJobItem[]>(jobs);
+    const { user, loading: authLoading } = useAuth();
+    const { toast } = useToast();
+    const supabase = createClient();
+
+    const [savedJobs, setSavedJobs] = useState<SavedJobItem[]>(initialJobs || []);
+    const [loading, setLoading] = useState(initialLoading || !initialJobs);
     const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
-    // Handle unsave/remove job locally if no handler provided
-    const handleRemove = (id: string, e: React.MouseEvent) => {
+    // Fetch saved jobs from Supabase
+    useEffect(() => {
+        if (!user) {
+            setSavedJobs([]);
+            setLoading(false);
+            return;
+        }
+
+        if (initialJobs && initialJobs.length > 0) {
+            setSavedJobs(initialJobs);
+            setLoading(false);
+            return;
+        }
+
+        const fetchSavedJobs = async () => {
+            setLoading(true);
+
+            try {
+                const { data, error } = await supabase
+                    .from('saved_jobs')
+                    .select(`
+                        id,
+                        job_id,
+                        created_at,
+                        jobs (
+                            id,
+                            title,
+                            slug,
+                            location,
+                            salary,
+                            salary_min,
+                            salary_max,
+                            salary_currency,
+                            employment_type,
+                            is_remote,
+                            is_featured,
+                            is_urgent,
+                            companies (
+                                id,
+                                name,
+                                slug,
+                                logo_url
+                            )
+                        )
+                    `)
+                    .eq('user_id', user.id)
+                    .order('created_at', { ascending: false })
+                    .limit(maxItems || 5);
+
+                if (error) throw error;
+
+                const transformedJobs: SavedJobItem[] = (data || []).map((item: any) => {
+                    const job = item.jobs;
+                    const company = job?.companies;
+
+                    // Format salary
+                    let salaryDisplay = 'N/A';
+                    if (job?.salary) {
+                        salaryDisplay = job.salary;
+                    } else if (job?.salary_min && job?.salary_max) {
+                        const currency = job.salary_currency || '$';
+                        salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+                    }
+
+                    return {
+                        id: item.id,
+                        job_id: item.job_id,
+                        title: job?.title || 'Unknown Position',
+                        company: company?.name || 'Unknown Company',
+                        company_id: company?.id,
+                        location: job?.location || 'Remote',
+                        salary: salaryDisplay,
+                        salary_min: job?.salary_min,
+                        salary_max: job?.salary_max,
+                        salary_currency: job?.salary_currency,
+                        type: job?.employment_type?.replace('-', ' ').replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Full-time',
+                        employment_type: job?.employment_type,
+                        slug: job?.slug,
+                        is_remote: job?.is_remote || false,
+                        is_featured: job?.is_featured || false,
+                        is_urgent: job?.is_urgent || false,
+                        created_at: item.created_at,
+                        savedAt: new Date(item.created_at).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric'
+                        }),
+                    };
+                });
+
+                setSavedJobs(transformedJobs);
+
+            } catch (error: any) {
+                console.error('Error fetching saved jobs:', error);
+                toast.addError('Failed to load saved jobs');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchSavedJobs();
+    }, [user, initialJobs, supabase, toast, maxItems]);
+
+    // Handle unsave/remove job
+    const handleRemove = async (id: string, e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
+
         setActionLoadingId(id);
 
-        setTimeout(() => {
-            setSavedJobsList((prev) => prev.filter((job) => job.id !== id));
+        try {
+            const { error } = await supabase
+                .from('saved_jobs')
+                .delete()
+                .eq('id', id);
+
+            if (error) throw error;
+
+            setSavedJobs((prev) => prev.filter((job) => job.id !== id));
+            toast.addSuccess('Job removed from saved list');
+            onUnsave?.(id);
+        } catch (error: any) {
+            console.error('Error removing saved job:', error);
+            toast.addError('Failed to remove job');
+        } finally {
             setActionLoadingId(null);
-            if (onUnsave) onUnsave(id);
-        }, 400);
+        }
     };
 
-    const displayedJobs = savedJobsList.slice(0, maxItems);
+    const displayedJobs = savedJobs.slice(0, maxItems);
 
     // Loading skeleton state
-    if (loading) {
+    if (loading || authLoading) {
         return (
             <div className={cn(
                 'p-6 rounded-3xl bg-white/75 dark:bg-zinc-950/75 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-xl shadow-rose-500/5 space-y-6',
@@ -148,7 +260,6 @@ export const SavedJobsPreview = ({
             'p-6 rounded-3xl bg-white/75 dark:bg-zinc-950/75 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-xl shadow-rose-500/5 space-y-5',
             className
         )}
-            {...props}
         >
             {/* Header */}
             <div className="flex items-center justify-between">
@@ -158,22 +269,24 @@ export const SavedJobsPreview = ({
                     </div>
                     <div>
                         <h3 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2">
-                            Saved Jobs
+                            {title}
                             <Badge variant="secondary" className="bg-rose-500/10 text-rose-500 border-rose-500/20 font-bold px-2 py-0.5 rounded-lg text-xs">
-                                {savedJobsList.length}
+                                {savedJobs.length}
                             </Badge>
                         </h3>
-                        <p className="text-xs font-semibold text-muted-foreground">Quick access to your bookmarked positions</p>
+                        <p className="text-xs font-semibold text-muted-foreground">{subtitle}</p>
                     </div>
                 </div>
 
-                <Link
-                    href="/dashboard/saved-jobs"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-500 hover:text-rose-600 hover:underline transition-colors group"
-                >
-                    View All
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                </Link>
+                {showViewAll && savedJobs.length > 0 && (
+                    <Link
+                        href="/dashboard/saved-jobs"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-500 hover:text-rose-600 hover:underline transition-colors group"
+                    >
+                        View All
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                    </Link>
+                )}
             </div>
 
             {/* Content List */}
@@ -190,10 +303,21 @@ export const SavedJobsPreview = ({
                         >
                             <div className="flex items-start justify-between gap-3">
                                 <div className="space-y-1 flex-1">
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-2 flex-wrap">
                                         <h4 className="text-sm font-bold text-foreground group-hover:text-rose-500 transition-colors">
                                             {job.title}
                                         </h4>
+                                        {job.is_featured && (
+                                            <span className="px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-500 text-[10px] font-bold border border-amber-500/20">
+                                                <Sparkles className="h-2.5 w-2.5 inline mr-0.5" />
+                                                Featured
+                                            </span>
+                                        )}
+                                        {job.is_urgent && (
+                                            <span className="px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-500 text-[10px] font-bold border border-rose-500/20 animate-pulse">
+                                                Urgent
+                                            </span>
+                                        )}
                                     </div>
 
                                     <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground pt-0.5">
@@ -203,7 +327,7 @@ export const SavedJobsPreview = ({
                                         </span>
                                         <span className="inline-flex items-center gap-1">
                                             <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-                                            {job.location}
+                                            {job.is_remote ? 'Remote' : job.location}
                                         </span>
                                     </div>
                                 </div>
@@ -230,7 +354,7 @@ export const SavedJobsPreview = ({
                             {/* Tags & Meta */}
                             <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-white/10 dark:border-white/5">
                                 <div className="flex items-center gap-2">
-                                    {job.salary && (
+                                    {job.salary && job.salary !== 'N/A' && (
                                         <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">
                                             <DollarSign className="h-3 w-3" />
                                             {job.salary}
@@ -239,6 +363,11 @@ export const SavedJobsPreview = ({
                                     {job.type && (
                                         <span className="text-xs font-semibold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-lg border border-white/10">
                                             {job.type}
+                                        </span>
+                                    )}
+                                    {job.is_remote && (
+                                        <span className="text-xs font-semibold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20">
+                                            Remote
                                         </span>
                                     )}
                                 </div>
@@ -254,7 +383,9 @@ export const SavedJobsPreview = ({
                                         size="sm"
                                         onClick={() => {
                                             if (onApply) onApply(job);
-                                            else if (job.url) window.open(job.url, '_blank');
+                                            else if (job.slug) {
+                                                window.location.href = `/jobs/${job.slug}`;
+                                            }
                                         }}
                                         className="h-7 px-3 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm shadow-rose-500/20 gap-1 ml-1"
                                     >
@@ -284,7 +415,7 @@ export const SavedJobsPreview = ({
                             size="sm"
                             className="rounded-xl font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-500/25 px-5"
                         >
-                            <Link href="/dashboard/jobs">Browse Jobs</Link>
+                            <Link href="/jobs">Browse Jobs</Link>
                         </Button>
                     </div>
                 </div>

@@ -69,8 +69,14 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/providers/auth-provider';
+import { useToast } from '@/providers/toast-provider';
 
-// Types with flexible any support
+// =============================================
+// TYPES
+// =============================================
+
 export interface StatItem {
     id: string;
     label: string;
@@ -100,66 +106,14 @@ export interface DashboardStatsProps {
     animate?: boolean;
     onStatClick?: (stat: StatItem) => void;
     children?: React.ReactNode;
-    [key: string]: any;
+    userId?: string;
+    realTime?: boolean;
 }
 
-// Default stats with rose theme alignment
-const DEFAULT_STATS: StatItem[] = [
-    {
-        id: 'saved-jobs',
-        label: 'Saved Jobs',
-        value: 12,
-        change: 3,
-        changeLabel: 'this week',
-        icon: <Bookmark className="h-5 w-5" />,
-        href: '/dashboard/saved-jobs',
-        color: 'text-rose-500',
-        bgColor: 'bg-rose-500/10',
-        trend: 'up',
-        description: 'Jobs you have saved',
-    },
-    {
-        id: 'applications',
-        label: 'Applications',
-        value: 5,
-        change: -1,
-        changeLabel: 'this month',
-        icon: <Briefcase className="h-5 w-5" />,
-        href: '/dashboard/applications',
-        color: 'text-emerald-500',
-        bgColor: 'bg-emerald-500/10',
-        trend: 'down',
-        description: 'Jobs you have applied to',
-    },
-    {
-        id: 'notifications',
-        label: 'Notifications',
-        value: 8,
-        change: 2,
-        changeLabel: 'new',
-        icon: <Bell className="h-5 w-5" />,
-        href: '/dashboard/notifications',
-        color: 'text-amber-500',
-        bgColor: 'bg-amber-500/10',
-        trend: 'up',
-        description: 'Unread notifications',
-    },
-    {
-        id: 'profile-views',
-        label: 'Profile Views',
-        value: '2.4k',
-        secondaryValue: '+12%',
-        secondaryLabel: 'this week',
-        icon: <Eye className="h-5 w-5" />,
-        href: '/dashboard/profile',
-        color: 'text-blue-500',
-        bgColor: 'bg-blue-500/10',
-        trend: 'up',
-        description: 'Profile views this month',
-    },
-];
+// =============================================
+// CONSTANTS
+// =============================================
 
-// Color mapping for stats
 const COLOR_MAP: Record<string, string> = {
     'text-primary': 'bg-primary/10',
     'text-emerald-500': 'bg-emerald-500/10',
@@ -174,25 +128,146 @@ const COLOR_MAP: Record<string, string> = {
     'text-teal-500': 'bg-teal-500/10',
 };
 
+// =============================================
+// COMPONENT
+// =============================================
+
 export const DashboardStats = ({
-    stats = DEFAULT_STATS,
+    stats: initialStats,
     className,
     variant = 'default',
     columns = 4,
-    loading = false,
+    loading: initialLoading = false,
     showChange = true,
     showIcons = true,
     showTrends = true,
     animate = true,
     onStatClick,
     children,
+    userId,
+    realTime = false,
 }: DashboardStatsProps) => {
+    const { user } = useAuth();
+    const { toast } = useToast();
+    const supabase = createClient();
+
+    const [stats, setStats] = useState<StatItem[]>(initialStats || []);
+    const [loading, setLoading] = useState(initialLoading || !initialStats);
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const [mounted, setMounted] = useState(false);
 
     useEffect(() => {
         setMounted(true);
     }, []);
+
+    // Fetch real stats from Supabase
+    useEffect(() => {
+        const targetUserId = userId || user?.id;
+        if (!targetUserId || initialStats) {
+            setLoading(false);
+            return;
+        }
+
+        const fetchStats = async () => {
+            setLoading(true);
+
+            try {
+                // 1. Get saved jobs count
+                const { count: savedJobsCount } = await supabase
+                    .from('saved_jobs')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('user_id', targetUserId);
+
+                // 2. Get applications count
+                const { count: applicationsCount } = await supabase
+                    .from('applications')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('user_id', targetUserId);
+
+                // 3. Get pending applications count
+                const { count: pendingCount } = await supabase
+                    .from('applications')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('user_id', targetUserId)
+                    .eq('status', 'pending');
+
+                // 4. Get notifications count
+                const { count: notificationsCount } = await supabase
+                    .from('notifications')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('user_id', targetUserId)
+                    .eq('is_read', false);
+
+                // 5. Get profile views from user_activity
+                const { count: profileViews } = await supabase
+                    .from('user_activity')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('entity_id', targetUserId)
+                    .eq('entity_type', 'profile')
+                    .gte('created_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
+
+                // Build stats
+                const builtStats: StatItem[] = [
+                    {
+                        id: 'saved-jobs',
+                        label: 'Saved Jobs',
+                        value: savedJobsCount || 0,
+                        icon: <Bookmark className="h-5 w-5" />,
+                        href: '/dashboard/saved-jobs',
+                        color: 'text-rose-500',
+                        bgColor: 'bg-rose-500/10',
+                        description: 'Jobs you have saved',
+                        trend: 'stable',
+                    },
+                    {
+                        id: 'applications',
+                        label: 'Applications',
+                        value: applicationsCount || 0,
+                        icon: <Briefcase className="h-5 w-5" />,
+                        href: '/dashboard/applications',
+                        color: 'text-emerald-500',
+                        bgColor: 'bg-emerald-500/10',
+                        description: 'Jobs you have applied to',
+                        secondaryValue: `${pendingCount || 0} pending`,
+                        secondaryLabel: 'awaiting review',
+                        trend: 'stable',
+                    },
+                    {
+                        id: 'notifications',
+                        label: 'Notifications',
+                        value: notificationsCount || 0,
+                        icon: <Bell className="h-5 w-5" />,
+                        href: '/dashboard/settings',
+                        color: 'text-amber-500',
+                        bgColor: 'bg-amber-500/10',
+                        description: 'Unread notifications',
+                        trend: notificationsCount && notificationsCount > 0 ? 'up' : 'stable',
+                    },
+                    {
+                        id: 'profile-views',
+                        label: 'Profile Views',
+                        value: profileViews || 0,
+                        icon: <Eye className="h-5 w-5" />,
+                        href: '/dashboard/profile',
+                        color: 'text-blue-500',
+                        bgColor: 'bg-blue-500/10',
+                        description: 'Profile views this month',
+                        trend: 'stable',
+                    },
+                ];
+
+                setStats(builtStats);
+
+            } catch (error: any) {
+                console.error('Error fetching dashboard stats:', error);
+                toast.addError('Failed to load dashboard stats');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchStats();
+    }, [userId, user, initialStats, supabase, toast]);
 
     // Column classes
     const columnClasses = {
@@ -236,6 +311,9 @@ export const DashboardStats = ({
         );
     }
 
+    // Use provided stats if no stats were fetched
+    const displayStats = stats.length > 0 ? stats : initialStats || [];
+
     // Minimal variant
     if (variant === 'minimal') {
         return (
@@ -245,7 +323,7 @@ export const DashboardStats = ({
                 variantStyles[variant],
                 className
             )}>
-                {stats.map((stat) => (
+                {displayStats.map((stat) => (
                     <div
                         key={stat.id}
                         className="flex items-center gap-4 p-4 rounded-3xl bg-white/60 dark:bg-zinc-950/60 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-lg hover:border-rose-500/30 transition-all duration-300 group cursor-pointer"
@@ -285,7 +363,7 @@ export const DashboardStats = ({
                 variantStyles[variant],
                 className
             )}>
-                {stats.map((stat) => (
+                {displayStats.map((stat) => (
                     <div
                         key={stat.id}
                         className={cn(
@@ -349,7 +427,7 @@ export const DashboardStats = ({
                 variantStyles[variant],
                 className
             )}>
-                {stats.map((stat) => (
+                {displayStats.map((stat) => (
                     <div
                         key={stat.id}
                         className={cn(
@@ -413,7 +491,7 @@ export const DashboardStats = ({
             variantStyles[variant],
             className
         )}>
-            {stats.map((stat) => (
+            {displayStats.map((stat) => (
                 <div
                     key={stat.id}
                     className={cn(
