@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -24,132 +24,288 @@ import {
   Lightbulb,
   Zap,
   GraduationCap,
-  Briefcase
+  Briefcase,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
 
-// Mock Blog Database
-const ALL_BLOG_POSTS = [
-  {
-    id: '1',
-    title: 'How to Land Your First AI Training & Model Evaluation Role in 2026',
-    slug: 'how-to-land-your-first-ai-training-job',
-    excerpt: 'Discover the essential skills, rubric methodologies, and benchmark standards required to pass AI evaluation assessments and land high-paying AI annotation contracts.',
-    content: `
-      <p>Breaking into frontier model training and RLHF alignment doesn't require a CS PhD, but it does require extreme precision, critical reasoning, and a deep understanding of model error taxonomies.</p>
+// =============================================
+// TYPES
+// =============================================
 
-      <div class="my-6 p-4 rounded-xl bg-primary/10 border border-primary/20 text-primary-foreground font-medium text-sm flex items-start gap-3">
-        <span class="text-primary mt-0.5"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>
-        <div>
-          <strong class="text-foreground block font-bold mb-0.5">Key Industry Shift (2026):</strong>
-          AI labs have shifted from generic text labeling to multi-turn logic auditing, code completion evaluation, and adversarial stress testing.
-        </div>
-      </div>
+interface BlogPost {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string;
+  author: string;
+  authorAvatar: string;
+  authorRole: string;
+  authorBio: string;
+  category: string;
+  tags: string[];
+  readTime: number;
+  views: number;
+  likes: number;
+  commentsCount: number;
+  date: string;
+  published_at: string;
+  isPopular: boolean;
+  isNew: boolean;
+  coverImage?: string;
+}
 
-      <h2 class="text-xl font-bold tracking-tight text-foreground mt-8 mb-3">1. Master the Core Evaluation Rubrics</h2>
-      <p>Before applying to AI evaluation contracts on platforms like AI Seeker, familiarize yourself with standard RLHF metrics:</p>
-      <ul class="list-disc pl-5 space-y-2 text-muted-foreground my-4">
-        <li><strong>Truthfulness & Factuality:</strong> Verifying inline citations and cross-checking hallucinated statistics.</li>
-        <li><strong>Chain-of-Thought (CoT) Logic:</strong> Auditing step-by-step reasoning errors in mathematical or multi-step logic prompts.</li>
-        <li><strong>Constraint Adherence:</strong> Checking whether the model honored strict negative constraints (e.g., "do not use letter e").</li>
-      </ul>
+interface Comment {
+  id: string;
+  author: string;
+  authorAvatar: string;
+  date: string;
+  content: string;
+  likes: number;
+}
 
-      <h2 class="text-xl font-bold tracking-tight text-foreground mt-8 mb-3">2. Complete Verified Skill Sandboxes</h2>
-      <p>Employers on AI Seeker prioritize candidates with verified assessment badges. Spend time completing foundational labs in the AI Academy to demonstrate proof of skill upfront.</p>
-
-      <h2 class="text-xl font-bold tracking-tight text-foreground mt-8 mb-3">3. Craft High-Signal Feedback Rubrics</h2>
-      <p>When grading model completions, your written justification is as important as your rating score. Always format justifications using the <code>Observation -> Evidence -> Correction</code> framework.</p>
-    `,
-    author: 'Dr. Sarah Chen',
-    authorAvatar: 'SC',
-    authorRole: 'Head of AI Alignment Studies',
-    authorBio: 'Former DeepMind researcher specializing in RLHF evaluation, prompt safety, and model alignment strategies.',
-    category: 'Career Guide',
-    tags: ['Career', 'AI Training', 'RLHF', 'Job Search'],
-    readTime: 6,
-    views: 3420,
-    likes: 412,
-    commentsCount: 3,
-    date: 'Feb 12, 2026',
-    isPopular: true,
-    isNew: false,
-  },
-  {
-    id: '2',
-    title: 'The Ultimate Guide to Adversarial Prompt Engineering & Red Teaming',
-    slug: 'ultimate-guide-prompt-engineering-2025',
-    excerpt: 'Master prompt injection mechanics, jailbreak taxonomy, and multi-turn adversarial stress testing for multimodal AI models.',
-    content: `
-      <p>Adversarial red teaming is one of the fastest-growing specializations in AI evaluation. Learn how to stress-test model guardrails ethically and document safety vulnerabilities.</p>
-    `,
-    author: 'Alex Johnson',
-    authorAvatar: 'AJ',
-    authorRole: 'Principal Red Teaming Specialist',
-    authorBio: 'Ex-OpenAI safety researcher with expertise in prompt security and model guardrail testing.',
-    category: 'Technical',
-    tags: ['Prompt Engineering', 'Red Teaming', 'Safety'],
-    readTime: 10,
-    views: 6180,
-    likes: 689,
-    commentsCount: 5,
-    date: 'Jan 28, 2026',
-    isPopular: true,
-    isNew: false,
-  }
-];
-
-// Mock Comments Data
-const INITIAL_COMMENTS = [
-  {
-    id: '1',
-    author: 'Marcus Vance',
-    authorAvatar: 'MV',
-    date: '2 hours ago',
-    content: 'The Observation -> Evidence -> Correction framework mentioned in section 3 instantly improved my evaluation score on my last qualification test. Excellent advice!',
-    likes: 14,
-  },
-  {
-    id: '2',
-    author: 'Elena Rostova',
-    authorAvatar: 'ER',
-    date: '1 day ago',
-    content: 'Are there specific sandbox courses on AI Seeker you recommend starting with for someone focused on logical reasoning evaluation?',
-    likes: 6,
-  },
-];
+// =============================================
+// COMPONENT
+// =============================================
 
 export default function BlogPostPage() {
   const params = useParams();
   const router = useRouter();
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const supabase = createClient();
+
   const slug = (params.slug || params['post-slug']) as string;
 
-  // Find Post
-  const post = ALL_BLOG_POSTS.find(p => p.slug === slug) || ALL_BLOG_POSTS[0];
-  const relatedPosts = ALL_BLOG_POSTS.filter(p => p.id !== post.id);
-
-  // States
-  const [likesCount, setLikesCount] = useState(post.likes);
+  const [post, setPost] = useState<BlogPost | null>(null);
+  const [relatedPosts, setRelatedPosts] = useState<BlogPost[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [likesCount, setLikesCount] = useState(0);
   const [isLiked, setIsLiked] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
-
-  // Comment Form States
-  const [comments, setComments] = useState(INITIAL_COMMENTS);
   const [commentText, setCommentText] = useState('');
   const [authorName, setAuthorName] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
 
-  const handleLike = () => {
-    if (isLiked) {
-      setLikesCount(prev => prev - 1);
-      setIsLiked(false);
-    } else {
-      setLikesCount(prev => prev + 1);
-      setIsLiked(true);
+  // Fetch blog post data
+  useEffect(() => {
+    const fetchPost = async () => {
+      setIsLoading(true);
+
+      try {
+        // 1. Fetch the blog post
+        const { data, error } = await supabase
+          .from('blog_posts')
+          .select('*')
+          .eq('slug', slug)
+          .eq('is_published', true)
+          .single();
+
+        if (error) throw error;
+
+        if (!data) {
+          router.push('/blog');
+          return;
+        }
+
+        // 2. Parse tags
+        let tags: string[] = ['AI Training', 'RLHF'];
+        try {
+          if (data.tags) {
+            tags = Array.isArray(data.tags) ? data.tags : JSON.parse(data.tags);
+          }
+        } catch {
+          tags = ['AI Training', 'RLHF'];
+        }
+
+        // 3. Determine category
+        let category = 'Technical';
+        if (data.category) {
+          const catMap: Record<string, string> = {
+            'career': 'Career Guide',
+            'safety': 'Ethics & Safety',
+            'stem': 'Technical',
+            'code': 'Technical',
+            'prompt': 'Technical',
+            'languages': 'Technical',
+            'review': 'Platform Reviews',
+          };
+          category = catMap[data.category] || 'Technical';
+        }
+
+        // 4. Calculate read time
+        const wordCount = data.content ? data.content.split(/\s+/).length : 500;
+        const readTime = Math.max(3, Math.round(wordCount / 200));
+
+        // 5. Format date
+        const date = new Date(data.published_at || data.created_at);
+        const formattedDate = date.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        });
+
+        // 6. Build post object
+        const postData: BlogPost = {
+          id: data.id,
+          title: data.title,
+          slug: data.slug,
+          excerpt: data.excerpt || data.content?.substring(0, 150) + '...' || 'Read this article to learn more.',
+          content: data.content || '<p>Content coming soon.</p>',
+          author: data.author_name || 'AI Seeker Team',
+          authorAvatar: (data.author_name || 'A').charAt(0).toUpperCase(),
+          authorRole: data.author_role || 'Contributor',
+          authorBio: data.author_bio || 'Sharing insights about AI training and evaluation.',
+          category: category,
+          tags: tags,
+          readTime: data.read_time || readTime,
+          views: data.views || 0,
+          likes: 0,
+          commentsCount: 0,
+          date: formattedDate,
+          published_at: data.published_at || data.created_at,
+          isPopular: (data.views || 0) > 1000,
+          isNew: new Date(data.published_at || data.created_at) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+          coverImage: data.cover_image,
+        };
+
+        setPost(postData);
+        setLikesCount(0);
+
+        // 7. Fetch comments
+        const { data: commentsData } = await supabase
+          .from('blog_comments')
+          .select('*')
+          .eq('blog_post_id', data.id)
+          .order('created_at', { ascending: false })
+          .limit(10);
+
+        if (commentsData) {
+          const formattedComments: Comment[] = commentsData.map((c: any) => ({
+            id: c.id,
+            author: c.author_name || 'Anonymous',
+            authorAvatar: (c.author_name || 'A').slice(0, 2).toUpperCase(),
+            date: new Date(c.created_at).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            }),
+            content: c.content,
+            likes: 0,
+          }));
+          setComments(formattedComments);
+          setPostData(prev => ({ ...prev, commentsCount: formattedComments.length }));
+        }
+
+        // 8. Fetch related posts
+        const { data: relatedData } = await supabase
+          .from('blog_posts')
+          .select('*')
+          .eq('is_published', true)
+          .neq('id', data.id)
+          .limit(3)
+          .order('published_at', { ascending: false });
+
+        if (relatedData) {
+          const related = relatedData.map((p: any) => ({
+            id: p.id,
+            title: p.title,
+            slug: p.slug,
+            excerpt: p.excerpt || p.content?.substring(0, 100) + '...' || '',
+            content: p.content || '',
+            author: p.author_name || 'AI Seeker Team',
+            authorAvatar: (p.author_name || 'A').charAt(0).toUpperCase(),
+            authorRole: p.author_role || 'Contributor',
+            authorBio: '',
+            category: 'Technical',
+            tags: ['AI Training'],
+            readTime: Math.max(3, Math.round((p.content?.split(/\s+/).length || 500) / 200)),
+            views: p.views || 0,
+            likes: 0,
+            commentsCount: 0,
+            date: new Date(p.published_at || p.created_at).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            }),
+            published_at: p.published_at || p.created_at,
+            isPopular: (p.views || 0) > 1000,
+            isNew: false,
+          }));
+          setRelatedPosts(related);
+        }
+
+        // 9. Increment view count
+        await supabase
+          .from('blog_posts')
+          .update({ views: (data.views || 0) + 1 })
+          .eq('id', data.id);
+
+        // 10. Check if saved
+        if (user) {
+          const { data: savedData } = await supabase
+            .from('saved_blog_posts')
+            .select('id')
+            .eq('user_id', user.id)
+            .eq('blog_post_id', data.id)
+            .maybeSingle();
+
+          setIsSaved(!!savedData);
+        }
+
+      } catch (error: any) {
+        console.error('Error fetching blog post:', error);
+        toast.addError('Failed to load article');
+        router.push('/blog');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    if (slug) {
+      fetchPost();
+    }
+  }, [slug, supabase, toast, router, user]);
+
+  const handleLike = async () => {
+    if (!post || !user) {
+      toast.addError('Please sign in to like posts');
+      return;
+    }
+
+    try {
+      if (isLiked) {
+        setLikesCount(prev => prev - 1);
+        setIsLiked(false);
+        await supabase
+          .from('blog_post_likes')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('blog_post_id', post.id);
+      } else {
+        setLikesCount(prev => prev + 1);
+        setIsLiked(true);
+        await supabase
+          .from('blog_post_likes')
+          .insert({
+            user_id: user.id,
+            blog_post_id: post.id,
+          });
+      }
+    } catch (error: any) {
+      console.error('Error toggling like:', error);
+      toast.addError('Failed to update like status');
     }
   };
 
@@ -161,25 +317,110 @@ export default function BlogPostPage() {
     }
   };
 
-  const handleCommentSubmit = (e: React.FormEvent) => {
+  const toggleSave = async () => {
+    if (!post || !user) {
+      toast.addError('Please sign in to save posts');
+      return;
+    }
+
+    try {
+      if (isSaved) {
+        await supabase
+          .from('saved_blog_posts')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('blog_post_id', post.id);
+
+        setIsSaved(false);
+        toast.addSuccess('Post removed from saved');
+      } else {
+        await supabase
+          .from('saved_blog_posts')
+          .insert({
+            user_id: user.id,
+            blog_post_id: post.id,
+          });
+
+        setIsSaved(true);
+        toast.addSuccess('Post saved successfully');
+      }
+    } catch (error: any) {
+      console.error('Error toggling saved post:', error);
+      toast.addError('Failed to update saved status');
+    }
+  };
+
+  const handleCommentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!commentText.trim() || !authorName.trim()) return;
+    if (!post || !commentText.trim() || !authorName.trim()) return;
+
+    if (!user) {
+      toast.addError('Please sign in to comment');
+      return;
+    }
 
     setIsSubmittingComment(true);
-    setTimeout(() => {
-      const newCommentObj = {
-        id: Date.now().toString(),
-        author: authorName,
-        authorAvatar: authorName.slice(0, 2).toUpperCase(),
+
+    try {
+      const { data, error } = await supabase
+        .from('blog_comments')
+        .insert({
+          blog_post_id: post.id,
+          user_id: user.id,
+          author_name: authorName,
+          content: commentText,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      const newComment: Comment = {
+        id: data.id,
+        author: data.author_name,
+        authorAvatar: data.author_name.slice(0, 2).toUpperCase(),
         date: 'Just now',
-        content: commentText,
+        content: data.content,
         likes: 0,
       };
-      setComments([newCommentObj, ...comments]);
+
+      setComments([newComment, ...comments]);
       setCommentText('');
+      toast.addSuccess('Comment posted successfully');
+    } catch (error: any) {
+      console.error('Error posting comment:', error);
+      toast.addError('Failed to post comment');
+    } finally {
       setIsSubmittingComment(false);
-    }, 1000);
+    }
   };
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <div className="border-b bg-muted/20">
+          <div className="container mx-auto px-4 py-3 max-w-5xl">
+            <Skeleton className="h-4 w-48" />
+          </div>
+        </div>
+        <div className="container mx-auto px-4 py-8 max-w-5xl">
+          <div className="grid lg:grid-cols-4 gap-8">
+            <div className="lg:col-span-3 space-y-6">
+              <Skeleton className="h-12 w-3/4" />
+              <Skeleton className="h-6 w-1/2" />
+              <Skeleton className="h-64 w-full rounded-xl" />
+              <Skeleton className="h-48 w-full rounded-xl" />
+            </div>
+            <div className="lg:col-span-1 space-y-4">
+              <Skeleton className="h-48 w-full rounded-xl" />
+              <Skeleton className="h-32 w-full rounded-xl" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!post) return null;
 
@@ -343,7 +584,8 @@ export default function BlogPostPage() {
                 />
                 <div className="flex justify-end">
                   <Button type="submit" size="sm" className="text-xs gap-1.5 h-8" disabled={isSubmittingComment}>
-                    {isSubmittingComment ? 'Posting...' : <><Send className="h-3 w-3" /> Post Comment</>}
+                    {isSubmittingComment ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
+                    {isSubmittingComment ? 'Posting...' : 'Post Comment'}
                   </Button>
                 </div>
               </form>
@@ -394,7 +636,7 @@ export default function BlogPostPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setIsSaved(!isSaved)}
+                    onClick={toggleSave}
                     className="text-xs gap-1.5 h-8"
                   >
                     <Bookmark className={cn("h-3 w-3", isSaved && "fill-primary text-primary")} />

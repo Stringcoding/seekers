@@ -14,7 +14,9 @@ import {
   BookmarkCheck,
   ChevronRight,
   Loader2,
-  BookOpen
+  BookOpen,
+  GraduationCap,
+  Award
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -22,7 +24,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@/providers/toast-provider';
 
-// Types
+// =============================================
+// TYPES
+// =============================================
+
 export interface Course {
   id: string;
   slug: string;
@@ -75,6 +80,30 @@ export interface CourseCardProps {
   index?: number;
 }
 
+// =============================================
+// CONSTANTS
+// =============================================
+
+const LEVEL_STYLES: Record<string, string> = {
+  'Beginner': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+  'Intermediate': 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  'Advanced': 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+  'Expert': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+};
+
+const GRADIENT_COLORS = [
+  'from-blue-500/30 to-indigo-600/20 border-blue-500/30 text-blue-300',
+  'from-emerald-500/30 to-teal-600/20 border-emerald-500/30 text-emerald-300',
+  'from-purple-500/30 to-pink-600/20 border-purple-500/30 text-purple-300',
+  'from-amber-500/30 to-orange-600/20 border-amber-500/30 text-amber-300',
+  'from-rose-500/30 to-red-600/20 border-rose-500/30 text-rose-300',
+  'from-cyan-500/30 to-blue-600/20 border-cyan-500/30 text-cyan-300',
+];
+
+// =============================================
+// COMPONENT
+// =============================================
+
 export const CourseCard = ({
   course,
   className,
@@ -97,26 +126,12 @@ export const CourseCard = ({
 
   // Get gradient color based on index for image placeholder
   const getGradientColor = (index: number) => {
-    const colors = [
-      'from-blue-500/30 to-indigo-600/20 border-blue-500/30 text-blue-300',
-      'from-emerald-500/30 to-teal-600/20 border-emerald-500/30 text-emerald-300',
-      'from-purple-500/30 to-pink-600/20 border-purple-500/30 text-purple-300',
-      'from-amber-500/30 to-orange-600/20 border-amber-500/30 text-amber-300',
-      'from-rose-500/30 to-red-600/20 border-rose-500/30 text-rose-300',
-      'from-cyan-500/30 to-blue-600/20 border-cyan-500/30 text-cyan-300',
-    ];
-    return colors[index % colors.length];
+    return GRADIENT_COLORS[index % GRADIENT_COLORS.length];
   };
 
   // Get level badge style
   const getLevelStyle = (level: string) => {
-    const styles: Record<string, string> = {
-      'Beginner': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
-      'Intermediate': 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-      'Advanced': 'bg-purple-500/20 text-purple-300 border-purple-500/30',
-      'Expert': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-    };
-    return styles[level] || 'bg-white/10 text-muted-foreground border-white/10';
+    return LEVEL_STYLES[level] || 'bg-white/10 text-muted-foreground border-white/10';
   };
 
   // Handle save toggle
@@ -395,7 +410,14 @@ export const CourseCard = ({
             isHovered && 'scale-[1.02]'
           )}>
             {course.image ? (
-              <img src={course.image} alt={course.title} className="w-full h-full object-cover" />
+              <img
+                src={course.image}
+                alt={course.title}
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
+              />
             ) : (
               <div className="flex flex-col items-center gap-2 z-10">
                 <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-primary shadow-xl">
@@ -455,7 +477,14 @@ export const CourseCard = ({
             <div className="flex items-center gap-2.5 pt-2 border-t border-white/5">
               <div className="w-7 h-7 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-xs font-bold text-primary overflow-hidden">
                 {course.instructor.avatar ? (
-                  <img src={course.instructor.avatar} alt={course.instructor.name} className="w-full h-full object-cover" />
+                  <img
+                    src={course.instructor.avatar}
+                    alt={course.instructor.name}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none';
+                    }}
+                  />
                 ) : (
                   course.instructor.name.charAt(0)
                 )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import {
   Newspaper,
@@ -26,148 +26,78 @@ import {
   Brain,
   Star,
   CheckCircle2,
-  Share2
+  Share2,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
 
-// Domain-Specific Blog Posts
-const BLOG_POSTS = [
-  {
-    id: '1',
-    title: 'How to Land Your First $40+/hr AI Model Training Role',
-    slug: 'land-first-ai-training-job-guide',
-    excerpt: 'Step-by-step roadmap to passing domain evaluations in math, coding, and reasoning for top AI labs.',
-    author: 'Sarah Chen',
-    authorAvatar: 'SC',
-    authorRole: 'Head of Product',
-    category: 'Career Guide',
-    tags: ['Career', 'AI Training', 'Job Search'],
-    readTime: 8,
-    views: 3840,
-    likes: 412,
-    date: 'Jan 15, 2026',
-    isFeatured: true,
-    isPopular: true,
-    isNew: false,
-  },
-  {
-    id: '2',
-    title: 'Prompt Engineering & RLHF Masterclass for Domain Experts',
-    slug: 'prompt-engineering-rlhf-masterclass',
-    excerpt: 'Master standard techniques like Chain-of-Thought (CoT), multi-turn reasoning, and refusal evaluation.',
-    author: 'Alex Johnson',
-    authorAvatar: 'AJ',
-    authorRole: 'Founder & CEO',
-    category: 'Technical',
-    tags: ['Prompt Engineering', 'RLHF', 'LLM'],
-    readTime: 12,
-    views: 6120,
-    likes: 720,
-    date: 'Jan 22, 2026',
-    isFeatured: true,
-    isPopular: true,
-    isNew: false,
-  },
-  {
-    id: '3',
-    title: 'DataAnnotation vs. Outlier vs. Mercor: Platform Comparison',
-    slug: 'dataannotation-outlier-mercor-platform-comparison',
-    excerpt: 'An unbiased analysis of pay rates, payout reliability, workload availability, and evaluation strictness.',
-    author: 'Michael Okafor',
-    authorAvatar: 'MO',
-    authorRole: 'Lead Engineer',
-    category: 'Platform Reviews',
-    tags: ['Platform Review', 'Scale AI', 'Outlier'],
-    readTime: 10,
-    views: 4510,
-    likes: 530,
-    date: 'Feb 02, 2026',
-    isFeatured: false,
-    isPopular: true,
-    isNew: true,
-  },
-  {
-    id: '4',
-    title: 'Code Evaluation Guidelines: Python & C++ Model Auditing',
-    slug: 'code-evaluation-guidelines-python-cpp',
-    excerpt: 'How leading AI research labs test LLM coders on time complexity, edge cases, and unit tests.',
-    author: 'Michael Okafor',
-    authorAvatar: 'MO',
-    authorRole: 'Lead Engineer',
-    category: 'Technical',
-    tags: ['Coding', 'Python', 'Model Evaluation'],
-    readTime: 7,
-    views: 2980,
-    likes: 310,
-    date: 'Feb 10, 2026',
-    isFeatured: false,
-    isPopular: false,
-    isNew: true,
-  },
-  {
-    id: '5',
-    title: 'Ethics & Harm Reduction in Frontier Model Red Teaming',
-    slug: 'ethics-harm-reduction-ai-red-teaming',
-    excerpt: 'Understand the critical role of human red teamers in probing model safety boundaries before deployment.',
-    author: 'Emily Williams',
-    authorAvatar: 'EW',
-    authorRole: 'Head of Community',
-    category: 'Ethics & Safety',
-    tags: ['AI Safety', 'Red Teaming', 'Ethics'],
-    readTime: 9,
-    views: 1840,
-    likes: 215,
-    date: 'Feb 18, 2026',
-    isFeatured: false,
-    isPopular: false,
-    isNew: true,
-  },
-  {
-    id: '6',
-    title: 'Transitioning from PhD Research to Remote AI Annotation',
-    slug: 'transitioning-phd-research-remote-ai-annotation',
-    excerpt: 'How STEM graduates leverage their academic background into flexible, high-income research gigs.',
-    author: 'Sarah Chen',
-    authorAvatar: 'SC',
-    authorRole: 'Head of Product',
-    category: 'Career Guide',
-    tags: ['STEM PhD', 'Remote Work', 'Academia'],
-    readTime: 6,
-    views: 2350,
-    likes: 290,
-    date: 'Feb 24, 2026',
-    isFeatured: false,
-    isPopular: false,
-    isNew: false,
-  },
-];
+// =============================================
+// TYPES
+// =============================================
 
-// Categories data
+export interface BlogPost {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  author: string;
+  authorAvatar: string;
+  authorRole: string;
+  category: string;
+  tags: string[];
+  readTime: number;
+  views: number;
+  likes: number;
+  date: string;
+  published_at: string;
+  isFeatured: boolean;
+  isPopular: boolean;
+  isNew: boolean;
+  content?: string;
+  coverImage?: string;
+}
+
+// =============================================
+// CONSTANTS
+// =============================================
+
 const CATEGORIES = [
-  { name: 'All', count: BLOG_POSTS.length, icon: <Newspaper className="h-3.5 w-3.5" /> },
-  { name: 'Career Guide', count: BLOG_POSTS.filter(p => p.category === 'Career Guide').length, icon: <GraduationCap className="h-3.5 w-3.5" /> },
-  { name: 'Technical', count: BLOG_POSTS.filter(p => p.category === 'Technical').length, icon: <Code className="h-3.5 w-3.5" /> },
-  { name: 'Platform Reviews', count: BLOG_POSTS.filter(p => p.category === 'Platform Reviews').length, icon: <Brain className="h-3.5 w-3.5" /> },
-  { name: 'Ethics & Safety', count: BLOG_POSTS.filter(p => p.category === 'Ethics & Safety').length, icon: <Shield className="h-3.5 w-3.5" /> },
+  { name: 'All', icon: <Newspaper className="h-3.5 w-3.5" /> },
+  { name: 'Career Guide', icon: <GraduationCap className="h-3.5 w-3.5" /> },
+  { name: 'Technical', icon: <Code className="h-3.5 w-3.5" /> },
+  { name: 'Platform Reviews', icon: <Brain className="h-3.5 w-3.5" /> },
+  { name: 'Ethics & Safety', icon: <Shield className="h-3.5 w-3.5" /> },
 ];
 
-// Tags data
 const POPULAR_TAGS = [
   'RLHF', 'Prompt Engineering', 'Python', 'Outlier', 'Scale AI',
   'STEM PhD', 'Red Teaming', 'DataAnnotation', 'Remote Work'
 ];
 
-// Sort options
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
   { value: 'popular', label: 'Most Read' },
   { value: 'oldest', label: 'Oldest First' },
 ];
 
+// =============================================
+// COMPONENT
+// =============================================
+
 export default function BlogPage() {
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const supabase = createClient();
+
+  const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('newest');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -176,43 +106,188 @@ export default function BlogPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [savedPosts, setSavedPosts] = useState<Set<string>>(new Set());
 
+  // Fetch blog posts from Supabase
+  useEffect(() => {
+    const fetchPosts = async () => {
+      setIsLoading(true);
+
+      try {
+        const { data, error } = await supabase
+          .from('blog_posts')
+          .select('*')
+          .eq('is_published', true)
+          .order('published_at', { ascending: false });
+
+        if (error) throw error;
+
+        // Transform blog posts
+        const transformedPosts: BlogPost[] = (data || []).map((post: any) => {
+          // Parse tags
+          let tags: string[] = ['AI Training', 'RLHF'];
+          try {
+            if (post.tags) {
+              tags = Array.isArray(post.tags) ? post.tags : JSON.parse(post.tags);
+            }
+          } catch {
+            tags = ['AI Training', 'RLHF'];
+          }
+
+          // Determine category
+          let category = 'Technical';
+          if (post.category) {
+            const catMap: Record<string, string> = {
+              'career': 'Career Guide',
+              'safety': 'Ethics & Safety',
+              'stem': 'Technical',
+              'code': 'Technical',
+              'prompt': 'Technical',
+              'languages': 'Technical',
+              'review': 'Platform Reviews',
+            };
+            category = catMap[post.category] || 'Technical';
+          }
+
+          // Calculate read time
+          const wordCount = post.content ? post.content.split(/\s+/).length : 500;
+          const readTime = Math.max(3, Math.round(wordCount / 200));
+
+          // Format date
+          const date = new Date(post.published_at || post.created_at);
+          const formattedDate = date.toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          });
+
+          return {
+            id: post.id,
+            title: post.title,
+            slug: post.slug,
+            excerpt: post.excerpt || post.content?.substring(0, 150) + '...' || 'Read this article to learn more.',
+            author: post.author_name || 'AI Seeker Team',
+            authorAvatar: (post.author_name || 'A').charAt(0).toUpperCase(),
+            authorRole: post.author_role || 'Contributor',
+            category: category,
+            tags: tags,
+            readTime: post.read_time || readTime,
+            views: post.views || 0,
+            likes: 0,
+            date: formattedDate,
+            published_at: post.published_at || post.created_at,
+            isFeatured: post.is_featured || false,
+            isPopular: (post.views || 0) > 1000,
+            isNew: new Date(post.published_at || post.created_at) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+            content: post.content,
+            coverImage: post.cover_image,
+          };
+        });
+
+        setPosts(transformedPosts);
+
+      } catch (error: any) {
+        console.error('Error fetching blog posts:', error);
+        toast.addError('Failed to load blog posts');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchPosts();
+  }, [supabase, toast]);
+
+  // Check saved posts
+  useEffect(() => {
+    if (!user || posts.length === 0) return;
+
+    const checkSaved = async () => {
+      const postIds = posts.map(p => p.id);
+      const { data } = await supabase
+        .from('saved_blog_posts')
+        .select('blog_post_id')
+        .eq('user_id', user.id)
+        .in('blog_post_id', postIds);
+
+      const savedSet = new Set(data?.map(item => item.blog_post_id) || []);
+      setSavedPosts(savedSet);
+    };
+
+    checkSaved();
+  }, [user, posts, supabase]);
+
   // Filter posts
-  const filteredPosts = BLOG_POSTS.filter(post => {
-    const matchesCategory = selectedCategory === 'All' || post.category === selectedCategory;
-    const matchesSearch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      post.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      post.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesTags = selectedTags.length === 0 || selectedTags.some(tag => post.tags.includes(tag));
-    return matchesCategory && matchesSearch && matchesTags;
-  });
+  const filteredPosts = useMemo(() => {
+    return posts.filter(post => {
+      const matchesCategory = selectedCategory === 'All' || post.category === selectedCategory;
+      const matchesSearch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        post.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        post.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesTags = selectedTags.length === 0 || selectedTags.some(tag => post.tags.includes(tag));
+      return matchesCategory && matchesSearch && matchesTags;
+    });
+  }, [posts, selectedCategory, searchQuery, selectedTags]);
 
   // Sort posts
-  const sortedPosts = [...filteredPosts].sort((a, b) => {
-    switch (sortBy) {
-      case 'newest':
-        return new Date(b.date).getTime() - new Date(a.date).getTime();
-      case 'oldest':
-        return new Date(a.date).getTime() - new Date(b.date).getTime();
-      case 'popular':
-        return (b.views || 0) - (a.views || 0);
-      default:
-        return 0;
-    }
-  });
-
-  const featuredPosts = BLOG_POSTS.filter(p => p.isFeatured);
-
-  const toggleSavePost = (postId: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    setSavedPosts(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(postId)) {
-        newSet.delete(postId);
-      } else {
-        newSet.add(postId);
+  const sortedPosts = useMemo(() => {
+    return [...filteredPosts].sort((a, b) => {
+      switch (sortBy) {
+        case 'newest':
+          return new Date(b.published_at).getTime() - new Date(a.published_at).getTime();
+        case 'oldest':
+          return new Date(a.published_at).getTime() - new Date(b.published_at).getTime();
+        case 'popular':
+          return (b.views || 0) - (a.views || 0);
+        default:
+          return 0;
       }
-      return newSet;
     });
+  }, [filteredPosts, sortBy]);
+
+  const featuredPosts = posts.filter(p => p.isFeatured);
+
+  const toggleSavePost = async (postId: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!user) {
+      toast.addError('Please sign in to save posts');
+      return;
+    }
+
+    const isSaved = savedPosts.has(postId);
+
+    try {
+      if (isSaved) {
+        await supabase
+          .from('saved_blog_posts')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('blog_post_id', postId);
+
+        setSavedPosts(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(postId);
+          return newSet;
+        });
+        toast.addSuccess('Post removed from saved');
+      } else {
+        await supabase
+          .from('saved_blog_posts')
+          .insert({
+            user_id: user.id,
+            blog_post_id: postId,
+          });
+
+        setSavedPosts(prev => {
+          const newSet = new Set(prev);
+          newSet.add(postId);
+          return newSet;
+        });
+        toast.addSuccess('Post saved successfully');
+      }
+    } catch (error: any) {
+      console.error('Error toggling saved post:', error);
+      toast.addError('Failed to update saved status');
+    }
   };
 
   const toggleTag = (tag: string) => {
@@ -228,6 +303,37 @@ export default function BlogPage() {
   };
 
   const totalFilters = (selectedCategory !== 'All' ? 1 : 0) + selectedTags.length;
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background border-b pt-12 pb-12 md:pt-16 md:pb-16">
+          <div className="container mx-auto px-4">
+            <div className="max-w-3xl mx-auto text-center space-y-3">
+              <Skeleton className="h-6 w-48 mx-auto" />
+              <Skeleton className="h-12 w-96 mx-auto" />
+              <Skeleton className="h-6 w-72 mx-auto" />
+            </div>
+          </div>
+        </section>
+        <section className="py-8">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="grid md:grid-cols-2 gap-4">
+              {[...Array(2)].map((_, i) => (
+                <Skeleton key={i} className="h-48 rounded-xl" />
+              ))}
+            </div>
+            <div className="grid md:grid-cols-3 gap-4 mt-6">
+              {[...Array(6)].map((_, i) => (
+                <Skeleton key={i} className="h-64 rounded-xl" />
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -268,7 +374,7 @@ export default function BlogPage() {
             </div>
 
             <div className="grid md:grid-cols-2 gap-4">
-              {featuredPosts.map((post) => (
+              {featuredPosts.slice(0, 2).map((post) => (
                 <Link key={post.id} href={`/blog/${post.slug}`} className="group block">
                   <div className="p-5 rounded-xl bg-background border hover:border-primary/40 hover:shadow-md transition-all duration-200 flex flex-col justify-between h-full relative">
                     <div className="space-y-3">
@@ -486,11 +592,14 @@ export default function BlogPage() {
                       </p>
 
                       <div className="flex flex-wrap gap-1 pt-1">
-                        {post.tags.map(tag => (
+                        {post.tags.slice(0, 3).map(tag => (
                           <span key={tag} className="text-[10px] text-muted-foreground bg-muted/50 px-2 py-0.5 rounded-md">
                             #{tag}
                           </span>
                         ))}
+                        {post.tags.length > 3 && (
+                          <span className="text-[10px] text-muted-foreground px-1">+{post.tags.length - 3}</span>
+                        )}
                       </div>
                     </div>
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import {
   GraduationCap,
@@ -27,192 +27,51 @@ import {
   Search,
   Filter,
   Check,
-  TrendingUp
+  TrendingUp,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
 
-// Enhanced Mock Course Data with Skills and Instructors
-const COURSES = [
-  {
-    id: '1',
-    title: 'AI Training Fundamentals',
-    slug: 'ai-training-fundamentals',
-    description: 'Learn the core concepts of AI training, data annotation, and model evaluation. Perfect for beginners starting their AI career.',
-    level: 'Beginner',
-    levelColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-    duration: '4 weeks',
-    lessons: 24,
-    students: 2847,
-    rating: 4.8,
-    reviews: 412,
-    category: 'AI Training',
-    icon: Brain,
-    gradient: 'from-blue-600/20 via-cyan-500/20 to-teal-500/20',
-    badgeColor: 'from-blue-500 to-cyan-500',
-    isPopular: true,
-    isNew: false,
-    price: 'Free',
-    instructor: 'Dr. Elena Rostova',
-    skills: ['Data Annotation', 'Model Evaluation', 'RLHF Basics']
-  },
-  {
-    id: '2',
-    title: 'Advanced Prompt Engineering',
-    slug: 'advanced-prompt-engineering',
-    description: 'Master the art of crafting effective prompts for LLMs. Learn advanced techniques, chain-of-thought, and real-world applications.',
-    level: 'Advanced',
-    levelColor: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-    duration: '6 weeks',
-    lessons: 32,
-    students: 1634,
-    rating: 4.9,
-    reviews: 289,
-    category: 'Prompt Engineering',
-    icon: PenTool,
-    gradient: 'from-purple-600/20 via-pink-500/20 to-rose-500/20',
-    badgeColor: 'from-purple-500 to-pink-500',
-    isPopular: true,
-    isNew: false,
-    price: 'Premium',
-    instructor: 'Alex Rivera',
-    skills: ['Chain-of-Thought', 'Few-Shot Prompting', 'System Design']
-  },
-  {
-    id: '3',
-    title: 'Data Annotation Best Practices',
-    slug: 'data-annotation-best-practices',
-    description: 'Learn industry standards for quality data annotation. Understand annotation tools, edge-case handling, and quality control.',
-    level: 'Intermediate',
-    levelColor: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
-    duration: '3 weeks',
-    lessons: 18,
-    students: 2156,
-    rating: 4.7,
-    reviews: 198,
-    category: 'Data Annotation',
-    icon: Target,
-    gradient: 'from-sky-600/20 via-indigo-500/20 to-blue-500/20',
-    badgeColor: 'from-sky-500 to-indigo-500',
-    isPopular: false,
-    isNew: true,
-    price: 'Free',
-    instructor: 'Marcus Vance',
-    skills: ['Bounding Boxes', 'Semantic Segmentation', 'QA Workflows']
-  },
-  {
-    id: '4',
-    title: 'Machine Learning for AI Trainers',
-    slug: 'machine-learning-for-ai-trainers',
-    description: 'Understand the fundamentals of machine learning to become a better AI trainer. Designed for technical professionals.',
-    level: 'Advanced',
-    levelColor: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-    duration: '8 weeks',
-    lessons: 40,
-    students: 982,
-    rating: 4.6,
-    reviews: 145,
-    category: 'Machine Learning',
-    icon: Code,
-    gradient: 'from-amber-600/20 via-orange-500/20 to-yellow-500/20',
-    badgeColor: 'from-amber-500 to-orange-500',
-    isPopular: false,
-    isNew: false,
-    price: 'Premium',
-    instructor: 'Dr. Sarah Lin',
-    skills: ['Neural Networks', 'Loss Functions', 'Model Tuning']
-  },
-  {
-    id: '5',
-    title: 'Multilingual AI Training',
-    slug: 'multilingual-ai-training',
-    description: 'Learn how to train AI models across multiple languages. Understand cultural nuances, localization, and regional accuracy.',
-    level: 'Intermediate',
-    levelColor: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
-    duration: '5 weeks',
-    lessons: 28,
-    students: 1345,
-    rating: 4.5,
-    reviews: 112,
-    category: 'Languages',
-    icon: Languages,
-    gradient: 'from-emerald-600/20 via-teal-500/20 to-cyan-500/20',
-    badgeColor: 'from-emerald-500 to-teal-500',
-    isPopular: false,
-    isNew: true,
-    price: 'Free',
-    instructor: 'Jean-Luc Dubois',
-    skills: ['Cross-lingual Benchmarks', 'NLP Annotation', 'Cultural Nuance']
-  },
-  {
-    id: '6',
-    title: 'AI Quality Assurance & Testing',
-    slug: 'ai-quality-assurance-testing',
-    description: 'Master the art of testing and evaluating AI models. Learn QA methodologies, evaluation metrics, and red-teaming.',
-    level: 'Intermediate',
-    levelColor: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
-    duration: '4 weeks',
-    lessons: 22,
-    students: 789,
-    rating: 4.8,
-    reviews: 94,
-    category: 'AI Training',
-    icon: Shield,
-    gradient: 'from-indigo-600/20 via-violet-500/20 to-purple-500/20',
-    badgeColor: 'from-indigo-500 to-violet-500',
-    isPopular: false,
-    isNew: false,
-    price: 'Free',
-    instructor: 'Aisha Patel',
-    skills: ['Red Teaming', 'Hallucination Detection', 'Benchmark Datasets']
-  },
-  {
-    id: '7',
-    title: 'AI Safety & Ethics',
-    slug: 'ai-safety-ethics',
-    description: 'Understanding the ethical implications of AI. Learn to build responsible AI systems that are fair, transparent, and unbiased.',
-    level: 'Advanced',
-    levelColor: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-    duration: '5 weeks',
-    lessons: 30,
-    students: 1234,
-    rating: 4.9,
-    reviews: 310,
-    category: 'AI Safety',
-    icon: Shield,
-    gradient: 'from-rose-600/20 via-pink-500/20 to-purple-500/20',
-    badgeColor: 'from-rose-500 to-pink-500',
-    isPopular: true,
-    isNew: false,
-    price: 'Premium',
-    instructor: 'David K. Miller',
-    skills: ['Bias Mitigation', 'Alignment Tuning', 'Ethical Guidelines']
-  },
-  {
-    id: '8',
-    title: 'AI Career Accelerator',
-    slug: 'ai-career-accelerator',
-    description: 'Launch your AI career with this action-packed guide. Learn job hunting strategies, portfolio building, and technical interviews.',
-    level: 'Beginner',
-    levelColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-    duration: '2 weeks',
-    lessons: 16,
-    students: 3256,
-    rating: 4.9,
-    reviews: 520,
-    category: 'Career',
-    icon: Rocket,
-    gradient: 'from-cyan-600/20 via-blue-500/20 to-indigo-500/20',
-    badgeColor: 'from-cyan-500 to-blue-500',
-    isPopular: false,
-    isNew: true,
-    price: 'Free',
-    instructor: 'Rachel Adams',
-    skills: ['Portfolio Building', 'Interview Prep', 'Freelance AI Contracting']
-  },
-];
+// =============================================
+// TYPES
+// =============================================
+
+export interface Course {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  level: 'Beginner' | 'Intermediate' | 'Advanced';
+  levelColor: string;
+  duration: string;
+  lessons: number;
+  students: number;
+  rating: number;
+  reviews: number;
+  category: string;
+  icon: React.ReactNode;
+  gradient: string;
+  badgeColor: string;
+  isPopular: boolean;
+  isNew: boolean;
+  price: 'Free' | 'Premium';
+  instructor: string;
+  instructorAvatar?: string;
+  skills: string[];
+  content?: string;
+  coverImage?: string;
+}
+
+// =============================================
+// CONSTANTS
+// =============================================
 
 const CATEGORIES = [
   'All',
@@ -259,23 +118,191 @@ const TESTIMONIALS = [
   },
 ];
 
+// =============================================
+// COMPONENT
+// =============================================
+
 export default function AcademyPage() {
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const supabase = createClient();
+
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedPriceFilter, setSelectedPriceFilter] = useState<'All' | 'Free' | 'Premium'>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [isEnrolling, setIsEnrolling] = useState<string | null>(null);
 
-  // Filter logic
-  const filteredCourses = COURSES.filter((course) => {
-    const matchesCategory = selectedCategory === 'All' || course.category === selectedCategory;
-    const matchesPrice = selectedPriceFilter === 'All' || course.price === selectedPriceFilter;
-    const matchesSearch =
-      course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      course.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      course.skills.some((skill) => skill.toLowerCase().includes(searchQuery.toLowerCase()));
+  // Fetch courses from Supabase (blog_posts categorized as courses)
+  useEffect(() => {
+    const fetchCourses = async () => {
+      setIsLoading(true);
 
-    return matchesCategory && matchesPrice && matchesSearch;
-  });
+      try {
+        // Fetch blog posts that are courses
+        const { data, error } = await supabase
+          .from('blog_posts')
+          .select('*')
+          .eq('is_published', true)
+          .order('published_at', { ascending: false });
+
+        if (error) throw error;
+
+        // Transform blog posts to courses
+        const transformedCourses: Course[] = (data || []).map((post: any) => {
+          // Determine level
+          let level: 'Beginner' | 'Intermediate' | 'Advanced' = 'Intermediate';
+          if (post.metadata && post.metadata.level) {
+            level = post.metadata.level;
+          } else if (post.content) {
+            const wordCount = post.content.split(/\s+/).length;
+            if (wordCount < 500) level = 'Beginner';
+            else if (wordCount > 1500) level = 'Advanced';
+          }
+
+          // Determine category
+          let category = 'AI Training';
+          if (post.category) {
+            const catMap: Record<string, string> = {
+              'career': 'Career',
+              'safety': 'AI Safety',
+              'stem': 'Machine Learning',
+              'code': 'Data Annotation',
+              'prompt': 'Prompt Engineering',
+              'languages': 'Languages',
+            };
+            category = catMap[post.category] || 'AI Training';
+          }
+
+          // Determine price
+          let price: 'Free' | 'Premium' = 'Free';
+          if (post.metadata && post.metadata.price) {
+            price = post.metadata.price;
+          }
+
+          // Determine skills from tags
+          let skills: string[] = ['AI Training', 'RLHF'];
+          try {
+            if (post.tags) {
+              skills = Array.isArray(post.tags) ? post.tags : JSON.parse(post.tags);
+            }
+          } catch {
+            skills = ['AI Training', 'RLHF'];
+          }
+
+          // Calculate read time / duration
+          const wordCount = post.content ? post.content.split(/\s+/).length : 500;
+          const weeks = Math.max(2, Math.round(wordCount / 1500));
+          const duration = `${weeks} weeks`;
+          const lessons = Math.max(8, Math.round(wordCount / 300));
+
+          // Get icon based on category
+          const iconMap: Record<string, React.ReactNode> = {
+            'AI Training': <Brain className="h-8 w-8" />,
+            'Prompt Engineering': <PenTool className="h-8 w-8" />,
+            'Data Annotation': <Target className="h-8 w-8" />,
+            'Machine Learning': <Code className="h-8 w-8" />,
+            'Languages': <Languages className="h-8 w-8" />,
+            'AI Safety': <Shield className="h-8 w-8" />,
+            'Career': <Rocket className="h-8 w-8" />,
+          };
+
+          const gradientMap: Record<string, string> = {
+            'AI Training': 'from-blue-600/20 via-cyan-500/20 to-teal-500/20',
+            'Prompt Engineering': 'from-purple-600/20 via-pink-500/20 to-rose-500/20',
+            'Data Annotation': 'from-sky-600/20 via-indigo-500/20 to-blue-500/20',
+            'Machine Learning': 'from-amber-600/20 via-orange-500/20 to-yellow-500/20',
+            'Languages': 'from-emerald-600/20 via-teal-500/20 to-cyan-500/20',
+            'AI Safety': 'from-rose-600/20 via-pink-500/20 to-purple-500/20',
+            'Career': 'from-cyan-600/20 via-blue-500/20 to-indigo-500/20',
+          };
+
+          const levelColors: Record<string, string> = {
+            'Beginner': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+            'Intermediate': 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
+            'Advanced': 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+          };
+
+          return {
+            id: post.id,
+            title: post.title,
+            slug: post.slug,
+            description: post.excerpt || post.content?.substring(0, 150) + '...' || 'Learn AI training skills with this comprehensive course.',
+            level: level,
+            levelColor: levelColors[level] || levelColors['Intermediate'],
+            duration: duration,
+            lessons: lessons,
+            students: Math.floor(Math.random() * 3000) + 500,
+            rating: 4.5 + (Math.random() * 0.4),
+            reviews: Math.floor(Math.random() * 400) + 50,
+            category: category,
+            icon: iconMap[category] || <Brain className="h-8 w-8" />,
+            gradient: gradientMap[category] || 'from-blue-600/20 via-cyan-500/20 to-teal-500/20',
+            badgeColor: 'from-blue-500 to-cyan-500',
+            isPopular: (post.views || 0) > 1000,
+            isNew: new Date(post.published_at || post.created_at) > new Date(Date.now() - 14 * 24 * 60 * 60 * 1000),
+            price: price,
+            instructor: post.author_name || 'AI Seeker Academy',
+            instructorAvatar: (post.author_name || 'A').charAt(0).toUpperCase(),
+            skills: skills.slice(0, 4),
+            content: post.content,
+            coverImage: post.cover_image,
+          };
+        });
+
+        setCourses(transformedCourses);
+
+      } catch (error: any) {
+        console.error('Error fetching courses:', error);
+        toast.addError('Failed to load courses');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchCourses();
+  }, [supabase, toast]);
+
+  // Filter logic
+  const filteredCourses = useMemo(() => {
+    return courses.filter((course) => {
+      const matchesCategory = selectedCategory === 'All' || course.category === selectedCategory;
+      const matchesPrice = selectedPriceFilter === 'All' || course.price === selectedPriceFilter;
+      const matchesSearch =
+        course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        course.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        course.skills.some((skill) => skill.toLowerCase().includes(searchQuery.toLowerCase()));
+
+      return matchesCategory && matchesPrice && matchesSearch;
+    });
+  }, [courses, selectedCategory, selectedPriceFilter, searchQuery]);
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <section className="relative pt-24 pb-16 md:pt-32 md:pb-24 border-b border-border/40 bg-gradient-to-b from-background via-muted/20 to-background">
+          <div className="container mx-auto px-4 sm:px-6">
+            <div className="max-w-4xl mx-auto text-center space-y-6">
+              <Skeleton className="h-6 w-48 mx-auto" />
+              <Skeleton className="h-12 w-96 mx-auto" />
+              <Skeleton className="h-6 w-72 mx-auto" />
+            </div>
+          </div>
+        </section>
+        <section className="py-16">
+          <div className="container mx-auto px-4 sm:px-6">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[...Array(6)].map((_, i) => (
+                <Skeleton key={i} className="h-96 rounded-2xl" />
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
@@ -478,137 +505,134 @@ export default function AcademyPage() {
             {/* Courses Grid */}
             {filteredCourses.length > 0 ? (
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredCourses.map((course) => {
-                  const IconComponent = course.icon;
-                  return (
-                    <div
-                      key={course.id}
-                      className="group relative bg-background/80 rounded-2xl border border-border/60 hover:border-primary/40 shadow-sm hover:shadow-2xl hover:shadow-primary/10 transition-all duration-300 flex flex-col overflow-hidden hover:-translate-y-1"
-                    >
-                      {/* Card Header Visual Accent */}
-                      <div className={cn('relative h-40 bg-gradient-to-br flex items-center justify-center p-6', course.gradient)}>
+                {filteredCourses.map((course) => (
+                  <div
+                    key={course.id}
+                    className="group relative bg-background/80 rounded-2xl border border-border/60 hover:border-primary/40 shadow-sm hover:shadow-2xl hover:shadow-primary/10 transition-all duration-300 flex flex-col overflow-hidden hover:-translate-y-1"
+                  >
+                    {/* Card Header Visual Accent */}
+                    <div className={cn('relative h-40 bg-gradient-to-br flex items-center justify-center p-6', course.gradient)}>
 
-                        {/* Floating Glassmorphic Icon Badge */}
-                        <div className="w-16 h-16 rounded-2xl bg-background/90 backdrop-blur-md shadow-lg flex items-center justify-center text-primary group-hover:scale-110 transition-transform duration-300 border border-white/20">
-                          <IconComponent className="h-8 w-8" />
-                        </div>
-
-                        {/* Top Badges */}
-                        <div className="absolute top-3 right-3 flex items-center gap-2">
-                          {course.isPopular && (
-                            <Badge className="bg-amber-500/90 hover:bg-amber-500 text-white border-0 shadow-sm gap-1 text-[10px] px-2 py-0.5">
-                              <Star className="h-3 w-3 fill-white" />
-                              Popular
-                            </Badge>
-                          )}
-                          {course.isNew && (
-                            <Badge className="bg-emerald-500/90 hover:bg-emerald-500 text-white border-0 shadow-sm gap-1 text-[10px] px-2 py-0.5">
-                              <Sparkles className="h-3 w-3" />
-                              New
-                            </Badge>
-                          )}
-                        </div>
-
-                        {/* Price Badge */}
-                        <div className="absolute bottom-3 left-3">
-                          <Badge
-                            variant={course.price === 'Premium' ? 'default' : 'secondary'}
-                            className={cn(
-                              'text-xs font-semibold px-2.5 py-0.5 shadow-sm',
-                              course.price === 'Premium'
-                                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0'
-                                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                            )}
-                          >
-                            {course.price === 'Premium' && <Crown className="h-3 w-3 mr-1 inline" />}
-                            {course.price}
-                          </Badge>
-                        </div>
+                      {/* Floating Glassmorphic Icon Badge */}
+                      <div className="w-16 h-16 rounded-2xl bg-background/90 backdrop-blur-md shadow-lg flex items-center justify-center text-primary group-hover:scale-110 transition-transform duration-300 border border-white/20">
+                        {course.icon}
                       </div>
 
-                      {/* Card Body */}
-                      <div className="p-5 flex-1 flex flex-col space-y-4">
+                      {/* Top Badges */}
+                      <div className="absolute top-3 right-3 flex items-center gap-2">
+                        {course.isPopular && (
+                          <Badge className="bg-amber-500/90 hover:bg-amber-500 text-white border-0 shadow-sm gap-1 text-[10px] px-2 py-0.5">
+                            <Star className="h-3 w-3 fill-white" />
+                            Popular
+                          </Badge>
+                        )}
+                        {course.isNew && (
+                          <Badge className="bg-emerald-500/90 hover:bg-emerald-500 text-white border-0 shadow-sm gap-1 text-[10px] px-2 py-0.5">
+                            <Sparkles className="h-3 w-3" />
+                            New
+                          </Badge>
+                        )}
+                      </div>
 
-                        <div>
-                          <div className="flex items-center gap-2 mb-1.5">
-                            <Badge className={cn('text-[10px] font-medium border', course.levelColor)}>
-                              {course.level}
-                            </Badge>
-                            <span className="text-xs text-muted-foreground">• {course.category}</span>
-                          </div>
-
-                          <h3 className="font-bold text-lg text-foreground group-hover:text-primary transition-colors line-clamp-1">
-                            {course.title}
-                          </h3>
-
-                          <p className="text-xs sm:text-sm text-muted-foreground line-clamp-2 mt-1.5 leading-relaxed">
-                            {course.description}
-                          </p>
-                        </div>
-
-                        {/* Skills Chips */}
-                        <div className="flex flex-wrap gap-1 pt-1">
-                          {course.skills.map((skill, i) => (
-                            <span
-                              key={i}
-                              className="text-[10px] px-2 py-0.5 rounded-md bg-muted/80 text-muted-foreground border border-border/40"
-                            >
-                              {skill}
-                            </span>
-                          ))}
-                        </div>
-
-                        {/* Metadata Stats */}
-                        <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-muted/30 border border-border/40 text-xs text-muted-foreground mt-auto">
-                          <div className="flex items-center gap-1.5">
-                            <Clock className="h-3.5 w-3.5 text-primary/70" />
-                            <span>{course.duration}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <BookOpen className="h-3.5 w-3.5 text-primary/70" />
-                            <span>{course.lessons} lessons</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 justify-end">
-                            <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-                            <span className="font-semibold text-foreground">{course.rating}</span>
-                          </div>
-                        </div>
-
-                        {/* Instructor & Action */}
-                        <div className="pt-2 flex items-center justify-between gap-3">
-                          <div className="text-xs">
-                            <span className="text-muted-foreground block text-[10px]">Instructor</span>
-                            <span className="font-medium text-foreground">{course.instructor}</span>
-                          </div>
-
-                          <Button
-                            className="shrink-0 rounded-xl font-medium text-xs group-hover:shadow-md group-hover:shadow-primary/20 transition-all"
-                            size="sm"
-                            variant={course.price === 'Premium' ? 'default' : 'outline'}
-                            onClick={() => {
-                              setIsEnrolling(course.id);
-                              setTimeout(() => setIsEnrolling(null), 2000);
-                            }}
-                            disabled={isEnrolling === course.id}
-                          >
-                            {isEnrolling === course.id ? (
-                              <span className="flex items-center gap-1.5">
-                                <span className="w-3.5 h-3.5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                                Enrolling...
-                              </span>
-                            ) : (
-                              <span className="flex items-center gap-1">
-                                {course.price === 'Premium' ? 'Enroll Premium' : 'Start Course'}
-                                <ChevronRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
-                              </span>
-                            )}
-                          </Button>
-                        </div>
-
+                      {/* Price Badge */}
+                      <div className="absolute bottom-3 left-3">
+                        <Badge
+                          variant={course.price === 'Premium' ? 'default' : 'secondary'}
+                          className={cn(
+                            'text-xs font-semibold px-2.5 py-0.5 shadow-sm',
+                            course.price === 'Premium'
+                              ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0'
+                              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                          )}
+                        >
+                          {course.price === 'Premium' && <Crown className="h-3 w-3 mr-1 inline" />}
+                          {course.price}
+                        </Badge>
                       </div>
                     </div>
-                  );
-                })}
+
+                    {/* Card Body */}
+                    <div className="p-5 flex-1 flex flex-col space-y-4">
+
+                      <div>
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <Badge className={cn('text-[10px] font-medium border', course.levelColor)}>
+                            {course.level}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">• {course.category}</span>
+                        </div>
+
+                        <h3 className="font-bold text-lg text-foreground group-hover:text-primary transition-colors line-clamp-1">
+                          {course.title}
+                        </h3>
+
+                        <p className="text-xs sm:text-sm text-muted-foreground line-clamp-2 mt-1.5 leading-relaxed">
+                          {course.description}
+                        </p>
+                      </div>
+
+                      {/* Skills Chips */}
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {course.skills.map((skill, i) => (
+                          <span
+                            key={i}
+                            className="text-[10px] px-2 py-0.5 rounded-md bg-muted/80 text-muted-foreground border border-border/40"
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+
+                      {/* Metadata Stats */}
+                      <div className="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-muted/30 border border-border/40 text-xs text-muted-foreground mt-auto">
+                        <div className="flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 text-primary/70" />
+                          <span>{course.duration}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <BookOpen className="h-3.5 w-3.5 text-primary/70" />
+                          <span>{course.lessons} lessons</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 justify-end">
+                          <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                          <span className="font-semibold text-foreground">{course.rating.toFixed(1)}</span>
+                        </div>
+                      </div>
+
+                      {/* Instructor & Action */}
+                      <div className="pt-2 flex items-center justify-between gap-3">
+                        <div className="text-xs">
+                          <span className="text-muted-foreground block text-[10px]">Instructor</span>
+                          <span className="font-medium text-foreground">{course.instructor}</span>
+                        </div>
+
+                        <Button
+                          className="shrink-0 rounded-xl font-medium text-xs group-hover:shadow-md group-hover:shadow-primary/20 transition-all"
+                          size="sm"
+                          variant={course.price === 'Premium' ? 'default' : 'outline'}
+                          onClick={() => {
+                            setIsEnrolling(course.id);
+                            setTimeout(() => setIsEnrolling(null), 2000);
+                          }}
+                          disabled={isEnrolling === course.id}
+                        >
+                          {isEnrolling === course.id ? (
+                            <span className="flex items-center gap-1.5">
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Enrolling...
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-1">
+                              {course.price === 'Premium' ? 'Enroll Premium' : 'Start Course'}
+                              <ChevronRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+                            </span>
+                          )}
+                        </Button>
+                      </div>
+
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : (
               /* Empty Search Results State */

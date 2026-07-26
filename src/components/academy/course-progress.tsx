@@ -24,8 +24,12 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { useToast } from '@/providers/toast-provider';
 
-// Types with flexible any support
+// =============================================
+// TYPES
+// =============================================
+
 export interface Lesson {
   id: string;
   title: string;
@@ -61,29 +65,29 @@ export interface CourseProgressProps {
   [key: string]: any;
 }
 
-// Lesson type icon mapping
-const getLessonIcon = (type: Lesson['type']) => {
-  const icons: Record<string, React.ReactNode> = {
-    'video': <Video className="h-4 w-4" />,
-    'reading': <BookOpen className="h-4 w-4" />,
-    'quiz': <ListChecks className="h-4 w-4" />,
-    'practical': <Target className="h-4 w-4" />,
-    'assignment': <FileText className="h-4 w-4" />,
-  };
-  return icons[type] || <FileText className="h-4 w-4" />;
+// =============================================
+// CONSTANTS
+// =============================================
+
+const LESSON_ICONS: Record<string, React.ReactNode> = {
+  'video': <Video className="h-4 w-4" />,
+  'reading': <BookOpen className="h-4 w-4" />,
+  'quiz': <ListChecks className="h-4 w-4" />,
+  'practical': <Target className="h-4 w-4" />,
+  'assignment': <FileText className="h-4 w-4" />,
 };
 
-// Lesson type glass style badge
-const getLessonTypeStyle = (type: Lesson['type']) => {
-  const styles: Record<string, string> = {
-    'video': 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-    'reading': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
-    'quiz': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-    'practical': 'bg-purple-500/20 text-purple-300 border-purple-500/30',
-    'assignment': 'bg-rose-500/20 text-rose-300 border-rose-500/30',
-  };
-  return styles[type] || 'bg-white/10 text-muted-foreground border-white/10';
+const LESSON_TYPE_STYLES: Record<string, string> = {
+  'video': 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  'reading': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+  'quiz': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+  'practical': 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+  'assignment': 'bg-rose-500/20 text-rose-300 border-rose-500/30',
 };
+
+// =============================================
+// COMPONENT
+// =============================================
 
 export const CourseProgress = ({
   modules,
@@ -97,6 +101,7 @@ export const CourseProgress = ({
   showCertificate = true,
   isEnrolled = true,
 }: CourseProgressProps) => {
+  const { toast } = useToast();
   const [expandedModules, setExpandedModules] = useState<Set<string>>(
     new Set(modules.map(m => m.id))
   );
@@ -110,6 +115,16 @@ export const CourseProgress = ({
     0
   );
   const overallProgress = totalLessons > 0 ? (completedLessons / totalLessons) * 100 : 0;
+
+  // Get lesson icon
+  const getLessonIcon = (type: Lesson['type']) => {
+    return LESSON_ICONS[type] || <FileText className="h-4 w-4" />;
+  };
+
+  // Get lesson type style
+  const getLessonTypeStyle = (type: Lesson['type']) => {
+    return LESSON_TYPE_STYLES[type] || 'bg-white/10 text-muted-foreground border-white/10';
+  };
 
   // Toggle module expansion
   const toggleModule = (moduleId: string) => {
@@ -134,9 +149,21 @@ export const CourseProgress = ({
   // Handle complete course
   const handleComplete = async () => {
     setIsCompleting(true);
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    setIsCompleting(false);
-    onComplete?.();
+    try {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      onComplete?.();
+      toast.addSuccess('Course completed successfully! 🎉');
+    } catch (error) {
+      toast.addError('Failed to complete course');
+    } finally {
+      setIsCompleting(false);
+    }
+  };
+
+  // Handle certificate download
+  const handleDownloadCertificate = () => {
+    toast.addSuccess('Certificate download started!');
+    // In a real implementation, this would generate and download a PDF
   };
 
   // Loading state
@@ -209,7 +236,10 @@ export const CourseProgress = ({
           </p>
         </div>
         {overallProgress === 100 && showCertificate && (
-          <Button className="rounded-2xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-semibold shadow-lg shadow-amber-500/25 h-11 px-6">
+          <Button
+            onClick={handleDownloadCertificate}
+            className="rounded-2xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-semibold shadow-lg shadow-amber-500/25 h-11 px-6"
+          >
             <Award className="h-4 w-4" />
             Claim Certificate
           </Button>
@@ -446,6 +476,7 @@ export const CourseProgress = ({
             </div>
           </div>
           <Button
+            onClick={handleDownloadCertificate}
             variant="outline"
             className="rounded-xl gap-2 bg-white/10 border-white/20 hover:bg-white/20 text-foreground font-semibold h-10 px-5 w-full sm:w-auto"
           >

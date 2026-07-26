@@ -46,7 +46,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@/providers/toast-provider';
 
-// Types with flexible any support
+// =============================================
+// TYPES
+// =============================================
+
 export interface CertificationData {
   id: string;
   courseId: string;
@@ -84,6 +87,21 @@ export interface CertificationBadgeProps {
   [key: string]: any;
 }
 
+export interface CertificationBadgeGroupProps {
+  certifications: CertificationData[];
+  className?: string;
+  variant?: CertificationBadgeProps['variant'];
+  maxDisplay?: number;
+  onDownload?: (id: string) => void;
+  onShare?: (id: string) => void;
+  onVerify?: (id: string) => void;
+  onLinkedIn?: (id: string) => void;
+}
+
+// =============================================
+// COMPONENT
+// =============================================
+
 export const CertificationBadge = ({
   certification,
   className,
@@ -102,17 +120,22 @@ export const CertificationBadge = ({
   const [isDownloading, setIsDownloading] = useState(false);
 
   // Handle copy link
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(`${window.location.origin}/certificates/${certification.id}`);
-    setIsCopied(true);
-    toast.addSuccess('Link copied to clipboard');
-    setTimeout(() => setIsCopied(false), 3000);
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/certificates/${certification.id}`);
+      setIsCopied(true);
+      toast.addSuccess('Link copied to clipboard');
+      setTimeout(() => setIsCopied(false), 3000);
+    } catch {
+      toast.addError('Failed to copy link');
+    }
   };
 
   // Handle share
   const handleShare = async () => {
     setIsSharing(true);
     onShare?.(certification.id);
+
     if (navigator.share) {
       try {
         await navigator.share({
@@ -120,8 +143,8 @@ export const CertificationBadge = ({
           text: `I earned a certification in ${certification.courseTitle} from ${certification.organizationName}!`,
           url: `${window.location.origin}/certificates/${certification.id}`,
         });
-      } catch (err) {
-        // Fallback if user cancels share
+      } catch {
+        // User cancelled share dialog
       }
     } else {
       handleCopyLink();
@@ -489,18 +512,6 @@ export const CertificationBadge = ({
 // =============================================
 // 2. CERTIFICATION BADGE GROUP
 // =============================================
-
-export interface CertificationBadgeGroupProps {
-  certifications: CertificationData[];
-  className?: string;
-  variant?: CertificationBadgeProps['variant'];
-  maxDisplay?: number;
-  onDownload?: (id: string) => void;
-  onShare?: (id: string) => void;
-  onVerify?: (id: string) => void;
-  onLinkedIn?: (id: string) => void;
-  [key: string]: any;
-}
 
 export const CertificationBadgeGroup = ({
   certifications,
