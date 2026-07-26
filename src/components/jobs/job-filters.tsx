@@ -33,8 +33,13 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
 
-// Types
+// ============================================
+// TYPES
+// ============================================
+
 export interface JobFiltersProps {
   className?: string;
   onFilterChange?: (filters: FilterState) => void;
@@ -66,35 +71,16 @@ export interface FilterState {
   sortBy: string;
 }
 
-// Mock data
+// ============================================
+// CONSTANTS
+// ============================================
+
 const JOB_TYPES = [
   { value: 'contract', label: 'Contract' },
   { value: 'full-time', label: 'Full-Time' },
   { value: 'one-time-gig', label: 'One-Time Gig' },
   { value: 'part-time', label: 'Part-Time' },
   { value: 'freelance', label: 'Freelance' },
-];
-
-const CATEGORIES = [
-  'AI Training',
-  'Data Annotation',
-  'Prompt Engineering',
-  'Machine Learning',
-  'Software Engineering',
-  'Data Science',
-  'NLP',
-  'Computer Vision',
-  'AI Safety',
-  'Quality Assurance',
-  'Project Management',
-  'Business Development',
-  'Sales',
-  'Marketing',
-  'Product Management',
-  'UX/UI Design',
-  'Content Writing',
-  'Translation',
-  'Linguistics',
 ];
 
 const EXPERIENCE_LEVELS = [
@@ -105,55 +91,6 @@ const EXPERIENCE_LEVELS = [
   { value: 'director', label: 'Director' },
 ];
 
-const LOCATIONS = [
-  'Remote',
-  'United States',
-  'United Kingdom',
-  'Canada',
-  'Nigeria',
-  'India',
-  'Germany',
-  'Philippines',
-  'Brazil',
-  'Australia',
-  'Kenya',
-  'South Africa',
-  'Mexico',
-  'Spain',
-  'France',
-  'Italy',
-  'Netherlands',
-  'Sweden',
-  'Norway',
-  'Denmark',
-  'Finland',
-  'Poland',
-  'Ukraine',
-  'Romania',
-  'Bulgaria',
-  'Greece',
-  'Turkey',
-  'Israel',
-  'United Arab Emirates',
-  'Saudi Arabia',
-  'Singapore',
-  'Malaysia',
-  'Indonesia',
-  'Vietnam',
-  'Thailand',
-  'Pakistan',
-  'Bangladesh',
-  'Egypt',
-  'Morocco',
-  'Tunisia',
-  'Algeria',
-  'Ghana',
-  'Cameroon',
-  'Uganda',
-  'Tanzania',
-  'Zimbabwe',
-];
-
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
   { value: 'oldest', label: 'Oldest First' },
@@ -162,6 +99,10 @@ const SORT_OPTIONS = [
   { value: 'popular', label: 'Most Popular' },
   { value: 'relevant', label: 'Most Relevant' },
 ];
+
+// ============================================
+// COMPONENT
+// ============================================
 
 export const JobFilters = ({
   className,
@@ -177,6 +118,9 @@ export const JobFilters = ({
   compact = false,
   loading = false,
 }: JobFiltersProps) => {
+  const { toast } = useToast();
+  const supabase = createClient();
+
   // State
   const [filters, setFilters] = useState<FilterState>({
     jobTypes: initialFilters.jobTypes || [],
@@ -200,6 +144,99 @@ export const JobFilters = ({
   ]));
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [locations, setLocations] = useState<string[]>([]);
+  const [isLoadingCategories, setIsLoadingCategories] = useState(false);
+
+  // Fetch categories from Supabase
+  useEffect(() => {
+    const fetchCategories = async () => {
+      setIsLoadingCategories(true);
+      try {
+        const { data, error } = await supabase
+          .from('categories')
+          .select('name')
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true });
+
+        if (error) throw error;
+
+        const categoryNames = data?.map((cat: any) => cat.name) || [];
+        setCategories(categoryNames.length > 0 ? categoryNames : [
+          'AI Training', 'Data Annotation', 'Prompt Engineering', 'Machine Learning',
+          'Software Engineering', 'Data Science', 'NLP', 'Computer Vision',
+          'AI Safety', 'Quality Assurance', 'Project Management', 'Business Development',
+          'Sales', 'Marketing', 'Product Management', 'UX/UI Design',
+          'Content Writing', 'Translation', 'Linguistics'
+        ]);
+      } catch (error: any) {
+        console.error('Error fetching categories:', error);
+        // Fallback to static categories
+        setCategories([
+          'AI Training', 'Data Annotation', 'Prompt Engineering', 'Machine Learning',
+          'Software Engineering', 'Data Science', 'NLP', 'Computer Vision',
+          'AI Safety', 'Quality Assurance', 'Project Management', 'Business Development',
+          'Sales', 'Marketing', 'Product Management', 'UX/UI Design',
+          'Content Writing', 'Translation', 'Linguistics'
+        ]);
+      } finally {
+        setIsLoadingCategories(false);
+      }
+    };
+
+    if (showCategory) {
+      fetchCategories();
+    }
+  }, [supabase, showCategory]);
+
+  // Fetch locations from Supabase (distinct countries from jobs)
+  useEffect(() => {
+    const fetchLocations = async () => {
+      try {
+        // Get distinct countries from jobs table
+        const { data, error } = await supabase
+          .from('jobs')
+          .select('countries')
+          .eq('is_active', true)
+          .limit(100);
+
+        if (error) throw error;
+
+        const locationSet = new Set<string>();
+        data?.forEach((job: any) => {
+          if (job.countries && Array.isArray(job.countries)) {
+            job.countries.forEach((country: string) => locationSet.add(country));
+          }
+        });
+
+        // Also add common locations
+        const commonLocations = ['Remote', 'United States', 'United Kingdom', 'Canada',
+          'Nigeria', 'India', 'Germany', 'Philippines', 'Brazil', 'Australia',
+          'Kenya', 'South Africa', 'Mexico', 'Spain', 'France', 'Italy',
+          'Netherlands', 'Sweden', 'Norway', 'Denmark', 'Finland'];
+
+        commonLocations.forEach(loc => locationSet.add(loc));
+
+        const locationArray = Array.from(locationSet);
+        setLocations(locationArray.length > 0 ? locationArray : [
+          'Remote', 'United States', 'United Kingdom', 'Canada',
+          'Nigeria', 'India', 'Germany', 'Philippines', 'Brazil', 'Australia',
+          'Kenya', 'South Africa'
+        ]);
+      } catch (error: any) {
+        console.error('Error fetching locations:', error);
+        setLocations([
+          'Remote', 'United States', 'United Kingdom', 'Canada',
+          'Nigeria', 'India', 'Germany', 'Philippines', 'Brazil', 'Australia',
+          'Kenya', 'South Africa'
+        ]);
+      }
+    };
+
+    if (showLocation) {
+      fetchLocations();
+    }
+  }, [supabase, showLocation]);
 
   // Handle filter change
   const handleFilterChange = (key: keyof FilterState, value: any) => {
@@ -431,6 +468,21 @@ export const JobFilters = ({
     );
   }
 
+  // Use fetched or fallback categories
+  const displayCategories = categories.length > 0 ? categories : [
+    'AI Training', 'Data Annotation', 'Prompt Engineering', 'Machine Learning',
+    'Software Engineering', 'Data Science', 'NLP', 'Computer Vision',
+    'AI Safety', 'Quality Assurance', 'Project Management', 'Business Development',
+    'Sales', 'Marketing', 'Product Management', 'UX/UI Design',
+    'Content Writing', 'Translation', 'Linguistics'
+  ];
+
+  const displayLocations = locations.length > 0 ? locations : [
+    'Remote', 'United States', 'United Kingdom', 'Canada',
+    'Nigeria', 'India', 'Germany', 'Philippines', 'Brazil', 'Australia',
+    'Kenya', 'South Africa'
+  ];
+
   return (
     <>
       {/* Mobile Trigger */}
@@ -527,7 +579,7 @@ export const JobFilters = ({
           {showCategory && (
             <FilterSection title="Categories" id="categories">
               <div className="flex flex-wrap gap-2">
-                {(showAllCategories ? CATEGORIES : CATEGORIES.slice(0, 8)).map((category) => (
+                {(showAllCategories ? displayCategories : displayCategories.slice(0, 8)).map((category) => (
                   <button
                     key={category}
                     onClick={() => toggleCategory(category)}
@@ -542,12 +594,12 @@ export const JobFilters = ({
                   </button>
                 ))}
               </div>
-              {CATEGORIES.length > 8 && (
+              {displayCategories.length > 8 && (
                 <button
                   onClick={() => setShowAllCategories(!showAllCategories)}
                   className="text-xs text-primary hover:underline mt-2.5 font-medium inline-block"
                 >
-                  {showAllCategories ? 'Show less' : `Show ${CATEGORIES.length - 8} more`}
+                  {showAllCategories ? 'Show less' : `Show ${displayCategories.length - 8} more`}
                 </button>
               )}
             </FilterSection>
@@ -579,7 +631,7 @@ export const JobFilters = ({
           {showLocation && (
             <FilterSection title="Location" id="location">
               <div className="flex flex-wrap gap-2">
-                {LOCATIONS.slice(0, 10).map((location) => (
+                {displayLocations.slice(0, 10).map((location) => (
                   <button
                     key={location}
                     onClick={() => toggleLocation(location)}
@@ -780,7 +832,7 @@ export const JobFilters = ({
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2.5">Categories</label>
                   <div className="flex flex-wrap gap-2">
-                    {CATEGORIES.slice(0, 10).map((category) => (
+                    {displayCategories.slice(0, 10).map((category) => (
                       <button
                         key={category}
                         onClick={() => toggleCategory(category)}
@@ -826,7 +878,7 @@ export const JobFilters = ({
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2.5">Location</label>
                   <div className="flex flex-wrap gap-2">
-                    {LOCATIONS.slice(0, 8).map((location) => (
+                    {displayLocations.slice(0, 8).map((location) => (
                       <button
                         key={location}
                         onClick={() => toggleLocation(location)}

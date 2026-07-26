@@ -19,6 +19,13 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/providers/auth-provider';
+import { useToast } from '@/providers/toast-provider';
+
+// ============================================
+// TYPES
+// ============================================
 
 export interface Job {
   id: string;
@@ -26,6 +33,7 @@ export interface Job {
   slug: string;
   company: string;
   companyLogo?: string;
+  companyId?: string;
   location: string;
   salary: string;
   salaryMin?: number;
@@ -47,88 +55,29 @@ export interface Job {
   applied?: boolean;
 }
 
-/**
- * Deterministic Mock Job Generator (SSR & Hydration Safe)
- * Uses index modulo arithmetic and a fixed timestamp instead of Math.random()/Date.now()
- */
-export function generateMockJobs(count = 6, isRemote = true, offset = 0): Job[] {
-  const companies = ['Mercor', 'Turing', 'Scale AI', 'Outlier', 'Alignerr', 'Micro1', 'Vetto', 'Terac', 'SME Careers'];
-  const titles = [
-    'AI Training Specialist',
-    'Data Annotation Expert',
-    'Prompt Engineer',
-    'Machine Learning Engineer',
-    'AI Content Writer',
-    'Language Model Trainer',
-    'Data Labeler',
-    'AI Quality Analyst',
-    'NLP Specialist',
-    'Software Engineer - AI',
-    'Bilingual Writer',
-    'Research & Evaluation Specialist',
-  ];
-  const locations = ['Remote', 'Remote', 'Remote', 'Remote', 'Remote', 'US', 'UK', 'Canada', 'Nigeria', 'India', 'Germany'];
-  const types: Job['type'][] = ['contract', 'full-time', 'one-time-gig', 'part-time', 'freelance'];
-  const categoriesList = [
-    ['Writing', 'AI Training'],
-    ['Languages', 'Translation'],
-    ['STEM', 'AI Training'],
-    ['Programming', 'Software Engineering'],
-    ['Data Annotation', 'AI Training'],
-    ['Prompt Engineering', 'AI Training'],
-    ['Translation', 'Languages'],
-    ['Linguistics', 'Languages'],
-    ['Cybersecurity', 'AI Training'],
-    ['Healthcare', 'AI Training'],
-    ['Finance', 'AI Training'],
-    ['Legal', 'AI Training'],
-    ['Mathematics', 'STEM'],
-    ['Physics', 'STEM'],
-    ['Chemistry', 'STEM'],
-  ];
-  const experienceLevels: Job['experienceLevel'][] = ['entry', 'mid', 'senior', 'lead', 'director'];
-  const salaryTypes: Job['salaryType'][] = ['hourly', 'yearly', 'monthly', 'per-project', 'per-task'];
-
-  // Fixed static timestamp so SSR and client hydration produce identical dates
-  const FIXED_BASE_TIMESTAMP = 1700000000000;
-
-  return Array.from({ length: count }, (_, i) => {
-    const idx = offset + i;
-    const company = companies[idx % companies.length];
-    const title = titles[idx % titles.length];
-    const postedHours = (idx * 13 + 5) % 168; // Deterministic formula
-    const postedDate = new Date(FIXED_BASE_TIMESTAMP - postedHours * 3600000);
-    const location = isRemote ? 'Remote' : locations[idx % locations.length];
-
-    return {
-      id: `job-mock-${idx}`,
-      title,
-      slug: title.toLowerCase().replace(/\s+/g, '-'),
-      company,
-      location,
-      salary: `$${40 + ((idx * 7) % 50)}/hr`,
-      salaryMin: 40 + ((idx * 3) % 20),
-      salaryMax: 70 + ((idx * 5) % 30),
-      salaryCurrency: 'USD',
-      salaryType: salaryTypes[idx % salaryTypes.length],
-      postedAt: postedDate.toISOString(),
-      postedTime: postedHours < 1 ? 'Just now' : `${postedHours}h ago`,
-      type: types[idx % types.length],
-      category: categoriesList[idx % categoriesList.length],
-      isFeatured: idx < 2,
-      isRemote: location === 'Remote' || idx % 2 === 0,
-      isUrgent: idx === 0,
-      experienceLevel: experienceLevels[idx % experienceLevels.length],
-      description: 'Join a global team to train next-generation AI models with flexible hours.',
-      views: 100 + ((idx * 91) % 800),
-      applicationCount: 5 + ((idx * 9) % 40),
-      saved: false,
-      applied: false,
-    };
-  });
+interface JobListProps {
+  jobs?: Job[];
+  loading?: boolean;
+  viewMode?: 'grid' | 'list';
+  onViewModeChange?: (mode: 'grid' | 'list') => void;
+  showFilters?: boolean;
+  showSort?: boolean;
+  emptyMessage?: string;
+  className?: string;
+  initialJobs?: Job[];
+  limit?: number;
+  featured?: boolean;
+  country?: string;
+  search?: string;
+  employmentType?: string;
+  experienceLevel?: string;
+  category?: string;
 }
 
-// Filter Options Constants
+// ============================================
+// CONSTANTS
+// ============================================
+
 const JOB_TYPES = [
   { value: 'contract', label: 'Contract' },
   { value: 'full-time', label: 'Full-Time' },
@@ -160,17 +109,9 @@ const SORT_OPTIONS = [
   { value: 'popular', label: 'Most Popular' },
 ];
 
-interface JobListProps {
-  jobs?: Job[];
-  loading?: boolean;
-  viewMode?: 'grid' | 'list';
-  onViewModeChange?: (mode: 'grid' | 'list') => void;
-  showFilters?: boolean;
-  showSort?: boolean;
-  emptyMessage?: string;
-  className?: string;
-  initialJobs?: Job[];
-}
+// ============================================
+// COMPONENT
+// ============================================
 
 export const JobList = ({
   jobs: initialJobs = [],
@@ -181,68 +122,282 @@ export const JobList = ({
   showSort = true,
   emptyMessage = 'No jobs found matching your criteria.',
   className,
+  limit = 12,
+  featured = false,
+  country,
+  search: searchProp,
+  employmentType,
+  experienceLevel: experienceLevelProp,
+  category: categoryProp,
 }: JobListProps) => {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const supabase = createClient();
+
   const [internalViewMode, setInternalViewMode] = useState<'grid' | 'list'>('grid');
   const viewMode = controlledViewMode ?? internalViewMode;
 
-  const [jobs, setJobs] = useState<Job[]>(() => {
-    if (initialJobs && initialJobs.length > 0) return initialJobs;
-    return generateMockJobs(8, true, 0);
-  });
-
-  const [loading] = useState(initialLoading);
+  const [jobs, setJobs] = useState<Job[]>(initialJobs);
+  const [loading, setLoading] = useState(initialLoading || !initialJobs.length);
   const [sortBy, setSortBy] = useState('newest');
   const [filterOpen, setFilterOpen] = useState(false);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedExperience, setSelectedExperience] = useState<string[]>([]);
-  const [, setPage] = useState(1);
+  const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
+  const [totalCount, setTotalCount] = useState(0);
 
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  // Sync external jobs if passed as prop
-  useEffect(() => {
-    if (initialJobs && initialJobs.length > 0) {
-      setJobs(initialJobs);
+  // Fetch jobs from Supabase
+  const fetchJobs = async (pageNum: number, append: boolean = false) => {
+    try {
+      const offset = (pageNum - 1) * limit;
+
+      let query = supabase
+        .from('jobs')
+        .select(`
+          id,
+          title,
+          slug,
+          company_id,
+          location,
+          salary,
+          salary_min,
+          salary_max,
+          salary_currency,
+          salary_type,
+          posted_at,
+          employment_type,
+          is_featured,
+          is_remote,
+          is_urgent,
+          experience_level,
+          companies (
+            name,
+            logo_url
+          )
+        `, { count: 'exact' })
+        .eq('is_active', true);
+
+      // Apply filters
+      if (featured) {
+        query = query.eq('is_featured', true);
+      }
+
+      if (country) {
+        query = query.contains('countries', [country]);
+      }
+
+      if (searchProp) {
+        query = query.or(`title.ilike.%${searchProp}%,description.ilike.%${searchProp}%`);
+      }
+
+      if (employmentType) {
+        query = query.eq('employment_type', employmentType);
+      }
+
+      if (experienceLevelProp) {
+        query = query.eq('experience_level', experienceLevelProp);
+      }
+
+      // Apply sorting
+      switch (sortBy) {
+        case 'newest':
+          query = query.order('posted_at', { ascending: false });
+          break;
+        case 'oldest':
+          query = query.order('posted_at', { ascending: true });
+          break;
+        case 'salary-high':
+          query = query.order('salary_max', { ascending: false });
+          break;
+        case 'salary-low':
+          query = query.order('salary_min', { ascending: true });
+          break;
+        default:
+          query = query.order('posted_at', { ascending: false });
+      }
+
+      // Pagination
+      query = query.range(offset, offset + limit - 1);
+
+      const { data, error, count } = await query;
+
+      if (error) throw error;
+
+      // Transform data to Job interface
+      const transformedJobs = (data || []).map((job: any) => {
+        const salaryTypeMap: Record<string, 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task'> = {
+          'hourly': 'hourly',
+          'yearly': 'yearly',
+          'monthly': 'monthly',
+          'per-project': 'per-project',
+          'per-task': 'per-task',
+        };
+
+        const typeMap: Record<string, 'contract' | 'full-time' | 'one-time-gig' | 'part-time' | 'freelance'> = {
+          'contract': 'contract',
+          'full-time': 'full-time',
+          'one-time-gig': 'one-time-gig',
+          'part-time': 'part-time',
+          'freelance': 'freelance',
+        };
+
+        const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director'> = {
+          'entry': 'entry',
+          'mid': 'mid',
+          'senior': 'senior',
+          'lead': 'lead',
+          'director': 'director',
+        };
+
+        // Calculate posted time
+        const postedDate = new Date(job.posted_at);
+        const now = new Date();
+        const diffMs = now.getTime() - postedDate.getTime();
+        const diffMins = Math.floor(diffMs / 60000);
+        let postedTime = 'Just now';
+        if (diffMins >= 60) {
+          const hours = Math.floor(diffMins / 60);
+          postedTime = `${hours}h ago`;
+          if (hours >= 24) {
+            const days = Math.floor(hours / 24);
+            postedTime = `${days}d ago`;
+          }
+        } else if (diffMins > 0) {
+          postedTime = `${diffMins}m ago`;
+        }
+
+        // Format salary display
+        let salaryDisplay = 'Competitive';
+        if (job.salary) {
+          salaryDisplay = job.salary;
+        } else if (job.salary_min && job.salary_max) {
+          const currency = job.salary_currency || '$';
+          salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+        }
+
+        return {
+          id: job.id,
+          title: job.title,
+          slug: job.slug,
+          company: job.companies?.name || 'Unknown Company',
+          companyLogo: job.companies?.logo_url || undefined,
+          companyId: job.company_id,
+          location: job.location || 'Remote',
+          salary: salaryDisplay,
+          salaryMin: job.salary_min,
+          salaryMax: job.salary_max,
+          salaryCurrency: job.salary_currency || 'USD',
+          salaryType: salaryTypeMap[job.salary_type || ''] || 'hourly',
+          postedAt: job.posted_at,
+          postedTime: postedTime,
+          type: typeMap[job.employment_type || 'contract'] || 'contract',
+          category: [], // Will be fetched separately or handled by parent
+          isFeatured: job.is_featured || false,
+          isRemote: job.is_remote || false,
+          isUrgent: job.is_urgent || false,
+          experienceLevel: expMap[job.experience_level || ''] || undefined,
+          saved: false,
+          applied: false,
+        };
+      });
+
+      // Fetch categories for each job
+      for (let i = 0; i < transformedJobs.length; i++) {
+        const job = transformedJobs[i];
+        const { data: categoryData } = await supabase
+          .from('job_categories')
+          .select(`
+            categories (
+              name
+            )
+          `)
+          .eq('job_id', job.id);
+
+        job.category = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || ['General'];
+      }
+
+      // Fetch saved status
+      if (user) {
+        const jobIds = transformedJobs.map(j => j.id);
+        if (jobIds.length > 0) {
+          const { data: savedData } = await supabase
+            .from('saved_jobs')
+            .select('job_id')
+            .eq('user_id', user.id)
+            .in('job_id', jobIds);
+
+          const savedSet = new Set(savedData?.map(s => s.job_id) || []);
+          transformedJobs.forEach(job => {
+            job.saved = savedSet.has(job.id);
+          });
+          setSavedJobs(savedSet);
+        }
+      }
+
+      setTotalCount(count || 0);
+
+      if (append) {
+        setJobs(prev => [...prev, ...transformedJobs]);
+      } else {
+        setJobs(transformedJobs);
+      }
+
+      setHasMore((count || 0) > offset + limit);
+
+    } catch (error: any) {
+      console.error('Error fetching jobs:', error);
+      toast.addError('Failed to load jobs');
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
     }
-  }, [initialJobs]);
+  };
+
+  // Initial load
+  useEffect(() => {
+    if (initialJobs.length > 0) {
+      setJobs(initialJobs);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    fetchJobs(1, false);
+  }, [searchProp, country, employmentType, experienceLevelProp, categoryProp, featured]);
+
+  // Re-fetch when sort changes
+  useEffect(() => {
+    if (initialJobs.length > 0) return;
+    setPage(1);
+    fetchJobs(1, false);
+  }, [sortBy]);
 
   const handleViewModeChange = (mode: 'grid' | 'list') => {
     setInternalViewMode(mode);
     onViewModeChange?.(mode);
   };
 
-  // Deterministic infinite loading
   const loadMoreJobs = useCallback(async () => {
-    if (loadingMore || !hasMore) return;
+    if (loadingMore || !hasMore || loading) return;
     setLoadingMore(true);
-
-    await new Promise((resolve) => setTimeout(resolve, 800));
-
-    setJobs((prev) => {
-      const newJobs = generateMockJobs(4, true, prev.length);
-      return [...prev, ...newJobs];
-    });
-
-    setPage((prev) => {
-      const nextPage = prev + 1;
-      if (nextPage >= 4) setHasMore(false);
-      return nextPage;
-    });
-
-    setLoadingMore(false);
-  }, [hasMore, loadingMore]);
+    const nextPage = page + 1;
+    await fetchJobs(nextPage, true);
+    setPage(nextPage);
+  }, [loadingMore, hasMore, loading, page]);
 
   useEffect(() => {
     if (!loadMoreRef.current || !hasMore || loading || loadingMore) return;
 
     observerRef.current = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loadingMore) {
+        if (entries[0].isIntersecting && hasMore && !loadingMore && !loading) {
           loadMoreJobs();
         }
       },
@@ -256,13 +411,61 @@ export const JobList = ({
     };
   }, [hasMore, loading, loadingMore, loadMoreJobs]);
 
-  const toggleSaveJob = (jobId: string) => {
-    setSavedJobs((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(jobId)) newSet.delete(jobId);
-      else newSet.add(jobId);
-      return newSet;
-    });
+  const toggleSaveJob = async (jobId: string) => {
+    if (!user) {
+      toast.addError('Please sign in to save jobs');
+      return;
+    }
+
+    const isSaved = savedJobs.has(jobId);
+
+    try {
+      if (isSaved) {
+        const { error } = await supabase
+          .from('saved_jobs')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('job_id', jobId);
+
+        if (error) throw error;
+
+        setSavedJobs(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(jobId);
+          return newSet;
+        });
+
+        setJobs(prev => prev.map(j =>
+          j.id === jobId ? { ...j, saved: false } : j
+        ));
+
+        toast.addSuccess('Job removed from saved list');
+      } else {
+        const { error } = await supabase
+          .from('saved_jobs')
+          .insert({
+            user_id: user.id,
+            job_id: jobId,
+          });
+
+        if (error) throw error;
+
+        setSavedJobs(prev => {
+          const newSet = new Set(prev);
+          newSet.add(jobId);
+          return newSet;
+        });
+
+        setJobs(prev => prev.map(j =>
+          j.id === jobId ? { ...j, saved: true } : j
+        ));
+
+        toast.addSuccess('Job saved successfully');
+      }
+    } catch (error: any) {
+      console.error('Error toggling saved job:', error);
+      toast.addError('Failed to update saved status');
+    }
   };
 
   const toggleFilter = (type: 'types' | 'categories' | 'experience', value: string) => {
@@ -286,6 +489,7 @@ export const JobList = ({
     setSelectedExperience([]);
   };
 
+  // Apply local filters after Supabase filtering
   const filteredJobs = useMemo(() => {
     let result = [...jobs];
 
@@ -305,23 +509,8 @@ export const JobList = ({
       );
     }
 
-    return result.sort((a, b) => {
-      switch (sortBy) {
-        case 'newest':
-          return new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime();
-        case 'oldest':
-          return new Date(a.postedAt).getTime() - new Date(b.postedAt).getTime();
-        case 'salary-high':
-          return (b.salaryMax || 0) - (a.salaryMax || 0);
-        case 'salary-low':
-          return (a.salaryMin || 0) - (b.salaryMin || 0);
-        case 'popular':
-          return (b.views || 0) - (a.views || 0);
-        default:
-          return 0;
-      }
-    });
-  }, [jobs, selectedTypes, selectedCategories, selectedExperience, sortBy]);
+    return result;
+  }, [jobs, selectedTypes, selectedCategories, selectedExperience]);
 
   const activeFiltersCount =
     selectedTypes.length + selectedCategories.length + selectedExperience.length;
@@ -573,6 +762,9 @@ export const JobList = ({
           <span>
             Showing <strong className="font-semibold text-foreground">{filteredJobs.length}</strong> {filteredJobs.length === 1 ? 'position' : 'positions'}
           </span>
+          {totalCount > 0 && (
+            <span className="text-muted-foreground">of {totalCount}</span>
+          )}
           <Badge variant="outline" className="gap-1.5 rounded-full text-[11px] font-normal py-0 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             Remote Roles
@@ -653,6 +845,3 @@ export const JobList = ({
 };
 
 export default JobList;
-/* i want you change the mockup real-time database if is required if is not you give me use reason  .
-remember we are not using supabase type we are using any.
- */

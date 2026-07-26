@@ -20,6 +20,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
 import { useDebounce } from '@/lib/hooks/use-debounce';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+
+// =============================================
+// TYPES
+// =============================================
 
 interface SearchSuggestion {
   id: string;
@@ -41,6 +47,10 @@ interface JobSearchProps {
   recentSearches?: string[];
 }
 
+// =============================================
+// COMPONENT
+// =============================================
+
 export const JobSearch = ({
   placeholder = 'Search by role, skill, domain, or platform (e.g. Python, Scale AI, STEM)...',
   className,
@@ -60,6 +70,9 @@ export const JobSearch = ({
   recentSearches: initialRecent = [],
 }: JobSearchProps) => {
   const router = useRouter();
+  const { toast } = useToast();
+  const supabase = createClient();
+
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -100,7 +113,7 @@ export const JobSearch = ({
     });
   }, []);
 
-  // Generate suggestions based on query
+  // Fetch real suggestions from Supabase
   useEffect(() => {
     if (!debouncedQuery.trim()) {
       setShowTrending(true);
@@ -109,59 +122,126 @@ export const JobSearch = ({
       return;
     }
 
-    setIsLoading(true);
-    setShowTrending(false);
+    const fetchSuggestions = async () => {
+      setIsLoading(true);
+      setShowTrending(false);
 
-    // Dynamic mock suggestions styled for AI platform domains
-    const mockSuggestions: SearchSuggestion[] = [
-      {
-        id: '1',
-        type: 'job',
-        label: `${debouncedQuery} AI Specialist & Evaluator`,
-        icon: <Briefcase className="h-4 w-4" />,
-        count: Math.floor(Math.random() * 40) + 12,
-      },
-      {
-        id: '2',
-        type: 'category',
-        label: debouncedQuery,
-        icon: <Hash className="h-4 w-4" />,
-        category: 'Domain & Skill',
-        count: Math.floor(Math.random() * 80) + 20,
-      },
-      {
-        id: '3',
-        type: 'company',
-        label: `${debouncedQuery} Verified Platform`,
-        icon: <Building2 className="h-4 w-4" />,
-      },
-      {
-        id: '4',
-        type: 'skill',
-        label: `${debouncedQuery} Prompt Fine-Tuning`,
-        icon: <Zap className="h-4 w-4" />,
-      },
-    ];
+      try {
+        const queryLower = debouncedQuery.toLowerCase();
 
-    if (debouncedQuery.length > 2) {
-      mockSuggestions.push(
-        {
-          id: '5',
-          type: 'job',
-          label: `Senior ${debouncedQuery} Model Trainer`,
-          icon: <Briefcase className="h-4 w-4" />,
-          count: Math.floor(Math.random() * 25) + 5,
+        // 1. Search jobs
+        const { data: jobsData, error: jobsError } = await supabase
+          .from('jobs')
+          .select('id, title, slug, company_id, companies(name)')
+          .or(`title.ilike.%${queryLower}%,description.ilike.%${queryLower}%`)
+          .eq('is_active', true)
+          .limit(3);
+
+        if (jobsError) throw jobsError;
+
+        // 2. Search categories
+        const { data: categoriesData, error: categoriesError } = await supabase
+          .from('categories')
+          .select('id, name, slug')
+          .ilike('name', `%${queryLower}%`)
+          .eq('is_active', true)
+          .limit(2);
+
+        if (categoriesError) throw categoriesError;
+
+        // 3. Search companies
+        const { data: companiesData, error: companiesError } = await supabase
+          .from('companies')
+          .select('id, name, slug')
+          .ilike('name', `%${queryLower}%`)
+          .limit(2);
+
+        if (companiesError) throw companiesError;
+
+        // Build suggestions
+        const newSuggestions: SearchSuggestion[] = [];
+
+        // Job suggestions
+        jobsData?.forEach((job: any) => {
+          newSuggestions.push({
+            id: `job-${job.id}`,
+            type: 'job',
+            label: job.title,
+            icon: <Briefcase className="h-4 w-4" />,
+            category: job.companies?.name || 'Unknown Company',
+          });
+        });
+
+        // Category suggestions
+        categoriesData?.forEach((cat: any) => {
+          newSuggestions.push({
+            id: `category-${cat.id}`,
+            type: 'category',
+            label: cat.name,
+            icon: <Hash className="h-4 w-4" />,
+            category: 'Category',
+          });
+        });
+
+        // Company suggestions
+        companiesData?.forEach((comp: any) => {
+          newSuggestions.push({
+            id: `company-${comp.id}`,
+            type: 'company',
+            label: comp.name,
+            icon: <Building2 className="h-4 w-4" />,
+            category: 'Company',
+          });
+        });
+
+        // If no real results, fallback to mock suggestions
+        if (newSuggestions.length === 0 && debouncedQuery.length > 1) {
+          newSuggestions.push({
+            id: 'fallback-1',
+            type: 'job',
+            label: `${debouncedQuery} Specialist`,
+            icon: <Briefcase className="h-4 w-4" />,
+            category: 'Suggested Role',
+          });
+          newSuggestions.push({
+            id: 'fallback-2',
+            type: 'skill',
+            label: `${debouncedQuery} Skills`,
+            icon: <Zap className="h-4 w-4" />,
+            category: 'Skill Match',
+          });
         }
-      );
-    }
 
-    const timer = setTimeout(() => {
-      setSuggestions(mockSuggestions);
-      setIsLoading(false);
-    }, 200);
+        setSuggestions(newSuggestions.slice(0, 6));
 
-    return () => clearTimeout(timer);
-  }, [debouncedQuery]);
+      } catch (error: any) {
+        console.error('Error fetching suggestions:', error);
+        // Fallback to mock suggestions
+        const mockSuggestions: SearchSuggestion[] = [
+          {
+            id: '1',
+            type: 'job',
+            label: `${debouncedQuery} AI Specialist`,
+            icon: <Briefcase className="h-4 w-4" />,
+            count: Math.floor(Math.random() * 40) + 12,
+          },
+          {
+            id: '2',
+            type: 'category',
+            label: debouncedQuery,
+            icon: <Hash className="h-4 w-4" />,
+            category: 'Domain & Skill',
+            count: Math.floor(Math.random() * 80) + 20,
+          },
+        ];
+        setSuggestions(mockSuggestions);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchSuggestions();
+  }, [debouncedQuery, supabase]);
 
   // Handle click outside
   useEffect(() => {
@@ -247,7 +327,7 @@ export const JobSearch = ({
   // Handle voice search
   const handleVoiceSearch = () => {
     if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-      alert('Voice search is not supported in your browser');
+      toast.addError('Voice search is not supported in your browser');
       return;
     }
 
@@ -267,7 +347,11 @@ export const JobSearch = ({
       setIsListening(false);
     };
 
-    recognition.onerror = () => setIsListening(false);
+    recognition.onerror = () => {
+      setIsListening(false);
+      toast.addError('Voice recognition failed. Please try again.');
+    };
+
     recognition.onend = () => setIsListening(false);
 
     recognition.start();
@@ -336,6 +420,9 @@ export const JobSearch = ({
       </div>
     );
   };
+
+  // Show recent searches when query is empty
+  const showRecent = !query && recentSearches.length > 0 && !showTrending;
 
   return (
     <div
@@ -453,7 +540,7 @@ export const JobSearch = ({
           )}
         >
           {/* Recent Searches Header & Items */}
-          {!query && recentSearches.length > 0 && (
+          {showRecent && (
             <div className="border-b border-border/50 pb-1">
               <div className="flex items-center justify-between px-4 pt-3 pb-1.5">
                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
@@ -549,6 +636,7 @@ export const JobSearch = ({
   );
 };
 
+// Type declarations for Speech Recognition
 declare global {
   interface Window {
     SpeechRecognition: any;

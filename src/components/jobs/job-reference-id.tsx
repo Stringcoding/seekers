@@ -35,6 +35,30 @@ export interface JobReferenceIdProps {
   onView?: () => void;
 }
 
+export interface ReferenceIdBadgeProps {
+  referenceId: string;
+  className?: string;
+  size?: 'sm' | 'default' | 'lg';
+  onClick?: () => void;
+}
+
+export interface ReferenceIdCardProps {
+  referenceId: string;
+  jobTitle?: string;
+  companyName?: string;
+  className?: string;
+  copyable?: boolean;
+  trackable?: boolean;
+  onCopy?: () => void;
+}
+
+export interface ReferenceIdListProps {
+  referenceIds: string[];
+  className?: string;
+  maxDisplay?: number;
+  onSelect?: (id: string) => void;
+}
+
 // =============================================
 // 1. JOB REFERENCE ID COMPONENT
 // =============================================
@@ -103,7 +127,7 @@ export const JobReferenceId = ({
     onView?.();
   };
 
-  const formatReferenceId = (id: any) => {
+  const formatReferenceId = (id: string) => {
     if (!id || typeof id !== 'string') return 'REF-0000';
     const cleaned = id.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
     if (cleaned.length <= 8) return cleaned;
@@ -199,13 +223,6 @@ export const JobReferenceId = ({
 // 2. REFERENCE ID BADGE
 // =============================================
 
-export interface ReferenceIdBadgeProps {
-  referenceId: any;
-  className?: string;
-  size?: 'sm' | 'default' | 'lg';
-  onClick?: () => void;
-}
-
 export const ReferenceIdBadge = ({
   referenceId,
   className,
@@ -238,16 +255,6 @@ export const ReferenceIdBadge = ({
 // =============================================
 // 3. REFERENCE ID CARD
 // =============================================
-
-export interface ReferenceIdCardProps {
-  referenceId: any;
-  jobTitle?: string;
-  companyName?: string;
-  className?: string;
-  copyable?: boolean;
-  trackable?: boolean;
-  onCopy?: () => void;
-}
 
 export const ReferenceIdCard = ({
   referenceId,
@@ -360,13 +367,6 @@ export const ReferenceIdCard = ({
 // 4. REFERENCE ID LIST
 // =============================================
 
-export interface ReferenceIdListProps {
-  referenceIds: any[];
-  className?: string;
-  maxDisplay?: number;
-  onSelect?: (id: any) => void;
-}
-
 export const ReferenceIdList = ({
   referenceIds,
   className,
@@ -376,6 +376,16 @@ export const ReferenceIdList = ({
   const [showAll, setShowAll] = useState(false);
   const displayIds = showAll ? referenceIds : referenceIds.slice(0, maxDisplay);
   const remaining = referenceIds.length - maxDisplay;
+
+  const handleCopy = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(id);
+      // You could add a toast here
+    } catch (error) {
+      console.error('Failed to copy:', error);
+    }
+  };
 
   return (
     <div className={cn('space-y-2.5', className)}>
@@ -393,7 +403,12 @@ export const ReferenceIdList = ({
           </div>
 
           <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-            <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg hover:bg-white/10">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 w-8 p-0 rounded-lg hover:bg-white/10"
+              onClick={(e) => handleCopy(id, e)}
+            >
               <Copy className="h-3.5 w-3.5 text-muted-foreground" />
             </Button>
             <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg hover:bg-white/10">

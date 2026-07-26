@@ -43,6 +43,27 @@ export interface JobSaveButtonProps {
   animate?: boolean;
 }
 
+export interface JobSaveButtonWithTooltipProps extends JobSaveButtonProps {
+  tooltip?: string;
+  tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
+}
+
+export interface JobSaveButtonGroupProps {
+  jobId: string;
+  jobTitle?: string;
+  companyName?: string;
+  className?: string;
+  buttons?: Array<{
+    iconType?: 'bookmark' | 'heart' | 'star' | 'bell' | 'clock';
+    label?: string;
+    variant?: 'default' | 'outline' | 'ghost' | 'premium';
+    size?: 'sm' | 'default' | 'lg';
+    onSave?: () => void;
+    onRemove?: () => void;
+    showCount?: boolean;
+  }>;
+}
+
 // =============================================
 // 1. JOB SAVE BUTTON COMPONENT
 // =============================================
@@ -199,15 +220,20 @@ export const JobSaveButton = ({
         setSaveCount(prev => Math.max(0, prev - 1));
         onRemove?.();
 
-        await supabase
-          .from('user_activity')
-          .insert({
-            user_id: user.id,
-            action_type: 'job_unsaved',
-            entity_type: 'job',
-            entity_id: jobId,
-            metadata: { job_title: jobTitle, company: companyName },
-          });
+        // Track activity
+        try {
+          await supabase
+            .from('user_activity')
+            .insert({
+              user_id: user.id,
+              action_type: 'saved_job',
+              entity_type: 'job',
+              entity_id: jobId,
+              metadata: { job_title: jobTitle, company: companyName },
+            });
+        } catch (activityError) {
+          console.warn('Activity tracking failed:', activityError);
+        }
 
         toast.addSuccess('Job removed from saved list');
       } else {
@@ -216,7 +242,6 @@ export const JobSaveButton = ({
           .insert({
             user_id: user.id,
             job_id: jobId,
-            created_at: new Date().toISOString(),
           });
 
         if (error) throw error;
@@ -225,15 +250,20 @@ export const JobSaveButton = ({
         setSaveCount(prev => prev + 1);
         onSave?.();
 
-        await supabase
-          .from('user_activity')
-          .insert({
-            user_id: user.id,
-            action_type: 'job_saved',
-            entity_type: 'job',
-            entity_id: jobId,
-            metadata: { job_title: jobTitle, company: companyName },
-          });
+        // Track activity
+        try {
+          await supabase
+            .from('user_activity')
+            .insert({
+              user_id: user.id,
+              action_type: 'saved_job',
+              entity_type: 'job',
+              entity_id: jobId,
+              metadata: { job_title: jobTitle, company: companyName },
+            });
+        } catch (activityError) {
+          console.warn('Activity tracking failed:', activityError);
+        }
 
         toast.addSuccess('Job saved successfully! 🎉');
       }
@@ -339,11 +369,6 @@ export const JobSaveButton = ({
 // 2. SAVE BUTTON WITH TOOLTIP
 // =============================================
 
-export interface JobSaveButtonWithTooltipProps extends JobSaveButtonProps {
-  tooltip?: string;
-  tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
-}
-
 export const JobSaveButtonWithTooltip = ({
   tooltip = 'Save this job',
   tooltipPosition = 'top',
@@ -380,22 +405,6 @@ export const JobSaveButtonWithTooltip = ({
 // =============================================
 // 3. SAVE BUTTON GROUP
 // =============================================
-
-export interface JobSaveButtonGroupProps {
-  jobId: string;
-  jobTitle?: string;
-  companyName?: string;
-  className?: string;
-  buttons?: Array<{
-    iconType?: 'bookmark' | 'heart' | 'star' | 'bell' | 'clock';
-    label?: string;
-    variant?: 'default' | 'outline' | 'ghost' | 'premium';
-    size?: 'sm' | 'default' | 'lg';
-    onSave?: () => void;
-    onRemove?: () => void;
-    showCount?: boolean;
-  }>;
-}
 
 export const JobSaveButtonGroup = ({
   jobId,

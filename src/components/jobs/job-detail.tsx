@@ -34,8 +34,44 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 
+// ============================================
+// TYPES
+// ============================================
+
 export interface JobDetailProps {
-  job: any;
+  job: {
+    id: string;
+    title: string;
+    slug: string;
+    company: string;
+    companySlug?: string;
+    companyLogo?: string;
+    companyDescription?: string;
+    location: string;
+    isRemote: boolean;
+    salary: string;
+    salaryMin?: number;
+    salaryMax?: number;
+    salaryCurrency?: string;
+    salaryType?: string;
+    type: string;
+    categories?: string[];
+    isFeatured?: boolean;
+    isUrgent?: boolean;
+    experienceLevel?: string;
+    description: string;
+    requirements: string[];
+    responsibilities: string[];
+    benefits: string[];
+    postedTime: string;
+    postedAt?: string;
+    views?: number;
+    applicationCount?: number;
+    duration?: string;
+    referenceId?: string;
+    expiresAt?: string;
+    [key: string]: any;
+  };
   className?: string;
   onApply?: () => void;
   onSave?: () => void;
@@ -44,6 +80,10 @@ export interface JobDetailProps {
   loading?: boolean;
   compact?: boolean;
 }
+
+// ============================================
+// COMPONENT
+// ============================================
 
 export const JobDetail = ({
   job,
@@ -61,7 +101,8 @@ export const JobDetail = ({
   // Format salary with glassmorphic badges/styling support
   const formatSalary = () => {
     if (job?.salaryMin && job?.salaryMax) {
-      return `${job.salaryCurrency || '$'}${job.salaryMin.toLocaleString()} - ${job.salaryMax.toLocaleString()}`;
+      const currency = job.salaryCurrency || '$';
+      return `${currency}${job.salaryMin.toLocaleString()} - ${currency}${job.salaryMax.toLocaleString()}`;
     }
     return job?.salary || 'Competitive Pay';
   };
@@ -111,6 +152,14 @@ export const JobDetail = ({
     setIsApplying(true);
     if (onApply) onApply();
     setTimeout(() => setIsApplying(false), 1500);
+  };
+
+  const handleShare = () => {
+    if (onShare) {
+      onShare();
+    } else {
+      handleCopyLink();
+    }
   };
 
   // Skeleton Loading State
@@ -194,6 +243,26 @@ export const JobDetail = ({
     );
   }
 
+  // Helper to safely handle arrays
+  const safeArray = (value: any) => {
+    if (!value) return [];
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string') {
+      // Try to parse JSON, fallback to splitting by newline
+      try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return value.split('\n').filter((line: string) => line.trim());
+      }
+    }
+    return [];
+  };
+
+  const responsibilities = safeArray(job.responsibilities);
+  const requirements = safeArray(job.requirements);
+  const benefits = safeArray(job.benefits);
+
   return (
     <div className={cn('space-y-6', className)}>
       {/* Header Card */}
@@ -205,7 +274,14 @@ export const JobDetail = ({
           {/* Logo Container */}
           <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md flex items-center justify-center text-3xl font-bold text-primary shadow-inner flex-shrink-0">
             {job.companyLogo ? (
-              <img src={job.companyLogo} alt={job.company} className="w-full h-full object-cover rounded-2xl" />
+              <img
+                src={job.companyLogo}
+                alt={job.company}
+                className="w-full h-full object-cover rounded-2xl"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
+              />
             ) : (
               job.company?.charAt(0) || 'A'
             )}
@@ -242,7 +318,7 @@ export const JobDetail = ({
                   )}
                 </button>
                 <button
-                  onClick={onShare || handleCopyLink}
+                  onClick={handleShare}
                   className="p-2.5 rounded-xl border border-white/10 bg-white/5 backdrop-blur-md hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all"
                   aria-label="Share listing"
                 >
@@ -328,25 +404,27 @@ export const JobDetail = ({
       </Card>
 
       {/* Role Overview */}
-      <Card className="rounded-2xl border border-white/10 bg-background/30 backdrop-blur-xl p-6 md:p-8 shadow-2xl space-y-4">
-        <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-          <Layers className="h-5 w-5 text-primary" />
-          Role Overview
-        </h2>
-        <div className="text-muted-foreground leading-relaxed whitespace-pre-wrap text-sm md:text-base font-normal space-y-3">
-          {job.description}
-        </div>
-      </Card>
+      {job.description && (
+        <Card className="rounded-2xl border border-white/10 bg-background/30 backdrop-blur-xl p-6 md:p-8 shadow-2xl space-y-4">
+          <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            <Layers className="h-5 w-5 text-primary" />
+            Role Overview
+          </h2>
+          <div className="text-muted-foreground leading-relaxed whitespace-pre-wrap text-sm md:text-base font-normal space-y-3">
+            {job.description}
+          </div>
+        </Card>
+      )}
 
       {/* Key Responsibilities */}
-      {job.responsibilities && job.responsibilities.length > 0 && (
+      {responsibilities.length > 0 && (
         <Card className="rounded-2xl border border-white/10 bg-background/30 backdrop-blur-xl p-6 md:p-8 shadow-2xl space-y-4">
           <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <BriefcaseIcon className="h-5 w-5 text-primary" />
             Key Responsibilities
           </h2>
           <div className="grid grid-cols-1 gap-3">
-            {job.responsibilities.map((resp: string, idx: number) => (
+            {responsibilities.map((resp: string, idx: number) => (
               <div key={idx} className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.02] border border-white/5 backdrop-blur-md">
                 <CheckCircle className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
                 <span className="text-sm text-foreground/90">{resp}</span>
@@ -357,14 +435,14 @@ export const JobDetail = ({
       )}
 
       {/* Requirements */}
-      {job.requirements && job.requirements.length > 0 && (
+      {requirements.length > 0 && (
         <Card className="rounded-2xl border border-white/10 bg-background/30 backdrop-blur-xl p-6 md:p-8 shadow-2xl space-y-4">
           <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <ListChecks className="h-5 w-5 text-primary" />
             Skill & Domain Requirements
           </h2>
           <div className="grid grid-cols-1 gap-3">
-            {job.requirements.map((req: string, idx: number) => (
+            {requirements.map((req: string, idx: number) => (
               <div key={idx} className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.02] border border-white/5 backdrop-blur-md">
                 <ShieldCheck className="h-5 w-5 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <span className="text-sm text-foreground/90">{req}</span>
@@ -375,14 +453,14 @@ export const JobDetail = ({
       )}
 
       {/* Perks & Benefits */}
-      {job.benefits && job.benefits.length > 0 && (
+      {benefits.length > 0 && (
         <Card className="rounded-2xl border border-white/10 bg-background/30 backdrop-blur-xl p-6 md:p-8 shadow-2xl space-y-4">
           <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <Award className="h-5 w-5 text-primary" />
             Benefits & Incentives
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {job.benefits.map((benefit: string, idx: number) => (
+            {benefits.map((benefit: string, idx: number) => (
               <div key={idx} className="flex items-center gap-3 p-3.5 rounded-xl bg-white/[0.02] border border-white/5 backdrop-blur-md">
                 <Sparkles className="h-4 w-4 text-amber-400 flex-shrink-0" />
                 <span className="text-sm text-foreground/90">{benefit}</span>

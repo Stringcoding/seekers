@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Briefcase,
   Search,
@@ -21,242 +21,40 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { JobCard } from '@/components/jobs/job-card';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
 
-// Enhanced Mock job data
-const MOCK_JOBS = [
-  {
-    id: '1',
-    title: 'Software Engineering - Research & Evaluation Studies',
-    slug: 'software-engineering-research-evaluation',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$350 per project',
-    salaryMin: 300,
-    salaryMax: 400,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project' as const,
-    postedAt: new Date().toISOString(),
-    postedTime: 'Today',
-    type: 'one-time-gig' as const,
-    category: ['Software Engineering', 'AI Training'],
-    isFeatured: true,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid' as const,
-    views: 156,
-    applicationCount: 23,
-  },
-  {
-    id: '2',
-    title: 'Finance - Research & Evaluation Studies',
-    slug: 'finance-research-evaluation',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$350 per project',
-    salaryMin: 300,
-    salaryMax: 400,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project' as const,
-    postedAt: new Date().toISOString(),
-    postedTime: 'Today',
-    type: 'one-time-gig' as const,
-    category: ['Finance', 'AI Training'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid' as const,
-    views: 89,
-    applicationCount: 12,
-  },
-  {
-    id: '3',
-    title: 'Management Consultants - Research & Evaluation Studies',
-    slug: 'management-consultants-research-evaluation',
-    company: 'Terac',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '~$350 per project',
-    salaryMin: 300,
-    salaryMax: 400,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project' as const,
-    postedAt: new Date().toISOString(),
-    postedTime: 'Today',
-    type: 'one-time-gig' as const,
-    category: ['Business', 'AI Training'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'senior' as const,
-    views: 67,
-    applicationCount: 8,
-  },
-  {
-    id: '4',
-    title: 'AI Training Specialist - Contract',
-    slug: 'ai-training-specialist-contract',
-    company: 'Mercor',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$45-65/hr',
-    salaryMin: 45,
-    salaryMax: 65,
-    salaryCurrency: 'USD',
-    salaryType: 'hourly' as const,
-    postedAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-    postedTime: '2h ago',
-    type: 'contract' as const,
-    category: ['AI Training', 'Writing'],
-    isFeatured: true,
-    isRemote: true,
-    isUrgent: true,
-    experienceLevel: 'mid' as const,
-    views: 234,
-    applicationCount: 45,
-  },
-  {
-    id: '5',
-    title: 'Prompt Engineer - Full-Time',
-    slug: 'prompt-engineer-full-time',
-    company: 'Turing',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$120-150k/yr',
-    salaryMin: 120000,
-    salaryMax: 150000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly' as const,
-    postedAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-    postedTime: '5h ago',
-    type: 'full-time' as const,
-    category: ['Prompt Engineering', 'AI Training'],
-    isFeatured: true,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'senior' as const,
-    views: 312,
-    applicationCount: 67,
-  },
-  {
-    id: '6',
-    title: 'Data Annotation Specialist - Part-Time',
-    slug: 'data-annotation-specialist-part-time',
-    company: 'Scale AI',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$25-35/hr',
-    salaryMin: 25,
-    salaryMax: 35,
-    salaryCurrency: 'USD',
-    salaryType: 'hourly' as const,
-    postedAt: new Date(Date.now() - 3600000 * 8).toISOString(),
-    postedTime: '8h ago',
-    type: 'part-time' as const,
-    category: ['Data Annotation', 'AI Training'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'entry' as const,
-    views: 145,
-    applicationCount: 34,
-  },
-  {
-    id: '7',
-    title: 'Machine Learning Engineer - Full-Time',
-    slug: 'machine-learning-engineer-full-time',
-    company: 'Outlier',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$130-170k/yr',
-    salaryMin: 130000,
-    salaryMax: 170000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly' as const,
-    postedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-    postedTime: '12h ago',
-    type: 'full-time' as const,
-    category: ['Machine Learning', 'STEM'],
-    isFeatured: true,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'senior' as const,
-    views: 423,
-    applicationCount: 89,
-  },
-  {
-    id: '8',
-    title: 'Bilingual Writer - Spanish (Spain)',
-    slug: 'bilingual-writer-spanish',
-    company: 'Mercor',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$35-45/hr',
-    salaryMin: 35,
-    salaryMax: 45,
-    salaryCurrency: 'USD',
-    salaryType: 'hourly' as const,
-    postedAt: new Date(Date.now() - 3600000 * 18).toISOString(),
-    postedTime: '18h ago',
-    type: 'contract' as const,
-    category: ['Writing', 'Languages'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid' as const,
-    views: 178,
-    applicationCount: 41,
-  },
-  {
-    id: '9',
-    title: 'AI Quality Analyst - Personalization',
-    slug: 'ai-quality-analyst-personalization',
-    company: 'Turing',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$20-30/hr',
-    salaryMin: 20,
-    salaryMax: 30,
-    salaryCurrency: 'USD',
-    salaryType: 'hourly' as const,
-    postedAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-    postedTime: '1d ago',
-    type: 'contract' as const,
-    category: ['AI Training', 'Data Annotation'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid' as const,
-    views: 98,
-    applicationCount: 15,
-  },
-  {
-    id: '10',
-    title: 'Bilingual Writer - German (Germany)',
-    slug: 'bilingual-writer-german',
-    company: 'Mercor',
-    companyLogo: '',
-    location: 'Remote',
-    salary: '$35-45/hr',
-    salaryMin: 35,
-    salaryMax: 45,
-    salaryCurrency: 'USD',
-    salaryType: 'hourly' as const,
-    postedAt: new Date(Date.now() - 3600000 * 30).toISOString(),
-    postedTime: '1d ago',
-    type: 'contract' as const,
-    category: ['Writing', 'Languages'],
-    isFeatured: false,
-    isRemote: true,
-    isUrgent: false,
-    experienceLevel: 'mid' as const,
-    views: 134,
-    applicationCount: 28,
-  },
-];
+// ============================================
+// TYPES
+// ============================================
 
-// Constants
+interface Job {
+  id: string;
+  title: string;
+  slug: string;
+  company: string;
+  company_logo: string | null;
+  location: string | null;
+  salary: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  salary_type: string | null;
+  posted_at: string;
+  employment_type: string;
+  categories: string[];
+  is_featured: boolean;
+  is_remote: boolean;
+  is_urgent: boolean;
+  experience_level: string | null;
+  views: number;
+  application_count: number;
+}
+
+// ============================================
+// CONSTANTS
+// ============================================
+
 const JOB_TYPES = [
   { value: 'contract', label: 'Contract' },
   { value: 'full-time', label: 'Full-Time' },
@@ -287,7 +85,16 @@ const SORT_OPTIONS = [
 
 const POPULAR_SEARCHES = ['AI Training', 'Prompt Engineering', 'Mercor', 'Remote', 'Writing'];
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export default function JobsPage() {
+  const { toast } = useToast();
+  const supabase = createClient();
+
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('newest');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -299,32 +106,134 @@ export default function JobsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
+  // Fetch jobs
+  useEffect(() => {
+    const fetchJobs = async () => {
+      setIsLoading(true);
+
+      try {
+        // Fetch jobs with company details
+        const { data: jobsData, error: jobsError } = await supabase
+          .from('jobs')
+          .select(`
+            id,
+            title,
+            slug,
+            company_id,
+            location,
+            salary,
+            salary_min,
+            salary_max,
+            salary_currency,
+            salary_type,
+            posted_at,
+            employment_type,
+            is_featured,
+            is_remote,
+            is_urgent,
+            experience_level,
+            companies (
+              name,
+              logo_url
+            )
+          `)
+          .eq('is_active', true)
+          .order('posted_at', { ascending: false });
+
+        if (jobsError) throw jobsError;
+
+        // Fetch categories for each job
+        const jobsWithCategories = await Promise.all(
+          (jobsData || []).map(async (job: any) => {
+            const { data: categoryData, error: categoryError } = await supabase
+              .from('job_categories')
+              .select(`
+                categories (
+                  name
+                )
+              `)
+              .eq('job_id', job.id);
+
+            if (categoryError) throw categoryError;
+
+            const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
+
+            // Get application count
+            const { count: appCount } = await supabase
+              .from('applications')
+              .select('*', { count: 'exact', head: true })
+              .eq('job_id', job.id);
+
+            // Get view count from analytics or user_activity
+            const { count: viewCount } = await supabase
+              .from('user_activity')
+              .select('*', { count: 'exact', head: true })
+              .eq('entity_id', job.id)
+              .eq('entity_type', 'job');
+
+            return {
+              id: job.id,
+              title: job.title,
+              slug: job.slug,
+              company: job.companies?.name || 'Unknown Company',
+              company_logo: job.companies?.logo_url || null,
+              location: job.location || 'Remote',
+              salary: job.salary || null,
+              salary_min: job.salary_min || null,
+              salary_max: job.salary_max || null,
+              salary_currency: job.salary_currency || 'USD',
+              salary_type: job.salary_type || null,
+              posted_at: job.posted_at,
+              employment_type: job.employment_type || 'contract',
+              categories: categories.length > 0 ? categories : ['General'],
+              is_featured: job.is_featured || false,
+              is_remote: job.is_remote || false,
+              is_urgent: job.is_urgent || false,
+              experience_level: job.experience_level || null,
+              views: viewCount || 0,
+              application_count: appCount || 0,
+            };
+          })
+        );
+
+        setJobs(jobsWithCategories);
+      } catch (error: any) {
+        console.error('Error fetching jobs:', error);
+        toast.addError('Failed to load jobs');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchJobs();
+  }, [supabase, toast]);
+
   // Filtered & Sorted jobs pipeline using useMemo
   const filteredJobs = useMemo(() => {
-    return MOCK_JOBS.filter((job) => {
+    return jobs.filter((job) => {
       // Search filter
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
         const matchesSearch =
           job.title.toLowerCase().includes(query) ||
           job.company.toLowerCase().includes(query) ||
-          job.category.some((cat) => cat.toLowerCase().includes(query));
+          job.categories.some((cat) => cat.toLowerCase().includes(query));
         if (!matchesSearch) return false;
       }
 
       // Quick Toggles
-      if (isRemoteOnly && !job.isRemote) return false;
-      if (isUrgentOnly && !job.isUrgent) return false;
+      if (isRemoteOnly && !job.is_remote) return false;
+      if (isUrgentOnly && !job.is_urgent) return false;
 
       // Type filter
-      if (selectedTypes.length > 0 && !selectedTypes.includes(job.type)) {
+      if (selectedTypes.length > 0 && !selectedTypes.includes(job.employment_type)) {
         return false;
       }
 
       // Category filter
       if (
         selectedCategories.length > 0 &&
-        !job.category.some((cat) => selectedCategories.includes(cat))
+        !job.categories.some((cat) => selectedCategories.includes(cat))
       ) {
         return false;
       }
@@ -332,26 +241,26 @@ export default function JobsPage() {
       // Experience filter
       if (
         selectedExperience.length > 0 &&
-        (!job.experienceLevel || !selectedExperience.includes(job.experienceLevel))
+        (!job.experience_level || !selectedExperience.includes(job.experience_level))
       ) {
         return false;
       }
 
       return true;
     });
-  }, [searchQuery, isRemoteOnly, isUrgentOnly, selectedTypes, selectedCategories, selectedExperience]);
+  }, [jobs, searchQuery, isRemoteOnly, isUrgentOnly, selectedTypes, selectedCategories, selectedExperience]);
 
   const sortedJobs = useMemo(() => {
     return [...filteredJobs].sort((a, b) => {
       switch (sortBy) {
         case 'newest':
-          return new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime();
+          return new Date(b.posted_at).getTime() - new Date(a.posted_at).getTime();
         case 'oldest':
-          return new Date(a.postedAt).getTime() - new Date(b.postedAt).getTime();
+          return new Date(a.posted_at).getTime() - new Date(b.posted_at).getTime();
         case 'salary-high':
-          return (b.salaryMax || 0) - (a.salaryMax || 0);
+          return (b.salary_max || 0) - (a.salary_max || 0);
         case 'salary-low':
-          return (a.salaryMin || 0) - (b.salaryMin || 0);
+          return (a.salary_min || 0) - (b.salary_min || 0);
         case 'popular':
           return (b.views || 0) - (a.views || 0);
         default:
@@ -391,6 +300,68 @@ export default function JobsPage() {
     (isRemoteOnly ? 1 : 0) +
     (isUrgentOnly ? 1 : 0);
 
+  // Transform job data for JobCard component
+  const transformJobForCard = (job: Job) => {
+    const salaryTypeMap: Record<string, 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task'> = {
+      'hourly': 'hourly',
+      'yearly': 'yearly',
+      'monthly': 'monthly',
+      'per-project': 'per-project',
+      'per-task': 'per-task',
+    };
+
+    return {
+      id: job.id,
+      title: job.title,
+      slug: job.slug,
+      company: job.company,
+      companyLogo: job.company_logo,
+      location: job.location || 'Remote',
+      salary: job.salary || '',
+      salaryMin: job.salary_min,
+      salaryMax: job.salary_max,
+      salaryCurrency: job.salary_currency || 'USD',
+      salaryType: salaryTypeMap[job.salary_type || ''] || 'hourly',
+      postedAt: job.posted_at,
+      postedTime: getTimeAgo(job.posted_at),
+      type: job.employment_type as 'contract' | 'full-time' | 'one-time-gig' | 'part-time' | 'freelance',
+      category: job.categories,
+      isFeatured: job.is_featured,
+      isRemote: job.is_remote,
+      isUrgent: job.is_urgent,
+      experienceLevel: job.experience_level as 'entry' | 'mid' | 'senior' | 'lead' | undefined,
+      views: job.views,
+      applicationCount: job.application_count,
+    };
+  };
+
+  const getTimeAgo = (dateString: string) => {
+    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
+    if (diff < 60) return `${diff}m ago`;
+    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
+    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
+    return new Date(dateString).toLocaleDateString();
+  };
+
+  // Loading skeleton
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="container mx-auto px-4 py-8">
+          <div className="animate-pulse space-y-6">
+            <div className="h-12 w-64 bg-muted/40 rounded-xl" />
+            <div className="h-20 w-full bg-muted/30 rounded-xl" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[...Array(6)].map((_, i) => (
+                <div key={i} className="h-64 bg-muted/30 rounded-2xl" />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/20">
       {/* Visual Ambient Background Effects */}
@@ -408,7 +379,7 @@ export default function JobsPage() {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
               </span>
               <Sparkles className="h-3.5 w-3.5 text-primary" />
-              {MOCK_JOBS.length}+ Active Opportunities
+              {jobs.length}+ Active Opportunities
             </Badge>
 
             <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight font-heading">
@@ -707,7 +678,7 @@ export default function JobsPage() {
             )}
           >
             {sortedJobs.map((job) => (
-              <JobCard key={job.id} job={job} viewMode={viewMode} />
+              <JobCard key={job.id} job={transformJobForCard(job)} viewMode={viewMode} />
             ))}
           </div>
         ) : (

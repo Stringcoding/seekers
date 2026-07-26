@@ -20,7 +20,15 @@ import {
   Grid,
   Search,
   X,
-  ChevronRight
+  ChevronRight,
+  Briefcase,
+  FileText,
+  Zap,
+  Brain,
+  Award,
+  Cpu,
+  BarChart,
+  Eye
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -28,8 +36,13 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
 
-// Flexible types for UI configuration without rigid backend bindings
+// ============================================
+// TYPES
+// ============================================
+
 interface Category {
   id: string;
   slug: string;
@@ -41,6 +54,8 @@ interface Category {
   jobCount: number;
   isPopular?: boolean;
   isNew?: boolean;
+  sort_order?: number;
+  parent_id?: string | null;
 }
 
 interface CategorySectionProps {
@@ -54,137 +69,131 @@ interface CategorySectionProps {
   onCategorySelect?: (category: any) => void;
 }
 
-// Glassmorphic Category Data
-const MOCK_CATEGORIES: Category[] = [
-  {
-    id: '1',
-    slug: 'writing',
-    name: 'Writing & AI Content',
-    icon: <PenTool className="h-5 w-5" />,
-    description: 'AI content generation, copywriting, and prompt tuning',
-    glowColor: 'rgba(168, 85, 247, 0.15)',
-    accentColor: 'text-purple-400 border-purple-500/30 bg-purple-500/10',
-    jobCount: 98,
-    isPopular: true,
-  },
-  {
-    id: '2',
-    slug: 'languages',
-    name: 'Multilingual & Translation',
-    icon: <Languages className="h-5 w-5" />,
-    description: 'Multilingual model training and localization tasks',
-    glowColor: 'rgba(59, 130, 246, 0.15)',
-    accentColor: 'text-blue-400 border-blue-500/30 bg-blue-500/10',
-    jobCount: 123,
-    isPopular: true,
-  },
-  {
-    id: '3',
-    slug: 'stem',
-    name: 'STEM & Research',
-    icon: <Rocket className="h-5 w-5" />,
-    description: 'Advanced science, math, and technical validation',
-    glowColor: 'rgba(16, 185, 129, 0.15)',
-    accentColor: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
-    jobCount: 189,
-    isPopular: true,
-  },
-  {
-    id: '4',
-    slug: 'programming',
-    name: 'Software & Code AI',
-    icon: <Code className="h-5 w-5" />,
-    description: 'Code annotation, debugging, and synthetic data generation',
-    glowColor: 'rgba(249, 115, 22, 0.15)',
-    accentColor: 'text-amber-400 border-amber-500/30 bg-amber-500/10',
-    jobCount: 156,
-    isPopular: true,
-  },
-  {
-    id: '5',
-    slug: 'data-annotation',
-    name: 'Data Annotation',
-    icon: <Target className="h-5 w-5" />,
-    description: 'Precision tagging, bounding box, and RLHF feedback',
-    glowColor: 'rgba(6, 182, 212, 0.15)',
-    accentColor: 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10',
-    jobCount: 345,
-    isPopular: true,
-  },
-  {
-    id: '6',
-    slug: 'prompt-engineering',
-    name: 'Prompt Engineering',
-    icon: <Sparkles className="h-5 w-5" />,
-    description: 'Designing, evaluating, and fine-tuning prompt chains',
-    glowColor: 'rgba(236, 72, 153, 0.15)',
-    accentColor: 'text-pink-400 border-pink-500/30 bg-pink-500/10',
-    jobCount: 234,
-    isPopular: true,
-  },
-  {
-    id: '7',
-    slug: 'translation',
-    name: 'NLP & Global Data',
-    icon: <Globe className="h-5 w-5" />,
-    description: 'Cross-cultural dialect evaluation and global language models',
-    glowColor: 'rgba(99, 102, 241, 0.15)',
-    accentColor: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
-    jobCount: 67,
-  },
-  {
-    id: '8',
-    slug: 'linguistics',
-    name: 'Linguistics & Semantics',
-    icon: <BookOpen className="h-5 w-5" />,
-    description: 'Structural linguistics, grammar, and semantic parsing',
-    glowColor: 'rgba(244, 63, 94, 0.15)',
-    accentColor: 'text-rose-400 border-rose-500/30 bg-rose-500/10',
-    jobCount: 45,
-    isNew: true,
-  },
-  {
-    id: '9',
-    slug: 'cybersecurity',
-    name: 'AI Safety & Security',
-    icon: <Shield className="h-5 w-5" />,
-    description: 'Red teaming, adversarial prompts, and safety alignment',
-    glowColor: 'rgba(239, 68, 68, 0.15)',
-    accentColor: 'text-red-400 border-red-500/30 bg-red-500/10',
-    jobCount: 78,
-  },
-  {
-    id: '10',
-    slug: 'healthcare',
-    name: 'Medical & Healthcare',
-    icon: <Heart className="h-5 w-5" />,
-    description: 'Clinical data validation and medical AI evaluation',
-    glowColor: 'rgba(20, 184, 166, 0.15)',
-    accentColor: 'text-teal-400 border-teal-500/30 bg-teal-500/10',
-    jobCount: 56,
-    isNew: true,
-  },
-  {
-    id: '11',
-    slug: 'finance',
-    name: 'Financial Intelligence',
-    icon: <DollarSign className="h-5 w-5" />,
-    description: 'Financial reasoning, extraction, and algorithmic auditing',
-    glowColor: 'rgba(34, 197, 94, 0.15)',
-    accentColor: 'text-green-400 border-green-500/30 bg-green-500/10',
-    jobCount: 89,
-  },
-  {
-    id: '12',
-    slug: 'legal',
-    name: 'Legal & Compliance',
-    icon: <Scale className="h-5 w-5" />,
-    description: 'Contract analysis, legal reasoning, and policy compliance',
-    glowColor: 'rgba(168, 85, 247, 0.15)',
-    accentColor: 'text-violet-400 border-violet-500/30 bg-violet-500/10',
-    jobCount: 34,
-  },
-];
+// ============================================
+// CONSTANTS
+// ============================================
+
+// Icon mapping based on category name/slug
+const getIconComponent = (icon: string | null, name: string): React.ReactNode => {
+  const iconMap: Record<string, React.ReactNode> = {
+    'writing': <PenTool className="h-5 w-5" />,
+    'languages': <Languages className="h-5 w-5" />,
+    'stem': <Rocket className="h-5 w-5" />,
+    'programming': <Code className="h-5 w-5" />,
+    'data-annotation': <Target className="h-5 w-5" />,
+    'prompt-engineering': <Sparkles className="h-5 w-5" />,
+    'translation': <Globe className="h-5 w-5" />,
+    'linguistics': <BookOpen className="h-5 w-5" />,
+    'cybersecurity': <Shield className="h-5 w-5" />,
+    'healthcare': <Heart className="h-5 w-5" />,
+    'finance': <DollarSign className="h-5 w-5" />,
+    'legal': <Scale className="h-5 w-5" />,
+    'ai-writing': <PenTool className="h-5 w-5" />,
+    'machine-learning': <Brain className="h-5 w-5" />,
+    'computer-vision': <Eye className="h-5 w-5" />,
+    'ai-safety': <Shield className="h-5 w-5" />,
+    'general-ai': <Sparkles className="h-5 w-5" />,
+    'coding': <Code className="h-5 w-5" />,
+    'customer-support': <Briefcase className="h-5 w-5" />,
+    'education': <Award className="h-5 w-5" />,
+  };
+
+  if (icon && iconMap[icon]) return iconMap[icon];
+
+  // Fallback based on name
+  const nameLower = name.toLowerCase();
+  if (nameLower.includes('writing') || nameLower.includes('content')) return <PenTool className="h-5 w-5" />;
+  if (nameLower.includes('language') || nameLower.includes('translation')) return <Languages className="h-5 w-5" />;
+  if (nameLower.includes('stem') || nameLower.includes('math') || nameLower.includes('science')) return <Rocket className="h-5 w-5" />;
+  if (nameLower.includes('program') || nameLower.includes('code') || nameLower.includes('software')) return <Code className="h-5 w-5" />;
+  if (nameLower.includes('annotation') || nameLower.includes('label')) return <Target className="h-5 w-5" />;
+  if (nameLower.includes('prompt') || nameLower.includes('engineering')) return <Sparkles className="h-5 w-5" />;
+  if (nameLower.includes('security') || nameLower.includes('safety')) return <Shield className="h-5 w-5" />;
+  if (nameLower.includes('health') || nameLower.includes('medical')) return <Heart className="h-5 w-5" />;
+  if (nameLower.includes('finance')) return <DollarSign className="h-5 w-5" />;
+  if (nameLower.includes('legal') || nameLower.includes('compliance')) return <Scale className="h-5 w-5" />;
+  if (nameLower.includes('linguistics')) return <BookOpen className="h-5 w-5" />;
+
+  return <Briefcase className="h-5 w-5" />;
+};
+
+// Color mapping based on category color field or name
+const getAccentColor = (color: string | null, name: string): string => {
+  const colorMap: Record<string, string> = {
+    'purple': 'text-purple-400 border-purple-500/30 bg-purple-500/10',
+    'blue': 'text-blue-400 border-blue-500/30 bg-blue-500/10',
+    'green': 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
+    'amber': 'text-amber-400 border-amber-500/30 bg-amber-500/10',
+    'cyan': 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10',
+    'pink': 'text-pink-400 border-pink-500/30 bg-pink-500/10',
+    'indigo': 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
+    'rose': 'text-rose-400 border-rose-500/30 bg-rose-500/10',
+    'red': 'text-red-400 border-red-500/30 bg-red-500/10',
+    'teal': 'text-teal-400 border-teal-500/30 bg-teal-500/10',
+    'violet': 'text-violet-400 border-violet-500/30 bg-violet-500/10',
+    'emerald': 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
+    'sky': 'text-sky-400 border-sky-500/30 bg-sky-500/10',
+    'orange': 'text-orange-400 border-orange-500/30 bg-orange-500/10',
+  };
+
+  if (color && colorMap[color]) return colorMap[color];
+
+  // Fallback based on name
+  const nameLower = name.toLowerCase();
+  if (nameLower.includes('writing') || nameLower.includes('content')) return 'text-purple-400 border-purple-500/30 bg-purple-500/10';
+  if (nameLower.includes('language') || nameLower.includes('translation')) return 'text-blue-400 border-blue-500/30 bg-blue-500/10';
+  if (nameLower.includes('stem') || nameLower.includes('math')) return 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10';
+  if (nameLower.includes('program') || nameLower.includes('code')) return 'text-amber-400 border-amber-500/30 bg-amber-500/10';
+  if (nameLower.includes('annotation')) return 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10';
+  if (nameLower.includes('prompt')) return 'text-pink-400 border-pink-500/30 bg-pink-500/10';
+  if (nameLower.includes('security') || nameLower.includes('safety')) return 'text-red-400 border-red-500/30 bg-red-500/10';
+  if (nameLower.includes('health') || nameLower.includes('medical')) return 'text-teal-400 border-teal-500/30 bg-teal-500/10';
+  if (nameLower.includes('finance')) return 'text-green-400 border-green-500/30 bg-green-500/10';
+  if (nameLower.includes('legal')) return 'text-violet-400 border-violet-500/30 bg-violet-500/10';
+  if (nameLower.includes('linguistics')) return 'text-rose-400 border-rose-500/30 bg-rose-500/10';
+
+  return 'text-primary border-primary/30 bg-primary/10';
+};
+
+const getGlowColor = (color: string | null, name: string): string => {
+  const glowMap: Record<string, string> = {
+    'purple': 'rgba(168, 85, 247, 0.15)',
+    'blue': 'rgba(59, 130, 246, 0.15)',
+    'green': 'rgba(16, 185, 129, 0.15)',
+    'amber': 'rgba(249, 115, 22, 0.15)',
+    'cyan': 'rgba(6, 182, 212, 0.15)',
+    'pink': 'rgba(236, 72, 153, 0.15)',
+    'indigo': 'rgba(99, 102, 241, 0.15)',
+    'rose': 'rgba(244, 63, 94, 0.15)',
+    'red': 'rgba(239, 68, 68, 0.15)',
+    'teal': 'rgba(20, 184, 166, 0.15)',
+    'violet': 'rgba(168, 85, 247, 0.15)',
+    'emerald': 'rgba(16, 185, 129, 0.15)',
+    'sky': 'rgba(14, 165, 233, 0.15)',
+    'orange': 'rgba(249, 115, 22, 0.15)',
+  };
+
+  if (color && glowMap[color]) return glowMap[color];
+
+  const nameLower = name.toLowerCase();
+  if (nameLower.includes('writing')) return 'rgba(168, 85, 247, 0.15)';
+  if (nameLower.includes('language') || nameLower.includes('translation')) return 'rgba(59, 130, 246, 0.15)';
+  if (nameLower.includes('stem') || nameLower.includes('math')) return 'rgba(16, 185, 129, 0.15)';
+  if (nameLower.includes('program') || nameLower.includes('code')) return 'rgba(249, 115, 22, 0.15)';
+  if (nameLower.includes('annotation')) return 'rgba(6, 182, 212, 0.15)';
+  if (nameLower.includes('prompt')) return 'rgba(236, 72, 153, 0.15)';
+  if (nameLower.includes('security') || nameLower.includes('safety')) return 'rgba(239, 68, 68, 0.15)';
+  if (nameLower.includes('health') || nameLower.includes('medical')) return 'rgba(20, 184, 166, 0.15)';
+  if (nameLower.includes('finance')) return 'rgba(34, 197, 94, 0.15)';
+  if (nameLower.includes('legal')) return 'rgba(168, 85, 247, 0.15)';
+  if (nameLower.includes('linguistics')) return 'rgba(244, 63, 94, 0.15)';
+
+  return 'rgba(99, 102, 241, 0.15)';
+};
+
+// ============================================
+// COMPONENT
+// ============================================
 
 export const CategorySection = ({
   title = 'Explore AI Domains',
@@ -196,28 +205,87 @@ export const CategorySection = ({
   variant = 'grid',
   onCategorySelect
 }: CategorySectionProps) => {
-  const [categories, setCategories] = useState<any[]>([]);
+  const { toast } = useToast();
+  const supabase = createClient();
+
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filteredCategories, setFilteredCategories] = useState<any[]>([]);
+  const [filteredCategories, setFilteredCategories] = useState<Category[]>([]);
 
   useEffect(() => {
     const fetchCategories = async () => {
       setLoading(true);
       try {
-        await new Promise(resolve => setTimeout(resolve, 400));
-        const limited = MOCK_CATEGORIES.slice(0, limit);
+        // 1. Fetch categories from Supabase
+        const { data: categoriesData, error: categoriesError } = await supabase
+          .from('categories')
+          .select('*')
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true });
+
+        if (categoriesError) throw categoriesError;
+
+        // 2. Get job counts for each category
+        const categoriesWithCounts = await Promise.all(
+          (categoriesData || []).map(async (cat) => {
+            const { count, error: countError } = await supabase
+              .from('job_categories')
+              .select('*', { count: 'exact', head: true })
+              .eq('category_id', cat.id);
+
+            if (countError) throw countError;
+
+            const jobCount = count || 0;
+
+            // Determine if category is popular (has > 50 jobs)
+            const isPopular = jobCount > 50;
+
+            // Determine if category is new (created in last 7 days)
+            const createdAt = new Date(cat.created_at);
+            const sevenDaysAgo = new Date();
+            sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+            const isNew = createdAt > sevenDaysAgo;
+
+            return {
+              id: cat.id,
+              slug: cat.slug,
+              name: cat.name,
+              icon: getIconComponent(cat.icon, cat.name),
+              description: cat.description || `Explore ${cat.name} opportunities`,
+              glowColor: getGlowColor(cat.color, cat.name),
+              accentColor: getAccentColor(cat.color, cat.name),
+              jobCount: jobCount,
+              isPopular: isPopular,
+              isNew: isNew,
+              sort_order: cat.sort_order,
+              parent_id: cat.parent_id,
+            };
+          })
+        );
+
+        // Sort by job count (popular first) then by sort_order
+        const sorted = categoriesWithCounts.sort((a, b) => {
+          if (a.isPopular && !b.isPopular) return -1;
+          if (!a.isPopular && b.isPopular) return 1;
+          return (a.sort_order || 0) - (b.sort_order || 0);
+        });
+
+        // Apply limit
+        const limited = sorted.slice(0, limit);
         setCategories(limited);
         setFilteredCategories(limited);
-      } catch (error) {
-        console.error('Error loading categories:', error);
+
+      } catch (error: any) {
+        console.error('Error fetching categories:', error);
+        toast.addError('Failed to load categories');
       } finally {
         setLoading(false);
       }
     };
 
     fetchCategories();
-  }, [limit]);
+  }, [limit, supabase, toast]);
 
   useEffect(() => {
     if (!searchQuery.trim()) {
@@ -225,14 +293,14 @@ export const CategorySection = ({
       return;
     }
     const query = searchQuery.toLowerCase();
-    const filtered = categories.filter((cat: any) =>
+    const filtered = categories.filter((cat) =>
       cat.name.toLowerCase().includes(query) ||
       cat.description.toLowerCase().includes(query)
     );
     setFilteredCategories(filtered);
   }, [searchQuery, categories]);
 
-  const handleCategoryClick = (category: any) => {
+  const handleCategoryClick = (category: Category) => {
     if (onCategorySelect) {
       onCategorySelect(category);
     }
@@ -259,7 +327,23 @@ export const CategorySection = ({
     );
   }
 
-  if (categories.length === 0) return null;
+  if (categories.length === 0) {
+    return (
+      <div className={cn('space-y-6', className)}>
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">{title}</h2>
+            <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>
+          </div>
+        </div>
+        <div className="text-center py-12 rounded-2xl border border-dashed border-white/10 bg-background/20 backdrop-blur-xl">
+          <Briefcase className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground font-medium">No categories available yet</p>
+          <p className="text-xs text-muted-foreground mt-1">Categories will appear here once created</p>
+        </div>
+      </div>
+    );
+  }
 
   // Glassmorphic Search Bar
   const renderSearchBar = () => (
@@ -305,7 +389,7 @@ export const CategorySection = ({
           )}
         </div>
         <div className="flex flex-wrap gap-2.5">
-          {categories.slice(0, 6).map((category: any) => (
+          {categories.slice(0, 6).map((category) => (
             <Link key={category.id} href={`/categories/${category.slug}`} onClick={() => handleCategoryClick(category)}>
               <div
                 className={cn(
@@ -346,7 +430,7 @@ export const CategorySection = ({
         {renderSearchBar()}
 
         <div className="space-y-3">
-          {filteredCategories.map((category: any) => (
+          {filteredCategories.map((category) => (
             <Link key={category.id} href={`/categories/${category.slug}`} onClick={() => handleCategoryClick(category)}>
               <div className="group relative overflow-hidden rounded-2xl border border-white/10 bg-background/40 backdrop-blur-xl p-4 hover:border-white/20 hover:bg-white/[0.03] transition-all duration-300">
                 <div
@@ -435,7 +519,7 @@ export const CategorySection = ({
 
       {/* Glassmorphic Category Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {filteredCategories.map((category: any) => (
+        {filteredCategories.map((category) => (
           <Link key={category.id} href={`/categories/${category.slug}`} onClick={() => handleCategoryClick(category)}>
             <Card className="group relative h-full overflow-hidden rounded-2xl border border-white/10 bg-background/30 backdrop-blur-xl p-5 hover:border-white/20 hover:bg-background/50 hover:shadow-2xl hover:shadow-primary/5 transition-all duration-300 flex flex-col justify-between">
 

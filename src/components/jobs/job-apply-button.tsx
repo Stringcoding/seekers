@@ -36,6 +36,10 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
+// ============================================
+// TYPES
+// ============================================
+
 export interface JobApplyButtonProps {
   jobId: string;
   jobTitle: string;
@@ -52,6 +56,18 @@ export interface JobApplyButtonProps {
   onApplyError?: (error: string) => void;
   trackReferral?: boolean;
 }
+
+interface FormData {
+  fullName: string;
+  email: string;
+  phone: string;
+  coverLetter: string;
+  notes: string;
+}
+
+// ============================================
+// COMPONENT
+// ============================================
 
 export const JobApplyButton = ({
   jobId,
@@ -80,7 +96,7 @@ export const JobApplyButton = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [showReferralInfo, setShowReferralInfo] = useState(false);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<FormData>({
     fullName: '',
     email: '',
     phone: '',
@@ -127,7 +143,7 @@ export const JobApplyButton = ({
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('full_name, email')
+          .select('full_name')
           .eq('id', user.id)
           .single();
 
@@ -137,7 +153,7 @@ export const JobApplyButton = ({
           setFormData(prev => ({
             ...prev,
             fullName: data.full_name || '',
-            email: data.email || user.email || '',
+            email: user.email || '',
           }));
         }
       } catch (error) {
@@ -148,7 +164,7 @@ export const JobApplyButton = ({
     fetchProfile();
   }, [user, supabase]);
 
-  const handleChange = (field: string, value: string) => {
+  const handleChange = (field: keyof FormData, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     if (formErrors[field]) {
       setFormErrors(prev => ({ ...prev, [field]: '' }));
@@ -230,7 +246,7 @@ export const JobApplyButton = ({
         .from('user_activity')
         .insert({
           user_id: user.id,
-          action_type: 'job_applied',
+          action_type: 'applied_job',
           entity_type: 'job',
           entity_id: jobId,
           metadata: { job_title: jobTitle, company: companyName },

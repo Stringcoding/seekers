@@ -17,8 +17,13 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
 
-// Flexible Types
+// ============================================
+// TYPES
+// ============================================
+
 export interface FeaturedJob {
   id: string;
   title: string;
@@ -42,7 +47,6 @@ export interface FeaturedJob {
   isUrgent?: boolean;
   isNew?: boolean;
   description?: string;
-  [key: string]: any;
 }
 
 export interface FeaturedJobsProps {
@@ -52,104 +56,13 @@ export interface FeaturedJobsProps {
   className?: string;
   showViewAll?: boolean;
   variant?: 'default' | 'compact' | 'minimal';
-  jobsData?: any[];
+  featured?: boolean;
+  country?: string;
 }
 
-// Mock featured jobs data
-const MOCK_FEATURED_JOBS: FeaturedJob[] = [
-  {
-    id: '1',
-    title: 'AI Training Specialist - Contract',
-    slug: 'ai-training-specialist-contract',
-    company: 'Mercor',
-    companySlug: 'mercor',
-    location: 'Remote',
-    isRemote: true,
-    salary: '$45-65/hr',
-    salaryMin: 45,
-    salaryMax: 65,
-    salaryCurrency: 'USD',
-    salaryType: 'hourly',
-    type: 'contract',
-    category: ['AI Training', 'Writing'],
-    postedTime: '2h ago',
-    postedAt: new Date(Date.now() - 7200000).toISOString(),
-    views: 234,
-    applications: 45,
-    isUrgent: true,
-    isNew: false,
-    description: 'Join Mercor as an AI Training Specialist. Train AI models and provide high-quality feedback to improve AI systems.'
-  },
-  {
-    id: '2',
-    title: 'Prompt Engineer - Full-Time',
-    slug: 'prompt-engineer-full-time',
-    company: 'Turing',
-    companySlug: 'turing',
-    location: 'Remote',
-    isRemote: true,
-    salary: '$120-150k/yr',
-    salaryMin: 120000,
-    salaryMax: 150000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    type: 'full-time',
-    category: ['Prompt Engineering', 'AI Training'],
-    postedTime: '5h ago',
-    postedAt: new Date(Date.now() - 18000000).toISOString(),
-    views: 312,
-    applications: 67,
-    isUrgent: false,
-    isNew: true,
-    description: 'Turing is seeking a Prompt Engineer to craft effective prompts for LLMs and optimize model performance.'
-  },
-  {
-    id: '3',
-    title: 'Machine Learning Engineer - Full-Time',
-    slug: 'machine-learning-engineer-full-time',
-    company: 'Scale AI',
-    companySlug: 'scale-ai',
-    location: 'Remote',
-    isRemote: true,
-    salary: '$130-170k/yr',
-    salaryMin: 130000,
-    salaryMax: 170000,
-    salaryCurrency: 'USD',
-    salaryType: 'yearly',
-    type: 'full-time',
-    category: ['Machine Learning', 'STEM'],
-    postedTime: '12h ago',
-    postedAt: new Date(Date.now() - 43200000).toISOString(),
-    views: 423,
-    applications: 89,
-    isUrgent: false,
-    isNew: false,
-    description: 'Scale AI is looking for a Machine Learning Engineer to build and deploy ML models for enterprise AI solutions.'
-  },
-  {
-    id: '4',
-    title: 'Software Engineering - Research & Evaluation',
-    slug: 'software-engineering-research-evaluation',
-    company: 'Terac',
-    companySlug: 'terac',
-    location: 'Remote',
-    isRemote: true,
-    salary: '~$350 per project',
-    salaryMin: 300,
-    salaryMax: 400,
-    salaryCurrency: 'USD',
-    salaryType: 'per-project',
-    type: 'one-time-gig',
-    category: ['Software Engineering', 'AI Training'],
-    postedTime: '1h ago',
-    postedAt: new Date(Date.now() - 3600000).toISOString(),
-    views: 156,
-    applications: 23,
-    isUrgent: false,
-    isNew: true,
-    description: 'Share your software engineering expertise in this research and evaluation study.'
-  },
-];
+// ============================================
+// COMPONENT
+// ============================================
 
 export const FeaturedJobs = ({
   limit = 3,
@@ -158,33 +71,162 @@ export const FeaturedJobs = ({
   className,
   showViewAll = true,
   variant = 'default',
-  jobsData
+  featured = true,
+  country
 }: FeaturedJobsProps) => {
-  const [jobs, setJobs] = useState<any[]>([]);
+  const { toast } = useToast();
+  const supabase = createClient();
+
+  const [jobs, setJobs] = useState<FeaturedJob[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Fetch or set jobs
   useEffect(() => {
-    const loadJobs = async () => {
+    const fetchJobs = async () => {
       setLoading(true);
       try {
-        if (jobsData && jobsData.length > 0) {
-          setJobs(jobsData.slice(0, limit));
-        } else {
-          // Simulate brief API delay
-          await new Promise(resolve => setTimeout(resolve, 600));
-          setJobs(MOCK_FEATURED_JOBS.slice(0, limit));
+        let query = supabase
+          .from('jobs')
+          .select(`
+            id,
+            title,
+            slug,
+            company_id,
+            location,
+            salary,
+            salary_min,
+            salary_max,
+            salary_currency,
+            salary_type,
+            posted_at,
+            employment_type,
+            is_remote,
+            is_featured,
+            is_urgent,
+            description,
+            companies (
+              name,
+              slug,
+              logo_url
+            )
+          `)
+          .eq('is_active', true);
+
+        // Apply featured filter
+        if (featured) {
+          query = query.eq('is_featured', true);
         }
-      } catch (error) {
-        console.error('Error loading jobs:', error);
-        setJobs([]);
+
+        // Apply country filter
+        if (country) {
+          query = query.contains('countries', [country]);
+        }
+
+        // Order by featured first, then newest
+        query = query
+          .order('is_featured', { ascending: false })
+          .order('posted_at', { ascending: false })
+          .limit(limit);
+
+        const { data, error } = await query;
+
+        if (error) throw error;
+
+        // Fetch categories and application counts for each job
+        const jobsWithDetails = await Promise.all(
+          (data || []).map(async (job: any) => {
+            // Get categories
+            const { data: categoryData } = await supabase
+              .from('job_categories')
+              .select(`
+                categories (
+                  name
+                )
+              `)
+              .eq('job_id', job.id);
+
+            const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || ['General'];
+
+            // Get application count
+            const { count: appCount } = await supabase
+              .from('applications')
+              .select('*', { count: 'exact', head: true })
+              .eq('job_id', job.id);
+
+            // Get view count
+            const { count: viewCount } = await supabase
+              .from('user_activity')
+              .select('*', { count: 'exact', head: true })
+              .eq('entity_id', job.id)
+              .eq('entity_type', 'job');
+
+            // Format salary
+            let salaryDisplay = 'Competitive';
+            if (job.salary) {
+              salaryDisplay = job.salary;
+            } else if (job.salary_min && job.salary_max) {
+              const currency = job.salary_currency || '$';
+              salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+            }
+
+            // Calculate posted time
+            const postedDate = new Date(job.posted_at);
+            const now = new Date();
+            const diffMs = now.getTime() - postedDate.getTime();
+            const diffMins = Math.floor(diffMs / 60000);
+            let postedTime = 'Just now';
+            if (diffMins >= 60) {
+              const hours = Math.floor(diffMins / 60);
+              postedTime = `${hours}h ago`;
+              if (hours >= 24) {
+                const days = Math.floor(hours / 24);
+                postedTime = `${days}d ago`;
+              }
+            } else if (diffMins > 0) {
+              postedTime = `${diffMins}m ago`;
+            }
+
+            // Determine if job is new (posted in last 24 hours)
+            const isNew = diffMs < 24 * 60 * 60 * 1000;
+
+            return {
+              id: job.id,
+              title: job.title,
+              slug: job.slug,
+              company: job.companies?.name || 'Unknown Company',
+              companySlug: job.companies?.slug || '',
+              companyLogo: job.companies?.logo_url || undefined,
+              location: job.location || 'Remote',
+              isRemote: job.is_remote || false,
+              salary: salaryDisplay,
+              salaryMin: job.salary_min,
+              salaryMax: job.salary_max,
+              salaryCurrency: job.salary_currency || 'USD',
+              salaryType: job.salary_type || 'hourly',
+              type: job.employment_type || 'contract',
+              category: categories,
+              postedTime: postedTime,
+              postedAt: job.posted_at,
+              views: viewCount || 0,
+              applications: appCount || 0,
+              isUrgent: job.is_urgent || false,
+              isNew: isNew,
+              description: job.description || `Join ${job.companies?.name || 'a leading AI company'} as a ${job.title}.`
+            };
+          })
+        );
+
+        setJobs(jobsWithDetails);
+
+      } catch (error: any) {
+        console.error('Error fetching featured jobs:', error);
+        toast.addError('Failed to load featured jobs');
       } finally {
         setLoading(false);
       }
     };
 
-    loadJobs();
-  }, [limit, jobsData]);
+    fetchJobs();
+  }, [limit, featured, country, supabase, toast]);
 
   // Glass Badge Styling for Job Types
   const getTypeColor = (type: string) => {
@@ -199,7 +241,7 @@ export const FeaturedJobs = ({
   };
 
   // Format salary
-  const formatSalary = (job: any) => {
+  const formatSalary = (job: FeaturedJob) => {
     if (job.salary) return job.salary;
     if (job.salaryMin && job.salaryMax) {
       return `${job.salaryCurrency || '$'}${job.salaryMin.toLocaleString()} - ${job.salaryMax.toLocaleString()}`;

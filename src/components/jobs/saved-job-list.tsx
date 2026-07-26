@@ -37,12 +37,37 @@ import { createClient } from '@/lib/supabase/client';
 // =============================================
 
 export interface SavedJob {
-  id: any;
-  job_id: any;
-  user_id: any;
-  notes?: any;
-  created_at: any;
-  jobs?: any;
+  id: string;
+  job_id: string;
+  user_id: string;
+  notes?: string;
+  created_at: string;
+  jobs?: {
+    id: string;
+    title: string;
+    slug: string;
+    location: string;
+    is_remote: boolean;
+    salary: string;
+    salary_min: number;
+    salary_max: number;
+    salary_currency: string;
+    salary_type: string;
+    type: string;
+    is_featured: boolean;
+    is_urgent: boolean;
+    experience_level: string;
+    posted_at: string;
+    views: number;
+    applications_count: number;
+    companies: {
+      id: string;
+      name: string;
+      slug: string;
+      logo_url: string | null;
+      is_verified: boolean;
+    } | null;
+  } | null;
 }
 
 export interface SavedJobListProps {
@@ -51,115 +76,15 @@ export interface SavedJobListProps {
   showActions?: boolean;
   showFilters?: boolean;
   showSearch?: boolean;
-  onRemove?: (jobId: any) => void;
-  onView?: (jobId: any) => void;
+  onRemove?: (jobId: string) => void;
+  onView?: (jobId: string) => void;
   variant?: 'grid' | 'list' | 'compact';
   emptyMessage?: string;
   loading?: boolean;
 }
 
-// Mock saved jobs data
-const MOCK_SAVED_JOBS: SavedJob[] = [
-  {
-    id: 's1',
-    job_id: '1',
-    user_id: 'user1',
-    created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-    jobs: {
-      id: '1',
-      title: 'AI Training Specialist - Contract',
-      slug: 'ai-training-specialist-contract',
-      location: 'Remote',
-      is_remote: true,
-      salary: '$45-65/hr',
-      salary_min: 45,
-      salary_max: 65,
-      salary_currency: 'USD',
-      salary_type: 'hourly',
-      type: 'contract',
-      is_featured: true,
-      is_urgent: true,
-      experience_level: 'mid',
-      posted_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-      views: 1420,
-      applications_count: 84,
-      companies: {
-        id: 'c1',
-        name: 'Mercor',
-        slug: 'mercor',
-        logo_url: null,
-        is_verified: true,
-      },
-    },
-  },
-  {
-    id: 's2',
-    job_id: '2',
-    user_id: 'user1',
-    created_at: new Date(Date.now() - 3600000 * 5).toISOString(),
-    jobs: {
-      id: '2',
-      title: 'Prompt Engineer - Full-Time',
-      slug: 'prompt-engineer-full-time',
-      location: 'Remote',
-      is_remote: true,
-      salary: '$120-150k/yr',
-      salary_min: 120000,
-      salary_max: 150000,
-      salary_currency: 'USD',
-      salary_type: 'yearly',
-      type: 'full-time',
-      is_featured: true,
-      is_urgent: false,
-      experience_level: 'senior',
-      posted_at: new Date(Date.now() - 3600000 * 5).toISOString(),
-      views: 2310,
-      applications_count: 156,
-      companies: {
-        id: 'c2',
-        name: 'Turing',
-        slug: 'turing',
-        logo_url: null,
-        is_verified: true,
-      },
-    },
-  },
-  {
-    id: 's3',
-    job_id: '3',
-    user_id: 'user1',
-    created_at: new Date(Date.now() - 3600000 * 12).toISOString(),
-    jobs: {
-      id: '3',
-      title: 'Machine Learning Engineer - Full-Time',
-      slug: 'machine-learning-engineer-full-time',
-      location: 'Remote',
-      is_remote: true,
-      salary: '$130-170k/yr',
-      salary_min: 130000,
-      salary_max: 170000,
-      salary_currency: 'USD',
-      salary_type: 'yearly',
-      type: 'full-time',
-      is_featured: false,
-      is_urgent: false,
-      experience_level: 'senior',
-      posted_at: new Date(Date.now() - 3600000 * 12).toISOString(),
-      views: 3420,
-      applications_count: 210,
-      companies: {
-        id: 'c3',
-        name: 'Scale AI',
-        slug: 'scale-ai',
-        logo_url: null,
-        is_verified: true,
-      },
-    },
-  },
-];
-
 // =============================================
-// SAVED JOB LIST COMPONENT
+// COMPONENT
 // =============================================
 
 export const SavedJobList = ({
@@ -187,7 +112,7 @@ export const SavedJobList = ({
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState('newest');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(variant === 'grid' ? 'grid' : 'list');
-  const [isRemoving, setIsRemoving] = useState<any | null>(null);
+  const [isRemoving, setIsRemoving] = useState<string | null>(null);
 
   // Job type options
   const jobTypes = [
@@ -206,7 +131,7 @@ export const SavedJobList = ({
     { value: 'salary-low', label: 'Salary: Low to High' },
   ];
 
-  // Fetch saved jobs
+  // Fetch saved jobs from Supabase
   useEffect(() => {
     if (!user) {
       setSavedJobs([]);
@@ -219,10 +144,54 @@ export const SavedJobList = ({
       setIsLoading(true);
 
       try {
-        await new Promise(resolve => setTimeout(resolve, 600));
-        const data = limit ? MOCK_SAVED_JOBS.slice(0, limit) : MOCK_SAVED_JOBS;
-        setSavedJobs(data);
-        setFilteredJobs(data);
+        let query = supabase
+          .from('saved_jobs')
+          .select(`
+            id,
+            job_id,
+            user_id,
+            notes,
+            created_at,
+            jobs (
+              id,
+              title,
+              slug,
+              location,
+              is_remote,
+              salary,
+              salary_min,
+              salary_max,
+              salary_currency,
+              salary_type,
+              type,
+              is_featured,
+              is_urgent,
+              experience_level,
+              posted_at,
+              views,
+              applications_count,
+              companies (
+                id,
+                name,
+                slug,
+                logo_url,
+                is_verified
+              )
+            )
+          `)
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false });
+
+        if (limit) {
+          query = query.limit(limit);
+        }
+
+        const { data, error } = await query;
+
+        if (error) throw error;
+
+        setSavedJobs(data || []);
+        setFilteredJobs(data || []);
       } catch (error: any) {
         console.error('Error fetching saved jobs:', error);
         toast.addError('Failed to load saved jobs');
@@ -232,7 +201,7 @@ export const SavedJobList = ({
     };
 
     fetchSavedJobs();
-  }, [user, limit, toast]);
+  }, [user, limit, supabase, toast]);
 
   // Filter and sort jobs
   useEffect(() => {
@@ -271,7 +240,7 @@ export const SavedJobList = ({
   }, [savedJobs, searchQuery, selectedTypes, sortBy]);
 
   // Handle remove saved job
-  const handleRemove = async (savedJobId: any, jobTitle: any) => {
+  const handleRemove = async (savedJobId: string, jobTitle: string) => {
     if (isRemoving) return;
 
     if (!confirm(`Remove "${jobTitle}" from your saved jobs?`)) return;
@@ -279,7 +248,13 @@ export const SavedJobList = ({
     setIsRemoving(savedJobId);
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 500));
+      const { error } = await supabase
+        .from('saved_jobs')
+        .delete()
+        .eq('id', savedJobId);
+
+      if (error) throw error;
+
       setSavedJobs(prev => prev.filter(job => job.id !== savedJobId));
       toast.addSuccess('Job removed from saved list');
       onRemove?.(savedJobId);
@@ -297,7 +272,15 @@ export const SavedJobList = ({
     if (!confirm('Remove all jobs from your saved list?')) return;
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 700));
+      const jobIds = filteredJobs.map(job => job.id);
+
+      const { error } = await supabase
+        .from('saved_jobs')
+        .delete()
+        .in('id', jobIds);
+
+      if (error) throw error;
+
       setSavedJobs(prev => prev.filter(job =>
         !filteredJobs.some(fj => fj.id === job.id)
       ));
@@ -309,7 +292,7 @@ export const SavedJobList = ({
   };
 
   // Toggle filter type
-  const toggleType = (type: any) => {
+  const toggleType = (type: string) => {
     setSelectedTypes(prev =>
       prev.includes(type)
         ? prev.filter(t => t !== type)
@@ -325,7 +308,7 @@ export const SavedJobList = ({
   };
 
   // Get type badge style
-  const getTypeBadgeStyle = (type: any) => {
+  const getTypeBadgeStyle = (type: string) => {
     switch (type) {
       case 'contract':
         return 'bg-blue-500/15 border-blue-500/30 text-blue-400';
@@ -342,11 +325,12 @@ export const SavedJobList = ({
     }
   };
 
-  const formatSalary = (job: any) => {
+  const formatSalary = (job: SavedJob['jobs']) => {
     if (!job) return 'N/A';
     if (job.salary) return job.salary;
     if (job.salary_min && job.salary_max) {
-      return `${job.salary_currency || '$'}${job.salary_min.toLocaleString()} - ${job.salary_max.toLocaleString()}`;
+      const currency = job.salary_currency || '$';
+      return `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
     }
     return 'N/A';
   };
@@ -412,7 +396,7 @@ export const SavedJobList = ({
               </div>
               <div className="flex items-center gap-2.5 flex-shrink-0">
                 <span className={cn('px-2 py-0.5 rounded-md text-[10px] font-mono border backdrop-blur-md', getTypeBadgeStyle(item.jobs?.type))}>
-                  {item.jobs?.type?.replace('-', ' ').replace(/\b\w/g, (l: any) => l.toUpperCase())}
+                  {item.jobs?.type?.replace('-', ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}
                 </span>
                 {showActions && (
                   <button
@@ -596,7 +580,7 @@ export const SavedJobList = ({
 
                     <div className="flex flex-wrap items-center gap-2 mt-4">
                       <span className={cn('px-2.5 py-1 rounded-lg text-xs font-mono font-medium border backdrop-blur-md', getTypeBadgeStyle(job?.type))}>
-                        {job?.type?.replace('-', ' ').replace(/\b\w/g, (l: any) => l.toUpperCase())}
+                        {job?.type?.replace('-', ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}
                       </span>
                       {job?.is_remote && (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-medium">
@@ -693,7 +677,7 @@ export const SavedJobList = ({
                         </td>
                         <td className="px-5 py-4">
                           <span className={cn('px-2.5 py-1 rounded-lg text-xs font-mono border backdrop-blur-md', getTypeBadgeStyle(job?.type))}>
-                            {job?.type?.replace('-', ' ').replace(/\b\w/g, (l: any) => l.toUpperCase())}
+                            {job?.type?.replace('-', ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}
                           </span>
                         </td>
                         <td className="px-5 py-4 font-mono text-xs text-muted-foreground">

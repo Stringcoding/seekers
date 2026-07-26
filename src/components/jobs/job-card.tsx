@@ -22,12 +22,17 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
 
+// ============================================
+// TYPES
+// ============================================
+
 export interface Job {
   id: string;
   title: string;
   slug: string;
   company: string;
   companyLogo?: string;
+  companyId?: string;
   location: string;
   salary: string;
   salaryMin?: number;
@@ -57,6 +62,10 @@ interface JobCardProps {
   className?: string;
 }
 
+// ============================================
+// COMPONENT
+// ============================================
+
 export const JobCard = ({
   job,
   viewMode = 'grid',
@@ -64,6 +73,7 @@ export const JobCard = ({
   className,
 }: JobCardProps) => {
   const [isSaved, setIsSaved] = useState(job.saved || false);
+  const [isSharing, setIsSharing] = useState(false);
 
   // Handle bookmark save action
   const handleSave = (e: React.MouseEvent) => {
@@ -75,19 +85,29 @@ export const JobCard = ({
   };
 
   // Handle share action
-  const handleShare = (e: React.MouseEvent) => {
+  const handleShare = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    setIsSharing(true);
+
     const url = `${window.location.origin}/jobs/${job.slug}`;
 
-    if (navigator.share) {
-      navigator.share({
-        title: job.title,
-        text: `Check out this ${job.title} role at ${job.company}`,
-        url,
-      }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(url);
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: job.title,
+          text: `Check out this ${job.title} role at ${job.company}`,
+          url,
+        });
+      } else {
+        await navigator.clipboard.writeText(url);
+        // You could add a toast notification here
+      }
+    } catch (error) {
+      // User cancelled or clipboard failed
+      console.error('Share error:', error);
+    } finally {
+      setIsSharing(false);
     }
   };
 
@@ -122,7 +142,7 @@ export const JobCard = ({
       const currency = job.salaryCurrency || '$';
       return `${currency}${job.salaryMin.toLocaleString()} - ${currency}${job.salaryMax.toLocaleString()}`;
     }
-    return job.salary;
+    return job.salary || 'Competitive';
   };
 
   // Get salary periodicity suffix
@@ -165,6 +185,9 @@ export const JobCard = ({
                       src={job.companyLogo}
                       alt={job.company}
                       className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none';
+                      }}
                     />
                   ) : (
                     job.company.charAt(0).toUpperCase()
@@ -319,6 +342,9 @@ export const JobCard = ({
                 src={job.companyLogo}
                 alt={job.company}
                 className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
               />
             ) : (
               job.company.charAt(0).toUpperCase()
@@ -401,7 +427,7 @@ export const JobCard = ({
               )}
             </div>
             <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5 md:justify-end">
-              {job.views && (
+              {job.views !== undefined && (
                 <span className="flex items-center gap-1">
                   <Eye className="h-3 w-3" /> {job.views}
                 </span>
@@ -419,7 +445,8 @@ export const JobCard = ({
             <button
               type="button"
               onClick={handleShare}
-              className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              disabled={isSharing}
+              className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
               aria-label="Share job"
             >
               <Share2 className="h-4 w-4" />
@@ -438,10 +465,12 @@ export const JobCard = ({
               )}
             </button>
 
-            <Button size="sm" className="ml-1 gap-1 group-hover:translate-x-0.5 transition-transform">
-              Apply
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
+            <Link href={`/jobs/${job.slug}`}>
+              <Button size="sm" className="ml-1 gap-1 group-hover:translate-x-0.5 transition-transform">
+                Apply
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </Link>
           </div>
         </div>
       </div>
