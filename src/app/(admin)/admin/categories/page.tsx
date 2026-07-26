@@ -104,7 +104,8 @@ const ICON_OPTIONS = [
 export default function AdminCategoriesPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess, addInfo } = useToast();
   const supabase = createClient();
 
   // State Management
@@ -136,9 +137,9 @@ export default function AdminCategoriesPage() {
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
-      toast.addError('Access denied. Admin privileges required.');
+      addError('Access denied. Admin privileges required.');
     }
-  }, [user, authLoading, isAdmin, router, toast]);
+  }, [user, authLoading, isAdmin, router, addError]);
 
   // Fetch categories
   useEffect(() => {
@@ -205,7 +206,7 @@ export default function AdminCategoriesPage() {
       setCategories(rootCategories);
     } catch (error: any) {
       console.error('Error fetching categories:', error);
-      toast.addError('Failed to load categories');
+      addError('Failed to load categories');
     } finally {
       setIsLoading(false);
     }
@@ -215,7 +216,7 @@ export default function AdminCategoriesPage() {
     setIsRefreshing(true);
     await fetchCategories();
     setIsRefreshing(false);
-    toast.addSuccess('Categories refreshed');
+    addSuccess('Categories refreshed');
   };
 
   const generateSlug = (name: string) => {
@@ -307,10 +308,10 @@ export default function AdminCategoriesPage() {
         is_active: true,
         sort_order: 0,
       });
-      toast.addSuccess('Category created successfully');
+      addSuccess('Category created successfully');
     } catch (error: any) {
       console.error('Error creating category:', error);
-      toast.addError('Failed to create category');
+      addError('Failed to create category');
     } finally {
       setIsSubmitting(false);
     }
@@ -380,10 +381,10 @@ export default function AdminCategoriesPage() {
         is_active: true,
         sort_order: 0,
       });
-      toast.addSuccess('Category updated successfully');
+      addSuccess('Category updated successfully');
     } catch (error: any) {
       console.error('Error updating category:', error);
-      toast.addError('Failed to update category');
+      addError('Failed to update category');
     } finally {
       setIsSubmitting(false);
     }
@@ -405,7 +406,7 @@ export default function AdminCategoriesPage() {
       if (countError) throw countError;
 
       if (jobData && jobData.length > 0) {
-        toast.addError(
+        addError(
           `Cannot delete category with ${jobData.length} associated jobs. Remove or reassign those jobs first.`
         );
         return;
@@ -426,10 +427,10 @@ export default function AdminCategoriesPage() {
       };
 
       setCategories(removeCategoryFromTree(categories));
-      toast.addSuccess('Category deleted successfully');
+      addSuccess('Category deleted successfully');
     } catch (error: any) {
       console.error('Error deleting category:', error);
-      toast.addError('Failed to delete category');
+      addError('Failed to delete category');
     }
   };
 
@@ -458,10 +459,10 @@ export default function AdminCategoriesPage() {
       };
 
       setCategories(updateCategoryInTree(categories));
-      toast.addSuccess(`Category ${!currentStatus ? 'activated' : 'deactivated'}`);
+      addSuccess(`Category ${!currentStatus ? 'activated' : 'deactivated'}`);
     } catch (error: any) {
       console.error('Error toggling category status:', error);
-      toast.addError('Failed to update category status');
+      addError('Failed to update category status');
     }
   };
 
