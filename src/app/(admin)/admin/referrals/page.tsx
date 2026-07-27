@@ -117,7 +117,8 @@ const SORT_OPTIONS = [
 export default function AdminReferralsPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   // State
@@ -146,9 +147,9 @@ export default function AdminReferralsPage() {
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
-      toast.addError('Access denied. Admin privileges required.');
+      addError('Access denied. Admin privileges required.');
     }
-  }, [user, authLoading, isAdmin, router, toast]);
+  }, [user, authLoading, isAdmin, router, addError]);
 
   // Fetch data
   useEffect(() => {
@@ -224,7 +225,7 @@ export default function AdminReferralsPage() {
 
     } catch (error: any) {
       console.error('Error fetching referrals:', error);
-      toast.addError('Failed to load referral data');
+      addError('Failed to load referral data');
     } finally {
       setIsLoading(false);
     }
@@ -250,7 +251,7 @@ export default function AdminReferralsPage() {
     setIsRefreshing(true);
     await fetchReferrals();
     setIsRefreshing(false);
-    toast.addSuccess('Data refreshed');
+    addSuccess('Data refreshed');
   };
 
   const handleUpdateStatus = async (id: string, status: string) => {
@@ -274,11 +275,11 @@ export default function AdminReferralsPage() {
         r.id === id ? { ...r, status: status as Referral['status'] } : r
       ));
 
-      toast.addSuccess(`Status updated to ${status}`);
+      addSuccess(`Status updated to ${status}`);
 
     } catch (error: any) {
       console.error('Error updating status:', error);
-      toast.addError('Failed to update referral status');
+      addError('Failed to update referral status');
     }
   };
 
@@ -294,11 +295,11 @@ export default function AdminReferralsPage() {
       if (error) throw error;
 
       setReferrals(prev => prev.filter((r) => r.id !== id));
-      toast.addSuccess('Referral record deleted');
+      addSuccess('Referral record deleted');
 
     } catch (error: any) {
       console.error('Error deleting referral:', error);
-      toast.addError('Failed to delete referral');
+      addError('Failed to delete referral');
     }
   };
 
@@ -355,11 +356,11 @@ export default function AdminReferralsPage() {
         expires_at: '',
       });
       setFormErrors({});
-      toast.addSuccess('Referral code created successfully');
+      addSuccess('Referral code created successfully');
 
     } catch (error: any) {
       console.error('Error creating referral:', error);
-      toast.addError('Failed to create referral');
+      addError('Failed to create referral');
     } finally {
       setIsSubmitting(false);
     }
@@ -367,7 +368,7 @@ export default function AdminReferralsPage() {
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
-    toast.addSuccess('Code copied to clipboard!');
+    addSuccess('Code copied to clipboard!');
   };
 
   const getStatusBadge = (status: string) => {

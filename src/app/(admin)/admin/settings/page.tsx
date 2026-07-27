@@ -123,7 +123,8 @@ const FONT_OPTIONS = [
 export default function AdminSettingsPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   // State
@@ -182,9 +183,9 @@ export default function AdminSettingsPage() {
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
-      toast.addError('Access denied. Admin privileges required.');
+      addError('Access denied. Admin privileges required.');
     }
-  }, [user, authLoading, isAdmin, router, toast]);
+  }, [user, authLoading, isAdmin, router, addError]);
 
   // Load settings
   useEffect(() => {
@@ -219,10 +220,10 @@ export default function AdminSettingsPage() {
 
       if (error) throw error;
 
-      toast.addSuccess('Settings saved successfully! ✨');
+      addSuccess('Settings saved successfully! ✨');
     } catch (error: any) {
       console.error('Error saving settings:', error);
-      toast.addError(error.message || 'Failed to save settings');
+      addError(error.message || 'Failed to save settings');
     } finally {
       setIsSaving(false);
     }
@@ -232,9 +233,9 @@ export default function AdminSettingsPage() {
     setIsTestingEmail(true);
     try {
       await new Promise((resolve) => setTimeout(resolve, 1000));
-      toast.addSuccess('Test notification sent successfully!');
+      addSuccess('Test notification sent successfully!');
     } catch (error: any) {
-      toast.addError('Failed to send test email');
+      addError('Failed to send test email');
     } finally {
       setIsTestingEmail(false);
     }
@@ -246,9 +247,9 @@ export default function AdminSettingsPage() {
     setIsClearingCache(true);
     try {
       await new Promise((resolve) => setTimeout(resolve, 1200));
-      toast.addSuccess('System cache purged successfully!');
+      addSuccess('System cache purged successfully!');
     } catch (error: any) {
-      toast.addError('Failed to clear system cache');
+      addError('Failed to clear system cache');
     } finally {
       setIsClearingCache(false);
     }

@@ -80,7 +80,8 @@ const COMPANY_SIZE_OPTIONS = [
 export default function AdminCompaniesPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess, addInfo } = useToast();
   const supabase = createClient();
 
   // State
@@ -116,9 +117,9 @@ export default function AdminCompaniesPage() {
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
-      toast.addError('Access denied. Admin privileges required.');
+      addError('Access denied. Admin privileges required.');
     }
-  }, [user, authLoading, isAdmin, router, toast]);
+  }, [user, authLoading, isAdmin, router, addError]);
 
   // Fetch companies
   useEffect(() => {
@@ -157,7 +158,7 @@ export default function AdminCompaniesPage() {
       setCompanies(companiesWithCounts);
     } catch (error: any) {
       console.error('Error fetching companies:', error);
-      toast.addError('Failed to load companies');
+      addError('Failed to load companies');
     } finally {
       setIsLoading(false);
     }
@@ -167,7 +168,7 @@ export default function AdminCompaniesPage() {
     setIsRefreshing(true);
     await fetchCompanies();
     setIsRefreshing(false);
-    toast.addSuccess('Companies updated');
+    addSuccess('Companies updated');
   };
 
   const generateSlug = (name: string) => {
@@ -252,11 +253,11 @@ export default function AdminCompaniesPage() {
       setCompanies(prev => [...prev, { ...data, job_count: 0 }]);
       setIsCreating(false);
       resetForm();
-      toast.addSuccess('Company created successfully');
+      addSuccess('Company created successfully');
 
     } catch (error: any) {
       console.error('Error creating company:', error);
-      toast.addError('Failed to create company');
+      addError('Failed to create company');
     } finally {
       setIsSubmitting(false);
     }
@@ -309,11 +310,11 @@ export default function AdminCompaniesPage() {
       setCompanies(prev => prev.map(c => c.id === id ? { ...data, job_count: c.job_count || 0 } : c));
       setEditingId(null);
       resetForm();
-      toast.addSuccess('Company updated successfully');
+      addSuccess('Company updated successfully');
 
     } catch (error: any) {
       console.error('Error updating company:', error);
-      toast.addError('Failed to update company');
+      addError('Failed to update company');
     } finally {
       setIsSubmitting(false);
     }
@@ -332,7 +333,7 @@ export default function AdminCompaniesPage() {
       if (checkError) throw checkError;
 
       if (jobData && jobData.length > 0) {
-        toast.addError(`Cannot delete company with ${jobData.length} associated jobs. Remove the jobs first.`);
+        addError(`Cannot delete company with ${jobData.length} associated jobs. Remove the jobs first.`);
         return;
       }
 
@@ -344,11 +345,11 @@ export default function AdminCompaniesPage() {
       if (error) throw error;
 
       setCompanies(prev => prev.filter(c => c.id !== id));
-      toast.addSuccess('Company deleted successfully');
+      addSuccess('Company deleted successfully');
 
     } catch (error: any) {
       console.error('Error deleting company:', error);
-      toast.addError('Failed to delete company');
+      addError('Failed to delete company');
     }
   };
 
@@ -367,11 +368,11 @@ export default function AdminCompaniesPage() {
       setCompanies(prev => prev.map(c =>
         c.id === id ? { ...c, is_verified: !currentStatus } : c
       ));
-      toast.addSuccess(`Company ${!currentStatus ? 'verified' : 'unverified'}`);
+      addSuccess(`Company ${!currentStatus ? 'verified' : 'unverified'}`);
 
     } catch (error: any) {
       console.error('Error toggling verification:', error);
-      toast.addError('Failed to update verification status');
+      addError('Failed to update verification status');
     }
   };
 
@@ -390,11 +391,11 @@ export default function AdminCompaniesPage() {
       setCompanies(prev => prev.map(c =>
         c.id === id ? { ...c, is_featured: !currentStatus } : c
       ));
-      toast.addSuccess(`Company ${!currentStatus ? 'featured' : 'unfeatured'}`);
+      addSuccess(`Company ${!currentStatus ? 'featured' : 'unfeatured'}`);
 
     } catch (error: any) {
       console.error('Error toggling featured status:', error);
-      toast.addError('Failed to update featured status');
+      addError('Failed to update featured status');
     }
   };
 

@@ -114,7 +114,8 @@ const JOB_STATUSES = [
 export default function AdminJobsPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   // State
@@ -163,9 +164,9 @@ export default function AdminJobsPage() {
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
-      toast.addError('Access denied. Admin privileges required.');
+      addError('Access denied. Admin privileges required.');
     }
-  }, [user, authLoading, isAdmin, router, toast]);
+  }, [user, authLoading, isAdmin, router, addError]);
 
   // Fetch jobs and companies
   useEffect(() => {
@@ -202,7 +203,7 @@ export default function AdminJobsPage() {
 
     } catch (error: any) {
       console.error('Error fetching data:', error);
-      toast.addError('Failed to load jobs data');
+      addError('Failed to load jobs data');
     } finally {
       setIsLoading(false);
     }
@@ -212,7 +213,7 @@ export default function AdminJobsPage() {
     setIsRefreshing(true);
     await fetchData();
     setIsRefreshing(false);
-    toast.addSuccess('Jobs refreshed');
+    addSuccess('Jobs refreshed');
   };
 
   // Auto-generate slug from title
@@ -292,11 +293,11 @@ export default function AdminJobsPage() {
       ));
       setEditingId(null);
       resetForm();
-      toast.addSuccess('Job updated successfully');
+      addSuccess('Job updated successfully');
 
     } catch (error: any) {
       console.error('Error updating job:', error);
-      toast.addError('Failed to update job');
+      addError('Failed to update job');
     } finally {
       setIsSubmitting(false);
     }
@@ -315,11 +316,11 @@ export default function AdminJobsPage() {
       if (error) throw error;
 
       setJobs(prev => prev.filter(j => j.id !== id));
-      toast.addSuccess('Job deleted successfully');
+      addSuccess('Job deleted successfully');
 
     } catch (error: any) {
       console.error('Error deleting job:', error);
-      toast.addError('Failed to delete job');
+      addError('Failed to delete job');
     }
   };
 
@@ -341,11 +342,11 @@ export default function AdminJobsPage() {
       setJobs(prev => prev.map(j =>
         j.id === id ? { ...j, status: newStatus } : j
       ));
-      toast.addSuccess(`Job ${newStatus === 'active' ? 'activated' : 'paused'}`);
+      addSuccess(`Job ${newStatus === 'active' ? 'activated' : 'paused'}`);
 
     } catch (error: any) {
       console.error('Error toggling job status:', error);
-      toast.addError('Failed to update job status');
+      addError('Failed to update job status');
     }
   };
 

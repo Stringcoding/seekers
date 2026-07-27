@@ -83,7 +83,8 @@ interface RecentApplication {
 export default function AdminDashboard() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   // State
@@ -110,9 +111,9 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
-      toast.addError('Access denied. Admin privileges required.');
+      addError('Access denied. Admin privileges required.');
     }
-  }, [user, authLoading, isAdmin, router, toast]);
+  }, [user, authLoading, isAdmin, router, addError]);
 
   // Fetch dashboard data
   useEffect(() => {
@@ -295,7 +296,7 @@ export default function AdminDashboard() {
 
     } catch (error: any) {
       console.error('Error fetching dashboard data:', error);
-      toast.addError('Failed to load dashboard data');
+      addError('Failed to load dashboard data');
     } finally {
       setIsLoading(false);
     }
@@ -305,7 +306,7 @@ export default function AdminDashboard() {
     setIsRefreshing(true);
     await fetchDashboardData();
     setIsRefreshing(false);
-    toast.addSuccess('Dashboard metrics updated');
+    addSuccess('Dashboard metrics updated');
   };
 
   // Glassmorphic Status Pill Colors

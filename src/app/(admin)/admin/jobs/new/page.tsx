@@ -134,7 +134,8 @@ const JOB_STATUSES = [
 export default function NewJobPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -172,9 +173,9 @@ export default function NewJobPage() {
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
-      toast.addError('Access denied. Admin privileges required.');
+      addError('Access denied. Admin privileges required.');
     }
-  }, [user, authLoading, isAdmin, router, toast]);
+  }, [user, authLoading, isAdmin, router, addError]);
 
   // Fetch companies
   useEffect(() => {
@@ -194,7 +195,7 @@ export default function NewJobPage() {
       setCompanies(data || []);
     } catch (error: any) {
       console.error('Error fetching companies:', error);
-      toast.addError('Failed to load companies');
+      addError('Failed to load companies');
     } finally {
       setIsLoading(false);
     }
@@ -247,7 +248,7 @@ export default function NewJobPage() {
     e.preventDefault();
 
     if (!validateForm()) {
-      toast.addError('Please fix the errors before submitting');
+      addError('Please fix the errors before submitting');
       return;
     }
 
@@ -302,12 +303,12 @@ export default function NewJobPage() {
 
       if (error) throw error;
 
-      toast.addSuccess('Job created successfully!');
+      addSuccess('Job created successfully!');
       router.push(`/admin/jobs`);
 
     } catch (error: any) {
       console.error('Error creating job:', error);
-      toast.addError('Failed to create job');
+      addError('Failed to create job');
     } finally {
       setIsSubmitting(false);
     }
