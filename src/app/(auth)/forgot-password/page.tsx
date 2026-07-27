@@ -75,7 +75,7 @@ export default function ForgotPasswordPage() {
     setTouched(true);
 
     if (!validateEmail()) {
-      toast.addError('Please enter a valid email address');
+      toast.error('Please enter a valid email address');
       return;
     }
 
@@ -86,19 +86,19 @@ export default function ForgotPasswordPage() {
 
       if (error) {
         if (error.message?.includes('User not found')) {
-          toast.addError('No account found with this email address.');
+          toast.error('No account found with this email address.');
         } else {
-          toast.addError(error.message || 'Failed to send reset email');
+          toast.error(error.message || 'Failed to send reset email');
         }
         return;
       }
 
       setIsSubmitted(true);
-      toast.addSuccess('Password reset email sent! Check your inbox.');
+      toast.success('Password reset email sent! Check your inbox.');
       setResendCooldown(60);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
-      toast.addError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -113,15 +113,15 @@ export default function ForgotPasswordPage() {
       const { error } = await resetPassword(email);
 
       if (error) {
-        toast.addError(error.message || 'Failed to send reset email');
+        toast.error(error.message || 'Failed to send reset email');
         return;
       }
 
-      toast.addSuccess('Reset email resent! Check your inbox.');
+      toast.success('Reset email resent! Check your inbox.');
       setResendCooldown(60);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
-      toast.addError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setIsLoading(false);
     }
