@@ -148,7 +148,8 @@ export const DashboardStats = ({
     realTime = false,
 }: DashboardStatsProps) => {
     const { user } = useAuth();
-    const { toast } = useToast();
+    // ✅ FIXED: Use individual toast methods for consistency
+    const { addError, addSuccess } = useToast();
     const supabase = createClient();
 
     const [stats, setStats] = useState<StatItem[]>(initialStats || []);
@@ -257,17 +258,18 @@ export const DashboardStats = ({
                 ];
 
                 setStats(builtStats);
+                addSuccess('Dashboard stats updated successfully');
 
             } catch (error: any) {
                 console.error('Error fetching dashboard stats:', error);
-                toast.addError('Failed to load dashboard stats');
+                addError('Failed to load dashboard stats');
             } finally {
                 setLoading(false);
             }
         };
 
         fetchStats();
-    }, [userId, user, initialStats, supabase, toast]);
+    }, [userId, user, initialStats, supabase, addError, addSuccess]);
 
     // Column classes
     const columnClasses = {
