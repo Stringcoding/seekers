@@ -130,7 +130,8 @@ export const ShareJobModal = ({
   onShare,
   variant = 'default',
 }: ShareJobModalProps) => {
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addSuccess, addError } = useToast();
   const [isOpen, setIsOpen] = useState(controlledOpen || false);
   const [isCopied, setIsCopied] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -153,11 +154,11 @@ export const ShareJobModal = ({
     try {
       await navigator.clipboard.writeText(jobUrl);
       setIsCopied(true);
-      toast.addSuccess('Link copied to clipboard!');
+      addSuccess('Link copied to clipboard!');
       onShare?.('copy');
       setTimeout(() => setIsCopied(false), 3000);
     } catch (error) {
-      toast.addError('Failed to copy link');
+      addError('Failed to copy link');
     }
   };
 
@@ -188,7 +189,7 @@ export const ShareJobModal = ({
         onShare?.('native');
       } catch (error) {
         if ((error as Error).name !== 'AbortError') {
-          toast.addError('Failed to share');
+          addError('Failed to share');
         }
       }
     } else {

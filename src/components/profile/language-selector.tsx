@@ -130,7 +130,8 @@ export const LanguageSelector = ({
   onRemove,
   onProficiencyChange,
 }: LanguageSelectorProps) => {
-  const { toast } = useToast();
+  // Fixed: Changed to Option 2 for consistency
+  const { addSuccess, addError, addInfo } = useToast(); // Option 2: Direct method destructuring
   const [languages, setLanguages] = useState<Language[]>(selectedLanguages);
   const [searchQuery, setSearchQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -161,12 +162,14 @@ export const LanguageSelector = ({
   // Add language
   const addLanguage = (language: Language) => {
     if (languages.length >= maxLanguages) {
-      toast.addError(`You can only select up to ${maxLanguages} languages`);
+      // Fixed: Using Option 2
+      addError(`You can only select up to ${maxLanguages} languages`);
       return;
     }
 
     if (languages.some(l => l.code === language.code)) {
-      toast.addError(`${language.name} is already selected`);
+      // Fixed: Using Option 2
+      addError(`${language.name} is already selected`);
       return;
     }
 
@@ -178,7 +181,8 @@ export const LanguageSelector = ({
     setSelectedLanguage(null);
     setSearchQuery('');
     setIsOpen(false);
-    toast.addSuccess(`${language.name} added successfully`);
+    // Fixed: Using Option 2
+    addSuccess(`${language.name} added successfully`);
   };
 
   // Remove language
@@ -187,7 +191,8 @@ export const LanguageSelector = ({
     setLanguages(updated);
     onLanguagesChange?.(updated);
     onRemove?.(language);
-    toast.addInfo(`${language.name} removed`);
+    // Fixed: Using Option 2
+    addInfo(`${language.name} removed`);
   };
 
   // Update proficiency

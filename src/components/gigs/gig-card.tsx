@@ -89,7 +89,8 @@ export const GigCard = ({
   loading = false,
   index = 0,
 }: GigCardProps) => {
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addSuccess } = useToast();
   const [isHovered, setIsHovered] = useState(false);
   const [isSavedState, setIsSavedState] = useState(isSaved);
   const [isCopied, setIsCopied] = useState(false);
@@ -124,7 +125,7 @@ export const GigCard = ({
     const newState = !isSavedState;
     setIsSavedState(newState);
     onSave?.(gig.id);
-    toast.addSuccess(newState ? 'Gig saved successfully' : 'Gig removed from saved');
+    addSuccess(newState ? 'Gig saved successfully' : 'Gig removed from saved');
   };
 
   // Handle share
@@ -141,7 +142,7 @@ export const GigCard = ({
     } else {
       navigator.clipboard.writeText(`${window.location.origin}/gigs/${gig.slug}`);
       setIsCopied(true);
-      toast.addSuccess('Link copied to clipboard');
+      addSuccess('Link copied to clipboard');
       setTimeout(() => setIsCopied(false), 3000);
     }
   };

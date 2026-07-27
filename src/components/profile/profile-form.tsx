@@ -157,7 +157,8 @@ export const ProfileForm = ({
   variant = 'default',
 }: ProfileFormProps) => {
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [isLoading, setIsLoading] = useState(initialLoading);
@@ -335,7 +336,7 @@ export const ProfileForm = ({
     });
 
     if (!isValid) {
-      toast.addError('Please fix the errors before saving');
+      addError('Please fix the errors before saving');
       return;
     }
 
@@ -344,10 +345,10 @@ export const ProfileForm = ({
     try {
       await new Promise(resolve => setTimeout(resolve, 1000));
       onSave?.(formData);
-      toast.addSuccess('Profile saved successfully! 🎉');
+      addSuccess('Profile saved successfully! 🎉');
     } catch (error: any) {
       console.error('Error saving profile:', error);
-      toast.addError('Failed to save profile');
+      addError('Failed to save profile');
     } finally {
       setIsSaving(false);
     }

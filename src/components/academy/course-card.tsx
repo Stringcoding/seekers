@@ -119,7 +119,8 @@ export const CourseCard = ({
   loading = false,
   index = 0,
 }: CourseCardProps) => {
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addSuccess } = useToast();
   const [isHovered, setIsHovered] = useState(false);
   const [isSavedState, setIsSavedState] = useState(isSaved);
   const [isEnrolling, setIsEnrolling] = useState(false);
@@ -141,7 +142,7 @@ export const CourseCard = ({
     const newState = !isSavedState;
     setIsSavedState(newState);
     onSave?.(course.id);
-    toast.addSuccess(newState ? 'Course saved successfully' : 'Course removed from saved');
+    addSuccess(newState ? 'Course saved successfully' : 'Course removed from saved');
   };
 
   // Handle enroll
@@ -154,7 +155,7 @@ export const CourseCard = ({
     onEnroll?.(course.id);
     setTimeout(() => {
       setIsEnrolling(false);
-      toast.addSuccess('Successfully enrolled in the course! 🎉');
+      addSuccess('Successfully enrolled in the course! 🎉');
     }, 1500);
   };
 

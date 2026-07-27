@@ -127,7 +127,8 @@ export const ReportJobModal = ({
   variant = 'default',
 }: ReportJobModalProps) => {
   const { user, loading: authLoading }: any = useAuth();
-  const { toast }: any = useToast();
+  // Fixed: Changed to Option 2 for consistency
+  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
   const supabase = createClient();
 
   const [isOpen, setIsOpen] = useState(controlledOpen || false);
@@ -185,7 +186,8 @@ export const ReportJobModal = ({
 
   const handleSubmit = async () => {
     if (!validateForm()) {
-      toast.addError('Please fix the errors before submitting');
+      // Fixed: Using Option 2
+      addError('Please fix the errors before submitting');
       return;
     }
 
@@ -195,7 +197,8 @@ export const ReportJobModal = ({
       await new Promise(resolve => setTimeout(resolve, 1500));
 
       setIsSuccess(true);
-      toast.addSuccess('Report submitted successfully. We\'ll review it shortly.');
+      // Fixed: Using Option 2
+      addSuccess('Report submitted successfully. We\'ll review it shortly.');
       onReportSuccess?.();
 
       setTimeout(() => {
@@ -204,7 +207,8 @@ export const ReportJobModal = ({
 
     } catch (error: any) {
       console.error('Error submitting report:', error);
-      toast.addError('Failed to submit report');
+      // Fixed: Using Option 2
+      addError('Failed to submit report');
       onReportError?.(error.message || 'Failed to submit report');
     } finally {
       setIsSubmitting(false);

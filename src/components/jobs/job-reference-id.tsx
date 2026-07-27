@@ -76,7 +76,8 @@ export const JobReferenceId = ({
   onCopy,
   onView,
 }: JobReferenceIdProps) => {
-  const { toast } = useToast();
+  // Fixed: Changed to Option 2 for consistency
+  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
   const [isCopied, setIsCopied] = useState(false);
   const [isRevealed, setIsRevealed] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -109,14 +110,16 @@ export const JobReferenceId = ({
     try {
       await navigator.clipboard.writeText(referenceId);
       setIsCopied(true);
-      toast.addSuccess('Reference ID copied to clipboard');
+      // Fixed: Using Option 2
+      addSuccess('Reference ID copied to clipboard');
       onCopy?.();
 
       setTimeout(() => {
         setIsCopied(false);
       }, 3000);
     } catch (error) {
-      toast.addError('Failed to copy reference ID');
+      // Fixed: Using Option 2
+      addError('Failed to copy reference ID');
     }
   };
 
@@ -265,7 +268,8 @@ export const ReferenceIdCard = ({
   trackable = true,
   onCopy,
 }: ReferenceIdCardProps) => {
-  const { toast } = useToast();
+  // Fixed: Changed to Option 2 for consistency
+  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
   const [isCopied, setIsCopied] = useState(false);
   const [isRevealed, setIsRevealed] = useState(false);
 
@@ -273,11 +277,13 @@ export const ReferenceIdCard = ({
     try {
       await navigator.clipboard.writeText(referenceId);
       setIsCopied(true);
-      toast.addSuccess('Reference ID copied to clipboard');
+      // Fixed: Using Option 2
+      addSuccess('Reference ID copied to clipboard');
       onCopy?.();
       setTimeout(() => setIsCopied(false), 3000);
     } catch (error) {
-      toast.addError('Failed to copy reference ID');
+      // Fixed: Using Option 2
+      addError('Failed to copy reference ID');
     }
   };
 

@@ -72,7 +72,8 @@ import {
   Trophy as TrophyIcon,
   Medal as MedalIcon,
   Crown as CrownIcon,
-  Sparkle
+  Sparkle,
+  AtSign
 } from 'lucide-react';
 import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
@@ -117,7 +118,8 @@ export const ProfileCompleteness = ({
   autoCalculate = true,
 }: ProfileCompletenessProps) => {
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError } = useToast();
   const supabase = createClient();
 
   const [profile, setProfile] = useState<any>(null);

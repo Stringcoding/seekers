@@ -58,7 +58,8 @@ export default function SignInPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn, user } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess, addInfo } = useToast();
 
   const [formData, setFormData] = useState({
     email: '',
@@ -77,9 +78,9 @@ export default function SignInPage() {
     const verified = searchParams.get('verified');
     if (verified === 'true') {
       setIsVerificationSuccess(true);
-      toast.addSuccess('Email verified successfully! Please sign in.');
+      addSuccess('Email verified successfully! Please sign in.');
     }
-  }, [searchParams, toast]);
+  }, [searchParams, addSuccess]);
 
   // Redirect if user is already authenticated
   useEffect(() => {
@@ -139,7 +140,7 @@ export default function SignInPage() {
     e.preventDefault();
 
     if (!validateAll()) {
-      toast.addError('Please fix the errors before continuing');
+      addError('Please fix the errors before continuing');
       return;
     }
 
@@ -150,34 +151,34 @@ export default function SignInPage() {
 
       if (error) {
         if (error.message?.includes('Invalid login credentials')) {
-          toast.addError('Invalid email or password. Please try again.');
+          addError('Invalid email or password. Please try again.');
         } else if (error.message?.includes('Email not confirmed')) {
-          toast.addError('Please verify your email before signing in. Check your inbox.');
+          addError('Please verify your email before signing in. Check your inbox.');
         } else {
-          toast.addError(error.message || 'Failed to sign in');
+          addError(error.message || 'Failed to sign in');
         }
         setIsLoading(false);
         return;
       }
 
-      toast.addSuccess('Welcome back! Redirecting to your dashboard...');
+      addSuccess('Welcome back! Redirecting to your dashboard...');
 
       setTimeout(() => {
         router.push('/dashboard');
       }, 1000);
     } catch (err: any) {
       const errorMessage = err?.message || 'An unexpected error occurred';
-      toast.addError(errorMessage);
+      addError(errorMessage);
       setIsLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
-    toast.addInfo('Google sign-in coming soon!');
+    addInfo('Google sign-in coming soon!');
   };
 
   const handleGithubSignIn = async () => {
-    toast.addInfo('GitHub sign-in coming soon!');
+    addInfo('GitHub sign-in coming soon!');
   };
 
   return (
