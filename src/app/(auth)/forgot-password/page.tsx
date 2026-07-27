@@ -32,7 +32,8 @@ import { useToast } from '@/providers/toast-provider';
 
 export default function ForgotPasswordPage() {
   const { resetPassword } = useAuth();
-  const { toast } = useToast();
+  // Fixed: Changed to Option 2 for consistency
+  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
 
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -75,7 +76,8 @@ export default function ForgotPasswordPage() {
     setTouched(true);
 
     if (!validateEmail()) {
-      toast.error('Please enter a valid email address');
+      // Fixed: Using Option 2
+      addError('Please enter a valid email address');
       return;
     }
 
@@ -86,19 +88,23 @@ export default function ForgotPasswordPage() {
 
       if (error) {
         if (error.message?.includes('User not found')) {
-          toast.error('No account found with this email address.');
+          // Fixed: Using Option 2
+          addError('No account found with this email address.');
         } else {
-          toast.error(error.message || 'Failed to send reset email');
+          // Fixed: Using Option 2
+          addError(error.message || 'Failed to send reset email');
         }
         return;
       }
 
       setIsSubmitted(true);
-      toast.success('Password reset email sent! Check your inbox.');
+      // Fixed: Using Option 2
+      addSuccess('Password reset email sent! Check your inbox.');
       setResendCooldown(60);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
-      toast.error(errorMessage);
+      // Fixed: Using Option 2
+      addError(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -113,15 +119,18 @@ export default function ForgotPasswordPage() {
       const { error } = await resetPassword(email);
 
       if (error) {
-        toast.error(error.message || 'Failed to send reset email');
+        // Fixed: Using Option 2
+        addError(error.message || 'Failed to send reset email');
         return;
       }
 
-      toast.success('Reset email resent! Check your inbox.');
+      // Fixed: Using Option 2
+      addSuccess('Reset email resent! Check your inbox.');
       setResendCooldown(60);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
-      toast.error(errorMessage);
+      // Fixed: Using Option 2
+      addError(errorMessage);
     } finally {
       setIsLoading(false);
     }
