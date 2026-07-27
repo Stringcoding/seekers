@@ -1,454 +1,395 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
-  X,
+  Mail,
+  ArrowLeft,
+  Sparkles,
   CheckCircle,
   AlertCircle,
-  AlertTriangle,
-  Info,
+  Shield,
+  Users,
+  Briefcase,
+  Award,
   Loader2,
-  Sparkles,
-  Bell
+  Send,
+  ArrowRight,
+  Lock,
+  Key,
+  ShieldCheck,
+  MailCheck,
+  Clock,
+  Info
 } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils/cn';
+import { useAuth } from '@/providers/auth-provider';
+import { useToast } from '@/providers/toast-provider';
 
-// Types
-export type ToastVariant = 'success' | 'error' | 'warning' | 'info' | 'loading' | 'premium';
-export type ToastPosition = 'top-right' | 'top-left' | 'top-center' | 'bottom-right' | 'bottom-left' | 'bottom-center';
+export default function ForgotPasswordPage() {
+  const { resetPassword } = useAuth();
+  const { toast } = useToast();
 
-export interface Toast {
-  id: string;
-  title?: string;
-  message: string;
-  variant: ToastVariant;
-  duration?: number;
-  position?: ToastPosition;
-  action?: {
-    label: string;
-    onClick: () => void;
+  const [email, setEmail] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [error, setError] = useState('');
+  const [touched, setTouched] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Cooldown countdown timer effect
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => prev - 1);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  const validateEmail = (val: string = email) => {
+    if (!val.trim()) {
+      setError('Email is required');
+      return false;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+      setError('Please enter a valid email address');
+      return false;
+    }
+    setError('');
+    return true;
   };
-  icon?: React.ReactNode;
-  dismissible?: boolean;
-  onDismiss?: () => void;
-  createdAt: number;
-}
 
-export interface ToastContextType {
-  toasts: Toast[];
-  addToast: (toast: Omit<Toast, 'id' | 'createdAt'>) => string;
-  addSuccess: (message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => string;
-  addError: (message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => string;
-  addWarning: (message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => string;
-  addInfo: (message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => string;
-  addLoading: (message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => string;
-  addPremium: (message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => string;
-  removeToast: (id: string) => void;
-  updateToast: (id: string, toast: Partial<Omit<Toast, 'id' | 'createdAt'>>) => void;
-  clearAll: () => void;
-  clearSuccess: () => void;
-  clearError: () => void;
-}
-
-const ToastContext = createContext<ToastContextType | undefined>(undefined);
-
-interface ToastProviderProps {
-  children: React.ReactNode;
-  defaultPosition?: ToastPosition;
-  defaultDuration?: number;
-  maxToasts?: number;
-  closeOnClick?: boolean;
-  pauseOnHover?: boolean;
-}
-
-// Toast icon mapping
-const getToastIcon = (variant: ToastVariant) => {
-  const icons = {
-    success: <CheckCircle className="h-5 w-5 text-emerald-500" />,
-    error: <AlertCircle className="h-5 w-5 text-destructive" />,
-    warning: <AlertTriangle className="h-5 w-5 text-amber-500" />,
-    info: <Info className="h-5 w-5 text-sky-500" />,
-    loading: <Loader2 className="h-5 w-5 text-primary animate-spin" />,
-    premium: <Sparkles className="h-5 w-5 text-primary" />,
+  const handleBlur = () => {
+    setTouched(true);
+    validateEmail();
   };
-  return icons[variant] || icons.info;
-};
 
-// Toast color mapping
-const getToastStyles = (variant: ToastVariant) => {
-  const styles = {
-    success: 'border-emerald-500/20 bg-emerald-500/10 dark:bg-emerald-500/20',
-    error: 'border-destructive/20 bg-destructive/10 dark:bg-destructive/20',
-    warning: 'border-amber-500/20 bg-amber-500/10 dark:bg-amber-500/20',
-    info: 'border-sky-500/20 bg-sky-500/10 dark:bg-sky-500/20',
-    loading: 'border-primary/20 bg-primary/10 dark:bg-primary/20',
-    premium: 'border-primary/30 bg-gradient-to-r from-primary/20 via-primary/10 to-primary/20 dark:from-primary/30 dark:via-primary/20 dark:to-primary/30',
-  };
-  return styles[variant] || styles.info;
-};
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTouched(true);
 
-// Position styles
-const getPositionStyles = (position: ToastPosition): string => {
-  const positions = {
-    'top-right': 'top-4 right-4',
-    'top-left': 'top-4 left-4',
-    'top-center': 'top-4 left-1/2 -translate-x-1/2',
-    'bottom-right': 'bottom-4 right-4',
-    'bottom-left': 'bottom-4 left-4',
-    'bottom-center': 'bottom-4 left-1/2 -translate-x-1/2',
-  };
-  return positions[position] || positions['top-right'];
-};
-
-export const ToastProvider = ({
-  children,
-  defaultPosition = 'top-right',
-  defaultDuration = 4000,
-  maxToasts = 5,
-  closeOnClick = true,
-  pauseOnHover = true,
-}: ToastProviderProps) => {
-  const [toasts, setToasts] = useState<Toast[]>([]);
-  const [paused, setPaused] = useState(false);
-
-  // Generate unique ID
-  const generateId = useCallback(() => {
-    return `toast-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  }, []);
-
-  // Add toast
-  const addToast = useCallback((toast: Omit<Toast, 'id' | 'createdAt'>): string => {
-    const id = generateId();
-    const newToast: Toast = {
-      ...toast,
-      id,
-      createdAt: Date.now(),
-      duration: toast.duration ?? defaultDuration,
-      position: toast.position ?? defaultPosition,
-      dismissible: toast.dismissible ?? true,
-    };
-
-    setToasts(prev => {
-      // Remove oldest if exceeds max
-      const updated = [...prev, newToast];
-      if (updated.length > maxToasts) {
-        return updated.slice(updated.length - maxToasts);
-      }
-      return updated;
-    });
-
-    // Auto dismiss
-    if (newToast.duration > 0 && newToast.variant !== 'loading') {
-      setTimeout(() => {
-        removeToast(id);
-      }, newToast.duration);
+    if (!validateEmail()) {
+      toast.addError('Please enter a valid email address');
+      return;
     }
 
-    return id;
-  }, [generateId, defaultDuration, defaultPosition, maxToasts]);
+    setIsLoading(true);
 
-  // Remove toast
-  const removeToast = useCallback((id: string) => {
-    setToasts(prev => {
-      const toast = prev.find(t => t.id === id);
-      if (toast?.onDismiss) {
-        toast.onDismiss();
+    try {
+      const { error } = await resetPassword(email);
+
+      if (error) {
+        if (error.message?.includes('User not found')) {
+          toast.addError('No account found with this email address.');
+        } else {
+          toast.addError(error.message || 'Failed to send reset email');
+        }
+        return;
       }
-      return prev.filter(t => t.id !== id);
-    });
-  }, []);
 
-  // Update toast
-  const updateToast = useCallback((id: string, updates: Partial<Omit<Toast, 'id' | 'createdAt'>>) => {
-    setToasts(prev =>
-      prev.map(toast =>
-        toast.id === id ? { ...toast, ...updates } : toast
-      )
-    );
-  }, []);
-
-  // Convenience methods
-  const addSuccess = useCallback((message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => {
-    return addToast({ message, variant: 'success', ...options });
-  }, [addToast]);
-
-  const addError = useCallback((message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => {
-    return addToast({ message, variant: 'error', ...options });
-  }, [addToast]);
-
-  const addWarning = useCallback((message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => {
-    return addToast({ message, variant: 'warning', ...options });
-  }, [addToast]);
-
-  const addInfo = useCallback((message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => {
-    return addToast({ message, variant: 'info', ...options });
-  }, [addToast]);
-
-  const addLoading = useCallback((message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => {
-    return addToast({ message, variant: 'loading', duration: 0, ...options });
-  }, [addToast]);
-
-  const addPremium = useCallback((message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => {
-    return addToast({ message, variant: 'premium', ...options });
-  }, [addToast]);
-
-  // Clear all toasts
-  const clearAll = useCallback(() => {
-    setToasts([]);
-  }, []);
-
-  // Clear by variant
-  const clearSuccess = useCallback(() => {
-    setToasts(prev => prev.filter(t => t.variant !== 'success'));
-  }, []);
-
-  const clearError = useCallback(() => {
-    setToasts(prev => prev.filter(t => t.variant !== 'error'));
-  }, []);
-
-  // Group toasts by position
-  const getToastsByPosition = useCallback(() => {
-    const groups: Record<ToastPosition, Toast[]> = {
-      'top-right': [],
-      'top-left': [],
-      'top-center': [],
-      'bottom-right': [],
-      'bottom-left': [],
-      'bottom-center': [],
-    };
-
-    toasts.forEach(toast => {
-      const position = toast.position || defaultPosition;
-      if (groups[position]) {
-        groups[position].push(toast);
-      }
-    });
-
-    return groups;
-  }, [toasts, defaultPosition]);
-
-  const toastGroups = getToastsByPosition();
-
-  // Render individual toast
-  const renderToast = (toast: Toast) => {
-    const isDismissible = toast.dismissible !== false;
-    const icon = toast.icon || getToastIcon(toast.variant);
-
-    return (
-      <div
-        key={toast.id}
-        className={cn(
-          'relative flex items-start gap-3 p-4 rounded-xl border shadow-lg backdrop-blur-sm transition-all duration-300',
-          'animate-in slide-in-from-top-2 fade-in duration-300',
-          'max-w-sm w-full',
-          getToastStyles(toast.variant),
-          closeOnClick && 'cursor-pointer hover:shadow-xl hover:scale-[1.02]',
-          pauseOnHover && 'hover:opacity-90'
-        )}
-        onClick={() => {
-          if (closeOnClick) {
-            removeToast(toast.id);
-          }
-          if (toast.action) {
-            toast.action.onClick();
-          }
-        }}
-        onMouseEnter={() => pauseOnHover && setPaused(true)}
-        onMouseLeave={() => pauseOnHover && setPaused(false)}
-        role="alert"
-        aria-live="polite"
-      >
-        {/* Icon */}
-        <div className="flex-shrink-0 mt-0.5">
-          {icon}
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          {toast.title && (
-            <div className="font-semibold text-sm text-foreground">
-              {toast.title}
-            </div>
-          )}
-          <div className="text-sm text-muted-foreground">
-            {toast.message}
-          </div>
-          {toast.action && !closeOnClick && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                toast.action?.onClick();
-              }}
-              className="mt-2 text-xs font-medium text-primary hover:text-primary-600 transition-colors"
-            >
-              {toast.action.label}
-            </button>
-          )}
-        </div>
-
-        {/* Close button */}
-        {isDismissible && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              removeToast(toast.id);
-            }}
-            className="flex-shrink-0 p-1 rounded-lg hover:bg-background/20 transition-colors"
-            aria-label="Dismiss toast"
-          >
-            <X className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
-          </button>
-        )}
-
-        {/* Progress bar */}
-        {toast.duration && toast.duration > 0 && toast.variant !== 'loading' && (
-          <div className="absolute bottom-0 left-0 right-0 h-1 bg-foreground/10 rounded-b-xl overflow-hidden">
-            <div
-              className="h-full bg-primary/50 rounded-b-xl transition-all duration-[linear]"
-              style={{
-                width: '100%',
-                animation: `shrink ${toast.duration}ms linear forwards`,
-                animationPlayState: paused ? 'paused' : 'running',
-              }}
-            />
-          </div>
-        )}
-      </div>
-    );
+      setIsSubmitted(true);
+      toast.addSuccess('Password reset email sent! Check your inbox.');
+      setResendCooldown(60);
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
+      toast.addError(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const value: ToastContextType = {
-    toasts,
-    addToast,
-    addSuccess,
-    addError,
-    addWarning,
-    addInfo,
-    addLoading,
-    addPremium,
-    removeToast,
-    updateToast,
-    clearAll,
-    clearSuccess,
-    clearError,
+  const handleResend = async () => {
+    if (resendCooldown > 0 || isLoading) return;
+
+    setIsLoading(true);
+
+    try {
+      const { error } = await resetPassword(email);
+
+      if (error) {
+        toast.addError(error.message || 'Failed to send reset email');
+        return;
+      }
+
+      toast.addSuccess('Reset email resent! Check your inbox.');
+      setResendCooldown(60);
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
+      toast.addError(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const formatCooldown = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
   };
 
   return (
-    <ToastContext.Provider value={value}>
-      {children}
+    <div className="min-h-screen bg-background flex selection:bg-primary/20 selection:text-primary">
+      {/* Left Side - Branding */}
+      <div className="hidden lg:flex flex-1 bg-gradient-to-br from-primary via-primary/90 to-primary/80 text-primary-foreground relative overflow-hidden">
+        {/* Ambient Glow Effects */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-20 -right-20 w-64 h-64 bg-white/10 rounded-full blur-3xl" />
+          <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-white/10 rounded-full blur-3xl" />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-white/5 rounded-full blur-3xl" />
+        </div>
 
-      {/* Toast containers */}
-      {Object.entries(toastGroups).map(([position, positionToasts]) => {
-        if (positionToasts.length === 0) return null;
+        <div className="relative z-10 flex flex-col justify-between p-16 max-w-xl mx-auto w-full">
+          <div>
+            <Badge className="bg-white/15 text-white backdrop-blur-md border-white/20 hover:bg-white/20 w-fit mb-6 px-3 py-1">
+              <Key className="h-3.5 w-3.5 mr-1.5" />
+              Reset Password
+            </Badge>
+            <h2 className="text-4xl font-bold tracking-tight mb-4">
+              Don't Worry, We've Got You
+            </h2>
+            <p className="text-primary-foreground/80 text-lg mb-8 leading-relaxed">
+              Enter your email address and we'll send you a link to reset your password and get back to your AI career.
+            </p>
 
-        return (
-          <div
-            key={position}
-            className={cn(
-              'fixed z-50 flex flex-col gap-2 pointer-events-none',
-              getPositionStyles(position as ToastPosition),
-              // Animation for container
-              'transition-all duration-300'
-            )}
-          >
-            {positionToasts.map(toast => (
-              <div key={toast.id} className="pointer-events-auto w-full">
-                {renderToast(toast)}
-              </div>
-            ))}
+            <div className="space-y-3.5">
+              {[
+                'Secure password reset link sent to your email',
+                'Link expires in 1 hour for security',
+                'Create a new strong password',
+                'Get back to finding AI opportunities',
+              ].map((feature, index) => (
+                <div key={index} className="flex items-center gap-3">
+                  <div className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
+                    <CheckCircle className="h-3 w-3 text-white" />
+                  </div>
+                  <span className="text-primary-foreground/90 text-sm font-medium">{feature}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        );
-      })}
 
-      {/* Add keyframe animation */}
-      <style jsx>{`
-        @keyframes shrink {
-          from {
-            width: 100%;
-          }
-          to {
-            width: 0%;
-          }
-        }
-      `}</style>
-    </ToastContext.Provider>
+          <div className="space-y-6">
+            <div className="p-4 rounded-xl bg-white/10 border border-white/15 backdrop-blur-md">
+              <div className="flex items-center gap-3">
+                <ShieldCheck className="h-5 w-5 text-white/80 flex-shrink-0" />
+                <p className="text-xs text-primary-foreground/80 leading-relaxed">
+                  Your account security is our priority. Reset links are uniquely generated and end-to-end encrypted.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-white/15 text-xs text-primary-foreground/80">
+              <span className="flex items-center gap-1.5">
+                <Users className="h-4 w-4" /> 10K+ Members
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Briefcase className="h-4 w-4" /> 1,622+ Jobs
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Shield className="h-4 w-4" /> Secure
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Side - Form */}
+      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8 py-12">
+        <div className="w-full max-w-md space-y-8">
+          {/* Logo & Back */}
+          <div className="flex items-center justify-between">
+            <Link href="/" className="flex items-center gap-2.5 group">
+              <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center shadow-md shadow-primary/25 group-hover:scale-105 transition-transform duration-200">
+                <Sparkles className="h-5 w-5 text-primary-foreground" />
+              </div>
+              <div className="flex flex-col">
+                <span className="text-xl font-bold tracking-tight text-foreground">
+                  AI<span className="text-primary">Seeker</span>
+                </span>
+                <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold leading-none">
+                  Reset Password
+                </span>
+              </div>
+            </Link>
+
+            <Link
+              href="/sign-in"
+              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Sign In
+            </Link>
+          </div>
+
+          {/* Header */}
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              Forgot Password?
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1.5">
+              No worries! Enter your email and we'll send you a reset link.
+            </p>
+          </div>
+
+          {isSubmitted ? (
+            /* Success State */
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center">
+                <div className="w-14 h-14 mx-auto rounded-full bg-emerald-500/20 flex items-center justify-center mb-4">
+                  <MailCheck className="h-7 w-7 text-emerald-600 dark:text-emerald-400" />
+                </div>
+                <h2 className="text-lg font-bold text-foreground mb-1">Check Your Email</h2>
+                <p className="text-xs text-muted-foreground">
+                  We've sent a password reset link to <br />
+                  <span className="font-semibold text-foreground text-sm">{email}</span>
+                </p>
+                <p className="text-xs text-muted-foreground mt-4 flex items-center justify-center gap-1.5 font-medium">
+                  <Clock className="h-3.5 w-3.5 text-primary" />
+                  The link will expire in 1 hour
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <Button
+                  onClick={handleResend}
+                  disabled={resendCooldown > 0 || isLoading}
+                  className="w-full gap-2 font-semibold"
+                  variant="outline"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Sending...
+                    </>
+                  ) : resendCooldown > 0 ? (
+                    <>
+                      <Clock className="h-4 w-4" />
+                      Resend in {formatCooldown(resendCooldown)}
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4" />
+                      Resend Email
+                    </>
+                  )}
+                </Button>
+
+                <Link href="/sign-in" className="block">
+                  <Button className="w-full gap-2 font-semibold">
+                    <ArrowLeft className="h-4 w-4" />
+                    Back to Sign In
+                  </Button>
+                </Link>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3">
+                <Info className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-800 dark:text-amber-300">
+                  Didn't receive the email? Check your spam folder or try resending after the cooldown period.
+                </p>
+              </div>
+            </div>
+          ) : (
+            /* Request Form */
+            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+              <div className="space-y-1.5">
+                <label htmlFor="email" className="block text-xs font-semibold text-foreground uppercase tracking-wider">
+                  Email Address <span className="text-destructive">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="name@example.com"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (touched) validateEmail(e.target.value);
+                    }}
+                    onBlur={handleBlur}
+                    aria-invalid={!!(touched && error)}
+                    aria-describedby={touched && error ? 'email-error' : undefined}
+                    className={cn(
+                      'pl-9 transition-colors',
+                      touched && error && 'border-destructive focus-visible:ring-destructive'
+                    )}
+                    disabled={isLoading}
+                    autoFocus
+                  />
+                </div>
+                {touched && error ? (
+                  <p id="email-error" className="text-xs text-destructive font-medium flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {error}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Enter the email address associated with your AI Seeker account.
+                  </p>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                className="w-full gap-2 font-semibold shadow-md shadow-primary/20"
+                size="lg"
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Sending Reset Link...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" />
+                    Send Reset Link
+                    <ArrowRight className="h-4 w-4 ml-auto" />
+                  </>
+                )}
+              </Button>
+
+              <p className="text-center text-xs text-muted-foreground pt-2">
+                Remember your password?{' '}
+                <Link href="/sign-in" className="text-primary hover:underline font-semibold">
+                  Sign In
+                </Link>
+              </p>
+            </form>
+          )}
+
+          {/* Trust Indicators */}
+          <div className="pt-4 border-t border-border space-y-3">
+            <div className="flex items-center justify-center gap-4 text-[11px] font-medium text-muted-foreground">
+              <span className="flex items-center gap-1">
+                <Shield className="h-3.5 w-3.5 text-primary" /> Encrypted
+              </span>
+              <span>•</span>
+              <span className="flex items-center gap-1">
+                <Users className="h-3.5 w-3.5 text-primary" /> 10K+ Members
+              </span>
+              <span>•</span>
+              <span className="flex items-center gap-1">
+                <Award className="h-3.5 w-3.5 text-primary" /> 4.8/5 Rating
+              </span>
+            </div>
+
+            <p className="text-[11px] text-center text-muted-foreground/80 flex items-center justify-center gap-1">
+              <Lock className="h-3 w-3" />
+              Your information is secure and confidential
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
   );
-};
-
-// Custom hook to use toast context
-export const useToast = (): ToastContextType => {
-  const context = useContext(ToastContext);
-  if (context === undefined) {
-    throw new Error('useToast must be used within a ToastProvider');
-  }
-  return context;
-};
-
-// Utility hook for common toast patterns
-export const useToastHelpers = () => {
-  const toast = useToast();
-
-  const showSuccess = useCallback((message: string, title?: string) => {
-    return toast.addSuccess(message, { title });
-  }, [toast]);
-
-  const showError = useCallback((message: string, title?: string) => {
-    return toast.addError(message, { title });
-  }, [toast]);
-
-  const showWarning = useCallback((message: string, title?: string) => {
-    return toast.addWarning(message, { title });
-  }, [toast]);
-
-  const showInfo = useCallback((message: string, title?: string) => {
-    return toast.addInfo(message, { title });
-  }, [toast]);
-
-  const showLoading = useCallback((message: string, title?: string) => {
-    return toast.addLoading(message, { title });
-  }, [toast]);
-
-  const showPremium = useCallback((message: string, title?: string) => {
-    return toast.addPremium(message, { title });
-  }, [toast]);
-
-  const showPromise = useCallback(async <T,>(
-    promise: Promise<T>,
-    messages: {
-      loading: string;
-      success: string;
-      error: string;
-    }
-  ): Promise<T> => {
-    const id = toast.addLoading(messages.loading);
-
-    try {
-      const result = await promise;
-      toast.updateToast(id, {
-        variant: 'success',
-        message: messages.success,
-        duration: 3000,
-      });
-      return result;
-    } catch (error) {
-      toast.updateToast(id, {
-        variant: 'error',
-        message: messages.error,
-        duration: 5000,
-      });
-      throw error;
-    }
-  }, [toast]);
-
-  return {
-    showSuccess,
-    showError,
-    showWarning,
-    showInfo,
-    showLoading,
-    showPremium,
-    showPromise,
-  };
-};
-
-export default ToastProvider;
+}
