@@ -112,7 +112,8 @@ export const ApplyModal = ({
 }: ApplyModalProps) => {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  // Fixed: Changed to Option 2 for consistency
+  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
   const supabase = createClient() as any;
 
   const [isOpen, setIsOpen] = useState(controlledOpen || false);
@@ -296,7 +297,8 @@ export const ApplyModal = ({
     }
 
     if (!validateForm()) {
-      toast.addError('Please fix the errors before continuing');
+      // Fixed: Using Option 2
+      addError('Please fix the errors before continuing');
       return;
     }
 
@@ -338,7 +340,8 @@ export const ApplyModal = ({
         });
 
       setIsSuccess(true);
-      toast.addSuccess('Application submitted successfully! 🎉');
+      // Fixed: Using Option 2
+      addSuccess('Application submitted successfully! 🎉');
       onApplySuccess?.();
 
       // Close modal after delay
@@ -351,7 +354,8 @@ export const ApplyModal = ({
 
     } catch (error: any) {
       console.error('Error applying to job:', error);
-      toast.addError(error.message || 'Failed to submit application');
+      // Fixed: Using Option 2
+      addError(error.message || 'Failed to submit application');
       onApplyError?.(error.message || 'Failed to submit application');
     } finally {
       setIsSubmitting(false);
@@ -404,7 +408,8 @@ export const ApplyModal = ({
         window.open(targetUrl, '_blank');
       }
 
-      toast.addSuccess('Application started! You will be redirected to the employer\'s site.');
+      // Fixed: Using Option 2
+      addSuccess('Application started! You will be redirected to the employer\'s site.');
       onApplySuccess?.();
 
       // Close modal
@@ -412,7 +417,8 @@ export const ApplyModal = ({
 
     } catch (error: any) {
       console.error('Error processing application:', error);
-      toast.addError(error.message || 'Failed to process application');
+      // Fixed: Using Option 2
+      addError(error.message || 'Failed to process application');
     } finally {
       setIsLoading(false);
     }
