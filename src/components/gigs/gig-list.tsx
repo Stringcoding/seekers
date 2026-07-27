@@ -314,7 +314,7 @@ export const GigList = ({
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   // Fixed: Changed from Option 1 to Option 2 for better Vercel compatibility
-  const { addSuccess } = useToast(); // Option 2: Direct method destructuring
+  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
 
   // Filter gigs
   const filteredGigs = gigs.filter((gig: any) => {
