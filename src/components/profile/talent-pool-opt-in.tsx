@@ -135,7 +135,8 @@ export const TalentPoolOptIn = ({
   initialData,
 }: TalentPoolOptInProps) => {
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  // Fixed: Changed to Option 2 for consistency
+  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
   const supabase: any = createClient();
 
   const [isLoading, setIsLoading] = useState(initialLoading);
@@ -272,12 +273,14 @@ export const TalentPoolOptIn = ({
 
       setIsOptedIn(true);
       setProfile((prev: any) => ({ ...prev, opt_in_talent_pool: true }));
-      toast.addSuccess('You have been added to the Talent Pool! 🎉');
+      // Fixed: Using Option 2
+      addSuccess('You have been added to the Talent Pool! 🎉');
       onOptIn?.();
 
     } catch (error: any) {
       console.error('Error opting in:', error);
-      toast.addError('Failed to opt in to Talent Pool');
+      // Fixed: Using Option 2
+      addError('Failed to opt in to Talent Pool');
     } finally {
       setIsSubmitting(false);
     }
@@ -306,12 +309,14 @@ export const TalentPoolOptIn = ({
 
       setIsOptedIn(false);
       setProfile((prev: any) => ({ ...prev, opt_in_talent_pool: false }));
-      toast.addSuccess('You have been removed from the Talent Pool');
+      // Fixed: Using Option 2
+      addSuccess('You have been removed from the Talent Pool');
       onOptOut?.();
 
     } catch (error: any) {
       console.error('Error opting out:', error);
-      toast.addError('Failed to opt out of Talent Pool');
+      // Fixed: Using Option 2
+      addError('Failed to opt out of Talent Pool');
     } finally {
       setIsSubmitting(false);
     }
@@ -339,13 +344,15 @@ export const TalentPoolOptIn = ({
 
       if (error) throw error;
 
-      toast.addSuccess('Preferences saved successfully!');
+      // Fixed: Using Option 2
+      addSuccess('Preferences saved successfully!');
       onUpdate?.(formData);
       setShowSettings(false);
 
     } catch (error: any) {
       console.error('Error saving preferences:', error);
-      toast.addError('Failed to save preferences');
+      // Fixed: Using Option 2
+      addError('Failed to save preferences');
     } finally {
       setIsSubmitting(false);
     }
