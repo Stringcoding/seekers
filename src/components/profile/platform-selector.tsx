@@ -343,7 +343,8 @@ export const PlatformSelector = ({
   showCategories = true,
   categories = ['ai_training', 'data_annotation', 'development', 'research', 'consulting', 'other'],
 }: PlatformSelectorProps) => {
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addSuccess, addError, addInfo } = useToast();
   const [platforms, setPlatforms] = useState<string[]>(selectedPlatforms);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -388,10 +389,10 @@ export const PlatformSelector = ({
       onPlatformsChange?.(updated);
       onRemove?.(platformId);
       const platform = getPlatform(platformId);
-      toast.addInfo(`${platform?.name || 'Platform'} removed`);
+      addInfo(`${platform?.name || 'Platform'} removed`);
     } else {
       if (platforms.length >= maxPlatforms) {
-        toast.addError(`You can only select up to ${maxPlatforms} platforms`);
+        addError(`You can only select up to ${maxPlatforms} platforms`);
         return;
       }
       const updated = [...platforms, platformId];
@@ -399,7 +400,7 @@ export const PlatformSelector = ({
       onPlatformsChange?.(updated);
       onAdd?.(platformId);
       const platform = getPlatform(platformId);
-      toast.addSuccess(`${platform?.name || 'Platform'} added`);
+      addSuccess(`${platform?.name || 'Platform'} added`);
     }
   };
 
