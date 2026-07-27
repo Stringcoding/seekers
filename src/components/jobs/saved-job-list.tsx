@@ -101,7 +101,8 @@ export const SavedJobList = ({
 }: SavedJobListProps) => {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  // Fixed: Changed to Option 2 for consistency
+  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
   const supabase = createClient();
 
   // State
@@ -194,14 +195,15 @@ export const SavedJobList = ({
         setFilteredJobs(data || []);
       } catch (error: any) {
         console.error('Error fetching saved jobs:', error);
-        toast.addError('Failed to load saved jobs');
+        // Fixed: Using Option 2
+        addError('Failed to load saved jobs');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchSavedJobs();
-  }, [user, limit, supabase, toast]);
+  }, [user, limit, supabase, addError]);
 
   // Filter and sort jobs
   useEffect(() => {
@@ -256,11 +258,13 @@ export const SavedJobList = ({
       if (error) throw error;
 
       setSavedJobs(prev => prev.filter(job => job.id !== savedJobId));
-      toast.addSuccess('Job removed from saved list');
+      // Fixed: Using Option 2
+      addSuccess('Job removed from saved list');
       onRemove?.(savedJobId);
     } catch (error: any) {
       console.error('Error removing saved job:', error);
-      toast.addError('Failed to remove job');
+      // Fixed: Using Option 2
+      addError('Failed to remove job');
     } finally {
       setIsRemoving(null);
     }
@@ -284,10 +288,12 @@ export const SavedJobList = ({
       setSavedJobs(prev => prev.filter(job =>
         !filteredJobs.some(fj => fj.id === job.id)
       ));
-      toast.addSuccess('All saved jobs removed');
+      // Fixed: Using Option 2
+      addSuccess('All saved jobs removed');
     } catch (error: any) {
       console.error('Error removing all saved jobs:', error);
-      toast.addError('Failed to remove jobs');
+      // Fixed: Using Option 2
+      addError('Failed to remove jobs');
     }
   };
 
