@@ -313,7 +313,8 @@ export const GigList = ({
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  const { toast } = useToast();
+  // Fixed: Changed from Option 1 to Option 2 for better Vercel compatibility
+  const { addSuccess } = useToast(); // Option 2: Direct method destructuring
 
   // Filter gigs
   const filteredGigs = gigs.filter((gig: any) => {
@@ -432,10 +433,12 @@ export const GigList = ({
       const newSet = new Set(prev);
       if (newSet.has(gigId)) {
         newSet.delete(gigId);
-        toast.addSuccess('Gig removed from saved');
+        // Fixed: Using Option 2 direct method
+        addSuccess('Gig removed from saved'); // Option 2
       } else {
         newSet.add(gigId);
-        toast.addSuccess('Gig saved successfully');
+        // Fixed: Using Option 2 direct method
+        addSuccess('Gig saved successfully'); // Option 2
       }
       return newSet;
     });
