@@ -25,7 +25,8 @@ import { useToast } from '@/providers/toast-provider';
 function VerifyEmailContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { toast } = useToast();
+    // ✅ FIXED: Use individual toast methods
+    const { addSuccess, addError } = useToast();
     const supabase = createClient();
 
     const [isLoading, setIsLoading] = useState(true);
@@ -82,7 +83,7 @@ function VerifyEmailContent() {
                         return;
                     }
                     setIsVerified(true);
-                    toast.addSuccess('Email verified successfully! You can now sign in.');
+                    addSuccess('Email verified successfully! You can now sign in.');
                     setIsLoading(false);
                     return;
                 }
@@ -102,7 +103,7 @@ function VerifyEmailContent() {
                     }
 
                     setIsVerified(true);
-                    toast.addSuccess('Email verified successfully! You can now sign in.');
+                    addSuccess('Email verified successfully! You can now sign in.');
                     setIsLoading(false);
                     return;
                 }
@@ -131,14 +132,14 @@ function VerifyEmailContent() {
         };
 
         verifyEmail();
-    }, [searchParams, supabase.auth, toast]);
+    }, [searchParams, supabase.auth, addSuccess]);
 
     // Handle resend email
     const handleResendVerification = async () => {
         const emailToSend = email || localStorage.getItem('ai-seeker-verification-email');
 
         if (!emailToSend) {
-            toast.addError('Please enter your email address to resend the verification link.');
+            addError('Please enter your email address to resend the verification link.');
             return;
         }
 
@@ -154,16 +155,16 @@ function VerifyEmailContent() {
             });
 
             if (error) {
-                toast.addError(error.message || 'Failed to resend verification email.');
+                addError(error.message || 'Failed to resend verification email.');
                 setIsResending(false);
                 return;
             }
 
-            toast.addSuccess('Verification email resent! Please check your inbox.');
+            addSuccess('Verification email resent! Please check your inbox.');
             setResendCooldown(60);
             setIsResending(false);
         } catch (err: any) {
-            toast.addError(err.message || 'An unexpected error occurred.');
+            addError(err.message || 'An unexpected error occurred.');
             setIsResending(false);
         }
     };
