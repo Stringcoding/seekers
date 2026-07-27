@@ -89,7 +89,8 @@ export const JobSaveButton = ({
 }: JobSaveButtonProps) => {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  // Fixed: Changed to Option 2 for consistency
+  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
   const supabase = createClient();
 
   // State
@@ -235,7 +236,8 @@ export const JobSaveButton = ({
           console.warn('Activity tracking failed:', activityError);
         }
 
-        toast.addSuccess('Job removed from saved list');
+        // Fixed: Using Option 2
+        addSuccess('Job removed from saved list');
       } else {
         const { error } = await supabase
           .from('saved_jobs')
@@ -265,7 +267,8 @@ export const JobSaveButton = ({
           console.warn('Activity tracking failed:', activityError);
         }
 
-        toast.addSuccess('Job saved successfully! 🎉');
+        // Fixed: Using Option 2
+        addSuccess('Job saved successfully! 🎉');
       }
 
       if (animate) {
@@ -275,7 +278,8 @@ export const JobSaveButton = ({
 
     } catch (error: any) {
       console.error('Error toggling saved status:', error);
-      toast.addError(error.message || 'Failed to update saved status');
+      // Fixed: Using Option 2
+      addError(error.message || 'Failed to update saved status');
       onError?.(error.message || 'Failed to update saved status');
     } finally {
       setIsLoading(false);
