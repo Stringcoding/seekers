@@ -113,7 +113,8 @@ export const CertificationBadge = ({
   onLinkedIn,
   loading = false,
 }: CertificationBadgeProps) => {
-  const { toast } = useToast();
+  // Fixed: Changed to Option 2 for consistency
+  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
   const [isCopied, setIsCopied] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -123,10 +124,12 @@ export const CertificationBadge = ({
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/certificates/${certification.id}`);
       setIsCopied(true);
-      toast.addSuccess('Link copied to clipboard');
+      // Fixed: Using Option 2
+      addSuccess('Link copied to clipboard');
       setTimeout(() => setIsCopied(false), 3000);
     } catch {
-      toast.addError('Failed to copy link');
+      // Fixed: Using Option 2
+      addError('Failed to copy link');
     }
   };
 
@@ -157,7 +160,8 @@ export const CertificationBadge = ({
     onDownload?.(certification.id);
     setTimeout(() => {
       setIsDownloading(false);
-      toast.addSuccess('Certificate downloaded successfully!');
+      // Fixed: Using Option 2
+      addSuccess('Certificate downloaded successfully!');
     }, 1500);
   };
 
@@ -363,7 +367,7 @@ export const CertificationBadge = ({
                 className="rounded-2xl gap-2 bg-white/5 border-white/20 hover:bg-white/10 text-foreground font-semibold h-11 px-6"
                 onClick={handleLinkedInShare}
               >
-                <Linkedin className="h-4 w-4 text-blue-400" />
+                <FaLinkedin className="h-4 w-4 text-blue-400" />
                 Add to LinkedIn
               </Button>
             </div>
