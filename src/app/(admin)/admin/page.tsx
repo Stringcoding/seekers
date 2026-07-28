@@ -280,7 +280,7 @@ export default function AdminDashboard() {
 
       setRecentApplications(recentApps);
 
-      // 9. Set stats
+      // 9. Set stats - ✅ FIXED: Added null checks
       setStats({
         totalJobs: totalJobs || 0,
         activeJobs: activeJobs || 0,
@@ -290,8 +290,8 @@ export default function AdminDashboard() {
         pendingApplications: pendingApplications || 0,
         featuredJobs: featuredJobs || 0,
         urgentJobs: urgentJobs || 0,
-        revenue: (referralClicks || 0) * 5, // Placeholder: $5 per referral click
-        growth: totalJobs > 0 ? Math.round((activeJobs || 0) / totalJobs * 100) : 0,
+        revenue: (referralClicks || 0) * 5,
+        growth: (totalJobs || 0) > 0 ? Math.round(((activeJobs || 0) / (totalJobs || 0)) * 100) : 0,
       });
 
     } catch (error: any) {
