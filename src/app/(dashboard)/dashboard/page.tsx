@@ -217,14 +217,14 @@ export default function DashboardPage() {
           unreadNotifications: unreadCount || 0,
         });
 
-        // 3. Fetch saved jobs
+        // 3. Fetch saved jobs with proper data transformation
         const { data: savedJobsData, error: savedJobsError } = await supabase
           .from('saved_jobs')
           .select(`
             id,
             job_id,
             created_at,
-            jobs (
+            jobs:job_id (
               title,
               company,
               location,
@@ -237,9 +237,26 @@ export default function DashboardPage() {
           .limit(5);
 
         if (savedJobsError) throw savedJobsError;
-        setSavedJobs(savedJobsData || []);
 
-        // 4. Fetch recent applications
+        // Transform saved jobs data
+        const transformedSavedJobs: SavedJob[] = (savedJobsData || []).map((item: any) => {
+          const jobData = item.jobs;
+          return {
+            id: item.id || '',
+            job_id: item.job_id || '',
+            created_at: item.created_at || new Date().toISOString(),
+            jobs: jobData ? {
+              title: jobData.title || null,
+              company: jobData.company || null,
+              location: jobData.location || null,
+              salary: jobData.salary || null,
+              slug: jobData.slug || null,
+            } : null,
+          };
+        });
+        setSavedJobs(transformedSavedJobs);
+
+        // 4. Fetch recent applications with proper data transformation
         const { data: applicationsData, error: applicationsError } = await supabase
           .from('applications')
           .select(`
@@ -247,7 +264,7 @@ export default function DashboardPage() {
             job_id,
             status,
             applied_at,
-            jobs (
+            jobs:job_id (
               title,
               company,
               location,
@@ -260,7 +277,25 @@ export default function DashboardPage() {
           .limit(5);
 
         if (applicationsError) throw applicationsError;
-        setRecentApplications(applicationsData || []);
+
+        // Transform applications data
+        const transformedApplications: Application[] = (applicationsData || []).map((item: any) => {
+          const jobData = item.jobs;
+          return {
+            id: item.id || '',
+            job_id: item.job_id || '',
+            status: item.status || 'pending',
+            applied_at: item.applied_at || new Date().toISOString(),
+            jobs: jobData ? {
+              title: jobData.title || null,
+              company: jobData.company || null,
+              location: jobData.location || null,
+              salary: jobData.salary || null,
+              slug: jobData.slug || null,
+            } : null,
+          };
+        });
+        setRecentApplications(transformedApplications);
 
         // 5. Fetch unread notifications
         const { data: notificationsData, error: notificationsError } = await supabase
