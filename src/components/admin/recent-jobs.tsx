@@ -501,7 +501,7 @@ export const RecentJobs = ({
                                 type="text"
                                 placeholder="Search title, company..."
                                 value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                                 className="pl-10 h-10 rounded-2xl bg-background/60 border-white/25 backdrop-blur-sm text-xs font-semibold focus:ring-2 focus:ring-rose-500/50"
                             />
                             {searchQuery && (
@@ -518,7 +518,7 @@ export const RecentJobs = ({
                     {showFilters && (
                         <select
                             value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
+                            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
                             className="h-10 px-3 rounded-2xl bg-background/60 border border-white/25 backdrop-blur-sm text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500/50 cursor-pointer shadow-inner"
                         >
                             <option value="all">All Statuses</option>

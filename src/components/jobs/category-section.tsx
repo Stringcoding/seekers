@@ -357,7 +357,7 @@ export const CategorySection = ({
             type="text"
             placeholder="Search AI domains, skills, or specialized tasks..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
             className="pl-11 pr-10 h-12 rounded-2xl bg-background/40 backdrop-blur-xl border border-white/10 shadow-inner focus-visible:ring-1 focus-visible:ring-primary/50 focus-visible:border-primary/50 text-sm transition-all"
           />
           {searchQuery && (

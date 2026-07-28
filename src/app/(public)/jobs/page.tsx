@@ -418,7 +418,7 @@ export default function JobsPage() {
                 type="text"
                 placeholder="Search by job title, company, or keyword..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                 className="w-full pl-10 pr-9 h-10 bg-muted/40 border-border/60 focus:bg-background focus:ring-2 focus:ring-primary/20 transition-all rounded-xl text-sm"
               />
               {searchQuery && (
@@ -491,7 +491,7 @@ export default function JobsPage() {
               {/* Sort Dropdown */}
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
                 className="h-9 text-xs bg-muted/40 border border-border/60 rounded-lg px-2.5 font-medium focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 {SORT_OPTIONS.map((option) => (

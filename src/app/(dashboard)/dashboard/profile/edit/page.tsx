@@ -509,7 +509,7 @@ export default function EditProfilePage() {
               <Input
                 placeholder="Search platforms..."
                 value={platformSearch}
-                onChange={(e) => setPlatformSearch(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPlatformSearch(e.target.value)}
                 className="pl-9 text-xs h-9 bg-background/50 border-border/60"
               />
             </div>
@@ -553,7 +553,7 @@ export default function EditProfilePage() {
                 </label>
                 <Input
                   value={formData.full_name}
-                  onChange={(e) => handleChange('full_name', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('full_name', e.target.value)}
                   onBlur={() => handleBlur('full_name')}
                   placeholder="Your full name"
                   className={cn('bg-background/50', touched.full_name && errors.full_name && 'border-destructive')}
@@ -569,7 +569,7 @@ export default function EditProfilePage() {
                 </label>
                 <Input
                   value={formData.username}
-                  onChange={(e) => handleChange('username', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('username', e.target.value)}
                   onBlur={() => handleBlur('username')}
                   placeholder="Username"
                   className={cn('bg-background/50', touched.username && errors.username && 'border-destructive')}
@@ -584,7 +584,7 @@ export default function EditProfilePage() {
               <label className="text-xs font-medium text-muted-foreground">Bio / About You</label>
               <textarea
                 value={formData.bio}
-                onChange={(e) => handleChange('bio', e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('bio', e.target.value)}
                 placeholder="Briefly describe your expertise, background, or goals..."
                 className="w-full min-h-[100px] rounded-xl border border-border/60 bg-background/50 px-3 py-2 text-sm focus:ring-1 focus:ring-primary outline-none transition-all"
               />
@@ -595,7 +595,7 @@ export default function EditProfilePage() {
                 <label className="text-xs font-medium text-muted-foreground">Country</label>
                 <select
                   value={formData.country}
-                  onChange={(e) => handleChange('country', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('country', e.target.value)}
                   className="w-full rounded-xl border border-border/60 bg-background/50 px-3 py-2 text-sm focus:ring-1 focus:ring-primary outline-none"
                 >
                   <option value="">Select country...</option>
@@ -609,7 +609,7 @@ export default function EditProfilePage() {
                 <label className="text-xs font-medium text-muted-foreground">City</label>
                 <Input
                   value={formData.city}
-                  onChange={(e) => handleChange('city', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('city', e.target.value)}
                   placeholder="e.g. Lagos, San Francisco"
                   className="bg-background/50"
                 />
@@ -628,7 +628,7 @@ export default function EditProfilePage() {
                 <label className="text-xs font-medium text-muted-foreground">Experience Level</label>
                 <select
                   value={formData.experience_level}
-                  onChange={(e) => handleChange('experience_level', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('experience_level', e.target.value)}
                   className="w-full rounded-xl border border-border/60 bg-background/50 px-3 py-2 text-sm focus:ring-1 focus:ring-primary outline-none"
                 >
                   <option value="">Select level...</option>
@@ -642,7 +642,7 @@ export default function EditProfilePage() {
                 <label className="text-xs font-medium text-muted-foreground">Current Occupation</label>
                 <Input
                   value={formData.current_occupation}
-                  onChange={(e) => handleChange('current_occupation', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('current_occupation', e.target.value)}
                   placeholder="e.g. AI Data Specialist"
                   className="bg-background/50"
                 />
@@ -652,7 +652,7 @@ export default function EditProfilePage() {
                 <label className="text-xs font-medium text-muted-foreground">Employer</label>
                 <Input
                   value={formData.employer}
-                  onChange={(e) => handleChange('employer', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('employer', e.target.value)}
                   placeholder="Company name"
                   className="bg-background/50"
                 />
@@ -662,7 +662,7 @@ export default function EditProfilePage() {
                 <label className="text-xs font-medium text-muted-foreground">Highest Education</label>
                 <select
                   value={formData.highest_education}
-                  onChange={(e) => handleChange('highest_education', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('highest_education', e.target.value)}
                   className="w-full rounded-xl border border-border/60 bg-background/50 px-3 py-2 text-sm focus:ring-1 focus:ring-primary outline-none"
                 >
                   <option value="">Select degree...</option>
@@ -676,7 +676,7 @@ export default function EditProfilePage() {
                 <label className="text-xs font-medium text-muted-foreground">Field of Study</label>
                 <Input
                   value={formData.field_of_study}
-                  onChange={(e) => handleChange('field_of_study', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('field_of_study', e.target.value)}
                   placeholder="e.g. Computer Science"
                   className="bg-background/50"
                 />
@@ -686,7 +686,7 @@ export default function EditProfilePage() {
                 <label className="text-xs font-medium text-muted-foreground">School / Institution</label>
                 <Input
                   value={formData.school}
-                  onChange={(e) => handleChange('school', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('school', e.target.value)}
                   placeholder="University / College"
                   className="bg-background/50"
                 />
@@ -707,7 +707,7 @@ export default function EditProfilePage() {
                 </label>
                 <Input
                   value={formData.linkedin_url}
-                  onChange={(e) => handleChange('linkedin_url', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('linkedin_url', e.target.value)}
                   onBlur={() => handleBlur('linkedin_url')}
                   placeholder="https://linkedin.com/in/username"
                   className={cn('bg-background/50', touched.linkedin_url && errors.linkedin_url && 'border-destructive')}
@@ -723,7 +723,7 @@ export default function EditProfilePage() {
                 </label>
                 <Input
                   value={formData.github_url}
-                  onChange={(e) => handleChange('github_url', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('github_url', e.target.value)}
                   onBlur={() => handleBlur('github_url')}
                   placeholder="https://github.com/username"
                   className={cn('bg-background/50', touched.github_url && errors.github_url && 'border-destructive')}
@@ -739,7 +739,7 @@ export default function EditProfilePage() {
                 </label>
                 <Input
                   value={formData.website_url}
-                  onChange={(e) => handleChange('website_url', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('website_url', e.target.value)}
                   onBlur={() => handleBlur('website_url')}
                   placeholder="https://yourwebsite.com"
                   className={cn('bg-background/50', touched.website_url && errors.website_url && 'border-destructive')}
@@ -764,7 +764,7 @@ export default function EditProfilePage() {
                 <div className="flex gap-2">
                   <Input
                     value={newSkill}
-                    onChange={(e) => setNewSkill(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewSkill(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTag('skills', newSkill))}
                     placeholder="Add a skill (e.g. Python, RLHF)..."
                     className="bg-background/50 text-xs"
@@ -792,7 +792,7 @@ export default function EditProfilePage() {
                 <div className="flex gap-2">
                   <Input
                     value={newLanguage}
-                    onChange={(e) => setNewLanguage(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewLanguage(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTag('languages', newLanguage))}
                     placeholder="Add a language (e.g. English, French)..."
                     className="bg-background/50 text-xs"
@@ -820,7 +820,7 @@ export default function EditProfilePage() {
                 <div className="flex gap-2">
                   <Input
                     value={newInterest}
-                    onChange={(e) => setNewInterest(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewInterest(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTag('interests', newInterest))}
                     placeholder="Add interest (e.g. LLM Evaluation)..."
                     className="bg-background/50 text-xs"

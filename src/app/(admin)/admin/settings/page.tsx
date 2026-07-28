@@ -483,7 +483,7 @@ export default function AdminSettingsPage() {
                       </label>
                       <Input
                         value={settings.site_name}
-                        onChange={(e) => handleChange('site_name', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('site_name', e.target.value)}
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm focus:border-primary"
                       />
                     </div>
@@ -494,7 +494,7 @@ export default function AdminSettingsPage() {
                       </label>
                       <Input
                         value={settings.site_url}
-                        onChange={(e) => handleChange('site_url', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('site_url', e.target.value)}
                         placeholder="https://aiseeker.com"
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm focus:border-primary"
                       />
@@ -507,7 +507,7 @@ export default function AdminSettingsPage() {
                     </label>
                     <Textarea
                       value={settings.site_description}
-                      onChange={(e) => handleChange('site_description', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('site_description', e.target.value)}
                       rows={3}
                       className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm focus:border-primary resize-none"
                     />
@@ -521,7 +521,7 @@ export default function AdminSettingsPage() {
                       <Input
                         type="email"
                         value={settings.contact_email}
-                        onChange={(e) => handleChange('contact_email', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('contact_email', e.target.value)}
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
                       />
                     </div>
@@ -532,7 +532,7 @@ export default function AdminSettingsPage() {
                       <Input
                         type="email"
                         value={settings.support_email}
-                        onChange={(e) => handleChange('support_email', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('support_email', e.target.value)}
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
                       />
                     </div>
@@ -633,7 +633,7 @@ export default function AdminSettingsPage() {
                       </label>
                       <select
                         value={settings.default_job_status}
-                        onChange={(e) => handleChange('default_job_status', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('default_job_status', e.target.value)}
                         className="w-full rounded-xl border border-border/50 bg-background/50 backdrop-blur-sm px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
                       >
                         <option value="active">Active (Instant Publish)</option>
@@ -649,7 +649,7 @@ export default function AdminSettingsPage() {
                       <Input
                         type="number"
                         value={settings.max_job_duration_days}
-                        onChange={(e) => handleChange('max_job_duration_days', parseInt(e.target.value) || 30)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('max_job_duration_days', parseInt(e.target.value) || 30)}
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
                       />
                     </div>
@@ -670,7 +670,7 @@ export default function AdminSettingsPage() {
                       <Input
                         type="number"
                         value={settings.featured_job_price}
-                        onChange={(e) => handleChange('featured_job_price', parseFloat(e.target.value) || 0)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('featured_job_price', parseFloat(e.target.value) || 0)}
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
                       />
                     </div>
@@ -681,7 +681,7 @@ export default function AdminSettingsPage() {
                       <Input
                         type="number"
                         value={settings.urgent_job_price}
-                        onChange={(e) => handleChange('urgent_job_price', parseFloat(e.target.value) || 0)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('urgent_job_price', parseFloat(e.target.value) || 0)}
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
                       />
                     </div>
@@ -712,7 +712,7 @@ export default function AdminSettingsPage() {
                       <Input
                         type="email"
                         value={settings.admin_notification_email}
-                        onChange={(e) => handleChange('admin_notification_email', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('admin_notification_email', e.target.value)}
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
                       />
                     </div>
@@ -723,7 +723,7 @@ export default function AdminSettingsPage() {
                       </label>
                       <select
                         value={settings.job_alert_frequency}
-                        onChange={(e) => handleChange('job_alert_frequency', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('job_alert_frequency', e.target.value)}
                         className="w-full rounded-xl border border-border/50 bg-background/50 backdrop-blur-sm px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
                       >
                         <option value="instant">Real-time / Instant</option>
@@ -781,7 +781,7 @@ export default function AdminSettingsPage() {
                       <Input
                         type="number"
                         value={settings.session_timeout_minutes}
-                        onChange={(e) => handleChange('session_timeout_minutes', parseInt(e.target.value) || 60)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('session_timeout_minutes', parseInt(e.target.value) || 60)}
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
                       />
                     </div>
@@ -793,7 +793,7 @@ export default function AdminSettingsPage() {
                       <Input
                         type="number"
                         value={settings.max_login_attempts}
-                        onChange={(e) => handleChange('max_login_attempts', parseInt(e.target.value) || 5)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('max_login_attempts', parseInt(e.target.value) || 5)}
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
                       />
                     </div>
@@ -805,7 +805,7 @@ export default function AdminSettingsPage() {
                       <Input
                         type="number"
                         value={settings.password_min_length}
-                        onChange={(e) => handleChange('password_min_length', parseInt(e.target.value) || 8)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('password_min_length', parseInt(e.target.value) || 8)}
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
                       />
                     </div>
@@ -867,7 +867,7 @@ export default function AdminSettingsPage() {
                     </label>
                     <select
                       value={settings.font_family}
-                      onChange={(e) => handleChange('font_family', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('font_family', e.target.value)}
                       className="w-full rounded-xl border border-border/50 bg-background/50 backdrop-blur-sm px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
                     >
                       {FONT_OPTIONS.map((font) => (
@@ -885,7 +885,7 @@ export default function AdminSettingsPage() {
                       </label>
                       <Input
                         value={settings.logo_light}
-                        onChange={(e) => handleChange('logo_light', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('logo_light', e.target.value)}
                         placeholder="/images/logo-light.svg"
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
                       />
@@ -896,7 +896,7 @@ export default function AdminSettingsPage() {
                       </label>
                       <Input
                         value={settings.logo_dark}
-                        onChange={(e) => handleChange('logo_dark', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('logo_dark', e.target.value)}
                         placeholder="/images/logo-dark.svg"
                         className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
                       />
@@ -941,7 +941,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Textarea
                           value={settings.maintenance_message}
-                          onChange={(e) => handleChange('maintenance_message', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('maintenance_message', e.target.value)}
                           rows={3}
                           className="rounded-xl border-border/50 bg-background/60 backdrop-blur-sm resize-none"
                         />

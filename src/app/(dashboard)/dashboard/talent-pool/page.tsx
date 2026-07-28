@@ -525,7 +525,7 @@ export default function TalentPoolPage() {
                   <div className="flex gap-2 mb-2">
                     <Input
                       value={newRole}
-                      onChange={(e) => setNewRole(e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewRole(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_roles', newRole); } }}
                       placeholder="e.g. AI Trainer, Data Annotator, Prompt Engineer"
                       className="bg-background/80 border-border/60 focus-visible:ring-primary/30 rounded-xl"
@@ -571,7 +571,7 @@ export default function TalentPoolPage() {
                     <div className="flex gap-2 mb-2">
                       <Input
                         value={newCountry}
-                        onChange={(e) => setNewCountry(e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewCountry(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_countries', newCountry); } }}
                         placeholder="Add location (e.g. Worldwide, Nigeria)..."
                         className="bg-background/80 border-border/60 rounded-xl text-sm"
@@ -632,7 +632,7 @@ export default function TalentPoolPage() {
                       <Input
                         type="number"
                         value={formData.salary_expectation_min}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
                         placeholder="e.g. 15000"
                         className="bg-background/80 border-border/60 rounded-xl"
                       />
@@ -642,7 +642,7 @@ export default function TalentPoolPage() {
                       <Input
                         type="number"
                         value={formData.salary_expectation_max}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
                         placeholder="e.g. 45000"
                         className="bg-background/80 border-border/60 rounded-xl"
                       />
@@ -651,7 +651,7 @@ export default function TalentPoolPage() {
                       <span className="text-[11px] text-muted-foreground mb-1 block">Currency</span>
                       <select
                         value={formData.salary_currency}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, salary_currency: e.target.value }))}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>setFormData((prev) => ({ ...prev, salary_currency: e.target.value }))}
                         className="w-full h-10 rounded-xl border border-border/60 bg-background/80 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
                       >
                         <option value="USD">USD ($)</option>
@@ -773,7 +773,7 @@ export default function TalentPoolPage() {
                       </label>
                       <select
                         value={formData.availability_status}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, availability_status: e.target.value }))}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFormData((prev) => ({ ...prev, availability_status: e.target.value }))}
                         className="w-full h-10 rounded-xl border border-border/60 bg-background/80 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
                       >
                         {AVAILABILITY_STATUS.map((s) => (
@@ -790,7 +790,7 @@ export default function TalentPoolPage() {
                       <div className="flex gap-2 mb-2">
                         <Input
                           value={newRole}
-                          onChange={(e) => setNewRole(e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewRole(e.target.value)}
                           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_roles', newRole); } }}
                           placeholder="Add role..."
                           className="bg-background/80 border-border/60 rounded-xl"
@@ -815,7 +815,7 @@ export default function TalentPoolPage() {
                       <div className="flex gap-2 mb-2">
                         <Input
                           value={newCountry}
-                          onChange={(e) => setNewCountry(e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewCountry(e.target.value)}
                           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_countries', newCountry); } }}
                           placeholder="Add country..."
                           className="bg-background/80 border-border/60 rounded-xl"
@@ -841,7 +841,7 @@ export default function TalentPoolPage() {
                         <Input
                           type="number"
                           value={formData.salary_expectation_min}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
                           className="bg-background/80 border-border/60 rounded-xl"
                         />
                       </div>
@@ -850,7 +850,7 @@ export default function TalentPoolPage() {
                         <Input
                           type="number"
                           value={formData.salary_expectation_max}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
                           className="bg-background/80 border-border/60 rounded-xl"
                         />
                       </div>

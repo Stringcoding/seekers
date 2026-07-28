@@ -183,7 +183,7 @@ export const CountrySelector = () => {
               type="text"
               placeholder="Search countries, regions..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               className="w-full pl-10 pr-9 py-2.5 bg-background/60 border border-white/20 rounded-2xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500/50 backdrop-blur-sm text-foreground shadow-inner"
             />

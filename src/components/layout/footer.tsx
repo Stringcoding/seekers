@@ -153,7 +153,7 @@ export const Footer = () => {
                       required
                       placeholder="Enter your work email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                       className="pl-10 h-11 bg-background/80 border-border/80 focus:border-primary shadow-2xs"
                     />
                   </div>

@@ -468,7 +468,7 @@ export const JobApplyButton = ({
                     </label>
                     <Input
                       value={formData.fullName}
-                      onChange={(e) => handleChange('fullName', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('fullName', e.target.value)}
                       placeholder="e.g. Jane Doe"
                       disabled={!user}
                       className={cn(
@@ -490,7 +490,7 @@ export const JobApplyButton = ({
                     <Input
                       type="email"
                       value={formData.email}
-                      onChange={(e) => handleChange('email', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('email', e.target.value)}
                       placeholder="jane@example.com"
                       disabled={!user}
                       className={cn(
@@ -512,7 +512,7 @@ export const JobApplyButton = ({
                     <Input
                       type="tel"
                       value={formData.phone}
-                      onChange={(e) => handleChange('phone', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('phone', e.target.value)}
                       placeholder="+1 (555) 000-0000"
                       disabled={!user}
                       className="h-11 rounded-xl bg-white/5 border-white/10 backdrop-blur-md text-sm transition-all focus:border-primary/50"
@@ -527,7 +527,7 @@ export const JobApplyButton = ({
                     </label>
                     <Textarea
                       value={formData.coverLetter}
-                      onChange={(e) => handleChange('coverLetter', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('coverLetter', e.target.value)}
                       placeholder="Briefly highlight relevant AI/Data project experience or why you are ideal for this domain..."
                       disabled={!user}
                       className={cn(
@@ -550,7 +550,7 @@ export const JobApplyButton = ({
                     </label>
                     <Textarea
                       value={formData.notes}
-                      onChange={(e) => handleChange('notes', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('notes', e.target.value)}
                       placeholder="Portfolio URLs, GitHub, or specialized certifications..."
                       disabled={!user}
                       className="min-h-[70px] rounded-xl bg-white/5 border-white/10 backdrop-blur-md text-sm transition-all focus:border-primary/50 leading-relaxed"

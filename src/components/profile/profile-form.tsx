@@ -380,7 +380,7 @@ export const ProfileForm = ({
           <label className="text-sm font-semibold text-foreground mb-1.5 block">Full Name</label>
           <Input
             value={formData.full_name}
-            onChange={(e) => handleChange('full_name', e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('full_name', e.target.value)}
             onBlur={() => handleBlur('full_name')}
             className={cn('rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50', errors.full_name && 'border-destructive')}
             disabled={readOnly}
@@ -390,7 +390,7 @@ export const ProfileForm = ({
           <label className="text-sm font-semibold text-foreground mb-1.5 block">Bio</label>
           <Textarea
             value={formData.bio}
-            onChange={(e) => handleChange('bio', e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('bio', e.target.value)}
             className="rounded-2xl bg-white/5 border-white/10 text-foreground p-4 focus:border-primary/50"
             rows={3}
             disabled={readOnly}
@@ -425,7 +425,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Full Name</label>
             <Input
               value={formData.full_name}
-              onChange={(e) => handleChange('full_name', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('full_name', e.target.value)}
               onBlur={() => handleBlur('full_name')}
               className={cn('rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50', errors.full_name && 'border-destructive')}
               disabled={readOnly}
@@ -435,7 +435,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Username</label>
             <Input
               value={formData.username}
-              onChange={(e) => handleChange('username', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('username', e.target.value)}
               onBlur={() => handleBlur('username')}
               className={cn('rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50', errors.username && 'border-destructive')}
               disabled={readOnly}
@@ -446,7 +446,7 @@ export const ProfileForm = ({
           <label className="text-sm font-semibold text-foreground mb-1.5 block">Bio</label>
           <Textarea
             value={formData.bio}
-            onChange={(e) => handleChange('bio', e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('bio', e.target.value)}
             className="rounded-2xl bg-white/5 border-white/10 text-foreground p-4 focus:border-primary/50"
             rows={3}
             disabled={readOnly}
@@ -495,7 +495,7 @@ export const ProfileForm = ({
             </label>
             <Input
               value={formData.full_name}
-              onChange={(e) => handleChange('full_name', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('full_name', e.target.value)}
               onBlur={() => handleBlur('full_name')}
               className={cn('rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50', errors.full_name && 'border-destructive')}
               disabled={readOnly}
@@ -511,7 +511,7 @@ export const ProfileForm = ({
             </label>
             <Input
               value={formData.username}
-              onChange={(e) => handleChange('username', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('username', e.target.value)}
               onBlur={() => handleBlur('username')}
               className={cn('rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50', errors.username && 'border-destructive')}
               disabled={readOnly}
@@ -527,7 +527,7 @@ export const ProfileForm = ({
           <label className="text-sm font-semibold text-foreground mb-1.5 block">Bio</label>
           <Textarea
             value={formData.bio}
-            onChange={(e) => handleChange('bio', e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('bio', e.target.value)}
             className="rounded-2xl bg-white/5 border-white/10 text-foreground p-4 focus:border-primary/50"
             rows={4}
             placeholder="Tell us about your background, expertise, and goals..."
@@ -540,7 +540,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Country</label>
             <select
               value={formData.country}
-              onChange={(e) => handleChange('country', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('country', e.target.value)}
               className="w-full rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all duration-300"
               disabled={readOnly}
             >
@@ -554,7 +554,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">City</label>
             <Input
               value={formData.city}
-              onChange={(e) => handleChange('city', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('city', e.target.value)}
               className="rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50"
               placeholder="San Francisco"
               disabled={readOnly}
@@ -576,7 +576,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Experience Level</label>
             <select
               value={formData.experience_level}
-              onChange={(e) => handleChange('experience_level', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('experience_level', e.target.value)}
               className="w-full rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all duration-300"
               disabled={readOnly}
             >
@@ -590,7 +590,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Current Occupation</label>
             <Input
               value={formData.current_occupation}
-              onChange={(e) => handleChange('current_occupation', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('current_occupation', e.target.value)}
               className="rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50"
               placeholder="e.g. Frontend Developer"
               disabled={readOnly}
@@ -600,7 +600,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Employer</label>
             <Input
               value={formData.employer}
-              onChange={(e) => handleChange('employer', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>)  => handleChange('employer', e.target.value)}
               className="rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50"
               placeholder="Company or organization"
               disabled={readOnly}
@@ -610,7 +610,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Highest Education</label>
             <select
               value={formData.highest_education}
-              onChange={(e) => handleChange('highest_education', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('highest_education', e.target.value)}
               className="w-full rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all duration-300"
               disabled={readOnly}
             >
@@ -624,7 +624,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Field of Study</label>
             <Input
               value={formData.field_of_study}
-              onChange={(e) => handleChange('field_of_study', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('field_of_study', e.target.value)}
               className="rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50"
               placeholder="e.g. Computer Engineering"
               disabled={readOnly}
@@ -634,7 +634,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">School / Institution</label>
             <Input
               value={formData.school}
-              onChange={(e) => handleChange('school', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('school', e.target.value)}
               className="rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50"
               placeholder="University name"
               disabled={readOnly}
@@ -656,7 +656,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">LinkedIn URL</label>
             <Input
               value={formData.linkedin_url}
-              onChange={(e) => handleChange('linkedin_url', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('linkedin_url', e.target.value)}
               onBlur={() => handleBlur('linkedin_url')}
               className={cn('rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50', errors.linkedin_url && 'border-destructive')}
               placeholder="https://linkedin.com/in/username"
@@ -670,7 +670,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">GitHub URL</label>
             <Input
               value={formData.github_url}
-              onChange={(e) => handleChange('github_url', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('github_url', e.target.value)}
               onBlur={() => handleBlur('github_url')}
               className={cn('rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50', errors.github_url && 'border-destructive')}
               placeholder="https://github.com/username"
@@ -684,7 +684,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Personal Website</label>
             <Input
               value={formData.website_url}
-              onChange={(e) => handleChange('website_url', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('website_url', e.target.value)}
               onBlur={() => handleBlur('website_url')}
               className={cn('rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50', errors.website_url && 'border-destructive')}
               placeholder="https://yourwebsite.com"
@@ -698,7 +698,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Resume URL</label>
             <Input
               value={formData.resume_url}
-              onChange={(e) => handleChange('resume_url', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('resume_url', e.target.value)}
               className="rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50"
               placeholder="https://drive.google.com/your-resume"
               disabled={readOnly}
@@ -721,7 +721,7 @@ export const ProfileForm = ({
             <div className="flex gap-3">
               <Input
                 value={newSkill}
-                onChange={(e) => setNewSkill(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewSkill(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -766,7 +766,7 @@ export const ProfileForm = ({
             <div className="flex gap-3">
               <Input
                 value={newLanguage}
-                onChange={(e) => setNewLanguage(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewLanguage(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -811,7 +811,7 @@ export const ProfileForm = ({
             <div className="flex gap-3">
               <Input
                 value={newInterest}
-                onChange={(e) => setNewInterest(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewInterest(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();

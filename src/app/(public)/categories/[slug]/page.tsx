@@ -639,7 +639,7 @@ export default function CategoryPage() {
                                 type="text"
                                 placeholder={`Search ${displayName} roles or companies...`}
                                 value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                                 className="pl-9 pr-8 h-9 text-sm bg-muted/30 focus:bg-background transition-colors"
                             />
                             {searchQuery && (
@@ -714,7 +714,7 @@ export default function CategoryPage() {
                             {/* Sort Dropdown */}
                             <select
                                 value={sortBy}
-                                onChange={(e) => setSortBy(e.target.value)}
+                                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
                                 className="h-9 bg-background border rounded-md px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                             >
                                 {sortOptions.map(option => (

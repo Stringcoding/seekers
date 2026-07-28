@@ -665,7 +665,7 @@ export default function GuideDetailPage() {
                   <Input
                     placeholder="Your name or AI handle"
                     value={authorName}
-                    onChange={(e) => setAuthorName(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAuthorName(e.target.value)}
                     className="text-xs h-8"
                     required
                   />
@@ -673,7 +673,7 @@ export default function GuideDetailPage() {
                 <Textarea
                   placeholder="Share how you applied these rules or ask for clarification..."
                   value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCommentText(e.target.value)}
                   rows={3}
                   className="text-xs min-h-[70px]"
                   required

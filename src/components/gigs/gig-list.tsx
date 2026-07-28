@@ -524,7 +524,7 @@ export const GigList = ({
               type="text"
               placeholder="Search gigs..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
               className="pl-10 w-full sm:w-64 h-11 rounded-2xl bg-white/5 border-white/10 focus:border-primary/50 text-foreground placeholder:text-muted-foreground/60 backdrop-blur-xl"
             />
           </div>
@@ -589,7 +589,7 @@ export const GigList = ({
           {showSort && (
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
               className="bg-white/5 border border-white/10 rounded-2xl px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary/50 backdrop-blur-xl cursor-pointer h-11 shadow-sm"
             >
               {SORT_OPTIONS.map(option => (

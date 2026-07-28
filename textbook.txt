@@ -787,3 +787,54 @@ i want you change the mockup real-time database if is required if is not you giv
  import {FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 
  const { addError, addSuccess } = useToast();  
+ 03:27:28.419 Running build in Washington, D.C., USA (East) – iad1
+03:27:28.420 Build machine configuration: 2 cores, 8 GB
+03:27:28.617 Cloning github.com/Stringcoding/seekers (Branch: master, Commit: 7379c1d)
+03:27:28.618 Previous build caches not available.
+03:27:29.173 Cloning completed: 556.000ms
+03:27:29.508 Running "vercel build"
+03:27:29.527 Vercel CLI 56.5.0
+03:27:29.763 Installing dependencies...
+03:27:43.011 
+03:27:43.012 added 77 packages in 13s
+03:27:43.012 
+03:27:43.013 18 packages are looking for funding
+03:27:43.013   run `npm fund` for details
+03:27:43.140 Detected Next.js version: 16.2.11
+03:27:43.145 Running "npm run build"
+03:27:43.368 
+03:27:43.368 > seekers@0.1.0 build
+03:27:43.368 > next build
+03:27:43.368 
+03:27:44.114   Applying modifyConfig from Vercel
+03:27:44.126 Attention: Next.js now collects completely anonymous telemetry regarding usage.
+03:27:44.129 This information is used to shape Next.js' roadmap and prioritize features.
+03:27:44.129 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+03:27:44.129 https://nextjs.org/telemetry
+03:27:44.129 
+03:27:44.250 ▲ Next.js 16.2.11 (Turbopack)
+03:27:44.252 
+03:27:44.289   Creating an optimized production build ...
+03:28:07.143 ✓ Compiled successfully in 22.5s
+03:28:07.156   Running TypeScript ...
+03:28:29.042 Failed to type check.
+03:28:29.043 
+03:28:29.043 ./src/app/(admin)/admin/settings/page.tsx:510:34
+03:28:29.043 Type error: Parameter 'e' implicitly has an 'any' type.
+03:28:29.043 
+03:28:29.043   508 |                     <Textarea
+03:28:29.043   509 |                       value={settings.site_description}
+03:28:29.044 > 510 |                       onChange={(e) => handleChange('site_description', e.target.value)}
+03:28:29.044       |                                  ^
+03:28:29.044   511 |                       rows={3}
+03:28:29.044   512 |                       className="rounded-xl border-border/50 bg-background/50 backdrop-bl...
+03:28:29.045   513 |                     />
+03:28:29.110 Next.js build worker exited with code: 1 and signal: null
+03:28:29.220 Error: Command "npm run build" exited with 1
+
+oonChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('logo_dark', e.target.value)}
+
+
+onChange={(e) => handleChange('site_description', e.target.value)}
+
+onChange={(e: React.ChangeEvent

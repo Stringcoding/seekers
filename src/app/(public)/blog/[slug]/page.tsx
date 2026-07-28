@@ -570,7 +570,7 @@ export default function BlogPostPage() {
                   <Input
                     placeholder="Your name"
                     value={authorName}
-                    onChange={(e) => setAuthorName(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAuthorName(e.target.value)}
                     className="text-xs h-8"
                     required
                   />
@@ -578,7 +578,7 @@ export default function BlogPostPage() {
                 <Textarea
                   placeholder="Share your perspective or ask a question about this article..."
                   value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCommentText(e.target.value)}
                   rows={3}
                   className="text-xs min-h-[70px]"
                   required

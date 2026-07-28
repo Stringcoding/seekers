@@ -345,7 +345,7 @@ export default function AcademyPage() {
                     type="text"
                     placeholder="Search courses, skills (e.g. Prompt Engineering, RLHF)..."
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                     className="w-full border-0 bg-transparent py-3 px-3 text-sm sm:text-base focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-muted-foreground/70"
                   />
                   {searchQuery && (

@@ -550,7 +550,7 @@ export default function SettingsPage() {
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Full Name</label>
                         <Input
                           value={settings.full_name}
-                          onChange={(e) => handleChange('full_name', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('full_name', e.target.value)}
                           placeholder="Your full name"
                           className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -559,7 +559,7 @@ export default function SettingsPage() {
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Username</label>
                         <Input
                           value={settings.username}
-                          onChange={(e) => handleChange('username', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('username', e.target.value)}
                           placeholder="username"
                           className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -580,7 +580,7 @@ export default function SettingsPage() {
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bio</label>
                       <textarea
                         value={settings.bio}
-                        onChange={(e) => handleChange('bio', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('bio', e.target.value)}
                         className="w-full min-h-[100px] rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all resize-y"
                         placeholder="Share a short bio about your professional focus and achievements..."
                       />
@@ -593,7 +593,7 @@ export default function SettingsPage() {
                           <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.country}
-                            onChange={(e) => handleChange('country', e.target.value)}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('country', e.target.value)}
                             placeholder="e.g. Nigeria"
                             className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                           />
@@ -603,7 +603,7 @@ export default function SettingsPage() {
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">City</label>
                         <Input
                           value={settings.city}
-                          onChange={(e) => handleChange('city', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('city', e.target.value)}
                           placeholder="e.g. Lagos"
                           className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -627,7 +627,7 @@ export default function SettingsPage() {
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Current Role</label>
                         <Input
                           value={settings.current_occupation}
-                          onChange={(e) => handleChange('current_occupation', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('current_occupation', e.target.value)}
                           placeholder="e.g. Frontend Engineer"
                           className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -638,7 +638,7 @@ export default function SettingsPage() {
                           <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.employer}
-                            onChange={(e) => handleChange('employer', e.target.value)}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('employer', e.target.value)}
                             placeholder="e.g. Tech Corp"
                             className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                           />
@@ -653,7 +653,7 @@ export default function SettingsPage() {
                           <FaLinkedin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.linkedin_url}
-                            onChange={(e) => handleChange('linkedin_url', e.target.value)}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('linkedin_url', e.target.value)}
                             placeholder="https://linkedin.com/in/..."
                             className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl text-xs"
                           />
@@ -665,7 +665,7 @@ export default function SettingsPage() {
                           <FaGithub className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.github_url}
-                            onChange={(e) => handleChange('github_url', e.target.value)}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('github_url', e.target.value)}
                             placeholder="https://github.com/..."
                             className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl text-xs"
                           />
@@ -677,7 +677,7 @@ export default function SettingsPage() {
                           <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.website_url}
-                            onChange={(e) => handleChange('website_url', e.target.value)}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('website_url', e.target.value)}
                             placeholder="https://yourportfolio.com"
                             className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl text-xs"
                           />
@@ -799,7 +799,7 @@ export default function SettingsPage() {
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Session Timeout Duration</label>
                       <select
                         value={settings.session_timeout}
-                        onChange={(e) => handleChange('session_timeout', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('session_timeout', e.target.value)}
                         className="w-full mt-1.5 rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
                       >
                         <option value="1h">1 Hour</option>
@@ -828,7 +828,7 @@ export default function SettingsPage() {
                         <Input
                           type={showPassword ? 'text' : 'password'}
                           value={passwordData.current_password}
-                          onChange={(e) => setPasswordData(prev => ({ ...prev, current_password: e.target.value }))}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPasswordData(prev => ({ ...prev, current_password: e.target.value }))}
                           placeholder="••••••••"
                           className="pr-10 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -849,7 +849,7 @@ export default function SettingsPage() {
                           <Input
                             type={showConfirmPassword ? 'text' : 'password'}
                             value={passwordData.new_password}
-                            onChange={(e) => setPasswordData(prev => ({ ...prev, new_password: e.target.value }))}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPasswordData(prev => ({ ...prev, new_password: e.target.value }))}
                             placeholder="At least 8 characters"
                             className="pr-10 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                           />
@@ -868,7 +868,7 @@ export default function SettingsPage() {
                         <Input
                           type="password"
                           value={passwordData.confirm_password}
-                          onChange={(e) => setPasswordData(prev => ({ ...prev, confirm_password: e.target.value }))}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPasswordData(prev => ({ ...prev, confirm_password: e.target.value }))}
                           placeholder="Re-enter new password"
                           className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -1009,7 +1009,7 @@ export default function SettingsPage() {
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Language</label>
                     <select
                       value={settings.language}
-                      onChange={(e) => handleChange('language', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('language', e.target.value)}
                       className="w-full rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
                     >
                       <option value="en">English (US)</option>
@@ -1024,7 +1024,7 @@ export default function SettingsPage() {
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Timezone</label>
                     <select
                       value={settings.timezone}
-                      onChange={(e) => handleChange('timezone', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>handleChange('timezone', e.target.value)}
                       className="w-full rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
                     >
                       <option value="UTC">UTC (Universal)</option>
@@ -1039,7 +1039,7 @@ export default function SettingsPage() {
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Date Format</label>
                     <select
                       value={settings.date_format}
-                      onChange={(e) => handleChange('date_format', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('date_format', e.target.value)}
                       className="w-full rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
                     >
                       <option value="MM/DD/YYYY">MM/DD/YYYY</option>
@@ -1052,7 +1052,7 @@ export default function SettingsPage() {
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Currency Symbol</label>
                     <select
                       value={settings.currency}
-                      onChange={(e) => handleChange('currency', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>handleChange('currency', e.target.value)}
                       className="w-full rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
                     >
                       <option value="USD">USD ($)</option>
@@ -1110,7 +1110,7 @@ export default function SettingsPage() {
                       <div className="space-y-3 pt-2">
                         <Input
                           value={deleteConfirmText}
-                          onChange={(e) => setDeleteConfirmText(e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDeleteConfirmText(e.target.value)}
                           placeholder="Type DELETE to confirm"
                           className="bg-background border-destructive/40 focus:border-destructive rounded-xl text-sm"
                         />

@@ -450,7 +450,7 @@ export default function ProfilePage() {
                   <label className="text-xs font-medium text-muted-foreground">LinkedIn</label>
                   <Input
                     value={formData.linkedin_url}
-                    onChange={(e) => handleInputChange('linkedin_url', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('linkedin_url', e.target.value)}
                     placeholder="https://linkedin.com/in/username"
                     className="mt-1 text-xs"
                   />
@@ -459,7 +459,7 @@ export default function ProfilePage() {
                   <label className="text-xs font-medium text-muted-foreground">GitHub</label>
                   <Input
                     value={formData.github_url}
-                    onChange={(e) => handleInputChange('github_url', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('github_url', e.target.value)}
                     placeholder="https://github.com/username"
                     className="mt-1 text-xs"
                   />
@@ -468,7 +468,7 @@ export default function ProfilePage() {
                   <label className="text-xs font-medium text-muted-foreground">Website / Portfolio</label>
                   <Input
                     value={formData.website_url}
-                    onChange={(e) => handleInputChange('website_url', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('website_url', e.target.value)}
                     placeholder="https://yourwebsite.com"
                     className="mt-1 text-xs"
                   />
@@ -585,7 +585,7 @@ export default function ProfilePage() {
                         <label className="text-xs font-medium text-muted-foreground">Full Name</label>
                         <Input
                           value={formData.full_name}
-                          onChange={(e) => handleInputChange('full_name', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('full_name', e.target.value)}
                           className="mt-1"
                         />
                       </div>
@@ -593,7 +593,7 @@ export default function ProfilePage() {
                         <label className="text-xs font-medium text-muted-foreground">Username</label>
                         <Input
                           value={formData.username}
-                          onChange={(e) => handleInputChange('username', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('username', e.target.value)}
                           className="mt-1"
                         />
                       </div>
@@ -602,7 +602,7 @@ export default function ProfilePage() {
                       <label className="text-xs font-medium text-muted-foreground">Bio / Overview</label>
                       <textarea
                         value={formData.bio}
-                        onChange={(e) => handleInputChange('bio', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleInputChange('bio', e.target.value)}
                         className="w-full min-h-[120px] rounded-lg border bg-background px-3 py-2 text-sm mt-1 focus:ring-1 focus:ring-primary outline-none"
                         placeholder="Share a brief overview of your background, AI training expertise, or career goals..."
                       />
@@ -612,7 +612,7 @@ export default function ProfilePage() {
                         <label className="text-xs font-medium text-muted-foreground">Country</label>
                         <Input
                           value={formData.country}
-                          onChange={(e) => handleInputChange('country', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('country', e.target.value)}
                           className="mt-1"
                         />
                       </div>
@@ -620,7 +620,7 @@ export default function ProfilePage() {
                         <label className="text-xs font-medium text-muted-foreground">City</label>
                         <Input
                           value={formData.city}
-                          onChange={(e) => handleInputChange('city', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('city', e.target.value)}
                           className="mt-1"
                         />
                       </div>
@@ -656,7 +656,7 @@ export default function ProfilePage() {
                     <label className="text-xs font-medium text-muted-foreground">Experience Level</label>
                     <select
                       value={formData.experience_level}
-                      onChange={(e) => handleInputChange('experience_level', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleInputChange('experience_level', e.target.value)}
                       className="w-full rounded-lg border bg-background px-3 py-2 text-sm mt-1 focus:ring-1 focus:ring-primary outline-none"
                     >
                       <option value="">Select level...</option>
@@ -671,7 +671,7 @@ export default function ProfilePage() {
                     <label className="text-xs font-medium text-muted-foreground">Current Role / Occupation</label>
                     <Input
                       value={formData.current_occupation}
-                      onChange={(e) => handleInputChange('current_occupation', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('current_occupation', e.target.value)}
                       placeholder="e.g. AI Data Trainer, Software Engineer"
                       className="mt-1"
                     />
@@ -680,7 +680,7 @@ export default function ProfilePage() {
                     <label className="text-xs font-medium text-muted-foreground">Employer / Company</label>
                     <Input
                       value={formData.employer}
-                      onChange={(e) => handleInputChange('employer', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('employer', e.target.value)}
                       placeholder="Current company name"
                       className="mt-1"
                     />
@@ -689,7 +689,7 @@ export default function ProfilePage() {
                     <label className="text-xs font-medium text-muted-foreground">Highest Education</label>
                     <select
                       value={formData.highest_education}
-                      onChange={(e) => handleInputChange('highest_education', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>handleInputChange('highest_education', e.target.value)}
                       className="w-full rounded-lg border bg-background px-3 py-2 text-sm mt-1 focus:ring-1 focus:ring-primary outline-none"
                     >
                       <option value="">Select degree...</option>
@@ -704,7 +704,7 @@ export default function ProfilePage() {
                     <label className="text-xs font-medium text-muted-foreground">Field of Study</label>
                     <Input
                       value={formData.field_of_study}
-                      onChange={(e) => handleInputChange('field_of_study', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('field_of_study', e.target.value)}
                       placeholder="e.g. Computer Engineering"
                       className="mt-1"
                     />
@@ -713,7 +713,7 @@ export default function ProfilePage() {
                     <label className="text-xs font-medium text-muted-foreground">School / University</label>
                     <Input
                       value={formData.school}
-                      onChange={(e) => handleInputChange('school', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('school', e.target.value)}
                       placeholder="University name"
                       className="mt-1"
                     />
@@ -772,7 +772,7 @@ export default function ProfilePage() {
                     <div className="flex gap-2">
                       <Input
                         value={skillInput}
-                        onChange={(e) => setSkillInput(e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSkillInput(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag('skills', skillInput, setSkillInput))}
                         placeholder="Add skill (e.g. Python, RLHF)..."
                         className="text-xs"
@@ -804,7 +804,7 @@ export default function ProfilePage() {
                     <div className="flex gap-2">
                       <Input
                         value={languageInput}
-                        onChange={(e) => setLanguageInput(e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLanguageInput(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag('languages', languageInput, setLanguageInput))}
                         placeholder="Add language (e.g. English, Spanish)..."
                         className="text-xs"
@@ -836,7 +836,7 @@ export default function ProfilePage() {
                     <div className="flex gap-2">
                       <Input
                         value={interestInput}
-                        onChange={(e) => setInterestInput(e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInterestInput(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag('interests', interestInput, setInterestInput))}
                         placeholder="Add interest (e.g. AI Ethics, NLP)..."
                         className="text-xs"

@@ -386,7 +386,7 @@ export const SelectContent = ({
               type="text"
               placeholder="Search options..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
               className={cn(
                 'w-full pl-9 pr-8 py-1.5 text-xs rounded-xl',
                 'bg-white/10 dark:bg-black/20 border border-white/10',

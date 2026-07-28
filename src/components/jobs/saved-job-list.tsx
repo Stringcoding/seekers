@@ -468,7 +468,7 @@ export const SavedJobList = ({
                 type="text"
                 placeholder="Search saved jobs or companies..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                 className="pl-10 h-11 rounded-2xl bg-white/5 backdrop-blur-2xl border-white/10 text-foreground placeholder:text-muted-foreground/60 focus:border-primary/40 shadow-inner"
               />
             </div>
@@ -496,7 +496,7 @@ export const SavedJobList = ({
 
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
               className="h-11 bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl px-3.5 py-2 text-sm text-foreground focus:outline-none focus:border-primary/40 cursor-pointer shadow-sm"
             >
               {sortOptions.map((option) => (

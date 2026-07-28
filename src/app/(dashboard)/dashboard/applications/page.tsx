@@ -397,7 +397,7 @@ export default function ApplicationsPage() {
             type="text"
             placeholder="Search by role or company..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
             className="pl-10 h-10 bg-background/50 border-border/40 backdrop-blur-md rounded-xl focus:bg-background/80 transition-all text-sm placeholder:text-muted-foreground/70"
           />
           {searchQuery && (
@@ -417,7 +417,7 @@ export default function ApplicationsPage() {
             <Filter className="absolute left-3 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
               className="h-10 pl-9 pr-8 bg-background/50 border border-border/40 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 appearance-none cursor-pointer backdrop-blur-md hover:bg-background/80 transition-all"
             >
               {STATUS_FILTERS.map((option) => (
@@ -433,7 +433,7 @@ export default function ApplicationsPage() {
             <SlidersHorizontal className="absolute left-3 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
               className="h-10 pl-9 pr-8 bg-background/50 border border-border/40 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 appearance-none cursor-pointer backdrop-blur-md hover:bg-background/80 transition-all"
             >
               {SORT_OPTIONS.map((option) => (

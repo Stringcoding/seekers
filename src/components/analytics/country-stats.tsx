@@ -640,7 +640,7 @@ export const CountryStats = ({
                   type="text"
                   placeholder="Search countries..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                   className="pl-10 h-11 w-48 sm:w-56 bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border-border/80 rounded-2xl text-sm transition-all duration-300 focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -649,7 +649,7 @@ export const CountryStats = ({
             {showFilters && (
               <select
                 value={selectedRegion}
-                onChange={(e) => setSelectedRegion(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedRegion(e.target.value)}
                 className="bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border border-border/80 rounded-2xl px-3.5 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer h-11 transition-all duration-300 font-medium"
               >
                 {regions.map((region) => (
@@ -662,7 +662,7 @@ export const CountryStats = ({
 
             <select
               value={sortByField}
-              onChange={(e) => setSortByField(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortByField(e.target.value)}
               className="bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border border-border/80 rounded-2xl px-3.5 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer h-11 transition-all duration-300 font-medium"
             >
               <option value="jobs">Sort: Jobs</option>

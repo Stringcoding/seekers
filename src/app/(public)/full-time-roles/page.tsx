@@ -448,7 +448,7 @@ export default function FullTimeRolesPage() {
                 type="text"
                 placeholder="Search job titles, companies, or skills..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                 className="pl-10 pr-9 h-10 bg-muted/40 hover:bg-muted/60 focus:bg-background border-border/60 transition-all text-sm rounded-lg"
               />
               {searchQuery && (
@@ -522,7 +522,7 @@ export default function FullTimeRolesPage() {
               {/* Sort Dropdown */}
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
                 className="h-10 bg-muted/40 hover:bg-muted/60 border border-border/60 rounded-lg px-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground cursor-pointer transition-colors"
               >
                 {SORT_OPTIONS.map((option) => (

@@ -250,7 +250,7 @@ export const EmailSubscription = ({
             type="email"
             placeholder={placeholder}
             value={email}
-            onChange={(e) => {
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
               setEmail(e.target.value);
               if (error) setError('');
             }}
@@ -310,7 +310,7 @@ export const EmailSubscription = ({
                 type="email"
                 placeholder={placeholder}
                 value={email}
-                onChange={(e) => {
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                   setEmail(e.target.value);
                   if (error) setError('');
                 }}
@@ -386,7 +386,7 @@ export const EmailSubscription = ({
               type="email"
               placeholder={placeholder}
               value={email}
-              onChange={(e) => {
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                 setEmail(e.target.value);
                 if (error) setError('');
               }}
@@ -483,7 +483,7 @@ export const EmailSubscription = ({
               type="email"
               placeholder={placeholder}
               value={email}
-              onChange={(e) => {
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                 setEmail(e.target.value);
                 if (error) setError('');
               }}

@@ -612,7 +612,7 @@ export default function AdminJobsPage() {
             type="text"
             placeholder="Search listings by title, company, or slug..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
             className="pl-10 rounded-xl bg-background/50 border-white/10 backdrop-blur-md focus:ring-2 focus:ring-primary/40 focus:border-transparent transition-all"
           />
         </div>
@@ -621,7 +621,7 @@ export default function AdminJobsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <select
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFilterStatus(e.target.value)}
             className="bg-background/50 border border-white/10 backdrop-blur-md rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer transition-all hover:bg-background/80"
           >
             <option value="all">All Statuses</option>
@@ -632,7 +632,7 @@ export default function AdminJobsPage() {
 
           <select
             value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFilterType(e.target.value)}
             className="bg-background/50 border border-white/10 backdrop-blur-md rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer transition-all hover:bg-background/80"
           >
             <option value="all">All Types</option>
@@ -643,7 +643,7 @@ export default function AdminJobsPage() {
 
           <select
             value={filterFeatured}
-            onChange={(e) => setFilterFeatured(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFilterFeatured(e.target.value)}
             className="bg-background/50 border border-white/10 backdrop-blur-md rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer transition-all hover:bg-background/80"
           >
             <option value="all">All Visibility</option>
@@ -699,7 +699,7 @@ export default function AdminJobsPage() {
                     <div>
                       <Input
                         value={formData.title || ''}
-                        onChange={(e) => handleFormChange('title', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('title', e.target.value)}
                         className={cn('text-xs bg-background/60', formErrors.title && 'border-destructive')}
                         placeholder="Job title"
                       />
@@ -709,7 +709,7 @@ export default function AdminJobsPage() {
                     <div>
                       <Input
                         value={formData.slug || ''}
-                        onChange={(e) => handleFormChange('slug', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('slug', e.target.value)}
                         className={cn('text-xs bg-background/60', formErrors.slug && 'border-destructive')}
                         placeholder="Slug"
                       />
@@ -719,7 +719,7 @@ export default function AdminJobsPage() {
                     <div>
                       <select
                         value={formData.company_id || ''}
-                        onChange={(e) => handleFormChange('company_id', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('company_id', e.target.value)}
                         className={cn('w-full rounded-xl border bg-background/60 px-3 py-2 text-xs', formErrors.company_id && 'border-destructive')}
                       >
                         <option value="">Select company...</option>
@@ -732,7 +732,7 @@ export default function AdminJobsPage() {
                     <div className="grid grid-cols-2 gap-2">
                       <select
                         value={formData.employment_type}
-                        onChange={(e) => handleFormChange('employment_type', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('employment_type', e.target.value)}
                         className="rounded-xl border bg-background/60 px-2 py-1.5 text-xs"
                       >
                         {EMPLOYMENT_TYPES.map((type) => (
@@ -741,7 +741,7 @@ export default function AdminJobsPage() {
                       </select>
                       <select
                         value={formData.status}
-                        onChange={(e) => handleFormChange('status', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>handleFormChange('status', e.target.value)}
                         className="rounded-xl border bg-background/60 px-2 py-1.5 text-xs"
                       >
                         {JOB_STATUSES.map((status) => (

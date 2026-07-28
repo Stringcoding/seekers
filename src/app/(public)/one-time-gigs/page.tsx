@@ -507,7 +507,7 @@ export default function OneTimeGigsPage() {
                 type="text"
                 placeholder="Search by title, domain, or skills..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                 className="pl-9 pr-8 bg-muted/40 border-muted-foreground/20 focus-visible:ring-primary h-10 text-sm rounded-xl"
               />
               {searchQuery && (
@@ -582,7 +582,7 @@ export default function OneTimeGigsPage() {
               {/* Sort Dropdown */}
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
                 className="bg-muted/50 border rounded-xl px-3 h-10 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground cursor-pointer"
               >
                 {SORT_OPTIONS.map(option => (

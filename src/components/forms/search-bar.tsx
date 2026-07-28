@@ -533,7 +533,7 @@ export const SearchBar = ({
           type="text"
           placeholder={placeholder}
           value={query}
-          onChange={(e) => {
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
             setQuery(e.target.value);
             setIsOpen(true);
             setSelectedIndex(-1);

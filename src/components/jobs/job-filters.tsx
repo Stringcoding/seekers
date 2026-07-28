@@ -410,7 +410,7 @@ export const JobFilters = ({
             type="text"
             placeholder="Search jobs..."
             value={filters.searchQuery}
-            onChange={(e) => handleFilterChange('searchQuery', e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('searchQuery', e.target.value)}
             className="pl-10 h-11 rounded-2xl bg-white/5 backdrop-blur-2xl border-white/10 text-foreground placeholder:text-muted-foreground/60 focus:border-primary/40 shadow-inner"
           />
         </div>
@@ -530,7 +530,7 @@ export const JobFilters = ({
                 type="text"
                 placeholder="Search jobs..."
                 value={filters.searchQuery}
-                onChange={(e) => handleFilterChange('searchQuery', e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('searchQuery', e.target.value)}
                 className="pl-10 h-11 rounded-2xl bg-white/5 backdrop-blur-2xl border-white/10 text-foreground placeholder:text-muted-foreground/60 focus:border-primary/40 shadow-inner"
               />
             </div>
@@ -541,7 +541,7 @@ export const JobFilters = ({
             <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2.5">Sort By</label>
             <select
               value={filters.sortBy}
-              onChange={(e) => handleFilterChange('sortBy', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFilterChange('sortBy', e.target.value)}
               className="w-full rounded-2xl bg-white/5 backdrop-blur-xl border border-white/10 px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary/40 cursor-pointer shadow-sm"
             >
               {SORT_OPTIONS.map((option) => (
@@ -662,7 +662,7 @@ export const JobFilters = ({
                   max={200000}
                   step={5000}
                   value={filters.salaryRange.min}
-                  onChange={(e) => handleFilterChange('salaryRange', {
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('salaryRange', {
                     ...filters.salaryRange,
                     min: parseInt(e.target.value),
                   })}
@@ -678,7 +678,7 @@ export const JobFilters = ({
                   max={200000}
                   step={5000}
                   value={filters.salaryRange.max}
-                  onChange={(e) => handleFilterChange('salaryRange', {
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('salaryRange', {
                     ...filters.salaryRange,
                     max: parseInt(e.target.value),
                   })}
@@ -798,7 +798,7 @@ export const JobFilters = ({
                   type="text"
                   placeholder="Search jobs..."
                   value={filters.searchQuery}
-                  onChange={(e) => handleFilterChange('searchQuery', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange('searchQuery', e.target.value)}
                   className="pl-10 h-11 rounded-2xl bg-white/5 border-white/10 text-foreground"
                 />
               </div>

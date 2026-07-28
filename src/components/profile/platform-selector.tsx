@@ -567,7 +567,7 @@ export const PlatformSelector = ({
                   type="text"
                   placeholder={placeholder}
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                   className="pl-10 bg-white/5 border-white/15 text-foreground placeholder:text-muted-foreground rounded-2xl h-12 text-sm backdrop-blur-md shadow-inner focus-visible:ring-primary"
                 />
               </div>
@@ -577,7 +577,7 @@ export const PlatformSelector = ({
               <div className="flex items-center bg-white/5 border border-white/15 px-4 rounded-2xl backdrop-blur-md h-12">
                 <select
                   value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedCategory(e.target.value)}
                   className="bg-transparent text-xs font-bold text-foreground focus:outline-none cursor-pointer w-full [&>option]:bg-slate-900 [&>option]:text-white"
                 >
                   <option value="all">All Categories</option>

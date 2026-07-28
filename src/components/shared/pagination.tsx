@@ -277,7 +277,7 @@ export const Pagination = ({
           <Input
             type="number"
             value={goToPage || currentPage}
-            onChange={(e) => setGoToPage(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setGoToPage(e.target.value)}
             onKeyDown={handleGoToPage}
             className="w-16 h-9 text-center rounded-xl bg-background/60 border-white/20 backdrop-blur-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none font-semibold"
             min={1}
@@ -387,7 +387,7 @@ export const Pagination = ({
             <span className="text-xs sm:text-sm font-medium text-muted-foreground">{label.perPage}</span>
             <select
               value={pageSize}
-              onChange={(e) => onPageSizeChange(Number(e.target.value))}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onPageSizeChange(Number(e.target.value))}
               className="bg-background/60 backdrop-blur-sm border border-white/20 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500/50 cursor-pointer shadow-inner"
               disabled={disabled}
             >
@@ -500,7 +500,7 @@ export const Pagination = ({
             <Input
               type="number"
               value={goToPage || ''}
-              onChange={(e) => setGoToPage(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setGoToPage(e.target.value)}
               onKeyDown={handleGoToPage}
               className="w-14 h-9 text-center rounded-xl bg-background/60 border-white/20 backdrop-blur-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none font-semibold text-xs"
               min={1}

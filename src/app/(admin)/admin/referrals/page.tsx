@@ -651,7 +651,7 @@ export default function AdminReferralsPage() {
                 </label>
                 <Input
                   value={formData.referral_code}
-                  onChange={(e) => setFormData(prev => ({ ...prev, referral_code: e.target.value }))}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData(prev => ({ ...prev, referral_code: e.target.value }))}
                   className={cn(
                     'rounded-xl bg-background/50 border-white/10 backdrop-blur-md focus:border-primary',
                     formErrors.referral_code && 'border-destructive'
@@ -670,7 +670,7 @@ export default function AdminReferralsPage() {
                 <Input
                   type="number"
                   value={formData.commission_amount}
-                  onChange={(e) => setFormData(prev => ({ ...prev, commission_amount: e.target.value }))}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData(prev => ({ ...prev, commission_amount: e.target.value }))}
                   className="rounded-xl bg-background/50 border-white/10 backdrop-blur-md focus:border-primary"
                   placeholder="e.g. 50.00"
                 />
@@ -683,7 +683,7 @@ export default function AdminReferralsPage() {
                 <Input
                   type="date"
                   value={formData.expires_at}
-                  onChange={(e) => setFormData(prev => ({ ...prev, expires_at: e.target.value }))}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData(prev => ({ ...prev, expires_at: e.target.value }))}
                   className="rounded-xl bg-background/50 border-white/10 backdrop-blur-md focus:border-primary"
                 />
               </div>
@@ -721,7 +721,7 @@ export default function AdminReferralsPage() {
               type="text"
               placeholder="Search code, job, or user..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
               className="pl-10 rounded-xl bg-background/40 border-transparent focus:border-primary/50 text-sm"
             />
           </div>
@@ -730,7 +730,7 @@ export default function AdminReferralsPage() {
             <div className="flex items-center gap-2">
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
                 className="bg-background/40 border border-white/10 text-xs font-medium rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/50 backdrop-blur-md cursor-pointer"
               >
                 {STATUS_OPTIONS.map((opt) => (
@@ -740,7 +740,7 @@ export default function AdminReferralsPage() {
 
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
                 className="bg-background/40 border border-white/10 text-xs font-medium rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/50 backdrop-blur-md cursor-pointer"
               >
                 {SORT_OPTIONS.map((opt) => (
@@ -849,7 +849,7 @@ export default function AdminReferralsPage() {
                   <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
                     <select
                       value={referral.status}
-                      onChange={(e) => handleUpdateStatus(referral.id, e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleUpdateStatus(referral.id, e.target.value)}
                       className="flex-1 bg-background/50 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary backdrop-blur-md cursor-pointer"
                     >
                       <option value="pending">Pending</option>
@@ -915,7 +915,7 @@ export default function AdminReferralsPage() {
                           <div className="flex items-center justify-end gap-2">
                             <select
                               value={referral.status}
-                              onChange={(e) => handleUpdateStatus(referral.id, e.target.value)}
+                              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleUpdateStatus(referral.id, e.target.value)}
                               className="bg-background/50 border border-white/10 rounded-lg px-2 py-1 text-xs focus:outline-none"
                             >
                               <option value="pending">Pending</option>

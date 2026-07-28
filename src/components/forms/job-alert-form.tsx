@@ -358,7 +358,7 @@ export const JobAlertForm = ({
           <div className="flex gap-2">
             <Input
               value={newKeyword}
-              onChange={(e) => setNewKeyword(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewKeyword(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -425,7 +425,7 @@ export const JobAlertForm = ({
             <div className="flex gap-2">
               <Input
                 value={newKeyword}
-                onChange={(e) => setNewKeyword(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewKeyword(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -467,7 +467,7 @@ export const JobAlertForm = ({
             <div className="flex gap-2">
               <Input
                 value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewCategory(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -584,7 +584,7 @@ export const JobAlertForm = ({
           <div className="flex gap-2">
             <Input
               value={newKeyword}
-              onChange={(e) => setNewKeyword(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewKeyword(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -633,7 +633,7 @@ export const JobAlertForm = ({
           <div className="flex gap-2">
             <Input
               value={newCategory}
-              onChange={(e) => setNewCategory(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewCategory(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -681,7 +681,7 @@ export const JobAlertForm = ({
           <div className="flex gap-2">
             <Input
               value={newCountry}
-              onChange={(e) => setNewCountry(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewCountry(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -729,7 +729,7 @@ export const JobAlertForm = ({
           <div className="flex gap-2">
             <Input
               value={newEmploymentType}
-              onChange={(e) => setNewEmploymentType(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewEmploymentType(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -780,7 +780,7 @@ export const JobAlertForm = ({
           <div className="flex gap-2">
             <Input
               value={newExperienceLevel}
-              onChange={(e) => setNewExperienceLevel(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewExperienceLevel(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -832,7 +832,7 @@ export const JobAlertForm = ({
             <Input
               type="number"
               value={formData.salary_min || ''}
-              onChange={(e) => setFormData(prev => ({ ...prev, salary_min: e.target.value ? Number(e.target.value) : null }))}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData(prev => ({ ...prev, salary_min: e.target.value ? Number(e.target.value) : null }))}
               className="h-11 bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border-border/80 rounded-2xl transition-all duration-300"
               placeholder="e.g. 50000"
               disabled={readOnly}
@@ -846,7 +846,7 @@ export const JobAlertForm = ({
             <Input
               type="number"
               value={formData.salary_max || ''}
-              onChange={(e) => setFormData(prev => ({ ...prev, salary_max: e.target.value ? Number(e.target.value) : null }))}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData(prev => ({ ...prev, salary_max: e.target.value ? Number(e.target.value) : null }))}
               className="h-11 bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border-border/80 rounded-2xl transition-all duration-300"
               placeholder="e.g. 120000"
               disabled={readOnly}
@@ -859,7 +859,7 @@ export const JobAlertForm = ({
             </label>
             <select
               value={formData.salary_currency}
-              onChange={(e) => setFormData(prev => ({ ...prev, salary_currency: e.target.value }))}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFormData(prev => ({ ...prev, salary_currency: e.target.value }))}
               className="w-full h-11 rounded-2xl border border-border/80 bg-background/60 dark:bg-slate-950/60 backdrop-blur-md px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-primary/40 transition-all duration-300"
               disabled={readOnly}
             >

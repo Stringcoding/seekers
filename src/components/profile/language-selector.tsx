@@ -327,7 +327,7 @@ export const LanguageSelector = ({
                   type="text"
                   placeholder={placeholder}
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                   className="pl-9 bg-white/5 border-white/15 text-foreground placeholder:text-muted-foreground rounded-xl h-9 text-xs focus-visible:ring-primary"
                 />
               </div>
@@ -407,7 +407,7 @@ export const LanguageSelector = ({
               <div className="flex items-center gap-1.5 pl-2 border-l border-white/20 ml-1">
                 <select
                   value={lang.proficiency}
-                  onChange={(e) => updateProficiency(lang, e.target.value as ProficiencyLevel)}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => updateProficiency(lang, e.target.value as ProficiencyLevel)}
                   className="bg-transparent text-[10px] font-semibold text-foreground focus:outline-none cursor-pointer [&>option]:bg-slate-900 [&>option]:text-white"
                   title="Change proficiency"
                 >
@@ -449,7 +449,7 @@ export const LanguageSelector = ({
                   type="text"
                   placeholder={placeholder}
                   value={searchQuery}
-                  onChange={(e) => {
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                     setSearchQuery(e.target.value);
                     setIsOpen(true);
                   }}
@@ -465,7 +465,7 @@ export const LanguageSelector = ({
                 <span className="text-xs font-semibold text-muted-foreground whitespace-nowrap">Default Level:</span>
                 <select
                   value={proficiency}
-                  onChange={(e) => setProficiency(e.target.value as ProficiencyLevel)}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setProficiency(e.target.value as ProficiencyLevel)}
                   className="bg-transparent text-xs font-bold text-foreground focus:outline-none cursor-pointer [&>option]:bg-slate-900 [&>option]:text-white"
                 >
                   {PROFICIENCY_LEVELS.map((lvl) => (

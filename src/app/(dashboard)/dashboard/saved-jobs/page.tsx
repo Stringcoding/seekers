@@ -370,7 +370,7 @@ export default function SavedJobsPage() {
               type="text"
               placeholder="Filter by title, skills, or company..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
               className="pl-10 h-11 rounded-xl bg-white/50 dark:bg-slate-800/50 border-white/40 dark:border-white/10 backdrop-blur-md focus:ring-2 focus:ring-primary/40 focus:border-transparent transition-all"
             />
             {searchQuery && (
@@ -390,7 +390,7 @@ export default function SavedJobsPage() {
             <div className="relative">
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
                 className="h-11 px-4 py-2 pr-8 text-sm font-medium rounded-xl appearance-none bg-white/50 dark:bg-slate-800/50 border border-white/40 dark:border-white/10 backdrop-blur-md focus:outline-none focus:ring-2 focus:ring-primary/40 text-foreground cursor-pointer transition-all"
               >
                 {SORT_OPTIONS.map(option => (

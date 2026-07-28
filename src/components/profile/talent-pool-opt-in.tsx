@@ -580,7 +580,7 @@ export const TalentPoolOptIn = ({
             <div className="flex gap-2">
               <Input
                 value={newRole}
-                onChange={(e) => setNewRole(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewRole(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -621,7 +621,7 @@ export const TalentPoolOptIn = ({
             <div className="flex gap-2">
               <Input
                 value={newCountry}
-                onChange={(e) => setNewCountry(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewCountry(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -662,7 +662,7 @@ export const TalentPoolOptIn = ({
             <div className="flex gap-2">
               <Input
                 value={newEmploymentType}
-                onChange={(e) => setNewEmploymentType(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewEmploymentType(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -707,7 +707,7 @@ export const TalentPoolOptIn = ({
               <Input
                 type="number"
                 value={formData.salary_expectation_min || ''}
-                onChange={(e) => setFormData((prev: any) => ({ ...prev, salary_expectation_min: e.target.value ? Number(e.target.value) : null }))}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev: any) => ({ ...prev, salary_expectation_min: e.target.value ? Number(e.target.value) : null }))}
                 placeholder="e.g. 50000"
                 className="bg-white/5 border-white/15 text-foreground placeholder:text-muted-foreground rounded-2xl h-12 text-sm backdrop-blur-md shadow-inner focus-visible:ring-primary"
               />
@@ -717,7 +717,7 @@ export const TalentPoolOptIn = ({
               <Input
                 type="number"
                 value={formData.salary_expectation_max || ''}
-                onChange={(e) => setFormData((prev: any) => ({ ...prev, salary_expectation_max: e.target.value ? Number(e.target.value) : null }))}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev: any) => ({ ...prev, salary_expectation_max: e.target.value ? Number(e.target.value) : null }))}
                 placeholder="e.g. 90000"
                 className="bg-white/5 border-white/15 text-foreground placeholder:text-muted-foreground rounded-2xl h-12 text-sm backdrop-blur-md shadow-inner focus-visible:ring-primary"
               />
@@ -727,7 +727,7 @@ export const TalentPoolOptIn = ({
               <div className="flex items-center bg-white/5 border border-white/15 px-4 rounded-2xl backdrop-blur-md h-12">
                 <select
                   value={formData.salary_currency}
-                  onChange={(e) => setFormData((prev: any) => ({ ...prev, salary_currency: e.target.value }))}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFormData((prev: any) => ({ ...prev, salary_currency: e.target.value }))}
                   className="bg-transparent text-xs font-bold text-foreground focus:outline-none cursor-pointer w-full [&>option]:bg-slate-900 [&>option]:text-white"
                 >
                   {CURRENCY_OPTIONS.map((currency) => (
@@ -765,7 +765,7 @@ export const TalentPoolOptIn = ({
               <Input
                 type="date"
                 value={formData.available_from || ''}
-                onChange={(e) => setFormData((prev: any) => ({ ...prev, available_from: e.target.value || null }))}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev: any) => ({ ...prev, available_from: e.target.value || null }))}
                 className="bg-white/5 border-white/15 text-foreground rounded-2xl h-12 text-sm backdrop-blur-md shadow-inner focus-visible:ring-primary cursor-pointer"
               />
             </div>

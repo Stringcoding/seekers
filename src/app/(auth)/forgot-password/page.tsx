@@ -320,7 +320,7 @@ export default function ForgotPasswordPage() {
                     autoComplete="email"
                     placeholder="name@example.com"
                     value={email}
-                    onChange={(e) => {
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                       setEmail(e.target.value);
                       if (touched) validateEmail(e.target.value);
                     }}

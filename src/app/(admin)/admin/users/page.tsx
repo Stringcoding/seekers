@@ -647,7 +647,7 @@ export default function AdminUsersPage() {
               type="text"
               placeholder="Search by name, username, email, location..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
               className="pl-10 rounded-2xl bg-background/50 border-white/10 backdrop-blur-md focus:ring-2 focus:ring-primary/40 transition-all text-sm"
             />
           </div>
@@ -656,7 +656,7 @@ export default function AdminUsersPage() {
           <div className="flex items-center gap-2.5 flex-wrap w-full lg:w-auto justify-end">
             <select
               value={filterRole}
-              onChange={(e) => setFilterRole(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFilterRole(e.target.value)}
               className="rounded-xl border border-white/10 bg-background/50 backdrop-blur-md px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all cursor-pointer"
             >
               <option value="all">All Roles</option>
@@ -667,7 +667,7 @@ export default function AdminUsersPage() {
 
             <select
               value={filterTalentPool}
-              onChange={(e) => setFilterTalentPool(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFilterTalentPool(e.target.value)}
               className="rounded-xl border border-white/10 bg-background/50 backdrop-blur-md px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all cursor-pointer"
             >
               <option value="all">All Talent Pool</option>
@@ -677,7 +677,7 @@ export default function AdminUsersPage() {
 
             <select
               value={filterVerified}
-              onChange={(e) => setFilterVerified(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFilterVerified(e.target.value)}
               className="rounded-xl border border-white/10 bg-background/50 backdrop-blur-md px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all cursor-pointer"
             >
               <option value="all">All Verification</option>
@@ -687,7 +687,7 @@ export default function AdminUsersPage() {
 
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
               className="rounded-xl border border-white/10 bg-background/50 backdrop-blur-md px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all cursor-pointer"
             >
               {SORT_OPTIONS.map((o) => (
@@ -744,7 +744,7 @@ export default function AdminUsersPage() {
                       <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Full Name</label>
                       <Input
                         value={formData.full_name || ''}
-                        onChange={(e) => handleFormChange('full_name', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('full_name', e.target.value)}
                         className="rounded-xl bg-background/50 border-white/10 text-xs"
                       />
                       {formErrors.full_name && <p className="text-[11px] text-destructive mt-1">{formErrors.full_name}</p>}
@@ -754,7 +754,7 @@ export default function AdminUsersPage() {
                       <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Username</label>
                       <Input
                         value={formData.username || ''}
-                        onChange={(e) => handleFormChange('username', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('username', e.target.value)}
                         className="rounded-xl bg-background/50 border-white/10 text-xs"
                       />
                       {formErrors.username && <p className="text-[11px] text-destructive mt-1">{formErrors.username}</p>}
@@ -764,7 +764,7 @@ export default function AdminUsersPage() {
                       <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Role</label>
                       <select
                         value={formData.role || 'user'}
-                        onChange={(e) => handleFormChange('role', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('role', e.target.value)}
                         className="w-full rounded-xl border border-white/10 bg-background/50 backdrop-blur-md px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
                       >
                         {ROLE_OPTIONS.map((r) => (

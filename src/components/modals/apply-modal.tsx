@@ -554,7 +554,7 @@ export const ApplyModal = ({
                         </label>
                         <Input
                           value={formData.fullName}
-                          onChange={(e) => handleChange('fullName', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('fullName', e.target.value)}
                           onBlur={() => handleBlur('fullName')}
                           className={cn('rounded-xl bg-background/50 backdrop-blur-sm border-white/10 focus:border-primary', formErrors.fullName && 'border-destructive')}
                           placeholder="Jane Doe"
@@ -571,7 +571,7 @@ export const ApplyModal = ({
                         <Input
                           type="email"
                           value={formData.email}
-                          onChange={(e) => handleChange('email', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('email', e.target.value)}
                           onBlur={() => handleBlur('email')}
                           className={cn('rounded-xl bg-background/50 backdrop-blur-sm border-white/10 focus:border-primary', formErrors.email && 'border-destructive')}
                           placeholder="jane@example.com"
@@ -588,7 +588,7 @@ export const ApplyModal = ({
                       <Input
                         type="tel"
                         value={formData.phone}
-                        onChange={(e) => handleChange('phone', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('phone', e.target.value)}
                         className="rounded-xl bg-background/50 backdrop-blur-sm border-white/10 focus:border-primary"
                         placeholder="+1 (555) 000-0000"
                         disabled={!user}
@@ -601,7 +601,7 @@ export const ApplyModal = ({
                       </label>
                       <Textarea
                         value={formData.coverLetter}
-                        onChange={(e) => handleChange('coverLetter', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('coverLetter', e.target.value)}
                         onBlur={() => handleBlur('coverLetter')}
                         className={cn('rounded-xl bg-background/50 backdrop-blur-sm border-white/10 focus:border-primary min-h-[120px] resize-none', formErrors.coverLetter && 'border-destructive')}
                         placeholder="Tell us why you're the ideal candidate for this position..."
@@ -619,7 +619,7 @@ export const ApplyModal = ({
                       <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Additional Notes (Optional)</label>
                       <Textarea
                         value={formData.notes}
-                        onChange={(e) => handleChange('notes', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('notes', e.target.value)}
                         className="rounded-xl bg-background/50 backdrop-blur-sm border-white/10 focus:border-primary min-h-[70px] resize-none"
                         placeholder="Any extra info or portfolio links..."
                         disabled={!user}
@@ -803,7 +803,7 @@ export const ApplyModal = ({
                 </label>
                 <Input
                   value={formData.fullName}
-                  onChange={(e) => handleChange('fullName', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('fullName', e.target.value)}
                   onBlur={() => handleBlur('fullName')}
                   className={cn('rounded-xl bg-background/50 backdrop-blur-sm border-white/10 focus:border-primary', formErrors.fullName && 'border-destructive')}
                   placeholder="Full Name"
@@ -821,7 +821,7 @@ export const ApplyModal = ({
                 <Input
                   type="email"
                   value={formData.email}
-                  onChange={(e) => handleChange('email', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('email', e.target.value)}
                   onBlur={() => handleBlur('email')}
                   className={cn('rounded-xl bg-background/50 backdrop-blur-sm border-white/10 focus:border-primary', formErrors.email && 'border-destructive')}
                   placeholder="Email Address"
@@ -837,7 +837,7 @@ export const ApplyModal = ({
                 <Input
                   type="tel"
                   value={formData.phone}
-                  onChange={(e) => handleChange('phone', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('phone', e.target.value)}
                   className="rounded-xl bg-background/50 backdrop-blur-sm border-white/10 focus:border-primary"
                   placeholder="Phone Number"
                   disabled={!user}
@@ -850,7 +850,7 @@ export const ApplyModal = ({
                 </label>
                 <Textarea
                   value={formData.coverLetter}
-                  onChange={(e) => handleChange('coverLetter', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('coverLetter', e.target.value)}
                   onBlur={() => handleBlur('coverLetter')}
                   className={cn('rounded-xl bg-background/50 backdrop-blur-sm border-white/10 focus:border-primary min-h-[100px] resize-none', formErrors.coverLetter && 'border-destructive')}
                   placeholder="Why are you a great match?"
@@ -868,7 +868,7 @@ export const ApplyModal = ({
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Additional Notes (Optional)</label>
                 <Textarea
                   value={formData.notes}
-                  onChange={(e) => handleChange('notes', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('notes', e.target.value)}
                   className="rounded-xl bg-background/50 backdrop-blur-sm border-white/10 focus:border-primary min-h-[60px] resize-none"
                   placeholder="Anything else you want to share..."
                   disabled={!user}

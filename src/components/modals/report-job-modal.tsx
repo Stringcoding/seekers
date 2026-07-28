@@ -272,7 +272,7 @@ export const ReportJobModal = ({
                   <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Details</label>
                   <Textarea
                     value={description}
-                    onChange={(e) => setDescription(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
                     onBlur={() => handleBlur('description')}
                     placeholder="Please provide details about the issue..."
                     className={cn(
@@ -393,7 +393,7 @@ export const ReportJobModal = ({
                   <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Detailed Explanation</label>
                   <Textarea
                     value={description}
-                    onChange={(e) => setDescription(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
                     onBlur={() => handleBlur('description')}
                     placeholder="Provide context or links supporting your claim..."
                     className={cn(
@@ -412,7 +412,7 @@ export const ReportJobModal = ({
                     <Input
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                       onBlur={() => handleBlur('email')}
                       placeholder="name@example.com"
                       className={cn(
@@ -527,7 +527,7 @@ export const ReportJobModal = ({
                 <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Details</label>
                 <Textarea
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
                   onBlur={() => handleBlur('description')}
                   placeholder="Please provide details about the issue..."
                   className={cn(
@@ -547,7 +547,7 @@ export const ReportJobModal = ({
                   <Input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                     onBlur={() => handleBlur('email')}
                     placeholder="Enter your email"
                     className={cn(
