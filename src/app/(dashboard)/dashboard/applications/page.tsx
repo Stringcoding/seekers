@@ -150,7 +150,7 @@ export default function ApplicationsPage() {
             notes,
             applied_at,
             updated_at,
-            jobs (
+            jobs:job_id (
               id,
               title,
               slug,
@@ -163,7 +163,7 @@ export default function ApplicationsPage() {
               salary_type,
               type,
               is_remote,
-              companies (
+              companies:company_id (
                 id,
                 name,
                 slug,
@@ -175,7 +175,46 @@ export default function ApplicationsPage() {
           .order('applied_at', { ascending: false });
 
         if (error) throw error;
-        setApplications(data || []);
+
+        // Transform data to match Application type
+        const transformedData: Application[] = (data || []).map((item: any) => {
+          // Handle jobs - it might be an array or a single object
+          const jobData = item.jobs;
+          const job = jobData ? {
+            id: jobData.id || '',
+            title: jobData.title || '',
+            slug: jobData.slug || '',
+            company_id: jobData.company_id || '',
+            location: jobData.location || '',
+            salary: jobData.salary || null,
+            salary_min: jobData.salary_min || null,
+            salary_max: jobData.salary_max || null,
+            salary_currency: jobData.salary_currency || null,
+            salary_type: jobData.salary_type || null,
+            type: jobData.type || null,
+            is_remote: jobData.is_remote || false,
+            companies: jobData.companies ? {
+              id: jobData.companies.id || '',
+              name: jobData.companies.name || '',
+              slug: jobData.companies.slug || '',
+              logo_url: jobData.companies.logo_url || null,
+            } : null,
+          } : null;
+
+          return {
+            id: item.id || '',
+            job_id: item.job_id || '',
+            status: item.status || 'pending',
+            referred: item.referred || false,
+            referral_code: item.referral_code || null,
+            notes: item.notes || null,
+            applied_at: item.applied_at || new Date().toISOString(),
+            updated_at: item.updated_at || new Date().toISOString(),
+            jobs: job,
+          };
+        });
+
+        setApplications(transformedData);
       } catch (error: any) {
         console.error('Error fetching applications:', error);
         addError('Failed to load applications');
