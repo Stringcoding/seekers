@@ -11,6 +11,8 @@ import {
   Briefcase,
   GraduationCap,
   Globe,
+  Linkedin,
+  Github,
   Edit3,
   Save,
   X,
@@ -32,7 +34,7 @@ import {
   ExternalLink,
   Sliders,
 } from 'lucide-react';
-import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -129,7 +131,7 @@ const POPULAR_PLATFORMS = [
 export default function ProfilePage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  // ✅ FIXED: Use individual toast methods
+
   const { addError, addSuccess } = useToast();
   const { country: defaultCountry } = useCountry();
   const supabase = createClient();
@@ -481,7 +483,7 @@ export default function ProfilePage() {
                     className="flex items-center justify-between p-2.5 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
                   >
                     <span className="flex items-center gap-2 font-medium">
-                      <FaLinkedin className="h-4 w-4 text-blue-600" /> LinkedIn
+                      <Linkedin className="h-4 w-4 text-blue-600" /> LinkedIn
                     </span>
                     <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                   </Link>
@@ -496,7 +498,7 @@ export default function ProfilePage() {
                     className="flex items-center justify-between p-2.5 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
                   >
                     <span className="flex items-center gap-2 font-medium">
-                      <FaGithub className="h-4 w-4" /> GitHub
+                      <Github className="h-4 w-4" /> GitHub
                     </span>
                     <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                   </Link>
@@ -873,4 +875,174 @@ export default function ProfilePage() {
                         ))}
                       </div>
                     ) : (
-                      <
+                      <p className="text-xs text-muted-foreground italic">No skills specified yet.</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Spoken Languages</h4>
+                    {profile?.languages && profile.languages.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {profile.languages.map((lang: string) => (
+                          <Badge key={lang} variant="outline" className="px-3 py-1 font-medium">
+                            <Languages className="h-3 w-3 mr-1 text-primary" />
+                            {lang}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground italic">No languages added.</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Interests & Specializations</h4>
+                    {profile?.interests && profile.interests.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {profile.interests.map((interest: string) => (
+                          <Badge key={interest} variant="outline" className="px-3 py-1 font-medium bg-muted/30">
+                            {interest}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground italic">No interests listed.</p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* TAB 4: PREFERENCES & PRIVACY */}
+          {activeTab === 'settings' && (
+            <Card className="p-6 space-y-6">
+              <h3 className="font-semibold text-base flex items-center gap-2">
+                <Sliders className="h-4 w-4 text-primary" /> Account Preferences & Visibility
+              </h3>
+
+              <div className="space-y-4 divide-y divide-border/40">
+                {/* Talent Pool Toggle */}
+                <div className="flex items-center justify-between pt-2">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium">Opt-in to Talent Pool</p>
+                    <p className="text-xs text-muted-foreground">
+                      Allow hiring managers and companies to discover your profile for AI roles.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!isEditing}
+                    onClick={() => handleInputChange('opt_in_talent_pool', !formData.opt_in_talent_pool)}
+                    className={cn(
+                      'w-11 h-6 rounded-full transition-colors relative shrink-0',
+                      (isEditing ? formData.opt_in_talent_pool : profile?.opt_in_talent_pool)
+                        ? 'bg-primary'
+                        : 'bg-muted',
+                      !isEditing && 'opacity-70 cursor-not-allowed'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform shadow-sm',
+                        (isEditing ? formData.opt_in_talent_pool : profile?.opt_in_talent_pool) && 'translate-x-5'
+                      )}
+                    />
+                  </button>
+                </div>
+
+                {/* Email Notifications Toggle */}
+                <div className="flex items-center justify-between pt-4">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium">Email Notifications</p>
+                    <p className="text-xs text-muted-foreground">Receive updates regarding application statuses.</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!isEditing}
+                    onClick={() => handleInputChange('email_notifications', !formData.email_notifications)}
+                    className={cn(
+                      'w-11 h-6 rounded-full transition-colors relative shrink-0',
+                      (isEditing ? formData.email_notifications : profile?.email_notifications !== false)
+                        ? 'bg-primary'
+                        : 'bg-muted',
+                      !isEditing && 'opacity-70 cursor-not-allowed'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform shadow-sm',
+                        (isEditing ? formData.email_notifications : profile?.email_notifications !== false) &&
+                        'translate-x-5'
+                      )}
+                    />
+                  </button>
+                </div>
+
+                {/* Job Alerts Toggle */}
+                <div className="flex items-center justify-between pt-4">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium">Job Alerts</p>
+                    <p className="text-xs text-muted-foreground">Get notified when new positions matching your skills are published.</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!isEditing}
+                    onClick={() => handleInputChange('job_alerts', !formData.job_alerts)}
+                    className={cn(
+                      'w-11 h-6 rounded-full transition-colors relative shrink-0',
+                      (isEditing ? formData.job_alerts : profile?.job_alerts !== false)
+                        ? 'bg-primary'
+                        : 'bg-muted',
+                      !isEditing && 'opacity-70 cursor-not-allowed'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform shadow-sm',
+                        (isEditing ? formData.job_alerts : profile?.job_alerts !== false) && 'translate-x-5'
+                      )}
+                    />
+                  </button>
+                </div>
+
+                {/* Public Profile Toggle */}
+                <div className="flex items-center justify-between pt-4">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium">Public Profile Visibility</p>
+                    <p className="text-xs text-muted-foreground">Make your profile details visible to registered platform users.</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!isEditing}
+                    onClick={() => handleInputChange('is_public', !formData.is_public)}
+                    className={cn(
+                      'w-11 h-6 rounded-full transition-colors relative shrink-0',
+                      (isEditing ? formData.is_public : profile?.is_public !== false)
+                        ? 'bg-primary'
+                        : 'bg-muted',
+                      !isEditing && 'opacity-70 cursor-not-allowed'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform shadow-sm',
+                        (isEditing ? formData.is_public : profile?.is_public !== false) && 'translate-x-5'
+                      )}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {!isEditing && (
+                <p className="text-xs text-muted-foreground bg-muted/40 p-3 rounded-lg border text-center">
+                  Click <strong className="text-foreground">Edit Profile</strong> at the top of the page to toggle these settings.
+                </p>
+              )}
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

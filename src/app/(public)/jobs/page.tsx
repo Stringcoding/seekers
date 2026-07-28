@@ -90,7 +90,7 @@ const POPULAR_SEARCHES = ['AI Training', 'Prompt Engineering', 'Mercor', 'Remote
 // ============================================
 
 export default function JobsPage() {
-  const { toast. } = useToast();
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -199,14 +199,14 @@ export default function JobsPage() {
         setJobs(jobsWithCategories);
       } catch (error: any) {
         console.error('Error fetching jobs:', error);
-        toast.addError('Failed to load jobs');
+        addError('Failed to load jobs');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchJobs();
-  }, [supabase, toast]);
+  }, [supabase, addError]);
 
   // Filtered & Sorted jobs pipeline using useMemo
   const filteredJobs = useMemo(() => {
