@@ -171,7 +171,7 @@ export const JobAlertForm = ({
   readOnly = false,
 }: JobAlertFormProps) => {
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [isLoading, setIsLoading] = useState(initialLoading);
@@ -247,7 +247,7 @@ export const JobAlertForm = ({
     e.preventDefault();
 
     if (formData.keywords.length === 0 && formData.categories.length === 0) {
-      toast.addError('Please add at least one keyword or category');
+      addError('Please add at least one keyword or category');
       return;
     }
 
@@ -297,12 +297,12 @@ export const JobAlertForm = ({
         result = data;
       }
 
-      toast.addSuccess(alert?.id ? 'Job alert updated successfully! 🎉' : 'Job alert created successfully! 🎉');
+      addSuccess(alert?.id ? 'Job alert updated successfully! 🎉' : 'Job alert created successfully! 🎉');
       onSave?.(result);
 
     } catch (error: any) {
       console.error('Error saving job alert:', error);
-      toast.addError('Failed to save job alert');
+      addError('Failed to save job alert');
     } finally {
       setIsSaving(false);
     }
@@ -323,12 +323,12 @@ export const JobAlertForm = ({
 
       if (error) throw error;
 
-      toast.addSuccess('Job alert deleted successfully');
+      addSuccess('Job alert deleted successfully');
       onDelete?.(alert.id);
 
     } catch (error: any) {
       console.error('Error deleting job alert:', error);
-      toast.addError('Failed to delete job alert');
+      addError('Failed to delete job alert');
     } finally {
       setIsDeleting(false);
     }

@@ -80,7 +80,8 @@ interface Comment {
 export default function BlogPostPage() {
   const params = useParams();
   const router = useRouter();
-  const { toast } = useToast();
+
+  const { addError, addSuccess } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
 
@@ -266,7 +267,7 @@ export default function BlogPostPage() {
 
       } catch (error: any) {
         console.error('Error fetching blog post:', error);
-        toast.addError('Failed to load article');
+        addError('Failed to load article');
         router.push('/blog');
       } finally {
         setIsLoading(false);
@@ -276,11 +277,11 @@ export default function BlogPostPage() {
     if (slug) {
       fetchPost();
     }
-  }, [slug, supabase, toast, router, user]);
+  }, [slug, supabase, addError, router, user]);
 
   const handleLike = async () => {
     if (!post || !user) {
-      toast.addError('Please sign in to like posts');
+      addError('Please sign in to like posts');
       return;
     }
 
@@ -305,7 +306,7 @@ export default function BlogPostPage() {
       }
     } catch (error: any) {
       console.error('Error toggling like:', error);
-      toast.addError('Failed to update like status');
+      addError('Failed to update like status');
     }
   };
 
@@ -319,7 +320,7 @@ export default function BlogPostPage() {
 
   const toggleSave = async () => {
     if (!post || !user) {
-      toast.addError('Please sign in to save posts');
+      addError('Please sign in to save posts');
       return;
     }
 
@@ -332,7 +333,7 @@ export default function BlogPostPage() {
           .eq('blog_post_id', post.id);
 
         setIsSaved(false);
-        toast.addSuccess('Post removed from saved');
+        addSuccess('Post removed from saved');
       } else {
         await supabase
           .from('saved_blog_posts')
@@ -342,11 +343,11 @@ export default function BlogPostPage() {
           });
 
         setIsSaved(true);
-        toast.addSuccess('Post saved successfully');
+        addSuccess('Post saved successfully');
       }
     } catch (error: any) {
       console.error('Error toggling saved post:', error);
-      toast.addError('Failed to update saved status');
+      addError('Failed to update saved status');
     }
   };
 
@@ -355,7 +356,7 @@ export default function BlogPostPage() {
     if (!post || !commentText.trim() || !authorName.trim()) return;
 
     if (!user) {
-      toast.addError('Please sign in to comment');
+      addError('Please sign in to comment');
       return;
     }
 
@@ -386,10 +387,10 @@ export default function BlogPostPage() {
 
       setComments([newComment, ...comments]);
       setCommentText('');
-      toast.addSuccess('Comment posted successfully');
+      addSuccess('Comment posted successfully');
     } catch (error: any) {
       console.error('Error posting comment:', error);
-      toast.addError('Failed to post comment');
+      addError('Failed to post comment');
     } finally {
       setIsSubmittingComment(false);
     }

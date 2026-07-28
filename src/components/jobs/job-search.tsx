@@ -70,7 +70,7 @@ export const JobSearch = ({
   recentSearches: initialRecent = [],
 }: JobSearchProps) => {
   const router = useRouter();
-  const { toast } = useToast();
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [query, setQuery] = useState('');
@@ -327,7 +327,7 @@ export const JobSearch = ({
   // Handle voice search
   const handleVoiceSearch = () => {
     if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-      toast.addError('Voice search is not supported in your browser');
+      addError('Voice search is not supported in your browser');
       return;
     }
 
@@ -349,7 +349,7 @@ export const JobSearch = ({
 
     recognition.onerror = () => {
       setIsListening(false);
-      toast.addError('Voice recognition failed. Please try again.');
+      addError('Voice recognition failed. Please try again.');
     };
 
     recognition.onend = () => setIsListening(false);

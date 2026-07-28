@@ -70,7 +70,8 @@ interface Company {
 // =============================================
 
 export default function CompaniesPage() {
-  const { toast } = useToast();
+
+  const { addError, addSuccess } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
 
@@ -182,14 +183,14 @@ export default function CompaniesPage() {
 
       } catch (error: any) {
         console.error('Error fetching companies:', error);
-        toast.addError('Failed to load companies');
+        addError('Failed to load companies');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchCompanies();
-  }, [supabase, toast]);
+  }, [supabase, addError]);
 
   // Check saved companies
   useEffect(() => {
@@ -252,7 +253,7 @@ export default function CompaniesPage() {
     e.preventDefault();
 
     if (!user) {
-      toast.addError('Please sign in to save companies');
+      addError('Please sign in to save companies');
       return;
     }
 
@@ -273,7 +274,7 @@ export default function CompaniesPage() {
           newSet.delete(companyId);
           return newSet;
         });
-        toast.addSuccess('Company removed from saved list');
+        addSuccess('Company removed from saved list');
       } else {
         const { error } = await supabase
           .from('saved_companies')
@@ -289,11 +290,11 @@ export default function CompaniesPage() {
           newSet.add(companyId);
           return newSet;
         });
-        toast.addSuccess('Company saved successfully!');
+        addSuccess('Company saved successfully!');
       }
     } catch (error: any) {
       console.error('Error toggling saved company:', error);
-      toast.addError('Failed to update saved status');
+      addError('Failed to update saved status');
     }
   };
 

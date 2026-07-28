@@ -99,7 +99,8 @@ const LEVEL_STYLES: Record<string, string> = {
 export default function GuideDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { toast } = useToast();
+
+  const { addError, addSuccess } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
 
@@ -274,7 +275,7 @@ export default function GuideDetailPage() {
 
       } catch (error: any) {
         console.error('Error fetching guide:', error);
-        toast.addError('Failed to load guide');
+        addError('Failed to load guide');
         router.push('/guides');
       } finally {
         setIsLoading(false);
@@ -284,7 +285,7 @@ export default function GuideDetailPage() {
     if (slug) {
       fetchGuide();
     }
-  }, [slug, supabase, toast, router, user]);
+  }, [slug, supabase, addError, router, user]);
 
   const toggleStep = (stepNumber: number) => {
     if (completedSteps.includes(stepNumber)) {
@@ -300,7 +301,7 @@ export default function GuideDetailPage() {
     if (!guide) return;
 
     if (!user) {
-      toast.addError('Please sign in to like guides');
+      addError('Please sign in to like guides');
       return;
     }
 
@@ -327,7 +328,7 @@ export default function GuideDetailPage() {
       }
     } catch (error: any) {
       console.error('Error toggling like:', error);
-      toast.addError('Failed to update like status');
+      addError('Failed to update like status');
     }
   };
 
@@ -341,7 +342,7 @@ export default function GuideDetailPage() {
 
   const toggleSave = async () => {
     if (!guide || !user) {
-      toast.addError('Please sign in to save guides');
+      addError('Please sign in to save guides');
       return;
     }
 
@@ -354,7 +355,7 @@ export default function GuideDetailPage() {
           .eq('blog_post_id', guide.id);
 
         setIsSaved(false);
-        toast.addSuccess('Guide removed from saved');
+        addSuccess('Guide removed from saved');
       } else {
         await supabase
           .from('saved_blog_posts')
@@ -364,11 +365,11 @@ export default function GuideDetailPage() {
           });
 
         setIsSaved(true);
-        toast.addSuccess('Guide saved successfully');
+        addSuccess('Guide saved successfully');
       }
     } catch (error: any) {
       console.error('Error toggling saved guide:', error);
-      toast.addError('Failed to update saved status');
+      addError('Failed to update saved status');
     }
   };
 
@@ -377,7 +378,7 @@ export default function GuideDetailPage() {
     if (!guide || !commentText.trim() || !authorName.trim()) return;
 
     if (!user) {
-      toast.addError('Please sign in to comment');
+      addError('Please sign in to comment');
       return;
     }
 
@@ -408,10 +409,10 @@ export default function GuideDetailPage() {
 
       setComments([newComment, ...comments]);
       setCommentText('');
-      toast.addSuccess('Comment posted successfully');
+      addSuccess('Comment posted successfully');
     } catch (error: any) {
       console.error('Error posting comment:', error);
-      toast.addError('Failed to post comment');
+      addError('Failed to post comment');
     } finally {
       setIsSubmittingComment(false);
     }

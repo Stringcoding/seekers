@@ -102,7 +102,8 @@ export const CompanyList = ({
   country,
   search: searchProp,
 }: CompanyListProps) => {
-  const { toast } = useToast();
+
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [companies, setCompanies] = useState<Company[]>(initialCompanies || []);
@@ -271,14 +272,14 @@ export const CompanyList = ({
 
       } catch (error: any) {
         console.error('Error fetching companies:', error);
-        toast.addError('Failed to load companies');
+        addError('Failed to load companies');
       } finally {
         setLoading(false);
       }
     };
 
     fetchCompanies();
-  }, [initialCompanies, supabase, toast, featured, searchProp, sortBy, limit]);
+  }, [initialCompanies, supabase, addError, featured, searchProp, sortBy, limit]);
 
   // Filter companies
   const filteredCompanies = companies.filter((company) => {
@@ -337,10 +338,10 @@ export const CompanyList = ({
       const newSet = new Set(prev);
       if (newSet.has(companyId)) {
         newSet.delete(companyId);
-        toast.addSuccess('Company removed from saved');
+        addSuccess('Company removed from saved');
       } else {
         newSet.add(companyId);
-        toast.addSuccess('Company saved successfully');
+        addSuccess('Company saved successfully');
       }
       return newSet;
     });

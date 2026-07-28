@@ -123,7 +123,8 @@ const TESTIMONIALS = [
 // =============================================
 
 export default function AcademyPage() {
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
 
@@ -255,14 +256,14 @@ export default function AcademyPage() {
 
       } catch (error: any) {
         console.error('Error fetching courses:', error);
-        toast.addError('Failed to load courses');
+        addError('Failed to load courses');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchCourses();
-  }, [supabase, toast]);
+  }, [supabase, addError]);
 
   // Filter logic
   const filteredCourses = useMemo(() => {

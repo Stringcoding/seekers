@@ -135,7 +135,8 @@ const MILESTONES = [
 // =============================================
 
 export default function AboutPage() {
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError } = useToast();
   const supabase = createClient();
 
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
@@ -235,7 +236,7 @@ export default function AboutPage() {
 
       } catch (error: any) {
         console.error('Error fetching about page data:', error);
-        toast.addError('Failed to load some content');
+        addError('Failed to load some content');
 
         // Set fallback data
         setTeamMembers([
@@ -285,7 +286,7 @@ export default function AboutPage() {
     };
 
     fetchData();
-  }, [supabase, toast]);
+  }, [supabase, addError]);
 
   // Loading state
   if (isLoading) {

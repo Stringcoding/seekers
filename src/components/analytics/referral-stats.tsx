@@ -132,7 +132,8 @@ export const ReferralStats = ({
   timeRange = 'month',
   onTimeRangeChange,
 }: ReferralStatsProps) => {
-  const { toast } = useToast();
+
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [stats, setStats] = useState<ReferralStats | null>(null);
@@ -368,14 +369,14 @@ export const ReferralStats = ({
 
       } catch (error: any) {
         console.error('Error fetching referral stats:', error);
-        toast.addError('Failed to load referral statistics');
+        addError('Failed to load referral statistics');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchReferralStats();
-  }, [initialStats, supabase, toast]);
+  }, [initialStats, supabase, addError]);
 
   // Handle time range change
   const handleTimeRangeChange = (range: string) => {
@@ -568,7 +569,7 @@ export const ReferralStats = ({
               size="sm"
               className="gap-1.5 h-10 px-4 rounded-2xl bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border-border/80 hover:bg-muted/80 shadow-sm transition-all duration-300"
               onClick={() => {
-                toast.addSuccess('Statistics refreshed successfully!');
+                addSuccess('Statistics refreshed successfully!');
               }}
             >
               <RefreshCw className="h-3.5 w-3.5" />

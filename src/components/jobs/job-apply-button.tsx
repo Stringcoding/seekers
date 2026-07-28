@@ -87,7 +87,7 @@ export const JobApplyButton = ({
 }: JobApplyButtonProps) => {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   // State
@@ -216,7 +216,7 @@ export const JobApplyButton = ({
     }
 
     if (!validateForm()) {
-      toast.addError('Please resolve the errors before submitting.');
+      addError('Please resolve the errors before submitting.');
       return;
     }
 
@@ -253,7 +253,7 @@ export const JobApplyButton = ({
         });
 
       setIsSuccess(true);
-      toast.addSuccess('Application submitted successfully! 🎉');
+      addSuccess('Application submitted successfully! 🎉');
       if (onApplySuccess) onApplySuccess();
 
       setTimeout(() => {
@@ -265,7 +265,7 @@ export const JobApplyButton = ({
     } catch (error: any) {
       console.error('Error submitting application:', error);
       const msg = error.message || 'Failed to submit application';
-      toast.addError(msg);
+      addError(msg);
       if (onApplyError) onApplyError(msg);
     } finally {
       setIsSubmitting(false);
@@ -303,12 +303,12 @@ export const JobApplyButton = ({
         window.open(targetUrl, '_blank');
       }
 
-      toast.addSuccess('Application recorded! Opening partner site...');
+      addSuccess('Application recorded! Opening partner site...');
       if (onApplySuccess) onApplySuccess();
 
     } catch (error: any) {
       console.error('Error processing application:', error);
-      toast.addError(error.message || 'Failed to process application');
+      addError(error.message || 'Failed to process application');
     } finally {
       setIsLoading(false);
     }

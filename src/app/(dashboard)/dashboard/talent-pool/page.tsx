@@ -146,7 +146,8 @@ const AVAILABILITY_STATUS = [
 export default function TalentPoolPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const { country: userCountry } = useCountry();
   const supabase = createClient();
 
@@ -225,14 +226,14 @@ export default function TalentPoolPage() {
 
       } catch (error: any) {
         console.error('Error fetching talent pool data:', error);
-        toast.addError('Failed to load talent pool data');
+        addError('Failed to load talent pool data');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchTalentPoolData();
-  }, [user, supabase, toast]);
+  }, [user, supabase, addError]);
 
   // Handle opt-in
   const handleOptIn = async () => {
@@ -276,12 +277,12 @@ export default function TalentPoolPage() {
       if (profileError) throw profileError;
 
       setProfile((prev) => prev ? { ...prev, opt_in_talent_pool: true } : null);
-      toast.addSuccess('Welcome! You are now live in the Talent Pool 🎉');
+      addSuccess('Welcome! You are now live in the Talent Pool 🎉');
       window.location.reload();
 
     } catch (error: any) {
       console.error('Error opting into talent pool:', error);
-      toast.addError('Failed to join talent pool');
+      addError('Failed to join talent pool');
     } finally {
       setIsOptingIn(false);
     }
@@ -310,11 +311,11 @@ export default function TalentPoolPage() {
 
       setProfile((prev) => prev ? { ...prev, opt_in_talent_pool: false } : null);
       setFormData((prev) => ({ ...prev, is_active: false }));
-      toast.addSuccess('Your profile is now hidden from the Talent Pool');
+      addSuccess('Your profile is now hidden from the Talent Pool');
 
     } catch (error: any) {
       console.error('Error opting out:', error);
-      toast.addError('Failed to update talent pool visibility');
+      addError('Failed to update talent pool visibility');
     } finally {
       setIsSaving(false);
     }
@@ -343,12 +344,12 @@ export default function TalentPoolPage() {
 
       if (error) throw error;
 
-      toast.addSuccess('Preferences updated successfully!');
+      addSuccess('Preferences updated successfully!');
       setIsEditing(false);
 
     } catch (error: any) {
       console.error('Error saving preferences:', error);
-      toast.addError('Failed to save preferences');
+      addError('Failed to save preferences');
     } finally {
       setIsSaving(false);
     }

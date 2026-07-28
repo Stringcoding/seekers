@@ -101,7 +101,7 @@ export const CourseProgress = ({
   showCertificate = true,
   isEnrolled = true,
 }: CourseProgressProps) => {
-  const { toast } = useToast();
+  const { addError, addSuccess } = useToast();
   const [expandedModules, setExpandedModules] = useState<Set<string>>(
     new Set(modules.map(m => m.id))
   );
@@ -152,9 +152,9 @@ export const CourseProgress = ({
     try {
       await new Promise(resolve => setTimeout(resolve, 1500));
       onComplete?.();
-      toast.addSuccess('Course completed successfully! 🎉');
+      addSuccess('Course completed successfully! 🎉');
     } catch (error) {
-      toast.addError('Failed to complete course');
+      addError('Failed to complete course');
     } finally {
       setIsCompleting(false);
     }
@@ -162,7 +162,7 @@ export const CourseProgress = ({
 
   // Handle certificate download
   const handleDownloadCertificate = () => {
-    toast.addSuccess('Certificate download started!');
+    addSuccess('Certificate download started!');
     // In a real implementation, this would generate and download a PDF
   };
 

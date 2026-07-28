@@ -127,7 +127,8 @@ export const SearchBar = ({
   onClear,
 }: SearchBarProps) => {
   const router = useRouter();
-  const { toast } = useToast();
+
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [query, setQuery] = useState('');
@@ -369,7 +370,7 @@ export const SearchBar = ({
   const handleVoiceSearch = () => {
     const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognitionAPI) {
-      toast.addError('Voice search is not supported in your browser');
+      addError('Voice search is not supported in your browser');
       return;
     }
 
@@ -389,7 +390,7 @@ export const SearchBar = ({
 
     recognition.onerror = () => {
       setIsListening(false);
-      toast.addError('Voice recognition failed. Please try again.');
+      addError('Voice recognition failed. Please try again.');
     };
     recognition.onend = () => setIsListening(false);
     recognition.start();

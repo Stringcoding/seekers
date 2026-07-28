@@ -104,7 +104,7 @@ interface Job {
 export default function CompanyDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { toast } = useToast();
+  const { addError, addSuccess } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
 
@@ -244,7 +244,7 @@ export default function CompanyDetailPage() {
 
       } catch (error: any) {
         console.error('Error fetching company:', error);
-        toast.addError('Failed to load company details');
+        addError('Failed to load company details');
         router.push('/companies');
       } finally {
         setIsLoading(false);
@@ -254,7 +254,7 @@ export default function CompanyDetailPage() {
     if (slug) {
       fetchCompany();
     }
-  }, [slug, supabase, toast, router]);
+  }, [slug, supabase, addError, router]);
 
   // Check if company is saved
   useEffect(() => {
@@ -294,7 +294,7 @@ export default function CompanyDetailPage() {
 
   const toggleSaveCompany = async () => {
     if (!user) {
-      toast.addError('Please sign in to save companies');
+      addError('Please sign in to save companies');
       router.push('/sign-in');
       return;
     }
@@ -311,7 +311,7 @@ export default function CompanyDetailPage() {
 
         if (error) throw error;
         setIsSaved(false);
-        toast.addSuccess('Company removed from saved list');
+        addSuccess('Company removed from saved list');
       } else {
         const { error } = await supabase
           .from('saved_companies')
@@ -322,11 +322,11 @@ export default function CompanyDetailPage() {
 
         if (error) throw error;
         setIsSaved(true);
-        toast.addSuccess('Company saved successfully!');
+        addSuccess('Company saved successfully!');
       }
     } catch (error: any) {
       console.error('Error toggling saved company:', error);
-      toast.addError('Failed to update saved status');
+      addError('Failed to update saved status');
     }
   };
 

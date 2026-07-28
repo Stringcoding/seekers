@@ -74,7 +74,7 @@ export const FeaturedJobs = ({
   featured = true,
   country
 }: FeaturedJobsProps) => {
-  const { toast } = useToast();
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [jobs, setJobs] = useState<FeaturedJob[]>([]);
@@ -219,14 +219,14 @@ export const FeaturedJobs = ({
 
       } catch (error: any) {
         console.error('Error fetching featured jobs:', error);
-        toast.addError('Failed to load featured jobs');
+        addError('Failed to load featured jobs');
       } finally {
         setLoading(false);
       }
     };
 
     fetchJobs();
-  }, [limit, featured, country, supabase, toast]);
+  }, [limit, featured, country, supabase, addError]);
 
   // Glass Badge Styling for Job Types
   const getTypeColor = (type: string) => {

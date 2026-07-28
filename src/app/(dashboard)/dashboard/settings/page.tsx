@@ -143,7 +143,9 @@ export default function SettingsPage() {
   const router = useRouter();
   const { user, signOut, loading: authLoading } = useAuth();
   const { theme, toggleTheme } = useTheme();
-  const { toast } = useToast();
+
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   // State
@@ -257,14 +259,14 @@ export default function SettingsPage() {
 
       } catch (error: any) {
         console.error('Error fetching profile:', error);
-        toast.addError('Failed to load settings');
+        addError('Failed to load settings');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchProfile();
-  }, [user, supabase, toast]);
+  }, [user, supabase, addError]);
 
   // Handle settings change
   const handleChange = <K extends keyof SettingsState>(field: K, value: SettingsState[K]) => {
@@ -306,12 +308,12 @@ export default function SettingsPage() {
 
       if (error) throw error;
 
-      toast.addSuccess('Settings updated successfully!');
+      addSuccess('Settings updated successfully!');
       setProfile({ ...profile, ...settings } as Profile);
 
     } catch (error: any) {
       console.error('Error updating settings:', error);
-      toast.addError('Failed to update settings');
+      addError('Failed to update settings');
     } finally {
       setIsSaving(false);
     }
@@ -322,12 +324,12 @@ export default function SettingsPage() {
     e.preventDefault();
 
     if (passwordData.new_password !== passwordData.confirm_password) {
-      toast.addError('New passwords do not match');
+      addError('New passwords do not match');
       return;
     }
 
     if (passwordData.new_password.length < 8) {
-      toast.addError('Password must be at least 8 characters');
+      addError('Password must be at least 8 characters');
       return;
     }
 
@@ -340,7 +342,7 @@ export default function SettingsPage() {
 
       if (error) throw error;
 
-      toast.addSuccess('Password updated successfully!');
+      addSuccess('Password updated successfully!');
       setPasswordData({
         current_password: '',
         new_password: '',
@@ -349,7 +351,7 @@ export default function SettingsPage() {
 
     } catch (error: any) {
       console.error('Error updating password:', error);
-      toast.addError('Failed to update password');
+      addError('Failed to update password');
     } finally {
       setIsChangingPassword(false);
     }
@@ -358,7 +360,7 @@ export default function SettingsPage() {
   // Handle account deletion
   const handleDeleteAccount = async () => {
     if (deleteConfirmText !== 'DELETE') {
-      toast.addError('Please type DELETE to confirm');
+      addError('Please type DELETE to confirm');
       return;
     }
 
@@ -373,7 +375,7 @@ export default function SettingsPage() {
       if (deleteError) throw deleteError;
 
       await signOut();
-      toast.addSuccess('Account deleted successfully');
+      addSuccess('Account deleted successfully');
 
       setTimeout(() => {
         router.push('/');
@@ -381,7 +383,7 @@ export default function SettingsPage() {
 
     } catch (error: any) {
       console.error('Error deleting account:', error);
-      toast.addError('Failed to delete account');
+      addError('Failed to delete account');
       setIsDeletingAccount(false);
     }
   };

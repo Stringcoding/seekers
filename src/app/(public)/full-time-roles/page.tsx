@@ -107,7 +107,7 @@ const SORT_OPTIONS = [
 
 export default function FullTimeRolesPage() {
   const { user } = useAuth();
-  const { toast } = useToast();
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -264,14 +264,14 @@ export default function FullTimeRolesPage() {
 
       } catch (error: any) {
         console.error('Error fetching full-time jobs:', error);
-        toast.addError('Failed to load jobs');
+        addError('Failed to load jobs');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchJobs();
-  }, [supabase, toast]);
+  }, [supabase, addError]);
 
   // Check saved jobs
   useEffect(() => {

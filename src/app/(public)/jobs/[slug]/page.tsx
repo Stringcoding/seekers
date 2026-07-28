@@ -91,7 +91,8 @@ interface RelatedJob {
 export default function JobDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
   const slug = params.slug as string;
@@ -177,6 +178,18 @@ export default function JobDetailPage() {
           .select('*', { count: 'exact', head: true })
           .eq('job_id', jobData.id);
 
+        // ✅ FIXED: Properly handle company data with null check
+        const companyData = jobData.companies;
+        const company = companyData ? {
+          id: companyData.id,
+          name: companyData.name,
+          slug: companyData.slug,
+          logo_url: companyData.logo_url || null,
+          description: companyData.description || null,
+          website_url: companyData.website_url || null,
+          is_verified: companyData.is_verified || false,
+        } : null;
+
         const jobWithDetails: Job = {
           id: jobData.id,
           title: jobData.title,
@@ -199,15 +212,7 @@ export default function JobDetailPage() {
           views: viewCount || 0,
           application_count: appCount || 0,
           countries: jobData.countries || [],
-          company: jobData.companies ? {
-            id: jobData.companies.id,
-            name: jobData.companies.name,
-            slug: jobData.companies.slug,
-            logo_url: jobData.companies.logo_url,
-            description: jobData.companies.description,
-            website_url: jobData.companies.website_url,
-            is_verified: jobData.companies.is_verified || false,
-          } : null,
+          company: company,
           categories: categories,
         };
 
@@ -271,7 +276,7 @@ export default function JobDetailPage() {
 
       } catch (error: any) {
         console.error('Error fetching job:', error);
-        toast.addError('Failed to load job details');
+        addError('Failed to load job details');
         router.push('/jobs');
       } finally {
         setIsLoading(false);
@@ -279,7 +284,7 @@ export default function JobDetailPage() {
     };
 
     fetchJob();
-  }, [slug, supabase, toast, router, user]);
+  }, [slug, supabase, addError, router, user]);
 
   // Copy link handler
   const handleCopyLink = () => {
@@ -306,7 +311,7 @@ export default function JobDetailPage() {
   // Apply trigger simulation
   const handleApply = () => {
     if (!user) {
-      toast.addError('Please sign in to apply for this role');
+      addError('Please sign in to apply for this role');
       router.push('/sign-in');
       return;
     }
@@ -317,7 +322,7 @@ export default function JobDetailPage() {
       if (job?.company?.website_url) {
         window.open(job.company.website_url, '_blank');
       } else {
-        toast.addInfo('Redirecting to application portal...');
+        addInfo('Redirecting to application portal...');
       }
     }, 1200);
   };
@@ -325,7 +330,7 @@ export default function JobDetailPage() {
   // Save/Unsave job
   const handleSaveToggle = async () => {
     if (!user) {
-      toast.addError('Please sign in to save jobs');
+      addError('Please sign in to save jobs');
       router.push('/sign-in');
       return;
     }
@@ -344,7 +349,7 @@ export default function JobDetailPage() {
 
         if (error) throw error;
         setIsSaved(false);
-        toast.addSuccess('Job removed from saved list');
+        addSuccess('Job removed from saved list');
       } else {
         const { error } = await supabase
           .from('saved_jobs')
@@ -355,11 +360,11 @@ export default function JobDetailPage() {
 
         if (error) throw error;
         setIsSaved(true);
-        toast.addSuccess('Job saved successfully');
+        addSuccess('Job saved successfully');
       }
     } catch (error: any) {
       console.error('Error toggling saved job:', error);
-      toast.addError('Failed to update saved status');
+      addError('Failed to update saved status');
     } finally {
       setIsSavedLoading(false);
     }

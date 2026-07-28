@@ -131,7 +131,7 @@ export const JobList = ({
   category: categoryProp,
 }: JobListProps) => {
   const { user } = useAuth();
-  const { toast } = useToast();
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [internalViewMode, setInternalViewMode] = useState<'grid' | 'list'>('grid');
@@ -353,7 +353,7 @@ export const JobList = ({
 
     } catch (error: any) {
       console.error('Error fetching jobs:', error);
-      toast.addError('Failed to load jobs');
+      addError('Failed to load jobs');
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -413,7 +413,7 @@ export const JobList = ({
 
   const toggleSaveJob = async (jobId: string) => {
     if (!user) {
-      toast.addError('Please sign in to save jobs');
+      addError('Please sign in to save jobs');
       return;
     }
 
@@ -439,7 +439,7 @@ export const JobList = ({
           j.id === jobId ? { ...j, saved: false } : j
         ));
 
-        toast.addSuccess('Job removed from saved list');
+        addSuccess('Job removed from saved list');
       } else {
         const { error } = await supabase
           .from('saved_jobs')
@@ -460,11 +460,11 @@ export const JobList = ({
           j.id === jobId ? { ...j, saved: true } : j
         ));
 
-        toast.addSuccess('Job saved successfully');
+        addSuccess('Job saved successfully');
       }
     } catch (error: any) {
       console.error('Error toggling saved job:', error);
-      toast.addError('Failed to update saved status');
+      addError('Failed to update saved status');
     }
   };
 

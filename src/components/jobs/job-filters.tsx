@@ -118,7 +118,6 @@ export const JobFilters = ({
   compact = false,
   loading = false,
 }: JobFiltersProps) => {
-  const { toast } = useToast();
   const supabase = createClient();
 
   // State

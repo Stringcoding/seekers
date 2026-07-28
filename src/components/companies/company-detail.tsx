@@ -119,7 +119,8 @@ export const CompanyDetail = ({
   isSaved = false,
   loading = false,
 }: CompanyDetailProps) => {
-  const { toast } = useToast();
+
+  const { addError, addSuccess } = useToast();
   const [isSavedState, setIsSavedState] = useState(isSaved);
   const [activeTab, setActiveTab] = useState('overview');
   const [isCopied, setIsCopied] = useState(false);
@@ -161,10 +162,10 @@ export const CompanyDetail = ({
     try {
       await navigator.clipboard.writeText(window.location.href);
       setIsCopied(true);
-      toast.addSuccess('Link copied to clipboard');
+      addSuccess('Link copied to clipboard');
       setTimeout(() => setIsCopied(false), 3000);
     } catch {
-      toast.addError('Failed to copy link');
+      addError('Failed to copy link');
     }
   };
 
@@ -173,7 +174,7 @@ export const CompanyDetail = ({
     const newSavedState = !isSavedState;
     setIsSavedState(newSavedState);
     onSave?.(company.id);
-    toast.addSuccess(newSavedState ? 'Company saved successfully' : 'Company removed from saved');
+    addSuccess(newSavedState ? 'Company saved successfully' : 'Company removed from saved');
   };
 
   // Handle share

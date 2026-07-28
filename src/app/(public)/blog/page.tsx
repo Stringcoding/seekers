@@ -92,7 +92,8 @@ const SORT_OPTIONS = [
 // =============================================
 
 export default function BlogPage() {
-  const { toast } = useToast();
+
+  const { addError, addSuccess } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
 
@@ -186,14 +187,14 @@ export default function BlogPage() {
 
       } catch (error: any) {
         console.error('Error fetching blog posts:', error);
-        toast.addError('Failed to load blog posts');
+        addError('Failed to load blog posts');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchPosts();
-  }, [supabase, toast]);
+  }, [supabase, addError]);
 
   // Check saved posts
   useEffect(() => {
@@ -249,7 +250,7 @@ export default function BlogPage() {
     e.stopPropagation();
 
     if (!user) {
-      toast.addError('Please sign in to save posts');
+      addError('Please sign in to save posts');
       return;
     }
 
@@ -268,7 +269,7 @@ export default function BlogPage() {
           newSet.delete(postId);
           return newSet;
         });
-        toast.addSuccess('Post removed from saved');
+        addSuccess('Post removed from saved');
       } else {
         await supabase
           .from('saved_blog_posts')
@@ -282,11 +283,11 @@ export default function BlogPage() {
           newSet.add(postId);
           return newSet;
         });
-        toast.addSuccess('Post saved successfully');
+        addSuccess('Post saved successfully');
       }
     } catch (error: any) {
       console.error('Error toggling saved post:', error);
-      toast.addError('Failed to update saved status');
+      addError('Failed to update saved status');
     }
   };
 

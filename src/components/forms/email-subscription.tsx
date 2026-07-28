@@ -111,7 +111,7 @@ export const EmailSubscription = ({
   rounded = 'xl',
   autoFocus = false,
 }: EmailSubscriptionProps) => {
-  const { toast } = useToast();
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [email, setEmail] = useState('');
@@ -185,13 +185,13 @@ export const EmailSubscription = ({
 
       setIsSuccess(true);
       setEmail('');
-      toast.addSuccess(successMessage);
+      addSuccess(successMessage);
       onSuccess?.();
 
     } catch (err: any) {
       const msg = err.message || errorMessage;
       setError(msg);
-      toast.addError(msg);
+      addError(msg);
       onError?.(msg);
     } finally {
       setIsLoading(false);

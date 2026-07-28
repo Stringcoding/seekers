@@ -90,7 +90,7 @@ const POPULAR_SEARCHES = ['AI Training', 'Prompt Engineering', 'Mercor', 'Remote
 // ============================================
 
 export default function JobsPage() {
-  const { toast } = useToast();
+  const { toast. } = useToast();
   const supabase = createClient();
 
   const [jobs, setJobs] = useState<Job[]>([]);

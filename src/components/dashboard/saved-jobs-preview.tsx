@@ -83,7 +83,8 @@ export const SavedJobsPreview = ({
     subtitle = 'Quick access to your bookmarked positions',
 }: SavedJobsPreviewProps) => {
     const { user, loading: authLoading } = useAuth();
-    const { toast } = useToast();
+
+    const { addError, addSuccess } = useToast();
     const supabase = createClient();
 
     const [savedJobs, setSavedJobs] = useState<SavedJobItem[]>(initialJobs || []);
@@ -183,14 +184,14 @@ export const SavedJobsPreview = ({
 
             } catch (error: any) {
                 console.error('Error fetching saved jobs:', error);
-                toast.addError('Failed to load saved jobs');
+                addError('Failed to load saved jobs');
             } finally {
                 setLoading(false);
             }
         };
 
         fetchSavedJobs();
-    }, [user, initialJobs, supabase, toast, maxItems]);
+    }, [user, initialJobs, supabase, addError, maxItems]);
 
     // Handle unsave/remove job
     const handleRemove = async (id: string, e: React.MouseEvent) => {
@@ -208,11 +209,11 @@ export const SavedJobsPreview = ({
             if (error) throw error;
 
             setSavedJobs((prev) => prev.filter((job) => job.id !== id));
-            toast.addSuccess('Job removed from saved list');
+            addSuccess('Job removed from saved list');
             onUnsave?.(id);
         } catch (error: any) {
             console.error('Error removing saved job:', error);
-            toast.addError('Failed to remove job');
+            addError('Failed to remove job');
         } finally {
             setActionLoadingId(null);
         }

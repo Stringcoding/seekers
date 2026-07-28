@@ -151,7 +151,8 @@ const OFFICES = [
 // =============================================
 
 export default function ContactPage() {
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
 
@@ -242,7 +243,7 @@ export default function ContactPage() {
       if (error) throw error;
 
       setIsSubmitted(true);
-      toast.addSuccess('Message sent successfully! We\'ll respond within 24 hours.');
+      addSuccess('Message sent successfully! We\'ll respond within 24 hours.');
       setFormData({
         name: '',
         email: '',
@@ -253,7 +254,7 @@ export default function ContactPage() {
 
     } catch (error: any) {
       console.error('Error submitting contact form:', error);
-      toast.addError('Failed to send message. Please try again.');
+      addError('Failed to send message. Please try again.');
     } finally {
       setIsSubmitting(false);
     }

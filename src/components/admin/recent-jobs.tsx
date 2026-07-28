@@ -120,7 +120,8 @@ export const RecentJobs = ({
     ...props
 }: RecentJobsListProps) => {
     const { user, loading: authLoading, isAdmin } = useAuth();
-    const { toast } = useToast();
+
+    const { addError, addSuccess } = useToast();
     const supabase = createClient();
 
     const [jobs, setJobs] = useState<AdminJobItem[]>(initialJobs || []);
@@ -245,14 +246,14 @@ export const RecentJobs = ({
 
             } catch (error: any) {
                 console.error('Error fetching recent jobs:', error);
-                toast.addError('Failed to load recent jobs');
+                addError('Failed to load recent jobs');
             } finally {
                 setLoading(false);
             }
         };
 
         fetchRecentJobs();
-    }, [initialJobs, isAdmin, supabase, toast, limit]);
+    }, [initialJobs, isAdmin, supabase, addError, limit]);
 
     // Filter logic
     const filteredJobs = jobs.filter((job) => {
@@ -284,11 +285,11 @@ export const RecentJobs = ({
             if (error) throw error;
 
             setJobs((prev) => prev.filter((job) => job.id !== id));
-            toast.addSuccess('Job deleted successfully');
+            addSuccess('Job deleted successfully');
             onDelete?.(id);
         } catch (error: any) {
             console.error('Error deleting job:', error);
-            toast.addError('Failed to delete job');
+            addError('Failed to delete job');
         } finally {
             setActionLoadingId(null);
         }
@@ -321,11 +322,11 @@ export const RecentJobs = ({
                 )
             );
 
-            toast.addSuccess(`Job ${newStatus === 'active' ? 'approved' : 'flagged'}`);
+            addSuccess(`Job ${newStatus === 'active' ? 'approved' : 'flagged'}`);
             onStatusChange?.(id, newStatus);
         } catch (error: any) {
             console.error('Error updating job status:', error);
-            toast.addError('Failed to update job status');
+            addError('Failed to update job status');
         } finally {
             setActionLoadingId(null);
         }
@@ -409,10 +410,10 @@ export const RecentJobs = ({
 
                 setJobs(jobsWithDetails);
                 setRefreshing(false);
-                toast.addSuccess('Jobs refreshed');
+                addSuccess('Jobs refreshed');
             } catch (error: any) {
                 console.error('Error refreshing jobs:', error);
-                toast.addError('Failed to refresh jobs');
+                addError('Failed to refresh jobs');
                 setRefreshing(false);
             }
         };

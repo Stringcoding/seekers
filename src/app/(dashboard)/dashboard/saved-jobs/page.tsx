@@ -100,7 +100,8 @@ const SORT_OPTIONS = [
 export default function SavedJobsPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   // State
@@ -159,14 +160,14 @@ export default function SavedJobsPage() {
         setSavedJobs(data || []);
       } catch (error: any) {
         console.error('Error fetching saved jobs:', error);
-        toast.addError('Failed to load saved jobs');
+        addError('Failed to load saved jobs');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchSavedJobs();
-  }, [user, supabase, toast]);
+  }, [user, supabase, addError]);
 
   // Filter saved jobs
   const filteredJobs = savedJobs.filter((item) => {
@@ -212,10 +213,10 @@ export default function SavedJobsPage() {
       if (error) throw error;
 
       setSavedJobs(prev => prev.filter((item) => item.id !== savedJobId));
-      toast.addSuccess('Job removed from saved list');
+      addSuccess('Job removed from saved list');
     } catch (error: any) {
       console.error('Error removing saved job:', error);
-      toast.addError('Failed to remove job');
+      addError('Failed to remove job');
     }
   };
 
@@ -235,10 +236,10 @@ export default function SavedJobsPage() {
       if (error) throw error;
 
       setSavedJobs([]);
-      toast.addSuccess('All saved jobs removed');
+      addSuccess('All saved jobs removed');
     } catch (error: any) {
       console.error('Error removing all saved jobs:', error);
-      toast.addError('Failed to remove saved jobs');
+      addError('Failed to remove saved jobs');
     } finally {
       setIsDeleting(false);
     }

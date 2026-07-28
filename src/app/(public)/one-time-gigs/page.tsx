@@ -112,7 +112,8 @@ const SORT_OPTIONS = [
 
 export default function OneTimeGigsPage() {
   const { user } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError } = useToast();
   const supabase = createClient();
 
   const [gigs, setGigs] = useState<OneTimeGig[]>([]);
@@ -278,14 +279,14 @@ export default function OneTimeGigsPage() {
 
       } catch (error: any) {
         console.error('Error fetching one-time gigs:', error);
-        toast.addError('Failed to load gigs');
+        addError('Failed to load gigs');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchGigs();
-  }, [supabase, toast]);
+  }, [supabase, addError]);
 
   // Check saved jobs
   useEffect(() => {

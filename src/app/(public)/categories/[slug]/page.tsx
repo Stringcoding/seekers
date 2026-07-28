@@ -27,6 +27,7 @@ import {
     DollarSign,
     Award,
     Heart,
+    Eye,
     Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -207,7 +208,8 @@ const getCategoryDisplayName = (slug: string): string => {
 export default function CategoryPage() {
     const params = useParams();
     const router = useRouter();
-    const { toast } = useToast();
+
+    const { addError, addSuccess } = useToast();
     const { user } = useAuth();
     const supabase = createClient();
 
@@ -386,7 +388,7 @@ export default function CategoryPage() {
 
             } catch (error: any) {
                 console.error('Error fetching category jobs:', error);
-                toast.addError('Failed to load category jobs');
+                addError('Failed to load category jobs');
             } finally {
                 setIsLoading(false);
             }
@@ -395,7 +397,7 @@ export default function CategoryPage() {
         if (slug) {
             fetchCategoryJobs();
         }
-    }, [slug, supabase, toast]);
+    }, [slug, supabase, addError]);
 
     // Check saved jobs
     useEffect(() => {

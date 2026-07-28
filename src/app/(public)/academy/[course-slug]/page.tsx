@@ -121,7 +121,8 @@ const LEVEL_COLORS: Record<string, string> = {
 export default function CourseDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { toast } = useToast();
+
+  const { addError, addSuccess } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
 
@@ -291,7 +292,7 @@ export default function CourseDetailPage() {
 
       } catch (error: any) {
         console.error('Error fetching course:', error);
-        toast.addError('Failed to load course');
+        addError('Failed to load course');
         router.push('/academy');
       } finally {
         setIsLoading(false);
@@ -301,7 +302,7 @@ export default function CourseDetailPage() {
     if (slug) {
       fetchCourse();
     }
-  }, [slug, supabase, toast, router, user]);
+  }, [slug, supabase, addError, router, user]);
 
   const toggleModule = (index: number) => {
     setExpandedModules(prev => {
@@ -325,7 +326,7 @@ export default function CourseDetailPage() {
 
   const handleEnroll = async () => {
     if (!user) {
-      toast.addError('Please sign in to enroll in courses');
+      addError('Please sign in to enroll in courses');
       router.push('/sign-in');
       return;
     }
@@ -343,7 +344,7 @@ export default function CourseDetailPage() {
           metadata: { course_title: course?.title },
         });
 
-      toast.addSuccess('Course enrollment started! 🎓');
+      addSuccess('Course enrollment started! 🎓');
 
       // Redirect to first lesson or course content
       setTimeout(() => {
@@ -351,7 +352,7 @@ export default function CourseDetailPage() {
       }, 1500);
     } catch (error: any) {
       console.error('Error enrolling in course:', error);
-      toast.addError('Failed to enroll in course');
+      addError('Failed to enroll in course');
     } finally {
       setIsEnrolling(false);
     }
@@ -359,7 +360,7 @@ export default function CourseDetailPage() {
 
   const toggleSave = async () => {
     if (!user || !course) {
-      toast.addError('Please sign in to save courses');
+      addError('Please sign in to save courses');
       return;
     }
 
@@ -372,7 +373,7 @@ export default function CourseDetailPage() {
           .eq('blog_post_id', course.id);
 
         setIsSaved(false);
-        toast.addSuccess('Course removed from saved');
+        addSuccess('Course removed from saved');
       } else {
         await supabase
           .from('saved_blog_posts')
@@ -382,11 +383,11 @@ export default function CourseDetailPage() {
           });
 
         setIsSaved(true);
-        toast.addSuccess('Course saved successfully');
+        addSuccess('Course saved successfully');
       }
     } catch (error: any) {
       console.error('Error toggling saved course:', error);
-      toast.addError('Failed to update saved status');
+      addError('Failed to update saved status');
     }
   };
 

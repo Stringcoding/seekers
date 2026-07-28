@@ -205,7 +205,8 @@ export const CategorySection = ({
   variant = 'grid',
   onCategorySelect
 }: CategorySectionProps) => {
-  const { toast } = useToast();
+
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -278,14 +279,14 @@ export const CategorySection = ({
 
       } catch (error: any) {
         console.error('Error fetching categories:', error);
-        toast.addError('Failed to load categories');
+        addError('Failed to load categories');
       } finally {
         setLoading(false);
       }
     };
 
     fetchCategories();
-  }, [limit, supabase, toast]);
+  }, [limit, supabase, addError]);
 
   useEffect(() => {
     if (!searchQuery.trim()) {

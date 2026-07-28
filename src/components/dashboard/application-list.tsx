@@ -146,7 +146,8 @@ export const ApplicationList = ({
     emptyMessage = 'No applications found',
 }: ApplicationListProps) => {
     const { user, loading: authLoading } = useAuth();
-    const { toast } = useToast();
+
+    const { addError, addSuccess } = useToast();
     const supabase = createClient();
 
     const [applications, setApplications] = useState<ApplicationItem[]>(initialApplications || []);
@@ -259,14 +260,14 @@ export const ApplicationList = ({
 
             } catch (error: any) {
                 console.error('Error fetching applications:', error);
-                toast.addError('Failed to load applications');
+                addError('Failed to load applications');
             } finally {
                 setLoading(false);
             }
         };
 
         fetchApplications();
-    }, [user, initialApplications, supabase, toast, limit]);
+    }, [user, initialApplications, supabase, addError, limit]);
 
     // Filter applications
     const filteredApplications = applications.filter((app) => {
@@ -298,11 +299,11 @@ export const ApplicationList = ({
             if (error) throw error;
 
             setApplications((prev) => prev.filter((app) => app.id !== id));
-            toast.addSuccess('Application deleted successfully');
+            addSuccess('Application deleted successfully');
             onDelete?.(id);
         } catch (error: any) {
             console.error('Error deleting application:', error);
-            toast.addError('Failed to delete application');
+            addError('Failed to delete application');
         } finally {
             setActionLoadingId(null);
         }

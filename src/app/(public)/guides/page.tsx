@@ -94,7 +94,8 @@ const SORT_OPTIONS = [
 
 export default function GuidesPage() {
   const { user } = useAuth();
-  const { toast } = useToast();
+
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [guides, setGuides] = useState<Guide[]>([]);
@@ -189,14 +190,14 @@ export default function GuidesPage() {
 
       } catch (error: any) {
         console.error('Error fetching guides:', error);
-        toast.addError('Failed to load guides');
+        addError('Failed to load guides');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchGuides();
-  }, [supabase, toast]);
+  }, [supabase, addError]);
 
   // Check saved guides
   useEffect(() => {
@@ -253,7 +254,7 @@ export default function GuidesPage() {
     e.stopPropagation();
 
     if (!user) {
-      toast.addError('Please sign in to save guides');
+      addError('Please sign in to save guides');
       return;
     }
 
@@ -274,7 +275,7 @@ export default function GuidesPage() {
           newSet.delete(guideId);
           return newSet;
         });
-        toast.addSuccess('Guide removed from saved');
+        addSuccess('Guide removed from saved');
       } else {
         const { error } = await supabase
           .from('saved_blog_posts')
@@ -290,11 +291,11 @@ export default function GuidesPage() {
           newSet.add(guideId);
           return newSet;
         });
-        toast.addSuccess('Guide saved successfully');
+        addSuccess('Guide saved successfully');
       }
     } catch (error: any) {
       console.error('Error toggling saved guide:', error);
-      toast.addError('Failed to update saved status');
+      addError('Failed to update saved status');
     }
   };
 

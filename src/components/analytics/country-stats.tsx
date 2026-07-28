@@ -126,7 +126,8 @@ export const CountryStats = ({
   sortBy = 'jobs',
   sortOrder = 'desc',
 }: CountryStatsProps) => {
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError } = useToast();
   const supabase = createClient();
 
   const [stats, setStats] = useState<CountryStats[]>(initialStats || []);
@@ -269,14 +270,14 @@ export const CountryStats = ({
 
       } catch (error: any) {
         console.error('Error fetching country stats:', error);
-        toast.addError('Failed to load country statistics');
+        addError('Failed to load country statistics');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchCountryStats();
-  }, [initialStats, supabase, toast]);
+  }, [initialStats, supabase, addError]);
 
   // Helper functions
   const getCountryCode = (name: string): string => {

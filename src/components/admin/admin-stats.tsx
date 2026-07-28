@@ -89,7 +89,8 @@ export const AdminStats = ({
     ...props
 }: AdminStatsProps) => {
     const { user, loading: authLoading, isAdmin } = useAuth();
-    const { toast } = useToast();
+
+    const { addError, addSuccess } = useToast();
     const supabase = createClient();
 
     const [stats, setStats] = useState<AdminStatItem[]>(initialStats || []);
@@ -247,14 +248,14 @@ export const AdminStats = ({
 
             } catch (error: any) {
                 console.error('Error fetching admin stats:', error);
-                toast.addError('Failed to load admin stats');
+                addError('Failed to load admin stats');
             } finally {
                 setLoading(false);
             }
         };
 
         fetchAdminStats();
-    }, [initialStats, isAdmin, supabase, toast]);
+    }, [initialStats, isAdmin, supabase, addError]);
 
     // Column class mappings
     const columnClasses = {
