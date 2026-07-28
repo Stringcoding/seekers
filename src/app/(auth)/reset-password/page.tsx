@@ -52,7 +52,8 @@ const getPasswordStrengthLabel = (score: number) => {
 export default function ResetPasswordPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { toast } = useToast();
+    // ✅ FIXED: Use individual toast methods
+    const { addError, addSuccess } = useToast();
     const supabase = createClient();
 
     const [formData, setFormData] = useState({
@@ -108,7 +109,7 @@ export default function ResetPasswordPage() {
                     if (isMounted) {
                         setIsValidToken(true);
                         setIsCheckingToken(false);
-                        toast.addSuccess('Please enter your new password.');
+                        addSuccess('Please enter your new password.');
                     }
                     return;
                 }
@@ -151,7 +152,7 @@ export default function ResetPasswordPage() {
             isMounted = false;
             subscription.unsubscribe();
         };
-    }, [searchParams, supabase.auth, toast]);
+    }, [searchParams, supabase.auth, addSuccess]);
 
     // Track password strength
     useEffect(() => {
@@ -206,7 +207,7 @@ export default function ResetPasswordPage() {
         setTouched({ password: true, confirmPassword: true });
 
         if (!validateForm()) {
-            toast.addError('Please fix the errors before continuing');
+            addError('Please fix the errors before continuing');
             return;
         }
 
@@ -219,19 +220,19 @@ export default function ResetPasswordPage() {
 
             if (error) {
                 if (error.message?.toLowerCase().includes('session')) {
-                    toast.addError('Your session has expired. Please request a new password reset link.');
+                    addError('Your session has expired. Please request a new password reset link.');
                     setIsValidToken(false);
                 } else {
-                    toast.addError(error.message || 'Failed to update password');
+                    addError(error.message || 'Failed to update password');
                 }
                 return;
             }
 
             setIsSubmitted(true);
-            toast.addSuccess('Password updated successfully!');
+            addSuccess('Password updated successfully!');
         } catch (err: unknown) {
             const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
-            toast.addError(errorMessage);
+            addError(errorMessage);
         } finally {
             setIsLoading(false);
         }

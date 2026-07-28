@@ -133,7 +133,8 @@ const SORT_OPTIONS = [
 export default function AdminUsersPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   // State
@@ -176,9 +177,9 @@ export default function AdminUsersPage() {
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
-      toast.addError('Access denied. Admin privileges required.');
+      addError('Access denied. Admin privileges required.');
     }
-  }, [user, authLoading, isAdmin, router, toast]);
+  }, [user, authLoading, isAdmin, router, addError]);
 
   // Fetch users
   useEffect(() => {
@@ -246,7 +247,7 @@ export default function AdminUsersPage() {
       setUsers(usersWithCounts || []);
     } catch (error: any) {
       console.error('Error fetching users:', error);
-      toast.addError('Failed to load users');
+      addError('Failed to load users');
     } finally {
       setIsLoading(false);
     }
@@ -256,7 +257,7 @@ export default function AdminUsersPage() {
     setIsRefreshing(true);
     await fetchUsers();
     setIsRefreshing(false);
-    toast.addSuccess('Users refreshed');
+    addSuccess('Users refreshed');
   };
 
   const handleFormChange = (field: keyof FormData, value: any) => {
@@ -312,10 +313,10 @@ export default function AdminUsersPage() {
       setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...data } : u)));
       setEditingId(null);
       resetForm();
-      toast.addSuccess('User profile updated');
+      addSuccess('User profile updated');
     } catch (error: any) {
       console.error('Error updating user:', error);
-      toast.addError(error.message || 'Failed to update user');
+      addError(error.message || 'Failed to update user');
     } finally {
       setIsSubmitting(false);
     }
@@ -341,10 +342,10 @@ export default function AdminUsersPage() {
       }
 
       setUsers((prev) => prev.filter((u) => u.id !== id));
-      toast.addSuccess('User profile deleted');
+      addSuccess('User profile deleted');
     } catch (error: any) {
       console.error('Error deleting user:', error);
-      toast.addError('Failed to delete user');
+      addError('Failed to delete user');
     }
   };
 
@@ -359,10 +360,10 @@ export default function AdminUsersPage() {
       if (error) throw error;
 
       setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role: newRole as any } : u)));
-      toast.addSuccess(`User role set to ${newRole}`);
+      addSuccess(`User role set to ${newRole}`);
     } catch (error: any) {
       console.error('Error toggling role:', error);
-      toast.addError('Failed to update role');
+      addError('Failed to update role');
     }
   };
 
@@ -376,10 +377,10 @@ export default function AdminUsersPage() {
       if (error) throw error;
 
       setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, is_verified: !currentStatus } : u)));
-      toast.addSuccess(`Verification status set to ${!currentStatus}`);
+      addSuccess(`Verification status set to ${!currentStatus}`);
     } catch (error: any) {
       console.error('Error toggling verification:', error);
-      toast.addError('Failed to update verification');
+      addError('Failed to update verification');
     }
   };
 

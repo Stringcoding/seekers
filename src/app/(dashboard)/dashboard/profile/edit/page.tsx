@@ -150,7 +150,8 @@ const COUNTRY_OPTIONS = [
 export default function EditProfilePage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const { country: userCountry } = useCountry();
   const supabase = createClient();
 
@@ -241,11 +242,11 @@ export default function EditProfilePage() {
       }
     } catch (error: any) {
       console.error('Error fetching profile:', error);
-      toast.addError('Failed to load profile data');
+      addError('Failed to load profile data');
     } finally {
       setIsLoading(false);
     }
-  }, [user, supabase, userCountry, toast]);
+  }, [user, supabase, userCountry, addError]);
 
   useEffect(() => {
     fetchProfile();
@@ -353,7 +354,7 @@ export default function EditProfilePage() {
     });
 
     if (!isValid) {
-      toast.addError('Please fix validation errors before saving');
+      addError('Please fix validation errors before saving');
       return;
     }
 
@@ -403,11 +404,11 @@ export default function EditProfilePage() {
         if (insertError) throw insertError;
       }
 
-      toast.addSuccess('Profile saved successfully!');
+      addSuccess('Profile saved successfully!');
       router.push('/dashboard/profile');
     } catch (error: any) {
       console.error('Error updating profile:', error);
-      toast.addError('Failed to update profile');
+      addError('Failed to update profile');
     } finally {
       setIsSaving(false);
     }

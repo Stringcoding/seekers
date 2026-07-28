@@ -25,6 +25,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { GigCard } from './gig-card';
 import { useToast } from '@/providers/toast-provider';
+import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/providers/auth-provider';
 
 // Types
 export interface Gig {
@@ -72,173 +74,10 @@ export interface GigListProps {
   onSave?: (gigId: string) => void;
   onShare?: (gigId: string) => void;
   savedGigs?: Set<string>;
+  search?: string;
+  employmentType?: string;
+  category?: string;
 }
-
-// Mock gig data
-const MOCK_GIGS: Gig[] = [
-  {
-    id: '1',
-    title: 'Legal Professionals: Interview on Day-to-Day Workflows',
-    slug: 'legal-professionals-interview-workflows',
-    company: 'Terac',
-    companySlug: 'terac',
-    description: 'Share your expertise as a legal professional. Participate in an interview about your day-to-day workflows and help train AI systems.',
-    location: 'Remote',
-    isRemote: true,
-    payment: '~$350 per project',
-    paymentMin: 300,
-    paymentMax: 400,
-    paymentCurrency: 'USD',
-    paymentType: 'per-project',
-    duration: '60-90 min',
-    category: ['Legal', 'AI Training'],
-    postedTime: '1h ago',
-    postedAt: new Date(Date.now() - 3600000).toISOString(),
-    views: 234,
-    applications: 23,
-    isFeatured: true,
-    isUrgent: true,
-    isNew: true,
-    experienceLevel: 'senior',
-    projectType: 'Interview',
-    companyVerified: true,
-  },
-  {
-    id: '2',
-    title: 'CAD Engineers: Parametric Modeling and Modification Tasks',
-    slug: 'cad-engineers-parametric-modeling',
-    company: 'Terac',
-    companySlug: 'terac',
-    description: 'CAD engineers needed for parametric modeling and modification tasks. Help improve AI capabilities in engineering design.',
-    location: 'Remote',
-    isRemote: true,
-    payment: '~$300 per project',
-    paymentMin: 250,
-    paymentMax: 350,
-    paymentCurrency: 'USD',
-    paymentType: 'per-project',
-    duration: '120-180 min',
-    category: ['STEM', 'Engineering'],
-    postedTime: '2h ago',
-    postedAt: new Date(Date.now() - 7200000).toISOString(),
-    views: 189,
-    applications: 32,
-    isFeatured: true,
-    isUrgent: false,
-    isNew: true,
-    experienceLevel: 'mid',
-    projectType: 'Modeling',
-    companyVerified: true,
-  },
-  {
-    id: '3',
-    title: 'Insurance Adjusters and Underwriters: Day-to-Day Workflows',
-    slug: 'insurance-adjusters-underwriters-workflows',
-    company: 'Terac',
-    companySlug: 'terac',
-    description: 'Insurance professionals needed to share insights about daily workflows. Help train AI systems for the insurance industry.',
-    location: 'Remote',
-    isRemote: true,
-    payment: '~$300 per project',
-    paymentMin: 250,
-    paymentMax: 350,
-    paymentCurrency: 'USD',
-    paymentType: 'per-project',
-    duration: '60-90 min',
-    category: ['Finance', 'Insurance'],
-    postedTime: '3h ago',
-    postedAt: new Date(Date.now() - 10800000).toISOString(),
-    views: 156,
-    applications: 28,
-    isFeatured: false,
-    isUrgent: false,
-    isNew: false,
-    experienceLevel: 'mid',
-    projectType: 'Interview',
-    companyVerified: true,
-  },
-  {
-    id: '4',
-    title: 'US ENTs: Survey on Patient Care Pathways',
-    slug: 'us-ents-survey-patient-care',
-    company: 'Terac',
-    companySlug: 'terac',
-    description: 'US-based ENTs needed for a survey on patient care pathways. Help improve AI in healthcare diagnostics.',
-    location: 'Remote',
-    isRemote: true,
-    payment: '~$300 per project',
-    paymentMin: 250,
-    paymentMax: 350,
-    paymentCurrency: 'USD',
-    paymentType: 'per-project',
-    duration: '45-60 min',
-    category: ['Healthcare', 'Medical'],
-    postedTime: '4h ago',
-    postedAt: new Date(Date.now() - 14400000).toISOString(),
-    views: 134,
-    applications: 22,
-    isFeatured: false,
-    isUrgent: false,
-    isNew: false,
-    experienceLevel: 'senior',
-    projectType: 'Survey',
-    companyVerified: true,
-  },
-  {
-    id: '5',
-    title: 'Influencer Marketing Professionals: Creator Discovery',
-    slug: 'influencer-marketing-creator-discovery',
-    company: 'Terac',
-    companySlug: 'terac',
-    description: 'Share your expertise in influencer marketing and creator discovery workflows. Help train AI for marketing applications.',
-    location: 'Remote',
-    isRemote: true,
-    payment: '~$250 per project',
-    paymentMin: 200,
-    paymentMax: 300,
-    paymentCurrency: 'USD',
-    paymentType: 'per-project',
-    duration: '45-60 min',
-    category: ['Marketing', 'Business'],
-    postedTime: '5h ago',
-    postedAt: new Date(Date.now() - 18000000).toISOString(),
-    views: 178,
-    applications: 41,
-    isFeatured: false,
-    isUrgent: false,
-    isNew: false,
-    experienceLevel: 'mid',
-    projectType: 'Interview',
-    companyVerified: true,
-  },
-  {
-    id: '6',
-    title: 'Retail Investors: Interview on Personal Finance Management',
-    slug: 'retail-investors-personal-finance',
-    company: 'Terac',
-    companySlug: 'terac',
-    description: 'Retail investors needed for an interview on personal finance management. Help improve AI in financial advisory.',
-    location: 'Remote',
-    isRemote: true,
-    payment: '~$250 per project',
-    paymentMin: 200,
-    paymentMax: 300,
-    paymentCurrency: 'USD',
-    paymentType: 'per-project',
-    duration: '45-60 min',
-    category: ['Finance', 'Investment'],
-    postedTime: '6h ago',
-    postedAt: new Date(Date.now() - 21600000).toISOString(),
-    views: 145,
-    applications: 34,
-    isFeatured: false,
-    isUrgent: false,
-    isNew: false,
-    experienceLevel: 'entry',
-    projectType: 'Interview',
-    companyVerified: true,
-  },
-];
 
 // Filter options
 const CATEGORIES = [
@@ -295,98 +134,295 @@ export const GigList = ({
   onSave,
   onShare,
   savedGigs = new Set(),
+  search: propSearch,
+  employmentType,
+  category,
 }: GigListProps) => {
-  const [gigs, setGigs] = useState<any[]>(initialGigs || MOCK_GIGS);
-  const [loading, setLoading] = useState<boolean>(initialLoading);
+  const { user } = useAuth();
+  const { addSuccess, addError } = useToast();
+  const supabase = createClient();
+
+  const [gigs, setGigs] = useState<Gig[]>(initialGigs || []);
+  const [loading, setLoading] = useState<boolean>(initialLoading || true);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(initialViewMode);
   const [sortBy, setSortBy] = useState<string>('newest');
   const [filterOpen, setFilterOpen] = useState<boolean>(false);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [selectedProjectTypes, setSelectedProjectTypes] = useState<string[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(category ? [category] : []);
+  const [selectedProjectTypes, setSelectedProjectTypes] = useState<string[]>(employmentType ? [employmentType] : []);
   const [selectedExperience, setSelectedExperience] = useState<string[]>([]);
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>(propSearch || '');
   const [savedState, setSavedState] = useState<Set<string>>(savedGigs);
   const [page, setPage] = useState<number>(1);
   const [hasMore, setHasMore] = useState<boolean>(true);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const [totalCount, setTotalCount] = useState<number>(0);
 
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  // Fixed: Changed from Option 1 to Option 2 for better Vercel compatibility
-  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
+  // Update search when prop changes
+  useEffect(() => {
+    if (propSearch !== undefined) {
+      setSearchQuery(propSearch);
+    }
+  }, [propSearch]);
 
-  // Filter gigs
-  const filteredGigs = gigs.filter((gig: any) => {
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      const matchesSearch =
-        gig.title.toLowerCase().includes(query) ||
-        gig.company.toLowerCase().includes(query) ||
-        gig.description.toLowerCase().includes(query) ||
-        gig.category?.some((cat: string) => cat.toLowerCase().includes(query));
-      if (!matchesSearch) return false;
+  // Update category when prop changes
+  useEffect(() => {
+    if (category) {
+      setSelectedCategories([category]);
+    }
+  }, [category]);
+
+  // Update employment type when prop changes
+  useEffect(() => {
+    if (employmentType) {
+      setSelectedProjectTypes([employmentType]);
+    }
+  }, [employmentType]);
+
+  // Fetch gigs from Supabase
+  const fetchGigs = useCallback(async (loadMore: boolean = false) => {
+    if (loadingMore) return;
+
+    if (loadMore) {
+      setLoadingMore(true);
+    } else {
+      setLoading(true);
     }
 
-    if (selectedCategories.length > 0) {
-      if (!gig.category?.some((cat: string) => selectedCategories.includes(cat))) return false;
+    try {
+      const currentPage = loadMore ? page : 1;
+      const limitPerPage = 12;
+      const start = (currentPage - 1) * limitPerPage;
+      const end = start + limitPerPage - 1;
+
+      // Build the query
+      let query = supabase
+        .from('jobs')
+        .select(`
+          *,
+          companies!inner (
+            name,
+            slug,
+            logo_url,
+            is_verified
+          ),
+          job_categories!left (
+            categories!left (
+              name,
+              slug
+            )
+          )
+        `, { count: 'exact' })
+        .eq('is_active', true)
+        .or('expires_at.is.null,expires_at.gt.now()');
+
+      // Apply search filter
+      if (searchQuery) {
+        query = query.or(
+          `title.ilike.%${searchQuery}%,` +
+          `description.ilike.%${searchQuery}%,` +
+          `requirements.ilike.%${searchQuery}%,` +
+          `companies.name.ilike.%${searchQuery}%`
+        );
+      }
+
+      // Apply category filter
+      if (selectedCategories.length > 0) {
+        // This is a more complex filter - we'll handle it in memory after fetch
+      }
+
+      // Apply employment type filter
+      if (selectedProjectTypes.length > 0) {
+        query = query.in('employment_type', selectedProjectTypes);
+      }
+
+      // Apply experience level filter
+      if (selectedExperience.length > 0) {
+        query = query.in('experience_level', selectedExperience);
+      }
+
+      // Apply sorting
+      switch (sortBy) {
+        case 'newest':
+          query = query.order('posted_at', { ascending: false });
+          break;
+        case 'payment-high':
+          query = query.order('salary_max', { ascending: false });
+          break;
+        case 'payment-low':
+          query = query.order('salary_min', { ascending: true });
+          break;
+        case 'popular':
+          query = query.order('views', { ascending: false });
+          break;
+        default:
+          query = query.order('posted_at', { ascending: false });
+      }
+
+      // Apply pagination
+      query = query.range(start, end);
+
+      const { data, error, count } = await query;
+
+      if (error) throw error;
+
+      // Transform the data to match Gig interface
+      const transformedGigs: Gig[] = data?.map((job: any) => {
+        const postedAt = new Date(job.posted_at);
+        const now = new Date();
+        const diffMs = now.getTime() - postedAt.getTime();
+        const diffMins = Math.floor(diffMs / 60000);
+        const diffHours = Math.floor(diffMs / 3600000);
+        const diffDays = Math.floor(diffMs / 86400000);
+
+        let postedTime = '';
+        if (diffMins < 1) postedTime = 'Just now';
+        else if (diffMins < 60) postedTime = `${diffMins}m ago`;
+        else if (diffHours < 24) postedTime = `${diffHours}h ago`;
+        else if (diffDays < 7) postedTime = `${diffDays}d ago`;
+        else postedTime = postedAt.toLocaleDateString();
+
+        const isNew = diffDays <= 7;
+
+        // Get categories
+        const categories = job.job_categories
+          ?.map((jc: any) => jc.categories?.name)
+          .filter(Boolean) || [];
+
+        // Format payment
+        let payment = '';
+        if (job.salary_min && job.salary_max) {
+          payment = `${job.salary_currency || '$'}${job.salary_min.toLocaleString()} - ${job.salary_max.toLocaleString()}`;
+        } else if (job.salary_min) {
+          payment = `${job.salary_currency || '$'}${job.salary_min.toLocaleString()}+`;
+        } else {
+          payment = 'Competitive';
+        }
+
+        // Map payment type
+        let paymentType: 'hourly' | 'fixed' | 'per-project' | 'per-task' | undefined;
+        switch (job.salary_type) {
+          case 'hourly':
+            paymentType = 'hourly';
+            break;
+          case 'fixed':
+            paymentType = 'fixed';
+            break;
+          case 'per_project':
+            paymentType = 'per-project';
+            break;
+          case 'per_task':
+            paymentType = 'per-task';
+            break;
+          default:
+            paymentType = undefined;
+        }
+
+        // Map experience level
+        let experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined;
+        switch (job.experience_level) {
+          case 'entry':
+          case 'mid':
+          case 'senior':
+          case 'lead':
+          case 'director':
+            experienceLevel = job.experience_level;
+            break;
+          default:
+            experienceLevel = undefined;
+        }
+
+        return {
+          id: job.id,
+          title: job.title,
+          slug: job.slug,
+          company: job.companies?.name || '',
+          companySlug: job.companies?.slug || '',
+          companyLogo: job.companies?.logo_url || undefined,
+          companyVerified: job.companies?.is_verified || false,
+          description: job.description || '',
+          location: job.location || 'Remote',
+          isRemote: job.is_remote || false,
+          payment,
+          paymentMin: job.salary_min || undefined,
+          paymentMax: job.salary_max || undefined,
+          paymentCurrency: job.salary_currency || undefined,
+          paymentType,
+          duration: job.duration || undefined,
+          category: categories,
+          postedTime,
+          postedAt: job.posted_at,
+          views: job.views_count || 0,
+          applications: job.applications_count || 0,
+          isFeatured: job.is_featured || false,
+          isUrgent: job.is_urgent || false,
+          isNew,
+          experienceLevel,
+          projectType: job.project_type || undefined,
+          requirements: job.required_skills || [],
+          expiresAt: job.expires_at || undefined,
+        };
+      }) || [];
+
+      // Apply category filter in memory (since Supabase array filtering is complex)
+      let filteredGigs = transformedGigs;
+      if (selectedCategories.length > 0) {
+        filteredGigs = transformedGigs.filter(gig =>
+          gig.category.some((cat: string) => selectedCategories.includes(cat))
+        );
+      }
+
+      if (loadMore) {
+        setGigs(prev => [...prev, ...filteredGigs]);
+      } else {
+        setGigs(filteredGigs);
+      }
+
+      setTotalCount(count || 0);
+
+      // Check if there are more items to load
+      const totalItems = count || 0;
+      const loadedItems = loadMore ? (page - 1) * limitPerPage + filteredGigs.length : filteredGigs.length;
+      setHasMore(loadedItems < totalItems);
+
+    } catch (error: any) {
+      console.error('Error fetching gigs:', error);
+      addError('Failed to load gigs');
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
     }
+  }, [supabase, searchQuery, selectedCategories, selectedProjectTypes, selectedExperience, sortBy, page, loadingMore, addError]);
 
-    if (selectedProjectTypes.length > 0) {
-      if (!gig.projectType || !selectedProjectTypes.includes(gig.projectType)) return false;
+  // Initial fetch
+  useEffect(() => {
+    fetchGigs(false);
+  }, [fetchGigs]);
+
+  // Reset and refetch when filters change
+  useEffect(() => {
+    setPage(1);
+    setGigs([]);
+    fetchGigs(false);
+  }, [searchQuery, selectedCategories, selectedProjectTypes, selectedExperience, sortBy]);
+
+  // Load more when page changes
+  useEffect(() => {
+    if (page > 1) {
+      fetchGigs(true);
     }
+  }, [page]);
 
-    if (selectedExperience.length > 0) {
-      if (!gig.experienceLevel || !selectedExperience.includes(gig.experienceLevel)) return false;
-    }
-
-    return true;
-  });
-
-  // Sort gigs
-  const sortedGigs = [...filteredGigs].sort((a: any, b: any) => {
-    switch (sortBy) {
-      case 'newest':
-        return new Date(b.postedAt || 0).getTime() - new Date(a.postedAt || 0).getTime();
-      case 'payment-high':
-        return (b.paymentMax || 0) - (a.paymentMax || 0);
-      case 'payment-low':
-        return (a.paymentMin || 0) - (b.paymentMin || 0);
-      case 'popular':
-        return (b.views || 0) - (a.views || 0);
-      case 'duration-short':
-        return (a.duration?.length || 0) - (b.duration?.length || 0);
-      default:
-        return 0;
-    }
-  });
-
-  const displayGigs = limit ? sortedGigs.slice(0, limit) : sortedGigs;
-
-  const loadMoreGigs = useCallback(async () => {
-    if (loadingMore || !hasMore) return;
-    setLoadingMore(true);
-
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    const newGigs = generateMockGigs(3);
-    setGigs((prev: any[]) => [...prev, ...newGigs]);
-    setPage((prev: number) => prev + 1);
-
-    if (page >= 3) {
-      setHasMore(false);
-    }
-
-    setLoadingMore(false);
-  }, [page, hasMore, loadingMore]);
-
+  // Infinite scroll observer
   useEffect(() => {
     if (!loadMoreRef.current || !hasMore || loading || loadingMore) return;
 
     observerRef.current = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting && hasMore && !loadingMore) {
-          loadMoreGigs();
+          setPage(prev => prev + 1);
         }
       },
       { threshold: 0.1 }
@@ -399,7 +435,7 @@ export const GigList = ({
         observerRef.current.disconnect();
       }
     };
-  }, [hasMore, loading, loadingMore, loadMoreGigs]);
+  }, [hasMore, loading, loadingMore]);
 
   const toggleFilter = (type: 'categories' | 'projectTypes' | 'experience', value: string) => {
     const setState = {
@@ -433,12 +469,10 @@ export const GigList = ({
       const newSet = new Set(prev);
       if (newSet.has(gigId)) {
         newSet.delete(gigId);
-        // Fixed: Using Option 2 direct method
-        addSuccess('Gig removed from saved'); // Option 2
+        addSuccess('Gig removed from saved');
       } else {
         newSet.add(gigId);
-        // Fixed: Using Option 2 direct method
-        addSuccess('Gig saved successfully'); // Option 2
+        addSuccess('Gig saved successfully');
       }
       return newSet;
     });
@@ -447,48 +481,7 @@ export const GigList = ({
 
   const totalFilters = selectedCategories.length + selectedProjectTypes.length + selectedExperience.length;
 
-  const generateMockGigs = (count: number): Gig[] => {
-    const titles = [
-      'Software Engineering - Research & Evaluation',
-      'AI Quality Analyst - Personalization',
-      'Bilingual Writer - German (Germany)',
-      'Data Annotation - Image Labeling',
-      'Audio Transcription - Medical Records',
-      'Video Analysis - Sports Events',
-    ];
-    const companies = ['Terac', 'Mercor', 'Turing', 'Scale AI', 'Outlier'];
-    const categories = ['Technology', 'AI Training', 'Data Annotation', 'Software Engineering', 'Healthcare'];
-    const projectTypes = ['Interview', 'Survey', 'Modeling', 'Walkthrough', 'Diary Study'];
-
-    return Array.from({ length: count }, (_, i) => ({
-      id: `gig-${Date.now()}-${i}`,
-      title: titles[i % titles.length],
-      slug: titles[i % titles.length].toLowerCase().replace(/\s+/g, '-'),
-      company: companies[i % companies.length],
-      companySlug: companies[i % companies.length].toLowerCase().replace(/\s+/g, '-'),
-      description: 'Join this research study and help train AI systems with your expertise.',
-      location: 'Remote',
-      isRemote: true,
-      payment: `~$${250 + Math.floor(Math.random() * 150)} per project`,
-      paymentMin: 200 + Math.floor(Math.random() * 100),
-      paymentMax: 300 + Math.floor(Math.random() * 150),
-      paymentCurrency: 'USD',
-      paymentType: 'per-project',
-      duration: `${45 + Math.floor(Math.random() * 60)} min`,
-      category: [categories[i % categories.length], 'AI Training'],
-      postedTime: `${1 + Math.floor(Math.random() * 12)}h ago`,
-      postedAt: new Date(Date.now() - (1 + Math.random() * 12) * 3600000).toISOString(),
-      views: 50 + Math.floor(Math.random() * 200),
-      applications: 5 + Math.floor(Math.random() * 30),
-      isFeatured: false,
-      isUrgent: false,
-      isNew: true,
-      experienceLevel: ['entry', 'mid', 'senior'][i % 3] as any,
-      projectType: projectTypes[i % projectTypes.length],
-      companyVerified: true,
-    }));
-  };
-
+  // Loading state
   if (loading) {
     return (
       <div className={cn('space-y-6', className)}>
@@ -505,13 +498,15 @@ export const GigList = ({
     );
   }
 
+  const displayGigs = limit ? gigs.slice(0, limit) : gigs;
+
   return (
     <div className={cn('space-y-6', className)}>
       {/* Controls Bar */}
       <div className="p-4 md:p-6 rounded-3xl bg-white/5 backdrop-blur-2xl border border-white/10 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm font-medium text-muted-foreground">
-            Showing <span className="font-bold text-foreground">{displayGigs.length}</span> gigs
+            Showing <span className="font-bold text-foreground">{displayGigs.length}</span> of {totalCount} gigs
           </span>
           {totalFilters > 0 && (
             <span className="px-2.5 py-0.5 rounded-full bg-primary/20 text-primary font-mono text-xs font-bold border border-primary/30 flex items-center gap-1">
@@ -697,7 +692,7 @@ export const GigList = ({
           'grid gap-6',
           viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
         )}>
-          {displayGigs.map((gig: any, index: number) => (
+          {displayGigs.map((gig: Gig, index: number) => (
             <GigCard
               key={gig.id}
               gig={gig}

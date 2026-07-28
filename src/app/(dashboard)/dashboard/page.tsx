@@ -120,7 +120,8 @@ interface Activity {
 export default function DashboardPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const { country } = useCountry();
   const supabase = createClient();
 
@@ -286,14 +287,14 @@ export default function DashboardPage() {
 
       } catch (error: any) {
         console.error('Error fetching dashboard data:', error);
-        toast.addError('Failed to load dashboard data');
+        addError('Failed to load dashboard data');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchDashboardData();
-  }, [user, supabase, toast]);
+  }, [user, supabase, addError]);
 
   // Handle notification read
   const markNotificationRead = async (notificationId: string) => {
@@ -330,11 +331,11 @@ export default function DashboardPage() {
       setNotifications([]);
       setStats(prev => ({ ...prev, unreadNotifications: 0 }));
 
-      toast.addSuccess('All notifications marked as read');
+      addSuccess('All notifications marked as read');
 
     } catch (error: any) {
       console.error('Error marking all notifications as read:', error);
-      toast.addError('Failed to mark notifications as read');
+      addError('Failed to mark notifications as read');
     }
   };
 
@@ -350,10 +351,10 @@ export default function DashboardPage() {
 
       setSavedJobs(prev => prev.filter(j => j.id !== savedJobId));
       setStats(prev => ({ ...prev, savedJobsCount: Math.max(0, prev.savedJobsCount - 1) }));
-      toast.addSuccess('Job removed from saved list');
+      addSuccess('Job removed from saved list');
     } catch (error: any) {
       console.error('Error removing saved job:', error);
-      toast.addError('Failed to remove saved job');
+      addError('Failed to remove saved job');
     }
   };
 

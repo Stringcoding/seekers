@@ -119,7 +119,8 @@ const SORT_OPTIONS = [
 
 export default function ApplicationsPage() {
   const { user, loading: authLoading } = useAuth();
-  const { toast } = useToast();
+  // ✅ FIXED: Use individual toast methods
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   // State
@@ -177,14 +178,14 @@ export default function ApplicationsPage() {
         setApplications(data || []);
       } catch (error: any) {
         console.error('Error fetching applications:', error);
-        toast.addError('Failed to load applications');
+        addError('Failed to load applications');
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchApplications();
-  }, [user, supabase, toast]);
+  }, [user, supabase, addError]);
 
   // Filter applications
   const filteredApplications = applications.filter((app) => {
@@ -244,10 +245,10 @@ export default function ApplicationsPage() {
         )
       );
 
-      toast.addSuccess('Application withdrawn successfully');
+      addSuccess('Application withdrawn successfully');
     } catch (error: any) {
       console.error('Error withdrawing application:', error);
-      toast.addError('Failed to withdraw application');
+      addError('Failed to withdraw application');
     }
   };
 
