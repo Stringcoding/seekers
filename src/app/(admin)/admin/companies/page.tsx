@@ -603,7 +603,7 @@ export default function AdminCompaniesPage() {
               type="text"
               placeholder="Search by name, slug, or location..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
               className="pl-10 rounded-xl bg-background/50 border-border/40 focus:border-primary/50 transition-all duration-200"
             />
           </div>
@@ -613,7 +613,7 @@ export default function AdminCompaniesPage() {
               <Filter className="h-4 w-4 text-muted-foreground" />
               <select
                 value={filterVerified}
-                onChange={(e) => setFilterVerified(e.target.value as any)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFilterVerified(e.target.value as any)}
                 className="bg-background/50 border border-border/40 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer transition-all"
               >
                 <option value="all">All Verification</option>
@@ -623,7 +623,7 @@ export default function AdminCompaniesPage() {
 
               <select
                 value={filterFeatured}
-                onChange={(e) => setFilterFeatured(e.target.value as any)}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFilterFeatured(e.target.value as any)}
                 className="bg-background/50 border border-border/40 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer transition-all"
               >
                 <option value="all">All Status</option>
@@ -679,7 +679,7 @@ export default function AdminCompaniesPage() {
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Company Name *</label>
                 <Input
                   value={formData.name || ''}
-                  onChange={(e) => handleFormChange('name', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('name', e.target.value)}
                   className={cn('mt-1.5 rounded-xl bg-background/50', formErrors.name && 'border-destructive')}
                   placeholder="e.g. Scale AI"
                 />
@@ -690,7 +690,7 @@ export default function AdminCompaniesPage() {
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">URL Slug *</label>
                 <Input
                   value={formData.slug || ''}
-                  onChange={(e) => handleFormChange('slug', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('slug', e.target.value)}
                   className={cn('mt-1.5 rounded-xl bg-background/50', formErrors.slug && 'border-destructive')}
                   placeholder="e.g. scale-ai"
                 />
@@ -701,7 +701,7 @@ export default function AdminCompaniesPage() {
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Description</label>
                 <Textarea
                   value={formData.description || ''}
-                  onChange={(e) => handleFormChange('description', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('description', e.target.value)}
                   className="mt-1.5 rounded-xl bg-background/50"
                   placeholder="Brief overview of the company's core mission and work..."
                   rows={3}
@@ -712,7 +712,7 @@ export default function AdminCompaniesPage() {
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Logo URL</label>
                 <Input
                   value={formData.logo_url || ''}
-                  onChange={(e) => handleFormChange('logo_url', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('logo_url', e.target.value)}
                   className="mt-1.5 rounded-xl bg-background/50"
                   placeholder="https://..."
                 />
@@ -722,7 +722,7 @@ export default function AdminCompaniesPage() {
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Website URL</label>
                 <Input
                   value={formData.website_url || ''}
-                  onChange={(e) => handleFormChange('website_url', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('website_url', e.target.value)}
                   className="mt-1.5 rounded-xl bg-background/50"
                   placeholder="https://..."
                 />
@@ -732,7 +732,7 @@ export default function AdminCompaniesPage() {
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Headquarters</label>
                 <Input
                   value={formData.headquarters || ''}
-                  onChange={(e) => handleFormChange('headquarters', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('headquarters', e.target.value)}
                   className="mt-1.5 rounded-xl bg-background/50"
                   placeholder="San Francisco, CA"
                 />
@@ -742,7 +742,7 @@ export default function AdminCompaniesPage() {
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Company Size</label>
                 <select
                   value={formData.company_size || ''}
-                  onChange={(e) => handleFormChange('company_size', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('company_size', e.target.value)}
                   className="w-full mt-1.5 rounded-xl bg-background/50 border border-border/50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                 >
                   <option value="">Select range...</option>
@@ -757,7 +757,7 @@ export default function AdminCompaniesPage() {
                 <Input
                   type="number"
                   value={formData.founded_year || ''}
-                  onChange={(e) => handleFormChange('founded_year', e.target.value ? parseInt(e.target.value) : null)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('founded_year', e.target.value ? parseInt(e.target.value) : null)}
                   className="mt-1.5 rounded-xl bg-background/50"
                   placeholder="2021"
                 />
@@ -767,7 +767,7 @@ export default function AdminCompaniesPage() {
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Referral Program Details</label>
                 <Input
                   value={formData.referral_program || ''}
-                  onChange={(e) => handleFormChange('referral_program', e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('referral_program', e.target.value)}
                   className="mt-1.5 rounded-xl bg-background/50"
                   placeholder="e.g. $500 per successful hire"
                 />
@@ -778,7 +778,7 @@ export default function AdminCompaniesPage() {
                   <input
                     type="checkbox"
                     checked={formData.is_verified || false}
-                    onChange={(e) => handleFormChange('is_verified', e.target.checked)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('is_verified', e.target.checked)}
                     className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
                   />
                   <span className="text-sm font-medium">Verified Status</span>
@@ -788,7 +788,7 @@ export default function AdminCompaniesPage() {
                   <input
                     type="checkbox"
                     checked={formData.is_featured || false}
-                    onChange={(e) => handleFormChange('is_featured', e.target.checked)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('is_featured', e.target.checked)}
                     className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
                   />
                   <span className="text-sm font-medium">Featured Profile</span>
@@ -823,7 +823,7 @@ export default function AdminCompaniesPage() {
                       <div>
                         <Input
                           value={formData.name || ''}
-                          onChange={(e) => handleFormChange('name', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('name', e.target.value)}
                           placeholder="Name"
                           className="rounded-xl"
                         />
@@ -831,7 +831,7 @@ export default function AdminCompaniesPage() {
                       <div>
                         <Input
                           value={formData.slug || ''}
-                          onChange={(e) => handleFormChange('slug', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('slug', e.target.value)}
                           placeholder="Slug"
                           className="rounded-xl"
                         />
@@ -839,7 +839,7 @@ export default function AdminCompaniesPage() {
                       <div>
                         <Textarea
                           value={formData.description || ''}
-                          onChange={(e) => handleFormChange('description', e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('description', e.target.value)}
                           placeholder="Description"
                           className="rounded-xl"
                           rows={2}
