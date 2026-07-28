@@ -838,3 +838,35 @@ oonChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('logo_dark',
 onChange={(e) => handleChange('site_description', e.target.value)}
 
 onChange={(e: React.ChangeEvent
+
+
+        // 3. Fetch saved jobs
+        const { data: savedJobsData, error: savedJobsError } = await supabase
+          .from('saved_jobs')
+          .select(`
+            id,
+            job_id,
+            created_at,
+            jobs (
+              title,
+              company,
+              location,
+              salary,
+              slug
+            )
+          `)
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(5);
+
+        if (savedJobsError) throw savedJobsError;
+        setSavedJobs(savedJobsData || []);
+
+              // 4. Fetch recent applications
+        const { data: applicationsData, error: applicationsError } = await supabase
+          .from('applications')
+          .select(`
+            id,
+            job_id,
+            status,
+            applied_at,

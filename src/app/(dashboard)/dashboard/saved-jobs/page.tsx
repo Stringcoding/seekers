@@ -127,7 +127,7 @@ export default function SavedJobsPage() {
             job_id,
             notes,
             created_at,
-            jobs (
+            jobs:job_id (
               id,
               title,
               slug,
@@ -144,7 +144,7 @@ export default function SavedJobsPage() {
               is_urgent,
               experience_level,
               posted_at,
-              companies (
+              companies:company_id (
                 id,
                 name,
                 slug,
@@ -157,7 +157,49 @@ export default function SavedJobsPage() {
           .order('created_at', { ascending: false });
 
         if (error) throw error;
-        setSavedJobs(data || []);
+
+        // ✅ FIXED: Transform data to match SavedJob interface
+        const transformedData: SavedJob[] = (data || []).map((item: any) => {
+          // Extract job data - it might be an array or a single object
+          const jobData = item.jobs;
+
+          // Handle company data - it might be an array or a single object
+          const companyData = jobData?.companies;
+
+          return {
+            id: item.id || '',
+            job_id: item.job_id || '',
+            notes: item.notes || null,
+            created_at: item.created_at || new Date().toISOString(),
+            jobs: jobData ? {
+              id: jobData.id || '',
+              title: jobData.title || '',
+              slug: jobData.slug || '',
+              company_id: jobData.company_id || '',
+              location: jobData.location || null,
+              salary: jobData.salary || null,
+              salary_min: jobData.salary_min || null,
+              salary_max: jobData.salary_max || null,
+              salary_currency: jobData.salary_currency || null,
+              salary_type: jobData.salary_type || null,
+              type: jobData.type || null,
+              is_remote: jobData.is_remote || false,
+              is_featured: jobData.is_featured || false,
+              is_urgent: jobData.is_urgent || false,
+              experience_level: jobData.experience_level || null,
+              posted_at: jobData.posted_at || null,
+              companies: companyData ? {
+                id: companyData.id || '',
+                name: companyData.name || '',
+                slug: companyData.slug || '',
+                logo_url: companyData.logo_url || null,
+                is_verified: companyData.is_verified || false,
+              } : null,
+            } : null,
+          };
+        });
+
+        setSavedJobs(transformedData);
       } catch (error: any) {
         console.error('Error fetching saved jobs:', error);
         addError('Failed to load saved jobs');
