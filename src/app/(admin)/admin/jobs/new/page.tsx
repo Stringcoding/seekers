@@ -401,7 +401,7 @@ export default function NewJobPage() {
                     </label>
                     <Input
                       value={formData.title}
-                      onChange={(e) => handleFormChange('title', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('title', e.target.value)}
                       className={cn(
                         'mt-1.5 rounded-xl bg-background/50 border-white/10',
                         formErrors.title && 'border-destructive'
@@ -423,7 +423,7 @@ export default function NewJobPage() {
                       </span>
                       <Input
                         value={formData.slug}
-                        onChange={(e) => handleFormChange('slug', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('slug', e.target.value)}
                         className={cn(
                           'pl-16 rounded-xl bg-background/50 border-white/10',
                           formErrors.slug && 'border-destructive'
@@ -445,7 +445,7 @@ export default function NewJobPage() {
                     </label>
                     <select
                       value={formData.company_id}
-                      onChange={(e) => handleFormChange('company_id', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('company_id', e.target.value)}
                       className={cn(
                         'w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40',
                         formErrors.company_id && 'border-destructive'
@@ -484,7 +484,7 @@ export default function NewJobPage() {
                   </label>
                   <Textarea
                     value={formData.description}
-                    onChange={(e) => handleFormChange('description', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('description', e.target.value)}
                     className={cn(
                       'mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[120px]',
                       formErrors.description && 'border-destructive'
@@ -502,7 +502,7 @@ export default function NewJobPage() {
                   </label>
                   <Textarea
                     value={formData.requirements}
-                    onChange={(e) => handleFormChange('requirements', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('requirements', e.target.value)}
                     className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[100px]"
                     placeholder="• Bachelor's degree in Computer Science
 • 2+ years experience in AI training
@@ -516,7 +516,7 @@ export default function NewJobPage() {
                   </label>
                   <Textarea
                     value={formData.responsibilities}
-                    onChange={(e) => handleFormChange('responsibilities', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('responsibilities', e.target.value)}
                     className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[100px]"
                     placeholder="• Evaluate LLM outputs for accuracy
 • Provide detailed feedback on model performance
@@ -530,7 +530,7 @@ export default function NewJobPage() {
                   </label>
                   <Textarea
                     value={formData.benefits}
-                    onChange={(e) => handleFormChange('benefits', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('benefits', e.target.value)}
                     className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[80px]"
                     placeholder="• Competitive hourly rate
 • Flexible working hours
@@ -555,7 +555,7 @@ export default function NewJobPage() {
                   </label>
                   <select
                     value={formData.status}
-                    onChange={(e) => handleFormChange('status', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('status', e.target.value)}
                     className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     {JOB_STATUSES.map((status) => (
@@ -573,7 +573,7 @@ export default function NewJobPage() {
                   <Input
                     type="date"
                     value={formData.expires_at || ''}
-                    onChange={(e) => handleFormChange('expires_at', e.target.value || null)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('expires_at', e.target.value || null)}
                     className="mt-1.5 rounded-xl bg-background/50 border-white/10"
                   />
                 </div>
@@ -583,7 +583,7 @@ export default function NewJobPage() {
                     <input
                       type="checkbox"
                       checked={formData.is_featured}
-                      onChange={(e) => handleFormChange('is_featured', e.target.checked)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('is_featured', e.target.checked)}
                       className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
                     />
                     <span className="text-sm font-medium flex items-center gap-1.5">
@@ -596,7 +596,7 @@ export default function NewJobPage() {
                     <input
                       type="checkbox"
                       checked={formData.is_urgent}
-                      onChange={(e) => handleFormChange('is_urgent', e.target.checked)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('is_urgent', e.target.checked)}
                       className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
                     />
                     <span className="text-sm font-medium flex items-center gap-1.5">
@@ -620,7 +620,7 @@ export default function NewJobPage() {
                   </label>
                   <select
                     value={formData.employment_type}
-                    onChange={(e) => handleFormChange('employment_type', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('employment_type', e.target.value)}
                     className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     {EMPLOYMENT_TYPES.map((type) => (
@@ -637,7 +637,7 @@ export default function NewJobPage() {
                   </label>
                   <select
                     value={formData.experience_level}
-                    onChange={(e) => handleFormChange('experience_level', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('experience_level', e.target.value)}
                     className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     {EXPERIENCE_LEVELS.map((level) => (
@@ -656,7 +656,7 @@ export default function NewJobPage() {
                     <input
                       type="checkbox"
                       checked={formData.is_remote}
-                      onChange={(e) => handleFormChange('is_remote', e.target.checked)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('is_remote', e.target.checked)}
                       className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
                     />
                     <span className="text-sm font-medium">Remote</span>
@@ -664,7 +664,7 @@ export default function NewJobPage() {
                   {!formData.is_remote && (
                     <Input
                       value={formData.location}
-                      onChange={(e) => handleFormChange('location', e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('location', e.target.value)}
                       className="mt-2 rounded-xl bg-background/50 border-white/10"
                       placeholder="e.g. San Francisco, CA"
                     />
@@ -678,7 +678,7 @@ export default function NewJobPage() {
                   <select
                     multiple
                     value={formData.countries}
-                    onChange={(e) => {
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
                       const values = Array.from(e.target.selectedOptions, option => option.value);
                       handleFormChange('countries', values);
                     }}
@@ -711,7 +711,7 @@ export default function NewJobPage() {
                     <Input
                       type="number"
                       value={formData.salary_min || ''}
-                      onChange={(e) => handleFormChange('salary_min', e.target.value ? parseFloat(e.target.value) : null)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('salary_min', e.target.value ? parseFloat(e.target.value) : null)}
                       className="mt-1 rounded-xl bg-background/50 border-white/10"
                       placeholder="30"
                     />
@@ -723,7 +723,7 @@ export default function NewJobPage() {
                     <Input
                       type="number"
                       value={formData.salary_max || ''}
-                      onChange={(e) => handleFormChange('salary_max', e.target.value ? parseFloat(e.target.value) : null)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('salary_max', e.target.value ? parseFloat(e.target.value) : null)}
                       className="mt-1 rounded-xl bg-background/50 border-white/10"
                       placeholder="45"
                     />
@@ -736,7 +736,7 @@ export default function NewJobPage() {
                   </label>
                   <select
                     value={formData.salary_currency}
-                    onChange={(e) => handleFormChange('salary_currency', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('salary_currency', e.target.value)}
                     className="w-full mt-1 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     {CURRENCIES.map((currency) => (
@@ -753,7 +753,7 @@ export default function NewJobPage() {
                   </label>
                   <select
                     value={formData.salary_type}
-                    onChange={(e) => handleFormChange('salary_type', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('salary_type', e.target.value)}
                     className="w-full mt-1 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     {SALARY_TYPES.map((type) => (
@@ -778,7 +778,7 @@ export default function NewJobPage() {
                   </label>
                   <Input
                     value={formData.application_url}
-                    onChange={(e) => handleFormChange('application_url', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('application_url', e.target.value)}
                     className="mt-1.5 rounded-xl bg-background/50 border-white/10"
                     placeholder="https://company.com/jobs/apply"
                   />
@@ -790,7 +790,7 @@ export default function NewJobPage() {
                   </label>
                   <Input
                     value={formData.referral_url}
-                    onChange={(e) => handleFormChange('referral_url', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('referral_url', e.target.value)}
                     className="mt-1.5 rounded-xl bg-background/50 border-white/10"
                     placeholder="https://company.com/jobs/apply?ref=ai-seeker"
                   />
@@ -806,7 +806,7 @@ export default function NewJobPage() {
                   </label>
                   <Input
                     value={formData.reference_id}
-                    onChange={(e) => handleFormChange('reference_id', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('reference_id', e.target.value)}
                     className="mt-1.5 rounded-xl bg-background/50 border-white/10"
                     placeholder="JOB-2024-001"
                   />
