@@ -12,8 +12,9 @@ import { cookies } from 'next/headers';
  * const supabase = createClient();
  * const { data } = await supabase.from('jobs').select('*');
  */
-export const createClient = () => {
-  const cookieStore = cookies();
+export const createClient = async () => {
+  // ✅ FIXED: Await the cookies() promise
+  const cookieStore = await cookies();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
