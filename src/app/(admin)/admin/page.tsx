@@ -26,11 +26,14 @@ import {
   CheckCircle,
   AlertCircle,
   Loader2,
-  Share2
+  Share2,
+  Activity,
+  Bookmark
 } from 'lucide-react';
 // ✅ Import from react-icons for missing icons
 import { IoAnalyticsOutline } from 'react-icons/io5';
-import { TbReferral } from 'react-icons/tb';
+// ✅ Use existing icon from lucide-react instead
+// TbReferral doesn't exist, using Share2 from lucide-react
 
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
@@ -242,15 +245,15 @@ export default function AdminPage() {
     }
   };
 
-  // ✅ Navigation items with react-icons
+  // ✅ Navigation items with correct icons
   const navItems = [
     { href: '/admin', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
     { href: '/admin/users', label: 'Users', icon: <Users className="h-4 w-4" /> },
     { href: '/admin/jobs', label: 'Jobs', icon: <Briefcase className="h-4 w-4" /> },
     { href: '/admin/companies', label: 'Companies', icon: <Building2 className="h-4 w-4" /> },
     { href: '/admin/categories', label: 'Categories', icon: <Layers className="h-4 w-4" /> },
-    // ✅ Using TbReferral from react-icons for Referrals
-    { href: '/admin/referrals', label: 'Referrals', icon: <TbReferral className="h-4 w-4" /> },
+    // ✅ Using Share2 (exists in lucide-react) for Referrals
+    { href: '/admin/referrals', label: 'Referrals', icon: <Share2 className="h-4 w-4" /> },
     // ✅ Using IoAnalyticsOutline from react-icons for Analytics
     { href: '/admin/analytics', label: 'Analytics', icon: <IoAnalyticsOutline className="h-4 w-4" /> },
     { href: '/admin/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
