@@ -174,10 +174,10 @@ export default function CompaniesPage() {
 
         setCompanies(companiesWithCounts);
 
-        // Extract unique categories
+        // ✅ FIX: Add explicit type for the 'cat' parameter
         const allCategories = new Set<string>(['All']);
         companiesWithCounts.forEach(company => {
-          company.categories?.forEach(cat => allCategories.add(cat));
+          company.categories?.forEach((cat: string) => allCategories.add(cat));
         });
         setCategories(Array.from(allCategories));
 
