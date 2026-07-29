@@ -76,12 +76,11 @@ export const CountrySelector = () => {
   const { country, setCountry } = useCountry();
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCountry, setSelectedCountry] = useState(country);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Find current country data
-  const currentCountry = countries.find(c => c.name === country) || countries[0];
+  // ✅ FIXED: country is now a Country object with 'name' property
+  const currentCountry = countries.find(c => c.name === country.name) || countries[0];
 
   // Filter countries based on search
   const filteredCountries = countries.filter(c =>
@@ -111,10 +110,12 @@ export const CountrySelector = () => {
 
   // Handle country selection
   const handleSelect = (countryName: string) => {
-    setSelectedCountry(countryName);
-    setCountry(countryName);
-    setIsOpen(false);
-    setSearchQuery('');
+    const selected = countries.find(c => c.name === countryName);
+    if (selected) {
+      setCountry(selected);
+      setIsOpen(false);
+      setSearchQuery('');
+    }
   };
 
   // Handle keyboard navigation
@@ -211,7 +212,7 @@ export const CountrySelector = () => {
                     className={cn(
                       'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all duration-200',
                       'hover:bg-rose-500/10 hover:text-rose-600',
-                      selectedCountry === c.name
+                      country.name === c.name
                         ? 'bg-rose-500/15 text-rose-600 font-bold border border-rose-500/25 shadow-sm'
                         : 'text-foreground'
                     )}
@@ -224,7 +225,7 @@ export const CountrySelector = () => {
                     <span className="text-[10px] font-mono font-bold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-lg border border-white/10">
                       {c.code}
                     </span>
-                    {selectedCountry === c.name && (
+                    {country.name === c.name && (
                       <Check className="h-4 w-4 text-rose-500" />
                     )}
                   </button>
@@ -254,7 +255,7 @@ export const CountrySelector = () => {
                       className={cn(
                         'w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all duration-200',
                         'hover:bg-rose-500/10 hover:text-rose-600',
-                        selectedCountry === c.name
+                        country.name === c.name
                           ? 'bg-rose-500/15 text-rose-600 font-bold border border-rose-500/25 shadow-sm'
                           : 'text-foreground'
                       )}
@@ -264,7 +265,7 @@ export const CountrySelector = () => {
                       <span className="text-[10px] font-mono font-bold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-lg border border-white/10">
                         {c.code}
                       </span>
-                      {selectedCountry === c.name && (
+                      {country.name === c.name && (
                         <Check className="h-4 w-4 text-rose-500" />
                       )}
                     </button>
