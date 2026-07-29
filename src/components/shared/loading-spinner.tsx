@@ -59,6 +59,19 @@ const variantColors = {
   light: 'text-white border-white/30',
 };
 
+// ✅ FIXED: Define valid variant keys as a type
+type VariantKey = keyof typeof variantColors;
+
+// ✅ FIXED: Helper function to safely get variant color
+const getSafeVariantColor = (variant: any): string => {
+  if (!variant) return variantColors.primary;
+  // Check if it's a valid key
+  if (typeof variant === 'string' && variant in variantColors) {
+    return variantColors[variant as VariantKey];
+  }
+  return variantColors.primary;
+};
+
 export const LoadingSpinner = ({
   size = 'default',
   variant = 'primary',
@@ -103,7 +116,8 @@ export const LoadingSpinner = ({
 
   const sizeClasses = sizeMap[size];
   const speedClass = speedMap[speed];
-  const variantClass = variantColors[variant] || variantColors.primary;
+  // ✅ FIXED: Use safe helper function
+  const variantClass = getSafeVariantColor(variant);
 
   // Label position classes
   const labelPositionClasses = {
