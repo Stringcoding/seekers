@@ -298,7 +298,7 @@ export const JobList = ({
           postedAt: job.posted_at,
           postedTime: postedTime,
           type: typeMap[job.employment_type || 'contract'] || 'contract',
-          category: [], // Will be fetched separately or handled by parent
+          category: [], // Will be fetched separately
           isFeatured: job.is_featured || false,
           isRemote: job.is_remote || false,
           isUrgent: job.is_urgent || false,
@@ -320,7 +320,12 @@ export const JobList = ({
           `)
           .eq('job_id', job.id);
 
-        job.category = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || ['General'];
+        // ✅ FIXED: Properly type the category mapping with type assertion
+        const categoryNames = (categoryData || [])
+          .map((item: any) => item.categories?.name)
+          .filter((name): name is string => typeof name === 'string' && Boolean(name));
+
+        job.category = categoryNames.length > 0 ? categoryNames : ['General'];
       }
 
       // Fetch saved status
