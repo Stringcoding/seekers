@@ -231,7 +231,7 @@ export const JobList = ({
       if (error) throw error;
 
       // Transform data to Job interface
-      const transformedJobs = (data || []).map((job: any) => {
+      const transformedJobs: Job[] = (data || []).map((job: any) => {
         const salaryTypeMap: Record<string, 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task'> = {
           'hourly': 'hourly',
           'yearly': 'yearly',
@@ -282,7 +282,7 @@ export const JobList = ({
           salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
         }
 
-        return {
+        const jobData: Job = {
           id: job.id,
           title: job.title,
           slug: job.slug,
@@ -306,6 +306,8 @@ export const JobList = ({
           saved: false,
           applied: false,
         };
+
+        return jobData;
       });
 
       // Fetch categories for each job
@@ -320,11 +322,18 @@ export const JobList = ({
           `)
           .eq('job_id', job.id);
 
-        // ✅ FIXED: Properly type the category mapping with type assertion
-        const categoryNames = (categoryData || [])
-          .map((item: any) => item.categories?.name)
-          .filter((name): name is string => typeof name === 'string' && Boolean(name));
+        // ✅ FIXED: Extract category names with proper typing
+        const categoryNames: string[] = [];
+        if (categoryData) {
+          for (const item of categoryData) {
+            const name = item.categories?.name;
+            if (name && typeof name === 'string') {
+              categoryNames.push(name);
+            }
+          }
+        }
 
+        // ✅ Assign the categories directly
         job.category = categoryNames.length > 0 ? categoryNames : ['General'];
       }
 
