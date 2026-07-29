@@ -26,14 +26,15 @@ import {
   CheckCircle,
   AlertCircle,
   Loader2,
-  Share2,
-  Link as LinkIcon
+  Share2
 } from 'lucide-react';
-// ✅ Import from react-icons
+// ✅ Import from react-icons for missing icons
 import { IoAnalyticsOutline } from 'react-icons/io5';
 import { TbReferral } from 'react-icons/tb';
+
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
+import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -53,6 +54,7 @@ interface AdminStats {
   totalApplications: number;
   featuredJobs: number;
   newUsersThisMonth: number;
+  newJobsThisWeek: number;
 }
 
 // ============================================
@@ -63,6 +65,7 @@ export default function AdminPage() {
   const router = useRouter();
   const { user, loading, isAdmin, signOut } = useAuth();
   const { addError, addSuccess } = useToast();
+  const supabase = createClient();
 
   const [stats, setStats] = useState<AdminStats>({
     totalUsers: 0,
@@ -73,9 +76,12 @@ export default function AdminPage() {
     totalApplications: 0,
     featuredJobs: 0,
     newUsersThisMonth: 0,
+    newJobsThisWeek: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [recentActivity, setRecentActivity] = useState<any[]>([]);
+  const [recentApplications, setRecentApplications] = useState<any[]>([]);
 
   // ✅ Redirect if not admin
   useEffect(() => {
@@ -89,31 +95,140 @@ export default function AdminPage() {
     }
   }, [user, loading, isAdmin, router, addError]);
 
-  // ✅ Fetch admin stats
+  // ✅ Fetch real-time admin stats
   useEffect(() => {
     if (!user || !isAdmin) return;
 
-    const fetchStats = async () => {
+    const fetchAdminStats = async () => {
       setIsLoading(true);
-      // You can add real Supabase queries here
-      // For now, using mock data
-      setTimeout(() => {
+
+      try {
+        // 1. Total users
+        const { count: totalUsers } = await supabase
+          .from('profiles')
+          .select('*', { count: 'exact', head: true });
+
+        // 2. Total jobs & active jobs
+        const { count: totalJobs } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true });
+
+        const { count: activeJobs } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .eq('is_active', true);
+
+        // 3. Total companies
+        const { count: totalCompanies } = await supabase
+          .from('companies')
+          .select('*', { count: 'exact', head: true });
+
+        // 4. Applications stats
+        const { count: totalApplications } = await supabase
+          .from('applications')
+          .select('*', { count: 'exact', head: true });
+
+        const { count: pendingApplications } = await supabase
+          .from('applications')
+          .select('*', { count: 'exact', head: true })
+          .eq('status', 'pending');
+
+        // 5. Featured jobs
+        const { count: featuredJobs } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .eq('is_featured', true)
+          .eq('is_active', true);
+
+        // 6. New users this month
+        const startOfMonth = new Date();
+        startOfMonth.setDate(1);
+        startOfMonth.setHours(0, 0, 0, 0);
+
+        const { count: newUsersThisMonth } = await supabase
+          .from('profiles')
+          .select('*', { count: 'exact', head: true })
+          .gte('created_at', startOfMonth.toISOString());
+
+        // 7. New jobs this week
+        const startOfWeek = new Date();
+        startOfWeek.setDate(startOfWeek.getDate() - 7);
+
+        const { count: newJobsThisWeek } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .gte('posted_at', startOfWeek.toISOString());
+
+        // 8. Recent activity (last 5)
+        const { data: activityData } = await supabase
+          .from('user_activity')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(5);
+
+        setRecentActivity(activityData || []);
+
+        // 9. Recent applications (last 5)
+        const { data: applicationsData } = await supabase
+          .from('applications')
+          .select(`
+            id,
+            status,
+            applied_at,
+            profiles:user_id (full_name),
+            jobs:job_id (title)
+          `)
+          .order('applied_at', { ascending: false })
+          .limit(5);
+
+        setRecentApplications(applicationsData || []);
+
         setStats({
-          totalUsers: 1247,
-          totalJobs: 856,
-          activeJobs: 342,
-          totalCompanies: 89,
-          pendingApplications: 156,
-          totalApplications: 3421,
-          featuredJobs: 45,
-          newUsersThisMonth: 234,
+          totalUsers: totalUsers || 0,
+          totalJobs: totalJobs || 0,
+          activeJobs: activeJobs || 0,
+          totalCompanies: totalCompanies || 0,
+          pendingApplications: pendingApplications || 0,
+          totalApplications: totalApplications || 0,
+          featuredJobs: featuredJobs || 0,
+          newUsersThisMonth: newUsersThisMonth || 0,
+          newJobsThisWeek: newJobsThisWeek || 0,
         });
+
+      } catch (error: any) {
+        console.error('Error fetching admin stats:', error);
+        addError('Failed to load admin data');
+      } finally {
         setIsLoading(false);
-      }, 800);
+      }
     };
 
-    fetchStats();
-  }, [user, isAdmin]);
+    fetchAdminStats();
+
+    // ✅ Set up real-time subscription for live updates
+    const subscription = supabase
+      .channel('admin-dashboard')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'jobs' },
+        () => { fetchAdminStats(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'applications' },
+        () => { fetchAdminStats(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles' },
+        () => { fetchAdminStats(); }
+      )
+      .subscribe();
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [user, isAdmin, supabase, addError]);
 
   // ✅ Handle logout
   const handleLogout = async () => {
@@ -141,13 +256,59 @@ export default function AdminPage() {
     { href: '/admin/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
   ];
 
-  // ✅ Stats cards
+  // ✅ Stats cards with real data
   const statCards = [
-    { label: 'Total Users', value: stats.totalUsers, icon: <Users className="h-5 w-5" />, color: 'text-blue-500 bg-blue-500/10 border-blue-500/20' },
-    { label: 'Active Jobs', value: stats.activeJobs, icon: <Briefcase className="h-5 w-5" />, color: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20' },
-    { label: 'Companies', value: stats.totalCompanies, icon: <Building2 className="h-5 w-5" />, color: 'text-purple-500 bg-purple-500/10 border-purple-500/20' },
-    { label: 'Applications', value: stats.totalApplications, icon: <CheckCircle className="h-5 w-5" />, color: 'text-amber-500 bg-amber-500/10 border-amber-500/20' },
+    { 
+      label: 'Total Users', 
+      value: stats.totalUsers, 
+      icon: <Users className="h-5 w-5" />, 
+      color: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
+      subtext: `${stats.newUsersThisMonth} new this month`
+    },
+    { 
+      label: 'Active Jobs', 
+      value: stats.activeJobs, 
+      icon: <Briefcase className="h-5 w-5" />, 
+      color: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+      subtext: `${stats.newJobsThisWeek} new this week`
+    },
+    { 
+      label: 'Companies', 
+      value: stats.totalCompanies, 
+      icon: <Building2 className="h-5 w-5" />, 
+      color: 'text-purple-500 bg-purple-500/10 border-purple-500/20',
+      subtext: 'Active partners'
+    },
+    { 
+      label: 'Applications', 
+      value: stats.totalApplications, 
+      icon: <CheckCircle className="h-5 w-5" />, 
+      color: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+      subtext: `${stats.pendingApplications} pending review`
+    },
   ];
+
+  // ✅ Get status badge color
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'pending': return 'bg-amber-500/10 text-amber-500 border-amber-500/20';
+      case 'reviewed': return 'bg-blue-500/10 text-blue-500 border-blue-500/20';
+      case 'shortlisted': return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
+      case 'rejected': return 'bg-destructive/10 text-destructive border-destructive/20';
+      case 'hired': return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20 shadow-sm';
+      default: return 'bg-muted/10 text-muted-foreground border-border/20';
+    }
+  };
+
+  // ✅ Get activity icon
+  const getActivityIcon = (type: string) => {
+    switch (type) {
+      case 'saved_job': return <Bookmark className="h-4 w-4" />;
+      case 'applied_job': return <Briefcase className="h-4 w-4" />;
+      case 'profile_updated': return <User className="h-4 w-4" />;
+      default: return <Activity className="h-4 w-4" />;
+    }
+  };
 
   // ✅ Loading state
   if (loading || isLoading) {
@@ -172,7 +333,6 @@ export default function AdminPage() {
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/50">
         <div className="container mx-auto px-4 max-w-7xl">
           <div className="flex items-center justify-between h-16">
-            {/* Logo */}
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-primary to-primary/80 flex items-center justify-center shadow-md shadow-primary/30">
                 <Shield className="h-4 w-4 text-white" />
@@ -183,7 +343,6 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* Right Actions */}
             <div className="flex items-center gap-3">
               <Badge className="bg-primary/10 text-primary border-primary/20 font-medium">
                 <Shield className="h-3 w-3 mr-1" />
@@ -211,7 +370,7 @@ export default function AdminPage() {
 
       <div className="container mx-auto px-4 max-w-7xl py-8">
         <div className="flex flex-col lg:flex-row gap-8">
-          {/* ✅ Sidebar Navigation (Desktop) */}
+          {/* ✅ Sidebar Navigation */}
           <aside className="hidden lg:block w-56 shrink-0">
             <nav className="sticky top-24 space-y-1">
               {navItems.map((item) => {
@@ -240,7 +399,7 @@ export default function AdminPage() {
             </nav>
           </aside>
 
-          {/* ✅ Mobile Navigation Drawer */}
+          {/* ✅ Mobile Navigation */}
           {mobileMenuOpen && (
             <div className="lg:hidden fixed inset-0 z-40 bg-background/80 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)}>
               <div className="fixed top-16 left-0 right-0 bg-background border-b shadow-xl p-4 space-y-1" onClick={(e) => e.stopPropagation()}>
@@ -269,17 +428,17 @@ export default function AdminPage() {
                     Welcome back, {user.user_metadata?.full_name || 'Admin'}! 👋
                   </h2>
                   <p className="text-muted-foreground text-sm mt-1">
-                    Here's what's happening with your platform today.
+                    Real-time platform metrics and activity overview.
                   </p>
                 </div>
                 <Badge className="bg-primary/20 text-primary border-primary/30 text-[10px]">
                   <Sparkles className="h-3 w-3 mr-1" />
-                  Admin Access
+                  Live Updates
                 </Badge>
               </div>
             </div>
 
-            {/* ✅ Stats Grid */}
+            {/* ✅ Stats Grid with Real Data */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {statCards.map((stat, index) => (
                 <Card key={index} className="p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl">
@@ -292,6 +451,7 @@ export default function AdminPage() {
                     </div>
                   </div>
                   <div className="text-3xl font-bold tracking-tight mt-3">{stat.value.toLocaleString()}</div>
+                  <span className="text-xs text-muted-foreground mt-1 block">{stat.subtext}</span>
                 </Card>
               ))}
             </div>
@@ -331,38 +491,37 @@ export default function AdminPage() {
               <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 rounded-2xl">
                 <h3 className="font-bold text-sm mb-4">Recent Activity</h3>
                 <div className="space-y-3">
-                  <div className="flex items-center gap-3 p-2 rounded-xl bg-muted/20 border border-border/30">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-500">
-                      <User className="h-4 w-4" />
+                  {recentActivity.length > 0 ? (
+                    recentActivity.map((activity) => (
+                      <div key={activity.id} className="flex items-center gap-3 p-2 rounded-xl bg-muted/20 border border-border/30">
+                        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                          {getActivityIcon(activity.action_type)}
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-xs font-medium">
+                            {activity.action_type?.replace(/_/g, ' ') || 'Activity'}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {new Date(activity.created_at).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-4">
+                      <p className="text-xs text-muted-foreground">No recent activity</p>
                     </div>
-                    <div className="flex-1">
-                      <p className="text-xs font-medium">New user registered</p>
-                      <p className="text-[10px] text-muted-foreground">2 minutes ago</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 p-2 rounded-xl bg-muted/20 border border-border/30">
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-500">
-                      <Briefcase className="h-4 w-4" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-xs font-medium">New job posted</p>
-                      <p className="text-[10px] text-muted-foreground">15 minutes ago</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 p-2 rounded-xl bg-muted/20 border border-border/30">
-                    <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-500">
-                      <CheckCircle className="h-4 w-4" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-xs font-medium">Application reviewed</p>
-                      <p className="text-[10px] text-muted-foreground">1 hour ago</p>
-                    </div>
-                  </div>
+                  )}
                 </div>
               </Card>
             </div>
 
-            {/* ✅ Recent Applications Preview */}
+            {/* ✅ Recent Applications */}
             <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 rounded-2xl">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-bold text-sm">Recent Applications</h3>
@@ -370,41 +529,43 @@ export default function AdminPage() {
                   View all →
                 </Link>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border/50">
-                      <th className="text-left py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Applicant</th>
-                      <th className="text-left py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Position</th>
-                      <th className="text-left py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</th>
-                      <th className="text-left py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Date</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[
-                      { name: 'John Doe', position: 'AI Trainer', status: 'Pending', date: 'Today' },
-                      { name: 'Jane Smith', position: 'Data Annotator', status: 'Reviewed', date: 'Yesterday' },
-                      { name: 'Mike Johnson', position: 'Prompt Engineer', status: 'Shortlisted', date: '2 days ago' },
-                    ].map((app, i) => (
-                      <tr key={i} className="border-b border-border/30 last:border-0 hover:bg-muted/20 transition-colors">
-                        <td className="py-3 text-xs font-medium">{app.name}</td>
-                        <td className="py-3 text-xs text-muted-foreground">{app.position}</td>
-                        <td className="py-3">
-                          <Badge className={cn(
-                            'text-[10px] font-medium',
-                            app.status === 'Pending' && 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-                            app.status === 'Reviewed' && 'bg-blue-500/10 text-blue-500 border-blue-500/20',
-                            app.status === 'Shortlisted' && 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-                          )}>
-                            {app.status}
-                          </Badge>
-                        </td>
-                        <td className="py-3 text-xs text-muted-foreground">{app.date}</td>
+              {recentApplications.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border/50">
+                        <th className="text-left py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Applicant</th>
+                        <th className="text-left py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Position</th>
+                        <th className="text-left py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</th>
+                        <th className="text-left py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Date</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {recentApplications.map((app) => (
+                        <tr key={app.id} className="border-b border-border/30 last:border-0 hover:bg-muted/20 transition-colors">
+                          <td className="py-3 text-xs font-medium">{app.profiles?.full_name || 'Unknown'}</td>
+                          <td className="py-3 text-xs text-muted-foreground">{app.jobs?.title || 'N/A'}</td>
+                          <td className="py-3">
+                            <Badge className={cn('text-[10px] font-medium', getStatusColor(app.status))}>
+                              {app.status?.toUpperCase() || 'PENDING'}
+                            </Badge>
+                          </td>
+                          <td className="py-3 text-xs text-muted-foreground">
+                            {new Date(app.applied_at).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <p className="text-sm text-muted-foreground">No applications yet</p>
+                </div>
+              )}
             </Card>
           </main>
         </div>
