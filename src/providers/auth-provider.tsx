@@ -51,7 +51,7 @@ export const AuthProvider = ({
   const router = useRouter();
   const supabase = createClient();
 
-  // ✅ FIXED: Check admin status from both metadata and profiles table
+  // Check admin status from both metadata and profiles table
   const checkAdminStatus = useCallback(async (user: AuthUser | null): Promise<boolean> => {
     if (!user) return false;
     
@@ -157,9 +157,21 @@ export const AuthProvider = ({
             setIsAdmin(adminStatus);
             onAuthStateChange?.(authUser);
 
-            // Redirect after sign in
-            if (redirectTo) {
-              router.push(redirectTo);
+            // ✅ FIXED: Check for redirect parameter first
+            if (typeof window !== 'undefined') {
+              const urlParams = new URLSearchParams(window.location.search);
+              const redirectToParam = urlParams.get('redirect');
+              
+              if (redirectToParam) {
+                // If redirect parameter exists, use it
+                router.push(redirectToParam);
+              } else if (adminStatus) {
+                // If admin, go to admin dashboard
+                router.push('/admin');
+              } else {
+                // Otherwise go to user dashboard
+                router.push(redirectTo);
+              }
             }
             break;
 
@@ -216,11 +228,28 @@ export const AuthProvider = ({
       setIsAdmin(adminStatus);
       onAuthStateChange?.(authUser);
 
+      // ✅ FIXED: Check for redirect parameter
+      if (typeof window !== 'undefined') {
+        const urlParams = new URLSearchParams(window.location.search);
+        const redirectToParam = urlParams.get('redirect');
+        
+        if (redirectToParam) {
+          // If redirect parameter exists, use it
+          router.push(redirectToParam);
+        } else if (adminStatus) {
+          // If admin, go to admin dashboard
+          router.push('/admin');
+        } else {
+          // Otherwise go to user dashboard
+          router.push(redirectTo);
+        }
+      }
+
       return { error: null };
     } catch (error) {
       return { error: error as AuthError };
     }
-  }, [supabase, toAuthUser, checkAdminStatus, onAuthStateChange]);
+  }, [supabase, toAuthUser, checkAdminStatus, onAuthStateChange, redirectTo, router]);
 
   // Sign up with email and password
   const signUp = useCallback(async (
