@@ -315,7 +315,7 @@ export default function JobsPage() {
       title: job.title,
       slug: job.slug,
       company: job.company,
-      companyLogo: job.company_logo,
+      companyLogo: job.company_logo ?? undefined,
       location: job.location || 'Remote',
       salary: job.salary || '',
       salaryMin: job.salary_min,
