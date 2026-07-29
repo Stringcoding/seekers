@@ -2,15 +2,16 @@ import React from 'react';
 import { cn } from '@/lib/utils/cn';
 import { cva, type VariantProps } from 'class-variance-authority';
 
-// Input variants using class-variance-authority
+// ✅ FIXED: Combine all base classes into a single string
 const inputVariants = cva(
-  // Base styles - always applied
-  'flex w-full rounded-lg border bg-background text-foreground transition-all duration-200',
-  'file:border-0 file:bg-transparent file:text-sm file:font-medium',
-  'placeholder:text-muted-foreground/70',
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-  'disabled:cursor-not-allowed disabled:opacity-50',
-  'read-only:cursor-default',
+  [
+    'flex w-full rounded-lg border bg-background text-foreground transition-all duration-200',
+    'file:border-0 file:bg-transparent file:text-sm file:font-medium',
+    'placeholder:text-muted-foreground/70',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+    'disabled:cursor-not-allowed disabled:opacity-50',
+    'read-only:cursor-default',
+  ].join(' '),
   {
     variants: {
       variant: {
