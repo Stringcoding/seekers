@@ -55,7 +55,8 @@ export interface OneTimeGig {
   isFeatured: boolean;
   isRemote: boolean;
   isUrgent: boolean;
-  experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director' | null;
+  // ✅ FIX: Change from null to undefined
+  experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined;
   views: number;
   applicationCount: number;
   description: string;
@@ -112,7 +113,6 @@ const SORT_OPTIONS = [
 
 export default function OneTimeGigsPage() {
   const { user } = useAuth();
-  // ✅ FIXED: Use individual toast methods
   const { addError } = useToast();
   const supabase = createClient();
 
@@ -154,7 +154,7 @@ export default function OneTimeGigsPage() {
             is_remote,
             is_urgent,
             experience_level,
-            views,
+            views_count,
             applications_count,
             companies (
               id,
@@ -237,13 +237,16 @@ export default function OneTimeGigsPage() {
             else if (projectType === 'Diary Study') duration = '2-3 days';
             else if (projectType === 'Feedback') duration = '30-45 min';
 
-            const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director'> = {
+            // ✅ FIX: Convert null to undefined
+            const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined> = {
               'entry': 'entry',
               'mid': 'mid',
               'senior': 'senior',
               'lead': 'lead',
               'director': 'director',
             };
+
+            const experienceLevel = job.experience_level ? expMap[job.experience_level] : undefined;
 
             return {
               id: job.id,
@@ -265,8 +268,8 @@ export default function OneTimeGigsPage() {
               isFeatured: job.is_featured || false,
               isRemote: job.is_remote || false,
               isUrgent: job.is_urgent || false,
-              experienceLevel: expMap[job.experience_level] || null,
-              views: job.views || 0,
+              experienceLevel: experienceLevel,
+              views: job.views_count || 0,
               applicationCount: appCount || 0,
               description: job.description || `Participate in a ${projectType.toLowerCase()} project with ${job.companies?.name || 'a leading AI company'}.`,
               duration: duration,
