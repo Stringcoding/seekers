@@ -28,7 +28,8 @@ import {
   Building2,
   DollarSign,
   Layers,
-  ChevronRight
+  ChevronRight,
+  LogOut // ✅ Added LogOut icon
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -119,8 +120,7 @@ interface Activity {
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
-  // ✅ FIXED: Use individual toast methods
+  const { user, loading: authLoading, signOut } = useAuth(); // ✅ Added signOut
   const { addError, addSuccess } = useToast();
   const { country } = useCountry();
   const supabase = createClient();
@@ -148,6 +148,18 @@ export default function DashboardPage() {
       router.push('/sign-in');
     }
   }, [user, authLoading, router]);
+
+  // ✅ Handle logout
+  const handleLogout = async () => {
+    try {
+      await signOut();
+      addSuccess('Logged out successfully');
+      router.push('/');
+    } catch (error) {
+      console.error('Error logging out:', error);
+      addError('Failed to log out');
+    }
+  };
 
   // Fetch dashboard data
   useEffect(() => {
@@ -450,7 +462,7 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <Link href="/jobs">
               <Button className="rounded-xl shadow-md shadow-primary/20 gap-2 font-medium">
                 <Search className="h-4 w-4" />
@@ -463,6 +475,15 @@ export default function DashboardPage() {
                 Edit Profile
               </Button>
             </Link>
+            {/* ✅ Added Logout Button */}
+            <Button 
+              variant="ghost" 
+              onClick={handleLogout}
+              className="rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10 gap-2 font-medium"
+            >
+              <LogOut className="h-4 w-4" />
+              Logout
+            </Button>
           </div>
         </div>
 
