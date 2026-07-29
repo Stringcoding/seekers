@@ -1,13 +1,13 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { User, Session, AuthError } from '@supabase/supabase-js';
+import { User, Session, AuthError, UserMetadata } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
-// Types
+// ✅ FIXED: Define AuthUser with proper user_metadata type
 export interface AuthUser extends User {
-  user_metadata?: {
+  user_metadata: UserMetadata & {
     full_name?: string;
     avatar_url?: string;
     username?: string;
@@ -58,6 +58,21 @@ export const AuthProvider = ({
     return role === 'admin' || role === 'super_admin';
   }, []);
 
+  // Helper to convert User to AuthUser
+  const toAuthUser = useCallback((user: User | null): AuthUser | null => {
+    if (!user) return null;
+    return {
+      ...user,
+      user_metadata: {
+        ...user.user_metadata,
+        full_name: user.user_metadata?.full_name || '',
+        avatar_url: user.user_metadata?.avatar_url || '',
+        username: user.user_metadata?.username || '',
+        role: user.user_metadata?.role || '',
+      },
+    } as AuthUser;
+  }, []);
+
   // Refresh session
   const refreshSession = useCallback(async () => {
     try {
@@ -66,10 +81,11 @@ export const AuthProvider = ({
 
       if (currentSession) {
         setSession(currentSession);
-        setUser(currentSession.user as AuthUser);
-        const adminStatus = checkAdminStatus(currentSession.user as AuthUser);
+        const authUser = toAuthUser(currentSession.user);
+        setUser(authUser);
+        const adminStatus = checkAdminStatus(authUser);
         setIsAdmin(adminStatus);
-        onAuthStateChange?.(currentSession.user as AuthUser);
+        onAuthStateChange?.(authUser);
       } else {
         setSession(null);
         setUser(null);
@@ -81,7 +97,7 @@ export const AuthProvider = ({
     } finally {
       setLoading(false);
     }
-  }, [supabase, checkAdminStatus, onAuthStateChange]);
+  }, [supabase, toAuthUser, checkAdminStatus, onAuthStateChange]);
 
   // Initialize auth state
   useEffect(() => {
@@ -95,10 +111,11 @@ export const AuthProvider = ({
         switch (event) {
           case 'SIGNED_IN':
             setSession(newSession);
-            setUser(newSession?.user as AuthUser || null);
-            const adminStatus = checkAdminStatus(newSession?.user as AuthUser || null);
+            const authUser = toAuthUser(newSession?.user || null);
+            setUser(authUser);
+            const adminStatus = checkAdminStatus(authUser);
             setIsAdmin(adminStatus);
-            onAuthStateChange?.(newSession?.user as AuthUser || null);
+            onAuthStateChange?.(authUser);
 
             // Redirect after sign in
             if (redirectTo) {
@@ -116,14 +133,15 @@ export const AuthProvider = ({
 
           case 'TOKEN_REFRESHED':
             setSession(newSession);
-            setUser(newSession?.user as AuthUser || null);
+            setUser(toAuthUser(newSession?.user || null));
             break;
 
           case 'USER_UPDATED':
-            setUser(newSession?.user as AuthUser || null);
-            const updatedAdminStatus = checkAdminStatus(newSession?.user as AuthUser || null);
+            const updatedAuthUser = toAuthUser(newSession?.user || null);
+            setUser(updatedAuthUser);
+            const updatedAdminStatus = checkAdminStatus(updatedAuthUser);
             setIsAdmin(updatedAdminStatus);
-            onAuthStateChange?.(newSession?.user as AuthUser || null);
+            onAuthStateChange?.(updatedAuthUser);
             break;
 
           default:
@@ -138,7 +156,7 @@ export const AuthProvider = ({
     return () => {
       subscription.unsubscribe();
     };
-  }, [supabase, refreshSession, checkAdminStatus, onAuthStateChange, redirectTo, router]);
+  }, [supabase, refreshSession, toAuthUser, checkAdminStatus, onAuthStateChange, redirectTo, router]);
 
   // Sign in with email and password
   const signIn = useCallback(async (email: string, password: string) => {
@@ -151,16 +169,17 @@ export const AuthProvider = ({
       if (error) return { error };
 
       setSession(data.session);
-      setUser(data.user as AuthUser);
-      const adminStatus = checkAdminStatus(data.user as AuthUser);
+      const authUser = toAuthUser(data.user);
+      setUser(authUser);
+      const adminStatus = checkAdminStatus(authUser);
       setIsAdmin(adminStatus);
-      onAuthStateChange?.(data.user as AuthUser);
+      onAuthStateChange?.(authUser);
 
       return { error: null };
     } catch (error) {
       return { error: error as AuthError };
     }
-  }, [supabase, checkAdminStatus, onAuthStateChange]);
+  }, [supabase, toAuthUser, checkAdminStatus, onAuthStateChange]);
 
   // Sign up with email and password
   const signUp = useCallback(async (
@@ -185,18 +204,20 @@ export const AuthProvider = ({
 
       // If email confirmation is required, user might be null
       if (data.user) {
-        setUser(data.user as AuthUser);
+        const authUser = toAuthUser(data.user);
+        setUser(authUser);
         setSession(data.session);
-        const adminStatus = checkAdminStatus(data.user as AuthUser);
+        const adminStatus = checkAdminStatus(authUser);
         setIsAdmin(adminStatus);
-        onAuthStateChange?.(data.user as AuthUser);
+        onAuthStateChange?.(authUser);
+        return { error: null, user: authUser };
       }
 
-      return { error: null, user: data.user as AuthUser || null };
+      return { error: null, user: null };
     } catch (error) {
       return { error: error as AuthError, user: null };
     }
-  }, [supabase, checkAdminStatus, onAuthStateChange]);
+  }, [supabase, toAuthUser, checkAdminStatus, onAuthStateChange]);
 
   // Sign out
   const signOut = useCallback(async () => {
