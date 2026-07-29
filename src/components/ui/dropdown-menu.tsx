@@ -11,7 +11,8 @@ import { ChevronRight, Check } from 'lucide-react';
 interface DropdownContextType {
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
-  triggerRef: React.RefObject<HTMLButtonElement> | null;
+  // ✅ FIXED: Use a more flexible ref type
+  triggerRef: React.RefObject<HTMLButtonElement | null> | null;
   closeOnSelect: boolean;
   align: 'start' | 'center' | 'end';
 }
@@ -48,8 +49,8 @@ export const DropdownMenu = ({
   align = 'start',
 }: DropdownMenuProps) => {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   const isControlled = controlledOpen !== undefined;
   const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
