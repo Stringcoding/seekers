@@ -37,9 +37,15 @@ export interface Toast {
   [key: string]: any;
 }
 
+// ✅ FIXED: Create a type for toast creation that doesn't include id or createdAt
+export type CreateToastInput = Omit<Toast, 'id' | 'createdAt'> & {
+  id?: string;
+  createdAt?: number;
+};
+
 export interface ToastContextType {
   toasts: Toast[];
-  addToast: (toast: Omit<Toast, 'id' | 'createdAt'>) => string;
+  addToast: (toast: CreateToastInput) => string;
   addSuccess: (message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => string;
   addError: (message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => string;
   addWarning: (message: string, options?: Partial<Omit<Toast, 'id' | 'createdAt' | 'message' | 'variant'>>) => string;
@@ -191,15 +197,21 @@ export const ToastProvider = ({
 
   // Add toast
   const addToast = useCallback(
-    (toast: Omit<Toast, 'id' | 'createdAt'>): string => {
-      const id = generateId();
+    (toast: CreateToastInput): string => {
+      const id = toast.id || generateId();
+      // ✅ FIXED: Ensure message and variant are required
       const newToast: Toast = {
-        ...toast,
+        message: toast.message,
+        variant: toast.variant,
         id,
-        createdAt: Date.now(),
+        createdAt: toast.createdAt || Date.now(),
         duration: toast.duration ?? defaultDuration,
         position: toast.position ?? defaultPosition,
         dismissible: toast.dismissible ?? true,
+        title: toast.title,
+        action: toast.action,
+        icon: toast.icon,
+        onDismiss: toast.onDismiss,
       };
 
       setToasts((prev) => {
