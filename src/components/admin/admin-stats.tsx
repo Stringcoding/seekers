@@ -264,6 +264,13 @@ export const AdminStats = ({
         4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
     };
 
+    // ✅ Helper function to safely get background color
+    const getBgColor = (stat: AdminStatItem) => {
+        if (stat.bgColor) return stat.bgColor;
+        if (stat.color && COLOR_MAP[stat.color]) return COLOR_MAP[stat.color];
+        return 'bg-rose-500/10'; // Default fallback
+    };
+
     // Loading skeleton state
     if (loading || authLoading) {
         return (
@@ -374,7 +381,7 @@ export const AdminStats = ({
                             <div
                                 className={cn(
                                     'p-4 rounded-2xl transition-transform duration-300 shadow-md ml-3',
-                                    stat.bgColor || COLOR_MAP[stat.color] || 'bg-rose-500/10',
+                                    getBgColor(stat),
                                     hoveredId === stat.id && 'scale-110 rotate-3'
                                 )}
                             >
