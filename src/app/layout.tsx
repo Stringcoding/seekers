@@ -5,8 +5,9 @@ import { ThemeProvider } from '@/providers/theme-provider';
 import { AuthProvider } from '@/providers/auth-provider';
 import { CountryProvider } from '@/providers/country-provider';
 import { ToastProvider } from '@/providers/toast-provider';
-import { Header } from '@/components/layout/header';
-import { Footer } from '@/components/layout/footer';
+// ✅ Remove these imports - they're now handled by LayoutContent
+// import { Header } from '@/components/layout/header';
+// import { Footer } from '@/components/layout/footer';
 import { cn } from '@/lib/utils/cn';
 // ✅ Import LayoutContent from separate file
 import { LayoutContent } from '@/components/layout/layout-content';
