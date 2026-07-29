@@ -169,8 +169,8 @@ export const CountryStats = ({
           .select('id, name')
           .limit(50);
 
-        // ✅ FIXED: Specify the type for the Map
-        const companyMap = new Map<string, string>();
+        // ✅ FIXED: Use type assertion for Map
+        const companyMap: Map<string, string> = new Map();
         companiesData?.forEach((c: any) => companyMap.set(c.id, c.name));
 
         // 3. Get users by country
@@ -184,8 +184,8 @@ export const CountryStats = ({
           .select('id');
 
         // 5. Build country stats
-        // ✅ FIXED: Specify the type for the Map
-        const countryMap = new Map<string, CountryStats>();
+        // ✅ FIXED: Use type assertion for Map
+        const countryMap: Map<string, CountryStats> = new Map();
 
         // Process jobs
         jobsData?.forEach((job: any) => {
