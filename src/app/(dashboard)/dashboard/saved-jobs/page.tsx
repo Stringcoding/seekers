@@ -158,14 +158,11 @@ export default function SavedJobsPage() {
 
         if (error) throw error;
 
-        // ✅ FIXED: Transform data to match SavedJob interface
+        // Transform data to match SavedJob interface
         const transformedData: SavedJob[] = (data || []).map((item: any) => {
-          // Extract job data - it might be an array or a single object
           const jobData = item.jobs;
-          
-          // Handle company data - it might be an array or a single object
           const companyData = jobData?.companies;
-          
+
           return {
             id: item.id || '',
             job_id: item.job_id || '',
@@ -298,7 +295,8 @@ export default function SavedJobsPage() {
     return 'Negotiable';
   };
 
-  const getSalaryTypeLabel = (type?: string) => {
+  // ✅ FIXED: Accept null values
+  const getSalaryTypeLabel = (type?: string | null) => {
     const labels: Record<string, string> = {
       'hourly': '/hr',
       'yearly': '/yr',
