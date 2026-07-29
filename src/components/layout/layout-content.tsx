@@ -1,8 +1,8 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { Header } from './header';
-import { Footer } from './footer';
+import Header from './header';
+import Footer from './footer';
 import { cn } from '@/lib/utils/cn';
 
 interface LayoutContentProps {
@@ -12,7 +12,7 @@ interface LayoutContentProps {
 export function LayoutContent({ children }: LayoutContentProps) {
   const pathname = usePathname();
   
-  // ✅ Define routes where header and footer should be hidden
+  // Define routes where header and footer should be hidden
   const hideHeaderFooterRoutes = [
     '/sign-in',
     '/sign-up',
@@ -34,21 +34,21 @@ export function LayoutContent({ children }: LayoutContentProps) {
         Skip to main content
       </a>
 
-      {/* ✅ Conditionally render Header */}
+      {/* Conditionally render Header */}
       {!shouldHideHeaderFooter && <Header />}
 
       <main 
         id="main-content" 
         className={cn(
           "flex-1",
-          // ✅ Add padding-top only when header is visible
+          // Add padding-top only when header is visible
           !shouldHideHeaderFooter && "pt-16 md:pt-20"
         )}
       >
         {children}
       </main>
 
-      {/* ✅ Conditionally render Footer */}
+      {/* Conditionally render Footer */}
       {!shouldHideHeaderFooter && <Footer />}
     </div>
   );
