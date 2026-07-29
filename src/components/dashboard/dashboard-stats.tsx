@@ -58,8 +58,9 @@ import {
     PieChart,
     LineChart,
     AreaChart,
-    Gauge,
-    Timer,
+    // ❌ REMOVED - These don't exist in lucide-react
+    // Gauge,
+    // Timer,
     Target,
     Flag,
     Compass,
@@ -148,7 +149,6 @@ export const DashboardStats = ({
     realTime = false,
 }: DashboardStatsProps) => {
     const { user } = useAuth();
-    // ✅ FIXED: Use individual toast methods for consistency
     const { addError, addSuccess } = useToast();
     const supabase = createClient();
 
@@ -160,6 +160,13 @@ export const DashboardStats = ({
     useEffect(() => {
         setMounted(true);
     }, []);
+
+    // ✅ Helper function to safely get background color
+    const getBgColor = (stat: StatItem) => {
+        if (stat.bgColor) return stat.bgColor;
+        if (stat.color && COLOR_MAP[stat.color]) return COLOR_MAP[stat.color];
+        return 'bg-rose-500/10';
+    };
 
     // Fetch real stats from Supabase
     useEffect(() => {
@@ -339,7 +346,7 @@ export const DashboardStats = ({
                         {showIcons && (
                             <div className={cn(
                                 'p-3 rounded-2xl transition-transform duration-300 group-hover:scale-110 shadow-sm',
-                                stat.bgColor || COLOR_MAP[stat.color] || 'bg-rose-500/10'
+                                getBgColor(stat)
                             )}>
                                 <span className={stat.color || 'text-rose-500'}>
                                     {stat.icon}
@@ -405,7 +412,7 @@ export const DashboardStats = ({
                             {showIcons && (
                                 <div className={cn(
                                     'p-3.5 rounded-2xl transition-transform duration-300 shadow-md',
-                                    stat.bgColor || COLOR_MAP[stat.color] || 'bg-rose-500/10',
+                                    getBgColor(stat),
                                     hoveredId === stat.id && 'scale-110 rotate-3'
                                 )}>
                                     <span className={stat.color || 'text-rose-500'}>
@@ -449,7 +456,7 @@ export const DashboardStats = ({
                         {showIcons && (
                             <div className={cn(
                                 'w-14 h-14 mx-auto rounded-2xl flex items-center justify-center transition-transform duration-300 shadow-md',
-                                stat.bgColor || COLOR_MAP[stat.color] || 'bg-rose-500/10',
+                                getBgColor(stat),
                                 hoveredId === stat.id && 'scale-110 rotate-3'
                             )}>
                                 <span className={cn('text-2xl', stat.color || 'text-rose-500')}>
@@ -572,7 +579,7 @@ export const DashboardStats = ({
                         {showIcons && (
                             <div className={cn(
                                 'p-4 rounded-2xl transition-transform duration-300 shadow-md ml-3',
-                                stat.bgColor || COLOR_MAP[stat.color] || 'bg-rose-500/10',
+                                getBgColor(stat),
                                 hoveredId === stat.id && 'scale-110 rotate-3'
                             )}>
                                 <span className={cn('text-xl', stat.color || 'text-rose-500')}>
