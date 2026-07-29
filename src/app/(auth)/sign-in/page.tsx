@@ -30,7 +30,7 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 
-// Inline Google Icon (lucide-react does not supply a standard Google logo)
+// Inline Google Icon
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" width="16" height="16" {...props}>
@@ -182,122 +182,44 @@ function SignInContent() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex selection:bg-primary/20 selection:text-primary">
-      {/* Left Side - Modern Glassmorphism Branding Feature Panel */}
-      <div className="hidden lg:flex flex-1 bg-gradient-to-br from-primary via-primary/90 to-indigo-950 text-primary-foreground relative overflow-hidden">
-        {/* Dynamic Glowing Ambient Effects */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-32 -right-32 w-96 h-96 bg-white/15 rounded-full blur-3xl animate-pulse" />
-          <div className="absolute -bottom-32 -left-32 w-96 h-96 bg-cyan-500/20 rounded-full blur-3xl" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-white/5 rounded-full blur-3xl" />
-        </div>
+    <div className="min-h-screen bg-background relative overflow-hidden flex">
+      {/* Ambient Glassmorphic Background Glows */}
+      <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-[120px] pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col justify-between p-16 max-w-xl mx-auto w-full">
-          <div>
-            <Badge className="bg-white/10 text-white backdrop-blur-xl border border-white/20 hover:bg-white/20 w-fit mb-6 px-3.5 py-1.5 shadow-lg">
-              <Sparkles className="h-3.5 w-3.5 mr-1.5 text-amber-300 animate-spin" style={{ animationDuration: '4s' }} />
-              Welcome Back
-            </Badge>
-
-            <h2 className="text-4xl font-extrabold tracking-tight mb-4 bg-gradient-to-r from-white via-primary-foreground to-primary-foreground/80 bg-clip-text text-transparent">
-              Your AI Career Awaits
-            </h2>
-            <p className="text-primary-foreground/80 text-lg mb-8 leading-relaxed font-normal">
-              Sign in to access your saved jobs, applications, and personalized AI training opportunities.
-            </p>
-
-            <div className="space-y-4">
-              {[
-                'Access saved jobs and active applications',
-                'Get personalized job recommendations',
-                'Track real-time application status',
-                'Join our exclusive AI trainer community',
-              ].map((feature, index) => (
-                <div key={index} className="flex items-center gap-3.5">
-                  <div className="w-6 h-6 rounded-xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <Check className="h-3.5 w-3.5 text-white" />
-                  </div>
-                  <span className="text-primary-foreground/95 text-sm font-medium">{feature}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Glassmorphism Testimonial & Social Proof Card */}
-          <div className="space-y-6">
-            <div className="p-6 rounded-3xl bg-white/10 border border-white/20 backdrop-blur-2xl shadow-2xl shadow-black/20 relative overflow-hidden group hover:border-white/30 transition-all duration-300">
-              <div className="absolute inset-0 bg-gradient-to-r from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              <p className="text-sm text-primary-foreground/95 italic leading-relaxed relative z-10">
-                &ldquo;AI Seeker transformed my career. I found a remote AI training role with a top company within a week!&rdquo;
-              </p>
-              <div className="flex items-center gap-3.5 mt-4 relative z-10">
-                <div className="w-10 h-10 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center text-sm font-bold shadow-inner">
-                  SC
-                </div>
-                <div>
-                  <div className="text-sm font-bold">Sarah Chen</div>
-                  <div className="text-xs text-primary-foreground/75 font-medium">AI Trainer at Scale AI</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-4 border-t border-white/15 text-xs text-primary-foreground/85 font-medium">
-              <span className="flex items-center gap-1.5">
-                <Users className="h-4 w-4 text-amber-300" /> 10K+ Members
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1.5">
-                <Briefcase className="h-4 w-4 text-cyan-300" /> 1,622+ Jobs
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1.5">
-                <Award className="h-4 w-4 text-emerald-300" /> 4.8/5 Rating
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Right Side - Authentication Form with Glass / Sleek Finish */}
-      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8 py-12 bg-gradient-to-b from-background via-background to-muted/20">
-        <div className="w-full max-w-md space-y-8">
-          {/* Brand Header */}
-          <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-2.5 group">
-              <div className="w-10 h-10 rounded-2xl bg-primary flex items-center justify-center shadow-lg shadow-primary/30 group-hover:scale-105 transition-transform duration-200">
-                <Sparkles className="h-5 w-5 text-primary-foreground" />
+      {/* Left Side - Form Container */}
+      <div className="flex-1 flex items-center justify-center px-4 py-12 relative z-10">
+        <div className="w-full max-w-md bg-background/60 backdrop-blur-xl border border-white/10 dark:border-white/5 p-8 rounded-3xl shadow-2xl shadow-primary/5">
+          {/* Logo */}
+          <div className="flex items-center gap-3 mb-8">
+            <Link href="/" className="flex items-center gap-2 group">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-primary/80 flex items-center justify-center shadow-lg shadow-primary/30 group-hover:shadow-primary/50 transition-all group-hover:scale-105">
+                <Sparkles className="h-5 w-5 text-white" />
               </div>
               <div className="flex flex-col">
-                <span className="text-xl font-extrabold tracking-tight text-foreground">
+                <span className="text-xl font-bold font-heading text-foreground tracking-tight">
                   AI<span className="text-primary">Seeker</span>
                 </span>
-                <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold leading-none">
-                  Sign In Portal
+                <span className="text-[10px] text-muted-foreground uppercase tracking-wider leading-none">
+                  Sign In
                 </span>
               </div>
             </Link>
-
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors bg-muted/50 hover:bg-muted px-3 py-1.5 rounded-full border border-border/60"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Home
-            </Link>
           </div>
 
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-              Welcome back
+          {/* Header */}
+          <div className="mb-6">
+            <h1 className="text-2xl md:text-3xl font-bold font-heading tracking-tight">
+              Welcome Back
             </h1>
-            <p className="text-sm text-muted-foreground mt-1.5 font-medium">
+            <p className="text-muted-foreground text-sm mt-1.5">
               Sign in to continue your AI training journey
             </p>
           </div>
 
           {/* Email Verification Banner */}
           {isVerificationSuccess && (
-            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 backdrop-blur-md flex items-start gap-3 animate-in fade-in slide-in-from-top-2 duration-300 shadow-sm">
+            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 backdrop-blur-md flex items-start gap-3 animate-in fade-in slide-in-from-top-2 duration-300 shadow-sm mb-6">
               <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
               <div className="text-sm">
                 <p className="font-bold text-emerald-950 dark:text-emerald-300">
@@ -311,33 +233,33 @@ function SignInContent() {
           )}
 
           {/* Social Sign In Buttons */}
-          <div className="grid grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-2 gap-3 mb-6">
             <Button
               type="button"
               variant="outline"
-              className="w-full gap-2.5 h-11 bg-background/60 backdrop-blur-md border-border/80 hover:bg-muted/80 hover:border-primary/50 transition-all shadow-sm rounded-xl font-semibold"
+              className="gap-2 border-white/10 bg-background/40 hover:bg-background/80 backdrop-blur-md transition-all"
               onClick={handleGoogleSignIn}
             >
               <GoogleIcon />
-              <span className="text-xs sm:text-sm">Google</span>
+              <span>Google</span>
             </Button>
             <Button
               type="button"
               variant="outline"
-              className="w-full gap-2.5 h-11 bg-background/60 backdrop-blur-md border-border/80 hover:bg-muted/80 hover:border-primary/50 transition-all shadow-sm rounded-xl font-semibold"
+              className="gap-2 border-white/10 bg-background/40 hover:bg-background/80 backdrop-blur-md transition-all"
               onClick={handleGithubSignIn}
             >
               <FaGithub className="h-4 w-4" />
-              <span className="text-xs sm:text-sm">GitHub</span>
+              <span>GitHub</span>
             </Button>
           </div>
 
-          <div className="relative">
+          <div className="relative mb-6">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border/80" />
+              <div className="w-full border-t border-white/10" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background px-3 text-muted-foreground font-bold tracking-wider">
+              <span className="bg-background/80 px-2 text-muted-foreground font-medium tracking-wider">
                 Or continue with email
               </span>
             </div>
@@ -346,12 +268,12 @@ function SignInContent() {
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {/* Email Field */}
-            <div className="space-y-1.5">
-              <label htmlFor="email" className="block text-xs font-bold text-foreground uppercase tracking-wider">
+            <div>
+              <label htmlFor="email" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Email Address <span className="text-destructive">*</span>
               </label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="email"
                   name="email"
@@ -364,7 +286,7 @@ function SignInContent() {
                   aria-invalid={!!(touched.email && errors.email)}
                   aria-describedby={touched.email && errors.email ? 'email-error' : undefined}
                   className={cn(
-                    'pl-10 h-11 rounded-xl bg-background/50 backdrop-blur-sm transition-all border-border/80',
+                    'pl-9 bg-background/40 border-white/10 backdrop-blur-md focus:border-primary',
                     touched.email && errors.email && 'border-destructive focus-visible:ring-destructive'
                   )}
                 />
@@ -378,9 +300,9 @@ function SignInContent() {
             </div>
 
             {/* Password Field */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label htmlFor="password" className="block text-xs font-bold text-foreground uppercase tracking-wider">
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="password" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Password <span className="text-destructive">*</span>
                 </label>
                 <Link
@@ -391,7 +313,7 @@ function SignInContent() {
                 </Link>
               </div>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="password"
                   name="password"
@@ -404,14 +326,14 @@ function SignInContent() {
                   aria-invalid={!!(touched.password && errors.password)}
                   aria-describedby={touched.password && errors.password ? 'password-error' : undefined}
                   className={cn(
-                    'pl-10 pr-10 h-11 rounded-xl bg-background/50 backdrop-blur-sm transition-all border-border/80',
+                    'pl-9 pr-10 bg-background/40 border-white/10 backdrop-blur-md focus:border-primary',
                     touched.password && errors.password && 'border-destructive focus-visible:ring-destructive'
                   )}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus:ring-1 focus:ring-primary rounded p-0.5"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus:ring-1 focus:ring-primary rounded p-0.5"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -442,7 +364,7 @@ function SignInContent() {
                   'w-4 h-4 rounded-md border flex items-center justify-center cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                   formData.rememberMe
                     ? 'bg-primary border-primary text-primary-foreground shadow-sm'
-                    : 'border-input hover:border-primary/50'
+                    : 'border-muted-foreground/30 hover:border-primary/50'
                 )}
               >
                 {formData.rememberMe && <Check className="h-3 w-3 stroke-[3]" />}
@@ -458,26 +380,26 @@ function SignInContent() {
             {/* Submit Button */}
             <Button
               type="submit"
-              className="w-full gap-2 font-bold shadow-lg shadow-primary/25 h-12 rounded-xl text-base transition-all duration-200 hover:scale-[1.01] active:scale-[0.99]"
+              className="w-full gap-2 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all mt-2"
               size="lg"
               disabled={isLoading}
             >
               {isLoading ? (
                 <>
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                   Signing In...
                 </>
               ) : (
                 <>
-                  <Rocket className="h-5 w-5" />
+                  <Rocket className="h-4 w-4" />
                   Sign In
-                  <ArrowRight className="h-5 w-5 ml-auto" />
+                  <ArrowRight className="h-4 w-4" />
                 </>
               )}
             </Button>
 
             {/* Sign Up Redirect */}
-            <p className="text-center text-xs text-muted-foreground pt-3 font-medium">
+            <p className="text-center text-xs text-muted-foreground pt-2">
               Don&apos;t have an account?{' '}
               <Link href="/sign-up" className="text-primary hover:underline font-bold">
                 Sign Up Free
@@ -485,16 +407,74 @@ function SignInContent() {
             </p>
           </form>
 
-          {/* Trust Footer */}
-          <div className="pt-4 border-t border-border/80">
-            <div className="flex items-center justify-center gap-4 text-xs font-semibold text-muted-foreground">
+          {/* Trust Indicators */}
+          <div className="mt-8 p-3.5 rounded-2xl bg-muted/20 border border-white/5 backdrop-blur-sm">
+            <div className="flex items-center justify-around text-[11px] text-muted-foreground font-medium">
               <span className="flex items-center gap-1.5">
-                <Shield className="h-4 w-4 text-primary" /> End-to-End Encrypted
+                <Shield className="h-3.5 w-3.5 text-primary" />
+                Encrypted
               </span>
-              <span>•</span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-primary" /> Verified Employers
+                <Users className="h-3.5 w-3.5 text-primary" />
+                10K+ Members
               </span>
+              <span className="flex items-center gap-1.5">
+                <Briefcase className="h-3.5 w-3.5 text-primary" />
+                1,622+ Jobs
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Side - Immersive Glassmorphic Branding */}
+      <div className="hidden lg:flex flex-1 bg-gradient-to-br from-primary via-primary-700 to-indigo-950 text-white relative overflow-hidden items-center justify-center p-16">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute -top-32 -right-32 w-96 h-96 bg-white/10 rounded-full blur-[100px]" />
+          <div className="absolute -bottom-32 -left-32 w-96 h-96 bg-primary-foreground/10 rounded-full blur-[100px]" />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-white/5 rounded-full blur-[140px]" />
+        </div>
+
+        <div className="relative z-10 max-w-xl mx-auto flex flex-col justify-center">
+          <Badge className="bg-white/15 backdrop-blur-md text-white border-white/20 w-fit mb-6 px-3 py-1 shadow-inner">
+            <Sparkles className="h-3.5 w-3.5 mr-1.5 text-primary-foreground animate-pulse" />
+            Welcome Back
+          </Badge>
+          <h2 className="text-4xl md:text-5xl font-bold font-heading mb-4 tracking-tight leading-tight">
+            Your AI Career Awaits
+          </h2>
+          <p className="text-white/80 text-base md:text-lg mb-8 leading-relaxed font-light">
+            Sign in to access your saved jobs, applications, and personalized AI training opportunities.
+          </p>
+
+          <div className="space-y-3.5 mb-8">
+            {[
+              'Access saved jobs and active applications',
+              'Get personalized job recommendations',
+              'Track real-time application status',
+              'Join our exclusive AI trainer community',
+            ].map((feature, index) => (
+              <div key={index} className="flex items-center gap-3">
+                <div className="w-6 h-6 rounded-full bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/20">
+                  <Check className="h-3.5 w-3.5 text-white" />
+                </div>
+                <span className="text-white/90 text-sm font-medium">{feature}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="p-5 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl">
+            <p className="text-sm text-white/90 italic font-light">
+              &ldquo;AI Seeker transformed my career. I found a remote AI training role with a top company within a week!&rdquo;
+            </p>
+            <div className="flex items-center gap-3 mt-4">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-white/20 to-white/40 backdrop-blur-md flex items-center justify-center text-sm font-bold border border-white/30 shadow">
+                SC
+              </div>
+              <div>
+                <div className="text-sm font-semibold tracking-wide">Sarah Chen</div>
+                <div className="text-xs text-white/70">AI Trainer at Scale AI</div>
+              </div>
             </div>
           </div>
         </div>
