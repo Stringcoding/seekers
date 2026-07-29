@@ -49,10 +49,10 @@ const getPasswordStrengthLabel = (score: number) => {
     return { label: 'Very Strong', color: 'text-emerald-600', bar: 'bg-emerald-600' };
 };
 
-export default function ResetPasswordPage() {
+// ✅ FIXED: Extract the main component logic to a separate function
+function ResetPasswordContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    // ✅ FIXED: Use individual toast methods
     const { addError, addSuccess } = useToast();
     const supabase = createClient();
 
@@ -585,5 +585,21 @@ export default function ResetPasswordPage() {
                 </div>
             </div>
         </div>
+    );
+}
+
+// ✅ FIXED: Export the page with Suspense boundary
+export default function ResetPasswordPage() {
+    return (
+        <Suspense fallback={
+            <div className="min-h-screen bg-background flex items-center justify-center">
+                <div className="text-center space-y-3">
+                    <Loader2 className="w-10 h-10 animate-spin text-primary mx-auto" />
+                    <p className="text-sm font-medium text-muted-foreground">Loading...</p>
+                </div>
+            </div>
+        }>
+            <ResetPasswordContent />
+        </Suspense>
     );
 }
