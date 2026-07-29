@@ -172,7 +172,7 @@ export default function JobDetailPage() {
 
         const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
 
-        // ✅ FIXED: Safely handle if companyData is returned as an array or single object
+        // Safely handle if companyData is returned as an array or single object
         const rawCompany = Array.isArray(jobData.companies) 
           ? jobData.companies[0] 
           : jobData.companies;
@@ -187,7 +187,7 @@ export default function JobDetailPage() {
           is_verified: rawCompany.is_verified || false,
         } : null;
 
-        // ✅ Use correct column names from schema
+        // Use correct column names from schema
         const jobWithDetails: Job = {
           id: jobData.id,
           title: jobData.title,
@@ -250,11 +250,17 @@ export default function JobDetailPage() {
           const related = relatedData.map((r: any) => {
             const relCompany = Array.isArray(r.companies) ? r.companies[0] : r.companies;
             const companyName = relCompany?.name || 'Unknown';
+            const currency = r.salary_currency || '$';
+            const salaryDisplay = r.salary_min && r.salary_max
+              ? `${currency}${r.salary_min.toLocaleString()} - ${currency}${r.salary_max.toLocaleString()}`
+              : 'Competitive';
+
             return {
               id: r.id,
               title: r.title,
               slug: r.slug,
               company: companyName,
+              salary: salaryDisplay,
               salary_min: r.salary_min,
               salary_max: r.salary_max,
               salary_currency: r.salary_currency || 'USD',
@@ -765,9 +771,6 @@ export default function JobDetailPage() {
                   <h4 className="font-bold text-xs text-foreground">Similar Open Roles</h4>
                   <div className="space-y-2.5">
                     {relatedJobs.map((rel) => {
-                      const salaryDisplay = rel.salary_min && rel.salary_max
-                        ? `${rel.salary_currency || '$'}${rel.salary_min.toLocaleString()} - ${rel.salary_currency || '$'}${rel.salary_max.toLocaleString()}`
-                        : 'Competitive';
                       return (
                         <Link
                           key={rel.id}
@@ -779,7 +782,7 @@ export default function JobDetailPage() {
                           </div>
                           <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-1">
                             <span>{rel.company}</span>
-                            <span className="text-emerald-600 dark:text-emerald-400 font-medium">{salaryDisplay}</span>
+                            <span className="text-emerald-600 dark:text-emerald-400 font-medium">{rel.salary}</span>
                           </div>
                         </Link>
                       );
