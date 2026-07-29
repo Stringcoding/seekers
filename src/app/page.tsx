@@ -58,8 +58,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     .eq('is_verified', true)
     .limit(12);
 
-  // 4. ✅ FIXED: Get category counts without .group()
-  // Instead of .group(), fetch all job_categories and count them manually
+  // 4. Get category counts
   const { data: categoryData } = await supabase
     .from('job_categories')
     .select(`
@@ -153,9 +152,10 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               <Link href="/jobs?type=one-time-gig" className="flex-1">
                 <button className={`w-full py-2 text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 rounded-xl ${currentType === 'one-time-gig' ? 'bg-background text-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
                   One-Time Gigs
-                  {oneTimeGigsCount > 0 && (
+                  {/* ✅ FIXED: Handle null case with ?? 0 */}
+                  {((oneTimeGigsCount ?? 0) > 0) && (
                     <span className="px-1.5 py-0.5 text-[10px] font-bold bg-destructive/15 text-destructive rounded-full uppercase tracking-wider">
-                      {oneTimeGigsCount}
+                      {oneTimeGigsCount ?? 0}
                     </span>
                   )}
                 </button>
@@ -323,7 +323,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               { label: 'Active Jobs', value: `${totalJobsCount || 0}+` },
               { label: 'Top Platforms', value: `${uniqueCompanies || 0}+` },
               { label: 'Placed Candidates', value: '222+' }, // This could be tracked in database
-              { label: 'One-Time Gigs', value: `${oneTimeGigsCount || 0}` }
+              { label: 'One-Time Gigs', value: `${oneTimeGigsCount ?? 0}` }
             ].map((stat, i) => (
               <div key={i} className="p-4 rounded-2xl bg-card/60 border border-border/50 text-center backdrop-blur-md">
                 <div className="text-2xl sm:text-3xl font-extrabold text-primary">{stat.value}</div>
