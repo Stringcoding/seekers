@@ -53,7 +53,8 @@ export interface Job {
   isFeatured: boolean;
   isRemote: boolean;
   isUrgent: boolean;
-  experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director' | null;
+  // ✅ FIX: Change from null to undefined to match JobCard expected type
+  experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined;
   views: number;
   applicationCount: number;
   description: string;
@@ -223,13 +224,16 @@ export default function FullTimeRolesPage() {
               'per-task': 'per-task',
             };
 
-            const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director'> = {
+            const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined> = {
               'entry': 'entry',
               'mid': 'mid',
               'senior': 'senior',
               'lead': 'lead',
               'director': 'director',
             };
+
+            // ✅ FIX: Convert null to undefined for experienceLevel
+            const experienceLevel = job.experience_level ? expMap[job.experience_level] : undefined;
 
             // ✅ FIX: Explicitly type the job object with 'as const' for the type property
             const jobData: Job = {
@@ -252,7 +256,7 @@ export default function FullTimeRolesPage() {
               isFeatured: job.is_featured || false,
               isRemote: job.is_remote || false,
               isUrgent: job.is_urgent || false,
-              experienceLevel: expMap[job.experience_level] || null,
+              experienceLevel: experienceLevel, // ✅ Use converted value
               views: job.views || 0,
               applicationCount: appCount || 0,
               description: job.description || `Join ${job.companies?.name || 'a leading AI company'} as a ${job.title}.`,
