@@ -1,7 +1,5 @@
-'use client';
-
-// ✅ FIXED: Import createClient from the correct location
-import { createClient } from '@/lib/supabase/client';
+// ✅ REMOVED 'use client' - This is now a Server Component
+import { createClient } from '@/lib/supabase/server'; // ✅ Changed to server client
 import { JobSearch } from '@/components/jobs/job-search';
 import { JobList } from '@/components/jobs/job-list';
 import { Button } from '@/components/ui/button';
@@ -34,7 +32,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
   const currentType = searchParams?.type || '';
   const currentQuery = searchParams?.q || '';
 
-  const supabase = createClient();
+  const supabase = await createClient(); // ✅ Added await for server client
 
   // 1. Fetch Total Job Count & Filtered Jobs Count
   let totalJobsQuery = supabase
@@ -152,7 +150,6 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               <Link href="/jobs?type=one-time-gig" className="flex-1">
                 <button className={`w-full py-2 text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 rounded-xl ${currentType === 'one-time-gig' ? 'bg-background text-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
                   One-Time Gigs
-                  {/* ✅ FIXED: Handle null case with ?? 0 */}
                   {((oneTimeGigsCount ?? 0) > 0) && (
                     <span className="px-1.5 py-0.5 text-[10px] font-bold bg-destructive/15 text-destructive rounded-full uppercase tracking-wider">
                       {oneTimeGigsCount ?? 0}
@@ -322,7 +319,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
             {[
               { label: 'Active Jobs', value: `${totalJobsCount || 0}+` },
               { label: 'Top Platforms', value: `${uniqueCompanies || 0}+` },
-              { label: 'Placed Candidates', value: '222+' }, // This could be tracked in database
+              { label: 'Placed Candidates', value: '222+' },
               { label: 'One-Time Gigs', value: `${oneTimeGigsCount ?? 0}` }
             ].map((stat, i) => (
               <div key={i} className="p-4 rounded-2xl bg-card/60 border border-border/50 text-center backdrop-blur-md">
