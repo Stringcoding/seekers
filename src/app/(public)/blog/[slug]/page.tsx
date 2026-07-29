@@ -206,7 +206,8 @@ export default function BlogPostPage() {
             likes: 0,
           }));
           setComments(formattedComments);
-          setPostData(prev => ({ ...prev, commentsCount: formattedComments.length }));
+          // ✅ FIX: Use setPost instead of setPostData
+          setPost(prev => prev ? { ...prev, commentsCount: formattedComments.length } : null);
         }
 
         // 8. Fetch related posts
@@ -386,6 +387,8 @@ export default function BlogPostPage() {
       };
 
       setComments([newComment, ...comments]);
+      // Update comments count when a new comment is added
+      setPost(prev => prev ? { ...prev, commentsCount: prev.commentsCount + 1 } : null);
       setCommentText('');
       addSuccess('Comment posted successfully');
     } catch (error: any) {
@@ -559,7 +562,7 @@ export default function BlogPostPage() {
             <section className="space-y-6 pt-4">
               <div className="flex items-center justify-between border-b pb-3">
                 <h3 className="text-base font-bold tracking-tight flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-primary" /> Community Discussion ({comments.length})
+                  <MessageSquare className="h-4 w-4 text-primary" /> Community Discussion ({post.commentsCount || comments.length})
                 </h3>
               </div>
 
