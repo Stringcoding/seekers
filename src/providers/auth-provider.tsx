@@ -5,7 +5,7 @@ import { User, Session, AuthError, UserMetadata } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
-// ✅ FIXED: Define AuthUser with proper user_metadata type
+// Types
 export interface AuthUser extends User {
   user_metadata: UserMetadata & {
     full_name?: string;
@@ -26,7 +26,7 @@ export interface AuthContextType {
   signOut: () => Promise<void>;
   signInWithProvider: (provider: 'google' | 'github' | 'linkedin') => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: AuthError | null }>;
-  updateProfile: (data: Partial<AuthUser>) => Promise<{ error: AuthError | null }>;
+  updateProfile: (data: Partial<AuthUser> & { password?: string }) => Promise<{ error: AuthError | null }>;
   refreshSession: () => Promise<void>;
 }
 
@@ -262,14 +262,32 @@ export const AuthProvider = ({
   }, [supabase]);
 
   // Update user profile
-  const updateProfile = useCallback(async (data: Partial<AuthUser>) => {
+  const updateProfile = useCallback(async (data: Partial<AuthUser> & { password?: string }) => {
     try {
-      const { error } = await supabase.auth.updateUser({
-        data: data.user_metadata || {},
-        email: data.email,
-        phone: data.phone,
-        password: data.password,
-      });
+      // Extract the password if provided
+      const { password, ...profileData } = data;
+
+      // Prepare update data
+      const updateData: any = {
+        data: profileData.user_metadata || {},
+      };
+
+      // Only include email if provided
+      if (profileData.email) {
+        updateData.email = profileData.email;
+      }
+
+      // Only include phone if provided
+      if (profileData.phone) {
+        updateData.phone = profileData.phone;
+      }
+
+      // Only include password if provided and not empty
+      if (password && password.trim() !== '') {
+        updateData.password = password;
+      }
+
+      const { error } = await supabase.auth.updateUser(updateData);
 
       if (error) return { error };
 
