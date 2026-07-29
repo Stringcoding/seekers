@@ -56,7 +56,7 @@ export interface SearchBarProps {
   disabled?: boolean;
   size?: 'sm' | 'default' | 'lg';
   fullWidth?: boolean;
-  rounded?: 'none' | 'sm' | 'default' | 'lg' | 'full';
+  rounded?: 'none' | 'sm' | 'default' | 'lg' | 'xl' | 'full';
   onFocus?: () => void;
   onBlur?: () => void;
   onClear?: () => void;
@@ -95,9 +95,8 @@ const ROUNDED_STYLES = {
   sm: 'rounded-lg',
   default: 'rounded-xl',
   lg: 'rounded-2xl',
-  full: 'rounded-full',
-  // ✅ FIXED: Added 'xl' as an alias for 'lg' to maintain compatibility
   xl: 'rounded-2xl',
+  full: 'rounded-full',
 };
 
 // =============================================
