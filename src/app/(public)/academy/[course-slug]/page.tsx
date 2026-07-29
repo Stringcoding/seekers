@@ -218,7 +218,8 @@ export default function CourseDetailPage() {
 
             curriculum.push({
               module: `Module ${i + 1}: ${moduleSections[0]?.substring(0, 30) || 'Course Content'}`,
-              lessons: moduleSections.map((section, idx) => ({
+              // ✅ FIXED: Added explicit types for section and idx
+              lessons: moduleSections.map((section: string, idx: number) => ({
                 title: section.substring(0, 60).trim() || `Lesson ${idx + 1}`,
                 duration: `${Math.max(5, Math.floor(section.split(/\s+/).length / 20))} min`,
                 type: idx === 0 ? 'video' : idx === moduleSections.length - 1 ? 'quiz' : 'reading' as any,
