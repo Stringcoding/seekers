@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Mail,
@@ -167,8 +167,8 @@ export default function ContactPage() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Pre-fill form with user data if logged in
-  useState(() => {
+  // ✅ FIXED: Use useEffect instead of useState for side effects
+  useEffect(() => {
     if (user) {
       // Fetch user profile to pre-fill name
       const fetchProfile = async () => {
