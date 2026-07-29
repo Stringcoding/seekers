@@ -68,9 +68,10 @@ const inputVariants = cva(
   }
 );
 
+// ✅ FIXED: Omit conflicting properties from InputHTMLAttributes
 export interface InputProps
-  extends React.InputHTMLAttributes<HTMLInputElement>,
-  VariantProps<typeof inputVariants> {
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'>,
+    VariantProps<typeof inputVariants> {
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
   loading?: boolean;
@@ -81,6 +82,7 @@ export interface InputProps
   label?: string;
   helper?: string;
   required?: boolean;
+  size?: 'default' | 'sm' | 'lg' | 'xl';
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
@@ -203,19 +205,18 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
                 size,
                 rounded,
                 state: inputState,
-                className: cn(
-                  iconPadding,
-                  clearPadding,
-                  className
-                )
+                className: cn(iconPadding, clearPadding, className),
               })
             )}
             aria-invalid={!!error}
             aria-describedby={
-              error ? `${inputId}-error` :
-                success ? `${inputId}-success` :
-                  helper ? `${inputId}-helper` :
-                    undefined
+              error
+                ? `${inputId}-error`
+                : success
+                ? `${inputId}-success`
+                : helper
+                ? `${inputId}-helper`
+                : undefined
             }
             {...props}
           />
@@ -244,8 +245,17 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
 
         {/* Error message */}
         {error && (
-          <p id={`${inputId}-error`} className="text-xs text-destructive flex items-center gap-1">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <p
+            id={`${inputId}-error`}
+            className="text-xs text-destructive flex items-center gap-1"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
               <circle cx="7" cy="7" r="6" stroke="currentColor" strokeWidth="1.5" />
               <path d="M7 4V7.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
               <circle cx="7" cy="10" r="0.5" fill="currentColor" />
@@ -256,9 +266,24 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
 
         {/* Success message */}
         {success && (
-          <p id={`${inputId}-success`} className="text-xs text-emerald-500 flex items-center gap-1">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M11.6667 3.5L5.25 9.91667L2.33333 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <p
+            id={`${inputId}-success`}
+            className="text-xs text-emerald-500 flex items-center gap-1"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M11.6667 3.5L5.25 9.91667L2.33333 7"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </svg>
             {success}
           </p>
@@ -271,85 +296,144 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
 Input.displayName = 'Input';
 
 // Search input variant
-export const SearchInput = React.forwardRef<HTMLInputElement, Omit<InputProps, 'icon'>>(
-  (props, ref) => {
-    return (
-      <Input
-        ref={ref}
-        icon={
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
-        }
-        iconPosition="left"
-        placeholder="Search..."
-        {...props}
-      />
-    );
-  }
-);
+export const SearchInput = React.forwardRef<
+  HTMLInputElement,
+  Omit<InputProps, 'icon'>
+>((props, ref) => {
+  return (
+    <Input
+      ref={ref}
+      icon={
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.5" />
+          <path
+            d="M10.5 10.5L14 14"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      }
+      iconPosition="left"
+      placeholder="Search..."
+      {...props}
+    />
+  );
+});
 
 SearchInput.displayName = 'SearchInput';
 
 // Email input variant
-export const EmailInput = React.forwardRef<HTMLInputElement, Omit<InputProps, 'type'>>(
-  (props, ref) => {
-    return (
-      <Input
-        ref={ref}
-        type="email"
-        icon={
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M2 3L8 8L14 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
-        }
-        iconPosition="left"
-        {...props}
-      />
-    );
-  }
-);
+export const EmailInput = React.forwardRef<
+  HTMLInputElement,
+  Omit<InputProps, 'type'>
+>((props, ref) => {
+  return (
+    <Input
+      ref={ref}
+      type="email"
+      icon={
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M2 3L8 8L14 3"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <rect
+            x="1.5"
+            y="2.5"
+            width="13"
+            height="11"
+            rx="1.5"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+        </svg>
+      }
+      iconPosition="left"
+      {...props}
+    />
+  );
+});
 
 EmailInput.displayName = 'EmailInput';
 
 // Password input with toggle
-export const PasswordInput = React.forwardRef<HTMLInputElement, Omit<InputProps, 'type'>>(
-  ({ ...props }, ref) => {
-    const [showPassword, setShowPassword] = React.useState(false);
+export const PasswordInput = React.forwardRef<
+  HTMLInputElement,
+  Omit<InputProps, 'type'>
+>(({ ...props }, ref) => {
+  const [showPassword, setShowPassword] = React.useState(false);
 
-    return (
-      <Input
-        ref={ref}
-        type={showPassword ? 'text' : 'password'}
-        icon={
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="text-muted-foreground hover:text-foreground transition-colors"
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
-          >
-            {showPassword ? (
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 8C1 8 3.5 3 8 3C12.5 3 15 8 15 8C15 8 12.5 13 8 13C3.5 13 1 8 1 8Z" stroke="currentColor" strokeWidth="1.5" />
-                <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.5" />
-              </svg>
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 8C1 8 3.5 3 8 3C12.5 3 15 8 15 8C15 8 12.5 13 8 13C3.5 13 1 8 1 8Z" stroke="currentColor" strokeWidth="1.5" />
-                <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.5" />
-                <path d="M2 2L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
-            )}
-          </button>
-        }
-        iconPosition="right"
-        {...props}
-      />
-    );
-  }
-);
+  return (
+    <Input
+      ref={ref}
+      type={showPassword ? 'text' : 'password'}
+      icon={
+        <button
+          type="button"
+          onClick={() => setShowPassword(!showPassword)}
+          className="text-muted-foreground hover:text-foreground transition-colors"
+          aria-label={showPassword ? 'Hide password' : 'Show password'}
+        >
+          {showPassword ? (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M1 8C1 8 3.5 3 8 3C12.5 3 15 8 15 8C15 8 12.5 13 8 13C3.5 13 1 8 1 8Z"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+              <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          ) : (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M1 8C1 8 3.5 3 8 3C12.5 3 15 8 15 8C15 8 12.5 13 8 13C3.5 13 1 8 1 8Z"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+              <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+              <path
+                d="M2 2L14 14"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          )}
+        </button>
+      }
+      iconPosition="right"
+      {...props}
+    />
+  );
+});
 
 PasswordInput.displayName = 'PasswordInput';
 
