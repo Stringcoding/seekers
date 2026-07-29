@@ -45,6 +45,17 @@ export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
     };
   }, [isOpen]);
 
+  // ✅ FIXED: Close on Escape key
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isOpen, onClose]);
+
   const mainNavItems = [
     {
       href: '/',
@@ -137,10 +148,13 @@ export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
           'fixed top-0 right-0 h-full w-full max-w-xs bg-background z-50 border-l shadow-2xl transition-transform duration-300 ease-in-out lg:hidden flex flex-col',
           isOpen ? 'translate-x-0' : 'translate-x-full'
         )}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mobile navigation"
       >
         {/* Sticky Drawer Header */}
         <div className="sticky top-0 z-10 bg-background/90 backdrop-blur-md border-b px-4 h-16 flex items-center justify-between flex-shrink-0">
-          <Link href="/" onClick={onClose} className="flex items-center gap-2">
+          <Link href="/" onClick={onClose} className="flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg p-1">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-primary to-blue-600 flex items-center justify-center shadow-md shadow-primary/20">
               <Sparkles className="h-4 w-4 text-primary-foreground" />
             </div>
@@ -160,7 +174,7 @@ export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
               variant="ghost"
               size="icon"
               onClick={onClose}
-              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
+              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
               aria-label="Close menu"
             >
               <X className="h-4 w-4" />
@@ -169,18 +183,18 @@ export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
         </div>
 
         {/* Drawer Scrollable Content */}
-        <div className="flex-1 overflow-y-auto space-y-5 py-4">
+        <div className="flex-1 overflow-y-auto space-y-5 py-4 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
 
           {/* Quick CTA / Auth Block */}
           <div className="px-4">
             <div className="p-3 rounded-xl bg-muted/40 border border-border/80 space-y-2">
-              <Button size="sm" asChild className="w-full justify-center bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-9">
+              <Button size="sm" asChild className="w-full justify-center bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-9 shadow-sm shadow-primary/20">
                 <Link href="/sign-up" onClick={onClose}>
                   <UserPlus className="h-3.5 w-3.5 mr-1.5" />
                   Get Started Free
                 </Link>
               </Button>
-              <Button variant="outline" size="sm" asChild className="w-full justify-center border-border text-xs h-9">
+              <Button variant="outline" size="sm" asChild className="w-full justify-center border-border text-xs h-9 hover:bg-muted/50">
                 <Link href="/sign-in" onClick={onClose}>
                   <LogIn className="h-3.5 w-3.5 mr-1.5" />
                   Sign In
@@ -191,7 +205,8 @@ export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
 
           {/* Main Navigation Menu */}
           <div className="px-3 space-y-1">
-            <div className="text-[10px] font-bold text-muted-foreground/80 uppercase tracking-wider px-3 mb-1">
+            <div className="text-[10px] font-bold text-muted-foreground/80 uppercase tracking-wider px-3 mb-1 flex items-center gap-1.5">
+              <span className="w-1 h-1 rounded-full bg-primary" />
               Main Menu
             </div>
             {mainNavItems.map((item) => {
@@ -234,7 +249,8 @@ export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
 
           {/* Secondary Navigation (Resources) */}
           <div className="px-3 space-y-1 pt-2 border-t border-border/60">
-            <div className="text-[10px] font-bold text-muted-foreground/80 uppercase tracking-wider px-3 mb-1">
+            <div className="text-[10px] font-bold text-muted-foreground/80 uppercase tracking-wider px-3 mb-1 flex items-center gap-1.5">
+              <span className="w-1 h-1 rounded-full bg-primary" />
               Resources
             </div>
             {secondaryNavItems.map((item) => {
@@ -277,24 +293,22 @@ export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
 
           {/* Live Micro Stats Card */}
           <div className="px-4 pt-2">
-            <div className="p-3 rounded-xl bg-gradient-to-br from-primary/5 via-background to-primary/10 border border-primary/20 space-y-2">
+            <div className="p-3 rounded-xl bg-gradient-to-br from-primary/5 via-background to-primary/10 border border-primary/20 space-y-2 shadow-sm">
               <div className="text-[11px] font-semibold text-foreground flex items-center justify-between">
                 <span>Platform Activity</span>
-                <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shadow-sm shadow-emerald-500/30" />
               </div>
               <div className="grid grid-cols-3 gap-2 text-center pt-1">
-                <div className="bg-background/80 p-1.5 rounded-lg border border-border/50">
-                  <div className="text-xs font-bold text-primary">1.6k+</div>
-                  <div className="text-[9px] text-muted-foreground">Jobs</div>
-                </div>
-                <div className="bg-background/80 p-1.5 rounded-lg border border-border/50">
-                  <div className="text-xs font-bold text-primary">10+</div>
-                  <div className="text-[9px] text-muted-foreground">Platforms</div>
-                </div>
-                <div className="bg-background/80 p-1.5 rounded-lg border border-border/50">
-                  <div className="text-xs font-bold text-primary">220+</div>
-                  <div className="text-[9px] text-muted-foreground">Placed</div>
-                </div>
+                {[
+                  { value: '1.6k+', label: 'Jobs' },
+                  { value: '10+', label: 'Platforms' },
+                  { value: '220+', label: 'Placed' },
+                ].map((stat) => (
+                  <div key={stat.label} className="bg-background/80 p-1.5 rounded-lg border border-border/50">
+                    <div className="text-xs font-bold text-primary">{stat.value}</div>
+                    <div className="text-[9px] text-muted-foreground">{stat.label}</div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
