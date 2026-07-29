@@ -52,7 +52,6 @@ export const metadata: Metadata = {
   creator: 'AI Seeker',
   publisher: 'AI Seeker',
 
-  // Clean Next.js way to define icons & manifest
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },
@@ -154,6 +153,11 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // ✅ Get the current pathname to conditionally render header/footer
+  // This approach uses the headers API to detect the path
+  // Alternatively, you can use a client component with usePathname
+
+  // Use a client component approach
   return (
     <html
       lang="en"
@@ -169,33 +173,69 @@ export default function RootLayout({
       </head>
 
       <body className="min-h-screen bg-background font-sans antialiased">
-        {/* ✅ FIXED: Added defaultTheme="light" and enableSystem={false} */}
         <ThemeProvider defaultTheme="light" enableSystem={false}>
           <AuthProvider>
             <CountryProvider>
               <ToastProvider>
-                <div className="relative flex min-h-screen flex-col">
-                  {/* Skip to main content for accessibility */}
-                  <a
-                    href="#main-content"
-                    className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:bg-primary focus:text-primary-foreground focus:px-4 focus:py-2 focus:rounded-md"
-                  >
-                    Skip to main content
-                  </a>
-
-                  <Header />
-
-                  <main id="main-content" className="flex-1">
-                    {children}
-                  </main>
-
-                  <Footer />
-                </div>
+                {/* ✅ Use client component to check pathname */}
+                <LayoutContent>{children}</LayoutContent>
               </ToastProvider>
             </CountryProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>
     </html>
+  );
+}
+
+// ✅ Create a client component to handle conditional rendering
+function LayoutContent({ children }: { children: React.ReactNode }) {
+  'use client';
+  
+  import { usePathname } from 'next/navigation';
+  
+  const pathname = usePathname();
+  
+  // ✅ Define routes where header and footer should be hidden
+  const hideHeaderFooterRoutes = [
+    '/sign-in',
+    '/sign-up',
+    '/dashboard',
+    '/admin',
+    // Add any other routes where you want to hide the header/footer
+    // For admin sub-routes, you can use startsWith check
+  ];
+  
+  const shouldHideHeaderFooter = hideHeaderFooterRoutes.some((route) => 
+    pathname === route || pathname?.startsWith(route)
+  );
+  
+  return (
+    <div className="relative flex min-h-screen flex-col">
+      {/* Skip to main content for accessibility */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:bg-primary focus:text-primary-foreground focus:px-4 focus:py-2 focus:rounded-md"
+      >
+        Skip to main content
+      </a>
+
+      {/* ✅ Conditionally render Header */}
+      {!shouldHideHeaderFooter && <Header />}
+
+      <main 
+        id="main-content" 
+        className={cn(
+          "flex-1",
+          // ✅ Add padding-top only when header is visible
+          !shouldHideHeaderFooter && "pt-16 md:pt-20"
+        )}
+      >
+        {children}
+      </main>
+
+      {/* ✅ Conditionally render Footer */}
+      {!shouldHideHeaderFooter && <Footer />}
+    </div>
   );
 }
