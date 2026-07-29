@@ -1,7 +1,7 @@
 'use client';
 
-// ✅ FIXED: Changed import name
-
+// ✅ FIXED: Import createClient from the correct location
+import { createClient } from '@/lib/supabase/client';
 import { JobSearch } from '@/components/jobs/job-search';
 import { JobList } from '@/components/jobs/job-list';
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
   const currentType = searchParams?.type || '';
   const currentQuery = searchParams?.q || '';
 
-  const supabase = createClient(); // ✅ FIXED: Now using correct function name
+  const supabase = createClient();
 
   // 1. Fetch Total Job Count & Filtered Jobs Count
   let totalJobsQuery = supabase
@@ -66,12 +66,12 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
 
   // Fallback companies if none exist
   const companies = companiesData && companiesData.length > 0 ? companiesData : [
-    { name: 'Alignerr', slug: 'alignerr' },
-    { name: 'Mercor', slug: 'mercor' },
-    { name: 'Micro1', slug: 'micro1' },
-    { name: 'Turing', slug: 'turing' },
-    { name: 'Scale AI', slug: 'scale-ai' },
-    { name: 'Outlier', slug: 'outlier' }
+    { id: '1', name: 'Alignerr', slug: 'alignerr' },
+    { id: '2', name: 'Mercor', slug: 'mercor' },
+    { id: '3', name: 'Micro1', slug: 'micro1' },
+    { id: '4', name: 'Turing', slug: 'turing' },
+    { id: '5', name: 'Scale AI', slug: 'scale-ai' },
+    { id: '6', name: 'Outlier', slug: 'outlier' }
   ];
 
   // 5. Get one-time gigs count
