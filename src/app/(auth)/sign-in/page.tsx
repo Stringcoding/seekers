@@ -54,12 +54,15 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-// ✅ FIXED: Extract the main component logic to a separate function
+// ✅ Main sign-in content component
 function SignInContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { signIn, user } = useAuth();
+  const { signIn, user, isAdmin } = useAuth();
   const { addError, addSuccess, addInfo } = useToast();
+
+  // ✅ Get redirect URL from query params
+  const redirectTo = searchParams.get('redirect') || '/dashboard';
 
   const [formData, setFormData] = useState({
     email: '',
@@ -82,12 +85,17 @@ function SignInContent() {
     }
   }, [searchParams, addSuccess]);
 
-  // Redirect if user is already authenticated
+  // ✅ Redirect if user is already authenticated
   useEffect(() => {
     if (user) {
-      router.push('/dashboard');
+      // If admin, redirect to admin dashboard
+      if (isAdmin && redirectTo === '/admin') {
+        router.push('/admin');
+      } else {
+        router.push(redirectTo);
+      }
     }
-  }, [user, router]);
+  }, [user, router, redirectTo, isAdmin]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
@@ -161,11 +169,17 @@ function SignInContent() {
         return;
       }
 
-      addSuccess('Welcome back! Redirecting to your dashboard...');
+      addSuccess('Welcome back! Redirecting...');
 
+      // ✅ Check if user is admin and redirect accordingly
       setTimeout(() => {
-        router.push('/dashboard');
-      }, 1000);
+        if (isAdmin) {
+          router.push('/admin');
+        } else {
+          router.push(redirectTo);
+        }
+      }, 500);
+
     } catch (err: any) {
       const errorMessage = err?.message || 'An unexpected error occurred';
       addError(errorMessage);
@@ -216,6 +230,16 @@ function SignInContent() {
               Sign in to continue your AI training journey
             </p>
           </div>
+
+          {/* ✅ Admin Redirect Notice */}
+          {redirectTo === '/admin' && (
+            <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 flex items-center gap-2 mb-4">
+              <Shield className="h-4 w-4 text-primary shrink-0" />
+              <p className="text-xs text-foreground">
+                <span className="font-semibold">Admin Access Required.</span> Please sign in with your admin credentials.
+              </p>
+            </div>
+          )}
 
           {/* Email Verification Banner */}
           {isVerificationSuccess && (
@@ -477,13 +501,24 @@ function SignInContent() {
               </div>
             </div>
           </div>
+
+          {/* ✅ Admin Access Link */}
+          <div className="mt-6 text-center">
+            <Link
+              href="/admin"
+              className="text-xs text-white/60 hover:text-white transition-colors inline-flex items-center gap-1.5"
+            >
+              <Shield className="h-3.5 w-3.5" />
+              Admin Access
+            </Link>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-// ✅ FIXED: Export the page with Suspense boundary
+// ✅ Export with Suspense boundary
 export default function SignInPage() {
   return (
     <Suspense fallback={
