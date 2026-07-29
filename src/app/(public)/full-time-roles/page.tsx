@@ -231,7 +231,8 @@ export default function FullTimeRolesPage() {
               'director': 'director',
             };
 
-            return {
+            // ✅ FIX: Explicitly type the job object with 'as const' for the type property
+            const jobData: Job = {
               id: job.id,
               title: job.title,
               slug: job.slug,
@@ -246,7 +247,7 @@ export default function FullTimeRolesPage() {
               salaryType: salaryTypeMap[job.salary_type] || 'yearly',
               postedAt: job.posted_at,
               postedTime: postedTime,
-              type: 'full-time',
+              type: 'full-time' as const, // ✅ Use 'as const' to narrow the type
               category: categories,
               isFeatured: job.is_featured || false,
               isRemote: job.is_remote || false,
@@ -257,6 +258,8 @@ export default function FullTimeRolesPage() {
               description: job.description || `Join ${job.companies?.name || 'a leading AI company'} as a ${job.title}.`,
               requirements: [],
             };
+
+            return jobData;
           })
         );
 
