@@ -3,55 +3,19 @@
 import { useState, useEffect } from 'react';
 import {
   Globe,
-  MapPin,
   TrendingUp,
   TrendingDown,
   Users,
   Briefcase,
   Building2,
   DollarSign,
-  Clock,
-  Calendar,
   ArrowUp,
   ArrowDown,
-  ChevronDown,
-  ChevronUp,
   Search,
-  Filter,
-  X,
-  Loader2,
-  RefreshCw,
-  Download,
-  Printer,
-  BarChart,
-  PieChart,
-  Activity,
-  Award,
-  Shield,
-  Star,
-  Medal,
-  Trophy,
-  Crown,
-  Rocket,
-  Zap,
-  Sparkles,
-  Eye,
-  Share2,
-  MoreVertical,
-  Grid,
-  List,
   LayoutGrid,
   List as ListIcon,
-  Hash,
-  Tag,
-  Layers,
-  Map,
-  Flag,
-  Globe2,
-  Pin,
-  Compass,
-  Navigation,
-  Locate
+  Sparkles,
+  ShieldCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -102,12 +66,12 @@ export interface CountryStatsProps {
 // =============================================
 
 const REGION_COLORS: Record<string, string> = {
-  'North America': 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
-  'Europe': 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-  'Asia': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-  'Africa': 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-  'South America': 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
-  'Oceania': 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20',
+  'North America': 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+  'Europe': 'bg-purple-500/10 text-purple-400 border-purple-500/20',
+  'Asia': 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+  'Africa': 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+  'South America': 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+  'Oceania': 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
 };
 
 // =============================================
@@ -137,7 +101,6 @@ export const CountryStats = ({
   const [sortByField, setSortByField] = useState<string>(sortBy);
   const [sortOrderField, setSortOrderField] = useState<'asc' | 'desc'>(sortOrder as 'asc' | 'desc');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
   const [regions, setRegions] = useState<string[]>(['all']);
 
@@ -154,7 +117,6 @@ export const CountryStats = ({
       setIsLoading(true);
 
       try {
-        // 1. Get jobs grouped by country from jobs.countries array
         const { data: jobsData, error: jobsError } = await supabase
           .from('jobs')
           .select('countries, salary_min, salary_max, salary_currency, company_id')
@@ -162,7 +124,6 @@ export const CountryStats = ({
 
         if (jobsError) throw jobsError;
 
-        // 2. Get companies
         const { data: companiesData } = await supabase
           .from('companies')
           .select('id, name')
@@ -173,20 +134,16 @@ export const CountryStats = ({
           companyMap[c.id] = c.name;
         });
 
-        // 3. Get users by country
         const { data: usersData } = await supabase
           .from('profiles')
           .select('country');
 
-        // 4. Get applications
         const { data: appsData } = await supabase
           .from('applications')
           .select('id');
 
-        // 5. Build country stats
         const countryMap: Record<string, CountryStats> = {};
 
-        // Process jobs
         jobsData?.forEach((job: any) => {
           if (job.countries && Array.isArray(job.countries)) {
             job.countries.forEach((country: string) => {
@@ -211,11 +168,9 @@ export const CountryStats = ({
               }
               const stats = countryMap[country];
               stats.jobs_count += 1;
-              // Track companies
               if (job.company_id && !stats.top_companies.includes(companyMap[job.company_id] || '')) {
                 stats.top_companies.push(companyMap[job.company_id] || '');
               }
-              // Calculate salary
               if (job.salary_min && job.salary_max) {
                 stats.avg_salary = (stats.avg_salary * (stats.jobs_count - 1) + (job.salary_min + job.salary_max) / 2) / stats.jobs_count;
               }
@@ -223,7 +178,6 @@ export const CountryStats = ({
           }
         });
 
-        // Process users
         usersData?.forEach((user: any) => {
           if (user.country && countryMap[user.country]) {
             const stats = countryMap[user.country];
@@ -231,22 +185,17 @@ export const CountryStats = ({
           }
         });
 
-        // Process applications (global count)
         const totalApps = appsData?.length || 0;
 
-        // Convert to array and calculate additional metrics
         const result: CountryStats[] = Object.values(countryMap).map((stat) => {
-          // Calculate growth rate (mock based on jobs count for now)
           const growthRate = Math.round((stat.jobs_count / (stat.users_count || 1)) * 100);
           const percentage = Math.round((stat.jobs_count / (jobsData?.length || 1)) * 100);
           
-          // ✅ FIXED: Explicitly type the trend as a union type
           let trend: 'up' | 'down' | 'stable' = 'stable';
           if (growthRate > 10) trend = 'up';
           else if (growthRate < 0) trend = 'down';
           else trend = 'stable';
 
-          // Top categories based on jobs in this country (simplified)
           const categories = ['AI Training', 'Data Annotation', 'Machine Learning', 'Prompt Engineering'];
           const shuffled = categories.sort(() => 0.5 - Math.random());
           const topCategories = shuffled.slice(0, Math.min(3, shuffled.length));
@@ -263,10 +212,8 @@ export const CountryStats = ({
           };
         });
 
-        // Sort by jobs count
         const sorted = result.sort((a, b) => b.jobs_count - a.jobs_count);
 
-        // Get unique regions
         const regionSet = new Set<string>(['all']);
         sorted.forEach((s: any) => regionSet.add(s.region));
         setRegions(Array.from(regionSet));
@@ -285,7 +232,6 @@ export const CountryStats = ({
     fetchCountryStats();
   }, [initialStats, supabase, addError]);
 
-  // Helper functions
   const getCountryCode = (name: string): string => {
     const codeMap: Record<string, string> = {
       'United States': 'US',
@@ -439,11 +385,9 @@ export const CountryStats = ({
     return regionMap[name] || 'Other';
   };
 
-  // Filter and sort stats
   useEffect(() => {
     let filtered = [...stats];
 
-    // Search filter
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter((s) =>
@@ -453,12 +397,10 @@ export const CountryStats = ({
       );
     }
 
-    // Region filter
     if (selectedRegion !== 'all') {
       filtered = filtered.filter((s) => s.region === selectedRegion);
     }
 
-    // Sort
     filtered.sort((a, b) => {
       let comparison = 0;
       switch (sortByField) {
@@ -483,7 +425,6 @@ export const CountryStats = ({
       return sortOrderField === 'asc' ? comparison : -comparison;
     });
 
-    // Limit
     if (limit) {
       filtered = filtered.slice(0, limit);
     }
@@ -491,19 +432,16 @@ export const CountryStats = ({
     setFilteredStats(filtered);
   }, [stats, searchQuery, selectedRegion, sortByField, sortOrderField, limit]);
 
-  // Get region color
   const getRegionColor = (region: string) => {
-    return REGION_COLORS[region] || 'bg-muted/50 text-muted-foreground border-border/80';
+    return REGION_COLORS[region] || 'bg-white/5 text-muted-foreground border-white/10';
   };
 
-  // Format number
   const formatNumber = (num: number) => {
     if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
     if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
     return num.toString();
   };
 
-  // Format currency
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -513,24 +451,22 @@ export const CountryStats = ({
     }).format(amount);
   };
 
-  // Handle country click
   const handleCountryClick = (country: string) => {
     setSelectedCountry(country);
     onCountryClick?.(country);
   };
 
-  // Loading state
   if (isLoading) {
     return (
-      <Card className={cn('p-6 sm:p-8 bg-background/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-2xl rounded-3xl', className)}>
+      <Card className={cn('p-6 sm:p-8 bg-background/60 dark:bg-background/40 backdrop-blur-2xl border border-white/10 shadow-2xl rounded-3xl', className)}>
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <Skeleton className="h-8 w-44 rounded-2xl" />
-            <Skeleton className="h-11 w-32 rounded-2xl" />
+            <Skeleton className="h-8 w-44 rounded-2xl bg-white/5" />
+            <Skeleton className="h-11 w-32 rounded-2xl bg-white/5" />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-56 rounded-3xl" />
+              <Skeleton key={i} className="h-56 rounded-3xl bg-white/5" />
             ))}
           </div>
         </div>
@@ -538,14 +474,13 @@ export const CountryStats = ({
     );
   }
 
-  // Minimal variant
   if (variant === 'minimal') {
     return (
       <div className={cn('space-y-2.5', className)}>
         {filteredStats.slice(0, 5).map((stat) => (
           <div
             key={stat.code}
-            className="flex items-center justify-between p-3 rounded-2xl bg-background/50 dark:bg-slate-950/50 backdrop-blur-md border border-border/60 hover:border-primary/50 transition-all duration-300 cursor-pointer group hover:scale-[1.01]"
+            className="flex items-center justify-between p-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 hover:border-primary/50 transition-all duration-300 cursor-pointer group hover:scale-[1.01]"
             onClick={() => handleCountryClick(stat.code)}
           >
             <div className="flex items-center gap-2.5">
@@ -553,12 +488,12 @@ export const CountryStats = ({
               <span className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">{stat.name}</span>
             </div>
             <div className="flex items-center gap-3">
-              <Badge variant="secondary" className="bg-secondary/80 backdrop-blur-md rounded-xl text-xs py-0.5 px-2.5">
+              <Badge variant="secondary" className="bg-white/10 text-foreground backdrop-blur-md rounded-xl text-xs py-0.5 px-2.5 border-white/10">
                 {stat.jobs_count} jobs
               </Badge>
               <span className={cn(
                 'text-xs font-medium flex items-center gap-0.5',
-                stat.trend === 'up' ? 'text-emerald-500' :
+                stat.trend === 'up' ? 'text-emerald-400' :
                   stat.trend === 'down' ? 'text-destructive' :
                     'text-muted-foreground'
               )}>
@@ -573,16 +508,15 @@ export const CountryStats = ({
     );
   }
 
-  // Compact variant
   if (variant === 'compact') {
     return (
-      <Card className={cn('p-5 bg-background/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-2xl rounded-3xl', className)}>
-        <div className="flex items-center justify-between mb-4 pb-3 border-b border-border/50">
+      <Card className={cn('p-5 bg-background/60 dark:bg-background/40 backdrop-blur-2xl border border-white/10 shadow-2xl rounded-3xl', className)}>
+        <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
           <h4 className="font-bold text-base font-heading flex items-center gap-2 text-foreground">
             <Globe className="h-4 w-4 text-primary" />
             Top Countries
           </h4>
-          <Badge variant="outline" className="bg-background/50 backdrop-blur-md rounded-xl text-xs py-1 px-3">
+          <Badge variant="outline" className="bg-white/5 border-white/10 backdrop-blur-md rounded-xl text-xs py-1 px-3">
             {filteredStats.length} countries
           </Badge>
         </div>
@@ -590,7 +524,7 @@ export const CountryStats = ({
           {filteredStats.slice(0, 5).map((stat) => (
             <div
               key={stat.code}
-              className="flex items-center justify-between p-3 rounded-2xl bg-background/50 dark:bg-slate-950/50 backdrop-blur-md border border-border/60 hover:border-primary/50 transition-all duration-300 cursor-pointer group hover:scale-[1.01]"
+              className="flex items-center justify-between p-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 hover:border-primary/50 transition-all duration-300 cursor-pointer group hover:scale-[1.01]"
               onClick={() => handleCountryClick(stat.code)}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -601,9 +535,9 @@ export const CountryStats = ({
                 <span className="text-xs text-muted-foreground font-medium">{stat.jobs_count} jobs</span>
                 <span className={cn(
                   'text-xs font-semibold px-2 py-0.5 rounded-lg backdrop-blur-md',
-                  stat.trend === 'up' ? 'bg-emerald-500/10 text-emerald-500' :
-                    stat.trend === 'down' ? 'bg-destructive/10 text-destructive' :
-                      'bg-muted text-muted-foreground'
+                  stat.trend === 'up' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
+                    stat.trend === 'down' ? 'bg-destructive/10 text-destructive border border-destructive/20' :
+                      'bg-white/5 text-muted-foreground border border-white/10'
                 )}>
                   {stat.trend === 'up' && '+'}{stat.percentage}%
                 </span>
@@ -615,25 +549,24 @@ export const CountryStats = ({
     );
   }
 
-  // Default variant
   return (
-    <Card className={cn('p-6 sm:p-8 bg-background/80 dark:bg-slate-900/80 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-2xl rounded-3xl relative overflow-hidden', className)}>
-      {/* Ambient glow decoration */}
-      <div className="absolute -top-24 -right-24 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+    <Card className={cn('p-6 sm:p-8 bg-background/60 dark:bg-background/40 backdrop-blur-2xl border border-white/10 shadow-2xl rounded-3xl relative overflow-hidden', className)}>
+      {/* Ambient background glows */}
+      <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-[120px] pointer-events-none" />
 
       <div className="space-y-6 relative z-10">
         {/* Header and Controls */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border/50 pb-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center gap-3.5">
-            <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
-              <Globe className="h-5 w-5" />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-primary/80 flex items-center justify-center shadow-lg shadow-primary/30">
+              <Globe className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h3 className="font-bold text-xl font-heading text-foreground">Country Statistics</h3>
+              <h3 className="font-bold text-xl font-heading text-foreground tracking-tight">Country Statistics</h3>
               <p className="text-xs text-muted-foreground">Global insights, market trends, and talent distribution</p>
             </div>
-            <Badge variant="secondary" className="ml-2 bg-secondary/80 backdrop-blur-md rounded-xl px-3 py-1 font-semibold text-xs border border-white/10">
+            <Badge variant="secondary" className="ml-2 bg-white/10 text-foreground backdrop-blur-md rounded-xl px-3 py-1 font-semibold text-xs border border-white/10">
               {filteredStats.length} countries
             </Badge>
           </div>
@@ -647,7 +580,7 @@ export const CountryStats = ({
                   placeholder="Search countries..."
                   value={searchQuery}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-                  className="pl-10 h-11 w-48 sm:w-56 bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border-border/80 rounded-2xl text-sm transition-all duration-300 focus:ring-2 focus:ring-primary/40"
+                  className="pl-10 h-11 w-48 sm:w-56 bg-white/5 backdrop-blur-md border-white/10 rounded-2xl text-sm transition-all duration-300 focus:border-primary"
                 />
               </div>
             )}
@@ -656,10 +589,10 @@ export const CountryStats = ({
               <select
                 value={selectedRegion}
                 onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedRegion(e.target.value)}
-                className="bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border border-border/80 rounded-2xl px-3.5 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer h-11 transition-all duration-300 font-medium"
+                className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl px-3.5 py-2 text-sm text-foreground focus:outline-none focus:border-primary cursor-pointer h-11 transition-all duration-300 font-medium"
               >
                 {regions.map((region) => (
-                  <option key={region} value={region}>
+                  <option key={region} value={region} className="bg-background text-foreground">
                     {region === 'all' ? 'All Regions' : region}
                   </option>
                 ))}
@@ -669,18 +602,18 @@ export const CountryStats = ({
             <select
               value={sortByField}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortByField(e.target.value)}
-              className="bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border border-border/80 rounded-2xl px-3.5 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer h-11 transition-all duration-300 font-medium"
+              className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl px-3.5 py-2 text-sm text-foreground focus:outline-none focus:border-primary cursor-pointer h-11 transition-all duration-300 font-medium"
             >
-              <option value="jobs">Sort: Jobs</option>
-              <option value="users">Sort: Users</option>
-              <option value="growth">Sort: Growth</option>
-              <option value="salary">Sort: Salary</option>
-              <option value="name">Sort: Name</option>
+              <option value="jobs" className="bg-background text-foreground">Sort: Jobs</option>
+              <option value="users" className="bg-background text-foreground">Sort: Users</option>
+              <option value="growth" className="bg-background text-foreground">Sort: Growth</option>
+              <option value="salary" className="bg-background text-foreground">Sort: Salary</option>
+              <option value="name" className="bg-background text-foreground">Sort: Name</option>
             </select>
 
             <button
               onClick={() => setSortOrderField(sortOrderField === 'asc' ? 'desc' : 'asc')}
-              className="p-2.5 rounded-2xl bg-background/60 dark:bg-slate-950/60 backdrop-blur-md border border-border/80 hover:bg-muted/80 transition-all duration-300 shadow-sm"
+              className="p-2.5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 hover:bg-white/10 transition-all duration-300 shadow-sm"
               title="Toggle sort order"
             >
               {sortOrderField === 'asc' ? (
@@ -690,12 +623,12 @@ export const CountryStats = ({
               )}
             </button>
 
-            <div className="flex items-center gap-1 p-1 bg-background/60 dark:bg-slate-950/60 backdrop-blur-md rounded-2xl border border-border/80 shadow-sm">
+            <div className="flex items-center gap-1 p-1 bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 shadow-sm">
               <button
                 onClick={() => setViewMode('grid')}
                 className={cn(
                   'p-2 rounded-xl transition-all duration-300',
-                  viewMode === 'grid' ? 'bg-gradient-to-r from-primary to-purple-600 text-white shadow-md' : 'hover:bg-muted/80 text-muted-foreground'
+                  viewMode === 'grid' ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30' : 'hover:bg-white/10 text-muted-foreground'
                 )}
                 title="Grid View"
               >
@@ -705,7 +638,7 @@ export const CountryStats = ({
                 onClick={() => setViewMode('list')}
                 className={cn(
                   'p-2 rounded-xl transition-all duration-300',
-                  viewMode === 'list' ? 'bg-gradient-to-r from-primary to-purple-600 text-white shadow-md' : 'hover:bg-muted/80 text-muted-foreground'
+                  viewMode === 'list' ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30' : 'hover:bg-white/10 text-muted-foreground'
                 )}
                 title="List View"
               >
@@ -723,21 +656,17 @@ export const CountryStats = ({
                 <Card
                   key={stat.code}
                   className={cn(
-                    'p-5 bg-background/60 dark:bg-slate-950/60 backdrop-blur-2xl border border-white/20 dark:border-white/10 shadow-xl rounded-3xl hover:border-primary/50 hover:shadow-2xl transition-all duration-300 cursor-pointer group relative overflow-hidden flex flex-col justify-between hover:scale-[1.01]',
+                    'p-5 bg-white/5 backdrop-blur-2xl border border-white/10 shadow-xl rounded-3xl hover:border-primary/50 hover:shadow-2xl transition-all duration-300 cursor-pointer group relative overflow-hidden flex flex-col justify-between hover:scale-[1.01]',
                     selectedCountry === stat.code && 'border-primary bg-primary/5 ring-2 ring-primary/20'
                   )}
-                  onMouseEnter={() => setHoveredCountry(stat.code)}
-                  onMouseLeave={() => setHoveredCountry(null)}
                   onClick={() => handleCountryClick(stat.code)}
                 >
-                  {/* Subtle hover accent light */}
                   <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-2xl group-hover:bg-primary/10 transition-colors pointer-events-none" />
 
                   <div>
-                    {/* Top row */}
                     <div className="flex items-start justify-between mb-4">
                       <div className="flex items-center gap-3">
-                        <span className="text-3xl shadow-md p-1 rounded-2xl bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border border-white/10">{stat.flag}</span>
+                        <span className="text-3xl shadow-md p-1.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10">{stat.flag}</span>
                         <div>
                           <h4 className="font-bold text-base font-heading group-hover:text-primary transition-colors text-foreground">
                             {stat.name}
@@ -749,9 +678,9 @@ export const CountryStats = ({
                       </div>
                       <div className={cn(
                         'flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl backdrop-blur-md border',
-                        stat.trend === 'up' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
+                        stat.trend === 'up' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
                           stat.trend === 'down' ? 'bg-destructive/10 text-destructive border-destructive/20' :
-                            'bg-muted/50 text-muted-foreground border-border/80'
+                            'bg-white/5 text-muted-foreground border-white/10'
                       )}>
                         {stat.trend === 'up' && <TrendingUp className="h-3 w-3" />}
                         {stat.trend === 'down' && <TrendingDown className="h-3 w-3" />}
@@ -759,27 +688,26 @@ export const CountryStats = ({
                       </div>
                     </div>
 
-                    {/* Metrics grid */}
                     <div className="grid grid-cols-2 gap-2.5 mb-4 text-sm">
-                      <div className="p-3 rounded-2xl bg-background/40 dark:bg-slate-900/40 backdrop-blur-md border border-border/40 shadow-inner">
+                      <div className="p-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 shadow-inner">
                         <div className="text-muted-foreground text-[11px] font-medium flex items-center gap-1">
                           <Briefcase className="h-3 w-3 text-primary" /> Jobs
                         </div>
                         <div className="font-bold text-foreground mt-0.5">{formatNumber(stat.jobs_count)}</div>
                       </div>
-                      <div className="p-3 rounded-2xl bg-background/40 dark:bg-slate-900/40 backdrop-blur-md border border-border/40 shadow-inner">
+                      <div className="p-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 shadow-inner">
                         <div className="text-muted-foreground text-[11px] font-medium flex items-center gap-1">
                           <Users className="h-3 w-3 text-primary" /> Users
                         </div>
                         <div className="font-bold text-foreground mt-0.5">{formatNumber(stat.users_count)}</div>
                       </div>
-                      <div className="p-3 rounded-2xl bg-background/40 dark:bg-slate-900/40 backdrop-blur-md border border-border/40 shadow-inner">
+                      <div className="p-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 shadow-inner">
                         <div className="text-muted-foreground text-[11px] font-medium flex items-center gap-1">
                           <Building2 className="h-3 w-3 text-primary" /> Companies
                         </div>
                         <div className="font-bold text-foreground mt-0.5">{stat.companies_count}</div>
                       </div>
-                      <div className="p-3 rounded-2xl bg-background/40 dark:bg-slate-900/40 backdrop-blur-md border border-border/40 shadow-inner">
+                      <div className="p-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 shadow-inner">
                         <div className="text-muted-foreground text-[11px] font-medium flex items-center gap-1">
                           <DollarSign className="h-3 w-3 text-primary" /> Avg Salary
                         </div>
@@ -788,11 +716,10 @@ export const CountryStats = ({
                     </div>
                   </div>
 
-                  {/* Top Categories Tags */}
-                  <div className="pt-3 border-t border-border/40">
+                  <div className="pt-3 border-t border-white/10">
                     <div className="flex flex-wrap gap-1.5">
                       {stat.top_categories.slice(0, 3).map((category) => (
-                        <Badge key={category} variant="secondary" className="text-[10px] bg-secondary/60 dark:bg-slate-900/60 backdrop-blur-md rounded-xl border border-white/10 px-2.5 py-1 font-medium">
+                        <Badge key={category} variant="secondary" className="text-[10px] bg-white/5 backdrop-blur-md rounded-xl border border-white/10 px-2.5 py-1 font-medium text-foreground/80">
                           {category}
                         </Badge>
                       ))}
@@ -802,9 +729,9 @@ export const CountryStats = ({
               ))}
             </div>
           ) : (
-            <div className="border border-border/80 rounded-3xl overflow-hidden bg-background/40 dark:bg-slate-950/40 backdrop-blur-2xl shadow-xl">
+            <div className="border border-white/10 rounded-3xl overflow-hidden bg-white/5 backdrop-blur-2xl shadow-xl">
               <table className="w-full text-left border-collapse">
-                <thead className="bg-muted/40 backdrop-blur-md border-b border-border/80">
+                <thead className="bg-white/5 backdrop-blur-md border-b border-white/10">
                   <tr>
                     <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Country</th>
                     <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Jobs</th>
@@ -814,11 +741,11 @@ export const CountryStats = ({
                     <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase tracking-wider">Growth</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/50">
+                <tbody className="divide-y divide-white/10">
                   {filteredStats.map((stat) => (
                     <tr
                       key={stat.code}
-                      className="hover:bg-muted/40 transition-colors cursor-pointer"
+                      className="hover:bg-white/5 transition-colors cursor-pointer"
                       onClick={() => handleCountryClick(stat.code)}
                     >
                       <td className="px-5 py-4">
@@ -837,9 +764,9 @@ export const CountryStats = ({
                       <td className="px-5 py-4">
                         <span className={cn(
                           'text-xs font-bold px-2.5 py-1 rounded-xl backdrop-blur-md border inline-flex items-center gap-1',
-                          stat.trend === 'up' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
+                          stat.trend === 'up' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
                             stat.trend === 'down' ? 'bg-destructive/10 text-destructive border-destructive/20' :
-                              'bg-muted/50 text-muted-foreground border-border/80'
+                              'bg-white/5 text-muted-foreground border-white/10'
                         )}>
                           {stat.trend === 'up' && <TrendingUp className="h-3 w-3" />}
                           {stat.trend === 'down' && <TrendingDown className="h-3 w-3" />}
@@ -853,9 +780,9 @@ export const CountryStats = ({
             </div>
           )
         ) : (
-          <div className="text-center py-16 bg-background/40 dark:bg-slate-950/40 backdrop-blur-md rounded-3xl border border-border/60">
-            <div className="p-4 rounded-3xl bg-primary/10 border border-primary/20 text-primary w-16 h-16 mx-auto flex items-center justify-center mb-3 shadow-inner">
-              <Globe className="h-8 w-8" />
+          <div className="text-center py-16 bg-white/5 backdrop-blur-md rounded-3xl border border-white/10">
+            <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center mx-auto mb-3 shadow-inner">
+              <Globe className="h-6 w-6 text-primary" />
             </div>
             <h4 className="font-bold text-lg text-foreground">No countries found</h4>
             <p className="text-sm text-muted-foreground mt-1">Try adjusting your search query or region filters.</p>
