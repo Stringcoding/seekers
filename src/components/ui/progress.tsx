@@ -19,8 +19,20 @@ export interface ProgressProps extends React.HTMLAttributes<HTMLDivElement> {
     striped?: boolean;
     glow?: boolean;
     indeterminate?: boolean;
-    [key: string]: any;
 }
+
+// ✅ FIXED: Define the label position type
+type LabelPosition = 'inside' | 'outside' | 'right';
+
+// ✅ FIXED: Helper function to safely get label styles
+const getLabelStyles = (position: LabelPosition): string => {
+    const labelStyles: Record<LabelPosition, string> = {
+        inside: 'absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white tracking-wider drop-shadow-sm',
+        outside: 'mt-1.5 text-xs font-medium text-foreground/80 tracking-wide',
+        right: 'ml-3 text-xs font-semibold text-foreground/80 tracking-wide',
+    };
+    return labelStyles[position] || labelStyles.outside;
+};
 
 export const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
     (
@@ -98,16 +110,12 @@ export const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
         const formatLabel = labelFormat || defaultLabelFormat;
         const label = formatLabel(clampedValue, max);
 
-        // Label positioning classes
-        const labelStyles = {
-            inside: 'absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white tracking-wider drop-shadow-sm',
-            outside: 'mt-1.5 text-xs font-medium text-foreground/80 tracking-wide',
-            right: 'ml-3 text-xs font-semibold text-foreground/80 tracking-wide',
-        };
+        // ✅ FIXED: Use the helper function to get label styles
+        const labelStyle = getLabelStyles(labelPosition as LabelPosition);
 
         const renderLabel = () => {
             if (!showLabel) return null;
-            return <div className={cn(labelStyles[labelPosition])}>{label}</div>;
+            return <div className={cn(labelStyle)}>{label}</div>;
         };
 
         const renderBar = () => {
@@ -179,7 +187,7 @@ export const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
 
                     {/* Inside Overlay Label */}
                     {labelPosition === 'inside' && showLabel && (
-                        <div className={cn(labelStyles.inside, 'pointer-events-none z-10')}>
+                        <div className={cn(getLabelStyles('inside'), 'pointer-events-none z-10')}>
                             {label}
                         </div>
                     )}
@@ -209,7 +217,6 @@ export interface CircularProgressProps extends React.HTMLAttributes<HTMLDivEleme
     animated?: boolean;
     children?: React.ReactNode;
     glassBackdrop?: boolean;
-    [key: string]: any;
 }
 
 export const CircularProgress = React.forwardRef<HTMLDivElement, CircularProgressProps>(
@@ -345,7 +352,6 @@ export interface StepsProgressProps extends React.HTMLAttributes<HTMLDivElement>
     showLabels?: boolean;
     labels?: string[];
     onStepClick?: (step: number) => void;
-    [key: string]: any;
 }
 
 export const StepsProgress = React.forwardRef<HTMLDivElement, StepsProgressProps>(
