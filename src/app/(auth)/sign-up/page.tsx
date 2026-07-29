@@ -22,7 +22,8 @@ import {
   Loader2,
   MailCheck
 } from 'lucide-react';
-import { FaGoogle, FaLinkedinIn } from 'react-icons/fa';
+// ✅ FIXED: Use the same icons as sign-in page
+import { FaGithub } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -30,6 +31,30 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { useCountry } from '@/providers/country-provider';
+
+// ✅ ADDED: Same Google Icon component from sign-in
+function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" {...props}>
+      <path
+        fill="#4285F4"
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+      />
+    </svg>
+  );
+}
 
 // Password strength checker
 const checkPasswordStrength = (password: string) => {
@@ -53,7 +78,7 @@ const getPasswordStrengthLabel = (score: number) => {
 export default function SignUpPage() {
   const router = useRouter();
   const { signUp } = useAuth();
-  const toast = useToast();
+  const { addError, addSuccess, addInfo } = useToast();
   const { country } = useCountry();
 
   const [formData, setFormData] = useState({
@@ -160,7 +185,7 @@ export default function SignUpPage() {
     e.preventDefault();
 
     if (!validateForm()) {
-      toast.addError('Please fix the errors before continuing');
+      addError('Please fix the errors before continuing');
       return;
     }
 
@@ -179,9 +204,9 @@ export default function SignUpPage() {
 
       if (error) {
         if (error.message.includes('User already registered')) {
-          toast.addError('An account with this email already exists. Please sign in.');
+          addError('An account with this email already exists. Please sign in.');
         } else {
-          toast.addError(error.message || 'Failed to create account');
+          addError(error.message || 'Failed to create account');
         }
         setIsLoading(false);
         return;
@@ -191,7 +216,7 @@ export default function SignUpPage() {
         localStorage.setItem('ai-seeker-verification-email', formData.email);
       }
       setIsSignUpSuccess(true);
-      toast.addSuccess('Account created successfully! Please verify your email.');
+      addSuccess('Account created successfully! Please verify your email.');
 
       setTimeout(() => {
         router.push('/verify-email');
@@ -199,7 +224,7 @@ export default function SignUpPage() {
 
     } catch (err: any) {
       const errorMessage = err?.message || 'An unexpected error occurred';
-      toast.addError(errorMessage);
+      addError(errorMessage);
       setIsLoading(false);
     }
   };
@@ -278,23 +303,23 @@ export default function SignUpPage() {
                 </p>
               </div>
 
-              {/* Social Buttons */}
+              {/* ✅ FIXED: Social Buttons with same icons as sign-in */}
               <div className="grid grid-cols-2 gap-3 mb-6">
                 <Button
                   variant="outline"
                   className="gap-2 border-white/10 bg-background/40 hover:bg-background/80 backdrop-blur-md transition-all"
-                  onClick={() => toast.addInfo('Google sign-up coming soon!')}
+                  onClick={() => addInfo('Google sign-up coming soon!')}
                 >
-                  <FaGoogle className="h-4 w-4 text-red-500" />
+                  <GoogleIcon />
                   <span>Google</span>
                 </Button>
                 <Button
                   variant="outline"
                   className="gap-2 border-white/10 bg-background/40 hover:bg-background/80 backdrop-blur-md transition-all"
-                  onClick={() => toast.addInfo('LinkedIn sign-up coming soon!')}
+                  onClick={() => addInfo('GitHub sign-up coming soon!')}
                 >
-                  <FaLinkedinIn className="h-4 w-4 text-blue-500" />
-                  <span>LinkedIn</span>
+                  <FaGithub className="h-4 w-4" />
+                  <span>GitHub</span>
                 </Button>
               </div>
 
