@@ -162,10 +162,10 @@ export default function SavedJobsPage() {
         const transformedData: SavedJob[] = (data || []).map((item: any) => {
           // Extract job data - it might be an array or a single object
           const jobData = item.jobs;
-
+          
           // Handle company data - it might be an array or a single object
           const companyData = jobData?.companies;
-
+          
           return {
             id: item.id || '',
             job_id: item.job_id || '',
