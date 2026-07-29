@@ -10,8 +10,9 @@ import { cn } from '@/lib/utils/cn';
 interface TooltipContextType {
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
-  triggerRef: React.RefObject<HTMLElement> | null;
-  contentRef: React.RefObject<HTMLDivElement> | null;
+  // ✅ FIXED: Use correct ref types
+  triggerRef: React.RefObject<HTMLElement | null> | null;
+  contentRef: React.RefObject<HTMLDivElement | null> | null;
   delayDuration: number;
   skipDelayDuration: number;
   disableHoverableContent: boolean;
@@ -53,7 +54,7 @@ export const TooltipProvider = ({
     <TooltipContext.Provider
       value={{
         isOpen: false,
-        setIsOpen: () => { },
+        setIsOpen: () => {},
         triggerRef: null,
         contentRef: null,
         delayDuration,
@@ -104,8 +105,8 @@ export const Tooltip = ({
   ...props
 }: TooltipProps) => {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
-  const triggerRef = useRef<HTMLElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const [isHoveringTrigger, setIsHoveringTrigger] = useState(false);
   const [isHoveringContent, setIsHoveringContent] = useState(false);
   const [openDelayTimer, setOpenDelayTimer] = useState<NodeJS.Timeout | null>(null);
@@ -402,6 +403,8 @@ export const TooltipContent = ({
       case 'center':
         if (finalSide === 'top' || finalSide === 'bottom') {
           left = triggerRect.left + (triggerRect.width - contentRect.width) / 2 + finalAlignOffset;
+        } else {
+          top = triggerRect.top + (triggerRect.height - contentRect.height) / 2 + finalAlignOffset;
         }
         break;
       case 'end':
@@ -447,7 +450,7 @@ export const TooltipContent = ({
   const renderArrow = () => {
     if (!showArrow) return null;
 
-    const arrowStyles = {
+    const arrowStyles: Record<string, string> = {
       top: '-bottom-1.5 left-1/2 -translate-x-1/2 border-b border-r',
       bottom: '-top-1.5 left-1/2 -translate-x-1/2 border-t border-l',
       left: '-right-1.5 top-1/2 -translate-y-1/2 border-t border-r',
