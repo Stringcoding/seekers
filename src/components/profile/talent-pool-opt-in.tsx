@@ -135,9 +135,8 @@ export const TalentPoolOptIn = ({
   initialData,
 }: TalentPoolOptInProps) => {
   const { user, loading: authLoading } = useAuth();
-  // Fixed: Changed to Option 2 for consistency
-  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
-  const supabase: any = createClient();
+  const { addSuccess, addError } = useToast();
+  const supabase = createClient();
 
   const [isLoading, setIsLoading] = useState(initialLoading);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -243,6 +242,12 @@ export const TalentPoolOptIn = ({
 
   // Handle opt-in
   const handleOptIn = async () => {
+    // ✅ FIXED: Check if user exists before proceeding
+    if (!user) {
+      addError('Please sign in to join the Talent Pool');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -273,13 +278,11 @@ export const TalentPoolOptIn = ({
 
       setIsOptedIn(true);
       setProfile((prev: any) => ({ ...prev, opt_in_talent_pool: true }));
-      // Fixed: Using Option 2
       addSuccess('You have been added to the Talent Pool! 🎉');
       onOptIn?.();
 
     } catch (error: any) {
       console.error('Error opting in:', error);
-      // Fixed: Using Option 2
       addError('Failed to opt in to Talent Pool');
     } finally {
       setIsSubmitting(false);
@@ -288,6 +291,12 @@ export const TalentPoolOptIn = ({
 
   // Handle opt-out
   const handleOptOut = async () => {
+    // ✅ FIXED: Check if user exists before proceeding
+    if (!user) {
+      addError('Please sign in to manage your Talent Pool status');
+      return;
+    }
+
     if (!confirm('Are you sure you want to opt out of the Talent Pool?')) return;
 
     setIsSubmitting(true);
@@ -309,13 +318,11 @@ export const TalentPoolOptIn = ({
 
       setIsOptedIn(false);
       setProfile((prev: any) => ({ ...prev, opt_in_talent_pool: false }));
-      // Fixed: Using Option 2
       addSuccess('You have been removed from the Talent Pool');
       onOptOut?.();
 
     } catch (error: any) {
       console.error('Error opting out:', error);
-      // Fixed: Using Option 2
       addError('Failed to opt out of Talent Pool');
     } finally {
       setIsSubmitting(false);
@@ -324,6 +331,12 @@ export const TalentPoolOptIn = ({
 
   // Handle save preferences
   const handleSavePreferences = async () => {
+    // ✅ FIXED: Check if user exists before proceeding
+    if (!user) {
+      addError('Please sign in to save your preferences');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -344,14 +357,12 @@ export const TalentPoolOptIn = ({
 
       if (error) throw error;
 
-      // Fixed: Using Option 2
       addSuccess('Preferences saved successfully!');
       onUpdate?.(formData);
       setShowSettings(false);
 
     } catch (error: any) {
       console.error('Error saving preferences:', error);
-      // Fixed: Using Option 2
       addError('Failed to save preferences');
     } finally {
       setIsSubmitting(false);
