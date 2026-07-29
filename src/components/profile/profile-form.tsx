@@ -101,6 +101,7 @@ export interface ProfileFormData {
   is_public: boolean;
   email_notifications: boolean;
   job_alerts: boolean;
+  // ✅ FIXED: Use 'any' type for index signature to avoid number index issues
   [key: string]: any;
 }
 
@@ -157,7 +158,6 @@ export const ProfileForm = ({
   variant = 'default',
 }: ProfileFormProps) => {
   const { user, loading: authLoading } = useAuth();
-  // ✅ FIXED: Use individual toast methods
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
@@ -296,8 +296,9 @@ export const ProfileForm = ({
   // Handle changes
   const handleChange = (field: keyof ProfileFormData, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      validateField(field, value);
+    if (errors[field as string]) {
+      // ✅ FIXED: Convert field to string when passing to validateField
+      validateField(field as string, value);
     }
   };
 
@@ -600,7 +601,7 @@ export const ProfileForm = ({
             <label className="text-sm font-semibold text-foreground mb-1.5 block">Employer</label>
             <Input
               value={formData.employer}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>)  => handleChange('employer', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('employer', e.target.value)}
               className="rounded-2xl bg-white/5 border-white/10 text-foreground h-12 px-4 focus:border-primary/50"
               placeholder="Company or organization"
               disabled={readOnly}
