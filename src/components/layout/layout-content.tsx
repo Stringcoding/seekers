@@ -2,9 +2,16 @@
 
 import { usePathname } from 'next/navigation';
 import Header from './header';
-import AdminHeader from './admin-header'; // ✅ New component for admin
 import Footer from './footer';
 import { cn } from '@/lib/utils/cn';
+
+// ✅ Dynamic import for AdminHeader to avoid potential issues
+import dynamic from 'next/dynamic';
+
+const AdminHeader = dynamic(() => import('./admin-header'), {
+  ssr: false,
+  loading: () => null,
+});
 
 interface LayoutContentProps {
   children: React.ReactNode;
@@ -13,15 +20,22 @@ interface LayoutContentProps {
 export function LayoutContent({ children }: LayoutContentProps) {
   const pathname = usePathname();
   
-  // ✅ Define routes where header and footer should be hidden
+  // ✅ Routes where header and footer should be hidden (auth pages)
   const hideHeaderFooterRoutes = [
     '/sign-in',
     '/sign-up',
+    '/forgot-password',
+    '/reset-password',
   ];
   
-  // ✅ Define admin routes (show admin header instead of regular header)
+  // ✅ Admin routes (show admin header instead of regular header)
   const adminRoutes = [
     '/admin',
+  ];
+  
+  // ✅ Dashboard routes (show regular header but hide footer?)
+  const dashboardRoutes = [
+    '/dashboard',
   ];
   
   const shouldHideHeaderFooter = hideHeaderFooterRoutes.some((route) => 
@@ -31,6 +45,15 @@ export function LayoutContent({ children }: LayoutContentProps) {
   const isAdminRoute = adminRoutes.some((route) => 
     pathname === route || pathname?.startsWith(route)
   );
+  
+  const isDashboardRoute = dashboardRoutes.some((route) => 
+    pathname === route || pathname?.startsWith(route)
+  );
+  
+  // Determine which header to show
+  const showAdminHeader = !shouldHideHeaderFooter && isAdminRoute;
+  const showRegularHeader = !shouldHideHeaderFooter && !isAdminRoute;
+  const showFooter = !shouldHideHeaderFooter;
   
   return (
     <div className="relative flex min-h-screen flex-col">
@@ -43,8 +66,8 @@ export function LayoutContent({ children }: LayoutContentProps) {
       </a>
 
       {/* ✅ Conditionally render appropriate header */}
-      {!shouldHideHeaderFooter && isAdminRoute && <AdminHeader />}
-      {!shouldHideHeaderFooter && !isAdminRoute && <Header />}
+      {showAdminHeader && <AdminHeader />}
+      {showRegularHeader && <Header />}
 
       <main 
         id="main-content" 
@@ -58,7 +81,9 @@ export function LayoutContent({ children }: LayoutContentProps) {
       </main>
 
       {/* ✅ Conditionally render Footer */}
-      {!shouldHideHeaderFooter && <Footer />}
+      {showFooter && <Footer />}
     </div>
   );
 }
+
+export default LayoutContent;
