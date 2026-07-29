@@ -318,8 +318,9 @@ export default function JobsPage() {
       companyLogo: job.company_logo ?? undefined,
       location: job.location || 'Remote',
       salary: job.salary || '',
-      salaryMin: job.salary_min,
-      salaryMax: job.salary_max,
+      // ✅ FIX: Convert null to undefined
+      salaryMin: job.salary_min ?? undefined,
+      salaryMax: job.salary_max ?? undefined,
       salaryCurrency: job.salary_currency || 'USD',
       salaryType: salaryTypeMap[job.salary_type || ''] || 'hourly',
       postedAt: job.posted_at,
@@ -329,7 +330,8 @@ export default function JobsPage() {
       isFeatured: job.is_featured,
       isRemote: job.is_remote,
       isUrgent: job.is_urgent,
-      experienceLevel: job.experience_level as 'entry' | 'mid' | 'senior' | 'lead' | undefined,
+      // ✅ FIX: Convert null to undefined
+      experienceLevel: job.experience_level as 'entry' | 'mid' | 'senior' | 'lead' | undefined ?? undefined,
       views: job.views,
       applicationCount: job.application_count,
     };
