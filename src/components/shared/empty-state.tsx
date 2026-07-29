@@ -88,6 +88,7 @@ export interface EmptyStateProps {
   className?: string;
   variant?: 'default' | 'compact' | 'minimal' | 'hero';
   loading?: boolean;
+  // ✅ FIXED: Use a more specific type or keep as any with a type guard
   illustration?: 'default' | 'search' | 'jobs' | 'companies' | 'users' | 'settings' | 'custom' | any;
   size?: 'sm' | 'default' | 'lg' | 'xl';
   showBorder?: boolean;
@@ -105,6 +106,19 @@ const ILLUSTRATIONS = {
   users: <Users className="h-10 w-10 text-rose-500" />,
   settings: <Settings className="h-10 w-10 text-rose-500" />,
   custom: null,
+};
+
+// ✅ FIXED: Define valid illustration keys as a type
+type IllustrationKey = keyof typeof ILLUSTRATIONS;
+
+// ✅ FIXED: Helper function to safely get illustration
+const getSafeIllustration = (illustration: any) => {
+  if (!illustration) return ILLUSTRATIONS.default;
+  // Check if it's a valid key
+  if (typeof illustration === 'string' && illustration in ILLUSTRATIONS) {
+    return ILLUSTRATIONS[illustration as IllustrationKey];
+  }
+  return ILLUSTRATIONS.default;
 };
 
 // Size styles
@@ -165,10 +179,11 @@ export const EmptyState = ({
 }: EmptyStateProps) => {
   const [isHovered, setIsHovered] = useState(false);
 
+  // ✅ FIXED: Safely get the illustration
   const getIllustration = () => {
     if (icon) return icon;
     if (illustration === 'custom') return null;
-    return ILLUSTRATIONS[illustration] || ILLUSTRATIONS.default;
+    return getSafeIllustration(illustration);
   };
 
   // Loading state with glassmorphism placeholders
