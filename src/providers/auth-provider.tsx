@@ -412,4 +412,5 @@ export const useRequireAdmin = (redirectTo?: string) => {
   return { user, loading, isAuthenticated, isAdmin };
 };
 
+
 export default AuthProvider;
