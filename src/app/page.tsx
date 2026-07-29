@@ -58,11 +58,27 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     .eq('is_verified', true)
     .limit(12);
 
-  // 4. Fetch Category counts for the Popular section
-  const { data: categoryCounts } = await supabase
+  // 4. ✅ FIXED: Get category counts without .group()
+  // Instead of .group(), fetch all job_categories and count them manually
+  const { data: categoryData } = await supabase
     .from('job_categories')
-    .select('category_id, count')
-    .group('category_id');
+    .select(`
+      category_id,
+      categories (
+        name
+      )
+    `);
+
+  // Count categories manually
+  const categoryCounts: Record<string, number> = {};
+  if (categoryData) {
+    categoryData.forEach((item: any) => {
+      const catId = item.category_id;
+      if (catId) {
+        categoryCounts[catId] = (categoryCounts[catId] || 0) + 1;
+      }
+    });
+  }
 
   // Fallback companies if none exist
   const companies = companiesData && companiesData.length > 0 ? companiesData : [
