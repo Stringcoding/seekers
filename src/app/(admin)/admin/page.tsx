@@ -83,7 +83,6 @@ interface RecentApplication {
 export default function AdminDashboard() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  // ✅ FIXED: Use individual toast methods
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
@@ -107,11 +106,20 @@ export default function AdminDashboard() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [timeRange, setTimeRange] = useState('7d');
 
-  // Check admin access
+  // ✅ FIXED: Redirect to sign-in if not authenticated or not admin
   useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push('/');
-      addError('Access denied. Admin privileges required.');
+    if (!authLoading) {
+      if (!user) {
+        // If not logged in, redirect to sign-in with return URL
+        router.push('/sign-in?redirect=/admin');
+        return;
+      }
+      if (!isAdmin) {
+        // If logged in but not admin, redirect to home
+        addError('Access denied. Admin privileges required.');
+        router.push('/');
+        return;
+      }
     }
   }, [user, authLoading, isAdmin, router, addError]);
 
@@ -280,7 +288,7 @@ export default function AdminDashboard() {
 
       setRecentApplications(recentApps);
 
-      // 9. Set stats - ✅ FIXED: Added null checks
+      // 9. Set stats
       setStats({
         totalJobs: totalJobs || 0,
         activeJobs: activeJobs || 0,
@@ -327,8 +335,32 @@ export default function AdminDashboard() {
     return colors[s] || 'bg-muted/50 text-muted-foreground border-border/40';
   };
 
+  // ✅ FIXED: Handle loading state with redirect
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center space-y-4">
+          <div className="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto" />
+          <p className="text-muted-foreground">Authenticating...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // If not authenticated or not admin, don't render (redirect happens in useEffect)
+  if (!user || !isAdmin) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center space-y-4">
+          <div className="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto" />
+          <p className="text-muted-foreground">Redirecting...</p>
+        </div>
+      </div>
+    );
+  }
+
   // Loading Skeleton State
-  if (isLoading || authLoading) {
+  if (isLoading) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-7xl">
         <div className="space-y-6">
@@ -345,28 +377,6 @@ export default function AdminDashboard() {
             <Skeleton className="h-[420px] lg:col-span-2 rounded-2xl bg-muted/30 border border-white/5" />
             <Skeleton className="h-[420px] rounded-2xl bg-muted/30 border border-white/5" />
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Unauthorized Access State
-  if (!isAdmin) {
-    return (
-      <div className="container mx-auto px-4 py-16 text-center max-w-md">
-        <div className="p-8 backdrop-blur-xl bg-card/40 border border-destructive/20 rounded-3xl shadow-2xl">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-destructive/10 border border-destructive/20 flex items-center justify-center mb-5 text-destructive shadow-lg shadow-destructive/10">
-            <Shield className="h-8 w-8" />
-          </div>
-          <h1 className="text-2xl font-bold font-heading mb-2">Access Restricted</h1>
-          <p className="text-sm text-muted-foreground mb-6">
-            You require administrator authorization to access this dashboard.
-          </p>
-          <Link href="/">
-            <Button className="w-full rounded-xl bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25">
-              Return to Homepage
-            </Button>
-          </Link>
         </div>
       </div>
     );
