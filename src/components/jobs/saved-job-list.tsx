@@ -101,8 +101,7 @@ export const SavedJobList = ({
 }: SavedJobListProps) => {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  // Fixed: Changed to Option 2 for consistency
-  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
+  const { addSuccess, addError } = useToast();
   const supabase = createClient();
 
   // State
@@ -191,11 +190,26 @@ export const SavedJobList = ({
 
         if (error) throw error;
 
-        setSavedJobs(data || []);
-        setFilteredJobs(data || []);
+        // ✅ FIXED: Normalize Supabase response to match SavedJob type structure
+        const transformedData: SavedJob[] = (data || []).map((item: any) => {
+          const jobData = Array.isArray(item.jobs) ? item.jobs[0] : item.jobs;
+          let companyData = null;
+          if (jobData) {
+            companyData = Array.isArray(jobData.companies) ? jobData.companies[0] : jobData.companies;
+          }
+          return {
+            ...item,
+            jobs: jobData ? {
+              ...jobData,
+              companies: companyData || null,
+            } : null,
+          };
+        });
+
+        setSavedJobs(transformedData);
+        setFilteredJobs(transformedData);
       } catch (error: any) {
         console.error('Error fetching saved jobs:', error);
-        // Fixed: Using Option 2
         addError('Failed to load saved jobs');
       } finally {
         setIsLoading(false);
@@ -258,12 +272,10 @@ export const SavedJobList = ({
       if (error) throw error;
 
       setSavedJobs(prev => prev.filter(job => job.id !== savedJobId));
-      // Fixed: Using Option 2
       addSuccess('Job removed from saved list');
       onRemove?.(savedJobId);
     } catch (error: any) {
       console.error('Error removing saved job:', error);
-      // Fixed: Using Option 2
       addError('Failed to remove job');
     } finally {
       setIsRemoving(null);
@@ -288,11 +300,9 @@ export const SavedJobList = ({
       setSavedJobs(prev => prev.filter(job =>
         !filteredJobs.some(fj => fj.id === job.id)
       ));
-      // Fixed: Using Option 2
       addSuccess('All saved jobs removed');
     } catch (error: any) {
       console.error('Error removing all saved jobs:', error);
-      // Fixed: Using Option 2
       addError('Failed to remove jobs');
     }
   };
@@ -314,7 +324,7 @@ export const SavedJobList = ({
   };
 
   // Get type badge style
-  const getTypeBadgeStyle = (type: string) => {
+  const getTypeBadgeStyle = (type: string | undefined) => {
     switch (type) {
       case 'contract':
         return 'bg-blue-500/15 border-blue-500/30 text-blue-400';
