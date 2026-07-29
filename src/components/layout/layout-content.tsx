@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import Header from './header';
+import AdminHeader from './admin-header'; // ✅ New component for admin
 import Footer from './footer';
 import { cn } from '@/lib/utils/cn';
 
@@ -12,15 +13,22 @@ interface LayoutContentProps {
 export function LayoutContent({ children }: LayoutContentProps) {
   const pathname = usePathname();
   
-  // Define routes where header and footer should be hidden
+  // ✅ Define routes where header and footer should be hidden
   const hideHeaderFooterRoutes = [
     '/sign-in',
     '/sign-up',
-    '/dashboard',
+  ];
+  
+  // ✅ Define admin routes (show admin header instead of regular header)
+  const adminRoutes = [
     '/admin',
   ];
   
   const shouldHideHeaderFooter = hideHeaderFooterRoutes.some((route) => 
+    pathname === route || pathname?.startsWith(route)
+  );
+  
+  const isAdminRoute = adminRoutes.some((route) => 
     pathname === route || pathname?.startsWith(route)
   );
   
@@ -34,21 +42,22 @@ export function LayoutContent({ children }: LayoutContentProps) {
         Skip to main content
       </a>
 
-      {/* Conditionally render Header */}
-      {!shouldHideHeaderFooter && <Header />}
+      {/* ✅ Conditionally render appropriate header */}
+      {!shouldHideHeaderFooter && isAdminRoute && <AdminHeader />}
+      {!shouldHideHeaderFooter && !isAdminRoute && <Header />}
 
       <main 
         id="main-content" 
         className={cn(
           "flex-1",
-          // Add padding-top only when header is visible
+          // ✅ Add padding-top only when header is visible
           !shouldHideHeaderFooter && "pt-16 md:pt-20"
         )}
       >
         {children}
       </main>
 
-      {/* Conditionally render Footer */}
+      {/* ✅ Conditionally render Footer */}
       {!shouldHideHeaderFooter && <Footer />}
     </div>
   );
