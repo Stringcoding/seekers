@@ -4,14 +4,24 @@ import React, { useState, useRef, useEffect } from 'react';
 import { cn } from '@/lib/utils/cn';
 
 // =============================================
-// 1. TEXTAREA COMPONENT
+// 1. TYPES
+// =============================================
+
+// ✅ FIXED: Define specific types instead of using any
+type TextareaVariant = 'default' | 'outline' | 'ghost' | 'filled' | 'premium';
+type TextareaSize = 'sm' | 'default' | 'lg';
+type TextareaRounded = 'none' | 'sm' | 'default' | 'lg' | 'full';
+type TextareaState = 'default' | 'error' | 'success' | 'warning';
+
+// =============================================
+// 2. TEXTAREA COMPONENT
 // =============================================
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
-  variant?: 'default' | 'outline' | 'ghost' | 'filled' | 'premium';
-  size?: 'sm' | 'default' | 'lg';
-  rounded?: 'none' | 'sm' | 'default' | 'lg' | 'full';
-  state?: 'default' | 'error' | 'success' | 'warning';
+  variant?: TextareaVariant;
+  size?: TextareaSize;
+  rounded?: TextareaRounded;
+  state?: TextareaState;
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
   label?: string;
@@ -26,8 +36,60 @@ export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextArea
   maxChars?: number;
   wordCount?: boolean;
   maxWords?: number;
-  [key: string]: any;
 }
+
+// ✅ FIXED: Helper function to safely get variant styles
+const getVariantStyles = (variant: TextareaVariant): string => {
+  const variantStyles: Record<TextareaVariant, string> = {
+    default:
+      'bg-card/40 dark:bg-black/20 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] hover:border-primary/40 focus:bg-card/60',
+    outline:
+      'bg-transparent backdrop-blur-md border-2 border-white/20 dark:border-white/10 hover:border-primary/40 focus:border-primary/60 focus:bg-white/5',
+    ghost:
+      'bg-transparent border-transparent hover:bg-white/10 dark:hover:bg-white/5 focus:bg-white/10 dark:focus:bg-white/5 focus:border-primary/30',
+    filled:
+      'bg-muted/50 backdrop-blur-2xl border-transparent hover:bg-muted/70 focus:bg-background/60 focus:border-primary/40',
+    premium:
+      'bg-gradient-to-br from-white/10 to-white/5 dark:from-white/5 dark:to-transparent backdrop-blur-2xl border border-white/30 dark:border-white/10 shadow-lg hover:shadow-xl hover:border-primary/40 focus:border-primary/50',
+  };
+  return variantStyles[variant] || variantStyles.default;
+};
+
+// ✅ FIXED: Helper function to safely get size styles
+const getSizeStyles = (size: TextareaSize): string => {
+  const sizeStyles: Record<TextareaSize, string> = {
+    sm: 'text-xs px-3 py-2 min-h-[60px]',
+    default: 'text-sm px-4 py-3 min-h-[80px]',
+    lg: 'text-base px-5 py-4 min-h-[100px]',
+  };
+  return sizeStyles[size] || sizeStyles.default;
+};
+
+// ✅ FIXED: Helper function to safely get rounded styles
+const getRoundedStyles = (rounded: TextareaRounded): string => {
+  const roundedStyles: Record<TextareaRounded, string> = {
+    none: 'rounded-none',
+    sm: 'rounded-md',
+    default: 'rounded-xl',
+    lg: 'rounded-2xl',
+    full: 'rounded-[2rem]',
+  };
+  return roundedStyles[rounded] || roundedStyles.default;
+};
+
+// ✅ FIXED: Helper function to safely get state styles
+const getStateStyles = (state: TextareaState): string => {
+  const stateStyles: Record<TextareaState, string> = {
+    default: 'focus-visible:shadow-[0_0_15px_rgba(59,130,246,0.15)] focus-visible:border-primary/50',
+    error:
+      'border-destructive/50 bg-destructive/5 focus-visible:border-destructive focus-visible:shadow-[0_0_15px_rgba(239,68,68,0.2)]',
+    success:
+      'border-emerald-500/50 bg-emerald-500/5 focus-visible:border-emerald-500 focus-visible:shadow-[0_0_15px_rgba(16,185,129,0.2)]',
+    warning:
+      'border-amber-500/50 bg-amber-500/5 focus-visible:border-amber-500 focus-visible:shadow-[0_0_15px_rgba(245,158,11,0.2)]',
+  };
+  return stateStyles[state] || stateStyles.default;
+};
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
   (
@@ -120,46 +182,11 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       return text.trim().split(/\s+/).filter(Boolean).length;
     };
 
-    // Glassmorphism Variant styles
-    const variantStyles = {
-      default:
-        'bg-card/40 dark:bg-black/20 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)] hover:border-primary/40 focus:bg-card/60',
-      outline:
-        'bg-transparent backdrop-blur-md border-2 border-white/20 dark:border-white/10 hover:border-primary/40 focus:border-primary/60 focus:bg-white/5',
-      ghost:
-        'bg-transparent border-transparent hover:bg-white/10 dark:hover:bg-white/5 focus:bg-white/10 dark:focus:bg-white/5 focus:border-primary/30',
-      filled:
-        'bg-muted/50 backdrop-blur-2xl border-transparent hover:bg-muted/70 focus:bg-background/60 focus:border-primary/40',
-      premium:
-        'bg-gradient-to-br from-white/10 to-white/5 dark:from-white/5 dark:to-transparent backdrop-blur-2xl border border-white/30 dark:border-white/10 shadow-lg hover:shadow-xl hover:border-primary/40 focus:border-primary/50',
-    };
-
-    // Size styles
-    const sizeStyles = {
-      sm: 'text-xs px-3 py-2 min-h-[60px]',
-      default: 'text-sm px-4 py-3 min-h-[80px]',
-      lg: 'text-base px-5 py-4 min-h-[100px]',
-    };
-
-    // Rounded styles
-    const roundedStyles = {
-      none: 'rounded-none',
-      sm: 'rounded-md',
-      default: 'rounded-xl',
-      lg: 'rounded-2xl',
-      full: 'rounded-[2rem]',
-    };
-
-    // State styles (Glowing borders)
-    const stateStyles = {
-      default: 'focus-visible:shadow-[0_0_15px_rgba(59,130,246,0.15)] focus-visible:border-primary/50',
-      error:
-        'border-destructive/50 bg-destructive/5 focus-visible:border-destructive focus-visible:shadow-[0_0_15px_rgba(239,68,68,0.2)]',
-      success:
-        'border-emerald-500/50 bg-emerald-500/5 focus-visible:border-emerald-500 focus-visible:shadow-[0_0_15px_rgba(16,185,129,0.2)]',
-      warning:
-        'border-amber-500/50 bg-amber-500/5 focus-visible:border-amber-500 focus-visible:shadow-[0_0_15px_rgba(245,158,11,0.2)]',
-    };
+    // ✅ FIXED: Use helper functions
+    const variantClass = getVariantStyles(variant as TextareaVariant);
+    const sizeClass = getSizeStyles(size as TextareaSize);
+    const roundedClass = getRoundedStyles(rounded as TextareaRounded);
+    const stateClass = getStateStyles(inputState as TextareaState);
 
     // Padding for icon
     const iconPadding = icon ? (iconPosition === 'left' ? 'pl-11' : 'pr-11') : '';
@@ -230,10 +257,10 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
               'focus-visible:outline-none',
               'disabled:cursor-not-allowed disabled:opacity-50',
               'resize-y scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent',
-              variantStyles[variant],
-              sizeStyles[size],
-              roundedStyles[rounded],
-              stateStyles[inputState],
+              variantClass,
+              sizeClass,
+              roundedClass,
+              stateClass,
               iconPadding,
               className
             )}
@@ -296,7 +323,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
 Textarea.displayName = 'Textarea';
 
 // =============================================
-// 2. CODE TEXTAREA
+// 3. CODE TEXTAREA
 // =============================================
 
 export interface CodeTextareaProps extends TextareaProps {
@@ -319,7 +346,7 @@ export const CodeTextarea = React.forwardRef<HTMLTextAreaElement, CodeTextareaPr
         )}
         <Textarea
           ref={ref}
-          variant="ghost" // Override inner styling to merge with parent wrapper
+          variant="ghost"
           rounded="none"
           className={cn(
             'font-mono text-[13px] leading-relaxed',
@@ -337,7 +364,7 @@ export const CodeTextarea = React.forwardRef<HTMLTextAreaElement, CodeTextareaPr
 CodeTextarea.displayName = 'CodeTextarea';
 
 // =============================================
-// 3. MARKDOWN TEXTAREA
+// 4. MARKDOWN TEXTAREA
 // =============================================
 
 export interface MarkdownTextareaProps extends TextareaProps {
@@ -426,7 +453,7 @@ export const MarkdownTextarea = React.forwardRef<HTMLTextAreaElement, MarkdownTe
         ) : (
           <Textarea 
             ref={ref} 
-            variant="ghost" // removes inner borders to rely on wrapper styling
+            variant="ghost"
             rounded="none"
             className={cn('border-none shadow-none focus-visible:shadow-none focus-visible:ring-0', className)} 
             {...props} 
@@ -440,7 +467,7 @@ export const MarkdownTextarea = React.forwardRef<HTMLTextAreaElement, MarkdownTe
 MarkdownTextarea.displayName = 'MarkdownTextarea';
 
 // =============================================
-// 4. EXPORTS
+// 5. EXPORTS
 // =============================================
 
 export default Textarea;
