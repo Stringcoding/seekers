@@ -172,19 +172,22 @@ export default function JobDetailPage() {
 
         const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
 
-        // ✅ FIXED: Properly handle company data with null check
-        const companyData = jobData.companies;
-        const company = companyData ? {
-          id: companyData.id,
-          name: companyData.name,
-          slug: companyData.slug,
-          logo_url: companyData.logo_url || null,
-          description: companyData.description || null,
-          website_url: companyData.website_url || null,
-          is_verified: companyData.is_verified || false,
+        // ✅ FIXED: Safely handle if companyData is returned as an array or single object
+        const rawCompany = Array.isArray(jobData.companies) 
+          ? jobData.companies[0] 
+          : jobData.companies;
+
+        const company = rawCompany ? {
+          id: rawCompany.id,
+          name: rawCompany.name,
+          slug: rawCompany.slug,
+          logo_url: rawCompany.logo_url || null,
+          description: rawCompany.description || null,
+          website_url: rawCompany.website_url || null,
+          is_verified: rawCompany.is_verified || false,
         } : null;
 
-        // ✅ FIXED: Use correct column names from schema
+        // ✅ Use correct column names from schema
         const jobWithDetails: Job = {
           id: jobData.id,
           title: jobData.title,
@@ -245,7 +248,8 @@ export default function JobDetailPage() {
 
         if (!relatedError && relatedData) {
           const related = relatedData.map((r: any) => {
-            const companyName = r.companies?.name || 'Unknown';
+            const relCompany = Array.isArray(r.companies) ? r.companies[0] : r.companies;
+            const companyName = relCompany?.name || 'Unknown';
             return {
               id: r.id,
               title: r.title,
