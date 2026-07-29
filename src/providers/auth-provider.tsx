@@ -51,16 +51,56 @@ export const AuthProvider = ({
   const router = useRouter();
   const supabase = createClient();
 
-  // Check if user is admin
-  const checkAdminStatus = useCallback((user: AuthUser | null) => {
+  // ✅ FIXED: Check admin status from both metadata and profiles table
+  const checkAdminStatus = useCallback(async (user: AuthUser | null): Promise<boolean> => {
     if (!user) return false;
-    const role = user.user_metadata?.role || user.app_metadata?.role;
+    
+    // First check user_metadata
+    let role = user.user_metadata?.role || user.app_metadata?.role;
+    
+    // If not found in metadata, check profiles table
+    if (!role) {
+      try {
+        const { data: profile, error } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+        
+        if (!error && profile) {
+          role = profile.role;
+        }
+      } catch (error) {
+        console.error('Error fetching profile role:', error);
+      }
+    }
+    
     return role === 'admin' || role === 'super_admin';
-  }, []);
+  }, [supabase]);
 
-  // Helper to convert User to AuthUser
-  const toAuthUser = useCallback((user: User | null): AuthUser | null => {
+  // Helper to convert User to AuthUser with role from profiles
+  const toAuthUser = useCallback(async (user: User | null): Promise<AuthUser | null> => {
     if (!user) return null;
+    
+    let role = user.user_metadata?.role || user.app_metadata?.role;
+    
+    // If no role in metadata, check profiles
+    if (!role) {
+      try {
+        const { data: profile, error } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+        
+        if (!error && profile) {
+          role = profile.role;
+        }
+      } catch (error) {
+        console.error('Error fetching profile role:', error);
+      }
+    }
+    
     return {
       ...user,
       user_metadata: {
@@ -68,10 +108,10 @@ export const AuthProvider = ({
         full_name: user.user_metadata?.full_name || '',
         avatar_url: user.user_metadata?.avatar_url || '',
         username: user.user_metadata?.username || '',
-        role: user.user_metadata?.role || '',
+        role: role || '',
       },
     } as AuthUser;
-  }, []);
+  }, [supabase]);
 
   // Refresh session
   const refreshSession = useCallback(async () => {
@@ -81,9 +121,9 @@ export const AuthProvider = ({
 
       if (currentSession) {
         setSession(currentSession);
-        const authUser = toAuthUser(currentSession.user);
+        const authUser = await toAuthUser(currentSession.user);
         setUser(authUser);
-        const adminStatus = checkAdminStatus(authUser);
+        const adminStatus = await checkAdminStatus(authUser);
         setIsAdmin(adminStatus);
         onAuthStateChange?.(authUser);
       } else {
@@ -111,9 +151,9 @@ export const AuthProvider = ({
         switch (event) {
           case 'SIGNED_IN':
             setSession(newSession);
-            const authUser = toAuthUser(newSession?.user || null);
+            const authUser = await toAuthUser(newSession?.user || null);
             setUser(authUser);
-            const adminStatus = checkAdminStatus(authUser);
+            const adminStatus = await checkAdminStatus(authUser);
             setIsAdmin(adminStatus);
             onAuthStateChange?.(authUser);
 
@@ -133,13 +173,14 @@ export const AuthProvider = ({
 
           case 'TOKEN_REFRESHED':
             setSession(newSession);
-            setUser(toAuthUser(newSession?.user || null));
+            const refreshedUser = await toAuthUser(newSession?.user || null);
+            setUser(refreshedUser);
             break;
 
           case 'USER_UPDATED':
-            const updatedAuthUser = toAuthUser(newSession?.user || null);
+            const updatedAuthUser = await toAuthUser(newSession?.user || null);
             setUser(updatedAuthUser);
-            const updatedAdminStatus = checkAdminStatus(updatedAuthUser);
+            const updatedAdminStatus = await checkAdminStatus(updatedAuthUser);
             setIsAdmin(updatedAdminStatus);
             onAuthStateChange?.(updatedAuthUser);
             break;
@@ -169,9 +210,9 @@ export const AuthProvider = ({
       if (error) return { error };
 
       setSession(data.session);
-      const authUser = toAuthUser(data.user);
+      const authUser = await toAuthUser(data.user);
       setUser(authUser);
-      const adminStatus = checkAdminStatus(authUser);
+      const adminStatus = await checkAdminStatus(authUser);
       setIsAdmin(adminStatus);
       onAuthStateChange?.(authUser);
 
@@ -204,10 +245,10 @@ export const AuthProvider = ({
 
       // If email confirmation is required, user might be null
       if (data.user) {
-        const authUser = toAuthUser(data.user);
+        const authUser = await toAuthUser(data.user);
         setUser(authUser);
         setSession(data.session);
-        const adminStatus = checkAdminStatus(authUser);
+        const adminStatus = await checkAdminStatus(authUser);
         setIsAdmin(adminStatus);
         onAuthStateChange?.(authUser);
         return { error: null, user: authUser };
@@ -411,6 +452,5 @@ export const useRequireAdmin = (redirectTo?: string) => {
 
   return { user, loading, isAuthenticated, isAdmin };
 };
-
 
 export default AuthProvider;
