@@ -24,7 +24,8 @@ import {
   Brain,
   Code2,
   ExternalLink,
-  Building2
+  Building2,
+  Globe
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -91,7 +92,6 @@ interface RelatedJob {
 export default function JobDetailPage() {
   const params = useParams();
   const router = useRouter();
-  // ✅ FIXED: Use individual toast methods
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
@@ -133,6 +133,8 @@ export default function JobDetailPage() {
             is_featured,
             is_urgent,
             posted_at,
+            views_count,
+            applications_count,
             countries,
             company_id,
             companies (
@@ -151,6 +153,11 @@ export default function JobDetailPage() {
 
         if (jobError) throw jobError;
 
+        if (!jobData) {
+          router.push('/jobs');
+          return;
+        }
+
         // Fetch categories
         const { data: categoryData, error: categoryError } = await supabase
           .from('job_categories')
@@ -165,19 +172,6 @@ export default function JobDetailPage() {
 
         const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
 
-        // Get view count
-        const { count: viewCount } = await supabase
-          .from('user_activity')
-          .select('*', { count: 'exact', head: true })
-          .eq('entity_id', jobData.id)
-          .eq('entity_type', 'job');
-
-        // Get application count
-        const { count: appCount } = await supabase
-          .from('applications')
-          .select('*', { count: 'exact', head: true })
-          .eq('job_id', jobData.id);
-
         // ✅ FIXED: Properly handle company data with null check
         const companyData = jobData.companies;
         const company = companyData ? {
@@ -190,6 +184,7 @@ export default function JobDetailPage() {
           is_verified: companyData.is_verified || false,
         } : null;
 
+        // ✅ FIXED: Use correct column names from schema
         const jobWithDetails: Job = {
           id: jobData.id,
           title: jobData.title,
@@ -199,7 +194,7 @@ export default function JobDetailPage() {
           responsibilities: jobData.responsibilities || '',
           benefits: jobData.benefits || '',
           location: jobData.location,
-          is_remote: jobData.is_remote || false,
+          is_remote: jobData.is_remote !== undefined ? jobData.is_remote : true,
           employment_type: jobData.employment_type || 'contract',
           salary_min: jobData.salary_min,
           salary_max: jobData.salary_max,
@@ -209,8 +204,8 @@ export default function JobDetailPage() {
           is_featured: jobData.is_featured || false,
           is_urgent: jobData.is_urgent || false,
           posted_at: jobData.posted_at,
-          views: viewCount || 0,
-          application_count: appCount || 0,
+          views: jobData.views_count || 0,
+          application_count: jobData.applications_count || 0,
           countries: jobData.countries || [],
           company: company,
           categories: categories,
@@ -218,7 +213,7 @@ export default function JobDetailPage() {
 
         setJob(jobWithDetails);
 
-        // Track view
+        // Track view - using the correct column name
         if (user) {
           await supabase.from('user_activity').insert({
             user_id: user.id,
@@ -249,16 +244,19 @@ export default function JobDetailPage() {
           .order('posted_at', { ascending: false });
 
         if (!relatedError && relatedData) {
-          const related = relatedData.map((r: any) => ({
-            id: r.id,
-            title: r.title,
-            slug: r.slug,
-            company: r.companies?.name || 'Unknown',
-            salary_min: r.salary_min,
-            salary_max: r.salary_max,
-            salary_currency: r.salary_currency || 'USD',
-            salary_type: r.salary_type || 'hourly',
-          }));
+          const related = relatedData.map((r: any) => {
+            const companyName = r.companies?.name || 'Unknown';
+            return {
+              id: r.id,
+              title: r.title,
+              slug: r.slug,
+              company: companyName,
+              salary_min: r.salary_min,
+              salary_max: r.salary_max,
+              salary_currency: r.salary_currency || 'USD',
+              salary_type: r.salary_type || 'hourly',
+            };
+          });
           setRelatedJobs(related);
         }
 
@@ -283,7 +281,9 @@ export default function JobDetailPage() {
       }
     };
 
-    fetchJob();
+    if (slug) {
+      fetchJob();
+    }
   }, [slug, supabase, addError, router, user]);
 
   // Copy link handler
@@ -308,7 +308,7 @@ export default function JobDetailPage() {
     }
   };
 
-  // Apply trigger simulation
+  // Apply handler
   const handleApply = () => {
     if (!user) {
       addError('Please sign in to apply for this role');
@@ -380,7 +380,7 @@ export default function JobDetailPage() {
     return 'Competitive';
   };
 
-  const getSalaryTypeLabel = (type?: string) => {
+  const getSalaryTypeLabel = (type?: string | null) => {
     const labels: Record<string, string> = {
       'hourly': '/hr',
       'yearly': '/yr',
@@ -404,7 +404,7 @@ export default function JobDetailPage() {
     return text.split('\n').filter(line => line.trim());
   };
 
-  const getExperienceLabel = (level: string) => {
+  const getExperienceLabel = (level: string | null) => {
     const labels: Record<string, string> = {
       'entry': 'Entry Level',
       'mid': 'Mid Level',
@@ -413,7 +413,7 @@ export default function JobDetailPage() {
       'director': 'Director',
       'executive': 'Executive',
     };
-    return labels[level] || level;
+    return labels[level || ''] || level || 'Not specified';
   };
 
   // Loading state
@@ -505,7 +505,11 @@ export default function JobDetailPage() {
                       )}
                     </div>
                     <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                      <MapPin className="h-3 w-3" /> {job.is_remote ? 'Remote' : job.location || 'Not specified'}
+                      {job.is_remote ? (
+                        <><Globe className="h-3 w-3" /> Remote</>
+                      ) : (
+                        <><MapPin className="h-3 w-3" /> {job.location || 'Not specified'}</>
+                      )}
                     </span>
                   </div>
                 </div>
@@ -550,9 +554,14 @@ export default function JobDetailPage() {
                     {getExperienceLabel(job.experience_level)}
                   </Badge>
                 )}
-                <Badge variant="outline" className="text-[10px] px-2 py-0.5">
+                <Badge variant="outline" className="text-[10px] px-2 py-0.5 capitalize">
                   {job.employment_type?.replace('-', ' ') || 'Contract'}
                 </Badge>
+                {job.is_remote && (
+                  <Badge variant="outline" className="text-[10px] px-2 py-0.5 text-emerald-500 border-emerald-500/30">
+                    <Globe className="h-3 w-3 mr-1" /> Remote
+                  </Badge>
+                )}
               </div>
 
               {/* Category Tag Chips */}
@@ -569,7 +578,7 @@ export default function JobDetailPage() {
               {/* Stats Footer */}
               <div className="pt-4 border-t flex flex-wrap items-center justify-between text-xs text-muted-foreground gap-3">
                 <div className="flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                  <DollarSign className="h-4 w-4" /> {formatSalary(job)}{getSalaryTypeLabel(job.salary_type || undefined)}
+                  <DollarSign className="h-4 w-4" /> {formatSalary(job)}{getSalaryTypeLabel(job.salary_type)}
                 </div>
                 <div className="flex items-center gap-4 text-[11px]">
                   <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Posted {getTimeAgo(job.posted_at)}</span>
@@ -709,7 +718,7 @@ export default function JobDetailPage() {
                 <div className="space-y-2 text-muted-foreground">
                   <div className="flex justify-between">
                     <span>Pay Rate:</span>
-                    <span className="font-semibold text-foreground">{formatSalary(job)}{getSalaryTypeLabel(job.salary_type || undefined)}</span>
+                    <span className="font-semibold text-foreground">{formatSalary(job)}{getSalaryTypeLabel(job.salary_type)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Location:</span>
@@ -723,6 +732,12 @@ export default function JobDetailPage() {
                     <span>Applicants:</span>
                     <span className="font-semibold text-foreground">{job.application_count}</span>
                   </div>
+                  {job.experience_level && (
+                    <div className="flex justify-between">
+                      <span>Experience:</span>
+                      <span className="font-semibold text-foreground">{getExperienceLabel(job.experience_level)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
