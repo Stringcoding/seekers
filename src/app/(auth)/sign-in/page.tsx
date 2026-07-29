@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -54,11 +54,11 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-export default function SignInPage() {
+// ✅ FIXED: Extract the main component logic to a separate function
+function SignInContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn, user } = useAuth();
-  // ✅ FIXED: Use individual toast methods
   const { addError, addSuccess, addInfo } = useToast();
 
   const [formData, setFormData] = useState({
@@ -500,5 +500,21 @@ export default function SignInPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+// ✅ FIXED: Export the page with Suspense boundary
+export default function SignInPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <Loader2 className="w-10 h-10 animate-spin text-primary mx-auto" />
+          <p className="text-sm font-medium text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    }>
+      <SignInContent />
+    </Suspense>
   );
 }
