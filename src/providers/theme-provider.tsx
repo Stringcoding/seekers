@@ -2,7 +2,8 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
-type ThemeMode = 'light' | 'dark' | 'system';
+// ✅ FIXED: Export the ThemeMode type so it can be imported elsewhere
+export type ThemeMode = 'light' | 'dark' | 'system';
 type ThemeColor = 'blue' | 'purple' | 'green' | 'red' | 'orange' | 'pink';
 
 interface ThemeContextType {
