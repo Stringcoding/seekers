@@ -322,13 +322,16 @@ export const JobList = ({
           `)
           .eq('job_id', job.id);
 
-        // ✅ FIXED: Extract category names with proper typing
+        // ✅ FIXED: Safely extract category names handling array or object inference
         const categoryNames: string[] = [];
         if (categoryData) {
           for (const item of categoryData) {
-            const name = item.categories?.name;
-            if (name && typeof name === 'string') {
-              categoryNames.push(name);
+            const rawCategories = item.categories as unknown as { name?: string } | { name?: string }[];
+            const cats = Array.isArray(rawCategories) ? rawCategories : [rawCategories];
+            for (const cat of cats) {
+              if (cat?.name && typeof cat.name === 'string') {
+                categoryNames.push(cat.name);
+              }
             }
           }
         }
