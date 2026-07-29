@@ -169,7 +169,8 @@ export const CountryStats = ({
           .select('id, name')
           .limit(50);
 
-        const companyMap = new Map();
+        // ✅ FIXED: Specify the type for the Map
+        const companyMap = new Map<string, string>();
         companiesData?.forEach((c: any) => companyMap.set(c.id, c.name));
 
         // 3. Get users by country
@@ -183,6 +184,7 @@ export const CountryStats = ({
           .select('id');
 
         // 5. Build country stats
+        // ✅ FIXED: Specify the type for the Map
         const countryMap = new Map<string, CountryStats>();
 
         // Process jobs
