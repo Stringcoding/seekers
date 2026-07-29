@@ -15,7 +15,6 @@ interface SelectContextType {
   setSelectedValue: (value: string | null) => void;
   selectedLabel: string | null;
   setSelectedLabel: (label: string | null) => void;
-  // ✅ FIXED: Use the correct ref type
   triggerRef: React.RefObject<HTMLButtonElement | null> | null;
   closeOnSelect: boolean;
   placeholder: string;
@@ -24,6 +23,8 @@ interface SelectContextType {
   setSearchQuery: (query: string) => void;
   filteredOptions: any[];
   setFilteredOptions: (options: any[]) => void;
+  // ✅ FIXED: Add disabled to context
+  disabled: boolean;
 }
 
 const SelectContext = createContext<SelectContextType | undefined>(undefined);
@@ -83,7 +84,6 @@ export const Select = ({
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredOptions, setFilteredOptions] = useState<any[]>(options);
-  // ✅ FIXED: Use correct ref type
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -158,6 +158,7 @@ export const Select = ({
     return () => document.removeEventListener('keydown', handleEscape);
   }, [isOpen]);
 
+  // ✅ FIXED: Add disabled to the context value
   const value = {
     isOpen,
     setIsOpen,
@@ -173,6 +174,7 @@ export const Select = ({
     setSearchQuery,
     filteredOptions,
     setFilteredOptions,
+    disabled,
   };
 
   return (
@@ -198,6 +200,7 @@ export const SelectTrigger = ({
   glow = false,
   ...props
 }: SelectTriggerProps) => {
+  // ✅ FIXED: disabled is now available in context
   const { isOpen, setIsOpen, selectedLabel, triggerRef, placeholder, disabled } = useSelect();
 
   const displayPlaceholder = propPlaceholder || placeholder;
