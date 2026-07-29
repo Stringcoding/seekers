@@ -95,8 +95,9 @@ const ROUNDED_STYLES = {
   sm: 'rounded-lg',
   default: 'rounded-xl',
   lg: 'rounded-2xl',
-  xl: 'rounded-3xl',
   full: 'rounded-full',
+  // ✅ FIXED: Added 'xl' as an alias for 'lg' to maintain compatibility
+  xl: 'rounded-2xl',
 };
 
 // =============================================
