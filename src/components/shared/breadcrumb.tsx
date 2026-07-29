@@ -54,6 +54,8 @@ import {
   Loader2,
   Bookmark
 } from 'lucide-react';
+// ✅ FIXED: Import Key from react-icons
+import { IoKey } from 'react-icons/io5';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -106,7 +108,8 @@ const ROUTE_LABELS: Record<string, { label: string; icon: any }> = {
   'sign-in': { label: 'Sign In', icon: <User className="h-4 w-4 text-rose-500" /> },
   'sign-up': { label: 'Sign Up', icon: <User className="h-4 w-4 text-rose-500" /> },
   'forgot-password': { label: 'Forgot Password', icon: <Mail className="h-4 w-4 text-rose-500" /> },
-  'reset-password': { label: 'Reset Password', icon: <Key className="h-4 w-4 text-rose-500" /> },
+  // ✅ FIXED: Use IoKey from react-icons
+  'reset-password': { label: 'Reset Password', icon: <IoKey className="h-4 w-4 text-rose-500" /> },
   'verify-email': { label: 'Verify Email', icon: <Mail className="h-4 w-4 text-rose-500" /> },
 };
 
