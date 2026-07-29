@@ -11,7 +11,6 @@ import {
   Layers,
   Settings,
   TrendingUp,
-  ReferralIcon,
   LogOut,
   Sparkles,
   ArrowRight,
@@ -26,8 +25,13 @@ import {
   Clock,
   CheckCircle,
   AlertCircle,
-  Loader2
+  Loader2,
+  Share2,
+  Link as LinkIcon
 } from 'lucide-react';
+// ✅ Import from react-icons
+import { IoAnalyticsOutline } from 'react-icons/io5';
+import { TbReferral } from 'react-icons/tb';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { cn } from '@/lib/utils/cn';
@@ -123,15 +127,17 @@ export default function AdminPage() {
     }
   };
 
-  // ✅ Navigation items
+  // ✅ Navigation items with react-icons
   const navItems = [
     { href: '/admin', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
     { href: '/admin/users', label: 'Users', icon: <Users className="h-4 w-4" /> },
     { href: '/admin/jobs', label: 'Jobs', icon: <Briefcase className="h-4 w-4" /> },
     { href: '/admin/companies', label: 'Companies', icon: <Building2 className="h-4 w-4" /> },
     { href: '/admin/categories', label: 'Categories', icon: <Layers className="h-4 w-4" /> },
-    { href: '/admin/referrals', label: 'Referrals', icon: <TrendingUp className="h-4 w-4" /> },
-    { href: '/admin/analytics', label: 'Analytics', icon: <TrendingUp className="h-4 w-4" /> },
+    // ✅ Using TbReferral from react-icons for Referrals
+    { href: '/admin/referrals', label: 'Referrals', icon: <TbReferral className="h-4 w-4" /> },
+    // ✅ Using IoAnalyticsOutline from react-icons for Analytics
+    { href: '/admin/analytics', label: 'Analytics', icon: <IoAnalyticsOutline className="h-4 w-4" /> },
     { href: '/admin/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
   ];
 
