@@ -169,9 +169,11 @@ export const CountryStats = ({
           .select('id, name')
           .limit(50);
 
-        // ✅ FIXED: Pass empty array to satisfy Map constructor signature
-        const companyMap: Map<string, string> = new Map([]);
-        companiesData?.forEach((c: any) => companyMap.set(c.id, c.name));
+        // ✅ FIXED: Use Record type instead of Map to avoid constructor issues
+        const companyMap: Record<string, string> = {};
+        companiesData?.forEach((c: any) => {
+          companyMap[c.id] = c.name;
+        });
 
         // 3. Get users by country
         const { data: usersData } = await supabase
@@ -184,15 +186,15 @@ export const CountryStats = ({
           .select('id');
 
         // 5. Build country stats
-        // ✅ FIXED: Pass empty array to satisfy Map constructor signature
-        const countryMap: Map<string, CountryStats> = new Map([]);
+        // ✅ FIXED: Use Record type instead of Map
+        const countryMap: Record<string, CountryStats> = {};
 
         // Process jobs
         jobsData?.forEach((job: any) => {
           if (job.countries && Array.isArray(job.countries)) {
             job.countries.forEach((country: string) => {
-              if (!countryMap.has(country)) {
-                countryMap.set(country, {
+              if (!countryMap[country]) {
+                countryMap[country] = {
                   code: getCountryCode(country),
                   name: country,
                   flag: getCountryFlag(country),
@@ -208,13 +210,13 @@ export const CountryStats = ({
                   top_skills: [],
                   trend: 'stable',
                   percentage: 0,
-                });
+                };
               }
-              const stats = countryMap.get(country)!;
+              const stats = countryMap[country];
               stats.jobs_count += 1;
               // Track companies
-              if (job.company_id && !stats.top_companies.includes(companyMap.get(job.company_id) || '')) {
-                stats.top_companies.push(companyMap.get(job.company_id) || '');
+              if (job.company_id && !stats.top_companies.includes(companyMap[job.company_id] || '')) {
+                stats.top_companies.push(companyMap[job.company_id] || '');
               }
               // Calculate salary
               if (job.salary_min && job.salary_max) {
@@ -226,8 +228,8 @@ export const CountryStats = ({
 
         // Process users
         usersData?.forEach((user: any) => {
-          if (user.country && countryMap.has(user.country)) {
-            const stats = countryMap.get(user.country)!;
+          if (user.country && countryMap[user.country]) {
+            const stats = countryMap[user.country];
             stats.users_count += 1;
           }
         });
@@ -236,7 +238,7 @@ export const CountryStats = ({
         const totalApps = appsData?.length || 0;
 
         // Convert to array and calculate additional metrics
-        const result = Array.from(countryMap.values()).map((stat) => {
+        const result = Object.values(countryMap).map((stat) => {
           // Calculate growth rate (mock based on jobs count for now)
           const growthRate = Math.round((stat.jobs_count / (stat.users_count || 1)) * 100);
           const percentage = Math.round((stat.jobs_count / (jobsData?.length || 1)) * 100);
