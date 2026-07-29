@@ -64,7 +64,8 @@ interface Job {
     isFeatured: boolean;
     isRemote: boolean;
     isUrgent: boolean;
-    experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director' | null;
+    // ✅ FIX: Change from null to undefined to match JobCard expected type
+    experienceLevel: 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined;
     views: number;
     applicationCount: number;
 }
@@ -349,13 +350,16 @@ export default function CategoryPage() {
                             'freelance': 'freelance',
                         };
 
-                        const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director'> = {
+                        const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined> = {
                             'entry': 'entry',
                             'mid': 'mid',
                             'senior': 'senior',
                             'lead': 'lead',
                             'director': 'director',
                         };
+
+                        // ✅ FIX: Convert null to undefined for experienceLevel
+                        const experienceLevel = job.experience_level ? expMap[job.experience_level] : undefined;
 
                         return {
                             id: job.id,
@@ -377,7 +381,7 @@ export default function CategoryPage() {
                             isFeatured: job.is_featured || false,
                             isRemote: job.is_remote || false,
                             isUrgent: job.is_urgent || false,
-                            experienceLevel: expMap[job.experience_level] || null,
+                            experienceLevel: experienceLevel,
                             views: job.views || 0,
                             applicationCount: job.applications_count || 0,
                         };
