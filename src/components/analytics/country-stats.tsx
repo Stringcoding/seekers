@@ -126,7 +126,6 @@ export const CountryStats = ({
   sortBy = 'jobs',
   sortOrder = 'desc',
 }: CountryStatsProps) => {
-  // ✅ FIXED: Use individual toast methods
   const { addError } = useToast();
   const supabase = createClient();
 
@@ -169,7 +168,6 @@ export const CountryStats = ({
           .select('id, name')
           .limit(50);
 
-        // ✅ FIXED: Use Record type instead of Map to avoid constructor issues
         const companyMap: Record<string, string> = {};
         companiesData?.forEach((c: any) => {
           companyMap[c.id] = c.name;
@@ -186,7 +184,6 @@ export const CountryStats = ({
           .select('id');
 
         // 5. Build country stats
-        // ✅ FIXED: Use Record type instead of Map
         const countryMap: Record<string, CountryStats> = {};
 
         // Process jobs
@@ -238,11 +235,16 @@ export const CountryStats = ({
         const totalApps = appsData?.length || 0;
 
         // Convert to array and calculate additional metrics
-        const result = Object.values(countryMap).map((stat) => {
+        const result: CountryStats[] = Object.values(countryMap).map((stat) => {
           // Calculate growth rate (mock based on jobs count for now)
           const growthRate = Math.round((stat.jobs_count / (stat.users_count || 1)) * 100);
           const percentage = Math.round((stat.jobs_count / (jobsData?.length || 1)) * 100);
-          const trend = growthRate > 10 ? 'up' : growthRate < 0 ? 'down' : 'stable';
+          
+          // ✅ FIXED: Explicitly type the trend as a union type
+          let trend: 'up' | 'down' | 'stable' = 'stable';
+          if (growthRate > 10) trend = 'up';
+          else if (growthRate < 0) trend = 'down';
+          else trend = 'stable';
 
           // Top categories based on jobs in this country (simplified)
           const categories = ['AI Training', 'Data Annotation', 'Machine Learning', 'Prompt Engineering'];
