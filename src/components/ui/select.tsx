@@ -15,7 +15,8 @@ interface SelectContextType {
   setSelectedValue: (value: string | null) => void;
   selectedLabel: string | null;
   setSelectedLabel: (label: string | null) => void;
-  triggerRef: React.RefObject<HTMLButtonElement> | null;
+  // ✅ FIXED: Use the correct ref type
+  triggerRef: React.RefObject<HTMLButtonElement | null> | null;
   closeOnSelect: boolean;
   placeholder: string;
   searchable: boolean;
@@ -82,8 +83,9 @@ export const Select = ({
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredOptions, setFilteredOptions] = useState<any[]>(options);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  // ✅ FIXED: Use correct ref type
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   const isControlled = controlledValue !== undefined;
   const selectedValue = isControlled ? controlledValue : uncontrolledValue;
