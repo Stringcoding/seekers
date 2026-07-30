@@ -1,5 +1,7 @@
-// app/page.tsx
-import { createClient } from '@/lib/supabase/server';
+'use client';
+
+import { useState } from 'react';
+import { createClient } from '@/lib/supabase/client'; // Use client-side Supabase
 import { JobSearch } from '@/components/jobs/job-search';
 import { JobCard } from '@/components/jobs/job-card';
 import { Button } from '@/components/ui/button';
