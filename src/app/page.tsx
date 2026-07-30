@@ -88,7 +88,7 @@ import {
   X as XIcon,
   Search as SearchIcon,
   DollarSign as DollarSignIcon, // ✅ ADD THIS
-  Tag as TagIcon, // ✅ ADD THIS
+  Tag, // ✅ ADD THIS
   SlidersHorizontal as SlidersHorizontalIcon,
   RotateCcw,
   Grid3x3,
