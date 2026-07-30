@@ -1300,24 +1300,28 @@ export default function JobDetailPage() {
                       </div>
                     )}
 
-                    {/* Countries */}
+                 {/* Countries */}
 {job.countries && job.countries.length > 0 && !job.is_remote && (
   <div className="pt-3 border-t border-border/30">
     <p className="text-[11px] font-medium text-muted-foreground mb-1.5">Countries Hiring From</p>
     <div className="flex flex-wrap gap-1.5">
-      {job.countries.map((countryItem: string) => (
-        <Badge 
-          key={countryItem} 
-          // ✅ FIXED: Properly check if country is a string before comparing
-          variant={country && typeof country === 'string' && countryItem.toLowerCase() === country.toLowerCase() ? 'default' : 'outline'}
-          className="text-[10px]"
-        >
-          {countryItem}
-          {country && typeof country === 'string' && countryItem.toLowerCase() === country.toLowerCase() && (
-            <CheckCircle2 className="h-3 w-3 ml-1" />
-          )}
-        </Badge>
-      ))}
+      {job.countries.map((countryItem: string) => {
+        // ✅ FIXED: Properly check if country is a string before comparing
+        const isUserCountry = country && typeof country === 'string' && 
+          countryItem.toLowerCase() === country.toLowerCase();
+        return (
+          <Badge 
+            key={countryItem} 
+            variant={isUserCountry ? 'default' : 'outline'}
+            className="text-[10px]"
+          >
+            {countryItem}
+            {isUserCountry && (
+              <CheckCircle2 className="h-3 w-3 ml-1" />
+            )}
+          </Badge>
+        );
+      })}
     </div>
   </div>
 )}
