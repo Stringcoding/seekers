@@ -37,11 +37,12 @@ import {
   Layers,
   ChevronRight,
   Loader2,
+  DollarSign,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
-export const revalidate = 60; // Revalidate data every 60 seconds (ISR)
+export const revalidate = 60;
 
 // ============================================
 // TYPES
@@ -69,6 +70,37 @@ interface Stats {
   remote_jobs: number;
   countries: number;
 }
+
+// ============================================
+// HELPER FUNCTIONS
+// ============================================
+
+const SALARY_TYPE_SUFFIX: Record<string, string> = {
+  hourly: '/hr',
+  yearly: '/yr',
+  monthly: '/mo',
+  'per-project': '/project',
+  'per-task': '/task',
+};
+
+const getSalarySuffix = (salaryType?: string | null): string => {
+  if (!salaryType) return '';
+  return SALARY_TYPE_SUFFIX[salaryType] || '';
+};
+
+const formatSalaryDisplay = (min: number | null, max: number | null, currency: string, salaryType?: string | null): string => {
+  let display = 'Competitive';
+  if (min && max) {
+    display = `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}`;
+  } else if (min) {
+    display = `${currency}${min.toLocaleString()}+`;
+  } else if (max) {
+    display = `Up to ${currency}${max.toLocaleString()}`;
+  }
+  
+  const suffix = getSalarySuffix(salaryType);
+  return suffix ? `${display} ${suffix}` : display;
+};
 
 // ============================================
 // LOCATION BANNER CLIENT COMPONENT
@@ -160,6 +192,7 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
       salary_min,
       salary_max,
       salary_currency,
+      salary_type,
       is_remote,
       location,
       is_featured,
@@ -332,7 +365,13 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
                       </span>
                       {job.salary_min && job.salary_max && (
                         <span className="inline-flex items-center gap-1 text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-1 rounded-xl border border-emerald-500/20">
-                          💰 {job.salary_currency || '$'} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}
+                          <DollarSign className="h-3 w-3" />
+                          {job.salary_currency || '$'} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}
+                          {job.salary_type && (
+                            <span className="text-[10px] font-normal text-muted-foreground">
+                              {getSalarySuffix(job.salary_type)}
+                            </span>
+                          )}
                         </span>
                       )}
                     </div>
@@ -655,6 +694,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
       salary_min,
       salary_max,
       salary_currency,
+      salary_type,
       is_remote,
       location,
       companies (
@@ -713,16 +753,6 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
             </p>
 
             <div className="flex flex-wrap justify-center items-center gap-6 mt-6 text-xs font-medium">
-              <div className="flex items-center gap-2 bg-card/60 border border-border/60 px-3.5 py-1.5 rounded-xl backdrop-blur-md">
-                <ClockIcon className="h-4 w-4 text-primary" />
-                <span className="text-muted-foreground">Real-time Sync:</span>
-                <span className="font-semibold text-foreground">Live</span>
-              </div>
-              <div className="flex items-center gap-2 bg-card/60 border border-border/60 px-3.5 py-1.5 rounded-xl backdrop-blur-md">
-                <UsersIcon className="h-4 w-4 text-primary" />
-                <span className="text-muted-foreground">Community:</span>
-                <span className="font-semibold text-foreground">{stats.total_users}+ seekers</span>
-              </div>
               <div className="flex items-center gap-2 bg-card/60 border border-border/60 px-3.5 py-1.5 rounded-xl backdrop-blur-md">
                 <BriefcaseIcon className="h-4 w-4 text-primary" />
                 <span className="text-muted-foreground">Open Roles:</span>
@@ -897,8 +927,13 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
                         {job.is_remote ? '🌍 Remote' : '📍 On-site'}
                       </span>
                       {job.salary_min && job.salary_max ? (
-                        <span className="font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">
+                        <span className="font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md flex items-center gap-0.5">
                           {job.salary_currency || '$'} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}
+                          {job.salary_type && (
+                            <span className="text-[9px] font-normal text-muted-foreground">
+                              {getSalarySuffix(job.salary_type)}
+                            </span>
+                          )}
                         </span>
                       ) : (
                         <span className="text-muted-foreground italic">Competitive</span>
