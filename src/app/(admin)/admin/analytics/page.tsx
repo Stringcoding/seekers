@@ -66,7 +66,6 @@ import {
   Globe as GlobeIcon,
   Layers as LayersIcon,
   PieChart as PieChartIcon,
-  Zap as ZapIcon,
   Eye as EyeIcon,
   Percent as PercentIcon,
 } from 'lucide-react';
@@ -508,7 +507,7 @@ export default function AdminAnalyticsPage() {
         });
       }
 
-      // Build analytics data
+      // Build analytics data - FIXED: Added null safety
       const analyticsData: AnalyticsData = {
         jobs_overview: {
           total: totalJobs || 0,
@@ -519,7 +518,7 @@ export default function AdminAnalyticsPage() {
           by_category: byCategory,
           by_country: byCountry,
           by_status: byStatus,
-          growth_rate: totalJobs > 0 ? Math.round((activeJobs || 0) / (totalJobs || 0) * 100) : 0,
+          growth_rate: (totalJobs || 0) > 0 ? Math.round(((activeJobs || 0) / (totalJobs || 0)) * 100) : 0,
           month_over_month: 12.5,
         },
         users_overview: {
@@ -540,8 +539,8 @@ export default function AdminAnalyticsPage() {
           shortlisted: appStatuses.shortlisted || 0,
           hired: appStatuses.hired || 0,
           rejected: appStatuses.rejected || 0,
-          conversion_rate: totalApplications > 0 && (appStatuses.hired || 0) > 0
-            ? Math.round(((appStatuses.hired || 0) / totalApplications) * 100)
+          conversion_rate: (totalApplications || 0) > 0 && (appStatuses.hired || 0) > 0
+            ? Math.round(((appStatuses.hired || 0) / (totalApplications || 0)) * 100)
             : 0,
           avg_response_time: 4.5,
           by_job: byJob,
@@ -559,7 +558,9 @@ export default function AdminAnalyticsPage() {
         revenue_overview: {
           total: totalReferralClicks || 0,
           this_month: referralClicksThisMonth || 0,
-          growth: (totalReferralClicks || 0) > 0 ? Math.round(((referralClicksThisMonth || 0) / (totalReferralClicks || 0)) * 100) : 0,
+          growth: (totalReferralClicks || 0) > 0 
+            ? Math.round(((referralClicksThisMonth || 0) / (totalReferralClicks || 0)) * 100) 
+            : 0,
           by_source: {
             Referrals: (totalReferralClicks || 0) * 0.8,
             Premium: (totalReferralClicks || 0) * 0.15,
@@ -801,7 +802,7 @@ export default function AdminAnalyticsPage() {
                   <p className="text-3xl font-bold mt-1">{formatNumber(data.jobs_overview.total)}</p>
                 </div>
                 <div className="p-3 rounded-2xl bg-primary/10 text-primary border border-primary/20">
-                  <Briefcase className="h-5 w-5" />
+                  <BriefcaseIcon className="h-5 w-5" />
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-2 text-xs">
@@ -820,7 +821,7 @@ export default function AdminAnalyticsPage() {
                   <p className="text-3xl font-bold mt-1">{formatNumber(data.users_overview.total)}</p>
                 </div>
                 <div className="p-3 rounded-2xl bg-sky-500/10 text-sky-500 border border-sky-500/20">
-                  <Users className="h-5 w-5" />
+                  <UsersIcon className="h-5 w-5" />
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-2 text-xs">
@@ -839,7 +840,7 @@ export default function AdminAnalyticsPage() {
                   <p className="text-3xl font-bold mt-1">{formatNumber(data.applications_overview.total)}</p>
                 </div>
                 <div className="p-3 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                  <Activity className="h-5 w-5" />
+                  <ActivityIcon className="h-5 w-5" />
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-2 text-xs">
@@ -858,7 +859,7 @@ export default function AdminAnalyticsPage() {
                   <p className="text-3xl font-bold mt-1">{formatNumber(data.revenue_overview.total)}</p>
                 </div>
                 <div className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                  <DollarSign className="h-5 w-5" />
+                  <DollarSignIcon className="h-5 w-5" />
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-2 text-xs">
@@ -879,27 +880,27 @@ export default function AdminAnalyticsPage() {
                 Overview
               </TabsTrigger>
               <TabsTrigger value="jobs" className="rounded-xl gap-2 text-xs">
-                <Briefcase className="h-4 w-4" />
+                <BriefcaseIcon className="h-4 w-4" />
                 Jobs
               </TabsTrigger>
               <TabsTrigger value="users" className="rounded-xl gap-2 text-xs">
-                <Users className="h-4 w-4" />
+                <UsersIcon className="h-4 w-4" />
                 Users
               </TabsTrigger>
               <TabsTrigger value="applications" className="rounded-xl gap-2 text-xs">
-                <Activity className="h-4 w-4" />
+                <ActivityIcon className="h-4 w-4" />
                 Applications
               </TabsTrigger>
               <TabsTrigger value="companies" className="rounded-xl gap-2 text-xs">
-                <Building2 className="h-4 w-4" />
+                <Building2Icon className="h-4 w-4" />
                 Companies
               </TabsTrigger>
               <TabsTrigger value="revenue" className="rounded-xl gap-2 text-xs">
-                <DollarSign className="h-4 w-4" />
+                <DollarSignIcon className="h-4 w-4" />
                 Revenue
               </TabsTrigger>
               <TabsTrigger value="engagement" className="rounded-xl gap-2 text-xs">
-                <Eye className="h-4 w-4" />
+                <EyeIcon className="h-4 w-4" />
                 Engagement
               </TabsTrigger>
             </TabsList>
@@ -995,7 +996,7 @@ export default function AdminAnalyticsPage() {
 
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <Building2 className="h-4 w-4 text-blue-500" />
+                    <Building2Icon className="h-4 w-4 text-blue-500" />
                     Top Companies
                   </h3>
                   <div className="space-y-3">
@@ -1059,7 +1060,7 @@ export default function AdminAnalyticsPage() {
 
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <Layers className="h-4 w-4 text-blue-500" />
+                    <LayersIcon className="h-4 w-4 text-blue-500" />
                     Jobs by Category
                   </h3>
                   <div className="space-y-3">
@@ -1083,7 +1084,7 @@ export default function AdminAnalyticsPage() {
 
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg lg:col-span-2">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <Globe className="h-4 w-4 text-emerald-500" />
+                    <GlobeIcon className="h-4 w-4 text-emerald-500" />
                     Geographic Distribution
                   </h3>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -1152,7 +1153,7 @@ export default function AdminAnalyticsPage() {
 
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg lg:col-span-2">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <Globe className="h-4 w-4 text-emerald-500" />
+                    <GlobeIcon className="h-4 w-4 text-emerald-500" />
                     User Distribution by Country
                   </h3>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -1172,7 +1173,7 @@ export default function AdminAnalyticsPage() {
               <div className="grid lg:grid-cols-2 gap-6">
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <Activity className="h-4 w-4 text-amber-500" />
+                    <ActivityIcon className="h-4 w-4 text-amber-500" />
                     Pipeline Status Funnel
                   </h3>
                   <div className="space-y-3">
@@ -1203,7 +1204,7 @@ export default function AdminAnalyticsPage() {
 
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <Clock className="h-4 w-4 text-blue-500" />
+                    <ClockIcon className="h-4 w-4 text-blue-500" />
                     Efficiency Metrics
                   </h3>
                   <div className="space-y-4">
@@ -1231,7 +1232,7 @@ export default function AdminAnalyticsPage() {
               <div className="grid lg:grid-cols-2 gap-6">
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <Building2 className="h-4 w-4 text-primary" />
+                    <Building2Icon className="h-4 w-4 text-primary" />
                     Company Overview
                   </h3>
                   <div className="grid grid-cols-2 gap-3">
@@ -1256,7 +1257,7 @@ export default function AdminAnalyticsPage() {
 
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <PieChart className="h-4 w-4 text-purple-500" />
+                    <PieChartIcon className="h-4 w-4 text-purple-500" />
                     Industry Distribution
                   </h3>
                   <div className="space-y-3">
@@ -1285,7 +1286,7 @@ export default function AdminAnalyticsPage() {
               <div className="grid lg:grid-cols-2 gap-6">
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <DollarSign className="h-4 w-4 text-emerald-500" />
+                    <DollarSignIcon className="h-4 w-4 text-emerald-500" />
                     Revenue Overview
                   </h3>
                   <div className="space-y-4">
@@ -1316,7 +1317,7 @@ export default function AdminAnalyticsPage() {
 
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <PieChart className="h-4 w-4 text-blue-500" />
+                    <PieChartIcon className="h-4 w-4 text-blue-500" />
                     Revenue Sources
                   </h3>
                   <div className="space-y-3">
@@ -1346,7 +1347,7 @@ export default function AdminAnalyticsPage() {
               <div className="grid lg:grid-cols-2 gap-6">
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <Eye className="h-4 w-4 text-sky-500" />
+                    <EyeIcon className="h-4 w-4 text-sky-500" />
                     Traffic Metrics
                   </h3>
                   <div className="grid grid-cols-2 gap-3">
@@ -1371,7 +1372,7 @@ export default function AdminAnalyticsPage() {
 
                 <Card className="p-6 rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 shadow-lg">
                   <h3 className="font-semibold text-sm flex items-center gap-2 mb-4">
-                    <Layers className="h-4 w-4 text-purple-500" />
+                    <LayersIcon className="h-4 w-4 text-purple-500" />
                     Device & Browser Breakdown
                   </h3>
                   <div className="space-y-4">
