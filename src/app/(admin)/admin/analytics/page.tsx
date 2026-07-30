@@ -37,7 +37,6 @@ import {
   Rocket,
   Wand2,
   Sparkle,
-  ZapIcon, // ✅ Keep this one
   Settings,
   Bookmark,
   Tag,
@@ -56,7 +55,6 @@ import {
   TrendingDown,
   BarChart3,
   LineChart,
-  PieChart as PieChartIcon,
   Radar,
   Activity as ActivityIcon,
   Calendar as CalendarIcon,
@@ -67,6 +65,8 @@ import {
   DollarSign as DollarSignIcon,
   Globe as GlobeIcon,
   Layers as LayersIcon,
+  PieChart as PieChartIcon,
+  Zap as ZapIcon,
   Eye as EyeIcon,
   Percent as PercentIcon,
 } from 'lucide-react';
