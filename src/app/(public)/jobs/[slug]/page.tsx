@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -84,6 +84,12 @@ import {
   Award as AwardIcon2,
   FileText,
   Loader2,
+  Bell,
+  BellOff,
+  Gift,
+  Calendar,
+  Hash,
+  User,
 } from 'lucide-react';
 
 // ✅ REACT-ICONS FOR SOCIAL MEDIA
@@ -96,6 +102,7 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import { useCountry } from '@/providers/country-provider';
 import {
   Tooltip,
   TooltipContent,
@@ -116,9 +123,15 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 // ============================================
-// TYPES - MATCHING YOUR SCHEMA
+// TYPES - FULLY MATCHING YOUR SCHEMA
 // ============================================
 
 interface Job {
@@ -149,6 +162,13 @@ interface Job {
   expires_at: string | null;
   application_deadline: string | null;
   estimated_application_time: number | null;
+  project_type: string | null;           // ✅ Added from schema
+  duration: string | null;                // ✅ Added from schema
+  payment_type: string | null;            // ✅ Added from schema
+  reference_id: string | null;            // ✅ Added from schema
+  posted_by: string | null;               // ✅ Added from schema
+  category_array: string[];               // ✅ Added from schema (job.category)
+  status: string | null;                  // ✅ Added from schema
   company: {
     id: string;
     name: string;
@@ -160,9 +180,12 @@ interface Job {
     headquarters: string | null;
     company_size: string | null;
     founded_year: number | null;
+    countries_accepted: string[];         // ✅ Added from schema
+    referral_program: string | null;      // ✅ Added from schema
+    linkedin_url: string | null;          // ✅ Added (if exists)
+    twitter_url: string | null;           // ✅ Added (if exists)
   } | null;
   categories: string[];
-  posted_by: string | null;
 }
 
 interface RelatedJob {
@@ -181,6 +204,7 @@ interface RelatedJob {
   is_featured: boolean;
   posted_at: string;
   application_count: number;
+  categories: string[];                   // ✅ Added for better matching
 }
 
 interface ActivityLog {
@@ -200,9 +224,21 @@ const SALARY_TYPE_LABELS: Record<string, string> = {
   'per-task': '/task',
 };
 
+const PAYMENT_TYPE_LABELS: Record<string, string> = {
+  hourly: 'Hourly Rate',
+  salary: 'Annual Salary',
+  project: 'Project Based',
+  task: 'Task Based',
+};
+
 const getSalaryTypeLabel = (type?: string | null): string => {
   if (!type) return '';
   return SALARY_TYPE_LABELS[type] || '';
+};
+
+const getPaymentTypeLabel = (type?: string | null): string => {
+  if (!type) return '';
+  return PAYMENT_TYPE_LABELS[type] || type;
 };
 
 const formatSalaryDisplay = (job: Job | null) => {
@@ -249,6 +285,7 @@ export default function JobDetailPage() {
   const router = useRouter();
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
+  const { country } = useCountry();
   const supabase = createClient();
   const slug = params.slug as string;
 
@@ -261,15 +298,25 @@ export default function JobDetailPage() {
   const [isApplying, setIsApplying] = useState(false);
   const [isSavedLoading, setIsSavedLoading] = useState(false);
   const [showShareDialog, setShowShareDialog] = useState(false);
+  const [showAlertDialog, setShowAlertDialog] = useState(false);
+  const [showReportDialog, setShowReportDialog] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
+  const [isAlertCreated, setIsAlertCreated] = useState(false);
+  const [skillMatchScore, setSkillMatchScore] = useState<number | null>(null);
+  const [viewTracked, setViewTracked] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [isReporting, setIsReporting] = useState(false);
 
-  // Fetch job data
+  // ============================================
+  // FETCH JOB DATA - FULLY ENHANCED
+  // ============================================
+
   useEffect(() => {
     const fetchJob = async () => {
       setIsLoading(true);
 
       try {
-        // Fetch job with company details
+        // ✅ FIX: Added status filter and more fields
         const { data: jobData, error: jobError } = await supabase
           .from('jobs')
           .select(`
@@ -300,7 +347,13 @@ export default function JobDetailPage() {
             expires_at,
             application_deadline,
             estimated_application_time,
+            project_type,
+            duration,
+            payment_type,
+            reference_id,
             posted_by,
+            category,
+            status,
             company_id,
             companies (
               id,
@@ -312,11 +365,15 @@ export default function JobDetailPage() {
               is_verified,
               headquarters,
               company_size,
-              founded_year
+              founded_year,
+              countries_accepted,
+              referral_program
             )
           `)
           .eq('slug', slug)
+          .eq('status', 'published')          // ✅ FIX: Only published jobs
           .eq('is_active', true)
+          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`) // ✅ FIX: Filter expired
           .single();
 
         if (jobError) throw jobError;
@@ -326,7 +383,7 @@ export default function JobDetailPage() {
           return;
         }
 
-        // Fetch categories - ✅ FIXED: added is_active filter
+        // ✅ FIX: Fetch categories with is_active filter
         const { data: categoryData, error: categoryError } = await supabase
           .from('job_categories')
           .select(`
@@ -340,6 +397,13 @@ export default function JobDetailPage() {
         if (categoryError) throw categoryError;
 
         const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
+        const categoryArray = jobData.category || [];
+
+        // ✅ FIX: Get referral click count
+        const { count: referralCount } = await supabase
+          .from('referral_clicks')
+          .select('*', { count: 'exact', head: true })
+          .eq('job_id', jobData.id);
 
         // Fetch activity log
         const { data: activityData } = await supabase
@@ -370,6 +434,8 @@ export default function JobDetailPage() {
           headquarters: rawCompany.headquarters || null,
           company_size: rawCompany.company_size || null,
           founded_year: rawCompany.founded_year || null,
+          countries_accepted: rawCompany.countries_accepted || [],
+          referral_program: rawCompany.referral_program || null,
         } : null;
 
         const jobWithDetails: Job = {
@@ -400,24 +466,45 @@ export default function JobDetailPage() {
           expires_at: jobData.expires_at,
           application_deadline: jobData.application_deadline,
           estimated_application_time: jobData.estimated_application_time,
-          posted_by: jobData.posted_by,
+          project_type: jobData.project_type || null,
+          duration: jobData.duration || null,
+          payment_type: jobData.payment_type || null,
+          reference_id: jobData.reference_id || null,
+          posted_by: jobData.posted_by || null,
+          category_array: categoryArray,
+          status: jobData.status || null,
           company: company,
           categories: categories,
         };
 
         setJob(jobWithDetails);
 
-        // Track view
-        if (user) {
-          await supabase.from('user_activity').insert({
-            user_id: user.id,
-            action_type: 'viewed_job',
-            entity_type: 'job',
-            entity_id: jobData.id,
-          });
+        // ✅ FIX: Track view and increment view count
+        if (!viewTracked) {
+          // Increment views_count
+          await supabase
+            .from('jobs')
+            .update({ views_count: (jobData.views_count || 0) + 1 })
+            .eq('id', jobData.id);
+
+          // Track in user_activity
+          if (user) {
+            await supabase.from('user_activity').insert({
+              user_id: user.id,
+              action_type: 'viewed_job',
+              entity_type: 'job',
+              entity_id: jobData.id,
+              metadata: {
+                source: 'job_detail',
+                slug: slug,
+                country: country,
+              },
+            });
+          }
+          setViewTracked(true);
         }
 
-        // Fetch related jobs - ✅ FIXED: added description and more fields
+        // ✅ FIX: Fetch related jobs with categories and expiration filter
         const { data: relatedData, error: relatedError } = await supabase
           .from('jobs')
           .select(`
@@ -438,35 +525,57 @@ export default function JobDetailPage() {
               name
             )
           `)
+          .eq('status', 'published')
           .eq('is_active', true)
+          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`) // ✅ FIX
           .neq('id', jobData.id)
-          .limit(3)
+          .limit(4)
           .order('posted_at', { ascending: false });
 
         if (!relatedError && relatedData) {
-          const related = relatedData.map((r: any) => {
-            const relCompany = Array.isArray(r.companies) ? r.companies[0] : r.companies;
-            const companyName = relCompany?.name || 'Unknown';
-            
-            return {
-              id: r.id,
-              title: r.title,
-              slug: r.slug,
-              company: companyName,
-              description: r.description || null,
-              salary: formatRelatedSalary(r),
-              salary_min: r.salary_min,
-              salary_max: r.salary_max,
-              salary_currency: r.salary_currency || 'USD',
-              salary_type: r.salary_type || 'hourly',
-              is_remote: r.is_remote || false,
-              employment_type: r.employment_type || 'contract',
-              is_featured: r.is_featured || false,
-              posted_at: r.posted_at,
-              application_count: r.applications_count || 0,
-            };
+          // Fetch categories for related jobs
+          const relatedWithCategories = await Promise.all(
+            relatedData.map(async (r: any) => {
+              const { data: relCatData } = await supabase
+                .from('job_categories')
+                .select(`categories(name)`)
+                .eq('job_id', r.id)
+                .eq('categories.is_active', true);
+              
+              const relCategories = relCatData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
+              
+              const relCompany = Array.isArray(r.companies) ? r.companies[0] : r.companies;
+              const companyName = relCompany?.name || 'Unknown';
+              
+              return {
+                id: r.id,
+                title: r.title,
+                slug: r.slug,
+                company: companyName,
+                description: r.description || null,
+                salary: formatRelatedSalary(r),
+                salary_min: r.salary_min,
+                salary_max: r.salary_max,
+                salary_currency: r.salary_currency || 'USD',
+                salary_type: r.salary_type || 'hourly',
+                is_remote: r.is_remote || false,
+                employment_type: r.employment_type || 'contract',
+                is_featured: r.is_featured || false,
+                posted_at: r.posted_at,
+                application_count: r.applications_count || 0,
+                categories: relCategories,
+              };
+            })
+          );
+
+          // Sort by relevance (matching categories)
+          const sortedRelated = relatedWithCategories.sort((a, b) => {
+            const aMatch = a.categories.some(cat => categories.includes(cat)) ? 1 : 0;
+            const bMatch = b.categories.some(cat => categories.includes(cat)) ? 1 : 0;
+            return bMatch - aMatch;
           });
-          setRelatedJobs(related);
+
+          setRelatedJobs(sortedRelated);
         }
 
         // Check if saved
@@ -481,6 +590,25 @@ export default function JobDetailPage() {
           setIsSaved(!!savedData);
         }
 
+        // ✅ FIX: Calculate skill match score if user has profile
+        if (user && jobData.required_skills?.length > 0) {
+          const { data: profileData } = await supabase
+            .from('profiles')
+            .select('skills')
+            .eq('id', user.id)
+            .single();
+
+          if (profileData?.skills) {
+            const userSkills = profileData.skills || [];
+            const requiredSkills = jobData.required_skills || [];
+            const matchedSkills = requiredSkills.filter(skill => 
+              userSkills.some((us: string) => us.toLowerCase() === skill.toLowerCase())
+            );
+            const score = Math.round((matchedSkills.length / requiredSkills.length) * 100);
+            setSkillMatchScore(Math.min(score, 100));
+          }
+        }
+
       } catch (error: any) {
         console.error('Error fetching job:', error);
         addError('Failed to load job details');
@@ -493,9 +621,12 @@ export default function JobDetailPage() {
     if (slug) {
       fetchJob();
     }
-  }, [slug, supabase, addError, router, user]);
+  }, [slug, supabase, addError, router, user, country, viewTracked]);
 
-  // Copy link handler
+  // ============================================
+  // COPY LINK
+  // ============================================
+
   const handleCopyLink = () => {
     if (typeof window !== 'undefined') {
       navigator.clipboard.writeText(window.location.href);
@@ -504,12 +635,97 @@ export default function JobDetailPage() {
     }
   };
 
-  // Share handler
+  // ============================================
+  // SHARE
+  // ============================================
+
   const handleShare = () => {
     setShowShareDialog(true);
   };
 
-  // Apply handler
+  // ============================================
+  // CREATE JOB ALERT
+  // ============================================
+
+  const handleCreateAlert = async () => {
+    if (!user) {
+      addError('Please sign in to create job alerts');
+      router.push('/sign-in');
+      return;
+    }
+
+    if (!job) return;
+
+    try {
+      const { error } = await supabase
+        .from('job_alerts')
+        .insert({
+          user_id: user.id,
+          keywords: [job.title, ...job.categories, ...job.category_array],
+          categories: [...job.categories, ...job.category_array],
+          countries: job.countries || [],
+          employment_types: [job.employment_type],
+          experience_levels: job.experience_level ? [job.experience_level] : [],
+          salary_min: job.salary_min || undefined,
+          salary_max: job.salary_max || undefined,
+          salary_currency: job.salary_currency || 'USD',
+          frequency: 'daily',
+          is_active: true,
+        });
+
+      if (error) throw error;
+
+      setIsAlertCreated(true);
+      setShowAlertDialog(false);
+      addSuccess(`Job alert created for "${job.title}"`);
+    } catch (error: any) {
+      console.error('Error creating job alert:', error);
+      addError('Failed to create job alert');
+    }
+  };
+
+  // ============================================
+  // REPORT JOB
+  // ============================================
+
+  const handleReportJob = async () => {
+    if (!user) {
+      addError('Please sign in to report a job');
+      router.push('/sign-in');
+      return;
+    }
+
+    if (!job || !reportReason) return;
+
+    setIsReporting(true);
+
+    try {
+      await supabase.from('user_activity').insert({
+        user_id: user.id,
+        action_type: 'reported_job',
+        entity_type: 'job',
+        entity_id: job.id,
+        metadata: {
+          reason: reportReason,
+          reported_at: new Date().toISOString(),
+        },
+      });
+
+      addSuccess('Job reported successfully. We will review it.');
+      setShowReportDialog(false);
+      setReportReason('');
+    } catch (error) {
+      console.error('Error reporting job:', error);
+      addError('Failed to report job');
+    } finally {
+      setIsReporting(false);
+    }
+  };
+
+  // ============================================
+  // APPLY HANDLER - WITH REFERRAL TRACKING
+  // ============================================
+
   const handleApply = () => {
     if (!user) {
       addError('Please sign in to apply for this role');
@@ -517,15 +733,34 @@ export default function JobDetailPage() {
       return;
     }
 
+    if (!job) return;
+
     setIsApplying(true);
     
     // Track application click
-    if (job) {
-      supabase.from('user_activity').insert({
+    supabase.from('user_activity').insert({
+      user_id: user.id,
+      action_type: 'applied_job',
+      entity_type: 'job',
+      entity_id: job.id,
+      metadata: {
+        has_referral: !!job.referral_url,
+        source: 'job_detail',
+        timestamp: new Date().toISOString(),
+        country: country,
+      },
+    });
+
+    // ✅ FIX: Track referral click if applicable
+    if (job.referral_url) {
+      supabase.from('referral_clicks').insert({
+        job_id: job.id,
         user_id: user.id,
-        action_type: 'applied_job',
-        entity_type: 'job',
-        entity_id: job.id,
+        country: country || null,
+        user_agent: navigator.userAgent,
+        clicked_at: new Date().toISOString(),
+      }).then(() => {
+        addInfo('Applying via referral link - supports this platform');
       });
     }
 
@@ -535,10 +770,8 @@ export default function JobDetailPage() {
       // Use referral URL if available, otherwise application URL
       if (job?.referral_url) {
         window.open(job.referral_url, '_blank');
-        addInfo('Opening referral link...');
       } else if (job?.application_url) {
         window.open(job.application_url, '_blank');
-        addInfo('Opening application portal...');
       } else if (job?.company?.website_url) {
         window.open(job.company.website_url, '_blank');
         addInfo('Opening company website...');
@@ -548,7 +781,10 @@ export default function JobDetailPage() {
     }, 1200);
   };
 
-  // Save/Unsave job
+  // ============================================
+  // SAVE/UNSAVE JOB
+  // ============================================
+
   const handleSaveToggle = async () => {
     if (!user) {
       addError('Please sign in to save jobs');
@@ -591,7 +827,10 @@ export default function JobDetailPage() {
     }
   };
 
-  // Helper functions
+  // ============================================
+  // HELPER FUNCTIONS
+  // ============================================
+
   const getTimeAgo = (dateString: string) => {
     const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
     if (diff < 60) return `${diff}m ago`;
@@ -602,6 +841,12 @@ export default function JobDetailPage() {
       day: 'numeric',
       year: 'numeric',
     });
+  };
+
+  const getDaysUntil = (dateString: string | null) => {
+    if (!dateString) return null;
+    const diff = Math.ceil((new Date(dateString).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+    return diff;
   };
 
   const formatList = (text: string) => {
@@ -643,7 +888,20 @@ export default function JobDetailPage() {
     return diff <= 3 && diff >= 0;
   };
 
-  // Loading state
+  const isAvailableInCountry = (job: Job) => {
+    if (!country) return false;
+    if (job.is_remote) return true;
+    if (job.countries?.length === 0) return true;
+    return job.countries?.some(c => 
+      c.toLowerCase() === country.toLowerCase() ||
+      c.toLowerCase().includes(country.toLowerCase())
+    ) || false;
+  };
+
+  // ============================================
+  // LOADING STATE
+  // ============================================
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
@@ -680,6 +938,13 @@ export default function JobDetailPage() {
     );
   }
 
+  const daysUntilDeadline = getDaysUntil(job.application_deadline);
+  const isAvailable = isAvailableInCountry(job);
+
+  // ============================================
+  // MAIN RENDER
+  // ============================================
+
   return (
     <TooltipProvider>
       <div className="min-h-screen bg-background text-foreground">
@@ -707,11 +972,40 @@ export default function JobDetailPage() {
         <div className="container mx-auto px-4 py-8 max-w-6xl">
 
           {/* Navigation Back */}
-          <div className="mb-6">
+          <div className="mb-6 flex items-center justify-between">
             <Link href="/jobs" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors group">
               <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
               Back to All AI Roles
             </Link>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowAlertDialog(true)}
+                className="text-xs gap-1.5 h-8"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                Alert
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="text-xs gap-1.5 h-8">
+                    <MoreVertical className="h-3.5 w-3.5" />
+                    More
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={handleCopyLink}>
+                    <Copy className="h-3.5 w-3.5 mr-2" />
+                    Copy Link
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setShowReportDialog(true)}>
+                    <AlertCircle className="h-3.5 w-3.5 mr-2" />
+                    Report Job
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
 
           <div className="grid lg:grid-cols-3 gap-8">
@@ -762,6 +1056,13 @@ export default function JobDetailPage() {
                             <span className="text-muted-foreground/60">• {job.company.headquarters}</span>
                           )}
                         </span>
+                        {/* ✅ FIX: Show if available in user's country */}
+                        {country && !isAvailable && (
+                          <span className="text-xs text-amber-500 flex items-center gap-0.5 mt-0.5">
+                            <AlertCircle className="h-3 w-3" />
+                            Not available in your country
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -795,6 +1096,18 @@ export default function JobDetailPage() {
                           </button>
                         </TooltipTrigger>
                         <TooltipContent>Share this job</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            onClick={() => setShowAlertDialog(true)}
+                            className="p-2 rounded-lg border hover:bg-muted text-muted-foreground transition-colors"
+                            title="Create Alert"
+                          >
+                            <Bell className="h-4 w-4" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>Create job alert</TooltipContent>
                       </Tooltip>
                     </div>
                   </div>
@@ -838,12 +1151,24 @@ export default function JobDetailPage() {
                         <AlertCircle className="h-3 w-3" /> Expired
                       </Badge>
                     )}
+                    {job.payment_type && (
+                      <Badge variant="outline" className="text-[10px] px-2.5 py-0.5">
+                        <Coins className="h-3 w-3 mr-1" />
+                        {getPaymentTypeLabel(job.payment_type)}
+                      </Badge>
+                    )}
+                    {job.project_type && (
+                      <Badge variant="outline" className="text-[10px] px-2.5 py-0.5">
+                        <Briefcase className="h-3 w-3 mr-1" />
+                        {job.project_type}
+                      </Badge>
+                    )}
                   </div>
 
-                  {/* Category Tag Chips */}
-                  {job.categories.length > 0 && (
+                  {/* Category Tag Chips - from both sources */}
+                  {([...job.categories, ...job.category_array]).length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-2">
-                      {job.categories.map((category) => (
+                      {([...job.categories, ...job.category_array]).slice(0, 8).map((category) => (
                         <span key={category} className="text-[11px] bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-md font-medium border border-border/30">
                           #{category}
                         </span>
@@ -860,6 +1185,24 @@ export default function JobDetailPage() {
                           {skill}
                         </span>
                       ))}
+                    </div>
+                  )}
+
+                  {/* ✅ Skill Match Score */}
+                  {skillMatchScore !== null && (
+                    <div className="mt-3 p-2 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-muted-foreground">Your skills match this role</span>
+                        <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                          {skillMatchScore}%
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-muted rounded-full mt-1 overflow-hidden">
+                        <div 
+                          className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                          style={{ width: `${skillMatchScore}%` }}
+                        />
+                      </div>
                     </div>
                   )}
 
@@ -922,25 +1265,62 @@ export default function JobDetailPage() {
                           <div className="text-[10px] text-muted-foreground">Est. Apply Time</div>
                         </div>
                       )}
-                      {job.expires_at && !isExpired(job.expires_at) && (
+                      {job.duration && (
                         <div className="p-3 rounded-lg bg-muted/20 border border-border/30 text-center">
-                          <div className="text-xs font-bold text-foreground">{getTimeAgo(job.expires_at)}</div>
-                          <div className="text-[10px] text-muted-foreground">Expires</div>
+                          <div className="text-xs font-bold text-foreground">{job.duration}</div>
+                          <div className="text-[10px] text-muted-foreground">Duration</div>
                         </div>
                       )}
                     </div>
+
+                    {/* Application Deadline */}
+                    {job.application_deadline && (
+                      <div className="p-3 rounded-lg bg-amber-500/5 border border-amber-500/20">
+                        <div className="flex items-center gap-2 text-xs">
+                          <Calendar className="h-4 w-4 text-amber-500" />
+                          <span className="font-medium">Application Deadline:</span>
+                          <span>{new Date(job.application_deadline).toLocaleDateString('en-US', {
+                            month: 'long',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })}</span>
+                          {daysUntilDeadline !== null && daysUntilDeadline > 0 && (
+                            <Badge variant="outline" className="text-[10px]">
+                              {daysUntilDeadline} days remaining
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Countries */}
                     {job.countries && job.countries.length > 0 && !job.is_remote && (
                       <div className="pt-3 border-t border-border/30">
                         <p className="text-[11px] font-medium text-muted-foreground mb-1.5">Countries Hiring From</p>
                         <div className="flex flex-wrap gap-1.5">
-                          {job.countries.map((country) => (
-                            <Badge key={country} variant="outline" className="text-[10px]">
-                              {country}
+                          {job.countries.map((countryItem) => (
+                            <Badge 
+                              key={countryItem} 
+                              variant={country && countryItem.toLowerCase() === country.toLowerCase() ? 'default' : 'outline'}
+                              className="text-[10px]"
+                            >
+                              {countryItem}
+                              {country && countryItem.toLowerCase() === country.toLowerCase() && (
+                                <CheckCircle2 className="h-3 w-3 ml-1" />
+                              )}
                             </Badge>
                           ))}
                         </div>
+                      </div>
+                    )}
+
+                    {/* Reference ID */}
+                    {job.reference_id && (
+                      <div className="pt-3 border-t border-border/30">
+                        <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                          <Hash className="h-3 w-3" />
+                          Reference ID: <span className="font-mono text-xs">{job.reference_id}</span>
+                        </p>
                       </div>
                     )}
                   </TabsContent>
@@ -996,6 +1376,41 @@ export default function JobDetailPage() {
                         </ul>
                       </div>
                     )}
+
+                    {/* Project Details */}
+                    {(job.project_type || job.duration || job.payment_type) && (
+                      <div className="pt-3 border-t border-border/30">
+                        <h2 className="text-sm font-bold tracking-tight flex items-center gap-2 mb-3">
+                          <Info className="h-4 w-4 text-primary" /> Project Details
+                        </h2>
+                        <div className="grid grid-cols-2 gap-3">
+                          {job.project_type && (
+                            <div className="p-2 rounded-lg bg-muted/20 border border-border/30">
+                              <p className="text-[10px] text-muted-foreground">Project Type</p>
+                              <p className="text-xs font-medium">{job.project_type}</p>
+                            </div>
+                          )}
+                          {job.duration && (
+                            <div className="p-2 rounded-lg bg-muted/20 border border-border/30">
+                              <p className="text-[10px] text-muted-foreground">Duration</p>
+                              <p className="text-xs font-medium">{job.duration}</p>
+                            </div>
+                          )}
+                          {job.payment_type && (
+                            <div className="p-2 rounded-lg bg-muted/20 border border-border/30">
+                              <p className="text-[10px] text-muted-foreground">Payment Type</p>
+                              <p className="text-xs font-medium">{getPaymentTypeLabel(job.payment_type)}</p>
+                            </div>
+                          )}
+                          {job.estimated_application_time && (
+                            <div className="p-2 rounded-lg bg-muted/20 border border-border/30">
+                              <p className="text-[10px] text-muted-foreground">Est. Apply Time</p>
+                              <p className="text-xs font-medium">{job.estimated_application_time} minutes</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </TabsContent>
 
                   <TabsContent value="company" className="p-6 space-y-4">
@@ -1011,7 +1426,7 @@ export default function JobDetailPage() {
                           </div>
                           <div>
                             <h2 className="text-base font-bold">{job.company.name}</h2>
-                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
                               {job.company.is_verified && (
                                 <BadgeCheck className="h-3.5 w-3.5 text-emerald-500" />
                               )}
@@ -1025,6 +1440,11 @@ export default function JobDetailPage() {
                                   <CalendarIcon className="h-3 w-3" /> Est. {job.company.founded_year}
                                 </span>
                               )}
+                              {job.company.company_size && (
+                                <span className="flex items-center gap-0.5">
+                                  <UsersIcon className="h-3 w-3" /> {job.company.company_size}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -1035,11 +1455,26 @@ export default function JobDetailPage() {
                           </p>
                         </div>
 
-                        {job.company.company_size && (
+                        {/* ✅ Company Countries Accepted */}
+                        {job.company.countries_accepted && job.company.countries_accepted.length > 0 && (
                           <div className="pt-2">
-                            <p className="text-[11px] text-muted-foreground">
-                              <UsersIcon className="h-3 w-3 inline mr-1" />
-                              Team Size: {job.company.company_size}
+                            <p className="text-[11px] font-medium text-muted-foreground mb-1.5">Countries Accepted</p>
+                            <div className="flex flex-wrap gap-1">
+                              {job.company.countries_accepted.map((c) => (
+                                <Badge key={c} variant="outline" className="text-[10px]">
+                                  {c}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* ✅ Referral Program */}
+                        {job.company.referral_program && (
+                          <div className="p-3 bg-emerald-500/5 border border-emerald-500/20 rounded-lg">
+                            <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+                              <Gift className="h-4 w-4" />
+                              {job.company.referral_program}
                             </p>
                           </div>
                         )}
@@ -1057,7 +1492,7 @@ export default function JobDetailPage() {
                           </a>
                         )}
 
-                        <div className="pt-3 border-t border-border/30">
+                        <div className="pt-3 border-t border-border/30 flex flex-wrap gap-2">
                           <Link href={`/companies/${job.company.slug}`}>
                             <Button variant="outline" size="sm" className="text-xs gap-1.5">
                               <Building2Icon className="h-3.5 w-3.5" />
@@ -1065,6 +1500,14 @@ export default function JobDetailPage() {
                               <ArrowRight className="h-3 w-3" />
                             </Button>
                           </Link>
+                          {job.company.website_url && (
+                            <a href={job.company.website_url} target="_blank" rel="noopener noreferrer">
+                              <Button variant="outline" size="sm" className="text-xs gap-1.5">
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                Company Website
+                              </Button>
+                            </a>
+                          )}
                         </div>
                       </>
                     )}
@@ -1104,12 +1547,18 @@ export default function JobDetailPage() {
                   <div>
                     <h3 className="font-bold text-base">Apply for this Role</h3>
                     <p className="text-xs text-muted-foreground mt-0.5">Quick platform qualification assessment required.</p>
+                    {job.estimated_application_time && (
+                      <p className="text-[10px] text-muted-foreground mt-1">
+                        <Clock className="h-3 w-3 inline mr-0.5" />
+                        Est. {job.estimated_application_time} minutes to complete
+                      </p>
+                    )}
                   </div>
 
                   <Button
                     onClick={handleApply}
                     className="w-full gap-2 text-xs font-bold"
-                    disabled={isApplying || isExpired(job.expires_at)}
+                    disabled={isApplying || isExpired(job.expires_at) || !isAvailable}
                     size="default"
                   >
                     {isApplying ? (
@@ -1119,6 +1568,8 @@ export default function JobDetailPage() {
                       </>
                     ) : isExpired(job.expires_at) ? (
                       <>Application Closed</>
+                    ) : !isAvailable ? (
+                      <>Not Available in Your Country</>
                     ) : (
                       <>Start Qualification <ArrowRight className="h-3.5 w-3.5" /></>
                     )}
@@ -1126,7 +1577,7 @@ export default function JobDetailPage() {
 
                   {job.referral_url && (
                     <p className="text-[10px] text-emerald-500 flex items-center gap-1 bg-emerald-500/10 px-2 py-1 rounded-md">
-                      <CheckCircle2 className="h-3 w-3" />
+                      <Gift className="h-3 w-3" />
                       This link helps support the platform
                     </p>
                   )}
@@ -1172,6 +1623,24 @@ export default function JobDetailPage() {
                         <span className="font-semibold text-foreground">{job.estimated_application_time} min</span>
                       </div>
                     )}
+                    {job.project_type && (
+                      <div className="flex justify-between">
+                        <span>Project Type:</span>
+                        <span className="font-semibold text-foreground">{job.project_type}</span>
+                      </div>
+                    )}
+                    {job.duration && (
+                      <div className="flex justify-between">
+                        <span>Duration:</span>
+                        <span className="font-semibold text-foreground">{job.duration}</span>
+                      </div>
+                    )}
+                    {job.payment_type && (
+                      <div className="flex justify-between">
+                        <span>Payment:</span>
+                        <span className="font-semibold text-foreground">{getPaymentTypeLabel(job.payment_type)}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1188,9 +1657,9 @@ export default function JobDetailPage() {
                           href={job.referral_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs text-primary hover:underline flex items-center gap-1"
+                          className="text-xs text-emerald-600 hover:underline flex items-center gap-1"
                         >
-                          <ExternalLink className="h-3 w-3" />
+                          <Gift className="h-3 w-3" />
                           Apply via Referral
                         </a>
                       )}
@@ -1234,7 +1703,7 @@ export default function JobDetailPage() {
                       Similar Open Roles
                     </h4>
                     <div className="space-y-2.5">
-                      {relatedJobs.map((rel) => {
+                      {relatedJobs.slice(0, 4).map((rel) => {
                         return (
                           <Link
                             key={rel.id}
@@ -1254,6 +1723,11 @@ export default function JobDetailPage() {
                                   Remote
                                 </Badge>
                               )}
+                              {rel.categories.slice(0, 1).map((cat) => (
+                                <span key={cat} className="text-[9px] bg-muted/40 px-1.5 py-0.5 rounded">
+                                  {cat}
+                                </span>
+                              ))}
                             </div>
                             <div className="flex items-center justify-between mt-1">
                               <span className="text-[11px] text-muted-foreground">{getEmploymentTypeLabel(rel.employment_type)}</span>
@@ -1278,7 +1752,7 @@ export default function JobDetailPage() {
           </div>
         </div>
 
-        {/* Share Dialog - ✅ FIXED with react-icons */}
+        {/* Share Dialog */}
         <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
@@ -1297,7 +1771,7 @@ export default function JobDetailPage() {
                 </div>
               </div>
               <Button size="sm" className="px-3" onClick={handleCopyLink}>
-                <Copy className="h-4 w-4" />
+                {isCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               </Button>
             </div>
             <DialogFooter className="flex flex-col sm:flex-row gap-2">
@@ -1353,6 +1827,128 @@ export default function JobDetailPage() {
                   Facebook
                 </Button>
               </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Job Alert Dialog */}
+        <Dialog open={showAlertDialog} onOpenChange={setShowAlertDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Bell className="h-5 w-5 text-primary" />
+                Create Job Alert
+              </DialogTitle>
+              <DialogDescription>
+                Get notified when new jobs matching "{job.title}" are posted.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="p-4 bg-muted/30 rounded-lg border border-border/50">
+                <div className="flex items-center gap-3">
+                  <Bell className="h-5 w-5 text-primary" />
+                  <div>
+                    <p className="font-medium">{job.title}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {job.company?.name}
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">
+                  We'll send you an email when new jobs match these criteria:
+                </p>
+                <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
+                  <li>Title: <span className="font-medium text-foreground">{job.title}</span></li>
+                  <li>Categories: <span className="font-medium text-foreground">{[...job.categories, ...job.category_array].join(', ')}</span></li>
+                  {job.countries && job.countries.length > 0 && (
+                    <li>Countries: <span className="font-medium text-foreground">{job.countries.join(', ')}</span></li>
+                  )}
+                </ul>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowAlertDialog(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleCreateAlert} disabled={isAlertCreated}>
+                {isAlertCreated ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4 mr-2" />
+                    Alert Created
+                  </>
+                ) : (
+                  <>
+                    <Bell className="h-4 w-4 mr-2" />
+                    Create Alert
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Report Job Dialog */}
+        <Dialog open={showReportDialog} onOpenChange={setShowReportDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <AlertCircle className="h-5 w-5 text-destructive" />
+                Report Job
+              </DialogTitle>
+              <DialogDescription>
+                Help us keep the platform safe by reporting inappropriate content.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Why are you reporting this job?</label>
+                <select
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-border/60 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                >
+                  <option value="">Select a reason...</option>
+                  <option value="spam">Spam or misleading</option>
+                  <option value="scam">Potential scam</option>
+                  <option value="inappropriate">Inappropriate content</option>
+                  <option value="expired">Job is expired</option>
+                  <option value="duplicate">Duplicate listing</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              {reportReason === 'other' && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Additional details</label>
+                  <textarea
+                    placeholder="Please provide more details about why you're reporting this job..."
+                    className="w-full p-2 rounded-lg border border-border/60 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 min-h-[80px]"
+                  />
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowReportDialog(false)}>
+                Cancel
+              </Button>
+              <Button 
+                variant="destructive" 
+                onClick={handleReportJob}
+                disabled={!reportReason || isReporting}
+              >
+                {isReporting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Reporting...
+                  </>
+                ) : (
+                  <>
+                    <AlertCircle className="h-4 w-4 mr-2" />
+                    Report Job
+                  </>
+                )}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
