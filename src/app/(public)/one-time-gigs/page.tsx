@@ -478,9 +478,9 @@ export default function OneTimeGigsPage() {
       if (error) throw error;
 
       // Get total count
-      if (count !== undefined) {
-        setTotalCount(count);
-      }
+if (count !== undefined && count !== null) {
+  setTotalCount(count);
+}
 
       // ✅ FIX: Fetch categories with is_active filter
       const gigsWithDetails = await Promise.all(
