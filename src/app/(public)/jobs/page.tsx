@@ -3,26 +3,39 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
   Briefcase,
-  Search,
-  Grid3x3,
-  List,
-  ChevronDown,
   Sparkles,
   Clock,
   Zap,
   X,
-  SlidersHorizontal,
   Flame,
   Globe,
-  Sliders
+  ChevronDown,
+  SlidersHorizontal,
+  Sliders,
+  Search,
+  Grid3x3,
+  List
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { JobCard } from '@/components/jobs/job-card';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
+
+// ✅ COMPONENT IMPORTS
+import { JobCard } from '@/components/jobs/job-card';
+import { JobList } from '@/components/jobs/job-list';
+import { JobSearch } from '@/components/jobs/job-search';
+import { JobFilters } from '@/components/jobs/job-filters';
+import { FeaturedJobs } from '@/components/jobs/featured-jobs';
+import { CategorySection } from '@/components/jobs/category-section';
+import { JobSaveButton } from '@/components/jobs/job-save-button';
+import { EmptyState } from '@/components/shared/empty-state';
+import { LoadingSpinner } from '@/components/shared/loading-spinner';
+import { Pagination } from '@/components/shared/pagination';
+import { Breadcrumb } from '@/components/shared/breadcrumb';
+import { JobApplyButton } from '@/components/jobs/job-apply-button';
 
 // ============================================
 // TYPES
@@ -318,7 +331,6 @@ export default function JobsPage() {
       companyLogo: job.company_logo ?? undefined,
       location: job.location || 'Remote',
       salary: job.salary || '',
-      // ✅ FIX: Convert null to undefined
       salaryMin: job.salary_min ?? undefined,
       salaryMax: job.salary_max ?? undefined,
       salaryCurrency: job.salary_currency || 'USD',
@@ -330,7 +342,6 @@ export default function JobsPage() {
       isFeatured: job.is_featured,
       isRemote: job.is_remote,
       isUrgent: job.is_urgent,
-      // ✅ FIX: Convert null to undefined
       experienceLevel: job.experience_level as 'entry' | 'mid' | 'senior' | 'lead' | undefined ?? undefined,
       views: job.views,
       applicationCount: job.application_count,
@@ -350,15 +361,7 @@ export default function JobsPage() {
     return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-8">
-          <div className="animate-pulse space-y-6">
-            <div className="h-12 w-64 bg-muted/40 rounded-xl" />
-            <div className="h-20 w-full bg-muted/30 rounded-xl" />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[...Array(6)].map((_, i) => (
-                <div key={i} className="h-64 bg-muted/30 rounded-2xl" />
-              ))}
-            </div>
-          </div>
+          <LoadingSpinner size="lg" label="Loading jobs..." />
         </div>
       </div>
     );
@@ -371,8 +374,19 @@ export default function JobsPage() {
         <div className="h-[400px] w-[600px] bg-gradient-to-tr from-primary/10 via-sky-500/10 to-purple-500/10 blur-[120px] rounded-full opacity-60 dark:opacity-30" />
       </div>
 
+      {/* Breadcrumb */}
+      <div className="container mx-auto px-4 pt-4">
+        <Breadcrumb
+          items={[
+            { label: 'Home', href: '/' },
+            { label: 'Jobs', href: '/jobs', isCurrent: true },
+          ]}
+          variant="compact"
+        />
+      </div>
+
       {/* Hero Header Section */}
-      <section className="relative overflow-hidden border-b border-border/40 bg-gradient-to-b from-primary/5 via-transparent to-background pt-12 pb-16">
+      <section className="relative overflow-hidden border-b border-border/40 bg-gradient-to-b from-primary/5 via-transparent to-background pt-8 pb-16">
         <div className="container mx-auto px-4 relative z-10">
           <div className="max-w-3xl mx-auto text-center space-y-4">
             <Badge variant="outline" className="px-3 py-1 rounded-full border-primary/30 bg-primary/10 text-primary text-xs font-medium inline-flex items-center gap-1.5 shadow-sm backdrop-blur-sm">
@@ -409,28 +423,23 @@ export default function JobsPage() {
         </div>
       </section>
 
+      {/* Category Section */}
+      <section className="container mx-auto px-4 py-6">
+        <CategorySection />
+      </section>
+
       {/* Sticky Search & Control Bar */}
       <section className="sticky top-14 z-30 bg-background/80 backdrop-blur-xl border-b border-border/50 shadow-xs">
         <div className="container mx-auto px-4 py-3">
           <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
             {/* Search Input Box */}
             <div className="relative flex-1 w-full">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="text"
+              <JobSearch
+                initialQuery={searchQuery}
+                onSearch={(query) => setSearchQuery(query)}
                 placeholder="Search by job title, company, or keyword..."
-                value={searchQuery}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-9 h-10 bg-muted/40 border-border/60 focus:bg-background focus:ring-2 focus:ring-primary/20 transition-all rounded-xl text-sm"
+                className="w-full"
               />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
             </div>
 
             {/* Desktop Action Controls */}
@@ -458,21 +467,18 @@ export default function JobsPage() {
               </div>
 
               {/* Advanced Filter Drawer Trigger */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setFilterOpen(!filterOpen)}
-                className={cn('hidden md:flex h-9 gap-2 text-xs font-medium rounded-lg', filterOpen && 'bg-muted border-primary/40')}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                Filters
-                {totalFilters > 0 && (
-                  <Badge className="bg-primary text-primary-foreground h-4 w-4 p-0 flex items-center justify-center text-[10px] rounded-full">
-                    {totalFilters}
-                  </Badge>
-                )}
-                <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', filterOpen && 'rotate-180')} />
-              </Button>
+              <JobFilters
+                isOpen={filterOpen}
+                onToggle={() => setFilterOpen(!filterOpen)}
+                selectedTypes={selectedTypes}
+                selectedCategories={selectedCategories}
+                selectedExperience={selectedExperience}
+                onTypeChange={(value) => toggleFilter('types', value)}
+                onCategoryChange={(value) => toggleFilter('categories', value)}
+                onExperienceChange={(value) => toggleFilter('experience', value)}
+                onClearFilters={clearFilters}
+                totalFilters={totalFilters}
+              />
 
               {/* Mobile Filter Trigger */}
               <Button
@@ -531,88 +537,20 @@ export default function JobsPage() {
 
           {/* Expanded Filter Panel (Desktop Drawer) */}
           {filterOpen && (
-            <div className="mt-3 pt-3 pb-2 border-t border-border/40 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* Job Types */}
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Job Type</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {JOB_TYPES.map((type) => {
-                      const isSelected = selectedTypes.includes(type.value);
-                      return (
-                        <button
-                          key={type.value}
-                          onClick={() => toggleFilter('types', type.value)}
-                          className={cn(
-                            'px-2.5 py-1 rounded-md text-xs font-medium transition-all border',
-                            isSelected
-                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                              : 'bg-background hover:bg-muted border-border/60 text-muted-foreground'
-                          )}
-                        >
-                          {type.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Categories */}
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Categories</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CATEGORIES.map((cat) => {
-                      const isSelected = selectedCategories.includes(cat);
-                      return (
-                        <button
-                          key={cat}
-                          onClick={() => toggleFilter('categories', cat)}
-                          className={cn(
-                            'px-2.5 py-1 rounded-md text-xs font-medium transition-all border',
-                            isSelected
-                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                              : 'bg-background hover:bg-muted border-border/60 text-muted-foreground'
-                          )}
-                        >
-                          {cat}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Experience Levels */}
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Experience Level</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {EXPERIENCE_LEVELS.map((level) => {
-                      const isSelected = selectedExperience.includes(level.value);
-                      return (
-                        <button
-                          key={level.value}
-                          onClick={() => toggleFilter('experience', level.value)}
-                          className={cn(
-                            'px-2.5 py-1 rounded-md text-xs font-medium transition-all border',
-                            isSelected
-                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                              : 'bg-background hover:bg-muted border-border/60 text-muted-foreground'
-                          )}
-                        >
-                          {level.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {totalFilters > 0 && (
-                <div className="flex justify-end pt-2 border-t border-border/30">
-                  <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-8 text-muted-foreground hover:text-foreground">
-                    <X className="h-3 w-3 mr-1" /> Clear all filters
-                  </Button>
-                </div>
-              )}
+            <div className="mt-3 pt-3 pb-2 border-t border-border/40 animate-in fade-in slide-in-from-top-2 duration-200">
+              <JobFilters
+                isOpen={true}
+                onToggle={() => setFilterOpen(false)}
+                selectedTypes={selectedTypes}
+                selectedCategories={selectedCategories}
+                selectedExperience={selectedExperience}
+                onTypeChange={(value) => toggleFilter('types', value)}
+                onCategoryChange={(value) => toggleFilter('categories', value)}
+                onExperienceChange={(value) => toggleFilter('experience', value)}
+                onClearFilters={clearFilters}
+                totalFilters={totalFilters}
+                isExpanded={true}
+              />
             </div>
           )}
         </div>
@@ -684,29 +622,26 @@ export default function JobsPage() {
             ))}
           </div>
         ) : (
-          /* Empty State */
-          <div className="text-center py-20 rounded-2xl border border-dashed border-border/60 bg-muted/20 my-6">
-            <div className="w-16 h-16 mx-auto rounded-full bg-muted flex items-center justify-center mb-4">
-              <Briefcase className="h-8 w-8 text-muted-foreground/60" />
-            </div>
-            <h3 className="text-xl font-bold mb-2">No matching jobs found</h3>
-            <p className="text-muted-foreground text-sm max-w-sm mx-auto mb-6">
-              We couldn't find any positions matching your search criteria. Try removing some filters or searching for something else.
-            </p>
-            <Button variant="outline" size="sm" onClick={clearFilters} className="gap-2 rounded-lg">
-              <X className="h-4 w-4" />
-              Reset All Filters
-            </Button>
-          </div>
+          <EmptyState
+            title="No matching jobs found"
+            description="We couldn't find any positions matching your search criteria. Try removing some filters or searching for something else."
+            icon={<Briefcase className="h-12 w-12 text-muted-foreground" />}
+            action={{
+              label: "Reset All Filters",
+              onClick: clearFilters,
+              variant: "outline"
+            }}
+          />
         )}
 
         {/* Load More Button */}
         {sortedJobs.length > 0 && (
           <div className="text-center mt-12">
-            <Button variant="outline" size="lg" className="gap-2 rounded-xl border-border/60 hover:bg-muted font-medium">
-              <Zap className="h-4 w-4 text-primary" />
-              Load More Opportunities
-            </Button>
+            <Pagination
+              currentPage={1}
+              totalPages={Math.ceil(sortedJobs.length / 12)}
+              onPageChange={(page) => console.log('Page changed:', page)}
+            />
           </div>
         )}
       </main>
