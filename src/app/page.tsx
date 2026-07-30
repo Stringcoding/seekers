@@ -1,10 +1,11 @@
-// ✅ REMOVED 'use client' - This is now a Server Component
+// app/page.tsx
 import { createClient } from '@/lib/supabase/server';
 import { JobSearch } from '@/components/jobs/job-search';
 import { JobList } from '@/components/jobs/job-list';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
+import { getUserCountry, getCountryName, getCountryFlag } from '@/lib/utils/country';
 import {
   TrendingUp,
   Zap,
@@ -86,6 +87,7 @@ import {
   Search as SearchIcon,
 } from 'lucide-react';
 import Link from 'next/link';
+import { Suspense } from 'react';
 
 export const revalidate = 60; // Revalidate data every 60 seconds (ISR)
 
@@ -126,7 +128,33 @@ interface Stats {
 }
 
 // ============================================
-// COMPONENT
+// LOCATION BANNER CLIENT COMPONENT
+// ============================================
+
+function LocationBannerClient({ countryCode, countryName, countryFlag }: { 
+  countryCode: string; 
+  countryName: string; 
+  countryFlag: string;
+}) {
+  // This client component handles the hydration-safe display
+  return (
+    <div className="mt-4 p-3 rounded-2xl bg-primary/5 border border-primary/15 flex items-center justify-between backdrop-blur-md">
+      <div className="flex items-center gap-2 text-xs md:text-sm font-medium">
+        <MapPinIcon className="h-4 w-4 text-primary shrink-0" />
+        <span suppressHydrationWarning>
+          {countryFlag} {countryName}
+        </span>
+      </div>
+      <button className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
+        <GlobeIcon className="h-3 w-3" />
+        Change Location
+      </button>
+    </div>
+  );
+}
+
+// ============================================
+// MAIN COMPONENT
 // ============================================
 
 export default async function HomePage({ searchParams }: { searchParams?: any }) {
@@ -142,7 +170,15 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
   const supabase = await createClient();
 
   // ============================================
-  // 1. FETCH ALL STATS
+  // 1. GET USER COUNTRY
+  // ============================================
+  
+  const userCountryCode = await getUserCountry();
+  const userCountryName = getCountryName(userCountryCode);
+  const userCountryFlag = getCountryFlag(userCountryCode);
+
+  // ============================================
+  // 2. FETCH ALL STATS
   // ============================================
 
   // Total Jobs
@@ -244,7 +280,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
   };
 
   // ============================================
-  // 2. FETCH CATEGORIES WITH COUNTS
+  // 3. FETCH CATEGORIES WITH COUNTS
   // ============================================
 
   const { data: categoryData } = await supabase
@@ -295,7 +331,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     .slice(0, 10);
 
   // ============================================
-  // 3. FETCH COMPANIES WITH JOB COUNTS
+  // 4. FETCH COMPANIES WITH JOB COUNTS
   // ============================================
 
   const { data: companiesData } = await supabase
@@ -326,7 +362,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     .slice(0, 12);
 
   // ============================================
-  // 4. FETCH FEATURED JOBS FOR HERO
+  // 5. FETCH FEATURED JOBS FOR HERO
   // ============================================
 
   const { data: featuredJobs } = await supabase
@@ -354,7 +390,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     .limit(6);
 
   // ============================================
-  // 5. FETCH TOTAL JOB COUNT FOR PAGINATION
+  // 6. FETCH TOTAL JOB COUNT FOR PAGINATION
   // ============================================
 
   let totalJobsQuery = supabase
@@ -392,7 +428,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
   const totalPages = Math.ceil((totalFilteredJobs || 0) / ITEMS_PER_PAGE);
 
   // ============================================
-  // 6. BUILD URL HELPERS
+  // 7. BUILD URL HELPERS
   // ============================================
 
   const buildUrl = (params: Record<string, string>) => {
@@ -410,7 +446,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
   };
 
   // ============================================
-  // 7. RENDER COMPONENT
+  // 8. RENDER COMPONENT
   // ============================================
 
   return (
@@ -599,17 +635,12 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
 
           </div>
 
-          {/* Location Detection Glass Banner */}
-          <div className="mt-4 p-3 rounded-2xl bg-primary/5 border border-primary/15 flex items-center justify-between backdrop-blur-md">
-            <div className="flex items-center gap-2 text-xs md:text-sm font-medium">
-              <MapPinIcon className="h-4 w-4 text-primary shrink-0" />
-              <span>Showing optimized jobs for your region</span>
-            </div>
-            <button className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
-              <GlobeIcon className="h-3 w-3" />
-              Change Location
-            </button>
-          </div>
+          {/* Location Detection Glass Banner - HYDRATION SAFE */}
+          <LocationBannerClient 
+            countryCode={userCountryCode}
+            countryName={userCountryName}
+            countryFlag={userCountryFlag}
+          />
 
         </div>
       </section>
@@ -699,19 +730,28 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
             </div>
           </div>
 
-          {/* JobList Component with pagination */}
-          <div className="space-y-4">
-            <JobList
-              search={currentQuery}
-              employmentType={currentType || undefined}
-              category={currentCategory || undefined}
-              sort={currentSort || 'featured'}
-              remote={currentRemote || undefined}
-              country={currentCountry || undefined}
-              limit={ITEMS_PER_PAGE}
-              page={currentPage}
-            />
-          </div>
+          {/* JobList Component with Suspense for hydration safety */}
+          <Suspense fallback={
+            <div className="p-8 text-center">
+              <div className="inline-flex items-center gap-2">
+                <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+                <span className="text-muted-foreground">Loading jobs...</span>
+              </div>
+            </div>
+          }>
+            <div className="space-y-4">
+              <JobList
+                search={currentQuery}
+                employmentType={currentType || undefined}
+                category={currentCategory || undefined}
+                sort={currentSort || 'featured'}
+                remote={currentRemote || undefined}
+                country={currentCountry || undefined}
+                limit={ITEMS_PER_PAGE}
+                page={currentPage}
+              />
+            </div>
+          </Suspense>
 
           {/* ==================== PAGINATION ==================== */}
           {totalPages > 1 && (
