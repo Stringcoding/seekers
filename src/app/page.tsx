@@ -36,6 +36,7 @@ import {
   Cpu,
   Layers,
   ChevronRight,
+  Loader2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -100,11 +101,44 @@ function LocationBannerClient({ countryCode, countryName, countryFlag }: {
 }
 
 // ============================================
-// MAIN COMPONENT
+// JOB FEED LOADING SKELETON SPINNER
 // ============================================
 
-export default async function HomePage({ searchParams }: { searchParams?: Promise<any> | any }) {
-  // Await searchParams for Next.js 15+ compatibility
+function JobFeedSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse py-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-border/50">
+        <div className="space-y-2">
+          <div className="h-7 w-48 bg-muted rounded-xl" />
+          <div className="h-4 w-64 bg-muted rounded-lg" />
+        </div>
+        <div className="h-10 w-48 bg-muted rounded-2xl" />
+      </div>
+
+      <div className="space-y-3.5">
+        {[1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="p-5 rounded-2xl bg-card/40 border border-border/40 h-28 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-11 h-11 rounded-2xl bg-muted" />
+              <div className="space-y-2">
+                <div className="h-4 w-48 bg-muted rounded" />
+                <div className="h-3 w-32 bg-muted rounded" />
+                <div className="h-3 w-24 bg-muted rounded" />
+              </div>
+            </div>
+            <div className="h-9 w-28 bg-muted rounded-xl" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// ISOLATED JOB FEED SERVER COMPONENT
+// ============================================
+
+async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<any> | any; newJobsToday: number }) {
   const params = await searchParams || {};
   const currentCategory = params.category || '';
   const currentType = params.type || '';
@@ -116,18 +150,340 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
 
   const supabase = await createClient();
 
-  // ============================================
+  let jobsQuery = supabase
+    .from('jobs')
+    .select(`
+      id,
+      title,
+      slug,
+      employment_type,
+      salary_min,
+      salary_max,
+      salary_currency,
+      is_remote,
+      location,
+      is_featured,
+      is_urgent,
+      posted_at,
+      companies (
+        name,
+        slug,
+        logo_url,
+        is_verified
+      )
+    `, { count: 'exact' })
+    .eq('is_active', true);
+
+  // Category filter (slug to uuid resolution)
+  if (currentCategory) {
+    const { data: matchedCat } = await supabase
+      .from('categories')
+      .select('id')
+      .eq('slug', currentCategory)
+      .single();
+
+    if (matchedCat) {
+      const resolvedCategoryId = matchedCat.id;
+      const { data: categoryJobs } = await supabase
+        .from('job_categories')
+        .select('job_id')
+        .eq('category_id', resolvedCategoryId);
+
+      const jobIds = categoryJobs?.map(j => j.job_id) || [];
+      if (jobIds.length > 0) {
+        jobsQuery = jobsQuery.in('id', jobIds);
+      } else {
+        jobsQuery = jobsQuery.eq('id', 'none');
+      }
+    } else {
+      jobsQuery = jobsQuery.eq('id', 'none');
+    }
+  }
+
+  if (currentType) {
+    jobsQuery = jobsQuery.eq('employment_type', currentType);
+  }
+
+  if (currentQuery) {
+    jobsQuery = jobsQuery.or(`title.ilike.%${currentQuery}%,description.ilike.%${currentQuery}%`);
+  }
+
+  // Sorting
+  if (currentSort === 'latest') {
+    jobsQuery = jobsQuery.order('posted_at', { ascending: false });
+  } else if (currentSort === 'salary') {
+    jobsQuery = jobsQuery.order('salary_max', { ascending: false, nullsFirst: false });
+  } else {
+    jobsQuery = jobsQuery.order('is_featured', { ascending: false }).order('posted_at', { ascending: false });
+  }
+
+  // Pagination Range
+  const ITEMS_PER_PAGE = 7;
+  const from = (currentPage - 1) * ITEMS_PER_PAGE;
+  const to = from + ITEMS_PER_PAGE - 1;
+  jobsQuery = jobsQuery.range(from, to);
+
+  const { data: jobsList, count: totalFilteredJobs } = await jobsQuery;
+  const totalPages = Math.ceil((totalFilteredJobs || 0) / ITEMS_PER_PAGE);
+
+  const buildUrl = (overrideParams: Record<string, string>) => {
+    const urlParams = new URLSearchParams();
+    if (currentCategory) urlParams.set('category', currentCategory);
+    if (currentType) urlParams.set('type', currentType);
+    if (currentQuery) urlParams.set('q', currentQuery);
+    if (currentSort) urlParams.set('sort', currentSort);
+    if (currentRemote) urlParams.set('remote', currentRemote);
+    if (currentCountry) urlParams.set('country', currentCountry);
+    
+    Object.entries(overrideParams).forEach(([key, value]) => {
+      if (value) {
+        urlParams.set(key, value);
+      } else {
+        urlParams.delete(key);
+      }
+    });
+    return `/?${urlParams.toString()}`;
+  };
+
+  return (
+    <div>
+      {/* Feed Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-border/50">
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="text-2xl font-bold font-heading">Active Job Feed</h2>
+            <Badge className="bg-primary/20 text-primary border-primary/30 text-xs font-bold px-2.5 py-0.5">
+              {totalFilteredJobs || 0} Available
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1 flex items-center gap-2 font-medium">
+            <span>Real-time aggregated listings from vetted networks</span>
+            {newJobsToday > 0 && (
+              <span className="inline-flex items-center text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md text-[10px] font-bold">
+                🔥 {newJobsToday} posted today
+              </span>
+            )}
+          </p>
+        </div>
+
+        {/* Sorting Tabs */}
+        <div className="flex items-center gap-1.5 bg-card/60 p-1.5 rounded-2xl border border-border/60 backdrop-blur-md">
+          <span className="text-[11px] text-muted-foreground font-semibold px-2">Sort:</span>
+          <Link href={buildUrl({ sort: 'featured', page: '1' })}>
+            <button className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'featured' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+              Featured
+            </button>
+          </Link>
+          <Link href={buildUrl({ sort: 'latest', page: '1' })}>
+            <button className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'latest' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+              Latest
+            </button>
+          </Link>
+          <Link href={buildUrl({ sort: 'salary', page: '1' })}>
+            <button className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'salary' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+              Top Pay
+            </button>
+          </Link>
+        </div>
+      </div>
+
+      {/* INLINE JOB FEED RENDERED DIRECTLY */}
+      {jobsList && jobsList.length > 0 ? (
+        <div className="space-y-3.5">
+          {jobsList.map((job: any) => (
+            <Link key={job.id} href={`/jobs/${job.slug}`}>
+              <div className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/60 hover:border-primary/50 transition-all duration-300 hover:shadow-xl hover:shadow-primary/5 group backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden">
+                <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary/0 group-hover:bg-primary transition-all duration-300" />
+                
+                <div className="flex items-start gap-4">
+                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden group-hover:scale-105 transition-transform border border-primary/20 shadow-sm">
+                    {job.companies?.logo_url ? (
+                      <img src={job.companies.logo_url} alt={job.companies.name} className="w-full h-full object-cover" />
+                    ) : (
+                      job.companies?.name?.charAt(0) || '🏢'
+                    )}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap mb-1">
+                      <h3 className="font-bold text-sm sm:text-base text-foreground group-hover:text-primary transition-colors">
+                        {job.title}
+                      </h3>
+                      {job.is_featured && (
+                        <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/30 text-[10px] font-semibold">
+                          Featured
+                        </Badge>
+                      )}
+                      {job.is_urgent && (
+                        <Badge className="bg-destructive/20 text-destructive border-destructive/30 text-[10px] font-semibold animate-pulse">
+                          Urgent
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground font-medium mb-3">
+                      {job.companies?.name || 'Partner Company'}
+                    </p>
+                    
+                    <div className="flex items-center gap-2 flex-wrap text-xs font-medium">
+                      <span className="inline-flex items-center gap-1 bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-xl border border-border/40">
+                        {job.is_remote ? '🌍 Remote' : `📍 ${job.location || 'On-site'}`}
+                      </span>
+                      <span className="inline-flex items-center gap-1 bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-xl border border-border/40 capitalize">
+                        💼 {job.employment_type?.replace(/-/g, ' ') || 'Contract'}
+                      </span>
+                      {job.salary_min && job.salary_max && (
+                        <span className="inline-flex items-center gap-1 text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-1 rounded-xl border border-emerald-500/20">
+                          💰 {job.salary_currency || '$'} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-end gap-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-border/40 shrink-0">
+                  <span className="text-[11px] text-muted-foreground font-medium">
+                    {new Date(job.posted_at).toLocaleDateString()}
+                  </span>
+                  <Button size="sm" className="rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/30 transition-all duration-300 text-xs font-bold gap-1.5 px-4 shadow-sm">
+                    <span>View & Apply</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <div className="p-16 text-center rounded-3xl bg-card/40 border border-border/50 backdrop-blur-xl">
+          <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-4 text-2xl shadow-inner">
+            🔍
+          </div>
+          <h3 className="font-bold text-lg mb-1">No matching roles found</h3>
+          <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-6">
+            We couldn't find any positions matching your active filters. Try clearing your search query or filters.
+          </p>
+          <Link href="/">
+            <Button variant="outline" size="sm" className="rounded-xl font-semibold px-5">
+              Reset All Filters
+            </Button>
+          </Link>
+        </div>
+      )}
+
+      {/* ==================== PAGINATION ==================== */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between pt-8 mt-6 border-t border-border/50">
+          <div className="text-xs text-muted-foreground font-medium">
+            Page <span className="font-bold text-foreground">{currentPage}</span> of{' '}
+            <span className="font-bold text-foreground">{totalPages}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              href={buildUrl({ page: String(Math.max(1, currentPage - 1)) })}
+              className={cn(
+                'px-4 py-2.5 rounded-xl text-xs font-semibold border transition-all duration-300 backdrop-blur-md',
+                currentPage <= 1
+                  ? 'border-border/20 text-muted-foreground cursor-not-allowed pointer-events-none opacity-40'
+                  : 'border-border/60 bg-card/60 hover:border-primary/50 hover:bg-primary/10 text-foreground'
+              )}
+            >
+              Previous
+            </Link>
+            <div className="flex items-center gap-1.5">
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                let pageNum;
+                if (totalPages <= 5) {
+                  pageNum = i + 1;
+                } else if (currentPage <= 3) {
+                  pageNum = i + 1;
+                } else if (currentPage >= totalPages - 2) {
+                  pageNum = totalPages - 4 + i;
+                } else {
+                  pageNum = currentPage - 2 + i;
+                }
+                
+                return (
+                  <Link
+                    key={pageNum}
+                    href={buildUrl({ page: String(pageNum) })}
+                    className={cn(
+                      'w-9 h-9 rounded-xl text-xs font-bold border transition-all duration-300 flex items-center justify-center shadow-sm',
+                      currentPage === pageNum
+                        ? 'bg-primary text-primary-foreground border-primary shadow-primary/25 scale-105'
+                        : 'border-border/60 bg-card/50 hover:border-primary/40 hover:bg-primary/10 text-foreground'
+                    )}
+                  >
+                    {pageNum}
+                  </Link>
+                );
+              })}
+            </div>
+            <Link
+              href={buildUrl({ page: String(Math.min(totalPages, currentPage + 1)) })}
+              className={cn(
+                'px-4 py-2.5 rounded-xl text-xs font-semibold border transition-all duration-300 backdrop-blur-md',
+                currentPage >= totalPages
+                  ? 'border-border/20 text-muted-foreground cursor-not-allowed pointer-events-none opacity-40'
+                  : 'border-border/60 bg-card/60 hover:border-primary/50 hover:bg-primary/10 text-foreground'
+              )}
+            >
+              Next
+            </Link>
+          </div>
+        </div>
+      )}
+
+      <div className="text-center text-xs text-muted-foreground mt-4 font-medium">
+        Showing results {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalFilteredJobs || 0)}–
+        {Math.min(currentPage * ITEMS_PER_PAGE, totalFilteredJobs || 0)} of {totalFilteredJobs || 0} total roles
+      </div>
+
+      {/* Newsletter Card */}
+      <div className="my-10 p-7 rounded-[2rem] bg-gradient-to-br from-primary/15 via-card/80 to-indigo-500/10 border border-primary/30 shadow-2xl backdrop-blur-2xl relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-r from-primary/10 to-transparent pointer-events-none" />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+          <div className="max-w-md">
+            <div className="inline-flex items-center gap-2 text-primary text-xs font-bold uppercase tracking-wider mb-2 bg-primary/20 px-3 py-1 rounded-full">
+              <MailIcon className="h-3.5 w-3.5" />
+              <span>AI Intelligence Dispatch</span>
+            </div>
+            <h3 className="text-lg md:text-xl font-extrabold font-heading">Get high-paying AI jobs directly in your inbox</h3>
+            <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">Trending remote listings, salary benchmarks, and platform guides every Tuesday.</p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2.5 w-full md:w-auto">
+            <input
+              type="email"
+              placeholder="name@domain.com"
+              className="px-4 py-3 rounded-2xl border border-border/80 bg-background/90 text-sm focus:outline-none focus:ring-2 focus:ring-primary w-full sm:w-72 shadow-inner"
+            />
+            <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-2xl font-bold px-7 h-11 shrink-0 shadow-lg shadow-primary/25 transition-all">
+              <Rocket className="h-4 w-4 mr-2" />
+              Subscribe Free
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// MAIN PAGE COMPONENT
+// ============================================
+
+export default async function HomePage({ searchParams }: { searchParams?: Promise<any> | any }) {
+  const params = await searchParams || {};
+  const currentCategory = params.category || '';
+  const currentType = params.type || '';
+
+  const supabase = await createClient();
+
   // 1. GET USER COUNTRY
-  // ============================================
-  
   const userCountryCode = await getUserCountry();
   const userCountryName = getCountryName(userCountryCode);
   const userCountryFlag = getCountryFlag(userCountryCode);
 
-  // ============================================
   // 2. FETCH ALL STATS
-  // ============================================
-
   const { count: totalJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
@@ -215,10 +571,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
     countries: uniqueCountries.size || 0,
   };
 
-  // ============================================
   // 3. FETCH CATEGORIES WITH COUNTS
-  // ============================================
-
   const { data: categoryData } = await supabase
     .from('job_categories')
     .select(`
@@ -264,10 +617,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
 
-  // ============================================
   // 4. FETCH COMPANIES WITH JOB COUNTS
-  // ============================================
-
   const { data: companiesData } = await supabase
     .from('companies')
     .select('id, name, slug, logo_url, is_verified')
@@ -293,10 +643,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
     .sort((a, b) => (b.job_count || 0) - (a.job_count || 0))
     .slice(0, 12);
 
-  // ============================================
   // 5. FETCH FEATURED JOBS FOR HERO
-  // ============================================
-
   const { data: featuredJobs } = await supabase
     .from('jobs')
     .select(`
@@ -321,125 +668,25 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
     .order('posted_at', { ascending: false })
     .limit(6);
 
-  // ============================================
-  // 6. BUILD MAIN JOBS QUERY & PAGINATION
-  // ============================================
-
-  let jobsQuery = supabase
-    .from('jobs')
-    .select(`
-      id,
-      title,
-      slug,
-      employment_type,
-      salary_min,
-      salary_max,
-      salary_currency,
-      is_remote,
-      location,
-      is_featured,
-      is_urgent,
-      posted_at,
-      companies (
-        name,
-        slug,
-        logo_url,
-        is_verified
-      )
-    `, { count: 'exact' })
-    .eq('is_active', true);
-
-  // Category filter (slug to uuid resolution)
-  let resolvedCategoryId: string | null = null;
-  if (currentCategory) {
-    const { data: matchedCat } = await supabase
-      .from('categories')
-      .select('id')
-      .eq('slug', currentCategory)
-      .single();
-
-    if (matchedCat) {
-      resolvedCategoryId = matchedCat.id;
-      const { data: categoryJobs } = await supabase
-        .from('job_categories')
-        .select('job_id')
-        .eq('category_id', resolvedCategoryId);
-
-      const jobIds = categoryJobs?.map(j => j.job_id) || [];
-      if (jobIds.length > 0) {
-        jobsQuery = jobsQuery.in('id', jobIds);
-      } else {
-        jobsQuery = jobsQuery.eq('id', 'none');
-      }
-    } else {
-      jobsQuery = jobsQuery.eq('id', 'none');
-    }
-  }
-
-  if (currentType) {
-    jobsQuery = jobsQuery.eq('employment_type', currentType);
-  }
-
-  if (currentQuery) {
-    jobsQuery = jobsQuery.or(`title.ilike.%${currentQuery}%,description.ilike.%${currentQuery}%`);
-  }
-
-  // Sorting
-  if (currentSort === 'latest') {
-    jobsQuery = jobsQuery.order('posted_at', { ascending: false });
-  } else if (currentSort === 'salary') {
-    jobsQuery = jobsQuery.order('salary_max', { ascending: false, nullsFirst: false });
-  } else {
-    jobsQuery = jobsQuery.order('is_featured', { ascending: false }).order('posted_at', { ascending: false });
-  }
-
-  // Pagination Range
-  const ITEMS_PER_PAGE = 7;
-  const from = (currentPage - 1) * ITEMS_PER_PAGE;
-  const to = from + ITEMS_PER_PAGE - 1;
-  jobsQuery = jobsQuery.range(from, to);
-
-  const { data: jobsList, count: totalFilteredJobs, error: jobsError } = await jobsQuery;
-  const totalPages = Math.ceil((totalFilteredJobs || 0) / ITEMS_PER_PAGE);
-
-  // ============================================
-  // 7. URL BUILDER HELPER
-  // ============================================
-
   const buildUrl = (overrideParams: Record<string, string>) => {
     const urlParams = new URLSearchParams();
-    if (currentCategory) urlParams.set('category', currentCategory);
-    if (currentType) urlParams.set('type', currentType);
-    if (currentQuery) urlParams.set('q', currentQuery);
-    if (currentSort) urlParams.set('sort', currentSort);
-    if (currentRemote) urlParams.set('remote', currentRemote);
-    if (currentCountry) urlParams.set('country', currentCountry);
-    
     Object.entries(overrideParams).forEach(([key, value]) => {
-      if (value) {
-        urlParams.set(key, value);
-      } else {
-        urlParams.delete(key);
-      }
+      if (value) urlParams.set(key, value);
     });
     return `/?${urlParams.toString()}`;
   };
 
-  // ============================================
-  // 8. RENDER COMPONENT
-  // ============================================
-
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-primary-foreground relative overflow-hidden">
 
-      {/* ==================== AMBIENT BACKGROUND GLOWS ==================== */}
+      {/* AMBIENT BACKGROUND GLOWS */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[450px] bg-gradient-to-b from-primary/15 via-primary/5 to-transparent rounded-full blur-[140px] opacity-80" />
         <div className="absolute top-48 -left-32 w-96 h-96 bg-primary/10 rounded-full blur-[120px]" />
         <div className="absolute top-96 -right-32 w-96 h-96 bg-blue-500/10 rounded-full blur-[130px]" />
       </div>
 
-      {/* ==================== HERO SECTION ==================== */}
+      {/* HERO SECTION */}
       <section className="relative pt-10 pb-10 md:pt-16 md:pb-14">
         <div className="container mx-auto px-4 max-w-5xl">
 
@@ -540,7 +787,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
                 return (
                   <Link 
                     key={cat.id} 
-                    href={buildUrl({ category: isSelected ? '' : cat.slug, page: '1' })}
+                    href={buildUrl({ category: isSelected ? '' : cat.slug, page: '1', type: currentType })}
                   >
                     <button className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border transition-all duration-300 shrink-0 font-medium ${isSelected ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/25 font-semibold scale-[1.02]' : 'border-border/60 bg-card/50 hover:bg-primary/10 hover:border-primary/40 text-foreground backdrop-blur-sm'}`}>
                       <span className="text-sm">{cat.icon || '📋'}</span>
@@ -599,7 +846,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
         </div>
       </section>
 
-      {/* ==================== FEATURED JOBS SECTION ==================== */}
+      {/* FEATURED JOBS SECTION */}
       {featuredJobs && featuredJobs.length > 0 && (
         <section className="py-8 bg-gradient-to-b from-muted/20 via-muted/5 to-transparent border-y border-border/30 relative">
           <div className="container mx-auto px-4 max-w-5xl">
@@ -665,231 +912,16 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
         </section>
       )}
 
-      {/* ==================== MAIN CONTENT & INLINE JOB FEED ==================== */}
+      {/* MAIN JOB FEED SECTION WRAPPED IN SUSPENSE FOR SPINNER RELOADING */}
       <section className="py-8">
         <div className="container mx-auto px-4 max-w-5xl">
-
-          {/* Feed Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-border/50">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-2xl font-bold font-heading">Active Job Feed</h2>
-                <Badge className="bg-primary/20 text-primary border-primary/30 text-xs font-bold px-2.5 py-0.5">
-                  {totalFilteredJobs || 0} Available
-                </Badge>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 flex items-center gap-2 font-medium">
-                <span>Real-time aggregated listings from vetted networks</span>
-                {stats.new_jobs_today > 0 && (
-                  <span className="inline-flex items-center text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md text-[10px] font-bold">
-                    🔥 {stats.new_jobs_today} posted today
-                  </span>
-                )}
-              </p>
-            </div>
-
-            {/* Sorting Tabs */}
-            <div className="flex items-center gap-1.5 bg-card/60 p-1.5 rounded-2xl border border-border/60 backdrop-blur-md">
-              <span className="text-[11px] text-muted-foreground font-semibold px-2">Sort:</span>
-              <Link href={buildUrl({ sort: 'featured', page: '1' })}>
-                <button className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'featured' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                  Featured
-                </button>
-              </Link>
-              <Link href={buildUrl({ sort: 'latest', page: '1' })}>
-                <button className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'latest' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                  Latest
-                </button>
-              </Link>
-              <Link href={buildUrl({ sort: 'salary', page: '1' })}>
-                <button className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'salary' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                  Top Pay
-                </button>
-              </Link>
-            </div>
-          </div>
-
-          {/* INLINE JOB FEED RENDERED DIRECTLY ON SERVER */}
-          {jobsList && jobsList.length > 0 ? (
-            <div className="space-y-3.5">
-              {jobsList.map((job: any) => (
-                <Link key={job.id} href={`/jobs/${job.slug}`}>
-                  <div className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/60 hover:border-primary/50 transition-all duration-300 hover:shadow-xl hover:shadow-primary/5 group backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden">
-                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary/0 group-hover:bg-primary transition-all duration-300" />
-                    
-                    <div className="flex items-start gap-4">
-                      <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden group-hover:scale-105 transition-transform border border-primary/20 shadow-sm">
-                        {job.companies?.logo_url ? (
-                          <img src={job.companies.logo_url} alt={job.companies.name} className="w-full h-full object-cover" />
-                        ) : (
-                          job.companies?.name?.charAt(0) || '🏢'
-                        )}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <h3 className="font-bold text-sm sm:text-base text-foreground group-hover:text-primary transition-colors">
-                            {job.title}
-                          </h3>
-                          {job.is_featured && (
-                            <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/30 text-[10px] font-semibold">
-                              Featured
-                            </Badge>
-                          )}
-                          {job.is_urgent && (
-                            <Badge className="bg-destructive/20 text-destructive border-destructive/30 text-[10px] font-semibold animate-pulse">
-                              Urgent
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="text-xs text-muted-foreground font-medium mb-3">
-                          {job.companies?.name || 'Partner Company'}
-                        </p>
-                        
-                        <div className="flex items-center gap-2 flex-wrap text-xs font-medium">
-                          <span className="inline-flex items-center gap-1 bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-xl border border-border/40">
-                            {job.is_remote ? '🌍 Remote' : `📍 ${job.location || 'On-site'}`}
-                          </span>
-                          <span className="inline-flex items-center gap-1 bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-xl border border-border/40 capitalize">
-                            💼 {job.employment_type?.replace(/-/g, ' ') || 'Contract'}
-                          </span>
-                          {job.salary_min && job.salary_max && (
-                            <span className="inline-flex items-center gap-1 text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-1 rounded-xl border border-emerald-500/20">
-                              💰 {job.salary_currency || '$'} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between sm:justify-end gap-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-border/40 shrink-0">
-                      <span className="text-[11px] text-muted-foreground font-medium">
-                        {new Date(job.posted_at).toLocaleDateString()}
-                      </span>
-                      <Button size="sm" className="rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/30 transition-all duration-300 text-xs font-bold gap-1.5 px-4 shadow-sm">
-                        <span>View & Apply</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="p-16 text-center rounded-3xl bg-card/40 border border-border/50 backdrop-blur-xl">
-              <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-4 text-2xl shadow-inner">
-                🔍
-              </div>
-              <h3 className="font-bold text-lg mb-1">No matching roles found</h3>
-              <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-6">
-                We couldn't find any positions matching your active filters. Try clearing your search query or filters.
-              </p>
-              <Link href="/">
-                <Button variant="outline" size="sm" className="rounded-xl font-semibold px-5">
-                  Reset All Filters
-                </Button>
-              </Link>
-            </div>
-          )}
-
-          {/* ==================== PAGINATION ==================== */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-8 mt-6 border-t border-border/50">
-              <div className="text-xs text-muted-foreground font-medium">
-                Page <span className="font-bold text-foreground">{currentPage}</span> of{' '}
-                <span className="font-bold text-foreground">{totalPages}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Link
-                  href={buildUrl({ page: String(Math.max(1, currentPage - 1)) })}
-                  className={cn(
-                    'px-4 py-2.5 rounded-xl text-xs font-semibold border transition-all duration-300 backdrop-blur-md',
-                    currentPage <= 1
-                      ? 'border-border/20 text-muted-foreground cursor-not-allowed pointer-events-none opacity-40'
-                      : 'border-border/60 bg-card/60 hover:border-primary/50 hover:bg-primary/10 text-foreground'
-                  )}
-                >
-                  Previous
-                </Link>
-                <div className="flex items-center gap-1.5">
-                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                    let pageNum;
-                    if (totalPages <= 5) {
-                      pageNum = i + 1;
-                    } else if (currentPage <= 3) {
-                      pageNum = i + 1;
-                    } else if (currentPage >= totalPages - 2) {
-                      pageNum = totalPages - 4 + i;
-                    } else {
-                      pageNum = currentPage - 2 + i;
-                    }
-                    
-                    return (
-                      <Link
-                        key={pageNum}
-                        href={buildUrl({ page: String(pageNum) })}
-                        className={cn(
-                          'w-9 h-9 rounded-xl text-xs font-bold border transition-all duration-300 flex items-center justify-center shadow-sm',
-                          currentPage === pageNum
-                            ? 'bg-primary text-primary-foreground border-primary shadow-primary/25 scale-105'
-                            : 'border-border/60 bg-card/50 hover:border-primary/40 hover:bg-primary/10 text-foreground'
-                        )}
-                      >
-                        {pageNum}
-                      </Link>
-                    );
-                  })}
-                </div>
-                <Link
-                  href={buildUrl({ page: String(Math.min(totalPages, currentPage + 1)) })}
-                  className={cn(
-                    'px-4 py-2.5 rounded-xl text-xs font-semibold border transition-all duration-300 backdrop-blur-md',
-                    currentPage >= totalPages
-                      ? 'border-border/20 text-muted-foreground cursor-not-allowed pointer-events-none opacity-40'
-                      : 'border-border/60 bg-card/60 hover:border-primary/50 hover:bg-primary/10 text-foreground'
-                  )}
-                >
-                  Next
-                </Link>
-              </div>
-            </div>
-          )}
-
-          <div className="text-center text-xs text-muted-foreground mt-4 font-medium">
-            Showing results {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalFilteredJobs || 0)}–
-            {Math.min(currentPage * ITEMS_PER_PAGE, totalFilteredJobs || 0)} of {totalFilteredJobs || 0} total roles
-          </div>
-
-          {/* Newsletter Card */}
-          <div className="my-10 p-7 rounded-[2rem] bg-gradient-to-br from-primary/15 via-card/80 to-indigo-500/10 border border-primary/30 shadow-2xl backdrop-blur-2xl relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/10 to-transparent pointer-events-none" />
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-              <div className="max-w-md">
-                <div className="inline-flex items-center gap-2 text-primary text-xs font-bold uppercase tracking-wider mb-2 bg-primary/20 px-3 py-1 rounded-full">
-                  <MailIcon className="h-3.5 w-3.5" />
-                  <span>AI Intelligence Dispatch</span>
-                </div>
-                <h3 className="text-lg md:text-xl font-extrabold font-heading">Get high-paying AI jobs directly in your inbox</h3>
-                <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">Trending remote listings, salary benchmarks, and platform guides every Tuesday.</p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2.5 w-full md:w-auto">
-                <input
-                  type="email"
-                  placeholder="name@domain.com"
-                  className="px-4 py-3 rounded-2xl border border-border/80 bg-background/90 text-sm focus:outline-none focus:ring-2 focus:ring-primary w-full sm:w-72 shadow-inner"
-                />
-                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-2xl font-bold px-7 h-11 shrink-0 shadow-lg shadow-primary/25 transition-all">
-                  <Rocket className="h-4 w-4 mr-2" />
-                  Subscribe Free
-                </Button>
-              </div>
-            </div>
-          </div>
-
+          <Suspense fallback={<JobFeedSkeleton />}>
+            <JobFeed searchParams={searchParams} newJobsToday={stats.new_jobs_today} />
+          </Suspense>
         </div>
       </section>
 
-      {/* ==================== FEATURES & STATS ==================== */}
+      {/* FEATURES & STATS */}
       <section className="py-14 bg-gradient-to-t from-muted/30 to-transparent border-t border-border/40 relative">
         <div className="container mx-auto px-4 max-w-5xl">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
