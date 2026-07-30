@@ -590,24 +590,24 @@ export default function JobDetailPage() {
         }
 
         // ✅ FIX: Calculate skill match score if user has profile
-        if (user && jobData.required_skills?.length > 0) {
-          const { data: profileData } = await supabase
-            .from('profiles')
-            .select('skills')
-            .eq('id', user.id)
-            .single();
+if (user && jobData.required_skills?.length > 0) {
+  const { data: profileData } = await supabase
+    .from('profiles')
+    .select('skills')
+    .eq('id', user.id)
+    .single();
 
-          if (profileData?.skills) {
-            const userSkills = profileData.skills || [];
-            const requiredSkills = jobData.required_skills || [];
-            const matchedSkills = requiredSkills.filter(skill => 
-              userSkills.some((us: string) => us.toLowerCase() === skill.toLowerCase())
-            );
-            const score = Math.round((matchedSkills.length / requiredSkills.length) * 100);
-            setSkillMatchScore(Math.min(score, 100));
-          }
-        }
-
+  if (profileData?.skills) {
+    const userSkills = profileData.skills || [];
+    const requiredSkills = jobData.required_skills || [];
+    // ✅ FIXED: Added explicit type for 'skill' parameter
+    const matchedSkills = requiredSkills.filter((skill: string) => 
+      userSkills.some((us: string) => us.toLowerCase() === skill.toLowerCase())
+    );
+    const score = Math.round((matchedSkills.length / requiredSkills.length) * 100);
+    setSkillMatchScore(Math.min(score, 100));
+  }
+}
       } catch (error: any) {
         console.error('Error fetching job:', error);
         addError('Failed to load job details');
