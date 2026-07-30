@@ -648,7 +648,7 @@ export const JobSearch = ({
       {/* Glassmorphic Search Input Wrapper */}
       <div
         className={cn(
-          'relative flex items-center w-full rounded-2xl transition-all duration-300',
+          'relative flex items-center w-full rounded-2xl transition-all duration-300 overflow-hidden',
           'bg-card/70 border backdrop-blur-xl shadow-lg',
           isOpen || isFocused
             ? 'border-primary/80 ring-4 ring-primary/10 shadow-primary/10'
@@ -657,10 +657,10 @@ export const JobSearch = ({
         )}
       >
         {/* Search Icon */}
-        <div className="shrink-0 pl-3.5 pr-1">
+        <div className="shrink-0 pl-3 pr-1">
           <Search
             className={cn(
-              'h-5 w-5 transition-colors duration-200',
+              'h-4 w-4 sm:h-5 sm:w-5 transition-colors duration-200',
               isOpen || isFocused ? 'text-primary' : 'text-muted-foreground'
             )}
           />
@@ -685,9 +685,9 @@ export const JobSearch = ({
           onKeyDown={handleKeyDown}
           autoFocus={autoFocus}
           className={cn(
-            'flex-1 bg-transparent px-2 text-foreground outline-none border-none focus:ring-0',
-            'placeholder:text-muted-foreground/60 text-sm sm:text-base font-normal',
-            variant === 'hero' && 'py-2.5 sm:py-3'
+            'flex-1 min-w-0 bg-transparent px-2 text-foreground outline-none border-none focus:ring-0',
+            'placeholder:text-muted-foreground/60 text-xs sm:text-base font-normal',
+            variant === 'hero' && 'py-2 sm:py-3'
           )}
           aria-label="Search for AI jobs"
           aria-expanded={isOpen}
@@ -696,13 +696,13 @@ export const JobSearch = ({
         />
 
         {/* Action Controls Group */}
-        <div className="flex items-center gap-1 shrink-0 pr-1">
+        <div className="flex items-center gap-1 shrink-0">
           {/* Voice Search Button */}
           <button
             type="button"
             onClick={handleVoiceSearch}
             className={cn(
-              'p-2 rounded-xl transition-all duration-200',
+              'p-1.5 sm:p-2 rounded-xl transition-all duration-200',
               isListening
                 ? 'text-primary bg-primary/20 animate-pulse'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
@@ -723,23 +723,23 @@ export const JobSearch = ({
             <button
               type="button"
               onClick={clearSearch}
-              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-all duration-200"
+              className="p-1.5 sm:p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-all duration-200"
               aria-label="Clear search"
             >
               <X className="h-4 w-4" />
             </button>
           )}
 
-          {/* Search Button */}
+          {/* Search Button (Using Rose/Light Red Theme) */}
           <Button
             onClick={() => handleSearch(query)}
             className={cn(
-              'rounded-xl font-bold transition-all shadow-md shrink-0 bg-primary text-primary-foreground hover:bg-primary/90',
-              variant === 'hero' ? 'h-10 sm:h-11 px-5 text-sm' : 'h-9 px-3.5 text-xs'
+              'rounded-xl font-bold transition-all shadow-md shrink-0 bg-rose-500 text-white hover:bg-rose-600',
+              variant === 'hero' ? 'h-9 px-3 sm:h-11 sm:px-5 text-xs sm:text-sm' : 'h-8 px-2.5 text-xs'
             )}
             aria-label="Submit search"
           >
-            <Search className="h-4 w-4 sm:mr-1.5 hidden sm:inline" />
+            <Search className="h-3.5 w-3.5 sm:h-4 sm:w-4 sm:mr-1.5 hidden sm:inline" />
             <span>Search</span>
           </Button>
         </div>
