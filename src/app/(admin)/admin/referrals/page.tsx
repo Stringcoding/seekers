@@ -61,7 +61,9 @@ import {
   Tag,
   Info,
   PlusCircle,
-  MinusCircle
+  MinusCircle,
+  ChevronLeft, // ✅ ADD THIS
+  ChevronRight // ✅ ADD THIS
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
