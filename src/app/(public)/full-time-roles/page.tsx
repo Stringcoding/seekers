@@ -1,5 +1,7 @@
 'use client';
 
+'use client';
+
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Briefcase,
@@ -63,14 +65,15 @@ import {
   Bookmark as BookmarkIcon,
   Mail,
   Phone,
-  Linkedin,
-  Twitter,
-  Facebook,
   Bell,
   Gift,
   Hash,
   MapPin,
+  CheckCircle2,
 } from 'lucide-react';
+
+// ✅ REACT-ICONS FOR SOCIAL MEDIA
+import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
