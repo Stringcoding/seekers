@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
   Clock,
@@ -70,6 +70,14 @@ import {
   Flame as FlameIcon,
   Target as TargetIcon,
   Award as AwardIcon,
+  Bell,
+  Share2,
+  Mail,
+  Gift,
+  Hash,
+  User,
+  Building2,
+  MapPin,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -80,6 +88,7 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import { useCountry } from '@/providers/country-provider';
 import {
   Select,
   SelectContent,
@@ -101,9 +110,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useDebounce } from '@/lib/hooks/use-debounce';
 
 // =============================================
-// TYPES
+// TYPES - FULLY MATCHING YOUR SCHEMA
 // =============================================
 
 export interface OneTimeGig {
@@ -124,6 +134,7 @@ export interface OneTimeGig {
   postedTime: string;
   type: 'one-time-gig';
   category: string[];
+  categoryArray: string[]; // From jobs.category column
   isFeatured: boolean;
   isRemote: boolean;
   isUrgent: boolean;
@@ -131,15 +142,20 @@ export interface OneTimeGig {
   views: number;
   applicationCount: number;
   description: string;
-  duration: string;
-  projectType: string;
+  duration: string | null; // From schema
+  projectType: string | null; // From schema
   requiredSkills?: string[];
   countries?: string[];
   referralUrl?: string | null;
   applicationUrl?: string | null;
   expiresAt?: string | null;
-  paymentType?: string;
-  estimatedTime?: number;
+  paymentType?: string | null; // From schema
+  estimatedTime?: number | null;
+  applicationDeadline?: string | null; // From schema
+  postedBy?: string | null; // From schema
+  referenceId?: string | null; // From schema
+  isAvailableInCountry?: boolean;
+  saved?: boolean;
 }
 
 interface GigStats {
@@ -153,6 +169,8 @@ interface GigStats {
   urgentCount: number;
   totalViews: number;
   totalApplications: number;
+  expiringSoon: number;
+  newToday: number;
 }
 
 // =============================================
@@ -160,26 +178,21 @@ interface GigStats {
 // =============================================
 
 const CATEGORIES = [
-  { value: 'legal', label: 'Legal' },
-  { value: 'stem', label: 'STEM' },
-  { value: 'engineering', label: 'Engineering' },
-  { value: 'finance', label: 'Finance' },
-  { value: 'insurance', label: 'Insurance' },
-  { value: 'healthcare', label: 'Healthcare' },
-  { value: 'medical', label: 'Medical' },
-  { value: 'marketing', label: 'Marketing' },
-  { value: 'business', label: 'Business' },
-  { value: 'technology', label: 'Technology' },
-  { value: 'investment', label: 'Investment' },
-  { value: 'accounting', label: 'Accounting' },
-  { value: 'ai-training', label: 'AI Training' },
-  { value: 'data-annotation', label: 'Data Annotation' },
-  { value: 'prompt-engineering', label: 'Prompt Engineering' },
-  { value: 'linguistics', label: 'Linguistics' },
-  { value: 'translation', label: 'Translation' },
-  { value: 'writing', label: 'Writing' },
-  { value: 'coding', label: 'Coding' },
-  { value: 'research', label: 'Research' },
+  { value: 'AI Training', label: 'AI Training' },
+  { value: 'Data Annotation', label: 'Data Annotation' },
+  { value: 'Prompt Engineering', label: 'Prompt Engineering' },
+  { value: 'Linguistics', label: 'Linguistics' },
+  { value: 'Translation', label: 'Translation' },
+  { value: 'Writing', label: 'Writing' },
+  { value: 'Coding', label: 'Coding' },
+  { value: 'Research', label: 'Research' },
+  { value: 'STEM', label: 'STEM' },
+  { value: 'Engineering', label: 'Engineering' },
+  { value: 'Finance', label: 'Finance' },
+  { value: 'Healthcare', label: 'Healthcare' },
+  { value: 'Legal', label: 'Legal' },
+  { value: 'Marketing', label: 'Marketing' },
+  { value: 'Business', label: 'Business' },
 ];
 
 const PROJECT_TYPES = [
@@ -210,6 +223,7 @@ const SORT_OPTIONS = [
   { value: 'popular', label: 'Most Popular' },
   { value: 'urgent', label: 'Urgent First' },
   { value: 'featured', label: 'Featured First' },
+  { value: 'expiring', label: 'Expiring Soon' },
 ];
 
 const DURATION_OPTIONS = [
@@ -222,40 +236,118 @@ const DURATION_OPTIONS = [
   { value: '3-5-days', label: '3-5 days' },
 ];
 
+const POPULAR_SEARCHES = ['AI Training', 'Data Annotation', 'Survey', 'Interview', 'Prompt Engineering', 'Remote'];
+
+// =============================================
+// SALARY HELPER FUNCTIONS - FIXED
+// =============================================
+
+const SALARY_TYPE_SUFFIX: Record<string, string> = {
+  hourly: '/hr',
+  yearly: '/yr',
+  monthly: '/mo',
+  'per-project': '/project',
+  'per-task': '/task',
+};
+
+const getSalarySuffix = (salaryType?: string | null): string => {
+  if (!salaryType) return '';
+  return SALARY_TYPE_SUFFIX[salaryType] || '/project';
+};
+
+const formatSalaryDisplay = (min: number | null, max: number | null, currency: string, salaryType?: string | null): string => {
+  let display = 'Competitive';
+  if (min && max) {
+    display = `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}`;
+  } else if (min) {
+    display = `${currency}${min.toLocaleString()}+`;
+  } else if (max) {
+    display = `Up to ${currency}${max.toLocaleString()}`;
+  }
+  
+  const suffix = getSalarySuffix(salaryType);
+  return suffix ? `${display} ${suffix}` : display;
+};
+
 // =============================================
 // COMPONENT
 // =============================================
 
 export default function OneTimeGigsPage() {
   const { user } = useAuth();
-  const { addError, addSuccess } = useToast();
+  const { country } = useCountry();
+  const { addError, addSuccess, addInfo } = useToast();
   const supabase = createClient();
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
+  // URL State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedProjectTypes, setSelectedProjectTypes] = useState<string[]>([]);
+  const [selectedExperience, setSelectedExperience] = useState<string[]>([]);
+  const [selectedDuration, setSelectedDuration] = useState<string[]>([]);
+  const [isRemoteOnly, setIsRemoteOnly] = useState(false);
+  const [isUrgentOnly, setIsUrgentOnly] = useState(false);
+  const [isFeaturedOnly, setIsFeaturedOnly] = useState(false);
+  const [sortBy, setSortBy] = useState('newest');
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // UI State
   const [gigs, setGigs] = useState<OneTimeGig[]>([]);
   const [stats, setStats] = useState<GigStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [sortBy, setSortBy] = useState('newest');
   const [filterOpen, setFilterOpen] = useState(false);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [selectedProjectTypes, setSelectedProjectTypes] = useState<string[]>([]);
-  const [selectedExperience, setSelectedExperience] = useState<string[]>([]);
-  const [selectedDuration, setSelectedDuration] = useState<string[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
-  const [viewingGig, setViewingGig] = useState<OneTimeGig | null>(null);
-  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewGig, setPreviewGig] = useState<OneTimeGig | null>(null);
+  const [isAlertDialogOpen, setIsAlertDialogOpen] = useState(false);
+  const [selectedGigForAlert, setSelectedGigForAlert] = useState<OneTimeGig | null>(null);
+  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
+  const [shareGig, setShareGig] = useState<OneTimeGig | null>(null);
   const [showStats, setShowStats] = useState(true);
+  const [userCountry, setUserCountry] = useState<string | null>(null);
+  const [totalCount, setTotalCount] = useState(0);
+  const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
 
-  // Fetch one-time gigs from Supabase
+  const debouncedSearch = useDebounce(searchQuery, 300);
+
+  // Get country code
+  const countryCode = country?.code || null;
+
+  // ============================================
+  // KEYBOARD SHORTCUTS
+  // ============================================
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+      if (e.key === 'Escape' && searchQuery) {
+        setSearchQuery('');
+        searchInputRef.current?.blur();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [searchQuery]);
+
+  // ============================================
+  // FETCH ONE-TIME GIGS - FULLY ENHANCED
+  // ============================================
+
   const fetchGigs = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      // Fetch one-time gig jobs with company details
-      const { data, error } = await supabase
+      // ✅ FIX: Removed 'salary' column, added status and expires_at filters
+      let query = supabase
         .from('jobs')
         .select(`
           id,
@@ -264,7 +356,6 @@ export default function OneTimeGigsPage() {
           company_id,
           location,
           description,
-          salary,
           salary_min,
           salary_max,
           salary_currency,
@@ -284,34 +375,164 @@ export default function OneTimeGigsPage() {
           expires_at,
           payment_type,
           estimated_application_time,
+          project_type,
+          duration,
+          application_deadline,
+          posted_by,
+          reference_id,
+          category,
+          status,
           companies (
             id,
             name,
             slug,
             logo_url,
-            is_verified
+            is_verified,
+            countries_accepted,
+            referral_program,
+            headquarters,
+            description
           )
         `)
-        .eq('is_active', true)
         .eq('employment_type', 'one-time-gig')
+        .eq('status', 'published') // ✅ FIX: Only published
+        .eq('is_active', true)
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`) // ✅ FIX: Not expired
         .order('posted_at', { ascending: false });
+
+      // Apply search
+      if (debouncedSearch) {
+        const searchTerm = debouncedSearch.trim();
+        query = query.or(
+          `title.ilike.%${searchTerm}%,` +
+          `description.ilike.%${searchTerm}%,` +
+          `companies.name.ilike.%${searchTerm}%,` +
+          `required_skills.cs.{${searchTerm}}`
+        );
+      }
+
+      // Apply filters
+      if (selectedCategories.length > 0) {
+        // Will be filtered client-side using category array
+      }
+
+      if (selectedProjectTypes.length > 0) {
+        query = query.in('project_type', selectedProjectTypes);
+      }
+
+      if (selectedExperience.length > 0) {
+        query = query.in('experience_level', selectedExperience);
+      }
+
+      if (selectedDuration.length > 0) {
+        // Will be filtered client-side
+      }
+
+      if (isRemoteOnly) {
+        query = query.eq('is_remote', true);
+      }
+
+      if (isUrgentOnly) {
+        query = query.eq('is_urgent', true);
+      }
+
+      if (isFeaturedOnly) {
+        query = query.eq('is_featured', true);
+      }
+
+      // Apply sorting
+      switch (sortBy) {
+        case 'newest':
+          query = query.order('posted_at', { ascending: false });
+          break;
+        case 'salary-high':
+          query = query.order('salary_max', { ascending: false, nullsFirst: false });
+          break;
+        case 'salary-low':
+          query = query.order('salary_min', { ascending: true, nullsFirst: false });
+          break;
+        case 'popular':
+          query = query.order('views_count', { ascending: false });
+          break;
+        case 'urgent':
+          query = query.order('is_urgent', { ascending: false });
+          break;
+        case 'featured':
+          query = query.order('is_featured', { ascending: false });
+          break;
+        case 'expiring':
+          query = query.order('expires_at', { ascending: true, nullsFirst: false });
+          break;
+        default:
+          query = query.order('posted_at', { ascending: false });
+      }
+
+      // Apply pagination
+      const ITEMS_PER_PAGE = 12;
+      const from = (currentPage - 1) * ITEMS_PER_PAGE;
+      const to = from + ITEMS_PER_PAGE - 1;
+      query = query.range(from, to);
+
+      const { data, error, count } = await query;
 
       if (error) throw error;
 
-      // Get categories and application counts for each gig
+      // Get total count
+      if (count !== undefined) {
+        setTotalCount(count);
+      }
+
+      // ✅ FIX: Fetch categories with is_active filter
       const gigsWithDetails = await Promise.all(
         (data || []).map(async (job: any) => {
-          // Get categories
-          const { data: catData } = await supabase
+          // Get categories from junction table
+          const { data: catData, error: catError } = await supabase
             .from('job_categories')
             .select(`
               categories (
                 name
               )
             `)
+            .eq('job_id', job.id)
+            .eq('categories.is_active', true);
+
+          if (catError) {
+            console.warn('Category fetch error for job:', job.id, catError);
+          }
+
+          const categories = catData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
+          const categoryArray = job.category || [];
+
+          // Get application count
+          const { count: appCount, error: appError } = await supabase
+            .from('applications')
+            .select('*', { count: 'exact', head: true })
             .eq('job_id', job.id);
 
-          const categories = catData?.map((item: any) => item.categories?.name).filter(Boolean) || ['General'];
+          if (appError) {
+            console.warn('App count error for job:', job.id, appError);
+          }
+
+          // Get view count from user_activity
+          const { count: viewCount, error: viewError } = await supabase
+            .from('user_activity')
+            .select('*', { count: 'exact', head: true })
+            .eq('entity_id', job.id)
+            .eq('entity_type', 'job')
+            .eq('action_type', 'view');
+
+          if (viewError) {
+            console.warn('View count error for job:', job.id, viewError);
+          }
+
+          // Get referral click count
+          const { count: referralCount } = await supabase
+            .from('referral_clicks')
+            .select('*', { count: 'exact', head: true })
+            .eq('job_id', job.id);
+
+          const company = job.companies || {};
+          const companyVerified = company.is_verified || false;
 
           // Calculate posted time
           const postedDate = new Date(job.posted_at);
@@ -330,48 +551,19 @@ export default function OneTimeGigsPage() {
             postedTime = `${diffMins}m ago`;
           }
 
-          // Format salary with suffix
-          const salaryTypeMap: Record<string, string> = {
-            'hourly': '/hr',
-            'yearly': '/yr',
-            'monthly': '/mo',
-            'per-project': '/project',
-            'per-task': '/task',
-          };
-          const salarySuffix = salaryTypeMap[job.salary_type || 'per-project'] || '/project';
+          // Format salary using helper
+          const salaryDisplay = formatSalaryDisplay(
+            job.salary_min,
+            job.salary_max,
+            job.salary_currency || '$',
+            job.salary_type || 'per-project'
+          );
 
-          let salaryDisplay = 'Competitive';
-          if (job.salary) {
-            salaryDisplay = job.salary;
-          } else if (job.salary_min && job.salary_max) {
-            const currency = job.salary_currency || '$';
-            salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()} ${salarySuffix}`;
-          } else if (job.salary_min) {
-            const currency = job.salary_currency || '$';
-            salaryDisplay = `${currency}${job.salary_min.toLocaleString()}+ ${salarySuffix}`;
-          }
+          // ✅ FIX: Use project_type from schema
+          const projectType = job.project_type || 'Project';
 
-          // Determine project type from categories or description
-          let projectType = 'Project';
-          const descLower = (job.description || '').toLowerCase();
-          if (descLower.includes('interview')) projectType = 'Interview';
-          else if (descLower.includes('survey')) projectType = 'Survey';
-          else if (descLower.includes('modeling')) projectType = 'Modeling';
-          else if (descLower.includes('walkthrough')) projectType = 'Walkthrough';
-          else if (descLower.includes('diary')) projectType = 'Diary Study';
-          else if (descLower.includes('feedback')) projectType = 'Feedback';
-          else if (descLower.includes('assessment')) projectType = 'Assessment';
-          else if (descLower.includes('review')) projectType = 'Review';
-          else if (descLower.includes('consult')) projectType = 'Consultation';
-
-          // Estimate duration
-          let duration = '60-90 min';
-          if (projectType === 'Survey') duration = '45-60 min';
-          else if (projectType === 'Modeling') duration = '120-180 min';
-          else if (projectType === 'Diary Study') duration = '2-3 days';
-          else if (projectType === 'Feedback') duration = '30-45 min';
-          else if (projectType === 'Assessment') duration = '90-120 min';
-          else if (projectType === 'Consultation') duration = '45-60 min';
+          // ✅ FIX: Use duration from schema
+          const duration = job.duration || 'Not specified';
 
           // Experience level mapping
           const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined> = {
@@ -384,16 +576,20 @@ export default function OneTimeGigsPage() {
 
           const experienceLevel = job.experience_level ? expMap[job.experience_level] : undefined;
 
-          // Get company verified status
-          const companyVerified = job.companies?.is_verified || false;
+          // Check if available in user's country
+          const isAvailableInCountry = countryCode ? 
+            job.countries?.some((c: string) => 
+              c.toLowerCase() === countryCode.toLowerCase() ||
+              c.toLowerCase().includes(countryCode.toLowerCase())
+            ) || false : false;
 
           return {
             id: job.id,
             title: job.title,
             slug: job.slug,
-            company: job.companies?.name || 'Unknown Company',
-            companyLogo: job.companies?.logo_url || '',
-            companyId: job.companies?.id,
+            company: company.name || 'Unknown Company',
+            companyLogo: company.logo_url || '',
+            companyId: company.id,
             companyVerified: companyVerified,
             location: job.location || 'Remote',
             salary: salaryDisplay,
@@ -404,14 +600,15 @@ export default function OneTimeGigsPage() {
             postedAt: job.posted_at,
             postedTime: postedTime,
             type: 'one-time-gig' as const,
-            category: categories,
+            category: categories.length > 0 ? categories : ['General'],
+            categoryArray: categoryArray,
             isFeatured: job.is_featured || false,
             isRemote: job.is_remote || false,
             isUrgent: job.is_urgent || false,
             experienceLevel: experienceLevel,
-            views: job.views_count || 0,
-            applicationCount: job.applications_count || 0,
-            description: job.description || `Participate in a ${projectType.toLowerCase()} project with ${job.companies?.name || 'a leading AI company'}.`,
+            views: viewCount || 0,
+            applicationCount: appCount || 0,
+            description: job.description || `Participate in a ${projectType.toLowerCase()} project with ${company.name || 'a leading AI company'}.`,
             duration: duration,
             projectType: projectType,
             requiredSkills: job.required_skills || [],
@@ -421,6 +618,10 @@ export default function OneTimeGigsPage() {
             expiresAt: job.expires_at,
             paymentType: job.payment_type || 'fixed',
             estimatedTime: job.estimated_application_time || undefined,
+            applicationDeadline: job.application_deadline,
+            postedBy: job.posted_by,
+            referenceId: job.reference_id,
+            isAvailableInCountry: isAvailableInCountry,
           };
         })
       );
@@ -439,6 +640,19 @@ export default function OneTimeGigsPage() {
       const urgentCount = gigsWithDetails.filter(g => g.isUrgent).length;
       const totalViews = gigsWithDetails.reduce((sum, g) => sum + g.views, 0);
       const totalApplications = gigsWithDetails.reduce((sum, g) => sum + g.applicationCount, 0);
+      
+      const now = new Date();
+      const expiringSoon = gigsWithDetails.filter(g => {
+        if (!g.expiresAt) return false;
+        const diff = Math.floor((new Date(g.expiresAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        return diff <= 7 && diff >= 0;
+      }).length;
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const newToday = gigsWithDetails.filter(g => 
+        new Date(g.postedAt) >= today
+      ).length;
 
       setStats({
         total,
@@ -451,41 +665,207 @@ export default function OneTimeGigsPage() {
         urgentCount,
         totalViews,
         totalApplications,
+        expiringSoon,
+        newToday,
       });
 
     } catch (error: any) {
       console.error('Error fetching one-time gigs:', error);
-      addError('Failed to load gigs');
+      addError(`Failed to load gigs: ${error.message || 'Unknown error'}`);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [supabase, addError]);
+  }, [supabase, addError, debouncedSearch, selectedCategories, selectedProjectTypes, selectedExperience, selectedDuration, isRemoteOnly, isUrgentOnly, isFeaturedOnly, sortBy, currentPage, countryCode]);
+
+  // ============================================
+  // FETCH SAVED JOBS
+  // ============================================
+
+  const fetchSavedJobs = useCallback(async () => {
+    if (!user) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('saved_jobs')
+        .select('job_id')
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+
+      const savedSet = new Set(data?.map(item => item.job_id) || []);
+      setSavedJobs(savedSet);
+    } catch (error) {
+      console.error('Error fetching saved jobs:', error);
+    }
+  }, [user, supabase]);
+
+  // ============================================
+  // EFFECTS
+  // ============================================
 
   useEffect(() => {
     fetchGigs();
   }, [fetchGigs]);
 
-  // Check saved jobs
   useEffect(() => {
-    if (!user || gigs.length === 0) return;
+    fetchSavedJobs();
+  }, [fetchSavedJobs]);
 
-    const checkSaved = async () => {
-      const jobIds = gigs.map(g => g.id);
-      const { data } = await supabase
-        .from('saved_jobs')
-        .select('job_id')
-        .eq('user_id', user.id)
-        .in('job_id', jobIds);
+  // ============================================
+  // TRACK VIEW
+  // ============================================
 
-      const savedSet = new Set(data?.map(item => item.job_id) || []);
-      setSavedJobs(savedSet);
-    };
+  const trackView = async (gig: OneTimeGig) => {
+    if (recentlyViewed.includes(gig.id)) return;
 
-    checkSaved();
-  }, [user, gigs, supabase]);
+    try {
+      await supabase.from('user_activity').insert({
+        user_id: user?.id || null,
+        action_type: 'view',
+        entity_type: 'job',
+        entity_id: gig.id,
+        metadata: {
+          source: 'one-time-gigs',
+          timestamp: new Date().toISOString(),
+          country: countryCode,
+        },
+      });
 
-  // Save/Unsave job handler
+      const updated = [gig.id, ...recentlyViewed.filter(id => id !== gig.id)].slice(0, 10);
+      setRecentlyViewed(updated);
+    } catch (error) {
+      console.warn('Failed to track view:', error);
+    }
+  };
+
+  // ============================================
+  // TRACK REFERRAL CLICK
+  // ============================================
+
+  const trackReferralClick = async (gig: OneTimeGig) => {
+    if (!gig.referralUrl) return;
+
+    try {
+      await supabase.from('referral_clicks').insert({
+        job_id: gig.id,
+        user_id: user?.id || null,
+        country: countryCode || null,
+        user_agent: navigator.userAgent,
+        clicked_at: new Date().toISOString(),
+      });
+
+      addInfo('Applying via referral link - supports this platform');
+    } catch (error) {
+      console.warn('Failed to track referral click:', error);
+    }
+  };
+
+  // ============================================
+  // HANDLE APPLY
+  // ============================================
+
+  const handleApply = async (gig: OneTimeGig) => {
+    try {
+      await supabase.from('user_activity').insert({
+        user_id: user?.id || null,
+        action_type: 'application_click',
+        entity_type: 'job',
+        entity_id: gig.id,
+        metadata: {
+          has_referral: !!gig.referralUrl,
+          url: gig.referralUrl || gig.applicationUrl,
+          source: 'one-time-gigs',
+          timestamp: new Date().toISOString(),
+          country: countryCode,
+        },
+      });
+
+      if (gig.referralUrl) {
+        await trackReferralClick(gig);
+      }
+
+      const targetUrl = gig.referralUrl || gig.applicationUrl;
+      if (targetUrl) {
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        addSuccess(`Opening application for ${gig.title}`);
+      } else {
+        addError('No application URL available');
+      }
+    } catch (error) {
+      console.error('Error applying to gig:', error);
+      addError('Failed to open application');
+    }
+  };
+
+  // ============================================
+  // SHARE GIG
+  // ============================================
+
+  const handleShare = async (gig: OneTimeGig) => {
+    const url = `${window.location.origin}/jobs/${gig.slug}`;
+    
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: gig.title,
+          text: `Check out this ${gig.projectType} gig: ${gig.title} at ${gig.company}`,
+          url,
+        });
+      } else {
+        setShareGig(gig);
+        setIsShareDialogOpen(true);
+      }
+    } catch (error: any) {
+      if (error.name !== 'AbortError') {
+        console.error('Error sharing:', error);
+        await navigator.clipboard.writeText(url);
+        addSuccess('Gig link copied to clipboard');
+      }
+    }
+  };
+
+  // ============================================
+  // CREATE JOB ALERT
+  // ============================================
+
+  const createJobAlert = async (gig: OneTimeGig) => {
+    if (!user) {
+      addError('Please sign in to create job alerts');
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from('job_alerts')
+        .insert({
+          user_id: user.id,
+          keywords: [gig.title, ...gig.category, ...(gig.requiredSkills || [])],
+          categories: gig.category,
+          countries: gig.countries || [],
+          employment_types: ['one-time-gig'],
+          experience_levels: gig.experienceLevel ? [gig.experienceLevel] : [],
+          salary_min: gig.salaryMin || undefined,
+          salary_max: gig.salaryMax || undefined,
+          salary_currency: gig.salaryCurrency || 'USD',
+          frequency: 'daily',
+          is_active: true,
+        });
+
+      if (error) throw error;
+
+      addSuccess(`Job alert created for "${gig.title}"`);
+      setIsAlertDialogOpen(false);
+    } catch (error: any) {
+      console.error('Error creating job alert:', error);
+      addError('Failed to create job alert');
+    }
+  };
+
+  // ============================================
+  // SAVE/UNSAVE GIG
+  // ============================================
+
   const toggleSaveJob = async (jobId: string) => {
     if (!user) {
       addError('Please sign in to save gigs');
@@ -493,6 +873,7 @@ export default function OneTimeGigsPage() {
     }
 
     const isSaved = savedJobs.has(jobId);
+    setIsSaving(true);
 
     try {
       if (isSaved) {
@@ -530,70 +911,15 @@ export default function OneTimeGigsPage() {
     } catch (error: any) {
       console.error('Error toggling saved gig:', error);
       addError('Failed to update saved status');
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  // Filter & Sort Logic
-  const filteredGigs = useMemo(() => {
-    return gigs.filter(gig => {
-      // Search
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchesSearch =
-          gig.title.toLowerCase().includes(query) ||
-          gig.company.toLowerCase().includes(query) ||
-          gig.description.toLowerCase().includes(query) ||
-          gig.category.some(cat => cat.toLowerCase().includes(query)) ||
-          gig.requiredSkills?.some(skill => skill.toLowerCase().includes(query));
-        if (!matchesSearch) return false;
-      }
+  // ============================================
+  // FILTER HANDLERS
+  // ============================================
 
-      // Categories
-      if (selectedCategories.length > 0) {
-        if (!gig.category.some(cat => selectedCategories.includes(cat))) return false;
-      }
-
-      // Project Types
-      if (selectedProjectTypes.length > 0) {
-        if (!gig.projectType || !selectedProjectTypes.includes(gig.projectType)) return false;
-      }
-
-      // Experience Level
-      if (selectedExperience.length > 0) {
-        if (!gig.experienceLevel || !selectedExperience.includes(gig.experienceLevel)) return false;
-      }
-
-      // Duration
-      if (selectedDuration.length > 0) {
-        if (!selectedDuration.some(d => gig.duration.includes(d))) return false;
-      }
-
-      return true;
-    });
-  }, [gigs, searchQuery, selectedCategories, selectedProjectTypes, selectedExperience, selectedDuration]);
-
-  const sortedGigs = useMemo(() => {
-    return [...filteredGigs].sort((a, b) => {
-      switch (sortBy) {
-        case 'newest':
-          return new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime();
-        case 'salary-high':
-          return (b.salaryMax || 0) - (a.salaryMax || 0);
-        case 'salary-low':
-          return (a.salaryMin || 0) - (b.salaryMin || 0);
-        case 'popular':
-          return (b.views || 0) - (a.views || 0);
-        case 'urgent':
-          return (b.isUrgent ? 1 : 0) - (a.isUrgent ? 1 : 0);
-        case 'featured':
-          return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
-        default:
-          return 0;
-      }
-    });
-  }, [filteredGigs, sortBy]);
-
-  // Filter Toggle Helper
   const toggleFilter = (type: 'categories' | 'projectTypes' | 'experience' | 'duration', value: string) => {
     const setters = {
       categories: setSelectedCategories,
@@ -616,6 +942,7 @@ export default function OneTimeGigsPage() {
     } else {
       setState([...currentState, value]);
     }
+    setCurrentPage(1);
   };
 
   const clearFilters = () => {
@@ -623,18 +950,144 @@ export default function OneTimeGigsPage() {
     setSelectedProjectTypes([]);
     setSelectedExperience([]);
     setSelectedDuration([]);
+    setIsRemoteOnly(false);
+    setIsUrgentOnly(false);
+    setIsFeaturedOnly(false);
     setSearchQuery('');
+    setCurrentPage(1);
   };
 
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    await fetchGigs();
-    addSuccess('Gigs refreshed');
+  // ============================================
+  // FILTERED & SORTED GIGS
+  // ============================================
+
+  const filteredGigs = useMemo(() => {
+    return gigs.filter(gig => {
+      // Search
+      if (searchQuery.trim()) {
+        const query = searchQuery.toLowerCase();
+        const matchesSearch =
+          gig.title.toLowerCase().includes(query) ||
+          gig.company.toLowerCase().includes(query) ||
+          gig.description.toLowerCase().includes(query) ||
+          gig.category.some(cat => cat.toLowerCase().includes(query)) ||
+          gig.categoryArray.some(cat => cat.toLowerCase().includes(query)) ||
+          gig.requiredSkills?.some(skill => skill.toLowerCase().includes(query));
+        if (!matchesSearch) return false;
+      }
+
+      // Quick Toggles
+      if (isRemoteOnly && !gig.isRemote) return false;
+      if (isUrgentOnly && !gig.isUrgent) return false;
+      if (isFeaturedOnly && !gig.isFeatured) return false;
+
+      // Categories - check both sources
+      if (selectedCategories.length > 0) {
+        const allCategories = [...gig.category, ...gig.categoryArray];
+        const hasMatchingCategory = selectedCategories.some(cat =>
+          allCategories.includes(cat)
+        );
+        if (!hasMatchingCategory) return false;
+      }
+
+      // Project Types
+      if (selectedProjectTypes.length > 0) {
+        if (!gig.projectType || !selectedProjectTypes.includes(gig.projectType)) return false;
+      }
+
+      // Experience Level
+      if (selectedExperience.length > 0) {
+        if (!gig.experienceLevel || !selectedExperience.includes(gig.experienceLevel)) return false;
+      }
+
+      // Duration
+      if (selectedDuration.length > 0) {
+        if (!selectedDuration.some(d => gig.duration?.includes(d) || false)) return false;
+      }
+
+      return true;
+    });
+  }, [gigs, searchQuery, isRemoteOnly, isUrgentOnly, isFeaturedOnly, selectedCategories, selectedProjectTypes, selectedExperience, selectedDuration]);
+
+  const sortedGigs = useMemo(() => {
+    return [...filteredGigs].sort((a, b) => {
+      // Country priority
+      if (countryCode) {
+        const aAvailable = a.isAvailableInCountry || false;
+        const bAvailable = b.isAvailableInCountry || false;
+        if (aAvailable && !bAvailable) return -1;
+        if (!aAvailable && bAvailable) return 1;
+      }
+
+      switch (sortBy) {
+        case 'newest':
+          return new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime();
+        case 'salary-high':
+          return (b.salaryMax || 0) - (a.salaryMax || 0);
+        case 'salary-low':
+          return (a.salaryMin || 0) - (b.salaryMin || 0);
+        case 'popular':
+          return (b.views || 0) - (a.views || 0);
+        case 'urgent':
+          return (b.isUrgent ? 1 : 0) - (a.isUrgent ? 1 : 0);
+        case 'featured':
+          return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
+        case 'expiring':
+          const aExpiry = a.expiresAt ? new Date(a.expiresAt).getTime() : Infinity;
+          const bExpiry = b.expiresAt ? new Date(b.expiresAt).getTime() : Infinity;
+          return aExpiry - bExpiry;
+        default:
+          return 0;
+      }
+    });
+  }, [filteredGigs, sortBy, countryCode]);
+
+  const activeFiltersCount = selectedCategories.length + selectedProjectTypes.length + selectedExperience.length + selectedDuration.length + (isRemoteOnly ? 1 : 0) + (isUrgentOnly ? 1 : 0) + (isFeaturedOnly ? 1 : 0);
+
+  // ============================================
+  // TRANSFORM GIG FOR JOB CARD
+  // ============================================
+
+  const transformGigForCard = (gig: OneTimeGig) => {
+    return {
+      id: gig.id,
+      title: gig.title,
+      slug: gig.slug,
+      company: gig.company,
+      companyLogo: gig.companyLogo || undefined,
+      companySlug: gig.companyId,
+      companyVerified: gig.companyVerified,
+      location: gig.location || 'Remote',
+      salary: gig.salary,
+      salaryMin: gig.salaryMin,
+      salaryMax: gig.salaryMax,
+      salaryCurrency: gig.salaryCurrency,
+      salaryType: gig.salaryType as 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task',
+      postedAt: gig.postedAt,
+      postedTime: gig.postedTime,
+      type: 'one-time-gig' as const,
+      category: gig.category,
+      isFeatured: gig.isFeatured,
+      isRemote: gig.isRemote,
+      isUrgent: gig.isUrgent,
+      experienceLevel: gig.experienceLevel,
+      views: gig.views,
+      applicationCount: gig.applicationCount,
+      requiredSkills: gig.requiredSkills,
+      countries: gig.countries,
+      referralUrl: gig.referralUrl,
+      applicationUrl: gig.applicationUrl,
+      saved: savedJobs.has(gig.id),
+      expiresAt: gig.expiresAt,
+      estimatedApplicationTime: gig.estimatedTime,
+      isAvailableInCountry: gig.isAvailableInCountry,
+    };
   };
 
-  const activeFiltersCount = selectedCategories.length + selectedProjectTypes.length + selectedExperience.length + selectedDuration.length;
+  // ============================================
+  // LOADING STATE
+  // ============================================
 
-  // Loading state
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background text-foreground">
@@ -658,6 +1111,10 @@ export default function OneTimeGigsPage() {
     );
   }
 
+  // ============================================
+  // MAIN RENDER
+  // ============================================
+
   return (
     <TooltipProvider>
       <div className="min-h-screen bg-background text-foreground selection:bg-primary/20">
@@ -678,6 +1135,11 @@ export default function OneTimeGigsPage() {
                     {stats.urgentCount} urgent
                   </Badge>
                 )}
+                {stats && stats.newToday > 0 && (
+                  <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">
+                    +{stats.newToday} new
+                  </Badge>
+                )}
               </Badge>
 
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight font-heading">
@@ -686,6 +1148,28 @@ export default function OneTimeGigsPage() {
 
               <p className="text-muted-foreground text-base sm:text-lg leading-relaxed max-w-2xl">
                 High-paying interviews, surveys, and expert tasks from top AI development platforms. Get paid for your domain knowledge in hours, not weeks.
+              </p>
+
+              {/* Popular Search Pills */}
+              <div className="pt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span className="font-medium">Quick filters:</span>
+                {POPULAR_SEARCHES.map((term) => (
+                  <button
+                    key={term}
+                    onClick={() => {
+                      setSearchQuery(term);
+                      setCurrentPage(1);
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-muted/60 hover:bg-muted border border-border/50 transition-colors"
+                  >
+                    {term}
+                  </button>
+                ))}
+              </div>
+
+              {/* Keyboard Shortcut Hint */}
+              <p className="text-xs text-muted-foreground/60 mt-1">
+                Press <kbd className="px-1.5 py-0.5 rounded bg-muted/60 text-[10px] font-mono border border-border/50">Ctrl+K</kbd> to search
               </p>
             </div>
           </div>
@@ -739,8 +1223,9 @@ export default function OneTimeGigsPage() {
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
+                    ref={searchInputRef}
                     type="text"
-                    placeholder="Search by title, domain, skills..."
+                    placeholder="Search by title, domain, skills... (Ctrl+K)"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-9 pr-8 bg-muted/40 border-muted-foreground/20 focus-visible:ring-primary h-10 text-sm rounded-xl"
@@ -791,7 +1276,11 @@ export default function OneTimeGigsPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={handleRefresh}
+                    onClick={async () => {
+                      setIsRefreshing(true);
+                      await fetchGigs();
+                      addSuccess('Gigs refreshed');
+                    }}
                     disabled={isRefreshing}
                     className="h-10 rounded-xl gap-1"
                   >
@@ -952,6 +1441,46 @@ export default function OneTimeGigsPage() {
                   </div>
                 </div>
 
+                {/* Quick Toggles Row */}
+                <div className="flex flex-wrap gap-2 mt-4 pt-3 border-t border-border/40">
+                  <Button
+                    variant={isRemoteOnly ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => {
+                      setIsRemoteOnly(!isRemoteOnly);
+                      setCurrentPage(1);
+                    }}
+                    className="h-8 text-xs gap-1.5 rounded-lg"
+                  >
+                    <GlobeIcon className="h-3.5 w-3.5" />
+                    Remote Only
+                  </Button>
+                  <Button
+                    variant={isUrgentOnly ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => {
+                      setIsUrgentOnly(!isUrgentOnly);
+                      setCurrentPage(1);
+                    }}
+                    className="h-8 text-xs gap-1.5 rounded-lg"
+                  >
+                    <Flame className="h-3.5 w-3.5" />
+                    Urgent
+                  </Button>
+                  <Button
+                    variant={isFeaturedOnly ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => {
+                      setIsFeaturedOnly(!isFeaturedOnly);
+                      setCurrentPage(1);
+                    }}
+                    className="h-8 text-xs gap-1.5 rounded-lg"
+                  >
+                    <Star className="h-3.5 w-3.5" />
+                    Featured
+                  </Button>
+                </div>
+
                 {/* Clear All Actions */}
                 {(activeFiltersCount > 0 || searchQuery) && (
                   <div className="flex justify-end pt-3 mt-3 border-t border-border/40">
@@ -979,6 +1508,27 @@ export default function OneTimeGigsPage() {
                 <Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
                   Query: <span className="font-semibold">{searchQuery}</span>
                   <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => setSearchQuery('')} />
+                </Badge>
+              )}
+
+              {isRemoteOnly && (
+                <Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
+                  <GlobeIcon className="h-3 w-3" /> Remote
+                  <X className="h-3 w-3 cursor-pointer" onClick={() => { setIsRemoteOnly(false); setCurrentPage(1); }} />
+                </Badge>
+              )}
+
+              {isUrgentOnly && (
+                <Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
+                  <Flame className="h-3 w-3" /> Urgent
+                  <X className="h-3 w-3 cursor-pointer" onClick={() => { setIsUrgentOnly(false); setCurrentPage(1); }} />
+                </Badge>
+              )}
+
+              {isFeaturedOnly && (
+                <Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
+                  <Star className="h-3 w-3" /> Featured
+                  <X className="h-3 w-3 cursor-pointer" onClick={() => { setIsFeaturedOnly(false); setCurrentPage(1); }} />
                 </Badge>
               )}
 
@@ -1031,6 +1581,14 @@ export default function OneTimeGigsPage() {
             </div>
           )}
 
+          {/* Country Detection Banner */}
+          {countryCode && (
+            <div className="flex items-center gap-2 mb-4 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-2 rounded-lg border border-emerald-500/20">
+              <Globe className="h-3.5 w-3.5" />
+              <span>Showing gigs available in <strong>{countryCode}</strong></span>
+            </div>
+          )}
+
           {/* Results Info */}
           <div className="flex items-center justify-between mb-4 px-1">
             <p className="text-sm text-muted-foreground">
@@ -1053,12 +1611,20 @@ export default function OneTimeGigsPage() {
               {sortedGigs.map(gig => (
                 <JobCard
                   key={gig.id}
-                  job={{
-                    ...gig,
-                    saved: savedJobs.has(gig.id),
-                  }}
+                  job={transformGigForCard(gig)}
                   viewMode={viewMode}
                   onSave={() => toggleSaveJob(gig.id)}
+                  onShare={() => handleShare(gig)}
+                  onApply={() => handleApply(gig)}
+                  onPreview={() => {
+                    setPreviewGig(gig);
+                    setIsPreviewOpen(true);
+                    trackView(gig);
+                  }}
+                  onAlert={() => {
+                    setSelectedGigForAlert(gig);
+                    setIsAlertDialogOpen(true);
+                  }}
                 />
               ))}
             </div>
@@ -1096,6 +1662,36 @@ export default function OneTimeGigsPage() {
                 </div>
 
                 <div className="space-y-6 mt-6">
+                  <div>
+                    <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-3">Quick Toggles</h4>
+                    <div className="flex flex-col gap-2">
+                      <Button
+                        variant={isRemoteOnly ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => { setIsRemoteOnly(!isRemoteOnly); setCurrentPage(1); }}
+                        className="justify-start gap-2"
+                      >
+                        <GlobeIcon className="h-4 w-4" /> Remote Only
+                      </Button>
+                      <Button
+                        variant={isUrgentOnly ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => { setIsUrgentOnly(!isUrgentOnly); setCurrentPage(1); }}
+                        className="justify-start gap-2"
+                      >
+                        <Flame className="h-4 w-4" /> Urgent Only
+                      </Button>
+                      <Button
+                        variant={isFeaturedOnly ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => { setIsFeaturedOnly(!isFeaturedOnly); setCurrentPage(1); }}
+                        className="justify-start gap-2"
+                      >
+                        <Star className="h-4 w-4" /> Featured Only
+                      </Button>
+                    </div>
+                  </div>
+
                   <div>
                     <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-3">Categories</h4>
                     <div className="flex flex-wrap gap-1.5">
@@ -1189,6 +1785,262 @@ export default function OneTimeGigsPage() {
             </div>
           </div>
         )}
+
+        {/* Gig Preview Dialog */}
+        <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+            {previewGig && (
+              <>
+                <DialogHeader>
+                  <DialogTitle>{previewGig.title}</DialogTitle>
+                  <DialogDescription>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Building2 className="h-4 w-4" />
+                      {previewGig.company}
+                      {previewGig.companyVerified && (
+                        <BadgeCheck className="h-4 w-4 text-blue-500" />
+                      )}
+                    </div>
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p className="text-muted-foreground">Project Type</p>
+                      <p>{previewGig.projectType || 'Not specified'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Duration</p>
+                      <p>{previewGig.duration || 'Not specified'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Location</p>
+                      <p>{previewGig.isRemote ? 'Remote' : previewGig.location || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Payment</p>
+                      <p className="font-medium text-emerald-600 dark:text-emerald-400">
+                        {previewGig.salary}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Posted</p>
+                      <p>{previewGig.postedTime}</p>
+                    </div>
+                    {previewGig.estimatedTime && (
+                      <div>
+                        <p className="text-muted-foreground">Est. Time</p>
+                        <p>~{previewGig.estimatedTime} minutes</p>
+                      </div>
+                    )}
+                    {previewGig.description && (
+                      <div className="col-span-2">
+                        <p className="text-muted-foreground">Description</p>
+                        <p className="text-sm line-clamp-3">{previewGig.description}</p>
+                      </div>
+                    )}
+                    {previewGig.countries && previewGig.countries.length > 0 && (
+                      <div className="col-span-2">
+                        <p className="text-muted-foreground">Available In</p>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {previewGig.countries.map((country) => (
+                            <Badge
+                              key={country}
+                              variant={countryCode && country.toLowerCase() === countryCode.toLowerCase() ? 'default' : 'outline'}
+                            >
+                              {country}
+                              {countryCode && country.toLowerCase() === countryCode.toLowerCase() && (
+                                <CheckCircle2 className="h-3 w-3 ml-1" />
+                              )}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {previewGig.requiredSkills && previewGig.requiredSkills.length > 0 && (
+                      <div className="col-span-2">
+                        <p className="text-muted-foreground">Required Skills</p>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {previewGig.requiredSkills.map((skill) => (
+                            <Badge key={skill} variant="secondary">{skill}</Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {previewGig.referralUrl && (
+                      <div className="col-span-2 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
+                        <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+                          <Gift className="h-4 w-4" />
+                          Applying through this link helps support our platform at no additional cost to you.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex gap-2 pt-4 border-t">
+                    <Button
+                      className="flex-1 gap-2"
+                      onClick={() => {
+                        handleApply(previewGig);
+                        setIsPreviewOpen(false);
+                      }}
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      Apply Now
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => toggleSaveJob(previewGig.id)}
+                      disabled={isSaving}
+                    >
+                      {savedJobs.has(previewGig.id) ? (
+                        <>
+                          <Bookmark className="h-4 w-4 fill-primary text-primary mr-2" />
+                          Saved
+                        </>
+                      ) : (
+                        <>
+                          <Bookmark className="h-4 w-4 mr-2" />
+                          Save
+                        </>
+                      )}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => handleShare(previewGig)}
+                    >
+                      <Share2 className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedGigForAlert(previewGig);
+                        setIsAlertDialogOpen(true);
+                        setIsPreviewOpen(false);
+                      }}
+                    >
+                      <Bell className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Share Dialog */}
+        <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Share this gig</DialogTitle>
+              <DialogDescription>
+                Share {shareGig?.title} at {shareGig?.company} with your network
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="flex gap-2">
+                <Input
+                  value={`${window.location.origin}/jobs/${shareGig?.slug}`}
+                  readOnly
+                  className="flex-1"
+                />
+                <Button
+                  variant="outline"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(`${window.location.origin}/jobs/${shareGig?.slug}`);
+                    addSuccess('Link copied to clipboard');
+                    setIsShareDialogOpen(false);
+                  }}
+                >
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1 gap-2"
+                  onClick={() => {
+                    window.open(
+                      `https://twitter.com/intent/tweet?text=Check out this ${shareGig?.projectType} gig: ${shareGig?.title} at ${shareGig?.company}&url=${window.location.origin}/jobs/${shareGig?.slug}`,
+                      '_blank'
+                    );
+                  }}
+                >
+                  <Share2 className="h-4 w-4" />
+                  Twitter
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1 gap-2"
+                  onClick={() => {
+                    window.open(
+                      `https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/jobs/${shareGig?.slug}`,
+                      '_blank'
+                    );
+                  }}
+                >
+                  <Share2 className="h-4 w-4" />
+                  LinkedIn
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1 gap-2"
+                  onClick={() => {
+                    window.open(
+                      `mailto:?subject=${shareGig?.title} at ${shareGig?.company}&body=Check out this gig: ${window.location.origin}/jobs/${shareGig?.slug}`,
+                      '_blank'
+                    );
+                  }}
+                >
+                  <Mail className="h-4 w-4" />
+                  Email
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Job Alert Dialog */}
+        <Dialog open={isAlertDialogOpen} onOpenChange={setIsAlertDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create Job Alert</DialogTitle>
+              <DialogDescription>
+                Get notified when new gigs matching "{selectedGigForAlert?.title}" are posted.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="p-4 bg-muted/30 rounded-lg border border-border/50">
+                <div className="flex items-center gap-3">
+                  <Bell className="h-5 w-5 text-primary" />
+                  <div>
+                    <p className="font-medium">{selectedGigForAlert?.title}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {selectedGigForAlert?.company}
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                We'll send you an email when new gigs match these criteria.
+              </p>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (selectedGigForAlert) {
+                    createJobAlert(selectedGigForAlert);
+                  }
+                }}
+              >
+                Create Alert
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </TooltipProvider>
   );
