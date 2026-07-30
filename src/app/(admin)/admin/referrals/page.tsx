@@ -62,8 +62,8 @@ import {
   Info,
   PlusCircle,
   MinusCircle,
-  ChevronLeft, // ✅ ADD THIS
-  ChevronRight // ✅ ADD THIS
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -202,6 +202,14 @@ const SORT_OPTIONS = [
 ];
 
 const ITEMS_PER_PAGE = 12;
+
+// ============================================
+// HELPER FUNCTIONS
+// ============================================
+
+const formatCommission = (amount: number, currency: string): string => {
+  return `${currency} ${amount.toFixed(2)}`;
+};
 
 // ============================================
 // COMPONENT
@@ -1374,7 +1382,7 @@ export default function AdminReferralsPage() {
                               <DollarSign className="h-3.5 w-3.5 text-amber-500" /> Commission
                             </span>
                             <span className="font-bold text-foreground">
-                              {referral.commission_currency} {Number(referral.commission_amount).toFixed(2)}
+                              {formatCommission(referral.commission_amount, referral.commission_currency)}
                             </span>
                           </div>
 
@@ -1484,7 +1492,7 @@ export default function AdminReferralsPage() {
                               {referral.job_title}
                             </td>
                             <td className="px-6 py-4 font-semibold">
-                              {referral.commission_currency} {Number(referral.commission_amount).toFixed(2)}
+                              {formatCommission(referral.commission_amount, referral.commission_currency)}
                             </td>
                             <td className="px-6 py-4">
                               {getStatusBadge(referral.status)}
@@ -1612,7 +1620,7 @@ export default function AdminReferralsPage() {
                   <div>
                     <p className="text-muted-foreground text-xs">Commission</p>
                     <p className="font-medium text-amber-500">
-                      {viewingReferral.commission_currency} {Number(viewingReferral.commission_amount).toFixed(2)}
+                      {formatCommission(viewingReferral.commission_amount, viewingReferral.commission_currency)}
                     </p>
                   </div>
                   <div>
