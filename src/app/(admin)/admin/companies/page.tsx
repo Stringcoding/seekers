@@ -26,7 +26,11 @@ import {
   Sparkles,
   Layers,
   ArrowUpRight,
-  Filter
+  Filter,
+  Download,
+  ChevronLeft,
+  ChevronRight,
+  Eye
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -39,6 +43,7 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+import { Pagination } from '@/components/shared/pagination';
 
 // ============================================
 // TYPES
@@ -80,7 +85,6 @@ const COMPANY_SIZE_OPTIONS = [
 export default function AdminCompaniesPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  // ✅ FIXED: Use individual toast methods
   const { addError, addSuccess, addInfo } = useToast();
   const supabase = createClient();
 
@@ -94,6 +98,14 @@ export default function AdminCompaniesPage() {
   const [filterFeatured, setFilterFeatured] = useState<'all' | 'featured' | 'unfeatured'>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+
+  // ✅ Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(12);
+
+  // ✅ Selection state for bulk actions
+  const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState<Partial<Company>>({
@@ -127,6 +139,22 @@ export default function AdminCompaniesPage() {
     fetchCompanies();
   }, [isAdmin]);
 
+  // ✅ Real-time subscription
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    const subscription = supabase
+      .channel('companies-changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'companies' },
+        () => { fetchCompanies(); }
+      )
+      .subscribe();
+
+    return () => { subscription.unsubscribe(); };
+  }, [isAdmin]);
+
   const fetchCompanies = async () => {
     setIsLoading(true);
 
@@ -141,16 +169,16 @@ export default function AdminCompaniesPage() {
       // Get job counts - manual aggregation
       const companiesWithCounts = await Promise.all(
         (data || []).map(async (company: Company) => {
-          const { data: jobData, error: countError } = await supabase
+          const { count, error: countError } = await supabase
             .from('jobs')
-            .select('id')
+            .select('*', { count: 'exact', head: true })
             .eq('company_id', company.id);
 
           if (countError) throw countError;
 
           return {
             ...company,
-            job_count: jobData?.length || 0,
+            job_count: count || 0,
           };
         })
       );
@@ -345,12 +373,71 @@ export default function AdminCompaniesPage() {
       if (error) throw error;
 
       setCompanies(prev => prev.filter(c => c.id !== id));
+      // ✅ Remove from selection
+      setSelectedCompanies(prev => prev.filter(selectedId => selectedId !== id));
       addSuccess('Company deleted successfully');
 
     } catch (error: any) {
       console.error('Error deleting company:', error);
       addError('Failed to delete company');
     }
+  };
+
+  // ✅ Bulk delete handler
+  const handleBulkDelete = async () => {
+    if (selectedCompanies.length === 0) return;
+    if (!confirm(`Are you sure you want to delete ${selectedCompanies.length} companies?`)) return;
+
+    setIsBulkDeleting(true);
+
+    try {
+      // Check if any companies have jobs
+      const { data: jobsData } = await supabase
+        .from('jobs')
+        .select('company_id')
+        .in('company_id', selectedCompanies);
+
+      if (jobsData && jobsData.length > 0) {
+        addError(`Cannot delete companies with associated jobs. Remove the jobs first.`);
+        setIsBulkDeleting(false);
+        return;
+      }
+
+      const { error } = await supabase
+        .from('companies')
+        .delete()
+        .in('id', selectedCompanies);
+
+      if (error) throw error;
+
+      setCompanies(prev => prev.filter(c => !selectedCompanies.includes(c.id)));
+      setSelectedCompanies([]);
+      addSuccess(`${selectedCompanies.length} companies deleted successfully`);
+
+    } catch (error: any) {
+      console.error('Error bulk deleting companies:', error);
+      addError('Failed to delete companies');
+    } finally {
+      setIsBulkDeleting(false);
+    }
+  };
+
+  // ✅ Select all toggle
+  const toggleSelectAll = () => {
+    if (selectedCompanies.length === paginatedCompanies.length) {
+      setSelectedCompanies([]);
+    } else {
+      setSelectedCompanies(paginatedCompanies.map(c => c.id));
+    }
+  };
+
+  // ✅ Toggle single selection
+  const toggleSelection = (id: string) => {
+    setSelectedCompanies(prev =>
+      prev.includes(id)
+        ? prev.filter(selectedId => selectedId !== id)
+        : [...prev, id]
+    );
   };
 
   const handleToggleVerified = async (id: string, currentStatus?: boolean) => {
@@ -439,6 +526,30 @@ export default function AdminCompaniesPage() {
     resetForm();
   };
 
+  // ✅ Export CSV
+  const handleExportCSV = () => {
+    const headers = ['Name', 'Slug', 'Verified', 'Featured', 'Jobs', 'Location', 'Website', 'Size'];
+    const rows = filteredCompanies.map(c => [
+      c.name,
+      c.slug,
+      c.is_verified ? 'Yes' : 'No',
+      c.is_featured ? 'Yes' : 'No',
+      c.job_count || 0,
+      c.headquarters || '',
+      c.website_url || '',
+      c.company_size || ''
+    ]);
+
+    const csv = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `companies-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    addSuccess('CSV exported successfully');
+  };
+
   // Filter Logic
   const filteredCompanies = companies.filter(company => {
     if (searchQuery) {
@@ -459,6 +570,17 @@ export default function AdminCompaniesPage() {
 
     return true;
   });
+
+  // ✅ Pagination
+  const paginatedCompanies = filteredCompanies.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterVerified, filterFeatured]);
 
   // Loading Skeleton
   if (isLoading || authLoading) {
@@ -524,7 +646,15 @@ export default function AdminCompaniesPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <Button
+              onClick={handleExportCSV}
+              variant="outline"
+              className="gap-2 rounded-xl bg-background/50 backdrop-blur-md border border-border/50 hover:bg-card/60 transition-all duration-200"
+            >
+              <Download className="h-4 w-4" />
+              Export CSV
+            </Button>
             <Button
               onClick={() => setIsCreating(true)}
               className="gap-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/25 transition-all duration-200 active:scale-95"
@@ -591,6 +721,40 @@ export default function AdminCompaniesPage() {
               <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-500">
                 <Briefcase className="h-5 w-5" />
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Bulk Actions Bar */}
+        {selectedCompanies.length > 0 && (
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-primary/10 border border-primary/20 backdrop-blur-md">
+            <span className="text-sm font-medium">
+              {selectedCompanies.length} company{selectedCompanies.length > 1 ? 'ies' : ''} selected
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedCompanies([])}
+                className="h-8 text-xs rounded-xl"
+              >
+                <X className="h-3.5 w-3.5 mr-1" />
+                Deselect All
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleBulkDelete}
+                disabled={isBulkDeleting}
+                className="h-8 text-xs rounded-xl"
+              >
+                {isBulkDeleting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5 mr-1" />
+                )}
+                Delete Selected
+              </Button>
             </div>
           </div>
         )}
@@ -708,14 +872,24 @@ export default function AdminCompaniesPage() {
                 />
               </div>
 
-              <div>
+              {/* ✅ Logo URL with Preview */}
+              <div className="md:col-span-2">
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Logo URL</label>
-                <Input
-                  value={formData.logo_url || ''}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('logo_url', e.target.value)}
-                  className="mt-1.5 rounded-xl bg-background/50"
-                  placeholder="https://..."
-                />
+                <div className="flex items-center gap-3 mt-1.5">
+                  <div className="w-16 h-16 rounded-xl bg-muted/30 border border-dashed border-border/50 flex items-center justify-center overflow-hidden shrink-0">
+                    {formData.logo_url ? (
+                      <img src={formData.logo_url} alt="Logo preview" className="w-full h-full object-contain" />
+                    ) : (
+                      <Building2 className="h-6 w-6 text-muted-foreground/40" />
+                    )}
+                  </div>
+                  <Input
+                    value={formData.logo_url || ''}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('logo_url', e.target.value)}
+                    className="flex-1 rounded-xl bg-background/50"
+                    placeholder="https://..."
+                  />
+                </div>
               </div>
 
               <div>
@@ -764,7 +938,7 @@ export default function AdminCompaniesPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Referral Program Details</label>
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Referral Program</label>
                 <Input
                   value={formData.referral_program || ''}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('referral_program', e.target.value)}
@@ -810,258 +984,326 @@ export default function AdminCompaniesPage() {
 
         {/* Display Content */}
         {filteredCompanies.length > 0 ? (
-          viewMode === 'grid' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredCompanies.map((company) => (
-                <div
-                  key={company.id}
-                  className="group relative rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 dark:border-white/5 hover:border-primary/40 hover:bg-card/50 transition-all duration-300 p-6 flex flex-col justify-between shadow-lg hover:shadow-2xl hover:shadow-primary/5"
-                >
-                  {editingId === company.id ? (
-                    // Inline Edit Form
-                    <div className="space-y-4">
-                      <div>
-                        <Input
-                          value={formData.name || ''}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('name', e.target.value)}
-                          placeholder="Name"
-                          className="rounded-xl"
-                        />
-                      </div>
-                      <div>
-                        <Input
-                          value={formData.slug || ''}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('slug', e.target.value)}
-                          placeholder="Slug"
-                          className="rounded-xl"
-                        />
-                      </div>
-                      <div>
-                        <Textarea
-                          value={formData.description || ''}
-                          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('description', e.target.value)}
-                          placeholder="Description"
-                          className="rounded-xl"
-                          rows={2}
-                        />
-                      </div>
-                      <div className="flex gap-2">
-                        <Button size="sm" onClick={() => handleUpdate(company.id)} disabled={isSubmitting} className="flex-1">
-                          {isSubmitting ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Save'}
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={cancelEditing}>
-                          Cancel
-                        </Button>
-                      </div>
+          <>
+            <div className={viewMode === 'grid' 
+              ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'
+              : 'rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl overflow-hidden'
+            }>
+              {viewMode === 'grid' ? (
+                /* Grid View */
+                paginatedCompanies.map((company) => (
+                  <div
+                    key={company.id}
+                    className={cn(
+                      "group relative rounded-3xl bg-card/30 backdrop-blur-xl border transition-all duration-300 p-6 flex flex-col justify-between shadow-lg hover:shadow-2xl",
+                      selectedCompanies.includes(company.id)
+                        ? "border-primary ring-2 ring-primary/30 bg-primary/5"
+                        : "border-white/10 dark:border-white/5 hover:border-primary/40 hover:bg-card/50 hover:shadow-primary/5"
+                    )}
+                  >
+                    {/* Selection Checkbox */}
+                    <div className="absolute top-3 left-3 z-10">
+                      <input
+                        type="checkbox"
+                        checked={selectedCompanies.includes(company.id)}
+                        onChange={() => toggleSelection(company.id)}
+                        className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
+                        onClick={(e) => e.stopPropagation()}
+                      />
                     </div>
-                  ) : (
-                    // Normal View
-                    <>
+
+                    {editingId === company.id ? (
+                      // Inline Edit Form
                       <div className="space-y-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent border border-primary/20 flex items-center justify-center font-bold text-lg text-primary shadow-inner">
-                              {company.logo_url ? (
-                                <img src={company.logo_url} alt={company.name} className="w-8 h-8 object-contain" />
-                              ) : (
-                                company.name.charAt(0)
-                              )}
-                            </div>
-                            <div>
-                              <h3 className="font-bold text-foreground text-base tracking-tight group-hover:text-primary transition-colors">
-                                {company.name}
-                              </h3>
-                              <p className="text-xs text-muted-foreground font-mono">/{company.slug}</p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1.5">
-                            {company.is_verified && (
-                              <span className="p-1 rounded-full bg-emerald-500/10 text-emerald-500" title="Verified">
-                                <ShieldCheck className="h-4 w-4" />
-                              </span>
-                            )}
-                            {company.is_featured && (
-                              <span className="p-1 rounded-full bg-amber-500/10 text-amber-500" title="Featured">
-                                <Star className="h-4 w-4 fill-amber-500" />
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <p className="text-xs text-muted-foreground/90 line-clamp-2 leading-relaxed">
-                          {company.description || 'No description available for this platform profile.'}
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-muted-foreground">
-                          {company.headquarters && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-background/40 border border-border/40">
-                              <MapPin className="h-3 w-3 text-primary" />
-                              {company.headquarters}
-                            </span>
-                          )}
-                          {company.company_size && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-background/40 border border-border/40">
-                              <Users className="h-3 w-3 text-primary" />
-                              {company.company_size}
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/20 font-medium">
-                            <Briefcase className="h-3 w-3" />
-                            {company.job_count || 0} active jobs
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-4 mt-6 border-t border-border/30">
                         <div>
-                          {company.website_url && (
-                            <a
-                              href={company.website_url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-card/60 transition-colors inline-block"
-                              title="Visit Website"
-                            >
-                              <Globe className="h-4 w-4" />
-                            </a>
-                          )}
+                          <Input
+                            value={formData.name || ''}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('name', e.target.value)}
+                            placeholder="Name"
+                            className="rounded-xl"
+                          />
                         </div>
-
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => handleToggleVerified(company.id, company.is_verified)}
-                            className={cn(
-                              'p-2 rounded-xl transition-all duration-200',
-                              company.is_verified
-                                ? 'text-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20'
-                                : 'text-muted-foreground hover:bg-card/60'
-                            )}
-                            title="Toggle Verification"
-                          >
-                            <ShieldCheck className="h-4 w-4" />
-                          </button>
-
-                          <button
-                            onClick={() => handleToggleFeatured(company.id, company.is_featured)}
-                            className={cn(
-                              'p-2 rounded-xl transition-all duration-200',
-                              company.is_featured
-                                ? 'text-amber-500 bg-amber-500/10 hover:bg-amber-500/20'
-                                : 'text-muted-foreground hover:bg-card/60'
-                            )}
-                            title="Toggle Featured"
-                          >
-                            <Star className={cn('h-4 w-4', company.is_featured && 'fill-amber-500')} />
-                          </button>
-
-                          <button
-                            onClick={() => startEditing(company)}
-                            className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-card/60 transition-colors"
-                            title="Edit"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </button>
-
-                          <button
-                            onClick={() => handleDelete(company.id)}
-                            className="p-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                            title="Delete"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                        <div>
+                          <Input
+                            value={formData.slug || ''}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('slug', e.target.value)}
+                            placeholder="Slug"
+                            className="rounded-xl"
+                          />
+                        </div>
+                        <div>
+                          <Textarea
+                            value={formData.description || ''}
+                            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('description', e.target.value)}
+                            placeholder="Description"
+                            className="rounded-xl"
+                            rows={2}
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <Button size="sm" onClick={() => handleUpdate(company.id)} disabled={isSubmitting} className="flex-1">
+                            {isSubmitting ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Save'}
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={cancelEditing}>
+                            Cancel
+                          </Button>
                         </div>
                       </div>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            /* Table View */
-            <div className="rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-background/40 border-b border-border/40 text-xs uppercase tracking-wider text-muted-foreground">
-                    <tr>
-                      <th className="px-6 py-4">Company</th>
-                      <th className="px-6 py-4">Slug</th>
-                      <th className="px-6 py-4">Verification</th>
-                      <th className="px-6 py-4">Active Jobs</th>
-                      <th className="px-6 py-4">Location</th>
-                      <th className="px-6 py-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/30">
-                    {filteredCompanies.map((company) => (
-                      <tr key={company.id} className="hover:bg-card/40 transition-colors">
-                        <td className="px-6 py-4 font-medium flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
-                            {company.name.charAt(0)}
+                    ) : (
+                      // Normal View
+                      <>
+                        <div className="space-y-4">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent border border-primary/20 flex items-center justify-center font-bold text-lg text-primary shadow-inner">
+                                {company.logo_url ? (
+                                  <img src={company.logo_url} alt={company.name} className="w-8 h-8 object-contain" />
+                                ) : (
+                                  company.name.charAt(0)
+                                )}
+                              </div>
+                              <div>
+                                <h3 className="font-bold text-foreground text-base tracking-tight group-hover:text-primary transition-colors">
+                                  {company.name}
+                                </h3>
+                                <p className="text-xs text-muted-foreground font-mono">/{company.slug}</p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              {company.is_verified && (
+                                <span className="p-1 rounded-full bg-emerald-500/10 text-emerald-500" title="Verified">
+                                  <ShieldCheck className="h-4 w-4" />
+                                </span>
+                              )}
+                              {company.is_featured && (
+                                <span className="p-1 rounded-full bg-amber-500/10 text-amber-500" title="Featured">
+                                  <Star className="h-4 w-4 fill-amber-500" />
+                                </span>
+                              )}
+                              {/* ✅ Public View Link */}
+                              <Link href={`/companies/${company.slug}`} target="_blank">
+                                <button
+                                  className="p-1 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                                  title="View public page"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </button>
+                              </Link>
+                            </div>
                           </div>
+
+                          <p className="text-xs text-muted-foreground/90 line-clamp-2 leading-relaxed">
+                            {company.description || 'No description available for this platform profile.'}
+                          </p>
+
+                          <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-muted-foreground">
+                            {company.headquarters && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-background/40 border border-border/40">
+                                <MapPin className="h-3 w-3 text-primary" />
+                                {company.headquarters}
+                              </span>
+                            )}
+                            {company.company_size && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-background/40 border border-border/40">
+                                <Users className="h-3 w-3 text-primary" />
+                                {company.company_size}
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/20 font-medium">
+                              <Briefcase className="h-3 w-3" />
+                              {company.job_count || 0} active jobs
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-4 mt-6 border-t border-border/30">
                           <div>
-                            <span className="text-foreground">{company.name}</span>
-                            {company.is_featured && (
-                              <Badge variant="outline" className="ml-2 text-[10px] bg-amber-500/10 text-amber-500 border-amber-500/20">
-                                Featured
-                              </Badge>
+                            {company.website_url && (
+                              <a
+                                href={company.website_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-card/60 transition-colors inline-block"
+                                title="Visit Website"
+                              >
+                                <Globe className="h-4 w-4" />
+                              </a>
                             )}
                           </div>
-                        </td>
-                        <td className="px-6 py-4 text-muted-foreground font-mono text-xs">
-                          /{company.slug}
-                        </td>
-                        <td className="px-6 py-4">
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              'text-xs border-transparent',
-                              company.is_verified
-                                ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-                                : 'bg-muted text-muted-foreground'
-                            )}
-                          >
-                            {company.is_verified ? 'Verified' : 'Unverified'}
-                          </Badge>
-                        </td>
-                        <td className="px-6 py-4 text-muted-foreground">
-                          {company.job_count || 0}
-                        </td>
-                        <td className="px-6 py-4 text-muted-foreground">
-                          {company.headquarters || '—'}
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end gap-1">
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handleToggleVerified(company.id, company.is_verified)}
+                              className={cn(
+                                'p-2 rounded-xl transition-all duration-200',
+                                company.is_verified
+                                  ? 'text-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20'
+                                  : 'text-muted-foreground hover:bg-card/60'
+                              )}
+                              title="Toggle Verification"
+                            >
+                              <ShieldCheck className="h-4 w-4" />
+                            </button>
+
+                            <button
+                              onClick={() => handleToggleFeatured(company.id, company.is_featured)}
+                              className={cn(
+                                'p-2 rounded-xl transition-all duration-200',
+                                company.is_featured
+                                  ? 'text-amber-500 bg-amber-500/10 hover:bg-amber-500/20'
+                                  : 'text-muted-foreground hover:bg-card/60'
+                              )}
+                              title="Toggle Featured"
+                            >
+                              <Star className={cn('h-4 w-4', company.is_featured && 'fill-amber-500')} />
+                            </button>
+
                             <button
                               onClick={() => startEditing(company)}
-                              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-card/60 transition-colors"
+                              className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-card/60 transition-colors"
                               title="Edit"
                             >
                               <Edit className="h-4 w-4" />
                             </button>
-                            <button
-                              onClick={() => handleToggleVerified(company.id, company.is_verified)}
-                              className="p-1.5 rounded-lg text-muted-foreground hover:text-emerald-500 hover:bg-emerald-500/10 transition-colors"
-                              title="Verify"
-                            >
-                              <ShieldCheck className="h-4 w-4" />
-                            </button>
+
                             <button
                               onClick={() => handleDelete(company.id)}
-                              className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                              className="p-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                               title="Delete"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
                           </div>
-                        </td>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))
+              ) : (
+                /* List View */
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-background/40 border-b border-border/40 text-xs uppercase tracking-wider text-muted-foreground">
+                      <tr>
+                        <th className="px-6 py-4 w-10">
+                          <input
+                            type="checkbox"
+                            checked={selectedCompanies.length === paginatedCompanies.length && paginatedCompanies.length > 0}
+                            onChange={toggleSelectAll}
+                            className="rounded border-border text-primary focus:ring-primary/40"
+                          />
+                        </th>
+                        <th className="px-6 py-4">Company</th>
+                        <th className="px-6 py-4">Slug</th>
+                        <th className="px-6 py-4">Verification</th>
+                        <th className="px-6 py-4">Active Jobs</th>
+                        <th className="px-6 py-4">Location</th>
+                        <th className="px-6 py-4 text-right">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-border/30">
+                      {paginatedCompanies.map((company) => (
+                        <tr key={company.id} className={cn(
+                          "hover:bg-card/40 transition-colors",
+                          selectedCompanies.includes(company.id) && "bg-primary/5"
+                        )}>
+                          <td className="px-6 py-4">
+                            <input
+                              type="checkbox"
+                              checked={selectedCompanies.includes(company.id)}
+                              onChange={() => toggleSelection(company.id)}
+                              className="rounded border-border text-primary focus:ring-primary/40"
+                            />
+                          </td>
+                          <td className="px-6 py-4 font-medium flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                              {company.name.charAt(0)}
+                            </div>
+                            <div>
+                              <span className="text-foreground">{company.name}</span>
+                              {company.is_featured && (
+                                <Badge variant="outline" className="ml-2 text-[10px] bg-amber-500/10 text-amber-500 border-amber-500/20">
+                                  Featured
+                                </Badge>
+                              )}
+                              {/* ✅ Public View Link */}
+                              <Link href={`/companies/${company.slug}`} target="_blank" className="ml-2 inline-block">
+                                <button className="text-muted-foreground hover:text-primary transition-colors" title="View public page">
+                                  <Eye className="h-3.5 w-3.5" />
+                                </button>
+                              </Link>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-muted-foreground font-mono text-xs">
+                            /{company.slug}
+                          </td>
+                          <td className="px-6 py-4">
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'text-xs border-transparent',
+                                company.is_verified
+                                  ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+                                  : 'bg-muted text-muted-foreground'
+                              )}
+                            >
+                              {company.is_verified ? 'Verified' : 'Unverified'}
+                            </Badge>
+                          </td>
+                          <td className="px-6 py-4 text-muted-foreground">
+                            {company.job_count || 0}
+                          </td>
+                          <td className="px-6 py-4 text-muted-foreground">
+                            {company.headquarters || '—'}
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                onClick={() => startEditing(company)}
+                                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-card/60 transition-colors"
+                                title="Edit"
+                              >
+                                <Edit className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={() => handleToggleVerified(company.id, company.is_verified)}
+                                className="p-1.5 rounded-lg text-muted-foreground hover:text-emerald-500 hover:bg-emerald-500/10 transition-colors"
+                                title="Verify"
+                              >
+                                <ShieldCheck className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(company.id)}
+                                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                title="Delete"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
-          )
+
+            {/* ✅ Pagination */}
+            {filteredCompanies.length > itemsPerPage && (
+              <div className="flex items-center justify-between pt-4">
+                <p className="text-sm text-muted-foreground">
+                  Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredCompanies.length)} of {filteredCompanies.length} companies
+                </p>
+                <Pagination
+                  currentPage={currentPage}
+                  totalPages={Math.ceil(filteredCompanies.length / itemsPerPage)}
+                  onPageChange={setCurrentPage}
+                />
+              </div>
+            )}
+          </>
         ) : (
           /* Empty State */
           <div className="text-center py-20 rounded-3xl bg-card/20 backdrop-blur-xl border border-white/10 dark:border-white/5 space-y-4">
