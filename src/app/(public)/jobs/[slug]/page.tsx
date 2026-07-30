@@ -90,6 +90,7 @@ import {
   Calendar,
   Hash,
   User,
+  MoreVertical,
 } from 'lucide-react';
 
 // ✅ REACT-ICONS FOR SOCIAL MEDIA
@@ -184,7 +185,6 @@ interface Job {
     referral_program: string | null;
   } | null;
   categories: string[];
-
 }
 
 interface RelatedJob {
@@ -203,7 +203,7 @@ interface RelatedJob {
   is_featured: boolean;
   posted_at: string;
   application_count: number;
-  categories: string[];                   // ✅ Added for better matching
+  categories: string[];
 }
 
 interface ActivityLog {
@@ -315,7 +315,6 @@ export default function JobDetailPage() {
       setIsLoading(true);
 
       try {
-        // ✅ FIX: Added status filter and more fields
         const { data: jobData, error: jobError } = await supabase
           .from('jobs')
           .select(`
@@ -370,9 +369,9 @@ export default function JobDetailPage() {
             )
           `)
           .eq('slug', slug)
-          .eq('status', 'published')          // ✅ FIX: Only published jobs
+          .eq('status', 'published')
           .eq('is_active', true)
-          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`) // ✅ FIX: Filter expired
+          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
           .single();
 
         if (jobError) throw jobError;
@@ -382,7 +381,7 @@ export default function JobDetailPage() {
           return;
         }
 
-        // ✅ FIX: Fetch categories with is_active filter
+        // Fetch categories with is_active filter
         const { data: categoryData, error: categoryError } = await supabase
           .from('job_categories')
           .select(`
@@ -398,7 +397,7 @@ export default function JobDetailPage() {
         const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
         const categoryArray = jobData.category || [];
 
-        // ✅ FIX: Get referral click count
+        // Get referral click count
         const { count: referralCount } = await supabase
           .from('referral_clicks')
           .select('*', { count: 'exact', head: true })
@@ -478,7 +477,7 @@ export default function JobDetailPage() {
 
         setJob(jobWithDetails);
 
-        // ✅ FIX: Track view and increment view count
+        // Track view and increment view count
         if (!viewTracked) {
           // Increment views_count
           await supabase
@@ -503,7 +502,7 @@ export default function JobDetailPage() {
           setViewTracked(true);
         }
 
-        // ✅ FIX: Fetch related jobs with categories and expiration filter
+        // Fetch related jobs with categories and expiration filter
         const { data: relatedData, error: relatedError } = await supabase
           .from('jobs')
           .select(`
@@ -526,7 +525,7 @@ export default function JobDetailPage() {
           `)
           .eq('status', 'published')
           .eq('is_active', true)
-          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`) // ✅ FIX
+          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
           .neq('id', jobData.id)
           .limit(4)
           .order('posted_at', { ascending: false });
@@ -569,8 +568,8 @@ export default function JobDetailPage() {
 
           // Sort by relevance (matching categories)
           const sortedRelated = relatedWithCategories.sort((a, b) => {
-            const aMatch = a.categories.some(cat => categories.includes(cat)) ? 1 : 0;
-            const bMatch = b.categories.some(cat => categories.includes(cat)) ? 1 : 0;
+            const aMatch = a.categories.some((cat: string) => categories.includes(cat)) ? 1 : 0;
+            const bMatch = b.categories.some((cat: string) => categories.includes(cat)) ? 1 : 0;
             return bMatch - aMatch;
           });
 
@@ -589,25 +588,26 @@ export default function JobDetailPage() {
           setIsSaved(!!savedData);
         }
 
-        // ✅ FIX: Calculate skill match score if user has profile
-if (user && jobData.required_skills?.length > 0) {
-  const { data: profileData } = await supabase
-    .from('profiles')
-    .select('skills')
-    .eq('id', user.id)
-    .single();
+        // Calculate skill match score if user has profile - FIXED
+        if (user && jobData.required_skills?.length > 0) {
+          const { data: profileData } = await supabase
+            .from('profiles')
+            .select('skills')
+            .eq('id', user.id)
+            .single();
 
-  if (profileData?.skills) {
-    const userSkills = profileData.skills || [];
-    const requiredSkills = jobData.required_skills || [];
-    // ✅ FIXED: Added explicit type for 'skill' parameter
-    const matchedSkills = requiredSkills.filter((skill: string) => 
-      userSkills.some((us: string) => us.toLowerCase() === skill.toLowerCase())
-    );
-    const score = Math.round((matchedSkills.length / requiredSkills.length) * 100);
-    setSkillMatchScore(Math.min(score, 100));
-  }
-}
+          if (profileData?.skills) {
+            const userSkills = profileData.skills || [];
+            const requiredSkills = jobData.required_skills || [];
+            // ✅ FIXED: Added explicit type for 'skill' parameter
+            const matchedSkills = requiredSkills.filter((skill: string) => 
+              userSkills.some((us: string) => us.toLowerCase() === skill.toLowerCase())
+            );
+            const score = Math.round((matchedSkills.length / requiredSkills.length) * 100);
+            setSkillMatchScore(Math.min(score, 100));
+          }
+        }
+
       } catch (error: any) {
         console.error('Error fetching job:', error);
         addError('Failed to load job details');
@@ -750,12 +750,12 @@ if (user && jobData.required_skills?.length > 0) {
       },
     });
 
-    // ✅ FIX: Track referral click if applicable
+    // Track referral click if applicable
     if (job.referral_url) {
       supabase.from('referral_clicks').insert({
         job_id: job.id,
         user_id: user.id,
-        country: country || null,
+        country: typeof country === 'string' ? country : String(country || ''),
         user_agent: navigator.userAgent,
         clicked_at: new Date().toISOString(),
       }).then(() => {
@@ -887,13 +887,22 @@ if (user && jobData.required_skills?.length > 0) {
     return diff <= 3 && diff >= 0;
   };
 
+  // ============================================
+  // IS AVAILABLE IN COUNTRY - FIXED
+  // ============================================
+
   const isAvailableInCountry = (job: Job) => {
     if (!country) return false;
     if (job.is_remote) return true;
     if (job.countries?.length === 0) return true;
-    return job.countries?.some(c => 
-      c.toLowerCase() === country.toLowerCase() ||
-      c.toLowerCase().includes(country.toLowerCase())
+    
+    // ✅ FIXED: Ensure country is a string before using toLowerCase
+    const countryStr = typeof country === 'string' ? country : String(country || '');
+    if (!countryStr) return false;
+    
+    return job.countries?.some((c: string) => 
+      c.toLowerCase() === countryStr.toLowerCase() ||
+      c.toLowerCase().includes(countryStr.toLowerCase())
     ) || false;
   };
 
@@ -1055,7 +1064,6 @@ if (user && jobData.required_skills?.length > 0) {
                             <span className="text-muted-foreground/60">• {job.company.headquarters}</span>
                           )}
                         </span>
-                        {/* ✅ FIX: Show if available in user's country */}
                         {country && !isAvailable && (
                           <span className="text-xs text-amber-500 flex items-center gap-0.5 mt-0.5">
                             <AlertCircle className="h-3 w-3" />
@@ -1187,7 +1195,7 @@ if (user && jobData.required_skills?.length > 0) {
                     </div>
                   )}
 
-                  {/* ✅ Skill Match Score */}
+                  {/* Skill Match Score */}
                   {skillMatchScore !== null && (
                     <div className="mt-3 p-2 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
                       <div className="flex items-center justify-between">
@@ -1300,11 +1308,11 @@ if (user && jobData.required_skills?.length > 0) {
                           {job.countries.map((countryItem) => (
                             <Badge 
                               key={countryItem} 
-                              variant={country && countryItem.toLowerCase() === country.toLowerCase() ? 'default' : 'outline'}
+                              variant={country && typeof country === 'string' && countryItem.toLowerCase() === country.toLowerCase() ? 'default' : 'outline'}
                               className="text-[10px]"
                             >
                               {countryItem}
-                              {country && countryItem.toLowerCase() === country.toLowerCase() && (
+                              {country && typeof country === 'string' && countryItem.toLowerCase() === country.toLowerCase() && (
                                 <CheckCircle2 className="h-3 w-3 ml-1" />
                               )}
                             </Badge>
@@ -1454,7 +1462,7 @@ if (user && jobData.required_skills?.length > 0) {
                           </p>
                         </div>
 
-                        {/* ✅ Company Countries Accepted */}
+                        {/* Company Countries Accepted */}
                         {job.company.countries_accepted && job.company.countries_accepted.length > 0 && (
                           <div className="pt-2">
                             <p className="text-[11px] font-medium text-muted-foreground mb-1.5">Countries Accepted</p>
@@ -1468,7 +1476,7 @@ if (user && jobData.required_skills?.length > 0) {
                           </div>
                         )}
 
-                        {/* ✅ Referral Program */}
+                        {/* Referral Program */}
                         {job.company.referral_program && (
                           <div className="p-3 bg-emerald-500/5 border border-emerald-500/20 rounded-lg">
                             <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
