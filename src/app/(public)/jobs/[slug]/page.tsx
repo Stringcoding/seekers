@@ -284,7 +284,7 @@ export default function JobDetailPage() {
   const router = useRouter();
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
-  const country = useCountry() as string | null; // ✅ Explicitly type as string | null
+  const { country } = useCountry(); // ✅ Gets Country object from provider
   const supabase = createClient();
   const slug = params.slug as string;
 
@@ -305,6 +305,9 @@ export default function JobDetailPage() {
   const [viewTracked, setViewTracked] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [isReporting, setIsReporting] = useState(false);
+
+  // ✅ Get country code as string
+  const countryCode = country?.code || null;
 
   // ============================================
   // FETCH JOB DATA
@@ -489,7 +492,7 @@ export default function JobDetailPage() {
               metadata: {
                 source: 'job_detail',
                 slug: slug,
-                country: country,
+                country: countryCode,
               },
             });
           }
@@ -613,7 +616,7 @@ export default function JobDetailPage() {
     if (slug) {
       fetchJob();
     }
-  }, [slug, supabase, addError, router, user, country, viewTracked]);
+  }, [slug, supabase, addError, router, user, countryCode, viewTracked]);
 
   // ============================================
   // COPY LINK
@@ -739,17 +742,16 @@ export default function JobDetailPage() {
         has_referral: !!job.referral_url,
         source: 'job_detail',
         timestamp: new Date().toISOString(),
-        country: country,
+        country: countryCode,
       },
     });
 
     // Track referral click if applicable
     if (job.referral_url) {
-      const countryStr = typeof country === 'string' ? country : '';
       supabase.from('referral_clicks').insert({
         job_id: job.id,
         user_id: user.id,
-        country: countryStr,
+        country: countryCode || '',
         user_agent: navigator.userAgent,
         clicked_at: new Date().toISOString(),
       }).then(() => {
@@ -886,16 +888,13 @@ export default function JobDetailPage() {
   // ============================================
 
   const isAvailableInCountry = (job: Job): boolean => {
-    if (!country) return false;
+    if (!countryCode) return false;
     if (job.is_remote) return true;
     if (job.countries?.length === 0) return true;
     
-    const countryStr = typeof country === 'string' ? country : '';
-    if (!countryStr) return false;
-    
     return job.countries?.some((c: string) => 
-      c.toLowerCase() === countryStr.toLowerCase() ||
-      c.toLowerCase().includes(countryStr.toLowerCase())
+      c.toLowerCase() === countryCode.toLowerCase() ||
+      c.toLowerCase().includes(countryCode.toLowerCase())
     ) || false;
   };
 
@@ -1057,7 +1056,7 @@ export default function JobDetailPage() {
                             <span className="text-muted-foreground/60">• {job.company.headquarters}</span>
                           )}
                         </span>
-                        {country && !isAvailable && (
+                        {countryCode && !isAvailable && (
                           <span className="text-xs text-amber-500 flex items-center gap-0.5 mt-0.5">
                             <AlertCircle className="h-3 w-3" />
                             Not available in your country
@@ -1293,15 +1292,14 @@ export default function JobDetailPage() {
                       </div>
                     )}
 
-                    {/* ✅ FIXED: Countries - Properly typed */}
+                    {/* Countries - FIXED */}
                     {job.countries && job.countries.length > 0 && !job.is_remote && (
                       <div className="pt-3 border-t border-border/30">
                         <p className="text-[11px] font-medium text-muted-foreground mb-1.5">Countries Hiring From</p>
                         <div className="flex flex-wrap gap-1.5">
                           {job.countries.map((countryItem: string) => {
-                            // ✅ FIXED: Properly check if country is a string before comparing
-                            const isUserCountry = country && typeof country === 'string' && 
-                              countryItem.toLowerCase() === country.toLowerCase();
+                            const isUserCountry = countryCode && 
+                              countryItem.toLowerCase() === countryCode.toLowerCase();
                             return (
                               <Badge 
                                 key={countryItem} 
