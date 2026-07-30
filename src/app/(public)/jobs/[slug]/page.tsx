@@ -132,7 +132,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 // ============================================
-// TYPES - FULLY MATCHING YOUR SCHEMA (FIXED)
+// TYPES - FULLY MATCHING YOUR SCHEMA
 // ============================================
 
 interface Job {
@@ -284,7 +284,7 @@ export default function JobDetailPage() {
   const router = useRouter();
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
-  const { country } = useCountry();
+  const country = useCountry() as string | null; // ✅ Explicitly type as string | null
   const supabase = createClient();
   const slug = params.slug as string;
 
@@ -307,7 +307,7 @@ export default function JobDetailPage() {
   const [isReporting, setIsReporting] = useState(false);
 
   // ============================================
-  // FETCH JOB DATA - FULLY ENHANCED
+  // FETCH JOB DATA
   // ============================================
 
   useEffect(() => {
@@ -396,12 +396,6 @@ export default function JobDetailPage() {
 
         const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
         const categoryArray = jobData.category || [];
-
-        // Get referral click count
-        const { count: referralCount } = await supabase
-          .from('referral_clicks')
-          .select('*', { count: 'exact', head: true })
-          .eq('job_id', jobData.id);
 
         // Fetch activity log
         const { data: activityData } = await supabase
@@ -588,7 +582,7 @@ export default function JobDetailPage() {
           setIsSaved(!!savedData);
         }
 
-        // Calculate skill match score if user has profile - FIXED
+        // Calculate skill match score if user has profile
         if (user && jobData.required_skills?.length > 0) {
           const { data: profileData } = await supabase
             .from('profiles')
@@ -599,7 +593,6 @@ export default function JobDetailPage() {
           if (profileData?.skills) {
             const userSkills = profileData.skills || [];
             const requiredSkills = jobData.required_skills || [];
-            // ✅ FIXED: Added explicit type for 'skill' parameter
             const matchedSkills = requiredSkills.filter((skill: string) => 
               userSkills.some((us: string) => us.toLowerCase() === skill.toLowerCase())
             );
@@ -752,10 +745,11 @@ export default function JobDetailPage() {
 
     // Track referral click if applicable
     if (job.referral_url) {
+      const countryStr = typeof country === 'string' ? country : '';
       supabase.from('referral_clicks').insert({
         job_id: job.id,
         user_id: user.id,
-        country: typeof country === 'string' ? country : String(country || ''),
+        country: countryStr,
         user_agent: navigator.userAgent,
         clicked_at: new Date().toISOString(),
       }).then(() => {
@@ -891,13 +885,12 @@ export default function JobDetailPage() {
   // IS AVAILABLE IN COUNTRY - FIXED
   // ============================================
 
-  const isAvailableInCountry = (job: Job) => {
+  const isAvailableInCountry = (job: Job): boolean => {
     if (!country) return false;
     if (job.is_remote) return true;
     if (job.countries?.length === 0) return true;
     
-    // ✅ FIXED: Ensure country is a string before using toLowerCase
-    const countryStr = typeof country === 'string' ? country : String(country || '');
+    const countryStr = typeof country === 'string' ? country : '';
     if (!countryStr) return false;
     
     return job.countries?.some((c: string) => 
@@ -1172,7 +1165,7 @@ export default function JobDetailPage() {
                     )}
                   </div>
 
-                  {/* Category Tag Chips - from both sources */}
+                  {/* Category Tag Chips */}
                   {([...job.categories, ...job.category_array]).length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       {([...job.categories, ...job.category_array]).slice(0, 8).map((category) => (
@@ -1300,31 +1293,32 @@ export default function JobDetailPage() {
                       </div>
                     )}
 
-                 {/* Countries */}
-{job.countries && job.countries.length > 0 && !job.is_remote && (
-  <div className="pt-3 border-t border-border/30">
-    <p className="text-[11px] font-medium text-muted-foreground mb-1.5">Countries Hiring From</p>
-    <div className="flex flex-wrap gap-1.5">
-      {job.countries.map((countryItem: string) => {
-        // ✅ FIXED: Properly check if country is a string before comparing
-        const isUserCountry = country && typeof country === 'string' && 
-          countryItem.toLowerCase() === country.toLowerCase();
-        return (
-          <Badge 
-            key={countryItem} 
-            variant={isUserCountry ? 'default' : 'outline'}
-            className="text-[10px]"
-          >
-            {countryItem}
-            {isUserCountry && (
-              <CheckCircle2 className="h-3 w-3 ml-1" />
-            )}
-          </Badge>
-        );
-      })}
-    </div>
-  </div>
-)}
+                    {/* ✅ FIXED: Countries - Properly typed */}
+                    {job.countries && job.countries.length > 0 && !job.is_remote && (
+                      <div className="pt-3 border-t border-border/30">
+                        <p className="text-[11px] font-medium text-muted-foreground mb-1.5">Countries Hiring From</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {job.countries.map((countryItem: string) => {
+                            // ✅ FIXED: Properly check if country is a string before comparing
+                            const isUserCountry = country && typeof country === 'string' && 
+                              countryItem.toLowerCase() === country.toLowerCase();
+                            return (
+                              <Badge 
+                                key={countryItem} 
+                                variant={isUserCountry ? 'default' : 'outline'}
+                                className="text-[10px]"
+                              >
+                                {countryItem}
+                                {isUserCountry && (
+                                  <CheckCircle2 className="h-3 w-3 ml-1" />
+                                )}
+                              </Badge>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Reference ID */}
                     {job.reference_id && (
                       <div className="pt-3 border-t border-border/30">
@@ -1471,7 +1465,7 @@ export default function JobDetailPage() {
                           <div className="pt-2">
                             <p className="text-[11px] font-medium text-muted-foreground mb-1.5">Countries Accepted</p>
                             <div className="flex flex-wrap gap-1">
-                              {job.company.countries_accepted.map((c) => (
+                              {job.company.countries_accepted.map((c: string) => (
                                 <Badge key={c} variant="outline" className="text-[10px]">
                                   {c}
                                 </Badge>
@@ -1734,7 +1728,7 @@ export default function JobDetailPage() {
                                   Remote
                                 </Badge>
                               )}
-                              {rel.categories.slice(0, 1).map((cat) => (
+                              {rel.categories.slice(0, 1).map((cat: string) => (
                                 <span key={cat} className="text-[9px] bg-muted/40 px-1.5 py-0.5 rounded">
                                   {cat}
                                 </span>
