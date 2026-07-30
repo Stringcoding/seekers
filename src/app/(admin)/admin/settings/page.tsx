@@ -6,6 +6,7 @@ import Link from 'next/link';
 import {
   Settings,
   Save,
+  X,
   RefreshCw,
   Mail,
   Shield,
