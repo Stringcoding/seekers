@@ -25,17 +25,11 @@ import { useToast } from '@/providers/toast-provider';
 
 // ✅ COMPONENT IMPORTS
 import { JobCard } from '@/components/jobs/job-card';
-import { JobList } from '@/components/jobs/job-list';
 import { JobSearch } from '@/components/jobs/job-search';
-import { JobFilters } from '@/components/jobs/job-filters';
-import { FeaturedJobs } from '@/components/jobs/featured-jobs';
-import { CategorySection } from '@/components/jobs/category-section';
-import { JobSaveButton } from '@/components/jobs/job-save-button';
 import { EmptyState } from '@/components/shared/empty-state';
 import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { Pagination } from '@/components/shared/pagination';
 import { Breadcrumb } from '@/components/shared/breadcrumb';
-import { JobApplyButton } from '@/components/jobs/job-apply-button';
 
 // ============================================
 // TYPES
@@ -423,21 +417,16 @@ export default function JobsPage() {
         </div>
       </section>
 
-      {/* Category Section */}
-      <section className="container mx-auto px-4 py-6">
-        <CategorySection />
-      </section>
-
       {/* Sticky Search & Control Bar */}
       <section className="sticky top-14 z-30 bg-background/80 backdrop-blur-xl border-b border-border/50 shadow-xs">
         <div className="container mx-auto px-4 py-3">
           <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
-            {/* Search Input Box */}
+            {/* ✅ FIXED: JobSearch with correct props */}
             <div className="relative flex-1 w-full">
               <JobSearch
-                initialQuery={searchQuery}
                 onSearch={(query) => setSearchQuery(query)}
                 placeholder="Search by job title, company, or keyword..."
+                variant="default"
                 className="w-full"
               />
             </div>
@@ -467,18 +456,21 @@ export default function JobsPage() {
               </div>
 
               {/* Advanced Filter Drawer Trigger */}
-              <JobFilters
-                isOpen={filterOpen}
-                onToggle={() => setFilterOpen(!filterOpen)}
-                selectedTypes={selectedTypes}
-                selectedCategories={selectedCategories}
-                selectedExperience={selectedExperience}
-                onTypeChange={(value) => toggleFilter('types', value)}
-                onCategoryChange={(value) => toggleFilter('categories', value)}
-                onExperienceChange={(value) => toggleFilter('experience', value)}
-                onClearFilters={clearFilters}
-                totalFilters={totalFilters}
-              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setFilterOpen(!filterOpen)}
+                className={cn('hidden md:flex h-9 gap-2 text-xs font-medium rounded-lg', filterOpen && 'bg-muted border-primary/40')}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                Filters
+                {totalFilters > 0 && (
+                  <Badge className="bg-primary text-primary-foreground h-4 w-4 p-0 flex items-center justify-center text-[10px] rounded-full">
+                    {totalFilters}
+                  </Badge>
+                )}
+                <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', filterOpen && 'rotate-180')} />
+              </Button>
 
               {/* Mobile Filter Trigger */}
               <Button
@@ -537,20 +529,88 @@ export default function JobsPage() {
 
           {/* Expanded Filter Panel (Desktop Drawer) */}
           {filterOpen && (
-            <div className="mt-3 pt-3 pb-2 border-t border-border/40 animate-in fade-in slide-in-from-top-2 duration-200">
-              <JobFilters
-                isOpen={true}
-                onToggle={() => setFilterOpen(false)}
-                selectedTypes={selectedTypes}
-                selectedCategories={selectedCategories}
-                selectedExperience={selectedExperience}
-                onTypeChange={(value) => toggleFilter('types', value)}
-                onCategoryChange={(value) => toggleFilter('categories', value)}
-                onExperienceChange={(value) => toggleFilter('experience', value)}
-                onClearFilters={clearFilters}
-                totalFilters={totalFilters}
-                isExpanded={true}
-              />
+            <div className="mt-3 pt-3 pb-2 border-t border-border/40 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {/* Job Types */}
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Job Type</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {JOB_TYPES.map((type) => {
+                      const isSelected = selectedTypes.includes(type.value);
+                      return (
+                        <button
+                          key={type.value}
+                          onClick={() => toggleFilter('types', type.value)}
+                          className={cn(
+                            'px-2.5 py-1 rounded-md text-xs font-medium transition-all border',
+                            isSelected
+                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                              : 'bg-background hover:bg-muted border-border/60 text-muted-foreground'
+                          )}
+                        >
+                          {type.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Categories */}
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Categories</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CATEGORIES.map((cat) => {
+                      const isSelected = selectedCategories.includes(cat);
+                      return (
+                        <button
+                          key={cat}
+                          onClick={() => toggleFilter('categories', cat)}
+                          className={cn(
+                            'px-2.5 py-1 rounded-md text-xs font-medium transition-all border',
+                            isSelected
+                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                              : 'bg-background hover:bg-muted border-border/60 text-muted-foreground'
+                          )}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Experience Levels */}
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Experience Level</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {EXPERIENCE_LEVELS.map((level) => {
+                      const isSelected = selectedExperience.includes(level.value);
+                      return (
+                        <button
+                          key={level.value}
+                          onClick={() => toggleFilter('experience', level.value)}
+                          className={cn(
+                            'px-2.5 py-1 rounded-md text-xs font-medium transition-all border',
+                            isSelected
+                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                              : 'bg-background hover:bg-muted border-border/60 text-muted-foreground'
+                          )}
+                        >
+                          {level.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {totalFilters > 0 && (
+                <div className="flex justify-end pt-2 border-t border-border/30">
+                  <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-8 text-muted-foreground hover:text-foreground">
+                    <X className="h-3 w-3 mr-1" /> Clear all filters
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -715,6 +775,25 @@ export default function JobsPage() {
                         )}
                       >
                         {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Experience */}
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase">Experience</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {EXPERIENCE_LEVELS.map((level) => (
+                      <button
+                        key={level.value}
+                        onClick={() => toggleFilter('experience', level.value)}
+                        className={cn(
+                          'px-2.5 py-1 rounded-md text-xs font-medium border',
+                          selectedExperience.includes(level.value) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border/60'
+                        )}
+                      >
+                        {level.label}
                       </button>
                     ))}
                   </div>
