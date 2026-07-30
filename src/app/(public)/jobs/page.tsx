@@ -150,7 +150,6 @@ interface Job {
   company_headquarters?: string | null;
   company_description?: string | null;
   location: string | null;
-  salary: string | null;
   salary_min: number | null;
   salary_max: number | null;
   salary_currency: string | null;
@@ -158,7 +157,7 @@ interface Job {
   posted_at: string;
   employment_type: string;
   categories: string[];
-  category_array: string[]; // From jobs.category column
+  category_array: string[];
   is_featured: boolean;
   is_remote: boolean;
   is_urgent: boolean;
@@ -336,12 +335,10 @@ export default function JobsPage() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+K or Cmd+K to focus search
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
         searchInputRef.current?.focus();
       }
-      // Escape to clear search
       if (e.key === 'Escape' && searchQuery) {
         setSearchQuery('');
         searchInputRef.current?.blur();
@@ -363,7 +360,6 @@ export default function JobsPage() {
         const data = await response.json();
         if (data.country_code) {
           setUserCountry(data.country_code);
-          // Track country detection
           await supabase.from('user_activity').insert({
             user_id: user?.id || null,
             action_type: 'country_detected',
@@ -402,7 +398,7 @@ export default function JobsPage() {
   }, []);
 
   // ============================================
-  // FETCH JOBS - FULLY ENHANCED
+  // FETCH JOBS - FULLY ENHANCED (FIXED: removed salary column)
   // ============================================
 
   const fetchJobs = useCallback(async (loadMore = false) => {
@@ -422,7 +418,6 @@ export default function JobsPage() {
           company_id,
           location,
           description,
-          salary,
           salary_min,
           salary_max,
           salary_currency,
@@ -456,14 +451,11 @@ export default function JobsPage() {
             description
           )
         `)
-        // ✅ FIX: Filter only published and active jobs
         .eq('status', 'published')
         .eq('is_active', true)
-        // ✅ FIX: Filter out expired jobs
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
         .order('posted_at', { ascending: false });
 
-      // Apply search with full-text search
       if (searchQuery) {
         const searchTerm = searchQuery.trim();
         query = query.or(
@@ -475,7 +467,6 @@ export default function JobsPage() {
         );
       }
 
-      // Apply filters
       if (selectedTypes.length > 0) {
         query = query.in('employment_type', selectedTypes);
       }
@@ -496,13 +487,6 @@ export default function JobsPage() {
         query = query.eq('is_featured', true);
       }
 
-      // Country filter - show jobs available in user's country
-      if (userCountry && selectedCategories.length === 0) {
-        // This is a soft filter - we'll handle it in the client-side filtering
-        // to show country-matched jobs first
-      }
-
-      // Apply sorting
       switch (sortBy) {
         case 'newest':
           query = query.order('posted_at', { ascending: false });
@@ -532,7 +516,6 @@ export default function JobsPage() {
           query = query.order('posted_at', { ascending: false });
       }
 
-      // Apply pagination or infinite scroll
       let from = 0;
       let to = ITEMS_PER_PAGE - 1;
       
@@ -552,7 +535,6 @@ export default function JobsPage() {
         throw jobsError;
       }
 
-      // Get total count for pagination
       if (!loadMore) {
         const { count: totalCount } = await supabase
           .from('jobs')
@@ -563,10 +545,8 @@ export default function JobsPage() {
         setTotalCount(totalCount || 0);
       }
 
-      // ✅ FIX: Fetch categories with is_active filter
       const jobsWithCategories = await Promise.all(
         (jobsData || []).map(async (job: any) => {
-          // Get categories from junction table
           const { data: categoryData, error: categoryError } = await supabase
             .from('job_categories')
             .select(`
@@ -582,11 +562,8 @@ export default function JobsPage() {
           }
 
           const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
-
-          // ✅ FIX: Also get categories from job.category array
           const categoryArray = job.category || [];
 
-          // Get application count
           const { count: appCount, error: appError } = await supabase
             .from('applications')
             .select('*', { count: 'exact', head: true })
@@ -596,7 +573,6 @@ export default function JobsPage() {
             console.warn('App count error for job:', job.id, appError);
           }
 
-          // Get view count from user_activity
           const { count: viewCount, error: viewError } = await supabase
             .from('user_activity')
             .select('*', { count: 'exact', head: true })
@@ -608,7 +584,6 @@ export default function JobsPage() {
             console.warn('View count error for job:', job.id, viewError);
           }
 
-          // Get referral click count
           const { count: referralCount, error: referralError } = await supabase
             .from('referral_clicks')
             .select('*', { count: 'exact', head: true })
@@ -633,7 +608,6 @@ export default function JobsPage() {
             company_headquarters: job.companies?.headquarters || null,
             company_description: job.companies?.description || null,
             location: job.location || 'Remote',
-            salary: job.salary || null,
             salary_min: job.salary_min || null,
             salary_max: job.salary_max || null,
             salary_currency: job.salary_currency || 'USD',
@@ -663,7 +637,6 @@ export default function JobsPage() {
         })
       );
 
-      // Merge results for infinite scroll
       if (loadMore) {
         setJobs(prev => [...prev, ...jobsWithCategories]);
         if (jobsWithCategories.length < ITEMS_PER_PAGE) {
@@ -674,7 +647,6 @@ export default function JobsPage() {
         setAllJobsLoaded(jobsWithCategories.length < ITEMS_PER_PAGE);
       }
 
-      // Calculate stats
       const total = jobsWithCategories.length;
       const featured = jobsWithCategories.filter(j => j.is_featured).length;
       const urgent = jobsWithCategories.filter(j => j.is_urgent).length;
@@ -720,13 +692,11 @@ export default function JobsPage() {
     if (!query || query.length < 2) return;
 
     try {
-      // Save to search history
       const historyItem = { query, timestamp: new Date().toISOString() };
       const updatedHistory = [historyItem, ...searchHistory.filter(h => h.query !== query)].slice(0, 20);
       setSearchHistory(updatedHistory);
       localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(updatedHistory));
 
-      // Track in database
       await supabase.from('user_activity').insert({
         user_id: user?.id || null,
         action_type: 'search',
@@ -767,33 +737,32 @@ export default function JobsPage() {
   // ============================================
   // EFFECTS
   // ============================================
-useEffect(() => {
-  fetchJobs();
-  
-  // Track page view - using async IIFE
-  const trackPageView = async () => {
-    try {
-      await supabase.from('user_activity').insert({
-        user_id: user?.id || null,
-        action_type: 'view',
-        entity_type: 'page',
-        metadata: {
-          page: 'jobs',
-          timestamp: new Date().toISOString(),
-        },
-      });
-    } catch (error) {
-      // Silently fail - non-critical
-      console.warn('Failed to track page view:', error);
-    }
-  };
-  
-  trackPageView();
-}, [fetchJobs, supabase, user]);
 
-useEffect(() => {
-  fetchSavedJobs();
-}, [fetchSavedJobs]);
+  useEffect(() => {
+    fetchJobs();
+    
+    const trackPageView = async () => {
+      try {
+        await supabase.from('user_activity').insert({
+          user_id: user?.id || null,
+          action_type: 'view',
+          entity_type: 'page',
+          metadata: {
+            page: 'jobs',
+            timestamp: new Date().toISOString(),
+          },
+        });
+      } catch (error) {
+        console.warn('Failed to track page view:', error);
+      }
+    };
+    
+    trackPageView();
+  }, [fetchJobs, supabase, user]);
+
+  useEffect(() => {
+    fetchSavedJobs();
+  }, [fetchSavedJobs]);
 
   // ============================================
   // SAVE/UNSAVE JOB
@@ -870,7 +839,6 @@ useEffect(() => {
     } catch (error: any) {
       if (error.name !== 'AbortError') {
         console.error('Error sharing:', error);
-        // Fallback to copy
         await navigator.clipboard.writeText(url);
         addSuccess('Job link copied to clipboard');
       }
@@ -942,7 +910,6 @@ useEffect(() => {
 
   const handleApply = async (job: Job) => {
     try {
-      // Track application click
       await supabase.from('user_activity').insert({
         user_id: user?.id || null,
         action_type: 'application_click',
@@ -957,12 +924,10 @@ useEffect(() => {
         },
       });
 
-      // Track referral click if applicable
       if (job.referral_url) {
         await trackReferralClick(job);
       }
 
-      // Open application URL
       const targetUrl = job.referral_url || job.application_url;
       if (targetUrl) {
         window.open(targetUrl, '_blank', 'noopener,noreferrer');
@@ -996,7 +961,6 @@ useEffect(() => {
         },
       });
 
-      // Update recently viewed
       const updated = [job.id, ...recentlyViewed.filter(id => id !== job.id)].slice(0, 10);
       setRecentlyViewed(updated);
       localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(updated));
@@ -1043,7 +1007,6 @@ useEffect(() => {
 
   const filteredJobs = useMemo(() => {
     return jobs.filter((job) => {
-      // Search filter
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
         const matchesSearch =
@@ -1056,17 +1019,14 @@ useEffect(() => {
         if (!matchesSearch) return false;
       }
 
-      // Quick Toggles
       if (isRemoteOnly && !job.is_remote) return false;
       if (isUrgentOnly && !job.is_urgent) return false;
       if (isFeaturedOnly && !job.is_featured) return false;
 
-      // Type filter
       if (selectedTypes.length > 0 && !selectedTypes.includes(job.employment_type)) {
         return false;
       }
 
-      // Category filter - check both sources
       if (selectedCategories.length > 0) {
         const allCategories = [...job.categories, ...job.category_array];
         const hasMatchingCategory = selectedCategories.some((cat) =>
@@ -1075,7 +1035,6 @@ useEffect(() => {
         if (!hasMatchingCategory) return false;
       }
 
-      // Experience filter
       if (
         selectedExperience.length > 0 &&
         (!job.experience_level || !selectedExperience.includes(job.experience_level))
@@ -1083,7 +1042,6 @@ useEffect(() => {
         return false;
       }
 
-      // Salary range filter
       if (job.salary_max && (job.salary_max < selectedSalaryRange[0] || job.salary_max > selectedSalaryRange[1])) {
         return false;
       }
@@ -1094,7 +1052,6 @@ useEffect(() => {
 
   const sortedJobs = useMemo(() => {
     return [...filteredJobs].sort((a, b) => {
-      // ✅ FIX: Country priority - show jobs available in user's country first
       if (userCountry) {
         const aAvailable = a.countries?.some(c => 
           c.toLowerCase() === userCountry.toLowerCase() ||
@@ -1158,7 +1115,7 @@ useEffect(() => {
       companySlug: job.company_slug,
       companyVerified: job.company_verified,
       location: job.location || 'Remote',
-      salary: job.salary || formatSalaryDisplay(job),
+      salary: formatSalaryDisplay(job),
       salaryMin: job.salary_min ?? undefined,
       salaryMax: job.salary_max ?? undefined,
       salaryCurrency: job.salary_currency || 'USD',
