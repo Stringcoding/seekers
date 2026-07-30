@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -43,12 +43,12 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { 
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue 
+  SelectValue
 } from '@/components/ui/select';
 import {
   Dialog,
@@ -171,7 +171,7 @@ export default function AdminJobsPage() {
   // Fetch jobs with pagination
   const fetchJobs = useCallback(async () => {
     if (!isAdmin) return;
-    
+
     setIsLoading(true);
     try {
       // Build query
@@ -258,7 +258,7 @@ export default function AdminJobsPage() {
         }
       }
 
-      // Apply sorting
+      // Apply sorting - Fixed: removed nullsLast
       switch (sortBy) {
         case 'newest':
           query = query.order('posted_at', { ascending: sortOrder === 'asc' });
@@ -273,10 +273,10 @@ export default function AdminJobsPage() {
           query = query.order('views_count', { ascending: sortOrder === 'asc' });
           break;
         case 'salary':
-          query = query.order('salary_max', { ascending: sortOrder === 'asc', nullsLast: true });
+          query = query.order('salary_max', { ascending: sortOrder === 'asc' });
           break;
         case 'expires':
-          query = query.order('expires_at', { ascending: sortOrder === 'asc', nullsLast: true });
+          query = query.order('expires_at', { ascending: sortOrder === 'asc' });
           break;
         default:
           query = query.order('posted_at', { ascending: false });
@@ -291,7 +291,7 @@ export default function AdminJobsPage() {
 
       if (error) throw error;
 
-      const transformedJobs: Job[] = (data || []).map((job: any) => ({
+      let transformedJobs: Job[] = (data || []).map((job: any) => ({
         id: job.id,
         title: job.title,
         slug: job.slug,
@@ -318,6 +318,21 @@ export default function AdminJobsPage() {
         required_skills: job.required_skills || [],
         experience_level: job.experience_level,
       }));
+
+      // Post-process sorting for salary and expires (handles nulls)
+      if (sortBy === 'salary') {
+        transformedJobs.sort((a, b) => {
+          const aVal = a.salary_max ?? -Infinity;
+          const bVal = b.salary_max ?? -Infinity;
+          return sortOrder === 'asc' ? aVal - bVal : bVal - aVal;
+        });
+      } else if (sortBy === 'expires') {
+        transformedJobs.sort((a, b) => {
+          const aVal = a.expires_at ? new Date(a.expires_at).getTime() : Infinity;
+          const bVal = b.expires_at ? new Date(b.expires_at).getTime() : Infinity;
+          return sortOrder === 'asc' ? aVal - bVal : bVal - aVal;
+        });
+      }
 
       setJobs(transformedJobs);
       setTotalCount(count || 0);
@@ -414,7 +429,7 @@ export default function AdminJobsPage() {
       a.download = `jobs-export-${new Date().toISOString().split('T')[0]}.csv`;
       a.click();
       window.URL.revokeObjectURL(url);
-      
+
       addSuccess('Jobs exported successfully');
     } catch (error) {
       console.error('Error exporting jobs:', error);
@@ -427,7 +442,7 @@ export default function AdminJobsPage() {
   // Bulk actions
   const handleBulkAction = async (action: 'delete' | 'archive' | 'publish' | 'unpublish' | 'feature' | 'unfeature') => {
     if (selectedJobs.length === 0) return;
-    
+
     const actionLabels = {
       delete: 'delete',
       archive: 'archive',
@@ -436,7 +451,7 @@ export default function AdminJobsPage() {
       feature: 'feature',
       unfeature: 'unfeature'
     };
-    
+
     if (!confirm(`Are you sure you want to ${actionLabels[action]} ${selectedJobs.length} jobs?`)) return;
 
     setIsBulkAction(true);
@@ -624,9 +639,6 @@ export default function AdminJobsPage() {
     return null;
   }
 
-  // Filter jobs for display (already filtered server-side)
-  const displayJobs = jobs;
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -753,7 +765,6 @@ export default function AdminJobsPage() {
               variant="outline"
               className="h-10 px-4 rounded-xl border-border/60 gap-2"
               onClick={() => {
-                // Toggle advanced filters
                 const filterSection = document.getElementById('advanced-filters');
                 if (filterSection) {
                   filterSection.classList.toggle('hidden');
@@ -762,7 +773,7 @@ export default function AdminJobsPage() {
             >
               <Filter className="h-4 w-4" />
               Filters
-              {(filters.status !== 'all' || filters.type !== 'all' || filters.remote !== 'all' || 
+              {(filters.status !== 'all' || filters.type !== 'all' || filters.remote !== 'all' ||
                 filters.featured !== 'all' || filters.urgent !== 'all' || filters.dateRange !== 'all' ||
                 filters.experience !== 'all') && (
                 <Badge variant="secondary" className="ml-1 h-5 w-5 p-0 flex items-center justify-center rounded-full">
@@ -938,7 +949,7 @@ export default function AdminJobsPage() {
                   <Archive className="h-3.5 w-3.5 mr-2" />
                   Archive
                 </DropdownMenuItem>
-                <DropdownMenuItem 
+                <DropdownMenuItem
                   onClick={() => handleBulkAction('delete')}
                   className="text-destructive focus:text-destructive"
                 >
@@ -954,7 +965,7 @@ export default function AdminJobsPage() {
       {/* Jobs Display */}
       {viewMode === 'table' ? (
         <JobTableView
-          jobs={displayJobs}
+          jobs={jobs}
           selectedJobs={selectedJobs}
           onSelect={toggleJobSelection}
           onSelectAll={toggleSelectAll}
@@ -971,7 +982,7 @@ export default function AdminJobsPage() {
         />
       ) : (
         <JobGridView
-          jobs={displayJobs}
+          jobs={jobs}
           selectedJobs={selectedJobs}
           onSelect={toggleJobSelection}
           onDelete={handleDeleteJob}
