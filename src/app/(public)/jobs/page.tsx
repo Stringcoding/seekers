@@ -767,24 +767,33 @@ export default function JobsPage() {
   // ============================================
   // EFFECTS
   // ============================================
+useEffect(() => {
+  fetchJobs();
+  
+  // Track page view - using async IIFE
+  const trackPageView = async () => {
+    try {
+      await supabase.from('user_activity').insert({
+        user_id: user?.id || null,
+        action_type: 'view',
+        entity_type: 'page',
+        metadata: {
+          page: 'jobs',
+          timestamp: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      // Silently fail - non-critical
+      console.warn('Failed to track page view:', error);
+    }
+  };
+  
+  trackPageView();
+}, [fetchJobs, supabase, user]);
 
-  useEffect(() => {
-    fetchJobs();
-    // Track page view
-    supabase.from('user_activity').insert({
-      user_id: user?.id || null,
-      action_type: 'view',
-      entity_type: 'page',
-      metadata: {
-        page: 'jobs',
-        timestamp: new Date().toISOString(),
-      },
-    }).catch(() => {});
-  }, [fetchJobs, supabase, user]);
-
-  useEffect(() => {
-    fetchSavedJobs();
-  }, [fetchSavedJobs]);
+useEffect(() => {
+  fetchSavedJobs();
+}, [fetchSavedJobs]);
 
   // ============================================
   // SAVE/UNSAVE JOB
