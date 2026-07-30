@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -27,7 +27,39 @@ import {
   Link2,
   Timer,
   CreditCard,
-  Layers
+  Layers,
+  Tag,
+  FileText,
+  ListChecks,
+  Gift,
+  TrendingUp,
+  Eye,
+  BarChart3,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  PlusCircle,
+  MinusCircle,
+  Upload,
+  Image,
+  Link as LinkIcon,
+  Mail,
+  Phone,
+  Award,
+  Target,
+  UsersRound,
+  BriefcaseBusiness,
+  Coins,
+  CalendarDays,
+  Hourglass,
+  BadgeCheck,
+  Rocket,
+  Flame,
+  Crown,
+  Sparkle,
+  Wand2,
+  Zap as ZapIcon
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +67,33 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
@@ -48,12 +107,15 @@ interface Company {
   id: string;
   name: string;
   slug: string;
+  logo_url: string | null;
+  is_verified: boolean;
 }
 
 interface Category {
   id: string;
   name: string;
   slug: string;
+  icon: string | null;
 }
 
 interface JobFormData {
@@ -103,47 +165,55 @@ interface JobFormData {
   
   // Tracking
   category_ids: string[];
+  
+  // New premium fields
+  job_type: string;
+  min_education: string;
+  visa_sponsorship: boolean;
+  team_size: string;
+  reporting_to: string;
+  interview_process: string;
 }
 
 // ============================================
-// CONSTANTS - MATCHING YOUR SCHEMA
+// CONSTANTS
 // ============================================
 
 const EMPLOYMENT_TYPES = [
-  { value: 'contract', label: 'Contract' },
-  { value: 'full-time', label: 'Full-Time' },
-  { value: 'part-time', label: 'Part-Time' },
-  { value: 'freelance', label: 'Freelance' },
-  { value: 'one-time-gig', label: 'One-Time Gig' },
+  { value: 'contract', label: 'Contract', icon: '📄', color: 'sky' },
+  { value: 'full-time', label: 'Full-Time', icon: '💼', color: 'emerald' },
+  { value: 'part-time', label: 'Part-Time', icon: '⏰', color: 'purple' },
+  { value: 'freelance', label: 'Freelance', icon: '🎯', color: 'fuchsia' },
+  { value: 'one-time-gig', label: 'One-Time Gig', icon: '⚡', color: 'amber' },
 ];
 
 const EXPERIENCE_LEVELS = [
-  { value: 'entry', label: 'Entry Level' },
-  { value: 'mid', label: 'Mid Level' },
-  { value: 'senior', label: 'Senior Level' },
-  { value: 'lead', label: 'Lead' },
-  { value: 'director', label: 'Director' },
-  { value: 'executive', label: 'Executive' },
+  { value: 'entry', label: 'Entry Level', icon: '🌱', color: 'green' },
+  { value: 'mid', label: 'Mid Level', icon: '🌿', color: 'blue' },
+  { value: 'senior', label: 'Senior Level', icon: '🌳', color: 'amber' },
+  { value: 'lead', label: 'Lead', icon: '👑', color: 'purple' },
+  { value: 'director', label: 'Director', icon: '🎯', color: 'rose' },
+  { value: 'executive', label: 'Executive', icon: '⭐', color: 'gold' },
 ];
 
 const SALARY_TYPES = [
-  { value: 'hourly', label: 'Hourly' },
-  { value: 'yearly', label: 'Yearly' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'per-project', label: 'Per Project' },
-  { value: 'per-task', label: 'Per Task' },
+  { value: 'hourly', label: 'Hourly', icon: '⏱️' },
+  { value: 'yearly', label: 'Yearly', icon: '📅' },
+  { value: 'monthly', label: 'Monthly', icon: '📆' },
+  { value: 'per-project', label: 'Per Project', icon: '📊' },
+  { value: 'per-task', label: 'Per Task', icon: '✅' },
 ];
 
 const CURRENCIES = [
-  { value: 'USD', label: 'USD - US Dollar' },
-  { value: 'EUR', label: 'EUR - Euro' },
-  { value: 'GBP', label: 'GBP - British Pound' },
-  { value: 'CAD', label: 'CAD - Canadian Dollar' },
-  { value: 'AUD', label: 'AUD - Australian Dollar' },
-  { value: 'NGN', label: 'NGN - Nigerian Naira' },
-  { value: 'INR', label: 'INR - Indian Rupee' },
-  { value: 'PHP', label: 'PHP - Philippine Peso' },
-  { value: 'ZAR', label: 'ZAR - South African Rand' },
+  { value: 'USD', label: 'USD - US Dollar', symbol: '$' },
+  { value: 'EUR', label: 'EUR - Euro', symbol: '€' },
+  { value: 'GBP', label: 'GBP - British Pound', symbol: '£' },
+  { value: 'CAD', label: 'CAD - Canadian Dollar', symbol: 'C$' },
+  { value: 'AUD', label: 'AUD - Australian Dollar', symbol: 'A$' },
+  { value: 'NGN', label: 'NGN - Nigerian Naira', symbol: '₦' },
+  { value: 'INR', label: 'INR - Indian Rupee', symbol: '₹' },
+  { value: 'PHP', label: 'PHP - Philippine Peso', symbol: '₱' },
+  { value: 'ZAR', label: 'ZAR - South African Rand', symbol: 'R' },
 ];
 
 const COUNTRIES = [
@@ -161,23 +231,23 @@ const COUNTRIES = [
 ];
 
 const JOB_STATUSES = [
-  { value: 'draft', label: 'Draft' },
-  { value: 'published', label: 'Published' },
-  { value: 'pending', label: 'Pending Review' },
-  { value: 'archived', label: 'Archived' },
+  { value: 'draft', label: 'Draft', icon: '✏️', color: 'gray' },
+  { value: 'published', label: 'Published', icon: '🚀', color: 'emerald' },
+  { value: 'pending', label: 'Pending Review', icon: '⏳', color: 'amber' },
+  { value: 'archived', label: 'Archived', icon: '📦', color: 'gray' },
 ];
 
 const PAYMENT_TYPES = [
-  { value: 'fixed', label: 'Fixed Price' },
-  { value: 'hourly', label: 'Hourly Rate' },
-  { value: 'milestone', label: 'Milestone Based' },
+  { value: 'fixed', label: 'Fixed Price', icon: '💰' },
+  { value: 'hourly', label: 'Hourly Rate', icon: '⏱️' },
+  { value: 'milestone', label: 'Milestone Based', icon: '🏁' },
 ];
 
 const PROJECT_TYPES = [
-  { value: 'one-time', label: 'One-Time Project' },
-  { value: 'ongoing', label: 'Ongoing Work' },
-  { value: 'contract', label: 'Contract Based' },
-  { value: 'freelance', label: 'Freelance' },
+  { value: 'one-time', label: 'One-Time Project', icon: '🎯' },
+  { value: 'ongoing', label: 'Ongoing Work', icon: '🔄' },
+  { value: 'contract', label: 'Contract Based', icon: '📄' },
+  { value: 'freelance', label: 'Freelance', icon: '🎨' },
 ];
 
 const DURATION_OPTIONS = [
@@ -188,6 +258,33 @@ const DURATION_OPTIONS = [
   { value: '3-6-months', label: '3-6 months' },
   { value: '6-12-months', label: '6-12 months' },
   { value: 'more-than-12-months', label: 'More than 12 months' },
+];
+
+const EDUCATION_LEVELS = [
+  { value: 'high-school', label: 'High School' },
+  { value: 'associate', label: 'Associate Degree' },
+  { value: 'bachelor', label: 'Bachelor\'s Degree' },
+  { value: 'master', label: 'Master\'s Degree' },
+  { value: 'phd', label: 'PhD' },
+  { value: 'none', label: 'No Formal Education Required' },
+];
+
+const TEAM_SIZES = [
+  { value: '1-10', label: '1-10' },
+  { value: '11-50', label: '11-50' },
+  { value: '51-200', label: '51-200' },
+  { value: '201-500', label: '201-500' },
+  { value: '501-1000', label: '501-1000' },
+  { value: '1000+', label: '1000+' },
+];
+
+const SUGGESTED_SKILLS = [
+  'Python', 'JavaScript', 'TypeScript', 'React', 'Node.js', 'SQL',
+  'Machine Learning', 'Deep Learning', 'NLP', 'Computer Vision',
+  'Data Annotation', 'Prompt Engineering', 'LLM', 'AI Training',
+  'TensorFlow', 'PyTorch', 'AWS', 'Docker', 'Kubernetes',
+  'Git', 'CI/CD', 'Agile', 'Scrum', 'Team Leadership',
+  'Communication', 'Problem Solving', 'Analytical Thinking'
 ];
 
 // ============================================
@@ -207,6 +304,12 @@ export default function NewJobPage() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [skillInput, setSkillInput] = useState('');
   const [countryInput, setCountryInput] = useState('');
+  const [activeTab, setActiveTab] = useState('basic');
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [suggestedSkills, setSuggestedSkills] = useState<string[]>(SUGGESTED_SKILLS);
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [showHelp, setShowHelp] = useState<Record<string, boolean>>({});
+  const [formProgress, setFormProgress] = useState(0);
 
   const [formData, setFormData] = useState<JobFormData>({
     title: '',
@@ -240,6 +343,12 @@ export default function NewJobPage() {
     required_skills: [],
     category: [],
     category_ids: [],
+    job_type: '',
+    min_education: '',
+    visa_sponsorship: false,
+    team_size: '',
+    reporting_to: '',
+    interview_process: '',
   });
 
   // Check admin access
@@ -250,11 +359,25 @@ export default function NewJobPage() {
     }
   }, [user, authLoading, isAdmin, router, addError]);
 
-  // Fetch companies and categories
+  // Fetch data
   useEffect(() => {
     if (!isAdmin) return;
     fetchData();
   }, [isAdmin]);
+
+  // Calculate form progress
+  useEffect(() => {
+    const requiredFields = [
+      formData.title,
+      formData.slug,
+      formData.company_id,
+      formData.description,
+      formData.employment_type,
+    ];
+    const filledCount = requiredFields.filter(f => f && f.trim && f.trim().length > 0).length;
+    const progress = Math.round((filledCount / requiredFields.length) * 100);
+    setFormProgress(progress);
+  }, [formData]);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -262,7 +385,7 @@ export default function NewJobPage() {
       // Fetch companies
       const { data: companiesData, error: companiesError } = await supabase
         .from('companies')
-        .select('id, name, slug')
+        .select('id, name, slug, logo_url, is_verified')
         .order('name');
 
       if (companiesError) throw companiesError;
@@ -271,7 +394,7 @@ export default function NewJobPage() {
       // Fetch categories
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('categories')
-        .select('id, name, slug')
+        .select('id, name, slug, icon')
         .eq('is_active', true)
         .order('name');
 
@@ -325,6 +448,15 @@ export default function NewJobPage() {
     }));
   };
 
+  const addSuggestedSkill = (skill: string) => {
+    if (!formData.required_skills.includes(skill)) {
+      setFormData(prev => ({
+        ...prev,
+        required_skills: [...prev.required_skills, skill]
+      }));
+    }
+  };
+
   const addCountry = () => {
     const trimmed = countryInput.trim();
     if (trimmed && !formData.countries.includes(trimmed)) {
@@ -352,22 +484,42 @@ export default function NewJobPage() {
     }));
   };
 
+  const toggleHelp = (field: string) => {
+    setShowHelp(prev => ({ ...prev, [field]: !prev[field] }));
+  };
+
   const validateForm = () => {
     const errors: Record<string, string> = {};
 
     if (!formData.title?.trim()) {
       errors.title = 'Job title is required';
+    } else if (formData.title.length < 3) {
+      errors.title = 'Title must be at least 3 characters';
     }
+
     if (!formData.slug?.trim()) {
       errors.slug = 'Slug is required';
     } else if (!/^[a-z0-9-]+$/.test(formData.slug)) {
       errors.slug = 'Slug can only contain lowercase letters, numbers, and hyphens';
     }
+
     if (!formData.company_id) {
       errors.company_id = 'Please select a company';
     }
+
     if (!formData.description?.trim()) {
       errors.description = 'Job description is required';
+    } else if (formData.description.length < 50) {
+      errors.description = 'Description must be at least 50 characters';
+    }
+
+    if (!formData.employment_type) {
+      errors.employment_type = 'Employment type is required';
+    }
+
+    if (formData.salary_min && formData.salary_max && formData.salary_min > formData.salary_max) {
+      errors.salary_min = 'Minimum salary cannot exceed maximum salary';
+      errors.salary_max = 'Maximum salary must be greater than minimum';
     }
 
     setFormErrors(errors);
@@ -400,7 +552,7 @@ export default function NewJobPage() {
         return;
       }
 
-      // ✅ Prepare job data matching your exact schema
+      // Prepare job data matching your exact schema
       const jobData = {
         // Core fields
         title: formData.title.trim(),
@@ -454,9 +606,7 @@ export default function NewJobPage() {
         applications_count: 0,
       };
 
-      console.log('📝 Creating job with data:', jobData);
-
-      // ✅ Insert job
+      // Insert job
       const { data, error } = await supabase
         .from('jobs')
         .insert(jobData)
@@ -464,11 +614,11 @@ export default function NewJobPage() {
         .single();
 
       if (error) {
-        console.error('❌ Supabase error:', error);
+        console.error('Supabase error:', error);
         throw error;
       }
 
-      // ✅ Link categories if selected
+      // Link categories if selected
       if (formData.category_ids.length > 0 && data) {
         const categoryLinks = formData.category_ids.map(categoryId => ({
           job_id: data.id,
@@ -480,7 +630,7 @@ export default function NewJobPage() {
           .insert(categoryLinks);
 
         if (categoryError) {
-          console.warn('⚠️ Category linking error:', categoryError);
+          console.warn('Category linking error:', categoryError);
         }
       }
 
@@ -488,7 +638,7 @@ export default function NewJobPage() {
       router.push('/admin/jobs');
 
     } catch (error: any) {
-      console.error('❌ Error creating job:', error);
+      console.error('Error creating job:', error);
       
       let errorMessage = 'Failed to create job';
       if (error.code === '23505') {
@@ -503,17 +653,36 @@ export default function NewJobPage() {
     }
   };
 
+  const handleSaveDraft = async () => {
+    setFormData(prev => ({ ...prev, status: 'draft' }));
+    // Trigger submit with draft status
+    const draftEvent = new Event('submit') as any;
+    draftEvent.preventDefault = () => {};
+    handleSubmit(draftEvent);
+  };
+
   // Loading state
   if (isLoading || authLoading) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
+      <div className="container mx-auto px-4 py-8 max-w-6xl">
         <div className="space-y-6">
-          <Skeleton className="h-12 w-48 rounded-xl" />
-          <Skeleton className="h-12 w-full rounded-xl" />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-20 rounded-xl" />
-            ))}
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-12 w-12 rounded-xl" />
+            <div className="space-y-2">
+              <Skeleton className="h-8 w-64" />
+              <Skeleton className="h-4 w-48" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 space-y-6">
+              <Skeleton className="h-96 rounded-2xl" />
+              <Skeleton className="h-64 rounded-2xl" />
+            </div>
+            <div className="space-y-6">
+              {[...Array(5)].map((_, i) => (
+                <Skeleton key={i} className="h-48 rounded-2xl" />
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -543,695 +712,1110 @@ export default function NewJobPage() {
   }
 
   return (
-    <div className="relative min-h-screen p-4 md:p-8">
-      {/* Background Ambient Glows */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/10 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/10 blur-[100px] rounded-full" />
-      </div>
-
-      <div className="max-w-4xl mx-auto space-y-8">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link href="/admin/jobs">
-              <Button variant="ghost" size="icon" className="rounded-xl hover:bg-white/10">
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-            </Link>
-            <div>
-              <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight flex items-center gap-2">
-                <Sparkles className="h-6 w-6 text-primary" />
-                Create New Job
-              </h1>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                Add a new opportunity to the AI job board
-              </p>
-            </div>
-          </div>
+    <TooltipProvider>
+      <div className="relative min-h-screen p-4 md:p-8">
+        {/* Background Ambient Glows */}
+        <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/10 blur-[120px] rounded-full" />
+          <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/10 blur-[100px] rounded-full" />
+          <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Main Form - 2/3 */}
-            <div className="lg:col-span-2 space-y-6">
-              {/* Basic Info Card */}
-              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-5">
-                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                  <Briefcase className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold">Basic Information</h3>
+        <div className="max-w-6xl mx-auto space-y-8">
+          {/* Header with Progress */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <Link href="/admin/jobs">
+                <Button variant="ghost" size="icon" className="rounded-xl hover:bg-white/10">
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+              </Link>
+              <div>
+                <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight flex items-center gap-2">
+                  <Sparkles className="h-6 w-6 text-primary" />
+                  Create New Job
+                </h1>
+                <p className="text-sm text-muted-foreground mt-0.5 flex items-center gap-2">
+                  <span>Add a new opportunity to the AI job board</span>
+                  <Badge variant="outline" className="text-[10px]">
+                    <span className={cn(
+                      "inline-block w-1.5 h-1.5 rounded-full mr-1",
+                      formProgress === 100 ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
+                    )} />
+                    {formProgress}% complete
+                  </Badge>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsPreviewMode(!isPreviewMode)}
+                className="gap-2 rounded-xl"
+              >
+                <Eye className="h-4 w-4" />
+                {isPreviewMode ? 'Edit' : 'Preview'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleSaveDraft}
+                disabled={isSubmitting}
+                className="gap-2 rounded-xl"
+              >
+                <Save className="h-4 w-4" />
+                Save Draft
+              </Button>
+            </div>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="w-full h-1.5 bg-muted/30 rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-gradient-to-r from-primary to-primary/70 transition-all duration-500 rounded-full"
+              style={{ width: `${formProgress}%` }}
+            />
+          </div>
+
+          {isPreviewMode ? (
+            // Preview Mode
+            <Card className="p-8 rounded-3xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl">
+              <div className="space-y-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-2xl font-bold">{formData.title || 'Untitled Job'}</h2>
+                  <Badge className={cn(
+                    "text-sm px-4 py-1.5",
+                    formData.status === 'published' ? "bg-emerald-500/20 text-emerald-500" :
+                    formData.status === 'pending' ? "bg-amber-500/20 text-amber-500" :
+                    "bg-muted/50 text-muted-foreground"
+                  )}>
+                    {JOB_STATUSES.find(s => s.value === formData.status)?.label || 'Draft'}
+                  </Badge>
                 </div>
 
-                <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                      Job Title <span className="text-destructive">*</span>
-                    </label>
-                    <Input
-                      value={formData.title}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('title', e.target.value)}
-                      className={cn(
-                        'mt-1.5 rounded-xl bg-background/50 border-white/10',
-                        formErrors.title && 'border-destructive'
-                      )}
-                      placeholder="e.g. AI Data Trainer - LLM Specialist"
-                    />
-                    {formErrors.title && (
-                      <p className="text-xs text-destructive mt-1">{formErrors.title}</p>
-                    )}
+                    <p className="text-sm text-muted-foreground">Company</p>
+                    <p className="font-medium">{companies.find(c => c.id === formData.company_id)?.name || 'Not selected'}</p>
                   </div>
-
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                      URL Slug <span className="text-destructive">*</span>
-                    </label>
-                    <div className="relative mt-1.5">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                        /jobs/
-                      </span>
-                      <Input
-                        value={formData.slug}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('slug', e.target.value)}
-                        className={cn(
-                          'pl-16 rounded-xl bg-background/50 border-white/10',
-                          formErrors.slug && 'border-destructive'
-                        )}
-                        placeholder="ai-data-trainer-llm"
-                      />
-                    </div>
-                    {formErrors.slug && (
-                      <p className="text-xs text-destructive mt-1">{formErrors.slug}</p>
-                    )}
-                    <p className="text-[10px] text-muted-foreground mt-1">
-                      Auto-generated from title. Use only lowercase letters, numbers, and hyphens.
+                    <p className="text-sm text-muted-foreground">Employment Type</p>
+                    <p className="font-medium">{EMPLOYMENT_TYPES.find(t => t.value === formData.employment_type)?.label || 'Not selected'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Location</p>
+                    <p className="font-medium">{formData.is_remote ? '🌍 Remote' : formData.location || 'Not specified'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Salary</p>
+                    <p className="font-medium">
+                      {formData.salary_min && formData.salary_max 
+                        ? `${formData.salary_currency} ${formData.salary_min.toLocaleString()} - ${formData.salary_max.toLocaleString()}`
+                        : 'Competitive'}
                     </p>
                   </div>
+                </div>
 
+                {formData.description && (
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                      Company <span className="text-destructive">*</span>
-                    </label>
-                    <select
-                      value={formData.company_id}
-                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('company_id', e.target.value)}
-                      className={cn(
-                        'w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40',
-                        formErrors.company_id && 'border-destructive'
-                      )}
-                    >
-                      <option value="">Select a company...</option>
-                      {companies.map((company) => (
-                        <option key={company.id} value={company.id}>
-                          {company.name}
-                        </option>
-                      ))}
-                    </select>
-                    {formErrors.company_id && (
-                      <p className="text-xs text-destructive mt-1">{formErrors.company_id}</p>
-                    )}
-                    {companies.length === 0 && (
-                      <p className="text-xs text-amber-500 mt-1 flex items-center gap-1">
-                        <AlertCircle className="h-3 w-3" />
-                        No companies found. Please create a company first.
-                      </p>
-                    )}
+                    <p className="text-sm text-muted-foreground">Description</p>
+                    <p className="mt-1 text-sm">{formData.description}</p>
                   </div>
-                </div>
-              </Card>
+                )}
 
-              {/* Description Card */}
-              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-5">
-                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                  <Sparkles className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold">Job Details</h3>
-                </div>
+                {formData.required_skills.length > 0 && (
+                  <div>
+                    <p className="text-sm text-muted-foreground">Skills</p>
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      {formData.required_skills.map(skill => (
+                        <Badge key={skill} variant="secondary">{skill}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Full Description <span className="text-destructive">*</span>
-                  </label>
-                  <Textarea
-                    value={formData.description}
-                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('description', e.target.value)}
-                    className={cn(
-                      'mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[120px]',
-                      formErrors.description && 'border-destructive'
-                    )}
-                    placeholder="Detailed description of the job, including what the role entails..."
-                  />
-                  {formErrors.description && (
-                    <p className="text-xs text-destructive mt-1">{formErrors.description}</p>
-                  )}
+                <div className="flex gap-2 pt-4 border-t border-border/30">
+                  <Button onClick={() => setIsPreviewMode(false)} className="flex-1 rounded-xl">
+                    <Edit className="h-4 w-4 mr-2" />
+                    Continue Editing
+                  </Button>
                 </div>
+              </div>
+            </Card>
+          ) : (
+            // Form Mode
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                <TabsList className="grid grid-cols-4 gap-2 p-1 bg-muted/30 rounded-2xl mb-6">
+                  <TabsTrigger value="basic" className="rounded-xl gap-2 text-xs">
+                    <Briefcase className="h-4 w-4" />
+                    Basic
+                  </TabsTrigger>
+                  <TabsTrigger value="details" className="rounded-xl gap-2 text-xs">
+                    <FileText className="h-4 w-4" />
+                    Details
+                  </TabsTrigger>
+                  <TabsTrigger value="compensation" className="rounded-xl gap-2 text-xs">
+                    <DollarSign className="h-4 w-4" />
+                    Compensation
+                  </TabsTrigger>
+                  <TabsTrigger value="advanced" className="rounded-xl gap-2 text-xs">
+                    <Settings className="h-4 w-4" />
+                    Advanced
+                  </TabsTrigger>
+                </TabsList>
 
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Requirements
-                  </label>
-                  <Textarea
-                    value={formData.requirements}
-                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('requirements', e.target.value)}
-                    className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[100px]"
-                    placeholder="• Bachelor's degree in Computer Science
+                {/* BASIC TAB */}
+                <TabsContent value="basic" className="space-y-6">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-2 space-y-6">
+                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
+                        <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                          <div className="flex items-center gap-2">
+                            <Briefcase className="h-5 w-5 text-primary" />
+                            <h3 className="font-semibold">Basic Information</h3>
+                          </div>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg">
+                                <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" className="max-w-xs">
+                              <p className="text-xs">The core information that defines your job listing</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+
+                        <div className="space-y-4">
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                              Job Title <span className="text-destructive">*</span>
+                              <button type="button" onClick={() => toggleHelp('title')} className="text-muted-foreground hover:text-foreground">
+                                <HelpCircle className="h-3.5 w-3.5" />
+                              </button>
+                            </label>
+                            {showHelp.title && (
+                              <p className="text-[10px] text-muted-foreground mt-0.5">Clear, specific titles attract more qualified applicants</p>
+                            )}
+                            <Input
+                              value={formData.title}
+                              onChange={(e) => handleFormChange('title', e.target.value)}
+                              className={cn(
+                                'mt-1.5 rounded-xl bg-background/50 border-white/10 text-base',
+                                formErrors.title && 'border-destructive'
+                              )}
+                              placeholder="e.g. AI Data Trainer - LLM Specialist"
+                            />
+                            {formErrors.title && (
+                              <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                                <AlertCircle className="h-3 w-3" />
+                                {formErrors.title}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                              URL Slug <span className="text-destructive">*</span>
+                              <button type="button" onClick={() => toggleHelp('slug')} className="text-muted-foreground hover:text-foreground">
+                                <HelpCircle className="h-3.5 w-3.5" />
+                              </button>
+                            </label>
+                            {showHelp.slug && (
+                              <p className="text-[10px] text-muted-foreground mt-0.5">Used in the job URL. Auto-generated from title</p>
+                            )}
+                            <div className="relative mt-1.5">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                                /jobs/
+                              </span>
+                              <Input
+                                value={formData.slug}
+                                onChange={(e) => handleFormChange('slug', e.target.value)}
+                                className={cn(
+                                  'pl-16 rounded-xl bg-background/50 border-white/10',
+                                  formErrors.slug && 'border-destructive'
+                                )}
+                                placeholder="ai-data-trainer-llm"
+                              />
+                            </div>
+                            {formErrors.slug && (
+                              <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                                <AlertCircle className="h-3 w-3" />
+                                {formErrors.slug}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                              Company <span className="text-destructive">*</span>
+                              <button type="button" onClick={() => toggleHelp('company')} className="text-muted-foreground hover:text-foreground">
+                                <HelpCircle className="h-3.5 w-3.5" />
+                              </button>
+                            </label>
+                            {showHelp.company && (
+                              <p className="text-[10px] text-muted-foreground mt-0.5">Select the company hiring for this role</p>
+                            )}
+                            <select
+                              value={formData.company_id}
+                              onChange={(e) => handleFormChange('company_id', e.target.value)}
+                              className={cn(
+                                'w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40',
+                                formErrors.company_id && 'border-destructive'
+                              )}
+                            >
+                              <option value="">Select a company...</option>
+                              {companies.map((company) => (
+                                <option key={company.id} value={company.id}>
+                                  {company.is_verified ? '✓ ' : ''}{company.name}
+                                </option>
+                              ))}
+                            </select>
+                            {formErrors.company_id && (
+                              <p className="text-xs text-destructive mt-1">{formErrors.company_id}</p>
+                            )}
+                            {companies.length === 0 && (
+                              <p className="text-xs text-amber-500 mt-1 flex items-center gap-1">
+                                <AlertCircle className="h-3 w-3" />
+                                No companies found. Please create a company first.
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </Card>
+
+                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
+                        <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                          <div className="flex items-center gap-2">
+                            <FileText className="h-5 w-5 text-primary" />
+                            <h3 className="font-semibold">Description</h3>
+                          </div>
+                          <Badge variant="outline" className="text-[10px]">
+                            {formData.description.length} chars
+                          </Badge>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                            Full Description <span className="text-destructive">*</span>
+                            <button type="button" onClick={() => toggleHelp('description')} className="text-muted-foreground hover:text-foreground">
+                              <HelpCircle className="h-3.5 w-3.5" />
+                            </button>
+                          </label>
+                          {showHelp.description && (
+                            <p className="text-[10px] text-muted-foreground mt-0.5">Provide a comprehensive overview of the role and expectations</p>
+                          )}
+                          <Textarea
+                            value={formData.description}
+                            onChange={(e) => handleFormChange('description', e.target.value)}
+                            className={cn(
+                              'mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[150px]',
+                              formErrors.description && 'border-destructive'
+                            )}
+                            placeholder="Detailed description of the job, including what the role entails..."
+                          />
+                          {formErrors.description && (
+                            <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                              <AlertCircle className="h-3 w-3" />
+                              {formErrors.description}
+                            </p>
+                          )}
+                          <p className="text-[10px] text-muted-foreground mt-1">
+                            {formData.description.length < 50 ? `Need ${50 - formData.description.length} more characters` : '✓ Good length'}
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Requirements
+                          </label>
+                          <Textarea
+                            value={formData.requirements}
+                            onChange={(e) => handleFormChange('requirements', e.target.value)}
+                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[100px]"
+                            placeholder="• Bachelor's degree in Computer Science
 • 2+ years experience in AI training
 • Strong analytical and writing skills"
-                  />
-                </div>
+                          />
+                        </div>
 
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Responsibilities
-                  </label>
-                  <Textarea
-                    value={formData.responsibilities}
-                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('responsibilities', e.target.value)}
-                    className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[100px]"
-                    placeholder="• Evaluate LLM outputs for accuracy
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Responsibilities
+                          </label>
+                          <Textarea
+                            value={formData.responsibilities}
+                            onChange={(e) => handleFormChange('responsibilities', e.target.value)}
+                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[100px]"
+                            placeholder="• Evaluate LLM outputs for accuracy
 • Provide detailed feedback on model performance
 • Write high-quality prompts for model training"
-                  />
-                </div>
+                          />
+                        </div>
 
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Benefits
-                  </label>
-                  <Textarea
-                    value={formData.benefits}
-                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleFormChange('benefits', e.target.value)}
-                    className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[80px]"
-                    placeholder="• Competitive hourly rate
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Benefits
+                          </label>
+                          <Textarea
+                            value={formData.benefits}
+                            onChange={(e) => handleFormChange('benefits', e.target.value)}
+                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[80px]"
+                            placeholder="• Competitive hourly rate
 • Flexible working hours
 • Opportunity to work with cutting-edge AI technology"
-                  />
-                </div>
-              </Card>
-            </div>
+                          />
+                        </div>
+                      </Card>
+                    </div>
 
-            {/* Sidebar - 1/3 */}
-            <div className="space-y-6">
-              {/* Status Card */}
-              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
-                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                  <Clock className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold">Status & Visibility</h3>
-                </div>
+                    {/* Sidebar - Basic Tab */}
+                    <div className="space-y-6">
+                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-4">
+                        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                          <Clock className="h-5 w-5 text-primary" />
+                          <h3 className="font-semibold">Status & Visibility</h3>
+                        </div>
 
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Status
-                  </label>
-                  <select
-                    value={formData.status}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('status', e.target.value)}
-                    className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  >
-                    {JOB_STATUSES.map((status) => (
-                      <option key={status.value} value={status.value}>
-                        {status.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Status
+                          </label>
+                          <Select
+                            value={formData.status}
+                            onValueChange={(value) => handleFormChange('status', value)}
+                          >
+                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {JOB_STATUSES.map((status) => (
+                                <SelectItem key={status.value} value={status.value}>
+                                  <span className="flex items-center gap-2">
+                                    <span>{status.icon}</span>
+                                    {status.label}
+                                  </span>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
 
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Expires At
-                  </label>
-                  <Input
-                    type="date"
-                    value={formData.expires_at || ''}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('expires_at', e.target.value || null)}
-                    className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                  />
-                </div>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Expires At
+                          </label>
+                          <Input
+                            type="date"
+                            value={formData.expires_at || ''}
+                            onChange={(e) => handleFormChange('expires_at', e.target.value || null)}
+                            className="mt-1.5 rounded-xl bg-background/50 border-white/10"
+                          />
+                        </div>
 
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Application Deadline
-                  </label>
-                  <Input
-                    type="date"
-                    value={formData.application_deadline || ''}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('application_deadline', e.target.value || null)}
-                    className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                  />
-                </div>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Application Deadline
+                          </label>
+                          <Input
+                            type="date"
+                            value={formData.application_deadline || ''}
+                            onChange={(e) => handleFormChange('application_deadline', e.target.value || null)}
+                            className="mt-1.5 rounded-xl bg-background/50 border-white/10"
+                          />
+                        </div>
 
-                <div className="space-y-2 pt-2">
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.is_featured}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('is_featured', e.target.checked)}
-                      className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
-                    />
-                    <span className="text-sm font-medium flex items-center gap-1.5">
-                      <Star className="h-4 w-4 text-amber-500" />
-                      Featured Job
-                    </span>
-                  </label>
+                        <div className="space-y-2 pt-2">
+                          <label className="flex items-center gap-3 cursor-pointer p-2 rounded-xl hover:bg-muted/20 transition-colors">
+                            <input
+                              type="checkbox"
+                              checked={formData.is_featured}
+                              onChange={(e) => handleFormChange('is_featured', e.target.checked)}
+                              className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
+                            />
+                            <span className="text-sm font-medium flex items-center gap-1.5">
+                              <Star className="h-4 w-4 text-amber-500" />
+                              Featured Job
+                              <Badge variant="outline" className="text-[9px] ml-1">Premium</Badge>
+                            </span>
+                          </label>
 
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.is_urgent}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('is_urgent', e.target.checked)}
-                      className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
-                    />
-                    <span className="text-sm font-medium flex items-center gap-1.5">
-                      <Zap className="h-4 w-4 text-destructive" />
-                      Urgent Hiring
-                    </span>
-                  </label>
-                </div>
-              </Card>
+                          <label className="flex items-center gap-3 cursor-pointer p-2 rounded-xl hover:bg-muted/20 transition-colors">
+                            <input
+                              type="checkbox"
+                              checked={formData.is_urgent}
+                              onChange={(e) => handleFormChange('is_urgent', e.target.checked)}
+                              className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
+                            />
+                            <span className="text-sm font-medium flex items-center gap-1.5">
+                              <Zap className="h-4 w-4 text-destructive" />
+                              Urgent Hiring
+                              <Badge variant="outline" className="text-[9px] ml-1">Urgent</Badge>
+                            </span>
+                          </label>
+                        </div>
+                      </Card>
 
-              {/* Employment Details Card */}
-              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
-                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                  <Building2 className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold">Employment Details</h3>
-                </div>
+                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-4">
+                        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                          <Building2 className="h-5 w-5 text-primary" />
+                          <h3 className="font-semibold">Employment Type</h3>
+                        </div>
 
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Employment Type
-                  </label>
-                  <select
-                    value={formData.employment_type}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('employment_type', e.target.value)}
-                    className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  >
-                    {EMPLOYMENT_TYPES.map((type) => (
-                      <option key={type.value} value={type.value}>
-                        {type.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Experience Level
-                  </label>
-                  <select
-                    value={formData.experience_level}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('experience_level', e.target.value)}
-                    className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  >
-                    <option value="">Select experience level...</option>
-                    {EXPERIENCE_LEVELS.map((level) => (
-                      <option key={level.value} value={level.value}>
-                        {level.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Location
-                  </label>
-                  <div className="flex items-center gap-2 mt-1.5">
-                    <input
-                      type="checkbox"
-                      checked={formData.is_remote}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('is_remote', e.target.checked)}
-                      className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
-                    />
-                    <span className="text-sm font-medium">Remote</span>
-                  </div>
-                  {!formData.is_remote && (
-                    <Input
-                      value={formData.location}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('location', e.target.value)}
-                      className="mt-2 rounded-xl bg-background/50 border-white/10"
-                      placeholder="e.g. San Francisco, CA"
-                    />
-                  )}
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Countries Hiring From
-                  </label>
-                  <div className="flex flex-wrap gap-1.5 mt-1.5 p-2 rounded-xl bg-muted/20 border border-border/50 min-h-[40px]">
-                    {formData.countries.map((country) => (
-                      <span
-                        key={country}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary/10 border border-primary/20 text-xs"
-                      >
-                        {country}
-                        <button
-                          type="button"
-                          onClick={() => removeCountry(country)}
-                          className="hover:text-destructive transition-colors"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex gap-2 mt-1.5">
-                    <Input
-                      value={countryInput}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCountryInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          addCountry();
-                        }
-                      }}
-                      placeholder="Add country..."
-                      className="flex-1 rounded-xl bg-background/50 border-white/10 text-sm"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={addCountry}
-                      className="shrink-0 rounded-xl"
-                      size="sm"
-                    >
-                      Add
-                    </Button>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground mt-1">
-                    Add countries where candidates can be based
-                  </p>
-                </div>
-              </Card>
-
-              {/* Salary Card */}
-              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
-                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                  <DollarSign className="h-5 w-5 text-emerald-500" />
-                  <h3 className="font-semibold">Compensation</h3>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                      Min
-                    </label>
-                    <Input
-                      type="number"
-                      value={formData.salary_min || ''}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('salary_min', e.target.value ? parseFloat(e.target.value) : null)}
-                      className="mt-1 rounded-xl bg-background/50 border-white/10"
-                      placeholder="30"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                      Max
-                    </label>
-                    <Input
-                      type="number"
-                      value={formData.salary_max || ''}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('salary_max', e.target.value ? parseFloat(e.target.value) : null)}
-                      className="mt-1 rounded-xl bg-background/50 border-white/10"
-                      placeholder="45"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Currency
-                  </label>
-                  <select
-                    value={formData.salary_currency}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('salary_currency', e.target.value)}
-                    className="w-full mt-1 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  >
-                    {CURRENCIES.map((currency) => (
-                      <option key={currency.value} value={currency.value}>
-                        {currency.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Salary Type
-                  </label>
-                  <select
-                    value={formData.salary_type}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('salary_type', e.target.value)}
-                    className="w-full mt-1 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  >
-                    {SALARY_TYPES.map((type) => (
-                      <option key={type.value} value={type.value}>
-                        {type.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </Card>
-
-              {/* Project Details Card */}
-              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
-                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                  <Layers className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold">Project Details</h3>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Payment Type
-                  </label>
-                  <select
-                    value={formData.payment_type}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('payment_type', e.target.value)}
-                    className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  >
-                    {PAYMENT_TYPES.map((type) => (
-                      <option key={type.value} value={type.value}>
-                        {type.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Project Type
-                  </label>
-                  <select
-                    value={formData.project_type}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('project_type', e.target.value)}
-                    className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  >
-                    {PROJECT_TYPES.map((type) => (
-                      <option key={type.value} value={type.value}>
-                        {type.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Duration
-                  </label>
-                  <select
-                    value={formData.duration}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('duration', e.target.value)}
-                    className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  >
-                    <option value="">Select duration...</option>
-                    {DURATION_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Estimated Application Time (minutes)
-                  </label>
-                  <Input
-                    type="number"
-                    value={formData.estimated_application_time || ''}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('estimated_application_time', e.target.value ? Number(e.target.value) : null)}
-                    className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                    placeholder="15"
-                  />
-                </div>
-              </Card>
-
-              {/* Skills Card */}
-              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
-                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                  <Hash className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold">Required Skills</h3>
-                </div>
-
-                <div>
-                  <div className="flex flex-wrap gap-1.5 mb-2 p-2 rounded-xl bg-muted/20 border border-border/50 min-h-[40px]">
-                    {formData.required_skills.map((skill) => (
-                      <span
-                        key={skill}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary/10 border border-primary/20 text-xs text-primary"
-                      >
-                        {skill}
-                        <button
-                          type="button"
-                          onClick={() => removeSkill(skill)}
-                          className="hover:text-destructive transition-colors"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <Input
-                      value={skillInput}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSkillInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          addSkill();
-                        }
-                      }}
-                      placeholder="Add a skill (e.g. Python, TypeScript)"
-                      className="flex-1 rounded-xl bg-background/50 border-white/10 text-sm"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={addSkill}
-                      className="shrink-0 rounded-xl"
-                      size="sm"
-                    >
-                      Add
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-
-              {/* Categories Card */}
-              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
-                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                  <Layers className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold">Categories</h3>
-                </div>
-
-                <div>
-                  <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-muted/20 border border-border/50">
-                    {categories.map((category) => {
-                      const isSelected = formData.category_ids.includes(category.id);
-                      return (
-                        <button
-                          key={category.id}
-                          type="button"
-                          onClick={() => toggleCategory(category.id)}
-                          className={cn(
-                            'px-3 py-1.5 rounded-lg text-xs font-medium transition-all',
-                            isSelected
-                              ? 'bg-primary text-primary-foreground shadow-sm'
-                              : 'bg-background hover:bg-muted text-muted-foreground border border-border/50'
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Employment Type <span className="text-destructive">*</span>
+                          </label>
+                          <Select
+                            value={formData.employment_type}
+                            onValueChange={(value) => handleFormChange('employment_type', value)}
+                          >
+                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {EMPLOYMENT_TYPES.map((type) => (
+                                <SelectItem key={type.value} value={type.value}>
+                                  <span className="flex items-center gap-2">
+                                    <span>{type.icon}</span>
+                                    {type.label}
+                                  </span>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {formErrors.employment_type && (
+                            <p className="text-xs text-destructive mt-1">{formErrors.employment_type}</p>
                           )}
-                        >
-                          {category.name}
-                        </button>
-                      );
-                    })}
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Experience Level
+                          </label>
+                          <Select
+                            value={formData.experience_level}
+                            onValueChange={(value) => handleFormChange('experience_level', value)}
+                          >
+                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
+                              <SelectValue placeholder="Select experience level..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {EXPERIENCE_LEVELS.map((level) => (
+                                <SelectItem key={level.value} value={level.value}>
+                                  <span className="flex items-center gap-2">
+                                    <span>{level.icon}</span>
+                                    {level.label}
+                                  </span>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Location
+                          </label>
+                          <div className="flex items-center gap-2 mt-1.5">
+                            <input
+                              type="checkbox"
+                              checked={formData.is_remote}
+                              onChange={(e) => handleFormChange('is_remote', e.target.checked)}
+                              className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
+                            />
+                            <span className="text-sm font-medium flex items-center gap-1.5">
+                              <Globe className="h-4 w-4" />
+                              Remote
+                            </span>
+                          </div>
+                          {!formData.is_remote && (
+                            <Input
+                              value={formData.location}
+                              onChange={(e) => handleFormChange('location', e.target.value)}
+                              className="mt-2 rounded-xl bg-background/50 border-white/10"
+                              placeholder="e.g. San Francisco, CA"
+                            />
+                          )}
+                        </div>
+                      </Card>
+                    </div>
                   </div>
-                  {formData.category_ids.length > 0 && (
-                    <p className="text-xs text-muted-foreground mt-2">
-                      {formData.category_ids.length} category{formData.category_ids.length > 1 ? 'ies' : ''} selected
-                    </p>
+                </TabsContent>
+
+                {/* DETAILS TAB */}
+                <TabsContent value="details" className="space-y-6">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-2 space-y-6">
+                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
+                        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                          <Hash className="h-5 w-5 text-primary" />
+                          <h3 className="font-semibold">Skills & Categories</h3>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Required Skills
+                          </label>
+                          <div className="flex flex-wrap gap-1.5 mt-2 p-3 rounded-xl bg-muted/20 border border-border/50 min-h-[40px]">
+                            {formData.required_skills.map((skill) => (
+                              <span
+                                key={skill}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/20 text-xs text-primary"
+                              >
+                                {skill}
+                                <button
+                                  type="button"
+                                  onClick={() => removeSkill(skill)}
+                                  className="hover:text-destructive transition-colors"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
+                            {formData.required_skills.length === 0 && (
+                              <span className="text-xs text-muted-foreground">No skills added yet</span>
+                            )}
+                          </div>
+                          <div className="flex gap-2 mt-2">
+                            <Input
+                              value={skillInput}
+                              onChange={(e) => setSkillInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  addSkill();
+                                }
+                              }}
+                              placeholder="Add a skill (e.g. Python, TypeScript)"
+                              className="flex-1 rounded-xl bg-background/50 border-white/10 text-sm"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={addSkill}
+                              className="shrink-0 rounded-xl"
+                              size="sm"
+                            >
+                              Add
+                            </Button>
+                          </div>
+                          
+                          {/* Suggested Skills */}
+                          <button
+                            type="button"
+                            onClick={() => setShowSuggestions(!showSuggestions)}
+                            className="text-xs text-muted-foreground hover:text-primary transition-colors mt-2 flex items-center gap-1"
+                          >
+                            {showSuggestions ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                            {showSuggestions ? 'Hide suggestions' : 'Show suggested skills'}
+                          </button>
+                          {showSuggestions && (
+                            <div className="flex flex-wrap gap-1 mt-2 p-2 rounded-xl bg-muted/10 border border-border/30">
+                              {suggestedSkills.map((skill) => (
+                                <button
+                                  key={skill}
+                                  type="button"
+                                  onClick={() => addSuggestedSkill(skill)}
+                                  className="px-2 py-0.5 rounded-lg bg-muted/30 hover:bg-primary/20 text-xs transition-colors"
+                                >
+                                  + {skill}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Categories
+                          </label>
+                          <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-muted/20 border border-border/50 mt-1.5">
+                            {categories.map((category) => {
+                              const isSelected = formData.category_ids.includes(category.id);
+                              return (
+                                <button
+                                  key={category.id}
+                                  type="button"
+                                  onClick={() => toggleCategory(category.id)}
+                                  className={cn(
+                                    'px-3 py-1.5 rounded-lg text-xs font-medium transition-all',
+                                    isSelected
+                                      ? 'bg-primary text-primary-foreground shadow-sm'
+                                      : 'bg-background hover:bg-muted text-muted-foreground border border-border/50'
+                                  )}
+                                >
+                                  {category.icon && <span className="mr-1">{category.icon}</span>}
+                                  {category.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {formData.category_ids.length > 0 && (
+                            <p className="text-xs text-muted-foreground mt-2">
+                              {formData.category_ids.length} category{formData.category_ids.length > 1 ? 'ies' : ''} selected
+                            </p>
+                          )}
+                        </div>
+                      </Card>
+
+                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
+                        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                          <Globe className="h-5 w-5 text-primary" />
+                          <h3 className="font-semibold">Countries</h3>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Countries Hiring From
+                          </label>
+                          <div className="flex flex-wrap gap-1.5 mt-2 p-3 rounded-xl bg-muted/20 border border-border/50 min-h-[40px]">
+                            {formData.countries.map((country) => (
+                              <span
+                                key={country}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/20 text-xs"
+                              >
+                                {country}
+                                <button
+                                  type="button"
+                                  onClick={() => removeCountry(country)}
+                                  className="hover:text-destructive transition-colors"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                          <div className="flex gap-2 mt-2">
+                            <Input
+                              value={countryInput}
+                              onChange={(e) => setCountryInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  addCountry();
+                                }
+                              }}
+                              placeholder="Add country..."
+                              className="flex-1 rounded-xl bg-background/50 border-white/10 text-sm"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={addCountry}
+                              className="shrink-0 rounded-xl"
+                              size="sm"
+                            >
+                              Add
+                            </Button>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground mt-1">
+                            Add countries where candidates can be based
+                          </p>
+                        </div>
+                      </Card>
+                    </div>
+
+                    <div className="space-y-6">
+                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-4">
+                        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                          <Layers className="h-5 w-5 text-primary" />
+                          <h3 className="font-semibold">Project Details</h3>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Payment Type
+                          </label>
+                          <Select
+                            value={formData.payment_type}
+                            onValueChange={(value) => handleFormChange('payment_type', value)}
+                          >
+                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {PAYMENT_TYPES.map((type) => (
+                                <SelectItem key={type.value} value={type.value}>
+                                  {type.icon} {type.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Project Type
+                          </label>
+                          <Select
+                            value={formData.project_type}
+                            onValueChange={(value) => handleFormChange('project_type', value)}
+                          >
+                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {PROJECT_TYPES.map((type) => (
+                                <SelectItem key={type.value} value={type.value}>
+                                  {type.icon} {type.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Duration
+                          </label>
+                          <Select
+                            value={formData.duration}
+                            onValueChange={(value) => handleFormChange('duration', value)}
+                          >
+                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
+                              <SelectValue placeholder="Select duration..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {DURATION_OPTIONS.map((option) => (
+                                <SelectItem key={option.value} value={option.value}>
+                                  {option.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Estimated Application Time (minutes)
+                          </label>
+                          <Input
+                            type="number"
+                            value={formData.estimated_application_time || ''}
+                            onChange={(e) => handleFormChange('estimated_application_time', e.target.value ? Number(e.target.value) : null)}
+                            className="mt-1.5 rounded-xl bg-background/50 border-white/10"
+                            placeholder="15"
+                            min="1"
+                            max="120"
+                          />
+                        </div>
+                      </Card>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                {/* COMPENSATION TAB */}
+                <TabsContent value="compensation" className="space-y-6">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
+                      <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                        <DollarSign className="h-5 w-5 text-emerald-500" />
+                        <h3 className="font-semibold">Salary Details</h3>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          Currency
+                        </label>
+                        <Select
+                          value={formData.salary_currency}
+                          onValueChange={(value) => handleFormChange('salary_currency', value)}
+                        >
+                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {CURRENCIES.map((currency) => (
+                              <SelectItem key={currency.value} value={currency.value}>
+                                {currency.symbol} {currency.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Min
+                          </label>
+                          <Input
+                            type="number"
+                            value={formData.salary_min || ''}
+                            onChange={(e) => handleFormChange('salary_min', e.target.value ? parseFloat(e.target.value) : null)}
+                            className={cn(
+                              'mt-1 rounded-xl bg-background/50 border-white/10',
+                              formErrors.salary_min && 'border-destructive'
+                            )}
+                            placeholder="30000"
+                            min="0"
+                            step="1000"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Max
+                          </label>
+                          <Input
+                            type="number"
+                            value={formData.salary_max || ''}
+                            onChange={(e) => handleFormChange('salary_max', e.target.value ? parseFloat(e.target.value) : null)}
+                            className={cn(
+                              'mt-1 rounded-xl bg-background/50 border-white/10',
+                              formErrors.salary_max && 'border-destructive'
+                            )}
+                            placeholder="45000"
+                            min="0"
+                            step="1000"
+                          />
+                        </div>
+                      </div>
+                      {(formErrors.salary_min || formErrors.salary_max) && (
+                        <p className="text-xs text-destructive mt-1">{formErrors.salary_min || formErrors.salary_max}</p>
+                      )}
+
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          Salary Type
+                        </label>
+                        <Select
+                          value={formData.salary_type}
+                          onValueChange={(value) => handleFormChange('salary_type', value)}
+                        >
+                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SALARY_TYPES.map((type) => (
+                              <SelectItem key={type.value} value={type.value}>
+                                {type.icon} {type.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </Card>
+
+                    <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
+                      <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                        <Sparkles className="h-5 w-5 text-primary" />
+                        <h3 className="font-semibold">Additional Details</h3>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          Minimum Education
+                        </label>
+                        <Select
+                          value={formData.min_education}
+                          onValueChange={(value) => handleFormChange('min_education', value)}
+                        >
+                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
+                            <SelectValue placeholder="Select education level..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {EDUCATION_LEVELS.map((level) => (
+                              <SelectItem key={level.value} value={level.value}>
+                                {level.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          Team Size
+                        </label>
+                        <Select
+                          value={formData.team_size}
+                          onValueChange={(value) => handleFormChange('team_size', value)}
+                        >
+                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
+                            <SelectValue placeholder="Select team size..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {TEAM_SIZES.map((size) => (
+                              <SelectItem key={size.value} value={size.value}>
+                                {size.label} members
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <label className="flex items-center gap-3 cursor-pointer p-2 rounded-xl hover:bg-muted/20 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={formData.visa_sponsorship}
+                            onChange={(e) => handleFormChange('visa_sponsorship', e.target.checked)}
+                            className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
+                          />
+                          <span className="text-sm font-medium flex items-center gap-1.5">
+                            <BadgeCheck className="h-4 w-4 text-emerald-500" />
+                            Visa Sponsorship Available
+                          </span>
+                        </label>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          Reporting To
+                        </label>
+                        <Input
+                          value={formData.reporting_to}
+                          onChange={(e) => handleFormChange('reporting_to', e.target.value)}
+                          className="mt-1.5 rounded-xl bg-background/50 border-white/10"
+                          placeholder="e.g. Head of AI Training"
+                        />
+                      </div>
+                    </Card>
+                  </div>
+                </TabsContent>
+
+                {/* ADVANCED TAB */}
+                <TabsContent value="advanced" className="space-y-6">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
+                      <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                        <Link2 className="h-5 w-5 text-primary" />
+                        <h3 className="font-semibold">Application Links</h3>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          Application URL
+                        </label>
+                        <Input
+                          value={formData.application_url}
+                          onChange={(e) => handleFormChange('application_url', e.target.value)}
+                          className="mt-1.5 rounded-xl bg-background/50 border-white/10"
+                          placeholder="https://company.com/jobs/apply"
+                          type="url"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                          Referral URL
+                          <Badge variant="outline" className="text-[9px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20">💰 Revenue</Badge>
+                        </label>
+                        <Input
+                          value={formData.referral_url}
+                          onChange={(e) => handleFormChange('referral_url', e.target.value)}
+                          className="mt-1.5 rounded-xl bg-background/50 border-white/10"
+                          placeholder="https://company.com/jobs/apply?ref=ai-seeker"
+                          type="url"
+                        />
+                        <p className="text-[10px] text-emerald-500 mt-1 flex items-center gap-1">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Using this link helps support our platform at no cost to users
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          Reference ID
+                        </label>
+                        <Input
+                          value={formData.reference_id}
+                          onChange={(e) => handleFormChange('reference_id', e.target.value)}
+                          className="mt-1.5 rounded-xl bg-background/50 border-white/10"
+                          placeholder="JOB-2024-001"
+                        />
+                      </div>
+                    </Card>
+
+                    <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
+                      <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                        <FileText className="h-5 w-5 text-primary" />
+                        <h3 className="font-semibold">Interview Process</h3>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          Interview Process
+                        </label>
+                        <Textarea
+                          value={formData.interview_process}
+                          onChange={(e) => handleFormChange('interview_process', e.target.value)}
+                          className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[150px]"
+                          placeholder="1. Initial screening call
+2. Technical assessment
+3. Team interview
+4. Final panel interview"
+                        />
+                      </div>
+                    </Card>
+                  </div>
+                </TabsContent>
+              </Tabs>
+
+              {/* Form Actions */}
+              <div className="flex items-center justify-between gap-3 pt-4 border-t border-white/10">
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-[10px]">
+                    <span className={cn(
+                      "inline-block w-1.5 h-1.5 rounded-full mr-1",
+                      formProgress === 100 ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
+                    )} />
+                    {formProgress}% complete
+                  </Badge>
+                  {formProgress === 100 && (
+                    <Badge className="text-[10px] bg-emerald-500/20 text-emerald-500">
+                      <Check className="h-3 w-3 mr-0.5" />
+                      Ready to publish
+                    </Badge>
                   )}
                 </div>
-              </Card>
 
-              {/* Links Card */}
-              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
-                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                  <Globe className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold">Application Links</h3>
+                <div className="flex items-center gap-3">
+                  <Link href="/admin/jobs">
+                    <Button variant="ghost" className="gap-2 rounded-xl">
+                      <X className="h-4 w-4" />
+                      Cancel
+                    </Button>
+                  </Link>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleSaveDraft}
+                    disabled={isSubmitting}
+                    className="gap-2 rounded-xl"
+                  >
+                    <Save className="h-4 w-4" />
+                    Save Draft
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting || formProgress < 60}
+                    className="gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/90 shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Creating...
+                      </>
+                    ) : (
+                      <>
+                        <Rocket className="h-4 w-4" />
+                        {formData.status === 'published' ? 'Publish Job' : 'Save Draft'}
+                      </>
+                    )}
+                  </Button>
                 </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Application URL
-                  </label>
-                  <Input
-                    value={formData.application_url}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('application_url', e.target.value)}
-                    className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                    placeholder="https://company.com/jobs/apply"
-                    type="url"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Referral URL
-                  </label>
-                  <Input
-                    value={formData.referral_url}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('referral_url', e.target.value)}
-                    className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                    placeholder="https://company.com/jobs/apply?ref=ai-seeker"
-                    type="url"
-                  />
-                  <p className="text-[10px] text-emerald-500 mt-1 flex items-center gap-1">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Using this link helps support our platform at no cost to users
-                  </p>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Reference ID
-                  </label>
-                  <Input
-                    value={formData.reference_id}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('reference_id', e.target.value)}
-                    className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                    placeholder="JOB-2024-001"
-                  />
-                </div>
-              </Card>
-            </div>
-          </div>
-
-          {/* Form Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
-            <Link href="/admin/jobs">
-              <Button variant="ghost" className="gap-2 rounded-xl">
-                <X className="h-4 w-4" />
-                Cancel
-              </Button>
-            </Link>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/90 shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Creating...
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  Publish Job
-                </>
-              )}
-            </Button>
-          </div>
-        </form>
+              </div>
+            </form>
+          )}
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }
