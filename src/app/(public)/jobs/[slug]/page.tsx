@@ -86,6 +86,39 @@ interface RelatedJob {
 }
 
 // ============================================
+// SALARY HELPER FUNCTIONS
+// ============================================
+
+const SALARY_TYPE_LABELS: Record<string, string> = {
+  hourly: '/hr',
+  yearly: '/yr',
+  monthly: '/mo',
+  'per-project': '/project',
+  'per-task': '/task',
+};
+
+const getSalaryTypeLabel = (type?: string | null): string => {
+  if (!type) return '';
+  return SALARY_TYPE_LABELS[type] || '';
+};
+
+const formatSalaryDisplay = (job: Job | null) => {
+  if (!job) return 'Competitive';
+  
+  let salaryDisplay = 'Competitive';
+  if (job.salary_min && job.salary_max) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+  } else if (job.salary_min) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `${currency}${job.salary_min.toLocaleString()}+`;
+  }
+  
+  const suffix = getSalaryTypeLabel(job.salary_type);
+  return suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
+};
+
+// ============================================
 // COMPONENT
 // ============================================
 
@@ -254,13 +287,15 @@ export default function JobDetailPage() {
             const salaryDisplay = r.salary_min && r.salary_max
               ? `${currency}${r.salary_min.toLocaleString()} - ${currency}${r.salary_max.toLocaleString()}`
               : 'Competitive';
+            const suffix = getSalaryTypeLabel(r.salary_type);
+            const fullSalaryDisplay = suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
 
             return {
               id: r.id,
               title: r.title,
               slug: r.slug,
               company: companyName,
-              salary: salaryDisplay,
+              salary: fullSalaryDisplay,
               salary_min: r.salary_min,
               salary_max: r.salary_max,
               salary_currency: r.salary_currency || 'USD',
@@ -381,26 +416,6 @@ export default function JobDetailPage() {
   };
 
   // Helper functions
-  const formatSalary = (job: Job | null) => {
-    if (!job) return 'Competitive';
-    if (job.salary_min && job.salary_max) {
-      const currency = job.salary_currency || '$';
-      return `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
-    }
-    return 'Competitive';
-  };
-
-  const getSalaryTypeLabel = (type?: string | null) => {
-    const labels: Record<string, string> = {
-      'hourly': '/hr',
-      'yearly': '/yr',
-      'monthly': '/mo',
-      'per-project': '/project',
-      'per-task': '/task',
-    };
-    return labels[type || ''] || '';
-  };
-
   const getTimeAgo = (dateString: string) => {
     const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
     if (diff < 60) return `${diff}m ago`;
@@ -585,10 +600,10 @@ export default function JobDetailPage() {
                 </div>
               )}
 
-              {/* Stats Footer */}
+              {/* Stats Footer - UPDATED with salary suffix */}
               <div className="pt-4 border-t flex flex-wrap items-center justify-between text-xs text-muted-foreground gap-3">
                 <div className="flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                  <DollarSign className="h-4 w-4" /> {formatSalary(job)}{getSalaryTypeLabel(job.salary_type)}
+                  <DollarSign className="h-4 w-4" /> {formatSalaryDisplay(job)}
                 </div>
                 <div className="flex items-center gap-4 text-[11px]">
                   <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Posted {getTimeAgo(job.posted_at)}</span>
@@ -722,13 +737,13 @@ export default function JobDetailPage() {
                 </div>
               </div>
 
-              {/* Quick Specs */}
+              {/* Quick Specs - UPDATED with salary suffix */}
               <div className="p-4 rounded-xl bg-background border space-y-3 text-xs">
                 <h4 className="font-bold text-foreground border-b pb-2">Project Summary</h4>
                 <div className="space-y-2 text-muted-foreground">
                   <div className="flex justify-between">
                     <span>Pay Rate:</span>
-                    <span className="font-semibold text-foreground">{formatSalary(job)}{getSalaryTypeLabel(job.salary_type)}</span>
+                    <span className="font-semibold text-foreground">{formatSalaryDisplay(job)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Location:</span>
@@ -765,7 +780,7 @@ export default function JobDetailPage() {
                 </div>
               </div>
 
-              {/* Similar Roles */}
+              {/* Similar Roles - UPDATED with salary suffix */}
               {relatedJobs.length > 0 && (
                 <div className="p-4 rounded-xl bg-background border space-y-3">
                   <h4 className="font-bold text-xs text-foreground">Similar Open Roles</h4>
