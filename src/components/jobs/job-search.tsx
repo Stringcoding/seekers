@@ -14,7 +14,52 @@ import {
   Hash,
   Zap,
   Building2,
-  Command
+  Command,
+  Star,
+  Globe,
+  MapPin,
+  DollarSign,
+  Users,
+  Award,
+  Target,
+  Flame,
+  Crown,
+  BadgeCheck,
+  Rocket,
+  Wand2,
+  Sparkle,
+  ZapIcon,
+  Settings,
+  Bookmark,
+  Tag,
+  AlertCircle,
+  HelpCircle,
+  Info,
+  PlusCircle,
+  MinusCircle,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  MoreVertical,
+  Copy,
+  ArrowUp,
+  ArrowDown,
+  TrendingDown,
+  BarChart3,
+  LineChart,
+  PieChart as PieChartIcon,
+  Radar,
+  Activity as ActivityIcon,
+  Calendar as CalendarIcon,
+  Clock as ClockIcon,
+  Users as UsersIcon,
+  Briefcase as BriefcaseIcon,
+  Building2 as Building2Icon,
+  DollarSign as DollarSignIcon,
+  Globe as GlobeIcon,
+  Layers as LayersIcon,
+  Eye as EyeIcon,
+  Percent as PercentIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -29,11 +74,13 @@ import { useToast } from '@/providers/toast-provider';
 
 interface SearchSuggestion {
   id: string;
-  type: 'job' | 'category' | 'company' | 'skill' | 'trending';
+  type: 'job' | 'category' | 'company' | 'skill' | 'trending' | 'location';
   label: string;
   icon?: React.ReactNode;
   count?: number;
   category?: string;
+  slug?: string;
+  description?: string;
 }
 
 interface JobSearchProps {
@@ -45,6 +92,11 @@ interface JobSearchProps {
   suggestions?: SearchSuggestion[];
   trendingSearches?: string[];
   recentSearches?: string[];
+  showCategories?: boolean;
+  showCompanies?: boolean;
+  showSkills?: boolean;
+  showLocations?: boolean;
+  maxSuggestions?: number;
 }
 
 // =============================================
@@ -68,6 +120,11 @@ export const JobSearch = ({
     'Mercor'
   ],
   recentSearches: initialRecent = [],
+  showCategories = true,
+  showCompanies = true,
+  showSkills = true,
+  showLocations = true,
+  maxSuggestions = 8,
 }: JobSearchProps) => {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
@@ -82,6 +139,8 @@ export const JobSearch = ({
   const [recentSearches, setRecentSearches] = useState<string[]>(initialRecent);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [showTrending, setShowTrending] = useState(true);
+  const [searchHistory, setSearchHistory] = useState<string[]>([]);
+  const [isFocused, setIsFocused] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -128,91 +187,191 @@ export const JobSearch = ({
 
       try {
         const queryLower = debouncedQuery.toLowerCase();
-
-        // 1. Search jobs
-        const { data: jobsData, error: jobsError } = await supabase
-          .from('jobs')
-          .select('id, title, slug, company_id, companies(name)')
-          .or(`title.ilike.%${queryLower}%,description.ilike.%${queryLower}%`)
-          .eq('is_active', true)
-          .limit(3);
-
-        if (jobsError) throw jobsError;
-
-        // 2. Search categories
-        const { data: categoriesData, error: categoriesError } = await supabase
-          .from('categories')
-          .select('id, name, slug')
-          .ilike('name', `%${queryLower}%`)
-          .eq('is_active', true)
-          .limit(2);
-
-        if (categoriesError) throw categoriesError;
-
-        // 3. Search companies
-        const { data: companiesData, error: companiesError } = await supabase
-          .from('companies')
-          .select('id, name, slug')
-          .ilike('name', `%${queryLower}%`)
-          .limit(2);
-
-        if (companiesError) throw companiesError;
-
-        // Build suggestions
         const newSuggestions: SearchSuggestion[] = [];
 
-        // Job suggestions
-        jobsData?.forEach((job: any) => {
-          newSuggestions.push({
-            id: `job-${job.id}`,
-            type: 'job',
-            label: job.title,
-            icon: <Briefcase className="h-4 w-4" />,
-            category: job.companies?.name || 'Unknown Company',
-          });
-        });
+        // 1. Search Jobs (prioritize exact matches)
+        const { data: jobsData, error: jobsError } = await supabase
+          .from('jobs')
+          .select('id, title, slug, company_id, companies(name, slug), is_featured, is_urgent')
+          .or(`title.ilike.%${queryLower}%,description.ilike.%${queryLower}%`)
+          .eq('is_active', true)
+          .order('is_featured', { ascending: false })
+          .limit(4);
 
-        // Category suggestions
-        categoriesData?.forEach((cat: any) => {
-          newSuggestions.push({
-            id: `category-${cat.id}`,
-            type: 'category',
-            label: cat.name,
-            icon: <Hash className="h-4 w-4" />,
-            category: 'Category',
-          });
-        });
-
-        // Company suggestions
-        companiesData?.forEach((comp: any) => {
-          newSuggestions.push({
-            id: `company-${comp.id}`,
-            type: 'company',
-            label: comp.name,
-            icon: <Building2 className="h-4 w-4" />,
-            category: 'Company',
-          });
-        });
-
-        // If no real results, fallback to mock suggestions
-        if (newSuggestions.length === 0 && debouncedQuery.length > 1) {
-          newSuggestions.push({
-            id: 'fallback-1',
-            type: 'job',
-            label: `${debouncedQuery} Specialist`,
-            icon: <Briefcase className="h-4 w-4" />,
-            category: 'Suggested Role',
-          });
-          newSuggestions.push({
-            id: 'fallback-2',
-            type: 'skill',
-            label: `${debouncedQuery} Skills`,
-            icon: <Zap className="h-4 w-4" />,
-            category: 'Skill Match',
+        if (!jobsError && jobsData) {
+          jobsData.forEach((job: any) => {
+            newSuggestions.push({
+              id: `job-${job.id}`,
+              type: 'job',
+              label: job.title,
+              icon: job.is_featured ? <Star className="h-4 w-4 text-amber-500" /> : <Briefcase className="h-4 w-4" />,
+              category: job.companies?.name || 'Unknown Company',
+              slug: job.slug,
+              description: job.is_urgent ? '🚀 Urgent' : undefined,
+            });
           });
         }
 
-        setSuggestions(newSuggestions.slice(0, 6));
+        // 2. Search Categories
+        if (showCategories) {
+          const { data: categoriesData, error: categoriesError } = await supabase
+            .from('categories')
+            .select('id, name, slug, icon')
+            .ilike('name', `%${queryLower}%`)
+            .eq('is_active', true)
+            .limit(2);
+
+          if (!categoriesError && categoriesData) {
+            categoriesData.forEach((cat: any) => {
+              newSuggestions.push({
+                id: `category-${cat.id}`,
+                type: 'category',
+                label: cat.name,
+                icon: cat.icon || <Hash className="h-4 w-4" />,
+                category: 'Category',
+                slug: cat.slug,
+              });
+            });
+          }
+        }
+
+        // 3. Search Companies
+        if (showCompanies) {
+          const { data: companiesData, error: companiesError } = await supabase
+            .from('companies')
+            .select('id, name, slug, logo_url, is_verified')
+            .ilike('name', `%${queryLower}%`)
+            .limit(2);
+
+          if (!companiesError && companiesData) {
+            companiesData.forEach((comp: any) => {
+              newSuggestions.push({
+                id: `company-${comp.id}`,
+                type: 'company',
+                label: comp.name,
+                icon: comp.is_verified ? <BadgeCheck className="h-4 w-4 text-emerald-500" /> : <Building2 className="h-4 w-4" />,
+                category: comp.is_verified ? 'Verified Company' : 'Company',
+                slug: comp.slug,
+              });
+            });
+          }
+        }
+
+        // 4. Search Skills (from required_skills in jobs)
+        if (showSkills) {
+          const { data: skillsData, error: skillsError } = await supabase
+            .from('jobs')
+            .select('required_skills')
+            .eq('is_active', true)
+            .limit(100);
+
+          if (!skillsError && skillsData) {
+            const skillSet = new Set<string>();
+            skillsData.forEach((job: any) => {
+              if (job.required_skills && Array.isArray(job.required_skills)) {
+                job.required_skills.forEach((skill: string) => {
+                  if (skill.toLowerCase().includes(queryLower)) {
+                    skillSet.add(skill);
+                  }
+                });
+              }
+            });
+            
+            const matchedSkills = Array.from(skillSet).slice(0, 2);
+            matchedSkills.forEach((skill) => {
+              newSuggestions.push({
+                id: `skill-${skill}`,
+                type: 'skill',
+                label: skill,
+                icon: <Zap className="h-4 w-4 text-amber-500" />,
+                category: 'Skill',
+              });
+            });
+          }
+        }
+
+        // 5. Search Locations (from countries in jobs)
+        if (showLocations) {
+          const { data: locationsData, error: locationsError } = await supabase
+            .from('jobs')
+            .select('countries')
+            .eq('is_active', true)
+            .limit(100);
+
+          if (!locationsError && locationsData) {
+            const locationSet = new Set<string>();
+            locationsData.forEach((job: any) => {
+              if (job.countries && Array.isArray(job.countries)) {
+                job.countries.forEach((country: string) => {
+                  if (country.toLowerCase().includes(queryLower)) {
+                    locationSet.add(country);
+                  }
+                });
+              }
+            });
+
+            const matchedLocations = Array.from(locationSet).slice(0, 2);
+            matchedLocations.forEach((location) => {
+              newSuggestions.push({
+                id: `location-${location}`,
+                type: 'location',
+                label: location,
+                icon: <Globe className="h-4 w-4 text-emerald-500" />,
+                category: 'Location',
+              });
+            });
+          }
+        }
+
+        // Remove duplicates
+        const uniqueSuggestions = new Set<string>();
+        const deduped = newSuggestions.filter(item => {
+          const key = `${item.type}-${item.label}`;
+          if (uniqueSuggestions.has(key)) return false;
+          uniqueSuggestions.add(key);
+          return true;
+        });
+
+        // If no real results, fallback to smart suggestions
+        if (deduped.length === 0 && debouncedQuery.length > 1) {
+          // Try to find any matching jobs by skill
+          const { data: fallbackJobs } = await supabase
+            .from('jobs')
+            .select('id, title, slug, companies(name)')
+            .eq('is_active', true)
+            .limit(3);
+
+          if (fallbackJobs && fallbackJobs.length > 0) {
+            fallbackJobs.forEach((job: any) => {
+              deduped.push({
+                id: `fallback-${job.id}`,
+                type: 'job',
+                label: job.title,
+                icon: <Briefcase className="h-4 w-4" />,
+                category: job.companies?.name || 'Unknown Company',
+                slug: job.slug,
+              });
+            });
+          } else {
+            // Generic fallback
+            deduped.push({
+              id: 'fallback-1',
+              type: 'job',
+              label: `${debouncedQuery} Specialist`,
+              icon: <Briefcase className="h-4 w-4" />,
+              category: 'Suggested Role',
+            });
+            deduped.push({
+              id: 'fallback-2',
+              type: 'skill',
+              label: `${debouncedQuery} Skills`,
+              icon: <Zap className="h-4 w-4" />,
+              category: 'Skill Match',
+            });
+          }
+        }
+
+        setSuggestions(deduped.slice(0, maxSuggestions));
 
       } catch (error: any) {
         console.error('Error fetching suggestions:', error);
@@ -223,7 +382,7 @@ export const JobSearch = ({
             type: 'job',
             label: `${debouncedQuery} AI Specialist`,
             icon: <Briefcase className="h-4 w-4" />,
-            count: Math.floor(Math.random() * 40) + 12,
+            category: 'AI Training',
           },
           {
             id: '2',
@@ -231,7 +390,13 @@ export const JobSearch = ({
             label: debouncedQuery,
             icon: <Hash className="h-4 w-4" />,
             category: 'Domain & Skill',
-            count: Math.floor(Math.random() * 80) + 20,
+          },
+          {
+            id: '3',
+            type: 'skill',
+            label: `${debouncedQuery} Engineering`,
+            icon: <Zap className="h-4 w-4" />,
+            category: 'Skill Match',
           },
         ];
         setSuggestions(mockSuggestions);
@@ -241,7 +406,7 @@ export const JobSearch = ({
     };
 
     fetchSuggestions();
-  }, [debouncedQuery, supabase]);
+  }, [debouncedQuery, supabase, showCategories, showCompanies, showSkills, showLocations, maxSuggestions]);
 
   // Handle click outside
   useEffect(() => {
@@ -249,6 +414,7 @@ export const JobSearch = ({
       if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
         setIsOpen(false);
         setSelectedIndex(-1);
+        setIsFocused(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -307,6 +473,7 @@ export const JobSearch = ({
     saveRecentSearch(trimmed);
     setIsOpen(false);
     setSelectedIndex(-1);
+    setIsFocused(false);
 
     if (onSearch) {
       onSearch(trimmed);
@@ -321,6 +488,33 @@ export const JobSearch = ({
       handleSearch(suggestion);
       return;
     }
+
+    // Handle different suggestion types
+    if (suggestion.type === 'job' && suggestion.slug) {
+      router.push(`/jobs/${suggestion.slug}`);
+      setIsOpen(false);
+      return;
+    }
+
+    if (suggestion.type === 'category' && suggestion.slug) {
+      router.push(`/jobs?category=${suggestion.slug}`);
+      setIsOpen(false);
+      return;
+    }
+
+    if (suggestion.type === 'company' && suggestion.slug) {
+      router.push(`/companies/${suggestion.slug}`);
+      setIsOpen(false);
+      return;
+    }
+
+    if (suggestion.type === 'location') {
+      router.push(`/jobs?country=${encodeURIComponent(suggestion.label)}`);
+      setIsOpen(false);
+      return;
+    }
+
+    // Default: search by label
     handleSearch(suggestion.label);
   };
 
@@ -406,14 +600,31 @@ export const JobSearch = ({
             {item.icon}
           </span>
           <div className="flex-1 min-w-0">
-            <div className="text-sm truncate">{item.label}</div>
+            <div className="text-sm truncate font-medium">{item.label}</div>
             {item.category && (
-              <div className="text-[11px] text-muted-foreground">{item.category}</div>
+              <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+                <span className="truncate">{item.category}</span>
+                {item.description && (
+                  <span className="text-[10px] text-amber-500 font-medium">{item.description}</span>
+                )}
+              </div>
             )}
           </div>
           {item.count && (
             <Badge variant="secondary" className="text-[10px] shrink-0 bg-primary/10 text-primary border-none">
               {item.count} jobs
+            </Badge>
+          )}
+          {item.type === 'company' && (
+            <Badge variant="outline" className="text-[10px] shrink-0 bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+              <BadgeCheck className="h-3 w-3 mr-0.5" />
+              Verified
+            </Badge>
+          )}
+          {item.type === 'job' && (
+            <Badge variant="outline" className="text-[10px] shrink-0 bg-primary/10 text-primary border-primary/20">
+              <ArrowUp className="h-3 w-3 mr-0.5" />
+              Apply
             </Badge>
           )}
         </div>
@@ -439,7 +650,7 @@ export const JobSearch = ({
         className={cn(
           'relative flex items-center w-full rounded-2xl transition-all duration-300',
           'bg-card/70 border backdrop-blur-xl shadow-lg',
-          isOpen
+          isOpen || isFocused
             ? 'border-primary/80 ring-4 ring-primary/10 shadow-primary/10'
             : 'border-border/70 hover:border-primary/40 hover:shadow-xl',
           variant === 'hero' && 'p-1.5 sm:p-2'
@@ -450,7 +661,7 @@ export const JobSearch = ({
           <Search
             className={cn(
               'h-5 w-5 transition-colors duration-200',
-              isOpen ? 'text-primary' : 'text-muted-foreground'
+              isOpen || isFocused ? 'text-primary' : 'text-muted-foreground'
             )}
           />
         </div>
@@ -466,7 +677,11 @@ export const JobSearch = ({
             setIsOpen(true);
             setSelectedIndex(-1);
           }}
-          onFocus={() => setIsOpen(true)}
+          onFocus={() => {
+            setIsOpen(true);
+            setIsFocused(true);
+          }}
+          onBlur={() => setIsFocused(false)}
           onKeyDown={handleKeyDown}
           autoFocus={autoFocus}
           className={cn(
@@ -579,11 +794,16 @@ export const JobSearch = ({
               {!query && showTrending && (
                 <div className="px-4 pb-2">
                   <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
-                    Trending Searches
+                    🔥 Trending Searches
                   </span>
                 </div>
               )}
-              <div className="max-h-[300px] overflow-y-auto space-y-0.5 scrollbar-thin">
+              {!query && showTrending && (
+                <div className="px-4 pb-2 text-[10px] text-muted-foreground">
+                  <span>Most popular searches from the AI community</span>
+                </div>
+              )}
+              <div className="max-h-[350px] overflow-y-auto space-y-0.5 scrollbar-thin">
                 {displayItems.map((item, index) => renderSuggestion(item, index))}
               </div>
             </div>
@@ -606,9 +826,23 @@ export const JobSearch = ({
               <p className="text-sm font-semibold text-foreground">
                 No active roles found for "{query}"
               </p>
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
                 Try searching for skills like <span className="text-primary font-medium">Python</span>, <span className="text-primary font-medium">STEM</span>, or <span className="text-primary font-medium">Alignerr</span>.
               </p>
+              <div className="flex flex-wrap justify-center gap-1.5 mt-3">
+                {['Python', 'JavaScript', 'AI Training', 'Data Annotation'].map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => {
+                      setQuery(s);
+                      handleSearch(s);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-muted/50 hover:bg-primary/10 text-xs transition-colors"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
