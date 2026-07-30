@@ -62,7 +62,28 @@ import {
   CheckCircle2,
   RotateCcw,
   Loader2,
-  RefreshCw
+  RefreshCw,
+  FileText,
+  ListChecks,
+  Gift,
+  TrendingUp as TrendingUpIcon,
+  Eye as EyeIcon2,
+  Bookmark as BookmarkIcon,
+  Share2 as Share2Icon,
+  Link2,
+  Mail,
+  Phone,
+  Award as AwardIcon,
+  Target as TargetIcon,
+  UsersRound,
+  BriefcaseBusiness,
+  Coins,
+  CalendarDays as CalendarDaysIcon,
+  Hourglass as HourglassIcon,
+  Sparkle as SparkleIcon,
+  Crown as CrownIcon,
+  Flame as FlameIcon,
+  Award as AwardIcon2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -97,18 +118,18 @@ import {
 import { JobCard } from '@/components/jobs/job-card';
 import { JobSearch } from '@/components/jobs/job-search';
 import { EmptyState } from '@/components/shared/empty-state';
-import { LoadingSpinner } from '@/components/shared/loading-spinner';
 import { Pagination } from '@/components/shared/pagination';
 import { Breadcrumb } from '@/components/shared/breadcrumb';
 
 // ============================================
-// TYPES
+// TYPES - MATCHING YOUR SCHEMA
 // ============================================
 
 interface Job {
   id: string;
   title: string;
   slug: string;
+  description: string | null;
   company: string;
   company_logo: string | null;
   company_slug?: string;
@@ -192,7 +213,7 @@ const POPULAR_SEARCHES = ['AI Training', 'Prompt Engineering', 'Mercor', 'Remote
 const ITEMS_PER_PAGE = 12;
 
 // ============================================
-// SALARY HELPER FUNCTIONS
+// SALARY HELPER FUNCTIONS - FIXED
 // ============================================
 
 const SALARY_TYPE_LABELS: Record<string, string> = {
@@ -201,6 +222,37 @@ const SALARY_TYPE_LABELS: Record<string, string> = {
   monthly: '/mo',
   'per-project': '/project',
   'per-task': '/task',
+};
+
+const getSalaryTypeLabel = (type: string | null): string => {
+  if (!type) return '';
+  return SALARY_TYPE_LABELS[type] || '';
+};
+
+const getSalaryType = (type: string | null): 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task' => {
+  const validTypes = ['hourly', 'yearly', 'monthly', 'per-project', 'per-task'];
+  if (type && validTypes.includes(type)) {
+    return type as any;
+  }
+  return 'hourly'; // Default fallback
+};
+
+const formatSalaryDisplay = (job: Job): string => {
+  let salaryDisplay = 'Competitive';
+  
+  if (job.salary_min && job.salary_max) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+  } else if (job.salary_min) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `${currency}${job.salary_min.toLocaleString()}+`;
+  } else if (job.salary_max) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `Up to ${currency}${job.salary_max.toLocaleString()}`;
+  }
+  
+  const suffix = getSalaryTypeLabel(job.salary_type);
+  return suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
 };
 
 // ============================================
@@ -229,17 +281,19 @@ export default function JobsPage() {
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
-  const [viewingJob, setViewingJob] = useState<Job | null>(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [showStats, setShowStats] = useState(true);
   const [selectedSalaryRange, setSelectedSalaryRange] = useState<[number, number]>([0, 200000]);
 
-  // Fetch jobs
+  // ============================================
+  // FETCH JOBS - FULLY FIXED
+  // ============================================
+
   const fetchJobs = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      // Fetch jobs with company details
+      // ✅ FIX: Added 'description' to the query
       const { data: jobsData, error: jobsError } = await supabase
         .from('jobs')
         .select(`
@@ -248,6 +302,7 @@ export default function JobsPage() {
           slug,
           company_id,
           location,
+          description,
           salary,
           salary_min,
           salary_max,
@@ -276,9 +331,12 @@ export default function JobsPage() {
         .eq('is_active', true)
         .order('posted_at', { ascending: false });
 
-      if (jobsError) throw jobsError;
+      if (jobsError) {
+        console.error('Jobs query error:', jobsError);
+        throw jobsError;
+      }
 
-      // Fetch categories for each job
+      // ✅ FIX: Added is_active filter for categories
       const jobsWithCategories = await Promise.all(
         (jobsData || []).map(async (job: any) => {
           const { data: categoryData, error: categoryError } = await supabase
@@ -288,29 +346,41 @@ export default function JobsPage() {
                 name
               )
             `)
-            .eq('job_id', job.id);
+            .eq('job_id', job.id)
+            .eq('categories.is_active', true); // ✅ ADDED
 
-          if (categoryError) throw categoryError;
+          if (categoryError) {
+            console.warn('Category fetch error for job:', job.id, categoryError);
+          }
 
           const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
 
           // Get application count
-          const { count: appCount } = await supabase
+          const { count: appCount, error: appError } = await supabase
             .from('applications')
             .select('*', { count: 'exact', head: true })
             .eq('job_id', job.id);
 
+          if (appError) {
+            console.warn('App count error for job:', job.id, appError);
+          }
+
           // Get view count from user_activity
-          const { count: viewCount } = await supabase
+          const { count: viewCount, error: viewError } = await supabase
             .from('user_activity')
             .select('*', { count: 'exact', head: true })
             .eq('entity_id', job.id)
             .eq('entity_type', 'job');
 
+          if (viewError) {
+            console.warn('View count error for job:', job.id, viewError);
+          }
+
           return {
             id: job.id,
             title: job.title,
             slug: job.slug,
+            description: job.description || null,
             company: job.companies?.name || 'Unknown Company',
             company_logo: job.companies?.logo_url || null,
             company_slug: job.companies?.slug,
@@ -373,7 +443,7 @@ export default function JobsPage() {
 
     } catch (error: any) {
       console.error('Error fetching jobs:', error);
-      addError('Failed to load jobs');
+      addError(`Failed to load jobs: ${error.message || 'Unknown error'}`);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -390,11 +460,16 @@ export default function JobsPage() {
 
     const checkSaved = async () => {
       const jobIds = jobs.map(j => j.id);
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('saved_jobs')
         .select('job_id')
         .eq('user_id', user.id)
         .in('job_id', jobIds);
+
+      if (error) {
+        console.warn('Saved jobs fetch error:', error);
+        return;
+      }
 
       const savedSet = new Set(data?.map(item => item.job_id) || []);
       setSavedJobs(savedSet);
@@ -574,14 +649,6 @@ export default function JobsPage() {
 
   // Transform job data for JobCard component
   const transformJobForCard = (job: Job) => {
-    const salaryTypeMap: Record<string, 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task'> = {
-      'hourly': 'hourly',
-      'yearly': 'yearly',
-      'monthly': 'monthly',
-      'per-project': 'per-project',
-      'per-task': 'per-task',
-    };
-
     return {
       id: job.id,
       title: job.title,
@@ -591,11 +658,11 @@ export default function JobsPage() {
       companySlug: job.company_slug,
       companyVerified: job.company_verified,
       location: job.location || 'Remote',
-      salary: job.salary || '',
+      salary: job.salary || formatSalaryDisplay(job),
       salaryMin: job.salary_min ?? undefined,
       salaryMax: job.salary_max ?? undefined,
       salaryCurrency: job.salary_currency || 'USD',
-      salaryType: salaryTypeMap[job.salary_type || ''] || 'hourly',
+      salaryType: getSalaryType(job.salary_type),
       postedAt: job.posted_at,
       postedTime: getTimeAgo(job.posted_at),
       type: job.employment_type as 'contract' | 'full-time' | 'one-time-gig' | 'part-time' | 'freelance',
@@ -619,10 +686,14 @@ export default function JobsPage() {
     if (diff < 60) return `${diff}m ago`;
     if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
     if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
-    return new Date(dateString).toLocaleDateString();
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
   };
 
-  // Loading skeleton
+  // Loading state with better skeleton
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
