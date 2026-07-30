@@ -202,6 +202,41 @@ const DATE_RANGE_OPTIONS = [
 const ITEMS_PER_PAGE = 12;
 
 // ============================================
+// SALARY HELPER FUNCTIONS
+// ============================================
+
+const SALARY_TYPE_LABELS: Record<string, string> = {
+  hourly: '/hr',
+  yearly: '/yr',
+  monthly: '/mo',
+  'per-project': '/project',
+  'per-task': '/task',
+};
+
+const getSalaryTypeLabel = (type?: string | null): string => {
+  if (!type) return '';
+  return SALARY_TYPE_LABELS[type] || '';
+};
+
+const formatSalary = (job: Job) => {
+  let salaryDisplay = 'Competitive';
+  
+  if (job.salary_min && job.salary_max) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `${currency} ${job.salary_min.toLocaleString()} - ${currency} ${job.salary_max.toLocaleString()}`;
+  } else if (job.salary_min) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `${currency} ${job.salary_min.toLocaleString()}+`;
+  } else if (job.salary_max) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `Up to ${currency} ${job.salary_max.toLocaleString()}`;
+  }
+  
+  const suffix = getSalaryTypeLabel(job.salary_type);
+  return suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
+};
+
+// ============================================
 // COMPONENT
 // ============================================
 
@@ -918,28 +953,23 @@ export default function AdminJobsPage() {
     return found?.label || level;
   };
 
-  const formatSalary = (job: Job) => {
+  // ✅ UPDATED: formatSalary now includes suffix
+  const formatSalaryWithSuffix = (job: Job) => {
+    let salaryDisplay = 'Competitive';
+    
     if (job.salary_min && job.salary_max) {
-      return `${job.salary_currency} ${job.salary_min.toLocaleString()} - ${job.salary_max.toLocaleString()}`;
+      const currency = job.salary_currency || '$';
+      salaryDisplay = `${currency} ${job.salary_min.toLocaleString()} - ${currency} ${job.salary_max.toLocaleString()}`;
+    } else if (job.salary_min) {
+      const currency = job.salary_currency || '$';
+      salaryDisplay = `${currency} ${job.salary_min.toLocaleString()}+`;
+    } else if (job.salary_max) {
+      const currency = job.salary_currency || '$';
+      salaryDisplay = `Up to ${currency} ${job.salary_max.toLocaleString()}`;
     }
-    if (job.salary_min) {
-      return `${job.salary_currency} ${job.salary_min.toLocaleString()}+`;
-    }
-    if (job.salary_max) {
-      return `Up to ${job.salary_currency} ${job.salary_max.toLocaleString()}`;
-    }
-    return 'Competitive';
-  };
-
-  const getSalaryTypeLabel = (type?: string | null) => {
-    const labels: Record<string, string> = {
-      'hourly': '/hr',
-      'yearly': '/yr',
-      'monthly': '/mo',
-      'per-project': '/project',
-      'per-task': '/task',
-    };
-    return labels[type || ''] || '';
+    
+    const suffix = getSalaryTypeLabel(job.salary_type);
+    return suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
   };
 
   const getEmploymentTypeLabel = (type: string) => {
@@ -1528,7 +1558,7 @@ export default function AdminJobsPage() {
                       )}
                     </div>
 
-                    {/* Meta Info */}
+                    {/* Meta Info - UPDATED with salary suffix */}
                     <div className="grid grid-cols-2 gap-1 text-xs text-muted-foreground">
                       <div className="flex items-center gap-1.5 truncate">
                         <MapPin className="h-3.5 w-3.5 text-primary/70 flex-shrink-0" />
@@ -1536,7 +1566,7 @@ export default function AdminJobsPage() {
                       </div>
                       <div className="flex items-center gap-1.5 truncate">
                         <DollarSign className="h-3.5 w-3.5 text-emerald-500/70 flex-shrink-0" />
-                        <span className="truncate">{formatSalary(job)}{getSalaryTypeLabel(job.salary_type)}</span>
+                        <span className="truncate">{formatSalaryWithSuffix(job)}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Users className="h-3.5 w-3.5 text-sky-500/70 flex-shrink-0" />
@@ -1884,7 +1914,7 @@ export default function AdminJobsPage() {
                   <div>
                     <p className="text-muted-foreground text-xs">Salary</p>
                     <p className="font-medium text-emerald-600 dark:text-emerald-400">
-                      {formatSalary(viewingJob)}{getSalaryTypeLabel(viewingJob.salary_type)}
+                      {formatSalaryWithSuffix(viewingJob)}
                     </p>
                   </div>
                   <div>
