@@ -485,7 +485,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
           </div>
 
           {/* GLASSMORPHIC SEARCH CONSOLE */}
-          <div className="p-5 sm:p-7 rounded-[2rem] bg-card/40 border border-white/10 dark:border-white/5 shadow-2xl shadow-primary/10 backdrop-blur-2xl transition-all relative">
+          <div className="p-5 sm:p-7 rounded-[2rem] bg-card/40 border border-white/10 dark:border-white/5 shadow-2xl shadow-primary/10 backdrop-blur-2xl transition-all relative overflow-hidden">
             <div className="absolute inset-0 rounded-[2rem] bg-gradient-to-b from-white/5 to-transparent pointer-events-none" />
 
             {/* Employment Type Tabs */}
@@ -518,11 +518,11 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
             </div>
 
             {/* Search Input Box */}
-            <div className="flex gap-3 mb-6 relative z-10">
-              <div className="flex-1 relative">
+            <div className="flex gap-3 mb-6 relative z-10 w-full overflow-hidden">
+              <div className="flex-1 relative w-full min-w-0">
                 <JobSearch />
               </div>
-              <Link href="/jobs">
+              <Link href="/jobs" className="shrink-0">
                 <Button variant="outline" className="h-11 px-5 rounded-2xl border-border/60 bg-card/60 hover:bg-primary/10 hover:border-primary/40 gap-2 font-semibold transition-all hidden sm:flex backdrop-blur-md">
                   <FilterIcon className="h-4 w-4 text-primary" />
                   Advanced Filters
