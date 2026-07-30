@@ -136,6 +136,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
   const currentSort = searchParams?.sort || 'featured';
   const currentRemote = searchParams?.remote || '';
   const currentCountry = searchParams?.country || '';
+  const currentPage = parseInt(searchParams?.page || '1');
 
   const supabase = await createClient();
 
@@ -352,29 +353,63 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     .limit(6);
 
   // ============================================
-  // 5. FETCH RECENT JOBS FOR SIDEBAR
+  // 5. FETCH TOTAL JOB COUNT FOR PAGINATION
   // ============================================
 
-  const { data: recentJobs } = await supabase
+  let totalJobsQuery = supabase
     .from('jobs')
-    .select(`
-      id,
-      title,
-      slug,
-      company_id,
-      employment_type,
-      posted_at,
-      companies (
-        name,
-        slug
-      )
-    `)
-    .eq('is_active', true)
-    .order('posted_at', { ascending: false })
-    .limit(10);
+    .select('*', { count: 'exact', head: true })
+    .eq('is_active', true);
+
+  // Apply filters to count
+  if (currentCategory) {
+    const { data: categoryJobs } = await supabase
+      .from('job_categories')
+      .select('job_id')
+      .eq('category_id', currentCategory);
+
+    const jobIds = categoryJobs?.map(j => j.job_id) || [];
+    if (jobIds.length > 0) {
+      totalJobsQuery = totalJobsQuery.in('id', jobIds);
+    } else {
+      totalJobsQuery = totalJobsQuery.eq('id', 'none');
+    }
+  }
+
+  if (currentType) {
+    totalJobsQuery = totalJobsQuery.eq('employment_type', currentType);
+  }
+
+  if (currentQuery) {
+    totalJobsQuery = totalJobsQuery.or(`title.ilike.%${currentQuery}%,description.ilike.%${currentQuery}%`);
+  }
+
+  const { count: totalFilteredJobs } = await totalJobsQuery;
+
+  // Calculate pagination
+  const ITEMS_PER_PAGE = 7;
+  const totalPages = Math.ceil((totalFilteredJobs || 0) / ITEMS_PER_PAGE);
 
   // ============================================
-  // 6. RENDER COMPONENT
+  // 6. BUILD URL HELPERS
+  // ============================================
+
+  const buildUrl = (params: Record<string, string>) => {
+    const urlParams = new URLSearchParams();
+    if (currentCategory) urlParams.set('category', currentCategory);
+    if (currentType) urlParams.set('type', currentType);
+    if (currentQuery) urlParams.set('q', currentQuery);
+    if (currentSort) urlParams.set('sort', currentSort);
+    if (currentRemote) urlParams.set('remote', currentRemote);
+    if (currentCountry) urlParams.set('country', currentCountry);
+    Object.entries(params).forEach(([key, value]) => {
+      if (value) urlParams.set(key, value);
+    });
+    return `/?${urlParams.toString()}`;
+  };
+
+  // ============================================
+  // 7. RENDER COMPONENT
   // ============================================
 
   return (
@@ -449,12 +484,12 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
                   All
                 </button>
               </Link>
-              <Link href="/?type=contract" className="flex-1">
+              <Link href={buildUrl({ type: 'contract' })} className="flex-1">
                 <button className={`w-full py-2 text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 rounded-xl ${currentType === 'contract' ? 'bg-background text-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
                   Contract
                 </button>
               </Link>
-              <Link href="/?type=one-time-gig" className="flex-1">
+              <Link href={buildUrl({ type: 'one-time-gig' })} className="flex-1">
                 <button className={`w-full py-2 text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 rounded-xl ${currentType === 'one-time-gig' ? 'bg-background text-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
                   One-Time Gigs
                   {stats.one_time_gigs > 0 && (
@@ -464,7 +499,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
                   )}
                 </button>
               </Link>
-              <Link href="/?type=full-time" className="flex-1">
+              <Link href={buildUrl({ type: 'full-time' })} className="flex-1">
                 <button className={`w-full py-2 text-xs sm:text-sm font-medium transition-all text-center rounded-xl ${currentType === 'full-time' ? 'bg-background text-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
                   Full-Time
                 </button>
@@ -484,14 +519,14 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               </Link>
             </div>
 
-            {/* Category Pills - Now with real data */}
+            {/* Category Pills */}
             <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none mb-4 text-xs">
               <span className="text-muted-foreground shrink-0 font-medium mr-1">Popular:</span>
               {categories.length > 0 ? (
                 categories.map((cat) => {
-                  const isSelected = currentCategory.toLowerCase() === cat.name.toLowerCase();
+                  const isSelected = currentCategory === cat.slug;
                   return (
-                    <Link key={cat.id} href={`/?category=${cat.slug}`}>
+                    <Link key={cat.id} href={buildUrl({ category: cat.slug, page: '1' })}>
                       <button className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all shrink-0 ${isSelected ? 'bg-primary/15 border-primary text-primary font-semibold' : 'border-border/60 bg-background/80 hover:bg-primary/10 hover:border-primary/40 text-foreground'}`}>
                         <span>{cat.icon || '📋'}</span>
                         <span>{cat.name}</span>
@@ -506,7 +541,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
                     const icons = ['📋', '💻', '✍️', '🧪', '🌐', '⚡'];
                     const slugs = ['general-ai', 'programming', 'ai-writing', 'machine-learning', 'linguistics', 'prompt-engineering'];
                     return (
-                      <Link key={i} href={`/?category=${slugs[i]}`}>
+                      <Link key={i} href={buildUrl({ category: slugs[i], page: '1' })}>
                         <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border/60 bg-background/80 hover:bg-primary/10 hover:border-primary/40 text-foreground transition-all shrink-0">
                           <span>{icons[i]}</span>
                           <span>{name}</span>
@@ -518,7 +553,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               )}
             </div>
 
-            {/* Platform Horizontal Scroll Badges - Now with real company data */}
+            {/* Platform Horizontal Scroll Badges */}
             <div className="pt-2 border-t border-border/40">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-muted-foreground">Top Platforms</span>
@@ -637,7 +672,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
             <div>
               <h2 className="text-2xl font-bold font-heading flex items-center gap-2">
                 <span>Active Feed</span>
-                <span className="text-xs font-normal text-muted-foreground">({stats.total_jobs} available)</span>
+                <span className="text-xs font-normal text-muted-foreground">({totalFilteredJobs || 0} available)</span>
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-2">
                 <span>Updated continuously from partner platforms</span>
@@ -651,19 +686,19 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground font-medium">Sort by:</span>
-              <Link href="/?sort=featured" className={`text-xs font-medium px-3 py-1.5 rounded-xl border transition-all ${currentSort === 'featured' ? 'bg-primary/10 border-primary text-primary' : 'border-border/60 hover:border-primary/40'}`}>
+              <Link href={buildUrl({ sort: 'featured', page: '1' })} className={`text-xs font-medium px-3 py-1.5 rounded-xl border transition-all ${currentSort === 'featured' ? 'bg-primary/10 border-primary text-primary' : 'border-border/60 hover:border-primary/40'}`}>
                 Featured
               </Link>
-              <Link href="/?sort=latest" className={`text-xs font-medium px-3 py-1.5 rounded-xl border transition-all ${currentSort === 'latest' ? 'bg-primary/10 border-primary text-primary' : 'border-border/60 hover:border-primary/40'}`}>
+              <Link href={buildUrl({ sort: 'latest', page: '1' })} className={`text-xs font-medium px-3 py-1.5 rounded-xl border transition-all ${currentSort === 'latest' ? 'bg-primary/10 border-primary text-primary' : 'border-border/60 hover:border-primary/40'}`}>
                 Latest
               </Link>
-              <Link href="/?sort=salary" className={`text-xs font-medium px-3 py-1.5 rounded-xl border transition-all ${currentSort === 'salary' ? 'bg-primary/10 border-primary text-primary' : 'border-border/60 hover:border-primary/40'}`}>
+              <Link href={buildUrl({ sort: 'salary', page: '1' })} className={`text-xs font-medium px-3 py-1.5 rounded-xl border transition-all ${currentSort === 'salary' ? 'bg-primary/10 border-primary text-primary' : 'border-border/60 hover:border-primary/40'}`}>
                 Highest Pay
               </Link>
             </div>
           </div>
 
-          {/* JobList Component - Now passes search params */}
+          {/* JobList Component with pagination */}
           <div className="space-y-4">
             <JobList
               search={currentQuery}
@@ -672,7 +707,78 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               sort={currentSort || 'featured'}
               remote={currentRemote || undefined}
               country={currentCountry || undefined}
+              limit={ITEMS_PER_PAGE}
+              page={currentPage}
             />
+          </div>
+
+          {/* ==================== PAGINATION ==================== */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-6 mt-4 border-t border-border/40">
+              <div className="text-xs text-muted-foreground">
+                Showing page <span className="font-semibold text-foreground">{currentPage}</span> of{' '}
+                <span className="font-semibold text-foreground">{totalPages}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  href={buildUrl({ page: String(Math.max(1, currentPage - 1)) })}
+                  className={cn(
+                    'px-4 py-2 rounded-xl text-sm font-medium border transition-all',
+                    currentPage <= 1
+                      ? 'border-border/30 text-muted-foreground cursor-not-allowed pointer-events-none opacity-50'
+                      : 'border-border/60 hover:border-primary/40 hover:bg-primary/5'
+                  )}
+                >
+                  Previous
+                </Link>
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                    let pageNum;
+                    if (totalPages <= 5) {
+                      pageNum = i + 1;
+                    } else if (currentPage <= 3) {
+                      pageNum = i + 1;
+                    } else if (currentPage >= totalPages - 2) {
+                      pageNum = totalPages - 4 + i;
+                    } else {
+                      pageNum = currentPage - 2 + i;
+                    }
+                    
+                    return (
+                      <Link
+                        key={pageNum}
+                        href={buildUrl({ page: String(pageNum) })}
+                        className={cn(
+                          'w-9 h-9 rounded-xl text-sm font-medium border transition-all flex items-center justify-center',
+                          currentPage === pageNum
+                            ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                            : 'border-border/60 hover:border-primary/40 hover:bg-primary/5'
+                        )}
+                      >
+                        {pageNum}
+                      </Link>
+                    );
+                  })}
+                </div>
+                <Link
+                  href={buildUrl({ page: String(Math.min(totalPages, currentPage + 1)) })}
+                  className={cn(
+                    'px-4 py-2 rounded-xl text-sm font-medium border transition-all',
+                    currentPage >= totalPages
+                      ? 'border-border/30 text-muted-foreground cursor-not-allowed pointer-events-none opacity-50'
+                      : 'border-border/60 hover:border-primary/40 hover:bg-primary/5'
+                  )}
+                >
+                  Next
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* Job Counter */}
+          <div className="text-center text-xs text-muted-foreground mt-4">
+            Showing {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalFilteredJobs || 0)} to{' '}
+            {Math.min(currentPage * ITEMS_PER_PAGE, totalFilteredJobs || 0)} of {totalFilteredJobs || 0} jobs
           </div>
 
           {/* Inline App Newsletter Card */}
@@ -709,7 +815,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
       <section className="py-12 bg-muted/20 border-t border-border/40">
         <div className="container mx-auto px-4 max-w-5xl">
 
-          {/* Stats Grid - Now with real data */}
+          {/* Stats Grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
             <div className="p-4 rounded-2xl bg-card/60 border border-border/50 text-center backdrop-blur-md">
               <div className="text-2xl sm:text-3xl font-extrabold text-primary">{stats.total_jobs}+</div>
