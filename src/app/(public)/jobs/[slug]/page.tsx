@@ -81,6 +81,10 @@ import {
   Crown as CrownIcon,
   Flame as FlameIcon,
   Award as AwardIcon2,
+  FileText,
+  Loader2,
+  Twitter,
+  Linkedin
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -111,7 +115,7 @@ import {
 } from '@/components/ui/tabs';
 
 // ============================================
-// TYPES
+// TYPES - MATCHING YOUR SCHEMA
 // ============================================
 
 interface Job {
@@ -163,6 +167,7 @@ interface RelatedJob {
   title: string;
   slug: string;
   company: string;
+  description: string | null;
   salary: string;
   salary_min: number | null;
   salary_max: number | null;
@@ -171,6 +176,8 @@ interface RelatedJob {
   is_remote: boolean;
   employment_type: string;
   is_featured: boolean;
+  posted_at: string;
+  application_count: number;
 }
 
 interface ActivityLog {
@@ -208,6 +215,22 @@ const formatSalaryDisplay = (job: Job | null) => {
   } else if (job.salary_max) {
     const currency = job.salary_currency || '$';
     salaryDisplay = `Up to ${currency}${job.salary_max.toLocaleString()}`;
+  }
+  
+  const suffix = getSalaryTypeLabel(job.salary_type);
+  return suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
+};
+
+const formatRelatedSalary = (job: RelatedJob) => {
+  if (job.salary) return job.salary;
+  
+  let salaryDisplay = 'Competitive';
+  if (job.salary_min && job.salary_max) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+  } else if (job.salary_min) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `${currency}${job.salary_min.toLocaleString()}+`;
   }
   
   const suffix = getSalaryTypeLabel(job.salary_type);
@@ -300,7 +323,7 @@ export default function JobDetailPage() {
           return;
         }
 
-        // Fetch categories
+        // Fetch categories - ✅ FIXED: added is_active filter
         const { data: categoryData, error: categoryError } = await supabase
           .from('job_categories')
           .select(`
@@ -308,7 +331,8 @@ export default function JobDetailPage() {
               name
             )
           `)
-          .eq('job_id', jobData.id);
+          .eq('job_id', jobData.id)
+          .eq('categories.is_active', true);
 
         if (categoryError) throw categoryError;
 
@@ -390,13 +414,14 @@ export default function JobDetailPage() {
           });
         }
 
-        // Fetch related jobs
+        // Fetch related jobs - ✅ FIXED: added description and more fields
         const { data: relatedData, error: relatedError } = await supabase
           .from('jobs')
           .select(`
             id,
             title,
             slug,
+            description,
             salary_min,
             salary_max,
             salary_currency,
@@ -404,6 +429,8 @@ export default function JobDetailPage() {
             is_remote,
             employment_type,
             is_featured,
+            posted_at,
+            applications_count,
             companies (
               name
             )
@@ -417,19 +444,14 @@ export default function JobDetailPage() {
           const related = relatedData.map((r: any) => {
             const relCompany = Array.isArray(r.companies) ? r.companies[0] : r.companies;
             const companyName = relCompany?.name || 'Unknown';
-            const currency = r.salary_currency || '$';
-            let salaryDisplay = r.salary_min && r.salary_max
-              ? `${currency}${r.salary_min.toLocaleString()} - ${currency}${r.salary_max.toLocaleString()}`
-              : 'Competitive';
-            const suffix = getSalaryTypeLabel(r.salary_type);
-            const fullSalaryDisplay = suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
-
+            
             return {
               id: r.id,
               title: r.title,
               slug: r.slug,
               company: companyName,
-              salary: fullSalaryDisplay,
+              description: r.description || null,
+              salary: formatRelatedSalary(r),
               salary_min: r.salary_min,
               salary_max: r.salary_max,
               salary_currency: r.salary_currency || 'USD',
@@ -437,6 +459,8 @@ export default function JobDetailPage() {
               is_remote: r.is_remote || false,
               employment_type: r.employment_type || 'contract',
               is_featured: r.is_featured || false,
+              posted_at: r.posted_at,
+              application_count: r.applications_count || 0,
             };
           });
           setRelatedJobs(related);
@@ -1232,6 +1256,12 @@ export default function JobDetailPage() {
                               <span className="text-[11px] text-muted-foreground">{getEmploymentTypeLabel(rel.employment_type)}</span>
                               <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">{rel.salary}</span>
                             </div>
+                            {rel.application_count > 0 && (
+                              <div className="flex items-center gap-1 mt-1 text-[10px] text-muted-foreground">
+                                <UsersIcon className="h-3 w-3" />
+                                {rel.application_count} applied
+                              </div>
+                            )}
                           </Link>
                         );
                       })}
@@ -1295,7 +1325,7 @@ export default function JobDetailPage() {
                   }}
                 >
                   <Twitter className="h-4 w-4 mr-2" />
-                  Twitter
+                  Twitter/X
                 </Button>
                 <Button
                   variant="outline"
@@ -1307,6 +1337,17 @@ export default function JobDetailPage() {
                 >
                   <Linkedin className="h-4 w-4 mr-2" />
                   LinkedIn
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`, '_blank');
+                    setShowShareDialog(false);
+                  }}
+                >
+                  <Facebook className="h-4 w-4 mr-2" />
+                  Facebook
                 </Button>
               </div>
             </DialogFooter>
