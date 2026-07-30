@@ -128,6 +128,7 @@ export interface Company {
   founded_year?: number | null;
   headquarters?: string | null;
   company_size?: string | null;
+  industry?: string | null;
   created_at?: string;
   updated_at?: string;
   job_count?: number;
@@ -163,16 +164,16 @@ const COMPANY_SIZE_OPTIONS = [
 ];
 
 const INDUSTRY_OPTIONS = [
-  'AI & Machine Learning',
-  'Data Science & Analytics',
-  'Software Development',
-  'Cloud Computing',
-  'Cybersecurity',
-  'Robotics',
-  'Computer Vision',
-  'Natural Language Processing',
-  'Automation',
-  'Other'
+  { value: 'ai-ml', label: 'AI & Machine Learning' },
+  { value: 'data-science', label: 'Data Science & Analytics' },
+  { value: 'software', label: 'Software Development' },
+  { value: 'cloud', label: 'Cloud Computing' },
+  { value: 'cybersecurity', label: 'Cybersecurity' },
+  { value: 'robotics', label: 'Robotics' },
+  { value: 'computer-vision', label: 'Computer Vision' },
+  { value: 'nlp', label: 'Natural Language Processing' },
+  { value: 'automation', label: 'Automation' },
+  { value: 'other', label: 'Other' },
 ];
 
 const SORT_OPTIONS = [
@@ -219,12 +220,8 @@ export default function AdminCompaniesPage() {
   const [isBulkAction, setIsBulkAction] = useState(false);
   const [viewingCompany, setViewingCompany] = useState<Company | null>(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
-  const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [companyToDelete, setCompanyToDelete] = useState<string | null>(null);
   const [formProgress, setFormProgress] = useState(0);
-  const [isDirty, setIsDirty] = useState(false);
   const [showHelp, setShowHelp] = useState<Record<string, boolean>>({});
 
   // Form state
@@ -291,14 +288,39 @@ export default function AdminCompaniesPage() {
       const monthAgo = new Date(now);
       monthAgo.setMonth(monthAgo.getMonth() - 1);
 
+      // Get job counts for each company
+      let totalJobs = 0;
+      let totalApps = 0;
+      let totalViews = 0;
+      let withJobs = 0;
+
+      for (const company of data || []) {
+        const { count: jobCount } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .eq('company_id', company.id);
+        
+        const jobCountNum = jobCount || 0;
+        totalJobs += jobCountNum;
+        if (jobCountNum > 0) withJobs++;
+
+        const { data: jobs } = await supabase
+          .from('jobs')
+          .select('applications_count, views_count')
+          .eq('company_id', company.id);
+        
+        totalApps += jobs?.reduce((sum, j) => sum + (j.applications_count || 0), 0) || 0;
+        totalViews += jobs?.reduce((sum, j) => sum + (j.views_count || 0), 0) || 0;
+      }
+
       const statsData: Stats = {
         total: data.length,
         verified: data.filter((c: any) => c.is_verified).length,
         featured: data.filter((c: any) => c.is_featured).length,
-        with_jobs: data.filter((c: any) => c.job_count > 0).length,
-        total_jobs: data.reduce((sum: number, c: any) => sum + (c.job_count || 0), 0),
-        total_applications: data.reduce((sum: number, c: any) => sum + (c.total_applications || 0), 0),
-        total_views: data.reduce((sum: number, c: any) => sum + (c.total_views || 0), 0),
+        with_jobs: withJobs,
+        total_jobs: totalJobs,
+        total_applications: totalApps,
+        total_views: totalViews,
         new_this_week: data.filter((c: any) => new Date(c.created_at) >= weekAgo).length,
         new_this_month: data.filter((c: any) => new Date(c.created_at) >= monthAgo).length,
       };
@@ -337,6 +359,10 @@ export default function AdminCompaniesPage() {
         query = query.eq('is_featured', false);
       }
 
+      if (filters.industry !== 'all') {
+        query = query.eq('industry', filters.industry);
+      }
+
       // Apply sorting
       switch (sortBy) {
         case 'name':
@@ -370,14 +396,12 @@ export default function AdminCompaniesPage() {
           // Get total applications
           const { data: jobs, error: jobsError } = await supabase
             .from('jobs')
-            .select('applications_count')
+            .select('applications_count, views_count')
             .eq('company_id', company.id);
 
           if (jobsError) throw jobsError;
 
           const totalApps = jobs?.reduce((sum, j) => sum + (j.applications_count || 0), 0) || 0;
-
-          // Get total views
           const totalViews = jobs?.reduce((sum, j) => sum + (j.views_count || 0), 0) || 0;
 
           return {
@@ -445,7 +469,7 @@ export default function AdminCompaniesPage() {
 
       if (error) throw error;
 
-      const headers = ['Name', 'Slug', 'Verified', 'Featured', 'Jobs', 'Applications', 'Views', 'Location', 'Size', 'Website', 'Referral Program', 'Founded', 'Joined'];
+      const headers = ['Name', 'Slug', 'Verified', 'Featured', 'Jobs', 'Applications', 'Views', 'Location', 'Size', 'Industry', 'Website', 'Referral Program', 'Founded', 'Joined'];
       const rows = (data || []).map((c: any) => [
         c.name,
         c.slug,
@@ -456,6 +480,7 @@ export default function AdminCompaniesPage() {
         c.total_views || 0,
         c.headquarters || '',
         c.company_size || '',
+        c.industry || '',
         c.website_url || '',
         c.referral_program || '',
         c.founded_year || '',
@@ -559,6 +584,7 @@ export default function AdminCompaniesPage() {
           founded_year: formData.founded_year || null,
           headquarters: formData.headquarters || null,
           company_size: formData.company_size || null,
+          industry: formData.industry || null,
         })
         .select()
         .single();
@@ -615,6 +641,7 @@ export default function AdminCompaniesPage() {
           founded_year: formData.founded_year || null,
           headquarters: formData.headquarters || null,
           company_size: formData.company_size || null,
+          industry: formData.industry || null,
           updated_at: new Date().toISOString(),
         })
         .eq('id', id)
@@ -865,6 +892,11 @@ export default function AdminCompaniesPage() {
     return found?.label || size || 'N/A';
   };
 
+  const getIndustryLabel = (industry: string) => {
+    const found = INDUSTRY_OPTIONS.find(o => o.value === industry);
+    return found?.label || industry || 'N/A';
+  };
+
   const getTimeAgo = (dateString: string) => {
     const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
     if (diff < 60) return `${diff}m ago`;
@@ -957,8 +989,7 @@ export default function AdminCompaniesPage() {
                 <p className="text-sm text-muted-foreground/80 mt-0.5 flex items-center gap-2">
                   <span>Manage AI platforms, verification tags, and directory visibility</span>
                   <Badge variant="outline" className="text-[10px]">
-                    {stats?.total || 0} companies
-                  </Badge>
+                    {stats?.total || 0} companies                  </Badge>
                 </p>
               </div>
             </div>
@@ -1180,6 +1211,17 @@ export default function AdminCompaniesPage() {
                 </select>
 
                 <select
+                  value={filters.industry}
+                  onChange={(e) => setFilters(prev => ({ ...prev, industry: e.target.value }))}
+                  className="bg-background/50 border border-border/40 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer transition-all"
+                >
+                  <option value="all">All Industries</option>
+                  {INDUSTRY_OPTIONS.map((industry) => (
+                    <option key={industry.value} value={industry.value}>{industry.label}</option>
+                  ))}
+                </select>
+
+                <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                   className="bg-background/50 border border-border/40 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer transition-all"
@@ -1370,6 +1412,23 @@ export default function AdminCompaniesPage() {
                         <SelectContent>
                           {COMPANY_SIZE_OPTIONS.map((size) => (
                             <SelectItem key={size.value} value={size.value}>{size.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Industry</label>
+                      <Select
+                        value={formData.industry || ''}
+                        onValueChange={(value) => handleFormChange('industry', value)}
+                      >
+                        <SelectTrigger className="mt-1.5 rounded-xl bg-background/50">
+                          <SelectValue placeholder="Select industry..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {INDUSTRY_OPTIONS.map((industry) => (
+                            <SelectItem key={industry.value} value={industry.value}>{industry.label}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -1585,6 +1644,12 @@ export default function AdminCompaniesPage() {
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-background/40 border border-border/40">
                                   <Users className="h-3 w-3 text-primary" />
                                   {getCompanySizeLabel(company.company_size)}
+                                </span>
+                              )}
+                              {company.industry && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-background/40 border border-border/40">
+                                  <Tag className="h-3 w-3 text-primary" />
+                                  {getIndustryLabel(company.industry)}
                                 </span>
                               )}
                               {company.founded_year && (
@@ -1903,10 +1968,14 @@ export default function AdminCompaniesPage() {
                     <p>{getCompanySizeLabel(viewingCompany.company_size || '')}</p>
                   </div>
                   <div>
+                    <p className="text-muted-foreground text-xs">Industry</p>
+                    <p>{getIndustryLabel(viewingCompany.industry || '')}</p>
+                  </div>
+                  <div>
                     <p className="text-muted-foreground text-xs">Founded</p>
                     <p>{viewingCompany.founded_year || 'Not specified'}</p>
                   </div>
-                  <div>
+                  <div className="col-span-2">
                     <p className="text-muted-foreground text-xs">Website</p>
                     {viewingCompany.website_url ? (
                       <a href={viewingCompany.website_url} target="_blank" rel="noopener" className="text-primary hover:underline flex items-center gap-1">
