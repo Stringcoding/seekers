@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, forwardRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Search,
@@ -97,18 +97,19 @@ interface JobSearchProps {
   showSkills?: boolean;
   showLocations?: boolean;
   maxSuggestions?: number;
+  value?: string; // ✅ Added for controlled component
 }
 
 // =============================================
-// COMPONENT
+// COMPONENT - WITH forwardRef
 // =============================================
 
-export const JobSearch = ({
+export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
   placeholder = 'Search by role, skill, domain, or platform (e.g. Python, Scale AI, STEM)...',
   className,
   onSearch,
   autoFocus = false,
-  variant = 'hero',
+  variant = 'default',
   trendingSearches: initialTrending = [
     'AI Training',
     'Data Annotation',
@@ -125,12 +126,13 @@ export const JobSearch = ({
   showSkills = true,
   showLocations = true,
   maxSuggestions = 8,
-}: JobSearchProps) => {
+  value: externalValue = '', // ✅ Controlled value from parent
+}, ref) => {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(externalValue);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -142,10 +144,28 @@ export const JobSearch = ({
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [isFocused, setIsFocused] = useState(false);
 
-  const inputRef = useRef<HTMLInputElement>(null);
+  // Internal ref for component logic
+  const internalRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const debouncedQuery = useDebounce(query, 300);
+
+  // ✅ Combine refs - forward ref to parent
+  const setRefs = useCallback((element: HTMLInputElement | null) => {
+    internalRef.current = element;
+    if (typeof ref === 'function') {
+      ref(element);
+    } else if (ref) {
+      ref.current = element;
+    }
+  }, [ref]);
+
+  // ✅ Sync external value with internal state
+  useEffect(() => {
+    if (externalValue !== undefined) {
+      setQuery(externalValue);
+    }
+  }, [externalValue]);
 
   // Load recent searches from localStorage
   useEffect(() => {
@@ -460,7 +480,7 @@ export const JobSearch = ({
       case 'Escape':
         setIsOpen(false);
         setSelectedIndex(-1);
-        inputRef.current?.blur();
+        internalRef.current?.blur();
         break;
     }
   };
@@ -556,7 +576,11 @@ export const JobSearch = ({
     setQuery('');
     setSuggestions([]);
     setShowTrending(true);
-    inputRef.current?.focus();
+    internalRef.current?.focus();
+    // Notify parent about cleared search
+    if (onSearch) {
+      onSearch('');
+    }
   };
 
   // Render suggestion item
@@ -666,9 +690,9 @@ export const JobSearch = ({
           />
         </div>
 
-        {/* Input Field */}
+        {/* Input Field - with forwarded ref */}
         <input
-          ref={inputRef}
+          ref={setRefs}
           type="text"
           placeholder={placeholder}
           value={query}
@@ -730,7 +754,7 @@ export const JobSearch = ({
             </button>
           )}
 
-          {/* Search Button (Using Theme Blue) */}
+          {/* Search Button */}
           <Button
             onClick={() => handleSearch(query)}
             className={cn(
@@ -868,14 +892,8 @@ export const JobSearch = ({
       )}
     </div>
   );
-};
+});
 
-// Type declarations for Speech Recognition
-declare global {
-  interface Window {
-    SpeechRecognition: any;
-    webkitSpeechRecognition: any;
-  }
-}
+JobSearch.displayName = 'JobSearch';
 
 export default JobSearch;
