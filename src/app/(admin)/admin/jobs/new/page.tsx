@@ -22,7 +22,12 @@ import {
   Calendar,
   CheckCircle2,
   AlertCircle,
-  HelpCircle
+  HelpCircle,
+  Hash,
+  Link2,
+  Timer,
+  CreditCard,
+  Layers
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -36,7 +41,7 @@ import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
 // ============================================
-// TYPES
+// TYPES - MATCHING YOUR EXACT SCHEMA
 // ============================================
 
 interface Company {
@@ -45,48 +50,77 @@ interface Company {
   slug: string;
 }
 
+interface Category {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 interface JobFormData {
+  // Core fields
   title: string;
   slug: string;
-  company_id: string;
   description: string;
   requirements: string;
   responsibilities: string;
   benefits: string;
+  
+  // Company & Location
+  company_id: string;
   location: string;
   is_remote: boolean;
   countries: string[];
+  
+  // Employment
   employment_type: string;
+  experience_level: string;
+  
+  // Salary
   salary_min: number | null;
   salary_max: number | null;
   salary_currency: string;
   salary_type: string;
-  experience_level: string;
+  
+  // Status & Flags
+  status: string;
+  is_featured: boolean;
+  is_urgent: boolean;
+  
+  // Dates
+  expires_at: string | null;
+  application_deadline: string | null;
+  
+  // Additional
   application_url: string;
   referral_url: string;
   reference_id: string;
-  is_featured: boolean;
-  is_urgent: boolean;
-  status: string;
-  expires_at: string | null;
+  estimated_application_time: number | null;
+  payment_type: string;
+  project_type: string;
+  duration: string;
+  required_skills: string[];
+  category: string[];
+  
+  // Tracking
+  category_ids: string[];
 }
 
 // ============================================
-// CONSTANTS
+// CONSTANTS - MATCHING YOUR SCHEMA
 // ============================================
 
 const EMPLOYMENT_TYPES = [
   { value: 'contract', label: 'Contract' },
   { value: 'full-time', label: 'Full-Time' },
-  { value: 'one-time-gig', label: 'One-Time Gig' },
   { value: 'part-time', label: 'Part-Time' },
   { value: 'freelance', label: 'Freelance' },
+  { value: 'one-time-gig', label: 'One-Time Gig' },
 ];
 
 const EXPERIENCE_LEVELS = [
   { value: 'entry', label: 'Entry Level' },
   { value: 'mid', label: 'Mid Level' },
-  { value: 'senior', label: 'Senior' },
+  { value: 'senior', label: 'Senior Level' },
   { value: 'lead', label: 'Lead' },
   { value: 'director', label: 'Director' },
   { value: 'executive', label: 'Executive' },
@@ -109,22 +143,51 @@ const CURRENCIES = [
   { value: 'NGN', label: 'NGN - Nigerian Naira' },
   { value: 'INR', label: 'INR - Indian Rupee' },
   { value: 'PHP', label: 'PHP - Philippine Peso' },
+  { value: 'ZAR', label: 'ZAR - South African Rand' },
 ];
 
 const COUNTRIES = [
-  'United States', 'Canada', 'United Kingdom', 'Germany', 'France',
+  'Worldwide', 'United States', 'Canada', 'United Kingdom', 'Germany', 'France',
   'Australia', 'New Zealand', 'Ireland', 'Netherlands', 'Sweden',
   'Norway', 'Denmark', 'Finland', 'Spain', 'Italy',
   'Portugal', 'Poland', 'Czech Republic', 'Austria', 'Switzerland',
   'Belgium', 'Luxembourg', 'Singapore', 'Japan', 'South Korea',
   'India', 'Philippines', 'Nigeria', 'Kenya', 'South Africa',
   'Brazil', 'Mexico', 'Argentina', 'Chile', 'Colombia',
+  'UAE', 'Saudi Arabia', 'Israel', 'Turkey', 'Egypt',
+  'Morocco', 'Tunisia', 'Algeria', 'Ghana', 'Uganda',
+  'Tanzania', 'Zimbabwe', 'Pakistan', 'Bangladesh', 'Vietnam',
+  'Thailand', 'Malaysia', 'Indonesia'
 ];
 
 const JOB_STATUSES = [
-  { value: 'active', label: 'Active - Live on Job Board' },
-  { value: 'paused', label: 'Paused - Hidden from Public' },
-  { value: 'draft', label: 'Draft - In Progress' },
+  { value: 'draft', label: 'Draft' },
+  { value: 'published', label: 'Published' },
+  { value: 'pending', label: 'Pending Review' },
+  { value: 'archived', label: 'Archived' },
+];
+
+const PAYMENT_TYPES = [
+  { value: 'fixed', label: 'Fixed Price' },
+  { value: 'hourly', label: 'Hourly Rate' },
+  { value: 'milestone', label: 'Milestone Based' },
+];
+
+const PROJECT_TYPES = [
+  { value: 'one-time', label: 'One-Time Project' },
+  { value: 'ongoing', label: 'Ongoing Work' },
+  { value: 'contract', label: 'Contract Based' },
+  { value: 'freelance', label: 'Freelance' },
+];
+
+const DURATION_OPTIONS = [
+  { value: 'less-than-1-week', label: 'Less than 1 week' },
+  { value: '1-2-weeks', label: '1-2 weeks' },
+  { value: '3-4-weeks', label: '3-4 weeks' },
+  { value: '1-3-months', label: '1-3 months' },
+  { value: '3-6-months', label: '3-6 months' },
+  { value: '6-12-months', label: '6-12 months' },
+  { value: 'more-than-12-months', label: 'More than 12 months' },
 ];
 
 // ============================================
@@ -134,39 +197,49 @@ const JOB_STATUSES = [
 export default function NewJobPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  // ✅ FIXED: Use individual toast methods
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [skillInput, setSkillInput] = useState('');
+  const [countryInput, setCountryInput] = useState('');
 
   const [formData, setFormData] = useState<JobFormData>({
     title: '',
     slug: '',
-    company_id: '',
     description: '',
     requirements: '',
     responsibilities: '',
     benefits: '',
+    company_id: '',
     location: '',
     is_remote: true,
-    countries: [],
+    countries: ['Worldwide'],
     employment_type: 'contract',
+    experience_level: '',
     salary_min: null,
     salary_max: null,
     salary_currency: 'USD',
     salary_type: 'hourly',
-    experience_level: 'mid',
+    status: 'draft',
+    is_featured: false,
+    is_urgent: false,
+    expires_at: null,
+    application_deadline: null,
     application_url: '',
     referral_url: '',
     reference_id: '',
-    is_featured: false,
-    is_urgent: false,
-    status: 'active',
-    expires_at: null,
+    estimated_application_time: null,
+    payment_type: 'fixed',
+    project_type: 'one-time',
+    duration: '',
+    required_skills: [],
+    category: [],
+    category_ids: [],
   });
 
   // Check admin access
@@ -177,25 +250,37 @@ export default function NewJobPage() {
     }
   }, [user, authLoading, isAdmin, router, addError]);
 
-  // Fetch companies
+  // Fetch companies and categories
   useEffect(() => {
     if (!isAdmin) return;
-    fetchCompanies();
+    fetchData();
   }, [isAdmin]);
 
-  const fetchCompanies = async () => {
+  const fetchData = async () => {
     setIsLoading(true);
     try {
-      const { data, error } = await supabase
+      // Fetch companies
+      const { data: companiesData, error: companiesError } = await supabase
         .from('companies')
         .select('id, name, slug')
         .order('name');
 
-      if (error) throw error;
-      setCompanies(data || []);
+      if (companiesError) throw companiesError;
+      setCompanies(companiesData || []);
+
+      // Fetch categories
+      const { data: categoriesData, error: categoriesError } = await supabase
+        .from('categories')
+        .select('id, name, slug')
+        .eq('is_active', true)
+        .order('name');
+
+      if (categoriesError) throw categoriesError;
+      setCategories(categoriesData || []);
+
     } catch (error: any) {
-      console.error('Error fetching companies:', error);
-      addError('Failed to load companies');
+      console.error('Error fetching data:', error);
+      addError('Failed to load form data');
     } finally {
       setIsLoading(false);
     }
@@ -220,6 +305,51 @@ export default function NewJobPage() {
     if (formErrors[field]) {
       setFormErrors(prev => ({ ...prev, [field]: '' }));
     }
+  };
+
+  const addSkill = () => {
+    const trimmed = skillInput.trim();
+    if (trimmed && !formData.required_skills.includes(trimmed)) {
+      setFormData(prev => ({
+        ...prev,
+        required_skills: [...prev.required_skills, trimmed]
+      }));
+      setSkillInput('');
+    }
+  };
+
+  const removeSkill = (skill: string) => {
+    setFormData(prev => ({
+      ...prev,
+      required_skills: prev.required_skills.filter(s => s !== skill)
+    }));
+  };
+
+  const addCountry = () => {
+    const trimmed = countryInput.trim();
+    if (trimmed && !formData.countries.includes(trimmed)) {
+      setFormData(prev => ({
+        ...prev,
+        countries: [...prev.countries, trimmed]
+      }));
+      setCountryInput('');
+    }
+  };
+
+  const removeCountry = (country: string) => {
+    setFormData(prev => ({
+      ...prev,
+      countries: prev.countries.filter(c => c !== country)
+    }));
+  };
+
+  const toggleCategory = (categoryId: string) => {
+    setFormData(prev => ({
+      ...prev,
+      category_ids: prev.category_ids.includes(categoryId)
+        ? prev.category_ids.filter(id => id !== categoryId)
+        : [...prev.category_ids, categoryId]
+    }));
   };
 
   const validateForm = () => {
@@ -270,45 +400,104 @@ export default function NewJobPage() {
         return;
       }
 
+      // ✅ Prepare job data matching your exact schema
+      const jobData = {
+        // Core fields
+        title: formData.title.trim(),
+        slug: formData.slug.trim(),
+        description: formData.description.trim() || null,
+        requirements: formData.requirements.trim() || null,
+        responsibilities: formData.responsibilities.trim() || null,
+        benefits: formData.benefits.trim() || null,
+        
+        // Company & Location
+        company_id: formData.company_id,
+        location: formData.location.trim() || null,
+        is_remote: formData.is_remote,
+        countries: formData.countries.length > 0 ? formData.countries : ['Worldwide'],
+        
+        // Employment
+        employment_type: formData.employment_type,
+        experience_level: formData.experience_level || null,
+        
+        // Salary
+        salary_min: formData.salary_min,
+        salary_max: formData.salary_max,
+        salary_currency: formData.salary_currency,
+        salary_type: formData.salary_type,
+        
+        // Status & Flags
+        status: formData.status,
+        is_featured: formData.is_featured,
+        is_urgent: formData.is_urgent,
+        is_active: formData.status === 'published' || formData.status === 'pending',
+        
+        // Dates
+        posted_at: new Date().toISOString(),
+        expires_at: formData.expires_at || null,
+        application_deadline: formData.application_deadline || null,
+        
+        // Additional fields
+        application_url: formData.application_url.trim() || null,
+        referral_url: formData.referral_url.trim() || null,
+        reference_id: formData.reference_id.trim() || null,
+        estimated_application_time: formData.estimated_application_time,
+        payment_type: formData.payment_type || null,
+        project_type: formData.project_type || null,
+        duration: formData.duration || null,
+        required_skills: formData.required_skills.length > 0 ? formData.required_skills : null,
+        category: formData.category.length > 0 ? formData.category : null,
+        
+        // Tracking
+        posted_by: user?.id,
+        views_count: 0,
+        applications_count: 0,
+      };
+
+      console.log('📝 Creating job with data:', jobData);
+
+      // ✅ Insert job
       const { data, error } = await supabase
         .from('jobs')
-        .insert({
-          title: formData.title,
-          slug: formData.slug,
-          company_id: formData.company_id,
-          description: formData.description || null,
-          requirements: formData.requirements || null,
-          responsibilities: formData.responsibilities || null,
-          benefits: formData.benefits || null,
-          location: formData.location || null,
-          is_remote: formData.is_remote,
-          countries: formData.countries || [],
-          employment_type: formData.employment_type,
-          salary_min: formData.salary_min,
-          salary_max: formData.salary_max,
-          salary_currency: formData.salary_currency,
-          salary_type: formData.salary_type,
-          experience_level: formData.experience_level,
-          application_url: formData.application_url || null,
-          referral_url: formData.referral_url || null,
-          reference_id: formData.reference_id || null,
-          is_featured: formData.is_featured,
-          is_urgent: formData.is_urgent,
-          status: formData.status,
-          expires_at: formData.expires_at || null,
-          posted_at: new Date().toISOString(),
-        })
+        .insert(jobData)
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        console.error('❌ Supabase error:', error);
+        throw error;
+      }
 
-      addSuccess('Job created successfully!');
-      router.push(`/admin/jobs`);
+      // ✅ Link categories if selected
+      if (formData.category_ids.length > 0 && data) {
+        const categoryLinks = formData.category_ids.map(categoryId => ({
+          job_id: data.id,
+          category_id: categoryId
+        }));
+
+        const { error: categoryError } = await supabase
+          .from('job_categories')
+          .insert(categoryLinks);
+
+        if (categoryError) {
+          console.warn('⚠️ Category linking error:', categoryError);
+        }
+      }
+
+      addSuccess('✅ Job created successfully!');
+      router.push('/admin/jobs');
 
     } catch (error: any) {
-      console.error('Error creating job:', error);
-      addError('Failed to create job');
+      console.error('❌ Error creating job:', error);
+      
+      let errorMessage = 'Failed to create job';
+      if (error.code === '23505') {
+        errorMessage = 'A job with this slug already exists. Please change the title.';
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      addError(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -319,11 +508,11 @@ export default function NewJobPage() {
     return (
       <div className="container mx-auto px-4 py-8 max-w-4xl">
         <div className="space-y-6">
-          <Skeleton className="h-12 w-48 rounded-xl bg-card/60 backdrop-blur-md" />
-          <Skeleton className="h-12 w-full rounded-xl bg-card/40 backdrop-blur-md" />
+          <Skeleton className="h-12 w-48 rounded-xl" />
+          <Skeleton className="h-12 w-full rounded-xl" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-20 rounded-xl bg-card/40 backdrop-blur-md" />
+              <Skeleton key={i} className="h-20 rounded-xl" />
             ))}
           </div>
         </div>
@@ -578,6 +767,18 @@ export default function NewJobPage() {
                   />
                 </div>
 
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Application Deadline
+                  </label>
+                  <Input
+                    type="date"
+                    value={formData.application_deadline || ''}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('application_deadline', e.target.value || null)}
+                    className="mt-1.5 rounded-xl bg-background/50 border-white/10"
+                  />
+                </div>
+
                 <div className="space-y-2 pt-2">
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input
@@ -640,6 +841,7 @@ export default function NewJobPage() {
                     onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('experience_level', e.target.value)}
                     className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
+                    <option value="">Select experience level...</option>
                     {EXPERIENCE_LEVELS.map((level) => (
                       <option key={level.value} value={level.value}>
                         {level.label}
@@ -675,23 +877,48 @@ export default function NewJobPage() {
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Countries Hiring From
                   </label>
-                  <select
-                    multiple
-                    value={formData.countries}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-                      const values = Array.from(e.target.selectedOptions, option => option.value);
-                      handleFormChange('countries', values);
-                    }}
-                    className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 min-h-[100px]"
-                  >
-                    {COUNTRIES.map((country) => (
-                      <option key={country} value={country}>
+                  <div className="flex flex-wrap gap-1.5 mt-1.5 p-2 rounded-xl bg-muted/20 border border-border/50 min-h-[40px]">
+                    {formData.countries.map((country) => (
+                      <span
+                        key={country}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary/10 border border-primary/20 text-xs"
+                      >
                         {country}
-                      </option>
+                        <button
+                          type="button"
+                          onClick={() => removeCountry(country)}
+                          className="hover:text-destructive transition-colors"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
                     ))}
-                  </select>
+                  </div>
+                  <div className="flex gap-2 mt-1.5">
+                    <Input
+                      value={countryInput}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCountryInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addCountry();
+                        }
+                      }}
+                      placeholder="Add country..."
+                      className="flex-1 rounded-xl bg-background/50 border-white/10 text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={addCountry}
+                      className="shrink-0 rounded-xl"
+                      size="sm"
+                    >
+                      Add
+                    </Button>
+                  </div>
                   <p className="text-[10px] text-muted-foreground mt-1">
-                    Hold Ctrl/Cmd to select multiple countries
+                    Add countries where candidates can be based
                   </p>
                 </div>
               </Card>
@@ -765,6 +992,166 @@ export default function NewJobPage() {
                 </div>
               </Card>
 
+              {/* Project Details Card */}
+              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
+                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                  <Layers className="h-5 w-5 text-primary" />
+                  <h3 className="font-semibold">Project Details</h3>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Payment Type
+                  </label>
+                  <select
+                    value={formData.payment_type}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('payment_type', e.target.value)}
+                    className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  >
+                    {PAYMENT_TYPES.map((type) => (
+                      <option key={type.value} value={type.value}>
+                        {type.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Project Type
+                  </label>
+                  <select
+                    value={formData.project_type}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('project_type', e.target.value)}
+                    className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  >
+                    {PROJECT_TYPES.map((type) => (
+                      <option key={type.value} value={type.value}>
+                        {type.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Duration
+                  </label>
+                  <select
+                    value={formData.duration}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('duration', e.target.value)}
+                    className="w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  >
+                    <option value="">Select duration...</option>
+                    {DURATION_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Estimated Application Time (minutes)
+                  </label>
+                  <Input
+                    type="number"
+                    value={formData.estimated_application_time || ''}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('estimated_application_time', e.target.value ? Number(e.target.value) : null)}
+                    className="mt-1.5 rounded-xl bg-background/50 border-white/10"
+                    placeholder="15"
+                  />
+                </div>
+              </Card>
+
+              {/* Skills Card */}
+              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
+                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                  <Hash className="h-5 w-5 text-primary" />
+                  <h3 className="font-semibold">Required Skills</h3>
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap gap-1.5 mb-2 p-2 rounded-xl bg-muted/20 border border-border/50 min-h-[40px]">
+                    {formData.required_skills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary/10 border border-primary/20 text-xs text-primary"
+                      >
+                        {skill}
+                        <button
+                          type="button"
+                          onClick={() => removeSkill(skill)}
+                          className="hover:text-destructive transition-colors"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      value={skillInput}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSkillInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addSkill();
+                        }
+                      }}
+                      placeholder="Add a skill (e.g. Python, TypeScript)"
+                      className="flex-1 rounded-xl bg-background/50 border-white/10 text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={addSkill}
+                      className="shrink-0 rounded-xl"
+                      size="sm"
+                    >
+                      Add
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+
+              {/* Categories Card */}
+              <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
+                <div className="flex items-center gap-2 pb-3 border-b border-white/10">
+                  <Layers className="h-5 w-5 text-primary" />
+                  <h3 className="font-semibold">Categories</h3>
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-muted/20 border border-border/50">
+                    {categories.map((category) => {
+                      const isSelected = formData.category_ids.includes(category.id);
+                      return (
+                        <button
+                          key={category.id}
+                          type="button"
+                          onClick={() => toggleCategory(category.id)}
+                          className={cn(
+                            'px-3 py-1.5 rounded-lg text-xs font-medium transition-all',
+                            isSelected
+                              ? 'bg-primary text-primary-foreground shadow-sm'
+                              : 'bg-background hover:bg-muted text-muted-foreground border border-border/50'
+                          )}
+                        >
+                          {category.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {formData.category_ids.length > 0 && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      {formData.category_ids.length} category{formData.category_ids.length > 1 ? 'ies' : ''} selected
+                    </p>
+                  )}
+                </div>
+              </Card>
+
               {/* Links Card */}
               <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
                 <div className="flex items-center gap-2 pb-3 border-b border-white/10">
@@ -774,13 +1161,14 @@ export default function NewJobPage() {
 
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Application URL <span className="text-destructive">*</span>
+                    Application URL
                   </label>
                   <Input
                     value={formData.application_url}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('application_url', e.target.value)}
                     className="mt-1.5 rounded-xl bg-background/50 border-white/10"
                     placeholder="https://company.com/jobs/apply"
+                    type="url"
                   />
                 </div>
 
@@ -793,6 +1181,7 @@ export default function NewJobPage() {
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('referral_url', e.target.value)}
                     className="mt-1.5 rounded-xl bg-background/50 border-white/10"
                     placeholder="https://company.com/jobs/apply?ref=ai-seeker"
+                    type="url"
                   />
                   <p className="text-[10px] text-emerald-500 mt-1 flex items-center gap-1">
                     <CheckCircle2 className="h-3 w-3" />
