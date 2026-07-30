@@ -17,6 +17,8 @@ import {
   ChevronRight,
   Share2,
   CheckCircle2,
+  Bell,
+  ExternalLink,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -59,6 +61,10 @@ interface JobCardProps {
   job: Job;
   viewMode?: 'grid' | 'list';
   onSave?: (saved: boolean) => void;
+  onShare?: () => void;      // ✅ Added
+  onApply?: () => void;      // ✅ Added
+  onPreview?: () => void;    // ✅ Added
+  onAlert?: () => void;      // ✅ Added
   className?: string;
 }
 
@@ -95,6 +101,10 @@ export const JobCard = ({
   job,
   viewMode = 'grid',
   onSave,
+  onShare,
+  onApply,
+  onPreview,
+  onAlert,
   className,
 }: JobCardProps) => {
   const [isSaved, setIsSaved] = useState(job.saved || false);
@@ -113,8 +123,14 @@ export const JobCard = ({
   const handleShare = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsSharing(true);
+    
+    if (onShare) {
+      onShare();
+      return;
+    }
 
+    // Fallback share behavior
+    setIsSharing(true);
     const url = `${window.location.origin}/jobs/${job.slug}`;
 
     try {
@@ -126,14 +142,33 @@ export const JobCard = ({
         });
       } else {
         await navigator.clipboard.writeText(url);
-        // You could add a toast notification here
       }
     } catch (error) {
-      // User cancelled or clipboard failed
       console.error('Share error:', error);
     } finally {
       setIsSharing(false);
     }
+  };
+
+  // Handle apply action
+  const handleApply = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onApply?.();
+  };
+
+  // Handle preview action
+  const handlePreview = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onPreview?.();
+  };
+
+  // Handle alert action
+  const handleAlert = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onAlert?.();
   };
 
   // Get job type style mapping
@@ -182,7 +217,13 @@ export const JobCard = ({
           className
         )}
       >
-        <Link href={`/jobs/${job.slug}`} className="absolute inset-0 z-0 rounded-xl" aria-label={job.title} />
+        {/* Clickable area for preview */}
+        <div 
+          onClick={handlePreview} 
+          className="absolute inset-0 z-0 rounded-xl cursor-pointer" 
+          aria-label={`Preview ${job.title}`}
+          role="button"
+        />
 
         <div className="relative z-10 p-5 flex flex-col h-full justify-between gap-4 pointer-events-none">
           {/* Header Section */}
@@ -216,13 +257,42 @@ export const JobCard = ({
                 </div>
               </div>
 
-              {/* Bookmark Action */}
+              {/* Action Buttons */}
               <div className="pointer-events-auto flex items-center gap-1">
+                {/* Alert Button */}
+                {onAlert && (
+                  <button
+                    type="button"
+                    onClick={handleAlert}
+                    className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
+                    aria-label="Create job alert"
+                    title="Create job alert"
+                  >
+                    <Bell className="h-4 w-4" />
+                  </button>
+                )}
+                
+                {/* Share Button */}
+                {onShare && (
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    disabled={isSharing}
+                    className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors disabled:opacity-50"
+                    aria-label="Share job"
+                    title="Share job"
+                  >
+                    <Share2 className="h-4 w-4" />
+                  </button>
+                )}
+
+                {/* Save Button */}
                 <button
                   type="button"
                   onClick={handleSave}
                   className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
                   aria-label={isSaved ? 'Remove from saved' : 'Save job'}
+                  title={isSaved ? 'Remove from saved' : 'Save job'}
                 >
                   {isSaved ? (
                     <BookmarkCheck className="h-5 w-5 text-primary fill-primary" />
@@ -318,10 +388,25 @@ export const JobCard = ({
                 )}
               </div>
 
-              <span className="flex items-center gap-0.5 text-primary font-semibold group-hover:translate-x-0.5 transition-transform">
-                Apply Now
-                <ChevronRight className="h-3.5 w-3.5" />
-              </span>
+              <div className="pointer-events-auto flex items-center gap-2">
+                {onApply ? (
+                  <Button
+                    size="sm"
+                    onClick={handleApply}
+                    className="gap-1 group-hover:translate-x-0.5 transition-transform"
+                  >
+                    Apply Now
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                ) : (
+                  <Link href={`/jobs/${job.slug}`} onClick={(e) => e.stopPropagation()}>
+                    <Button size="sm" className="gap-1 group-hover:translate-x-0.5 transition-transform">
+                      Apply Now
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -342,7 +427,13 @@ export const JobCard = ({
         className
       )}
     >
-      <Link href={`/jobs/${job.slug}`} className="absolute inset-0 z-0 rounded-xl" aria-label={job.title} />
+      {/* Clickable area for preview */}
+      <div 
+        onClick={handlePreview} 
+        className="absolute inset-0 z-0 rounded-xl cursor-pointer" 
+        aria-label={`Preview ${job.title}`}
+        role="button"
+      />
 
       <div className="relative z-10 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 pointer-events-none">
         {/* Left Section: Company & Info */}
@@ -454,21 +545,40 @@ export const JobCard = ({
 
           {/* Explicit Actions */}
           <div className="pointer-events-auto flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleShare}
-              disabled={isSharing}
-              className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-              aria-label="Share job"
-            >
-              <Share2 className="h-4 w-4" />
-            </button>
+            {/* Alert Button */}
+            {onAlert && (
+              <button
+                type="button"
+                onClick={handleAlert}
+                className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
+                aria-label="Create job alert"
+                title="Create job alert"
+              >
+                <Bell className="h-4 w-4" />
+              </button>
+            )}
 
+            {/* Share Button */}
+            {onShare && (
+              <button
+                type="button"
+                onClick={handleShare}
+                disabled={isSharing}
+                className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors disabled:opacity-50"
+                aria-label="Share job"
+                title="Share job"
+              >
+                <Share2 className="h-4 w-4" />
+              </button>
+            )}
+
+            {/* Save Button */}
             <button
               type="button"
               onClick={handleSave}
               className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
               aria-label={isSaved ? 'Remove from saved' : 'Save job'}
+              title={isSaved ? 'Remove from saved' : 'Save job'}
             >
               {isSaved ? (
                 <BookmarkCheck className="h-4 w-4 text-primary fill-primary" />
@@ -477,12 +587,24 @@ export const JobCard = ({
               )}
             </button>
 
-            <Link href={`/jobs/${job.slug}`}>
-              <Button size="sm" className="ml-1 gap-1 group-hover:translate-x-0.5 transition-transform">
+            {/* Apply Button */}
+            {onApply ? (
+              <Button
+                size="sm"
+                onClick={handleApply}
+                className="ml-1 gap-1 group-hover:translate-x-0.5 transition-transform"
+              >
                 Apply
                 <ChevronRight className="h-3.5 w-3.5" />
               </Button>
-            </Link>
+            ) : (
+              <Link href={`/jobs/${job.slug}`} onClick={(e) => e.stopPropagation()}>
+                <Button size="sm" className="ml-1 gap-1 group-hover:translate-x-0.5 transition-transform">
+                  Apply
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
       </div>
