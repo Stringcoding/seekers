@@ -28,7 +28,12 @@ import {
   Globe,
   Award,
   UserCheck,
-  CheckCircle2
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Filter,
+  Eye
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -39,6 +44,7 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+import { Pagination } from '@/components/shared/pagination';
 
 // ============================================
 // TYPES
@@ -126,6 +132,8 @@ const SORT_OPTIONS = [
   { value: 'talent_pool', label: 'Talent Pool' },
 ];
 
+const ITEMS_PER_PAGE = 12;
+
 // ============================================
 // COMPONENT
 // ============================================
@@ -133,7 +141,6 @@ const SORT_OPTIONS = [
 export default function AdminUsersPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
-  // ✅ FIXED: Use individual toast methods
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
@@ -148,6 +155,13 @@ export default function AdminUsersPage() {
   const [filterVerified, setFilterVerified] = useState<string>('all');
   const [sortBy, setSortBy] = useState('newest');
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  // ✅ Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // ✅ Selection state for bulk actions
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
   // Form state for editing
   const [formData, setFormData] = useState<FormData>({
@@ -187,6 +201,43 @@ export default function AdminUsersPage() {
     fetchUsers();
   }, [isAdmin]);
 
+  // ✅ Real-time subscription for profile changes
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    const subscription = supabase
+      .channel('profiles-changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles' },
+        () => { fetchUsers(); }
+      )
+      .subscribe();
+
+    return () => { subscription.unsubscribe(); };
+  }, [isAdmin]);
+
+  // ✅ Real-time subscription for applications and saved jobs
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    const subscription = supabase
+      .channel('user-activity-changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'applications' },
+        () => { fetchUsers(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'saved_jobs' },
+        () => { fetchUsers(); }
+      )
+      .subscribe();
+
+    return () => { subscription.unsubscribe(); };
+  }, [isAdmin]);
+
   const fetchUsers = async () => {
     setIsLoading(true);
 
@@ -202,7 +253,6 @@ export default function AdminUsersPage() {
       // Fetch emails from auth.users (if available)
       let authUsers: any = null;
       try {
-        // This may not work if the service role key is not available
         const { data, error } = await supabase.auth.admin.listUsers();
         if (!error) {
           authUsers = data;
@@ -245,6 +295,8 @@ export default function AdminUsersPage() {
       );
 
       setUsers(usersWithCounts || []);
+      // ✅ Reset page when data changes
+      setCurrentPage(1);
     } catch (error: any) {
       console.error('Error fetching users:', error);
       addError('Failed to load users');
@@ -258,6 +310,30 @@ export default function AdminUsersPage() {
     await fetchUsers();
     setIsRefreshing(false);
     addSuccess('Users refreshed');
+  };
+
+  // ✅ Handle CSV Export
+  const handleExportCSV = () => {
+    const headers = ['Name', 'Username', 'Email', 'Role', 'Verified', 'Talent Pool', 'Location', 'Joined'];
+    const rows = filteredUsers.map(u => [
+      u.full_name || '',
+      u.username || '',
+      u.email || '',
+      u.role || 'user',
+      u.is_verified ? 'Yes' : 'No',
+      u.opt_in_talent_pool ? 'Yes' : 'No',
+      u.country || '',
+      new Date(u.created_at).toLocaleDateString()
+    ]);
+
+    const csv = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `users-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    addSuccess('CSV exported successfully');
   };
 
   const handleFormChange = (field: keyof FormData, value: any) => {
@@ -322,6 +398,61 @@ export default function AdminUsersPage() {
     }
   };
 
+  // ✅ Bulk delete handler
+  const handleBulkDelete = async () => {
+    if (selectedUsers.length === 0) return;
+    if (!confirm(`Are you sure you want to delete ${selectedUsers.length} users?`)) return;
+
+    setIsBulkDeleting(true);
+
+    try {
+      // Delete profiles
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .delete()
+        .in('id', selectedUsers);
+
+      if (profileError) throw profileError;
+
+      // Try to delete from auth (may fail without service role)
+      try {
+        for (const userId of selectedUsers) {
+          await supabase.auth.admin.deleteUser(userId);
+        }
+      } catch (e) {
+        console.warn('Auth user deletion skipped for some users:', e);
+      }
+
+      setUsers(prev => prev.filter(u => !selectedUsers.includes(u.id)));
+      setSelectedUsers([]);
+      addSuccess(`${selectedUsers.length} users deleted successfully`);
+
+    } catch (error: any) {
+      console.error('Error bulk deleting users:', error);
+      addError('Failed to delete users');
+    } finally {
+      setIsBulkDeleting(false);
+    }
+  };
+
+  // ✅ Select all toggle
+  const toggleSelectAll = () => {
+    if (selectedUsers.length === paginatedUsers.length) {
+      setSelectedUsers([]);
+    } else {
+      setSelectedUsers(paginatedUsers.map(u => u.id));
+    }
+  };
+
+  // ✅ Toggle single selection
+  const toggleSelection = (id: string) => {
+    setSelectedUsers(prev =>
+      prev.includes(id)
+        ? prev.filter(selectedId => selectedId !== id)
+        : [...prev, id]
+    );
+  };
+
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) return;
 
@@ -342,6 +473,7 @@ export default function AdminUsersPage() {
       }
 
       setUsers((prev) => prev.filter((u) => u.id !== id));
+      setSelectedUsers(prev => prev.filter(selectedId => selectedId !== id));
       addSuccess('User profile deleted');
     } catch (error: any) {
       console.error('Error deleting user:', error);
@@ -487,6 +619,17 @@ export default function AdminUsersPage() {
     }
   });
 
+  // ✅ Pagination
+  const paginatedUsers = sortedUsers.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterRole, filterTalentPool, filterVerified, sortBy]);
+
   // Skeleton Loader
   if (isLoading || authLoading) {
     return (
@@ -559,7 +702,15 @@ export default function AdminUsersPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <Button
+              onClick={handleExportCSV}
+              variant="outline"
+              className="rounded-xl backdrop-blur-md bg-background/50 border-white/10 hover:bg-background/80 transition-all gap-2"
+            >
+              <Download className="h-4 w-4" />
+              <span>Export CSV</span>
+            </Button>
             <Button
               onClick={handleRefresh}
               disabled={isRefreshing}
@@ -633,6 +784,40 @@ export default function AdminUsersPage() {
               <div className="text-[11px] text-muted-foreground uppercase font-semibold">Experienced</div>
             </div>
           </Card>
+        </div>
+      )}
+
+      {/* ✅ Bulk Actions Bar */}
+      {selectedUsers.length > 0 && (
+        <div className="flex items-center justify-between p-4 rounded-2xl bg-primary/10 border border-primary/20 backdrop-blur-md">
+          <span className="text-sm font-medium">
+            {selectedUsers.length} user{selectedUsers.length > 1 ? 's' : ''} selected
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedUsers([])}
+              className="h-8 text-xs rounded-xl"
+            >
+              <X className="h-3.5 w-3.5 mr-1" />
+              Deselect All
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={handleBulkDelete}
+              disabled={isBulkDeleting}
+              className="h-8 text-xs rounded-xl"
+            >
+              {isBulkDeleting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5 mr-1" />
+              )}
+              Delete Selected
+            </Button>
+          </div>
         </div>
       )}
 
@@ -726,300 +911,351 @@ export default function AdminUsersPage() {
 
       {/* Main Content Area */}
       {sortedUsers.length > 0 ? (
-        viewMode === 'grid' ? (
-          /* Grid View */
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {sortedUsers.map((u) => (
-              <Card
-                key={u.id}
-                className="p-6 rounded-3xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl hover:border-primary/40 hover:shadow-2xl hover:shadow-primary/5 transition-all flex flex-col justify-between space-y-4"
-              >
-                {editingId === u.id ? (
-                  /* Edit Mode Form */
-                  <div className="space-y-4">
-                    <div className="text-xs font-bold text-primary flex items-center gap-1 pb-2 border-b border-white/10">
-                      <Edit className="h-3.5 w-3.5" /> Editing User
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Full Name</label>
-                      <Input
-                        value={formData.full_name || ''}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('full_name', e.target.value)}
-                        className="rounded-xl bg-background/50 border-white/10 text-xs"
-                      />
-                      {formErrors.full_name && <p className="text-[11px] text-destructive mt-1">{formErrors.full_name}</p>}
-                    </div>
-
-                    <div>
-                      <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Username</label>
-                      <Input
-                        value={formData.username || ''}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('username', e.target.value)}
-                        className="rounded-xl bg-background/50 border-white/10 text-xs"
-                      />
-                      {formErrors.username && <p className="text-[11px] text-destructive mt-1">{formErrors.username}</p>}
-                    </div>
-
-                    <div>
-                      <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Role</label>
-                      <select
-                        value={formData.role || 'user'}
-                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('role', e.target.value)}
-                        className="w-full rounded-xl border border-white/10 bg-background/50 backdrop-blur-md px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
-                      >
-                        {ROLE_OPTIONS.map((r) => (
-                          <option key={r.value} value={r.value}>{r.label}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="flex gap-2 pt-2">
-                      <Button
-                        size="sm"
-                        onClick={() => handleUpdate(u.id)}
-                        disabled={isSubmitting}
-                        className="rounded-xl flex-1 gap-1 shadow-lg shadow-primary/20"
-                      >
-                        {isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                        Save
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={cancelEditing}
-                        className="rounded-xl border-white/10 gap-1"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                        Cancel
-                      </Button>
-                    </div>
+        <>
+          {viewMode === 'grid' ? (
+            /* Grid View */
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {paginatedUsers.map((u) => (
+                <Card
+                  key={u.id}
+                  className={cn(
+                    "p-6 rounded-3xl bg-card/40 backdrop-blur-xl border transition-all flex flex-col justify-between space-y-4",
+                    selectedUsers.includes(u.id)
+                      ? "border-primary ring-2 ring-primary/30 bg-primary/5"
+                      : "border-white/10 dark:border-white/5 hover:border-primary/40 hover:shadow-2xl hover:shadow-primary/5"
+                  )}
+                >
+                  {/* Selection Checkbox */}
+                  <div className="absolute top-3 left-3 z-10">
+                    <input
+                      type="checkbox"
+                      checked={selectedUsers.includes(u.id)}
+                      onChange={() => toggleSelection(u.id)}
+                      className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
+                      onClick={(e) => e.stopPropagation()}
+                    />
                   </div>
-                ) : (
-                  /* Standard Card Display */
-                  <>
-                    <div className="space-y-3">
-                      {/* Top Header */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary/30 to-purple-500/20 border border-white/10 flex items-center justify-center font-extrabold text-lg text-primary shadow-inner">
-                            {u.full_name?.charAt(0) || 'U'}
-                          </div>
-                          <div className="space-y-0.5">
-                            <h3 className="font-bold text-base leading-tight line-clamp-1">{u.full_name || 'User'}</h3>
-                            <p className="text-xs text-muted-foreground">@{u.username || 'username'}</p>
-                          </div>
-                        </div>
 
-                        <Badge variant="outline" className={cn('text-[10px] px-2.5 py-0.5 rounded-full capitalize border', getRoleBadgeClass(u.role || 'user'))}>
-                          {u.role?.replace('_', ' ') || 'user'}
-                        </Badge>
+                  {editingId === u.id ? (
+                    /* Edit Mode Form */
+                    <div className="space-y-4">
+                      <div className="text-xs font-bold text-primary flex items-center gap-1 pb-2 border-b border-white/10">
+                        <Edit className="h-3.5 w-3.5" /> Editing User
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Full Name</label>
+                        <Input
+                          value={formData.full_name || ''}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('full_name', e.target.value)}
+                          className="rounded-xl bg-background/50 border-white/10 text-xs"
+                        />
+                        {formErrors.full_name && <p className="text-[11px] text-destructive mt-1">{formErrors.full_name}</p>}
                       </div>
 
-                      {/* Contact & Meta */}
-                      <div className="space-y-1.5 text-xs text-muted-foreground pt-1">
-                        <p className="truncate font-mono text-[11px] bg-background/30 px-2.5 py-1 rounded-lg border border-white/5">
-                          {u.email || 'No email specified'}
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs pt-1">
-                          {u.country && (
-                            <span className="flex items-center gap-1">
-                              <MapPin className="h-3 w-3 text-primary" />
-                              {u.country}
-                            </span>
-                          )}
-                          {u.current_occupation && (
-                            <span className="flex items-center gap-1 line-clamp-1">
-                              <Briefcase className="h-3 w-3 text-sky-500" />
-                              {u.current_occupation}
-                            </span>
-                          )}
-                        </div>
+                      <div>
+                        <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Username</label>
+                        <Input
+                          value={formData.username || ''}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFormChange('username', e.target.value)}
+                          className="rounded-xl bg-background/50 border-white/10 text-xs"
+                        />
+                        {formErrors.username && <p className="text-[11px] text-destructive mt-1">{formErrors.username}</p>}
                       </div>
 
-                      {/* Feature Pills */}
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        {u.is_verified && (
-                          <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[10px] rounded-lg gap-1 px-2 py-0.5">
-                            <CheckCircle2 className="h-3 w-3" />
-                            Verified
-                          </Badge>
-                        )}
-                        {u.opt_in_talent_pool && (
-                          <Badge className="bg-purple-500/10 text-purple-500 border-purple-500/20 text-[10px] rounded-lg gap-1 px-2 py-0.5">
-                            <Sparkles className="h-3 w-3" />
-                            Talent Pool
-                          </Badge>
-                        )}
-                        {u.experience_level && (
-                          <Badge variant="outline" className="text-[10px] rounded-lg border-white/10 px-2 py-0.5">
-                            {EXPERIENCE_LEVELS.find((l) => l.value === u.experience_level)?.label || u.experience_level}
-                          </Badge>
-                        )}
+                      <div>
+                        <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Role</label>
+                        <select
+                          value={formData.role || 'user'}
+                          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleFormChange('role', e.target.value)}
+                          className="w-full rounded-xl border border-white/10 bg-background/50 backdrop-blur-md px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+                        >
+                          {ROLE_OPTIONS.map((r) => (
+                            <option key={r.value} value={r.value}>{r.label}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex gap-2 pt-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleUpdate(u.id)}
+                          disabled={isSubmitting}
+                          className="rounded-xl flex-1 gap-1 shadow-lg shadow-primary/20"
+                        >
+                          {isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                          Save
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={cancelEditing}
+                          className="rounded-xl border-white/10 gap-1"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          Cancel
+                        </Button>
                       </div>
                     </div>
-
-                    {/* Footer Actions & Stats */}
-                    <div className="flex items-center justify-between pt-3 border-t border-white/10 dark:border-white/5 text-xs">
-                      <div className="flex items-center gap-3 text-muted-foreground font-medium">
-                        <span className="flex items-center gap-1" title="Saved Jobs">
-                          <Bookmark className="h-3.5 w-3.5 text-amber-500" />
-                          {u.saved_jobs_count || 0}
-                        </span>
-                        <span className="flex items-center gap-1" title="Applications Submitted">
-                          <Briefcase className="h-3.5 w-3.5 text-primary" />
-                          {u.applications_count || 0}
-                        </span>
-                      </div>
-
-                      {/* Quick Icon Actions */}
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => startEditing(u)}
-                          className="p-1.5 rounded-xl hover:bg-background/80 text-muted-foreground hover:text-foreground transition-all"
-                          title="Edit User"
-                        >
-                          <Edit className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleVerified(u.id, u.is_verified || false)}
-                          className={cn(
-                            'p-1.5 rounded-xl transition-all',
-                            u.is_verified ? 'text-emerald-500 hover:bg-emerald-500/10' : 'text-muted-foreground hover:bg-background/80'
-                          )}
-                          title={u.is_verified ? 'Unverify User' : 'Verify User'}
-                        >
-                          <Shield className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleRole(u.id, u.role || 'user')}
-                          className={cn(
-                            'p-1.5 rounded-xl transition-all',
-                            u.role === 'admin' ? 'text-amber-500 hover:bg-amber-500/10' : 'text-muted-foreground hover:bg-background/80'
-                          )}
-                          title="Toggle Admin Privilege"
-                        >
-                          <Crown className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(u.id)}
-                          className="p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all"
-                          title="Delete User"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </Card>
-            ))}
-          </div>
-        ) : (
-          /* List Table View */
-          <Card className="rounded-3xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-white/10 bg-background/20 text-muted-foreground font-semibold uppercase tracking-wider">
-                    <th className="px-6 py-4">User</th>
-                    <th className="px-6 py-4">Email</th>
-                    <th className="px-6 py-4">Role</th>
-                    <th className="px-6 py-4">Status</th>
-                    <th className="px-6 py-4">Location</th>
-                    <th className="px-6 py-4">Joined</th>
-                    <th className="px-6 py-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {sortedUsers.map((u) => (
-                    <tr key={u.id} className="hover:bg-background/30 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center font-bold text-primary shrink-0">
-                            {u.full_name?.charAt(0) || 'U'}
+                  ) : (
+                    /* Standard Card Display */
+                    <>
+                      <div className="space-y-3">
+                        {/* Top Header */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary/30 to-purple-500/20 border border-white/10 flex items-center justify-center font-extrabold text-lg text-primary shadow-inner">
+                              {u.full_name?.charAt(0) || 'U'}
+                            </div>
+                            <div className="space-y-0.5">
+                              <h3 className="font-bold text-base leading-tight line-clamp-1">{u.full_name || 'User'}</h3>
+                              <p className="text-xs text-muted-foreground">@{u.username || 'username'}</p>
+                            </div>
                           </div>
-                          <div>
-                            <div className="font-bold text-sm text-foreground">{u.full_name || 'User'}</div>
-                            <div className="text-[11px] text-muted-foreground">@{u.username || 'username'}</div>
+
+                          <Badge variant="outline" className={cn('text-[10px] px-2.5 py-0.5 rounded-full capitalize border', getRoleBadgeClass(u.role || 'user'))}>
+                            {u.role?.replace('_', ' ') || 'user'}
+                          </Badge>
+                        </div>
+
+                        {/* Contact & Meta */}
+                        <div className="space-y-1.5 text-xs text-muted-foreground pt-1">
+                          <p className="truncate font-mono text-[11px] bg-background/30 px-2.5 py-1 rounded-lg border border-white/5">
+                            {u.email || 'No email specified'}
+                          </p>
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs pt-1">
+                            {u.country && (
+                              <span className="flex items-center gap-1">
+                                <MapPin className="h-3 w-3 text-primary" />
+                                {u.country}
+                              </span>
+                            )}
+                            {u.current_occupation && (
+                              <span className="flex items-center gap-1 line-clamp-1">
+                                <Briefcase className="h-3 w-3 text-sky-500" />
+                                {u.current_occupation}
+                              </span>
+                            )}
                           </div>
                         </div>
-                      </td>
-                      <td className="px-6 py-4 font-mono text-[11px] text-muted-foreground">
-                        {u.email || '—'}
-                      </td>
-                      <td className="px-6 py-4">
-                        <Badge variant="outline" className={cn('text-[10px] px-2 py-0.5 rounded-full capitalize', getRoleBadgeClass(u.role || 'user'))}>
-                          {u.role?.replace('_', ' ') || 'user'}
-                        </Badge>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-1.5">
+
+                        {/* Feature Pills */}
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
                           {u.is_verified && (
-                            <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[10px] rounded-lg px-2 py-0.5">
+                            <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[10px] rounded-lg gap-1 px-2 py-0.5">
+                              <CheckCircle2 className="h-3 w-3" />
                               Verified
                             </Badge>
                           )}
                           {u.opt_in_talent_pool && (
-                            <Badge className="bg-purple-500/10 text-purple-500 border-purple-500/20 text-[10px] rounded-lg px-2 py-0.5">
+                            <Badge className="bg-purple-500/10 text-purple-500 border-purple-500/20 text-[10px] rounded-lg gap-1 px-2 py-0.5">
+                              <Sparkles className="h-3 w-3" />
                               Talent Pool
                             </Badge>
                           )}
+                          {u.experience_level && (
+                            <Badge variant="outline" className="text-[10px] rounded-lg border-white/10 px-2 py-0.5">
+                              {EXPERIENCE_LEVELS.find((l) => l.value === u.experience_level)?.label || u.experience_level}
+                            </Badge>
+                          )}
                         </div>
-                      </td>
-                      <td className="px-6 py-4 text-muted-foreground">
-                        {u.country || '—'}
-                      </td>
-                      <td className="px-6 py-4 text-muted-foreground">
-                        {u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
+                      </div>
+
+                      {/* Footer Actions & Stats */}
+                      <div className="flex items-center justify-between pt-3 border-t border-white/10 dark:border-white/5 text-xs">
+                        <div className="flex items-center gap-3 text-muted-foreground font-medium">
+                          <span className="flex items-center gap-1" title="Saved Jobs">
+                            <Bookmark className="h-3.5 w-3.5 text-amber-500" />
+                            {u.saved_jobs_count || 0}
+                          </span>
+                          <span className="flex items-center gap-1" title="Applications Submitted">
+                            <Briefcase className="h-3.5 w-3.5 text-primary" />
+                            {u.applications_count || 0}
+                          </span>
+                        </div>
+
+                        {/* Quick Icon Actions */}
+                        <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => startEditing(u)}
-                            className="p-1.5 rounded-lg hover:bg-background/80 text-muted-foreground hover:text-foreground transition-all"
-                            title="Edit"
+                            className="p-1.5 rounded-xl hover:bg-background/80 text-muted-foreground hover:text-foreground transition-all"
+                            title="Edit User"
                           >
-                            <Edit className="h-4 w-4" />
+                            <Edit className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleToggleVerified(u.id, u.is_verified || false)}
-                            className={cn('p-1.5 rounded-lg transition-all', u.is_verified ? 'text-emerald-500' : 'text-muted-foreground')}
-                            title={u.is_verified ? 'Unverify' : 'Verify'}
+                            className={cn(
+                              'p-1.5 rounded-xl transition-all',
+                              u.is_verified ? 'text-emerald-500 hover:bg-emerald-500/10' : 'text-muted-foreground hover:bg-background/80'
+                            )}
+                            title={u.is_verified ? 'Unverify User' : 'Verify User'}
                           >
-                            <Shield className="h-4 w-4" />
+                            <Shield className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleToggleRole(u.id, u.role || 'user')}
-                            className={cn('p-1.5 rounded-lg transition-all', u.role === 'admin' ? 'text-amber-500' : 'text-muted-foreground')}
-                            title="Toggle Admin"
+                            className={cn(
+                              'p-1.5 rounded-xl transition-all',
+                              u.role === 'admin' ? 'text-amber-500 hover:bg-amber-500/10' : 'text-muted-foreground hover:bg-background/80'
+                            )}
+                            title="Toggle Admin Privilege"
                           >
-                            <Crown className="h-4 w-4" />
+                            <Crown className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDelete(u.id)}
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive transition-all"
-                            title="Delete"
+                            className="p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all"
+                            title="Delete User"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                    </>
+                  )}
+                </Card>
+              ))}
             </div>
-          </Card>
-        )
+          ) : (
+            /* List Table View */
+            <Card className="rounded-3xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-white/10 bg-background/20 text-muted-foreground font-semibold uppercase tracking-wider">
+                      <th className="px-6 py-4 w-10">
+                        <input
+                          type="checkbox"
+                          checked={selectedUsers.length === paginatedUsers.length && paginatedUsers.length > 0}
+                          onChange={toggleSelectAll}
+                          className="rounded border-border text-primary focus:ring-primary/40"
+                        />
+                      </th>
+                      <th className="px-6 py-4">User</th>
+                      <th className="px-6 py-4">Email</th>
+                      <th className="px-6 py-4">Role</th>
+                      <th className="px-6 py-4">Status</th>
+                      <th className="px-6 py-4">Location</th>
+                      <th className="px-6 py-4">Joined</th>
+                      <th className="px-6 py-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {paginatedUsers.map((u) => (
+                      <tr key={u.id} className={cn(
+                        "hover:bg-background/30 transition-colors",
+                        selectedUsers.includes(u.id) && "bg-primary/5"
+                      )}>
+                        <td className="px-6 py-4">
+                          <input
+                            type="checkbox"
+                            checked={selectedUsers.includes(u.id)}
+                            onChange={() => toggleSelection(u.id)}
+                            className="rounded border-border text-primary focus:ring-primary/40"
+                          />
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center font-bold text-primary shrink-0">
+                              {u.full_name?.charAt(0) || 'U'}
+                            </div>
+                            <div>
+                              <div className="font-bold text-sm text-foreground">{u.full_name || 'User'}</div>
+                              <div className="text-[11px] text-muted-foreground">@{u.username || 'username'}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 font-mono text-[11px] text-muted-foreground">
+                          {u.email || '—'}
+                        </td>
+                        <td className="px-6 py-4">
+                          <Badge variant="outline" className={cn('text-[10px] px-2 py-0.5 rounded-full capitalize', getRoleBadgeClass(u.role || 'user'))}>
+                            {u.role?.replace('_', ' ') || 'user'}
+                          </Badge>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-1.5">
+                            {u.is_verified && (
+                              <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[10px] rounded-lg px-2 py-0.5">
+                                Verified
+                              </Badge>
+                            )}
+                            {u.opt_in_talent_pool && (
+                              <Badge className="bg-purple-500/10 text-purple-500 border-purple-500/20 text-[10px] rounded-lg px-2 py-0.5">
+                                Talent Pool
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-muted-foreground">
+                          {u.country || '—'}
+                        </td>
+                        <td className="px-6 py-4 text-muted-foreground">
+                          {u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => startEditing(u)}
+                              className="p-1.5 rounded-lg hover:bg-background/80 text-muted-foreground hover:text-foreground transition-all"
+                              title="Edit"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleVerified(u.id, u.is_verified || false)}
+                              className={cn('p-1.5 rounded-lg transition-all', u.is_verified ? 'text-emerald-500' : 'text-muted-foreground')}
+                              title={u.is_verified ? 'Unverify' : 'Verify'}
+                            >
+                              <Shield className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleRole(u.id, u.role || 'user')}
+                              className={cn('p-1.5 rounded-lg transition-all', u.role === 'admin' ? 'text-amber-500' : 'text-muted-foreground')}
+                              title="Toggle Admin"
+                            >
+                              <Crown className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(u.id)}
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive transition-all"
+                              title="Delete"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+
+          {/* ✅ Pagination */}
+          {sortedUsers.length > ITEMS_PER_PAGE && (
+            <div className="flex items-center justify-between pt-4">
+              <p className="text-sm text-muted-foreground">
+                Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, sortedUsers.length)} of {sortedUsers.length} users
+              </p>
+              <Pagination
+                currentPage={currentPage}
+                totalPages={Math.ceil(sortedUsers.length / ITEMS_PER_PAGE)}
+                onPageChange={setCurrentPage}
+              />
+            </div>
+          )}
+        </>
       ) : (
         /* Empty Search State */
         <Card className="p-16 text-center rounded-3xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl space-y-4">
