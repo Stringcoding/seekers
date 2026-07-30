@@ -4,6 +4,7 @@ import { JobSearch } from '@/components/jobs/job-search';
 import { JobList } from '@/components/jobs/job-list';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils/cn';
 import {
   TrendingUp,
   Zap,
