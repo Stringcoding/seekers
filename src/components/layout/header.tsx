@@ -3,10 +3,9 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { CountrySelector } from './country-selector';
+import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ThemeToggle } from '@/components/shared/theme-toggle';
 import {
   Briefcase,
   Clock,
@@ -16,12 +15,18 @@ import {
   Sparkles,
   LogIn,
   UserPlus,
-  ChevronRight
+  ChevronRight,
+  LayoutDashboard,
+  User,
+  LogOut,
+  ChevronDown
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useAuth } from '@/providers/auth-provider';
 
 export const Header = () => {
   const pathname = usePathname();
+  const { user, loading, signOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -107,6 +112,23 @@ export const Header = () => {
     return pathname?.startsWith(href);
   };
 
+  const handleSignOut = async () => {
+    await signOut();
+  };
+
+  // Get user's display name or fallback
+  const getUserDisplayName = () => {
+    if (!user) return null;
+    return user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
+  };
+
+  // Get user's avatar initial
+  const getUserInitial = () => {
+    if (!user) return 'U';
+    const name = getUserDisplayName();
+    return name?.charAt(0).toUpperCase() || 'U';
+  };
+
   if (!mounted) return null;
 
   return (
@@ -185,22 +207,45 @@ export const Header = () => {
 
             {/* Desktop Actions */}
             <div className="flex items-center gap-2 md:gap-3">
-              <CountrySelector />
               <ThemeToggle />
 
               <div className="hidden md:flex items-center gap-2 pl-2 border-l border-border/60">
-                <Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground hover:text-foreground h-9">
-                  <Link href="/sign-in">
-                    <LogIn className="h-3.5 w-3.5 mr-1.5" />
-                    Sign In
-                  </Link>
-                </Button>
-                <Button size="sm" asChild className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-sm shadow-primary/20 h-9 font-medium">
-                  <Link href="/sign-up">
-                    <UserPlus className="h-3.5 w-3.5 mr-1.5" />
-                    Get Started
-                  </Link>
-                </Button>
+                {loading ? (
+                  <div className="h-9 w-24 animate-pulse bg-muted/50 rounded-xl" />
+                ) : user ? (
+                  <>
+                    <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-sm shadow-primary/20 h-9 font-medium gap-1.5">
+                      <Link href="/dashboard">
+                        <LayoutDashboard className="h-3.5 w-3.5" />
+                        Dashboard
+                      </Link>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleSignOut}
+                      className="text-xs h-9 border-border/60 text-muted-foreground hover:text-destructive hover:border-destructive/30 gap-1.5"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Sign Out
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground hover:text-foreground h-9 gap-1.5">
+                      <Link href="/sign-in">
+                        <LogIn className="h-3.5 w-3.5" />
+                        Sign In
+                      </Link>
+                    </Button>
+                    <Button size="sm" asChild className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-sm shadow-primary/20 h-9 font-medium gap-1.5">
+                      <Link href="/sign-up">
+                        <UserPlus className="h-3.5 w-3.5" />
+                        Get Started
+                      </Link>
+                    </Button>
+                  </>
+                )}
               </div>
 
               {/* Hamburger Button for Mobile */}
@@ -298,18 +343,41 @@ export const Header = () => {
 
           {/* Mobile Auth Actions */}
           <div className="pt-3 border-t space-y-2">
-            <Button variant="outline" asChild className="w-full justify-center h-10 border-border">
-              <Link href="/sign-in">
-                <LogIn className="h-4 w-4 mr-2" />
-                Sign In
-              </Link>
-            </Button>
-            <Button asChild className="w-full justify-center h-10 bg-primary hover:bg-primary/90 text-primary-foreground">
-              <Link href="/sign-up">
-                <UserPlus className="h-4 w-4 mr-2" />
-                Get Started Free
-              </Link>
-            </Button>
+            {loading ? (
+              <div className="h-10 w-full animate-pulse bg-muted/50 rounded-xl" />
+            ) : user ? (
+              <>
+                <Button asChild className="w-full justify-center h-10 bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
+                  <Link href="/dashboard">
+                    <LayoutDashboard className="h-4 w-4" />
+                    Dashboard
+                  </Link>
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={handleSignOut}
+                  className="w-full justify-center h-10 border-border text-muted-foreground hover:text-destructive hover:border-destructive/30 gap-2"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign Out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" asChild className="w-full justify-center h-10 border-border gap-2">
+                  <Link href="/sign-in">
+                    <LogIn className="h-4 w-4" />
+                    Sign In
+                  </Link>
+                </Button>
+                <Button asChild className="w-full justify-center h-10 bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
+                  <Link href="/sign-up">
+                    <UserPlus className="h-4 w-4" />
+                    Get Started Free
+                  </Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>
