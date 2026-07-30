@@ -28,7 +28,7 @@ import {
   Timer,
   CreditCard,
   Layers,
-  Tag,
+  Trash2,
   FileText,
   ListChecks,
   Gift,
@@ -59,7 +59,14 @@ import {
   Crown,
   Sparkle,
   Wand2,
-  Zap as ZapIcon
+  Zap as ZapIcon,
+  Settings,
+  Bookmark,
+  Tag,
+  Filter,
+  RefreshCw,
+  Edit,
+  ExternalLink
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
