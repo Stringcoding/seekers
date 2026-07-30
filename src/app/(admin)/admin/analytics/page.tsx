@@ -37,7 +37,7 @@ import {
   Rocket,
   Wand2,
   Sparkle,
-  ZapIcon,
+  ZapIcon, // ✅ Keep this one
   Settings,
   Bookmark,
   Tag,
@@ -67,7 +67,6 @@ import {
   DollarSign as DollarSignIcon,
   Globe as GlobeIcon,
   Layers as LayersIcon,
-  Zap as ZapIcon,
   Eye as EyeIcon,
   Percent as PercentIcon,
 } from 'lucide-react';
