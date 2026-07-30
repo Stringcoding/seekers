@@ -94,13 +94,49 @@ const SORT_OPTIONS = [
 ];
 
 // ============================================
+// SALARY HELPER FUNCTIONS
+// ============================================
+
+const SALARY_TYPE_LABELS: Record<string, string> = {
+  hourly: '/hr',
+  yearly: '/yr',
+  monthly: '/mo',
+  'per-project': '/project',
+  'per-task': '/task',
+};
+
+const getSalaryTypeLabel = (type?: string | null): string => {
+  if (!type) return '';
+  return SALARY_TYPE_LABELS[type] || '';
+};
+
+const formatSalaryDisplay = (job: any): string => {
+  if (!job) return 'N/A';
+  
+  let salaryDisplay = 'N/A';
+  if (job.salary) {
+    salaryDisplay = job.salary;
+  } else if (job.salary_min && job.salary_max) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+  } else if (job.salary_min) {
+    const currency = job.salary_currency || '$';
+    salaryDisplay = `${currency}${job.salary_min.toLocaleString()}+`;
+  } else {
+    return 'Negotiable';
+  }
+  
+  const suffix = getSalaryTypeLabel(job.salary_type);
+  return suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
+};
+
+// ============================================
 // COMPONENT
 // ============================================
 
 export default function SavedJobsPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  // ✅ FIXED: Use individual toast methods
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
@@ -285,28 +321,6 @@ export default function SavedJobsPage() {
   };
 
   // Helpers
-  const formatSalary = (job: any) => {
-    if (!job) return 'N/A';
-    if (job.salary) return job.salary;
-    if (job.salary_min && job.salary_max) {
-      const currency = job.salary_currency || '$';
-      return `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
-    }
-    return 'Negotiable';
-  };
-
-  // ✅ FIXED: Accept null values
-  const getSalaryTypeLabel = (type?: string | null) => {
-    const labels: Record<string, string> = {
-      'hourly': '/hr',
-      'yearly': '/yr',
-      'monthly': '/mo',
-      'per-project': '/proj',
-      'per-task': '/task',
-    };
-    return labels[type || ''] || '';
-  };
-
   const getExperienceLabel = (level?: string) => {
     const labels: Record<string, string> = {
       'entry': 'Entry Level',
@@ -599,7 +613,7 @@ export default function SavedJobsPage() {
                     )}
                   </div>
 
-                  {/* Meta Information Pills */}
+                  {/* Meta Information Pills - UPDATED with salary suffix */}
                   <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mb-4">
                     <div className="flex items-center gap-1.5 p-2 rounded-xl bg-white/40 dark:bg-slate-800/40 border border-white/20 dark:border-white/5 backdrop-blur-sm">
                       <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
@@ -609,7 +623,7 @@ export default function SavedJobsPage() {
                     <div className="flex items-center gap-1.5 p-2 rounded-xl bg-white/40 dark:bg-slate-800/40 border border-white/20 dark:border-white/5 backdrop-blur-sm">
                       <DollarSign className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                       <span className="font-semibold text-foreground truncate">
-                        {formatSalary(job)}{getSalaryTypeLabel(job?.salary_type)}
+                        {formatSalaryDisplay(job)}
                       </span>
                     </div>
                   </div>
