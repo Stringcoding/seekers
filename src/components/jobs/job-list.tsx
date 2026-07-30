@@ -129,6 +129,7 @@ interface JobListProps {
   category?: string;
   sort?: string;
   remote?: string;
+  page?: number;
 }
 
 // ============================================
@@ -203,6 +204,7 @@ export const JobList = ({
   category: categoryProp,
   sort: sortProp,
   remote: remoteProp,
+  page: pageProp = 1,
 }: JobListProps) => {
   const { user } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -219,7 +221,7 @@ export const JobList = ({
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedExperience, setSelectedExperience] = useState<string[]>([]);
   const [selectedRemote, setSelectedRemote] = useState(remoteProp === 'true');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(pageProp);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
@@ -228,6 +230,20 @@ export const JobList = ({
 
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  // Sync sortBy with sortProp
+  useEffect(() => {
+    if (sortProp && sortProp !== sortBy) {
+      setSortBy(sortProp);
+    }
+  }, [sortProp]);
+
+  // Sync page with pageProp
+  useEffect(() => {
+    if (pageProp && pageProp !== page) {
+      setPage(pageProp);
+    }
+  }, [pageProp]);
 
   // Fetch jobs from Supabase
   const fetchJobs = useCallback(async (pageNum: number, append: boolean = false) => {
@@ -295,7 +311,6 @@ export const JobList = ({
       }
 
       if (categoryProp) {
-        // Filter by category through job_categories
         const { data: categoryJobs } = await supabase
           .from('job_categories')
           .select('job_id')
@@ -531,8 +546,8 @@ export const JobList = ({
     }
 
     setLoading(true);
-    fetchJobs(1, false);
-  }, [fetchJobs, initialJobs]);
+    fetchJobs(page, false);
+  }, [fetchJobs, initialJobs, page]);
 
   // Re-fetch when sort changes
   useEffect(() => {
@@ -547,6 +562,12 @@ export const JobList = ({
     setPage(1);
     fetchJobs(1, false);
   }, [selectedRemote, fetchJobs, initialJobs]);
+
+  // Re-fetch when page changes
+  useEffect(() => {
+    if (initialJobs.length > 0) return;
+    fetchJobs(page, false);
+  }, [page, fetchJobs, initialJobs]);
 
   const handleViewModeChange = (mode: 'grid' | 'list') => {
     setInternalViewMode(mode);
@@ -1065,8 +1086,8 @@ export const JobList = ({
         </div>
       )}
 
-      {/* Infinite Scroll Trigger */}
-      {hasMore && filteredJobs.length > 0 && (
+      {/* Infinite Scroll Trigger - Only show if not using server pagination */}
+      {!pageProp && hasMore && filteredJobs.length > 0 && (
         <div ref={loadMoreRef} className="py-8 text-center flex justify-center items-center">
           {loadingMore ? (
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted/50 border border-border/50 text-xs text-muted-foreground">
