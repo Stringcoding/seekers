@@ -1,5 +1,4 @@
 
-
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client'; // Use client-side Supabase
 import { JobSearch } from '@/components/jobs/job-search';
