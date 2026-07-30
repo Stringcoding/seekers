@@ -7,84 +7,32 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
 import { getUserCountry, getCountryName, getCountryFlag } from '@/lib/utils/country';
 import {
-  TrendingUp,
-  Zap,
-  Globe,
-  Briefcase,
+  Sparkles,
   ArrowRight,
   Shield,
   Clock,
   Users,
-  Award,
-  Sparkles,
+  Briefcase,
   Building2,
-  SlidersHorizontal,
   MapPin,
   Mail,
-  CheckCircle2,
   Rocket,
   Star,
-  Flame,
-  Crown,
   BadgeCheck,
-  Calendar,
-  Eye,
-  Bookmark,
-  Share2,
-  Link2,
   Filter,
-  ChevronDown,
-  ChevronUp,
-  Plus,
-  Minus,
-  X,
-  Search,
-  Menu,
-  Home,
-  Info,
-  Settings,
-  User,
-  LogIn,
-  LogOut,
-  Bell,
-  MessageSquare,
-  Heart,
-  ThumbsUp,
-  TrendingDown,
-  BarChart3,
-  PieChart,
-  Layers,
-  Target,
-  Award as AwardIcon,
-  Crown as CrownIcon,
-  Zap as ZapIcon,
-  Flame as FlameIcon,
-  Sparkle,
-  Wand2,
-  RefreshCw,
+  Globe,
+  CheckCircle2,
   Clock as ClockIcon,
-  Calendar as CalendarIcon,
   Users as UsersIcon,
   Briefcase as BriefcaseIcon,
-  Building2 as Building2Icon,
-  Globe as GlobeIcon,
-  Shield as ShieldIcon,
-  CheckCircle2 as CheckCircleIcon,
-  ArrowRight as ArrowRightIcon,
   Mail as MailIcon,
   MapPin as MapPinIcon,
   Star as StarIcon,
-  Eye as EyeIcon,
-  Bookmark as BookmarkIcon,
-  Share2 as Share2Icon,
-  Link2 as Link2Icon,
   Filter as FilterIcon,
-  ChevronDown as ChevronDownIcon,
-  ChevronUp as ChevronUpIcon,
-  Plus as PlusIcon,
-  Minus as MinusIcon,
-  X as XIcon,
-  Search as SearchIcon,
+  Globe as GlobeIcon,
+  Shield as ShieldIcon,
+  CheckCircle2 as CheckCircleIcon,
+  Zap as ZapIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -101,15 +49,6 @@ interface Category {
   slug: string;
   icon: string | null;
   count: number;
-}
-
-interface Company {
-  id: string;
-  name: string;
-  slug: string;
-  logo_url: string | null;
-  is_verified: boolean;
-  job_count?: number;
 }
 
 interface Stats {
@@ -136,7 +75,6 @@ function LocationBannerClient({ countryCode, countryName, countryFlag }: {
   countryName: string; 
   countryFlag: string;
 }) {
-  // This client component handles the hydration-safe display
   return (
     <div className="mt-4 p-3 rounded-2xl bg-primary/5 border border-primary/15 flex items-center justify-between backdrop-blur-md">
       <div className="flex items-center gap-2 text-xs md:text-sm font-medium">
@@ -157,15 +95,16 @@ function LocationBannerClient({ countryCode, countryName, countryFlag }: {
 // MAIN COMPONENT
 // ============================================
 
-export default async function HomePage({ searchParams }: { searchParams?: any }) {
-  // Extract search/filter params
-  const currentCategory = searchParams?.category || '';
-  const currentType = searchParams?.type || '';
-  const currentQuery = searchParams?.q || '';
-  const currentSort = searchParams?.sort || 'featured';
-  const currentRemote = searchParams?.remote || '';
-  const currentCountry = searchParams?.country || '';
-  const currentPage = parseInt(searchParams?.page || '1');
+export default async function HomePage({ searchParams }: { searchParams?: Promise<any> | any }) {
+  // Await searchParams for Next.js 15+ compatibility
+  const params = await searchParams || {};
+  const currentCategory = params.category || '';
+  const currentType = params.type || '';
+  const currentQuery = params.q || '';
+  const currentSort = params.sort || 'featured';
+  const currentRemote = params.remote || '';
+  const currentCountry = params.country || '';
+  const currentPage = parseInt(params.page || '1');
 
   const supabase = await createClient();
 
@@ -181,41 +120,35 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
   // 2. FETCH ALL STATS
   // ============================================
 
-  // Total Jobs
   const { count: totalJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true);
 
-  // Featured Jobs
   const { count: featuredJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
     .eq('is_featured', true);
 
-  // Urgent Jobs
   const { count: urgentJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
     .eq('is_urgent', true);
 
-  // Remote Jobs
   const { count: remoteJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
     .eq('is_remote', true);
 
-  // One-Time Gigs
   const { count: oneTimeGigsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
     .eq('employment_type', 'one-time-gig');
 
-  // New Jobs Today
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const { count: newJobsToday } = await supabase
@@ -224,12 +157,10 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     .eq('is_active', true)
     .gte('posted_at', today.toISOString());
 
-  // Total Companies
   const { count: totalCompaniesCount } = await supabase
     .from('companies')
     .select('*', { count: 'exact', head: true });
 
-  // Active Companies (with active jobs)
   const { data: activeCompaniesData } = await supabase
     .from('jobs')
     .select('company_id')
@@ -240,17 +171,14 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     ? new Set(activeCompaniesData.map(j => j.company_id)).size 
     : 0;
 
-  // Total Applications
   const { count: totalApplicationsCount } = await supabase
     .from('applications')
     .select('*', { count: 'exact', head: true });
 
-  // Total Users
   const { count: totalUsersCount } = await supabase
     .from('profiles')
     .select('*', { count: 'exact', head: true });
 
-  // Unique Countries from jobs
   const { data: countriesData } = await supabase
     .from('jobs')
     .select('countries')
@@ -318,14 +246,12 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     });
   }
 
-  // Update counts
   for (const [id, count] of Object.entries(categoryCounts)) {
     if (categoryMap[id]) {
       categoryMap[id].count = count;
     }
   }
 
-  // Sort categories by count (descending) and get top 10
   const categories = Object.values(categoryMap)
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
@@ -340,7 +266,6 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     .eq('is_verified', true)
     .limit(20);
 
-  // Get job counts for each company
   const companiesWithCounts = await Promise.all(
     (companiesData || []).map(async (company: any) => {
       const { count } = await supabase
@@ -356,7 +281,6 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     })
   );
 
-  // Sort by job count and get top 12
   const companies = companiesWithCounts
     .sort((a, b) => (b.job_count || 0) - (a.job_count || 0))
     .slice(0, 12);
@@ -390,7 +314,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     .limit(6);
 
   // ============================================
-  // 6. FETCH TOTAL JOB COUNT FOR PAGINATION
+  // 6. FETCH TOTAL JOB COUNT FOR PAGINATION & FILTERS
   // ============================================
 
   let totalJobsQuery = supabase
@@ -398,16 +322,26 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true);
 
-  // Apply filters to count
+  // FIXED: Resolve category slug to category ID before querying junction table
   if (currentCategory) {
-    const { data: categoryJobs } = await supabase
-      .from('job_categories')
-      .select('job_id')
-      .eq('category_id', currentCategory);
+    const { data: matchedCat } = await supabase
+      .from('categories')
+      .select('id')
+      .eq('slug', currentCategory)
+      .single();
 
-    const jobIds = categoryJobs?.map(j => j.job_id) || [];
-    if (jobIds.length > 0) {
-      totalJobsQuery = totalJobsQuery.in('id', jobIds);
+    if (matchedCat) {
+      const { data: categoryJobs } = await supabase
+        .from('job_categories')
+        .select('job_id')
+        .eq('category_id', matchedCat.id);
+
+      const jobIds = categoryJobs?.map(j => j.job_id) || [];
+      if (jobIds.length > 0) {
+        totalJobsQuery = totalJobsQuery.in('id', jobIds);
+      } else {
+        totalJobsQuery = totalJobsQuery.eq('id', 'none');
+      }
     } else {
       totalJobsQuery = totalJobsQuery.eq('id', 'none');
     }
@@ -423,7 +357,6 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
 
   const { count: totalFilteredJobs } = await totalJobsQuery;
 
-  // Calculate pagination
   const ITEMS_PER_PAGE = 7;
   const totalPages = Math.ceil((totalFilteredJobs || 0) / ITEMS_PER_PAGE);
 
@@ -431,7 +364,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
   // 7. BUILD URL HELPERS
   // ============================================
 
-  const buildUrl = (params: Record<string, string>) => {
+  const buildUrl = (overrideParams: Record<string, string>) => {
     const urlParams = new URLSearchParams();
     if (currentCategory) urlParams.set('category', currentCategory);
     if (currentType) urlParams.set('type', currentType);
@@ -439,8 +372,13 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
     if (currentSort) urlParams.set('sort', currentSort);
     if (currentRemote) urlParams.set('remote', currentRemote);
     if (currentCountry) urlParams.set('country', currentCountry);
-    Object.entries(params).forEach(([key, value]) => {
-      if (value) urlParams.set(key, value);
+    
+    Object.entries(overrideParams).forEach(([key, value]) => {
+      if (value) {
+        urlParams.set(key, value);
+      } else {
+        urlParams.delete(key);
+      }
     });
     return `/?${urlParams.toString()}`;
   };
@@ -454,17 +392,14 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
 
       {/* ==================== HERO SECTION ==================== */}
       <section className="relative pt-6 pb-8 md:pt-12 md:pb-12 overflow-hidden">
-        {/* Glassmorphic Background Blur Orbs */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-primary/10 rounded-full blur-[120px] opacity-70" />
           <div className="absolute top-40 -left-20 w-72 h-72 bg-primary/15 rounded-full blur-[90px]" />
           <div className="absolute top-60 -right-20 w-80 h-80 bg-blue-500/10 rounded-full blur-[100px]" />
-          <div className="absolute bottom-0 left-1/3 w-96 h-96 bg-purple-500/5 rounded-full blur-[100px]" />
         </div>
 
         <div className="container mx-auto px-4 max-w-5xl">
 
-          {/* Main Hero Header */}
           <div className="text-center max-w-3xl mx-auto mb-8">
             <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 text-primary px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide uppercase mb-4 backdrop-blur-md shadow-sm">
               <Sparkles className="h-3.5 w-3.5 animate-pulse" />
@@ -491,7 +426,6 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               </span>
             </p>
 
-            {/* Quick Stats Bar */}
             <div className="flex flex-wrap justify-center gap-4 mt-4 text-xs">
               <div className="flex items-center gap-1.5">
                 <ClockIcon className="h-3.5 w-3.5 text-primary" />
@@ -511,12 +445,10 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
             </div>
           </div>
 
-          {/* Glass Card Container (App Shell) */}
           <div className="p-4 sm:p-6 rounded-3xl bg-card/60 border border-border/60 shadow-xl shadow-primary/5 backdrop-blur-xl transition-all">
 
-            {/* Top Segmented Navigation Bar */}
             <div className="flex items-center bg-muted/60 p-1.5 rounded-2xl border border-border/50 mb-5 max-w-lg mx-auto">
-              <Link href="/" className="flex-1">
+              <Link href={buildUrl({ type: '' })} className="flex-1">
                 <button className={`w-full py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all text-center ${!currentType ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
                   All
                 </button>
@@ -543,7 +475,6 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               </Link>
             </div>
 
-            {/* Main Search Input Area */}
             <div className="flex gap-2 mb-5">
               <div className="flex-1 relative">
                 <JobSearch />
@@ -559,83 +490,54 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
             {/* Category Pills */}
             <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none mb-4 text-xs">
               <span className="text-muted-foreground shrink-0 font-medium mr-1">Popular:</span>
-              {categories.length > 0 ? (
-                categories.map((cat) => {
-                  const isSelected = currentCategory === cat.slug;
-                  return (
-                    <Link key={cat.id} href={buildUrl({ category: cat.slug, page: '1' })}>
-                      <button className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all shrink-0 ${isSelected ? 'bg-primary/15 border-primary text-primary font-semibold' : 'border-border/60 bg-background/80 hover:bg-primary/10 hover:border-primary/40 text-foreground'}`}>
-                        <span>{cat.icon || '📋'}</span>
-                        <span>{cat.name}</span>
-                        <span className="text-[10px] text-muted-foreground">({cat.count})</span>
-                      </button>
-                    </Link>
-                  );
-                })
-              ) : (
-                <>
-                  {['Generalist', 'Tech', 'Writing', 'STEM', 'Languages', 'Prompt Engineering'].map((name, i) => {
-                    const icons = ['📋', '💻', '✍️', '🧪', '🌐', '⚡'];
-                    const slugs = ['general-ai', 'programming', 'ai-writing', 'machine-learning', 'linguistics', 'prompt-engineering'];
-                    return (
-                      <Link key={i} href={buildUrl({ category: slugs[i], page: '1' })}>
-                        <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border/60 bg-background/80 hover:bg-primary/10 hover:border-primary/40 text-foreground transition-all shrink-0">
-                          <span>{icons[i]}</span>
-                          <span>{name}</span>
-                        </button>
-                      </Link>
-                    );
-                  })}
-                </>
-              )}
+              {categories.map((cat) => {
+                const isSelected = currentCategory === cat.slug;
+                return (
+                  <Link 
+                    key={cat.id} 
+                    href={buildUrl({ category: isSelected ? '' : cat.slug, page: '1' })}
+                  >
+                    <button className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all shrink-0 ${isSelected ? 'bg-primary/15 border-primary text-primary font-semibold' : 'border-border/60 bg-background/80 hover:bg-primary/10 hover:border-primary/40 text-foreground'}`}>
+                      <span>{cat.icon || '📋'}</span>
+                      <span>{cat.name}</span>
+                      <span className="text-[10px] text-muted-foreground">({cat.count})</span>
+                    </button>
+                  </Link>
+                );
+              })}
             </div>
 
-            {/* Platform Horizontal Scroll Badges */}
             <div className="pt-2 border-t border-border/40">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-muted-foreground">Top Platforms</span>
                 <Link href="/companies" className="text-xs text-primary hover:underline flex items-center gap-1">
-                  View all <ArrowRightIcon className="h-3 w-3" />
+                  View all <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
               <div className="flex items-center gap-3 overflow-x-auto py-2 scrollbar-none">
-                {companies.length > 0 ? (
-                  companies.map((comp: any) => (
-                    <Link key={comp.id} href={`/companies/${comp.slug}`}>
-                      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-background/60 border border-border/50 hover:border-primary/50 hover:shadow-sm transition-all shrink-0 cursor-pointer group">
-                        <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary font-bold text-xs flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden">
-                          {comp.logo_url ? (
-                            <img src={comp.logo_url} alt={comp.name} className="w-full h-full object-cover" />
-                          ) : (
-                            comp.name.charAt(0)
-                          )}
-                        </div>
-                        <span className="text-xs font-semibold text-foreground">{comp.name}</span>
-                        {comp.is_verified && (
-                          <BadgeCheck className="h-3 w-3 text-emerald-500" />
+                {companies.map((comp: any) => (
+                  <Link key={comp.id} href={`/companies/${comp.slug}`}>
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-background/60 border border-border/50 hover:border-primary/50 hover:shadow-sm transition-all shrink-0 cursor-pointer group">
+                      <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary font-bold text-xs flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden">
+                        {comp.logo_url ? (
+                          <img src={comp.logo_url} alt={comp.name} className="w-full h-full object-cover" />
+                        ) : (
+                          comp.name.charAt(0)
                         )}
-                        <span className="text-[10px] text-muted-foreground">({comp.job_count || 0})</span>
                       </div>
-                    </Link>
-                  ))
-                ) : (
-                  <>
-                    {['Alignerr', 'Mercor', 'Micro1', 'Turing', 'Scale AI', 'Outlier'].map((name, i) => (
-                      <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-background/60 border border-border/50 cursor-pointer shrink-0">
-                        <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary font-bold text-xs flex items-center justify-center">
-                          {name.charAt(0)}
-                        </div>
-                        <span className="text-xs font-semibold text-foreground">{name}</span>
-                      </div>
-                    ))}
-                  </>
-                )}
+                      <span className="text-xs font-semibold text-foreground">{comp.name}</span>
+                      {comp.is_verified && (
+                        <BadgeCheck className="h-3 w-3 text-emerald-500" />
+                      )}
+                      <span className="text-[10px] text-muted-foreground">({comp.job_count || 0})</span>
+                    </div>
+                  </Link>
+                ))}
               </div>
             </div>
 
           </div>
 
-          {/* Location Detection Glass Banner - HYDRATION SAFE */}
           <LocationBannerClient 
             countryCode={userCountryCode}
             countryName={userCountryName}
@@ -658,7 +560,7 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
                 </Badge>
               </div>
               <Link href="/jobs?featured=true" className="text-xs text-primary hover:underline flex items-center gap-1">
-                View all <ArrowRightIcon className="h-3 w-3" />
+                View all <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -678,13 +580,9 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
                       </Badge>
                     </div>
                     <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        {job.is_remote ? '🌍 Remote' : '📍 On-site'}
-                      </span>
+                      <span>{job.is_remote ? '🌍 Remote' : '📍 On-site'}</span>
                       {job.salary_min && job.salary_max && (
-                        <span className="flex items-center gap-1">
-                          💰 {job.salary_currency} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}
-                        </span>
+                        <span>💰 {job.salary_currency} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}</span>
                       )}
                     </div>
                   </div>
@@ -699,7 +597,6 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
       <section className="py-6">
         <div className="container mx-auto px-4 max-w-5xl">
 
-          {/* Feed Header / Summary */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-border/50">
             <div>
               <h2 className="text-2xl font-bold font-heading flex items-center gap-2">
@@ -730,7 +627,6 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
             </div>
           </div>
 
-          {/* JobList Component with Suspense for hydration safety */}
           <Suspense fallback={
             <div className="p-8 text-center">
               <div className="inline-flex items-center gap-2">
@@ -816,14 +712,13 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
             </div>
           )}
 
-          {/* Job Counter */}
           <div className="text-center text-xs text-muted-foreground mt-4">
             Showing {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalFilteredJobs || 0)} to{' '}
             {Math.min(currentPage * ITEMS_PER_PAGE, totalFilteredJobs || 0)} of {totalFilteredJobs || 0} jobs
           </div>
 
-          {/* Inline App Newsletter Card */}
-          <div className="my-8 p-6 rounded-3xl bg-gradient-to-br from-primary/10 via-card to-primary/5 border border-primary/20 shadow-lg backdrop-blur-xl relative overflow-hidden">
+          {/* Newsletter Card */}
+          <div className="my-8 p-6 rounded-3xl bg-gradient-to-br from-primary/10 via-card to-primary/5 border border-primary/25 shadow-lg backdrop-blur-xl relative overflow-hidden">
             <div className="absolute inset-0 bg-gradient-to-r from-primary/5 to-transparent pointer-events-none" />
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
               <div className="max-w-md">
@@ -852,11 +747,9 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
         </div>
       </section>
 
-      {/* ==================== APP FEATURES & PROOF STATS ==================== */}
+      {/* ==================== FEATURES & STATS ==================== */}
       <section className="py-12 bg-muted/20 border-t border-border/40">
         <div className="container mx-auto px-4 max-w-5xl">
-
-          {/* Stats Grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
             <div className="p-4 rounded-2xl bg-card/60 border border-border/50 text-center backdrop-blur-md">
               <div className="text-2xl sm:text-3xl font-extrabold text-primary">{stats.total_jobs}+</div>
@@ -876,7 +769,6 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
             </div>
           </div>
 
-          {/* Feature Highlight Cards */}
           <div className="grid md:grid-cols-3 gap-4">
             <div className="p-5 rounded-2xl bg-card/40 border border-border/50 backdrop-blur-md hover:border-primary/30 transition-all">
               <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center mb-3">
@@ -909,7 +801,6 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
             </div>
           </div>
 
-          {/* Trust Badges */}
           <div className="flex flex-wrap justify-center gap-6 mt-8 pt-6 border-t border-border/30">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <CheckCircleIcon className="h-4 w-4 text-emerald-500" />
@@ -928,7 +819,6 @@ export default async function HomePage({ searchParams }: { searchParams?: any })
               <span>{stats.total_users}+ Community</span>
             </div>
           </div>
-
         </div>
       </section>
 
