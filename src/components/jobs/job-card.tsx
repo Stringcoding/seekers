@@ -63,6 +63,31 @@ interface JobCardProps {
 }
 
 // ============================================
+// CONSTANTS & HELPERS
+// ============================================
+
+const SALARY_TYPE_LABELS: Record<string, string> = {
+  hourly: '/hr',
+  yearly: '/yr',
+  monthly: '/mo',
+  'per-project': '/project',
+  'per-task': '/task',
+};
+
+const getSalaryTypeLabel = (type?: Job['salaryType']): string => {
+  if (!type) return '';
+  return SALARY_TYPE_LABELS[type] || '';
+};
+
+const formatSalaryDisplay = (job: Job): string => {
+  if (job.salaryMin && job.salaryMax) {
+    const currency = job.salaryCurrency || '$';
+    return `${currency}${job.salaryMin.toLocaleString()} - ${currency}${job.salaryMax.toLocaleString()}`;
+  }
+  return job.salary || 'Competitive';
+};
+
+// ============================================
 // COMPONENT
 // ============================================
 
@@ -136,25 +161,11 @@ export const JobCard = ({
     return labels[level] || level;
   };
 
-  // Format salary presentation
-  const formatSalary = () => {
-    if (job.salaryMin && job.salaryMax) {
-      const currency = job.salaryCurrency || '$';
-      return `${currency}${job.salaryMin.toLocaleString()} - ${currency}${job.salaryMax.toLocaleString()}`;
-    }
-    return job.salary || 'Competitive';
-  };
-
-  // Get salary periodicity suffix
-  const getSalaryTypeLabel = (type?: Job['salaryType']) => {
-    const labels: Record<string, string> = {
-      hourly: '/hr',
-      yearly: '/yr',
-      monthly: '/mo',
-      'per-project': '/proj',
-      'per-task': '/task',
-    };
-    return labels[type || ''] || '';
+  // Format salary with suffix
+  const getSalaryDisplay = () => {
+    const salaryText = formatSalaryDisplay(job);
+    const suffix = getSalaryTypeLabel(job.salaryType);
+    return suffix ? `${salaryText} ${suffix}` : salaryText;
   };
 
   // -----------------------
@@ -258,10 +269,10 @@ export const JobCard = ({
                 </span>
               </div>
 
-              {/* Salary Display */}
+              {/* Salary Display - WITH SUFFIX */}
               <div className="flex items-center gap-1 text-foreground font-bold text-base">
                 <DollarSign className="h-4 w-4 text-emerald-600 dark:text-emerald-400 -mr-1" />
-                <span>{formatSalary()}</span>
+                <span>{formatSalaryDisplay(job)}</span>
                 {job.salaryType && (
                   <span className="text-xs font-normal text-muted-foreground">
                     {getSalaryTypeLabel(job.salaryType)}
@@ -418,8 +429,9 @@ export const JobCard = ({
         {/* Right Section: Salary & Action Bar */}
         <div className="flex items-center justify-between md:justify-end gap-4 border-t md:border-t-0 pt-3 md:pt-0 border-border/60">
           <div className="md:text-right">
+            {/* Salary Display - WITH SUFFIX */}
             <div className="font-bold text-foreground text-base flex items-center md:justify-end">
-              <span>{formatSalary()}</span>
+              <span>{formatSalaryDisplay(job)}</span>
               {job.salaryType && (
                 <span className="text-xs font-normal text-muted-foreground ml-0.5">
                   {getSalaryTypeLabel(job.salaryType)}
