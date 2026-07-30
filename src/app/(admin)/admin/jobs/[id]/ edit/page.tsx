@@ -64,7 +64,9 @@ import {
   Bookmark,
   Tag,
   Filter,
-  RefreshCw
+  RefreshCw,
+  Edit,
+  ExternalLink
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
