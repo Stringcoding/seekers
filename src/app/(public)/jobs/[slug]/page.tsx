@@ -83,9 +83,11 @@ import {
   Award as AwardIcon2,
   FileText,
   Loader2,
-  Twitter,
-  Linkedin
 } from 'lucide-react';
+
+// ✅ REACT-ICONS FOR SOCIAL MEDIA
+import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -1275,7 +1277,7 @@ export default function JobDetailPage() {
           </div>
         </div>
 
-        {/* Share Dialog */}
+        {/* Share Dialog - ✅ FIXED with react-icons */}
         <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
@@ -1324,7 +1326,7 @@ export default function JobDetailPage() {
                     setShowShareDialog(false);
                   }}
                 >
-                  <Twitter className="h-4 w-4 mr-2" />
+                  <FaTwitter className="h-4 w-4 mr-2" />
                   Twitter/X
                 </Button>
                 <Button
@@ -1335,7 +1337,7 @@ export default function JobDetailPage() {
                     setShowShareDialog(false);
                   }}
                 >
-                  <Linkedin className="h-4 w-4 mr-2" />
+                  <FaLinkedin className="h-4 w-4 mr-2" />
                   LinkedIn
                 </Button>
                 <Button
@@ -1346,7 +1348,7 @@ export default function JobDetailPage() {
                     setShowShareDialog(false);
                   }}
                 >
-                  <Facebook className="h-4 w-4 mr-2" />
+                  <FaFacebook className="h-4 w-4 mr-2" />
                   Facebook
                 </Button>
               </div>
