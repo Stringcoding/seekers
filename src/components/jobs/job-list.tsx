@@ -17,6 +17,54 @@ import {
   Eye,
   SlidersHorizontal,
   RotateCcw,
+  Star,
+  Clock,
+  Filter,
+  TrendingUp,
+  MapPin,
+  DollarSign,
+  Building2,
+  Users,
+  Globe,
+  Award,
+  Target,
+  Flame,
+  Crown,
+  BadgeCheck,
+  Rocket,
+  Wand2,
+  Sparkle,
+  ZapIcon,
+  Settings,
+  Bookmark,
+  Tag,
+  AlertCircle,
+  HelpCircle,
+  Info,
+  PlusCircle,
+  MinusCircle,
+  ChevronUp,
+  ExternalLink,
+  MoreVertical,
+  Copy,
+  ArrowUp,
+  ArrowDown,
+  TrendingDown,
+  BarChart3,
+  LineChart,
+  PieChart as PieChartIcon,
+  Radar,
+  Activity as ActivityIcon,
+  Calendar as CalendarIcon,
+  Clock as ClockIcon,
+  Users as UsersIcon,
+  Briefcase as BriefcaseIcon,
+  Building2 as Building2Icon,
+  DollarSign as DollarSignIcon,
+  Globe as GlobeIcon,
+  Layers as LayersIcon,
+  Eye as EyeIcon,
+  Percent as PercentIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
@@ -24,7 +72,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 
 // ============================================
-// TYPES
+// TYPES - MATCHING YOUR SCHEMA
 // ============================================
 
 export interface Job {
@@ -34,6 +82,8 @@ export interface Job {
   company: string;
   companyLogo?: string;
   companyId?: string;
+  companySlug?: string;
+  companyVerified?: boolean;
   location: string;
   salary: string;
   salaryMin?: number;
@@ -53,6 +103,11 @@ export interface Job {
   applicationCount?: number;
   saved?: boolean;
   applied?: boolean;
+  countries?: string[];
+  requiredSkills?: string[];
+  referralUrl?: string | null;
+  applicationUrl?: string | null;
+  expiresAt?: string | null;
 }
 
 interface JobListProps {
@@ -72,6 +127,8 @@ interface JobListProps {
   employmentType?: string;
   experienceLevel?: string;
   category?: string;
+  sort?: string;
+  remote?: string;
 }
 
 // ============================================
@@ -79,35 +136,50 @@ interface JobListProps {
 // ============================================
 
 const JOB_TYPES = [
-  { value: 'contract', label: 'Contract' },
-  { value: 'full-time', label: 'Full-Time' },
-  { value: 'one-time-gig', label: 'One-Time Gig' },
-  { value: 'part-time', label: 'Part-Time' },
-  { value: 'freelance', label: 'Freelance' },
+  { value: 'contract', label: 'Contract', icon: '📄' },
+  { value: 'full-time', label: 'Full-Time', icon: '💼' },
+  { value: 'one-time-gig', label: 'One-Time Gig', icon: '⚡' },
+  { value: 'part-time', label: 'Part-Time', icon: '⏰' },
+  { value: 'freelance', label: 'Freelance', icon: '🎯' },
 ];
 
 const CATEGORIES = [
-  'Writing', 'Languages', 'STEM', 'Programming',
-  'Data Annotation', 'Prompt Engineering', 'Translation',
-  'Linguistics', 'Cybersecurity', 'Healthcare', 'Finance',
-  'Legal', 'Mathematics', 'Physics', 'Chemistry',
+  { value: 'ai-writing', label: 'AI Writing' },
+  { value: 'programming', label: 'Programming' },
+  { value: 'data-annotation', label: 'Data Annotation' },
+  { value: 'prompt-engineering', label: 'Prompt Engineering' },
+  { value: 'translation', label: 'Translation' },
+  { value: 'linguistics', label: 'Linguistics' },
+  { value: 'machine-learning', label: 'Machine Learning' },
+  { value: 'cybersecurity', label: 'Cybersecurity' },
+  { value: 'healthcare', label: 'Healthcare AI' },
+  { value: 'finance', label: 'Finance AI' },
+  { value: 'legal', label: 'Legal AI' },
+  { value: 'mathematics', label: 'Mathematics' },
+  { value: 'physics', label: 'Physics' },
+  { value: 'chemistry', label: 'Chemistry' },
+  { value: 'general-ai', label: 'General AI' },
 ];
 
 const EXPERIENCE_LEVELS = [
-  { value: 'entry', label: 'Entry Level' },
-  { value: 'mid', label: 'Mid Level' },
-  { value: 'senior', label: 'Senior Level' },
-  { value: 'lead', label: 'Lead' },
-  { value: 'director', label: 'Director' },
+  { value: 'entry', label: 'Entry Level', icon: '🌱' },
+  { value: 'mid', label: 'Mid Level', icon: '🌿' },
+  { value: 'senior', label: 'Senior Level', icon: '🌳' },
+  { value: 'lead', label: 'Lead', icon: '👑' },
+  { value: 'director', label: 'Director', icon: '🎯' },
 ];
 
 const SORT_OPTIONS = [
+  { value: 'featured', label: 'Featured' },
   { value: 'newest', label: 'Newest First' },
   { value: 'oldest', label: 'Oldest First' },
   { value: 'salary-high', label: 'Salary: High to Low' },
   { value: 'salary-low', label: 'Salary: Low to High' },
   { value: 'popular', label: 'Most Popular' },
+  { value: 'urgent', label: 'Urgent First' },
 ];
+
+const ITEMS_PER_PAGE = 12;
 
 // ============================================
 // COMPONENT
@@ -122,13 +194,15 @@ export const JobList = ({
   showSort = true,
   emptyMessage = 'No jobs found matching your criteria.',
   className,
-  limit = 12,
+  limit = ITEMS_PER_PAGE,
   featured = false,
   country,
   search: searchProp,
   employmentType,
   experienceLevel: experienceLevelProp,
   category: categoryProp,
+  sort: sortProp,
+  remote: remoteProp,
 }: JobListProps) => {
   const { user } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -139,22 +213,24 @@ export const JobList = ({
 
   const [jobs, setJobs] = useState<Job[]>(initialJobs);
   const [loading, setLoading] = useState(initialLoading || !initialJobs.length);
-  const [sortBy, setSortBy] = useState('newest');
+  const [sortBy, setSortBy] = useState(sortProp || 'featured');
   const [filterOpen, setFilterOpen] = useState(false);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedExperience, setSelectedExperience] = useState<string[]>([]);
+  const [selectedRemote, setSelectedRemote] = useState(remoteProp === 'true');
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
   const [totalCount, setTotalCount] = useState(0);
+  const [statsVisible, setStatsVisible] = useState(true);
 
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   // Fetch jobs from Supabase
-  const fetchJobs = async (pageNum: number, append: boolean = false) => {
+  const fetchJobs = useCallback(async (pageNum: number, append: boolean = false) => {
     try {
       const offset = (pageNum - 1) * limit;
 
@@ -166,7 +242,6 @@ export const JobList = ({
           slug,
           company_id,
           location,
-          salary,
           salary_min,
           salary_max,
           salary_currency,
@@ -176,10 +251,20 @@ export const JobList = ({
           is_featured,
           is_remote,
           is_urgent,
+          is_active,
           experience_level,
+          views_count,
+          applications_count,
+          countries,
+          required_skills,
+          referral_url,
+          application_url,
+          expires_at,
           companies (
             name,
-            logo_url
+            slug,
+            logo_url,
+            is_verified
           )
         `, { count: 'exact' })
         .eq('is_active', true);
@@ -193,8 +278,12 @@ export const JobList = ({
         query = query.contains('countries', [country]);
       }
 
+      if (selectedRemote) {
+        query = query.eq('is_remote', true);
+      }
+
       if (searchProp) {
-        query = query.or(`title.ilike.%${searchProp}%,description.ilike.%${searchProp}%`);
+        query = query.or(`title.ilike.%${searchProp}%,description.ilike.%${searchProp}%,required_skills.cs.{${searchProp}}`);
       }
 
       if (employmentType) {
@@ -205,8 +294,29 @@ export const JobList = ({
         query = query.eq('experience_level', experienceLevelProp);
       }
 
+      if (categoryProp) {
+        // Filter by category through job_categories
+        const { data: categoryJobs } = await supabase
+          .from('job_categories')
+          .select('job_id')
+          .eq('category_id', categoryProp);
+
+        const jobIds = categoryJobs?.map(j => j.job_id) || [];
+        if (jobIds.length > 0) {
+          query = query.in('id', jobIds);
+        } else {
+          query = query.eq('id', 'none');
+        }
+      }
+
       // Apply sorting
       switch (sortBy) {
+        case 'featured':
+          query = query.order('is_featured', { ascending: false }).order('posted_at', { ascending: false });
+          break;
+        case 'urgent':
+          query = query.order('is_urgent', { ascending: false }).order('posted_at', { ascending: false });
+          break;
         case 'newest':
           query = query.order('posted_at', { ascending: false });
           break;
@@ -214,10 +324,13 @@ export const JobList = ({
           query = query.order('posted_at', { ascending: true });
           break;
         case 'salary-high':
-          query = query.order('salary_max', { ascending: false });
+          query = query.order('salary_max', { ascending: false, nullsLast: true });
           break;
         case 'salary-low':
-          query = query.order('salary_min', { ascending: true });
+          query = query.order('salary_min', { ascending: true, nullsLast: true });
+          break;
+        case 'popular':
+          query = query.order('views_count', { ascending: false, nullsLast: true });
           break;
         default:
           query = query.order('posted_at', { ascending: false });
@@ -275,11 +388,12 @@ export const JobList = ({
 
         // Format salary display
         let salaryDisplay = 'Competitive';
-        if (job.salary) {
-          salaryDisplay = job.salary;
-        } else if (job.salary_min && job.salary_max) {
+        if (job.salary_min && job.salary_max) {
           const currency = job.salary_currency || '$';
           salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+        } else if (job.salary_min) {
+          const currency = job.salary_currency || '$';
+          salaryDisplay = `${currency}${job.salary_min.toLocaleString()}+`;
         }
 
         const jobData: Job = {
@@ -289,6 +403,8 @@ export const JobList = ({
           company: job.companies?.name || 'Unknown Company',
           companyLogo: job.companies?.logo_url || undefined,
           companyId: job.company_id,
+          companySlug: job.companies?.slug,
+          companyVerified: job.companies?.is_verified || false,
           location: job.location || 'Remote',
           salary: salaryDisplay,
           salaryMin: job.salary_min,
@@ -298,11 +414,18 @@ export const JobList = ({
           postedAt: job.posted_at,
           postedTime: postedTime,
           type: typeMap[job.employment_type || 'contract'] || 'contract',
-          category: [], // Will be fetched separately
+          category: [],
           isFeatured: job.is_featured || false,
           isRemote: job.is_remote || false,
           isUrgent: job.is_urgent || false,
           experienceLevel: expMap[job.experience_level || ''] || undefined,
+          views: job.views_count || 0,
+          applicationCount: job.applications_count || 0,
+          countries: job.countries || [],
+          requiredSkills: job.required_skills || [],
+          referralUrl: job.referral_url,
+          applicationUrl: job.application_url,
+          expiresAt: job.expires_at,
           saved: false,
           applied: false,
         };
@@ -322,7 +445,6 @@ export const JobList = ({
           `)
           .eq('job_id', job.id);
 
-        // ✅ FIXED: Safely extract category names handling array or object inference
         const categoryNames: string[] = [];
         if (categoryData) {
           for (const item of categoryData) {
@@ -335,9 +457,7 @@ export const JobList = ({
             }
           }
         }
-
-        // ✅ Assign the categories directly
-        job.category = categoryNames.length > 0 ? categoryNames : ['General'];
+        job.category = categoryNames.length > 0 ? categoryNames : ['General AI'];
       }
 
       // Fetch saved status
@@ -375,7 +495,7 @@ export const JobList = ({
       setLoading(false);
       setLoadingMore(false);
     }
-  };
+  }, [supabase, user, addError, limit, featured, country, selectedRemote, searchProp, employmentType, experienceLevelProp, categoryProp, sortBy]);
 
   // Initial load
   useEffect(() => {
@@ -387,14 +507,21 @@ export const JobList = ({
 
     setLoading(true);
     fetchJobs(1, false);
-  }, [searchProp, country, employmentType, experienceLevelProp, categoryProp, featured]);
+  }, [fetchJobs, initialJobs]);
 
   // Re-fetch when sort changes
   useEffect(() => {
     if (initialJobs.length > 0) return;
     setPage(1);
     fetchJobs(1, false);
-  }, [sortBy]);
+  }, [sortBy, fetchJobs, initialJobs]);
+
+  // Re-fetch when filters change
+  useEffect(() => {
+    if (initialJobs.length > 0) return;
+    setPage(1);
+    fetchJobs(1, false);
+  }, [selectedRemote, fetchJobs, initialJobs]);
 
   const handleViewModeChange = (mode: 'grid' | 'list') => {
     setInternalViewMode(mode);
@@ -407,7 +534,7 @@ export const JobList = ({
     const nextPage = page + 1;
     await fetchJobs(nextPage, true);
     setPage(nextPage);
-  }, [loadingMore, hasMore, loading, page]);
+  }, [loadingMore, hasMore, loading, page, fetchJobs]);
 
   useEffect(() => {
     if (!loadMoreRef.current || !hasMore || loading || loadingMore) return;
@@ -504,6 +631,7 @@ export const JobList = ({
     setSelectedTypes([]);
     setSelectedCategories([]);
     setSelectedExperience([]);
+    setSelectedRemote(false);
   };
 
   // Apply local filters after Supabase filtering
@@ -530,7 +658,21 @@ export const JobList = ({
   }, [jobs, selectedTypes, selectedCategories, selectedExperience]);
 
   const activeFiltersCount =
-    selectedTypes.length + selectedCategories.length + selectedExperience.length;
+    selectedTypes.length + selectedCategories.length + selectedExperience.length + (selectedRemote ? 1 : 0);
+
+  // Calculate job stats
+  const jobStats = useMemo(() => {
+    const total = filteredJobs.length;
+    const remote = filteredJobs.filter(j => j.isRemote).length;
+    const featured = filteredJobs.filter(j => j.isFeatured).length;
+    const urgent = filteredJobs.filter(j => j.isUrgent).length;
+    const types = filteredJobs.reduce((acc, job) => {
+      acc[job.type] = (acc[job.type] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    return { total, remote, featured, urgent, types };
+  }, [filteredJobs]);
 
   if (loading) {
     return (
@@ -643,15 +785,65 @@ export const JobList = ({
                 </select>
                 <ChevronDown className="absolute right-2.5 h-3 w-3 text-muted-foreground pointer-events-none" />
               </div>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setStatsVisible(!statsVisible)}
+                className="h-9 px-2 rounded-xl text-muted-foreground hover:text-foreground"
+                title="Toggle stats"
+              >
+                <BarChart3 className="h-4 w-4" />
+              </Button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Stats Bar */}
+      {statsVisible && jobStats.total > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-muted/20 rounded-xl border border-border/30">
+          <div className="text-center">
+            <div className="text-sm font-bold text-foreground">{jobStats.total}</div>
+            <div className="text-[10px] text-muted-foreground">Total</div>
+          </div>
+          <div className="text-center">
+            <div className="text-sm font-bold text-emerald-500">{jobStats.remote}</div>
+            <div className="text-[10px] text-muted-foreground">Remote</div>
+          </div>
+          <div className="text-center">
+            <div className="text-sm font-bold text-amber-500">{jobStats.featured}</div>
+            <div className="text-[10px] text-muted-foreground">Featured</div>
+          </div>
+          <div className="text-center">
+            <div className="text-sm font-bold text-rose-500">{jobStats.urgent}</div>
+            <div className="text-[10px] text-muted-foreground">Urgent</div>
+          </div>
         </div>
       )}
 
       {/* Filter Panel */}
       {filterOpen && showFilters && (
         <div className="p-5 bg-card/80 border border-border/60 rounded-2xl space-y-5 shadow-xs backdrop-blur-md animate-in fade-in-50 slide-in-from-top-2 duration-200">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
+            <div className="space-y-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
+                Remote
+              </span>
+              <button
+                onClick={() => setSelectedRemote(!selectedRemote)}
+                className={cn(
+                  'px-3 py-1 rounded-lg text-xs font-medium transition-all border',
+                  selectedRemote
+                    ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
+                    : 'bg-background hover:bg-muted border-border/60 text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <GlobeIcon className="h-3 w-3 inline mr-1.5" />
+                Remote Only
+              </button>
+            </div>
+
             <div className="space-y-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
                 Job Type
@@ -670,6 +862,7 @@ export const JobList = ({
                           : 'bg-background hover:bg-muted border-border/60 text-muted-foreground hover:text-foreground'
                       )}
                     >
+                      <span className="mr-1">{type.icon}</span>
                       {type.label}
                     </button>
                   );
@@ -683,11 +876,11 @@ export const JobList = ({
               </span>
               <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
                 {CATEGORIES.map((cat) => {
-                  const isSelected = selectedCategories.includes(cat);
+                  const isSelected = selectedCategories.includes(cat.value);
                   return (
                     <button
-                      key={cat}
-                      onClick={() => toggleFilter('categories', cat)}
+                      key={cat.value}
+                      onClick={() => toggleFilter('categories', cat.value)}
                       className={cn(
                         'px-3 py-1 rounded-lg text-xs font-medium transition-all border',
                         isSelected
@@ -695,7 +888,7 @@ export const JobList = ({
                           : 'bg-background hover:bg-muted border-border/60 text-muted-foreground hover:text-foreground'
                       )}
                     >
-                      {cat}
+                      {cat.label}
                     </button>
                   );
                 })}
@@ -720,6 +913,7 @@ export const JobList = ({
                           : 'bg-background hover:bg-muted border-border/60 text-muted-foreground hover:text-foreground'
                       )}
                     >
+                      <span className="mr-1">{level.icon}</span>
                       {level.label}
                     </button>
                   );
@@ -749,6 +943,13 @@ export const JobList = ({
       {activeFiltersCount > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 px-1 py-1">
           <span className="text-xs text-muted-foreground font-medium mr-1">Active:</span>
+          {selectedRemote && (
+            <Badge variant="secondary" className="gap-1 text-xs py-0.5 rounded-md border border-border/50">
+              <GlobeIcon className="h-3 w-3" />
+              Remote Only
+              <X className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => setSelectedRemote(false)} />
+            </Badge>
+          )}
           {selectedTypes.map((t) => (
             <Badge key={t} variant="secondary" className="gap-1 text-xs py-0.5 rounded-md border border-border/50">
               {JOB_TYPES.find((i) => i.value === t)?.label || t}
@@ -775,23 +976,31 @@ export const JobList = ({
 
       {/* Summary Metrics */}
       <div className="flex items-center justify-between text-xs text-muted-foreground px-1 pt-1">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <span>
             Showing <strong className="font-semibold text-foreground">{filteredJobs.length}</strong> {filteredJobs.length === 1 ? 'position' : 'positions'}
           </span>
-          {totalCount > 0 && (
+          {totalCount > 0 && totalCount !== filteredJobs.length && (
             <span className="text-muted-foreground">of {totalCount}</span>
           )}
-          <Badge variant="outline" className="gap-1.5 rounded-full text-[11px] font-normal py-0 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Remote Roles
-          </Badge>
+          {jobStats.remote > 0 && (
+            <Badge variant="outline" className="gap-1.5 rounded-full text-[11px] font-normal py-0 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              {jobStats.remote} Remote
+            </Badge>
+          )}
+          {jobStats.featured > 0 && (
+            <Badge variant="outline" className="gap-1 rounded-full text-[11px] font-normal py-0 border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <Star className="h-3 w-3 fill-amber-500" />
+              {jobStats.featured} Featured
+            </Badge>
+          )}
         </div>
 
         {filteredJobs.length > 0 && (
           <div className="hidden sm:flex items-center gap-1.5 text-xs">
             <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            <span>{filteredJobs.filter((j) => j.isFeatured).length} featured</span>
+            <span>{Math.round((jobStats.remote / jobStats.total) * 100)}% remote</span>
           </div>
         )}
       </div>
