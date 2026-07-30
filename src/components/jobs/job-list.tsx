@@ -309,7 +309,9 @@ export const JobList = ({
         }
       }
 
-      // Apply sorting
+      // ============================================
+      // SORTING - FIXED: removed nullsLast
+      // ============================================
       switch (sortBy) {
         case 'featured':
           query = query.order('is_featured', { ascending: false }).order('posted_at', { ascending: false });
@@ -324,13 +326,13 @@ export const JobList = ({
           query = query.order('posted_at', { ascending: true });
           break;
         case 'salary-high':
-          query = query.order('salary_max', { ascending: false, nullsLast: true });
+          query = query.order('salary_max', { ascending: false });
           break;
         case 'salary-low':
-          query = query.order('salary_min', { ascending: true, nullsLast: true });
+          query = query.order('salary_min', { ascending: true });
           break;
         case 'popular':
-          query = query.order('views_count', { ascending: false, nullsLast: true });
+          query = query.order('views_count', { ascending: false });
           break;
         default:
           query = query.order('posted_at', { ascending: false });
@@ -344,7 +346,7 @@ export const JobList = ({
       if (error) throw error;
 
       // Transform data to Job interface
-      const transformedJobs: Job[] = (data || []).map((job: any) => {
+      let transformedJobs: Job[] = (data || []).map((job: any) => {
         const salaryTypeMap: Record<string, 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task'> = {
           'hourly': 'hourly',
           'yearly': 'yearly',
@@ -432,6 +434,29 @@ export const JobList = ({
 
         return jobData;
       });
+
+      // ============================================
+      // POST-PROCESS SORTING FOR SALARY AND POPULAR (handles nulls)
+      // ============================================
+      if (sortBy === 'salary-high') {
+        transformedJobs.sort((a, b) => {
+          const aVal = a.salaryMax ?? -Infinity;
+          const bVal = b.salaryMax ?? -Infinity;
+          return bVal - aVal;
+        });
+      } else if (sortBy === 'salary-low') {
+        transformedJobs.sort((a, b) => {
+          const aVal = a.salaryMin ?? Infinity;
+          const bVal = b.salaryMin ?? Infinity;
+          return aVal - bVal;
+        });
+      } else if (sortBy === 'popular') {
+        transformedJobs.sort((a, b) => {
+          const aVal = a.views ?? 0;
+          const bVal = b.views ?? 0;
+          return bVal - aVal;
+        });
+      }
 
       // Fetch categories for each job
       for (let i = 0; i < transformedJobs.length; i++) {
