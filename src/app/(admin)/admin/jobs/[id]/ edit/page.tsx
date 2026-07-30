@@ -204,11 +204,11 @@ const EXPERIENCE_LEVELS = [
 ];
 
 const SALARY_TYPES = [
-  { value: 'hourly', label: 'Hourly', icon: '⏱️' },
-  { value: 'yearly', label: 'Yearly', icon: '📅' },
-  { value: 'monthly', label: 'Monthly', icon: '📆' },
-  { value: 'per-project', label: 'Per Project', icon: '📊' },
-  { value: 'per-task', label: 'Per Task', icon: '✅' },
+  { value: 'hourly', label: 'Hourly', icon: '⏱️', suffix: '/hr' },
+  { value: 'yearly', label: 'Yearly', icon: '📅', suffix: '/yr' },
+  { value: 'monthly', label: 'Monthly', icon: '📆', suffix: '/mo' },
+  { value: 'per-project', label: 'Per Project', icon: '📊', suffix: '/project' },
+  { value: 'per-task', label: 'Per Task', icon: '✅', suffix: '/task' },
 ];
 
 const CURRENCIES = [
@@ -293,6 +293,29 @@ const SUGGESTED_SKILLS = [
   'Git', 'CI/CD', 'Agile', 'Scrum', 'Team Leadership',
   'Communication', 'Problem Solving', 'Analytical Thinking'
 ];
+
+// ============================================
+// HELPER FUNCTIONS
+// ============================================
+
+const getSalaryTypeSuffix = (type: string): string => {
+  const found = SALARY_TYPES.find(t => t.value === type);
+  return found?.suffix || '';
+};
+
+const formatSalaryDisplay = (min: number | null, max: number | null, currency: string, type: string): string => {
+  let display = 'Competitive';
+  if (min && max) {
+    display = `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}`;
+  } else if (min) {
+    display = `${currency}${min.toLocaleString()}+`;
+  } else if (max) {
+    display = `Up to ${currency}${max.toLocaleString()}`;
+  }
+  
+  const suffix = getSalaryTypeSuffix(type);
+  return suffix ? `${display} ${suffix}` : display;
+};
 
 // ============================================
 // COMPONENT
@@ -645,7 +668,7 @@ export default function EditJobPage() {
         salary_min: formData.salary_min,
         salary_max: formData.salary_max,
         salary_currency: formData.salary_currency,
-        salary_type: formData.salary_type,
+        salary_type: formData.salary_type, // ✅ Ensure salary_type is saved
         status: formData.status,
         is_featured: formData.is_featured,
         is_urgent: formData.is_urgent,
@@ -888,7 +911,7 @@ export default function EditJobPage() {
           </div>
 
           {isPreviewMode ? (
-            // Preview Mode
+            // Preview Mode - Updated with salary suffix
             <Card className="p-8 rounded-3xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl">
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
@@ -917,9 +940,12 @@ export default function EditJobPage() {
                   <div>
                     <p className="text-sm text-muted-foreground">Salary</p>
                     <p className="font-medium">
-                      {formData.salary_min && formData.salary_max 
-                        ? `${formData.salary_currency} ${formData.salary_min.toLocaleString()} - ${formData.salary_max.toLocaleString()}`
-                        : 'Competitive'}
+                      {formatSalaryDisplay(
+                        formData.salary_min,
+                        formData.salary_max,
+                        formData.salary_currency,
+                        formData.salary_type
+                      )}
                     </p>
                   </div>
                   {formData.experience_level && (
@@ -1762,11 +1788,18 @@ export default function EditJobPage() {
                           <SelectContent>
                             {SALARY_TYPES.map((type) => (
                               <SelectItem key={type.value} value={type.value}>
-                                {type.icon} {type.label}
+                                <span className="flex items-center gap-2">
+                                  <span>{type.icon}</span>
+                                  <span>{type.label}</span>
+                                  <span className="text-[10px] text-muted-foreground">({type.suffix})</span>
+                                </span>
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
+                        <p className="text-[10px] text-muted-foreground mt-1">
+                          This determines how the salary is displayed (e.g., /hr, /yr, /mo)
+                        </p>
                       </div>
                     </Card>
 
