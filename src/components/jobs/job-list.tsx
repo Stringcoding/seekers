@@ -18,53 +18,8 @@ import {
   SlidersHorizontal,
   RotateCcw,
   Star,
-  Clock,
-  Filter,
-  TrendingUp,
-  MapPin,
-  DollarSign,
-  Building2,
-  Users,
-  Globe,
-  Award,
-  Target,
-  Flame,
-  Crown,
-  BadgeCheck,
-  Rocket,
-  Wand2,
-  Sparkle,
-  ZapIcon,
-  Settings,
-  Bookmark,
-  Tag,
-  AlertCircle,
-  HelpCircle,
-  Info,
-  PlusCircle,
-  MinusCircle,
-  ChevronUp,
-  ExternalLink,
-  MoreVertical,
-  Copy,
-  ArrowUp,
-  ArrowDown,
-  TrendingDown,
   BarChart3,
-  LineChart,
-  PieChart as PieChartIcon,
-  Radar,
-  Activity as ActivityIcon,
-  Calendar as CalendarIcon,
-  Clock as ClockIcon,
-  Users as UsersIcon,
-  Briefcase as BriefcaseIcon,
-  Building2 as Building2Icon,
-  DollarSign as DollarSignIcon,
   Globe as GlobeIcon,
-  Layers as LayersIcon,
-  Eye as EyeIcon,
-  Percent as PercentIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
@@ -214,31 +169,31 @@ export const JobList = ({
   const viewMode = controlledViewMode ?? internalViewMode;
 
   const [jobs, setJobs] = useState<Job[]>(initialJobs);
-  const [loading, setLoading] = useState(initialLoading || !initialJobs.length);
-  const [sortBy, setSortBy] = useState(sortProp || 'featured');
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [loading, setLoading] = useState<boolean>(initialLoading || (!initialJobs.length && pageProp === 1));
+  const [isFetching, setIsFetching] = useState<boolean>(false);
+  const [sortBy, setSortBy] = useState<string>(sortProp || 'featured');
+  const [filterOpen, setFilterOpen] = useState<boolean>(false);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedExperience, setSelectedExperience] = useState<string[]>([]);
-  const [selectedRemote, setSelectedRemote] = useState(remoteProp === 'true');
-  const [page, setPage] = useState(pageProp);
-  const [hasMore, setHasMore] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [selectedRemote, setSelectedRemote] = useState<boolean>(remoteProp === 'true');
+  const [page, setPage] = useState<number>(pageProp);
+  const [hasMore, setHasMore] = useState<boolean>(true);
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
-  const [totalCount, setTotalCount] = useState(0);
-  const [statsVisible, setStatsVisible] = useState(true);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [statsVisible, setStatsVisible] = useState<boolean>(true);
 
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  // Sync sortBy with sortProp
+  // Sync props state safely without triggering cascade renders
   useEffect(() => {
     if (sortProp && sortProp !== sortBy) {
       setSortBy(sortProp);
     }
   }, [sortProp]);
 
-  // Sync page with pageProp
   useEffect(() => {
     if (pageProp && pageProp !== page) {
       setPage(pageProp);
@@ -248,6 +203,14 @@ export const JobList = ({
   // Fetch jobs from Supabase
   const fetchJobs = useCallback(async (pageNum: number, append: boolean = false) => {
     try {
+      if (append) {
+        setLoadingMore(true);
+      } else if (jobs.length === 0) {
+        setLoading(true);
+      } else {
+        setIsFetching(true);
+      }
+
       const offset = (pageNum - 1) * limit;
 
       let query = supabase
@@ -285,7 +248,6 @@ export const JobList = ({
         `, { count: 'exact' })
         .eq('is_active', true);
 
-      // Apply filters
       if (featured) {
         query = query.eq('is_featured', true);
       }
@@ -324,9 +286,6 @@ export const JobList = ({
         }
       }
 
-      // ============================================
-      // SORTING - FIXED: removed nullsLast
-      // ============================================
       switch (sortBy) {
         case 'featured':
           query = query.order('is_featured', { ascending: false }).order('posted_at', { ascending: false });
@@ -353,14 +312,12 @@ export const JobList = ({
           query = query.order('posted_at', { ascending: false });
       }
 
-      // Pagination
       query = query.range(offset, offset + limit - 1);
 
       const { data, error, count } = await query;
 
       if (error) throw error;
 
-      // Transform data to Job interface
       let transformedJobs: Job[] = (data || []).map((job: any) => {
         const salaryTypeMap: Record<string, 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task'> = {
           'hourly': 'hourly',
@@ -386,7 +343,6 @@ export const JobList = ({
           'director': 'director',
         };
 
-        // Calculate posted time
         const postedDate = new Date(job.posted_at);
         const now = new Date();
         const diffMs = now.getTime() - postedDate.getTime();
@@ -403,7 +359,6 @@ export const JobList = ({
           postedTime = `${diffMins}m ago`;
         }
 
-        // Format salary display
         let salaryDisplay = 'Competitive';
         if (job.salary_min && job.salary_max) {
           const currency = job.salary_currency || '$';
@@ -413,7 +368,7 @@ export const JobList = ({
           salaryDisplay = `${currency}${job.salary_min.toLocaleString()}+`;
         }
 
-        const jobData: Job = {
+        return {
           id: job.id,
           title: job.title,
           slug: job.slug,
@@ -446,43 +401,21 @@ export const JobList = ({
           saved: false,
           applied: false,
         };
-
-        return jobData;
       });
 
-      // ============================================
-      // POST-PROCESS SORTING FOR SALARY AND POPULAR (handles nulls)
-      // ============================================
       if (sortBy === 'salary-high') {
-        transformedJobs.sort((a, b) => {
-          const aVal = a.salaryMax ?? -Infinity;
-          const bVal = b.salaryMax ?? -Infinity;
-          return bVal - aVal;
-        });
+        transformedJobs.sort((a, b) => (b.salaryMax ?? -Infinity) - (a.salaryMax ?? -Infinity));
       } else if (sortBy === 'salary-low') {
-        transformedJobs.sort((a, b) => {
-          const aVal = a.salaryMin ?? Infinity;
-          const bVal = b.salaryMin ?? Infinity;
-          return aVal - bVal;
-        });
+        transformedJobs.sort((a, b) => (a.salaryMin ?? Infinity) - (b.salaryMin ?? Infinity));
       } else if (sortBy === 'popular') {
-        transformedJobs.sort((a, b) => {
-          const aVal = a.views ?? 0;
-          const bVal = b.views ?? 0;
-          return bVal - aVal;
-        });
+        transformedJobs.sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
       }
 
-      // Fetch categories for each job
       for (let i = 0; i < transformedJobs.length; i++) {
         const job = transformedJobs[i];
         const { data: categoryData } = await supabase
           .from('job_categories')
-          .select(`
-            categories (
-              name
-            )
-          `)
+          .select(`categories ( name )`)
           .eq('job_id', job.id);
 
         const categoryNames: string[] = [];
@@ -500,7 +433,6 @@ export const JobList = ({
         job.category = categoryNames.length > 0 ? categoryNames : ['General AI'];
       }
 
-      // Fetch saved status
       if (user) {
         const jobIds = transformedJobs.map(j => j.id);
         if (jobIds.length > 0) {
@@ -533,41 +465,20 @@ export const JobList = ({
       addError('Failed to load jobs');
     } finally {
       setLoading(false);
+      setIsFetching(false);
       setLoadingMore(false);
     }
   }, [supabase, user, addError, limit, featured, country, selectedRemote, searchProp, employmentType, experienceLevelProp, categoryProp, sortBy]);
 
-  // Initial load
+  // Unified effect to handle data fetching when filters or sort criteria change
   useEffect(() => {
-    if (initialJobs.length > 0) {
+    if (initialJobs.length > 0 && page === 1 && sortBy === (sortProp || 'featured')) {
       setJobs(initialJobs);
       setLoading(false);
       return;
     }
-
-    setLoading(true);
     fetchJobs(page, false);
-  }, [fetchJobs, initialJobs, page]);
-
-  // Re-fetch when sort changes
-  useEffect(() => {
-    if (initialJobs.length > 0) return;
-    setPage(1);
-    fetchJobs(1, false);
-  }, [sortBy, fetchJobs, initialJobs]);
-
-  // Re-fetch when filters change
-  useEffect(() => {
-    if (initialJobs.length > 0) return;
-    setPage(1);
-    fetchJobs(1, false);
-  }, [selectedRemote, fetchJobs, initialJobs]);
-
-  // Re-fetch when page changes
-  useEffect(() => {
-    if (initialJobs.length > 0) return;
-    fetchJobs(page, false);
-  }, [page, fetchJobs, initialJobs]);
+  }, [page, sortBy, selectedRemote, country, searchProp, employmentType, experienceLevelProp, categoryProp, featured, fetchJobs, initialJobs, sortProp]);
 
   const handleViewModeChange = (mode: 'grid' | 'list') => {
     setInternalViewMode(mode);
@@ -575,19 +486,18 @@ export const JobList = ({
   };
 
   const loadMoreJobs = useCallback(async () => {
-    if (loadingMore || !hasMore || loading) return;
-    setLoadingMore(true);
+    if (loadingMore || !hasMore || loading || isFetching) return;
     const nextPage = page + 1;
     await fetchJobs(nextPage, true);
     setPage(nextPage);
-  }, [loadingMore, hasMore, loading, page, fetchJobs]);
+  }, [loadingMore, hasMore, loading, isFetching, page, fetchJobs]);
 
   useEffect(() => {
-    if (!loadMoreRef.current || !hasMore || loading || loadingMore) return;
+    if (!loadMoreRef.current || !hasMore || loading || loadingMore || isFetching) return;
 
     observerRef.current = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loadingMore && !loading) {
+        if (entries[0].isIntersecting && hasMore && !loadingMore && !loading && !isFetching) {
           loadMoreJobs();
         }
       },
@@ -599,7 +509,7 @@ export const JobList = ({
     return () => {
       if (observerRef.current) observerRef.current.disconnect();
     };
-  }, [hasMore, loading, loadingMore, loadMoreJobs]);
+  }, [hasMore, loading, loadingMore, isFetching, loadMoreJobs]);
 
   const toggleSaveJob = async (jobId: string) => {
     if (!user) {
@@ -625,18 +535,12 @@ export const JobList = ({
           return newSet;
         });
 
-        setJobs(prev => prev.map(j =>
-          j.id === jobId ? { ...j, saved: false } : j
-        ));
-
+        setJobs(prev => prev.map(j => (j.id === jobId ? { ...j, saved: false } : j)));
         addSuccess('Job removed from saved list');
       } else {
         const { error } = await supabase
           .from('saved_jobs')
-          .insert({
-            user_id: user.id,
-            job_id: jobId,
-          });
+          .insert({ user_id: user.id, job_id: jobId });
 
         if (error) throw error;
 
@@ -646,10 +550,7 @@ export const JobList = ({
           return newSet;
         });
 
-        setJobs(prev => prev.map(j =>
-          j.id === jobId ? { ...j, saved: true } : j
-        ));
-
+        setJobs(prev => prev.map(j => (j.id === jobId ? { ...j, saved: true } : j)));
         addSuccess('Job saved successfully');
       }
     } catch (error: any) {
@@ -680,7 +581,6 @@ export const JobList = ({
     setSelectedRemote(false);
   };
 
-  // Apply local filters after Supabase filtering
   const filteredJobs = useMemo(() => {
     let result = [...jobs];
 
@@ -706,20 +606,16 @@ export const JobList = ({
   const activeFiltersCount =
     selectedTypes.length + selectedCategories.length + selectedExperience.length + (selectedRemote ? 1 : 0);
 
-  // Calculate job stats
   const jobStats = useMemo(() => {
     const total = filteredJobs.length;
     const remote = filteredJobs.filter(j => j.isRemote).length;
     const featured = filteredJobs.filter(j => j.isFeatured).length;
     const urgent = filteredJobs.filter(j => j.isUrgent).length;
-    const types = filteredJobs.reduce((acc, job) => {
-      acc[job.type] = (acc[job.type] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
 
-    return { total, remote, featured, urgent, types };
+    return { total, remote, featured, urgent };
   }, [filteredJobs]);
 
+  // Initial skeleton loader view
   if (loading) {
     return (
       <div className={cn('space-y-4', className)}>
@@ -756,7 +652,15 @@ export const JobList = ({
   }
 
   return (
-    <div className={cn('space-y-4', className)}>
+    <div className={cn('space-y-4 relative transition-all', className)}>
+      {/* Subtle background fetching indicator (prevents full UI blinking) */}
+      {isFetching && (
+        <div className="absolute top-2 right-2 z-20 flex items-center gap-1.5 px-3 py-1 bg-background/80 backdrop-blur-md border border-border/50 rounded-full shadow-xs text-[11px] font-medium text-muted-foreground animate-pulse">
+          <div className="w-2 h-2 rounded-full bg-primary animate-ping" />
+          Updating listings...
+        </div>
+      )}
+
       {/* Controls Toolbar */}
       {(showFilters || showSort) && (
         <div className="p-2.5 bg-card/70 backdrop-blur-md rounded-2xl border border-border/60 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -1029,24 +933,12 @@ export const JobList = ({
           {totalCount > 0 && totalCount !== filteredJobs.length && (
             <span className="text-muted-foreground">of {totalCount}</span>
           )}
-          {jobStats.remote > 0 && (
-            <Badge variant="outline" className="gap-1.5 rounded-full text-[11px] font-normal py-0 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              {jobStats.remote} Remote
-            </Badge>
-          )}
-          {jobStats.featured > 0 && (
-            <Badge variant="outline" className="gap-1 rounded-full text-[11px] font-normal py-0 border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
-              <Star className="h-3 w-3 fill-amber-500" />
-              {jobStats.featured} Featured
-            </Badge>
-          )}
         </div>
 
         {filteredJobs.length > 0 && (
           <div className="hidden sm:flex items-center gap-1.5 text-xs">
             <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            <span>{Math.round((jobStats.remote / jobStats.total) * 100)}% remote</span>
+            <span>{Math.round((jobStats.remote / (jobStats.total || 1)) * 100)}% remote</span>
           </div>
         )}
       </div>
@@ -1086,7 +978,7 @@ export const JobList = ({
         </div>
       )}
 
-      {/* Infinite Scroll Trigger - Only show if not using server pagination */}
+      {/* Infinite Scroll Trigger */}
       {!pageProp && hasMore && filteredJobs.length > 0 && (
         <div ref={loadMoreRef} className="py-8 text-center flex justify-center items-center">
           {loadingMore ? (
