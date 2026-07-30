@@ -730,11 +730,11 @@ export const JobSearch = ({
             </button>
           )}
 
-          {/* Search Button (Using Rose/Light Red Theme) */}
+          {/* Search Button (Using Theme Blue) */}
           <Button
             onClick={() => handleSearch(query)}
             className={cn(
-              'rounded-xl font-bold transition-all shadow-md shrink-0 bg-rose-500 text-white hover:bg-rose-600',
+              'rounded-xl font-bold transition-all shadow-md shrink-0 bg-blue-600 text-white hover:bg-blue-700',
               variant === 'hero' ? 'h-9 px-3 sm:h-11 sm:px-5 text-xs sm:text-sm' : 'h-8 px-2.5 text-xs'
             )}
             aria-label="Submit search"
