@@ -18,12 +18,15 @@ import {
   BookOpen,
   MessageCircle,
   HelpCircle,
-  Shield
+  Shield,
+  LayoutDashboard,
+  LogOut
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { cn } from '@/lib/utils/cn';
+import { useAuth } from '@/providers/auth-provider';
 
 interface MobileNavProps {
   isOpen: boolean;
@@ -32,6 +35,7 @@ interface MobileNavProps {
 
 export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
   const pathname = usePathname();
+  const { user, loading, signOut } = useAuth();
 
   // Prevent body scroll when menu is active
   useEffect(() => {
@@ -45,7 +49,7 @@ export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
     };
   }, [isOpen]);
 
-  // ✅ FIXED: Close on Escape key
+  // Close on Escape key
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -55,6 +59,11 @@ export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
   }, [isOpen, onClose]);
+
+  const handleSignOut = async () => {
+    await signOut();
+    onClose();
+  };
 
   const mainNavItems = [
     {
@@ -185,21 +194,45 @@ export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
         {/* Drawer Scrollable Content */}
         <div className="flex-1 overflow-y-auto space-y-5 py-4 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
 
-          {/* Quick CTA / Auth Block */}
+          {/* Quick CTA / Auth Block - UPDATED with auth logic */}
           <div className="px-4">
             <div className="p-3 rounded-xl bg-muted/40 border border-border/80 space-y-2">
-              <Button size="sm" asChild className="w-full justify-center bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-9 shadow-sm shadow-primary/20">
-                <Link href="/sign-up" onClick={onClose}>
-                  <UserPlus className="h-3.5 w-3.5 mr-1.5" />
-                  Get Started Free
-                </Link>
-              </Button>
-              <Button variant="outline" size="sm" asChild className="w-full justify-center border-border text-xs h-9 hover:bg-muted/50">
-                <Link href="/sign-in" onClick={onClose}>
-                  <LogIn className="h-3.5 w-3.5 mr-1.5" />
-                  Sign In
-                </Link>
-              </Button>
+              {loading ? (
+                <div className="h-9 w-full animate-pulse bg-muted/50 rounded-xl" />
+              ) : user ? (
+                <>
+                  <Button size="sm" asChild className="w-full justify-center bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-9 shadow-sm shadow-primary/20">
+                    <Link href="/dashboard" onClick={onClose}>
+                      <LayoutDashboard className="h-3.5 w-3.5 mr-1.5" />
+                      Dashboard
+                    </Link>
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={handleSignOut}
+                    className="w-full justify-center border-border text-xs h-9 hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30"
+                  >
+                    <LogOut className="h-3.5 w-3.5 mr-1.5" />
+                    Sign Out
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button size="sm" asChild className="w-full justify-center bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-9 shadow-sm shadow-primary/20">
+                    <Link href="/sign-up" onClick={onClose}>
+                      <UserPlus className="h-3.5 w-3.5 mr-1.5" />
+                      Get Started Free
+                    </Link>
+                  </Button>
+                  <Button variant="outline" size="sm" asChild className="w-full justify-center border-border text-xs h-9 hover:bg-muted/50">
+                    <Link href="/sign-in" onClick={onClose}>
+                      <LogIn className="h-3.5 w-3.5 mr-1.5" />
+                      Sign In
+                    </Link>
+                  </Button>
+                </>
+              )}
             </div>
           </div>
 
