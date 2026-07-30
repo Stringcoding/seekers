@@ -345,6 +345,9 @@ export default function AdminUsersPage() {
     }
   }, [supabase]);
 
+  // ============================================
+  // FETCH USERS - CORRECTED VERSION
+  // ============================================
   const fetchUsers = useCallback(async () => {
     setIsLoading(true);
 
@@ -410,7 +413,9 @@ export default function AdminUsersPage() {
         );
       }
 
-      // Apply sorting
+      // ============================================
+      // SORTING - FIXED: removed nullsLast
+      // ============================================
       switch (sortBy) {
         case 'newest':
           query = query.order('created_at', { ascending: sortOrder === 'asc' });
@@ -428,7 +433,7 @@ export default function AdminUsersPage() {
           query = query.order('opt_in_talent_pool', { ascending: sortOrder === 'asc' });
           break;
         case 'last_active':
-          query = query.order('last_active_at', { ascending: sortOrder === 'asc', nullsLast: true });
+          query = query.order('last_active_at', { ascending: sortOrder === 'asc' });
           break;
         default:
           query = query.order('created_at', { ascending: false });
@@ -465,6 +470,17 @@ export default function AdminUsersPage() {
           referral_clicks_count: profile.referral_clicks?.[0]?.count || 0,
         };
       });
+
+      // ============================================
+      // POST-PROCESS SORTING FOR last_active (handles nulls)
+      // ============================================
+      if (sortBy === 'last_active') {
+        usersWithData.sort((a: any, b: any) => {
+          const aVal = a.last_active_at ? new Date(a.last_active_at).getTime() : -Infinity;
+          const bVal = b.last_active_at ? new Date(b.last_active_at).getTime() : -Infinity;
+          return sortOrder === 'asc' ? aVal - bVal : bVal - aVal;
+        });
+      }
 
       setUsers(usersWithData || []);
     } catch (error: any) {
