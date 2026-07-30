@@ -131,7 +131,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 // ============================================
-// TYPES - FULLY MATCHING YOUR SCHEMA
+// TYPES - FULLY MATCHING YOUR SCHEMA (FIXED)
 // ============================================
 
 interface Job {
@@ -162,13 +162,13 @@ interface Job {
   expires_at: string | null;
   application_deadline: string | null;
   estimated_application_time: number | null;
-  project_type: string | null;           // ✅ Added from schema
-  duration: string | null;                // ✅ Added from schema
-  payment_type: string | null;            // ✅ Added from schema
-  reference_id: string | null;            // ✅ Added from schema
-  posted_by: string | null;               // ✅ Added from schema
-  category_array: string[];               // ✅ Added from schema (job.category)
-  status: string | null;                  // ✅ Added from schema
+  project_type: string | null;
+  duration: string | null;
+  payment_type: string | null;
+  reference_id: string | null;
+  posted_by: string | null;
+  category_array: string[];
+  status: string | null;
   company: {
     id: string;
     name: string;
@@ -180,12 +180,11 @@ interface Job {
     headquarters: string | null;
     company_size: string | null;
     founded_year: number | null;
-    countries_accepted: string[];         // ✅ Added from schema
-    referral_program: string | null;      // ✅ Added from schema
-    linkedin_url: string | null;          // ✅ Added (if exists)
-    twitter_url: string | null;           // ✅ Added (if exists)
+    countries_accepted: string[];
+    referral_program: string | null;
   } | null;
   categories: string[];
+
 }
 
 interface RelatedJob {
