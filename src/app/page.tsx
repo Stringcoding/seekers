@@ -32,6 +32,10 @@ import {
   Shield as ShieldIcon,
   CheckCircle2 as CheckCircleIcon,
   Zap as ZapIcon,
+  TrendingUp,
+  Cpu,
+  Layers,
+  ChevronRight,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -75,15 +79,20 @@ function LocationBannerClient({ countryCode, countryName, countryFlag }: {
   countryFlag: string;
 }) {
   return (
-    <div className="mt-4 p-3 rounded-2xl bg-primary/5 border border-primary/15 flex items-center justify-between backdrop-blur-md">
-      <div className="flex items-center gap-2 text-xs md:text-sm font-medium">
-        <MapPinIcon className="h-4 w-4 text-primary shrink-0" />
-        <span suppressHydrationWarning>
-          {countryFlag} {countryName}
-        </span>
+    <div className="mt-6 p-4 rounded-2xl bg-gradient-to-r from-primary/10 via-card/40 to-primary/5 border border-primary/20 flex items-center justify-between backdrop-blur-xl shadow-lg shadow-primary/5">
+      <div className="flex items-center gap-3 text-xs md:text-sm font-medium">
+        <div className="w-8 h-8 rounded-xl bg-primary/20 flex items-center justify-center text-primary shrink-0 shadow-sm">
+          <MapPinIcon className="h-4 w-4" />
+        </div>
+        <div>
+          <span className="text-muted-foreground block text-[10px] uppercase tracking-wider font-semibold">Detected Region</span>
+          <span className="font-bold text-foreground text-sm" suppressHydrationWarning>
+            {countryFlag} {countryName}
+          </span>
+        </div>
       </div>
-      <button className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
-        <GlobeIcon className="h-3 w-3" />
+      <button className="text-xs font-semibold text-primary hover:text-primary/80 transition-colors flex items-center gap-1.5 bg-primary/10 px-3 py-1.5 rounded-xl border border-primary/20">
+        <GlobeIcon className="h-3.5 w-3.5" />
         Change Location
       </button>
     </div>
@@ -421,108 +430,111 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
   // ============================================
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
+    <div className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-primary-foreground relative overflow-hidden">
+
+      {/* ==================== AMBIENT BACKGROUND GLOWS ==================== */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[450px] bg-gradient-to-b from-primary/15 via-primary/5 to-transparent rounded-full blur-[140px] opacity-80" />
+        <div className="absolute top-48 -left-32 w-96 h-96 bg-primary/10 rounded-full blur-[120px]" />
+        <div className="absolute top-96 -right-32 w-96 h-96 bg-blue-500/10 rounded-full blur-[130px]" />
+      </div>
 
       {/* ==================== HERO SECTION ==================== */}
-      <section className="relative pt-6 pb-8 md:pt-12 md:pb-12 overflow-hidden">
-        <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-primary/10 rounded-full blur-[120px] opacity-70" />
-          <div className="absolute top-40 -left-20 w-72 h-72 bg-primary/15 rounded-full blur-[90px]" />
-          <div className="absolute top-60 -right-20 w-80 h-80 bg-blue-500/10 rounded-full blur-[100px]" />
-        </div>
-
+      <section className="relative pt-10 pb-10 md:pt-16 md:pb-14">
         <div className="container mx-auto px-4 max-w-5xl">
 
-          <div className="text-center max-w-3xl mx-auto mb-8">
-            <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 text-primary px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide uppercase mb-4 backdrop-blur-md shadow-sm">
-              <Sparkles className="h-3.5 w-3.5 animate-pulse" />
-              <span>AI Training Job Board</span>
+          <div className="text-center max-w-3xl mx-auto mb-10">
+            <div className="inline-flex items-center gap-2.5 bg-primary/10 border border-primary/25 text-primary px-4 py-2 rounded-full text-xs font-bold tracking-wider uppercase mb-5 backdrop-blur-xl shadow-lg shadow-primary/10 animate-fade-in">
+              <Sparkles className="h-4 w-4 animate-pulse text-primary" />
+              <span>Next-Gen AI Training Intelligence</span>
               {stats.new_jobs_today > 0 && (
-                <Badge className="bg-destructive/20 text-destructive border-destructive/30 text-[9px]">
-                  {stats.new_jobs_today} new today
+                <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] px-2 py-0.5 ml-1">
+                  +{stats.new_jobs_today} today
                 </Badge>
               )}
             </div>
 
-            <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight mb-3 font-heading leading-tight">
-              Remote AI Training & <br className="hidden sm:inline" />
-              <span className="bg-gradient-to-r from-primary via-primary-400 to-primary-600 bg-clip-text text-transparent">
-                Data Annotation Jobs
+            <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight mb-4 font-heading leading-[1.15]">
+              High-Paying Remote AI & <br className="hidden sm:inline" />
+              <span className="bg-gradient-to-r from-primary via-primary-400 to-indigo-400 bg-clip-text text-transparent drop-shadow-sm">
+                Data Annotation Careers
               </span>
             </h1>
 
-            <p className="text-sm md:text-base text-muted-foreground font-medium">
-              <span className="font-semibold text-foreground">{stats.total_jobs}</span> active roles from{' '}
-              <span className="font-semibold text-foreground">{stats.active_companies}+</span> leading global platforms
-              <span className="inline-block ml-2 text-xs bg-emerald-500/10 text-emerald-500 px-2 py-0.5 rounded-full">
-                {stats.countries} countries
-              </span>
+            <p className="text-sm md:text-base text-muted-foreground font-medium max-w-2xl mx-auto leading-relaxed">
+              Curated verified positions from <span className="font-semibold text-foreground">{stats.active_companies}+</span> elite global AI labs and platforms. Filtered for <span className="text-primary font-semibold">{stats.countries} countries</span>.
             </p>
 
-            <div className="flex flex-wrap justify-center gap-4 mt-4 text-xs">
-              <div className="flex items-center gap-1.5">
-                <ClockIcon className="h-3.5 w-3.5 text-primary" />
-                <span className="text-muted-foreground">Updated</span>
-                <span className="font-medium text-foreground">Today</span>
+            <div className="flex flex-wrap justify-center items-center gap-6 mt-6 text-xs font-medium">
+              <div className="flex items-center gap-2 bg-card/60 border border-border/60 px-3.5 py-1.5 rounded-xl backdrop-blur-md">
+                <ClockIcon className="h-4 w-4 text-primary" />
+                <span className="text-muted-foreground">Real-time Sync:</span>
+                <span className="font-semibold text-foreground">Live</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <UsersIcon className="h-3.5 w-3.5 text-primary" />
-                <span className="text-muted-foreground">{stats.total_users}+</span>
-                <span className="text-muted-foreground">job seekers</span>
+              <div className="flex items-center gap-2 bg-card/60 border border-border/60 px-3.5 py-1.5 rounded-xl backdrop-blur-md">
+                <UsersIcon className="h-4 w-4 text-primary" />
+                <span className="text-muted-foreground">Community:</span>
+                <span className="font-semibold text-foreground">{stats.total_users}+ seekers</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <BriefcaseIcon className="h-3.5 w-3.5 text-primary" />
-                <span className="text-muted-foreground">{stats.total_applications}+</span>
-                <span className="text-muted-foreground">applications</span>
+              <div className="flex items-center gap-2 bg-card/60 border border-border/60 px-3.5 py-1.5 rounded-xl backdrop-blur-md">
+                <BriefcaseIcon className="h-4 w-4 text-primary" />
+                <span className="text-muted-foreground">Open Roles:</span>
+                <span className="font-semibold text-foreground">{stats.total_jobs} available</span>
               </div>
             </div>
           </div>
 
-          <div className="p-4 sm:p-6 rounded-3xl bg-card/60 border border-border/60 shadow-xl shadow-primary/5 backdrop-blur-xl transition-all">
+          {/* GLASSMORPHIC SEARCH CONSOLE */}
+          <div className="p-5 sm:p-7 rounded-[2rem] bg-card/40 border border-white/10 dark:border-white/5 shadow-2xl shadow-primary/10 backdrop-blur-2xl transition-all relative">
+            <div className="absolute inset-0 rounded-[2rem] bg-gradient-to-b from-white/5 to-transparent pointer-events-none" />
 
-            <div className="flex items-center bg-muted/60 p-1.5 rounded-2xl border border-border/50 mb-5 max-w-lg mx-auto">
+            {/* Employment Type Tabs */}
+            <div className="flex items-center bg-muted/50 p-1.5 rounded-2xl border border-border/40 mb-6 max-w-xl mx-auto backdrop-blur-md relative z-10">
               <Link href={buildUrl({ type: '' })} className="flex-1">
-                <button className={`w-full py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all text-center ${!currentType ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                  All
+                <button className={`w-full py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-300 text-center ${!currentType ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20' : 'text-muted-foreground hover:text-foreground'}`}>
+                  All Roles
                 </button>
               </Link>
               <Link href={buildUrl({ type: 'contract' })} className="flex-1">
-                <button className={`w-full py-2 text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 rounded-xl ${currentType === 'contract' ? 'bg-background text-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
+                <button className={`w-full py-2.5 text-xs sm:text-sm font-medium transition-all duration-300 flex items-center justify-center gap-1.5 rounded-xl ${currentType === 'contract' ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25 font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
                   Contract
                 </button>
               </Link>
               <Link href={buildUrl({ type: 'one-time-gig' })} className="flex-1">
-                <button className={`w-full py-2 text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-1.5 rounded-xl ${currentType === 'one-time-gig' ? 'bg-background text-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
-                  One-Time Gigs
+                <button className={`w-full py-2.5 text-xs sm:text-sm font-medium transition-all duration-300 flex items-center justify-center gap-1.5 rounded-xl ${currentType === 'one-time-gig' ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25 font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
+                  <span>Gigs</span>
                   {stats.one_time_gigs > 0 && (
-                    <span className="px-1.5 py-0.5 text-[10px] font-bold bg-destructive/15 text-destructive rounded-full uppercase tracking-wider">
+                    <span className="px-1.5 py-0.5 text-[9px] font-bold bg-amber-500/20 text-amber-300 rounded-full">
                       {stats.one_time_gigs}
                     </span>
                   )}
                 </button>
               </Link>
               <Link href={buildUrl({ type: 'full-time' })} className="flex-1">
-                <button className={`w-full py-2 text-xs sm:text-sm font-medium transition-all text-center rounded-xl ${currentType === 'full-time' ? 'bg-background text-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
+                <button className={`w-full py-2.5 text-xs sm:text-sm font-medium transition-all duration-300 text-center rounded-xl ${currentType === 'full-time' ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25 font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
                   Full-Time
                 </button>
               </Link>
             </div>
 
-            <div className="flex gap-2 mb-5">
+            {/* Search Input Box */}
+            <div className="flex gap-3 mb-6 relative z-10">
               <div className="flex-1 relative">
                 <JobSearch />
               </div>
               <Link href="/jobs">
-                <Button variant="outline" className="rounded-xl border-border/60 gap-2 hidden sm:flex">
-                  <FilterIcon className="h-4 w-4" />
-                  Filters
+                <Button variant="outline" className="h-11 px-5 rounded-2xl border-border/60 bg-card/60 hover:bg-primary/10 hover:border-primary/40 gap-2 font-semibold transition-all hidden sm:flex backdrop-blur-md">
+                  <FilterIcon className="h-4 w-4 text-primary" />
+                  Advanced Filters
                 </Button>
               </Link>
             </div>
 
             {/* Category Pills */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none mb-4 text-xs">
-              <span className="text-muted-foreground shrink-0 font-medium mr-1">Popular:</span>
+            <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none mb-6 text-xs relative z-10">
+              <span className="text-muted-foreground shrink-0 font-semibold mr-1 flex items-center gap-1">
+                <Layers className="h-3.5 w-3.5 text-primary" /> Categories:
+              </span>
               {categories.map((cat) => {
                 const isSelected = currentCategory === cat.slug;
                 return (
@@ -530,39 +542,46 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
                     key={cat.id} 
                     href={buildUrl({ category: isSelected ? '' : cat.slug, page: '1' })}
                   >
-                    <button className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all shrink-0 ${isSelected ? 'bg-primary/15 border-primary text-primary font-semibold' : 'border-border/60 bg-background/80 hover:bg-primary/10 hover:border-primary/40 text-foreground'}`}>
-                      <span>{cat.icon || '📋'}</span>
+                    <button className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border transition-all duration-300 shrink-0 font-medium ${isSelected ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/25 font-semibold scale-[1.02]' : 'border-border/60 bg-card/50 hover:bg-primary/10 hover:border-primary/40 text-foreground backdrop-blur-sm'}`}>
+                      <span className="text-sm">{cat.icon || '📋'}</span>
                       <span>{cat.name}</span>
-                      <span className="text-[10px] text-muted-foreground">({cat.count})</span>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-lg ${isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                        {cat.count}
+                      </span>
                     </button>
                   </Link>
                 );
               })}
             </div>
 
-            <div className="pt-2 border-t border-border/40">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-muted-foreground">Top Platforms</span>
-                <Link href="/companies" className="text-xs text-primary hover:underline flex items-center gap-1">
-                  View all <ArrowRight className="h-3 w-3" />
+            {/* Top Partner Platforms */}
+            <div className="pt-4 border-t border-border/40 relative z-10">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                  <Cpu className="h-3.5 w-3.5 text-primary" /> Top AI Platforms
+                </span>
+                <Link href="/companies" className="text-xs text-primary hover:underline font-semibold flex items-center gap-1">
+                  View all platforms <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
-              <div className="flex items-center gap-3 overflow-x-auto py-2 scrollbar-none">
+              <div className="flex items-center gap-3 overflow-x-auto py-1 scrollbar-none">
                 {companies.map((comp: any) => (
                   <Link key={comp.id} href={`/companies/${comp.slug}`}>
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-background/60 border border-border/50 hover:border-primary/50 hover:shadow-sm transition-all shrink-0 cursor-pointer group">
-                      <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary font-bold text-xs flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden">
+                    <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-card/50 border border-border/50 hover:border-primary/50 hover:bg-primary/5 hover:shadow-md transition-all shrink-0 cursor-pointer group backdrop-blur-md">
+                      <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary font-bold text-xs flex items-center justify-center group-hover:scale-110 transition-transform overflow-hidden shadow-sm">
                         {comp.logo_url ? (
                           <img src={comp.logo_url} alt={comp.name} className="w-full h-full object-cover" />
                         ) : (
                           comp.name.charAt(0)
                         )}
                       </div>
-                      <span className="text-xs font-semibold text-foreground">{comp.name}</span>
+                      <span className="text-xs font-bold text-foreground group-hover:text-primary transition-colors">{comp.name}</span>
                       {comp.is_verified && (
-                        <BadgeCheck className="h-3 w-3 text-emerald-500" />
+                        <BadgeCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                       )}
-                      <span className="text-[10px] text-muted-foreground">({comp.job_count || 0})</span>
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-muted/60 text-muted-foreground">
+                        {comp.job_count || 0}
+                      </span>
                     </div>
                   </Link>
                 ))}
@@ -582,40 +601,60 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
 
       {/* ==================== FEATURED JOBS SECTION ==================== */}
       {featuredJobs && featuredJobs.length > 0 && (
-        <section className="py-6 bg-muted/10 border-y border-border/30">
+        <section className="py-8 bg-gradient-to-b from-muted/20 via-muted/5 to-transparent border-y border-border/30 relative">
           <div className="container mx-auto px-4 max-w-5xl">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <StarIcon className="h-5 w-5 text-amber-500 fill-amber-500" />
-                <h2 className="text-lg font-bold font-heading">Featured Opportunities</h2>
-                <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-500 border-amber-500/20">
-                  Top Picks
-                </Badge>
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400 shadow-sm">
+                  <StarIcon className="h-4 w-4 fill-amber-400" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold font-heading">Featured Elite Roles</h2>
+                  <p className="text-[11px] text-muted-foreground">Hand-picked top tier AI training opportunities</p>
+                </div>
               </div>
-              <Link href="/jobs?featured=true" className="text-xs text-primary hover:underline flex items-center gap-1">
-                View all <ArrowRight className="h-3 w-3" />
+              <Link href="/jobs?featured=true">
+                <Button variant="ghost" size="sm" className="text-xs text-primary hover:text-primary hover:bg-primary/10 font-semibold gap-1 rounded-xl">
+                  View all <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
               </Link>
             </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {featuredJobs.slice(0, 3).map((job: any) => (
                 <Link key={job.id} href={`/jobs/${job.slug}`}>
-                  <div className="p-4 rounded-2xl bg-card/60 border border-amber-500/20 hover:border-amber-500/40 transition-all hover:shadow-lg hover:shadow-amber-500/5 group">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <h3 className="font-semibold text-sm group-hover:text-primary transition-colors line-clamp-1">
-                          {job.title}
-                        </h3>
-                        <p className="text-xs text-muted-foreground">{job.companies?.name || 'Unknown'}</p>
+                  <div className="p-5 rounded-2xl bg-card/60 border border-amber-500/30 hover:border-amber-500/60 transition-all duration-300 hover:shadow-xl hover:shadow-amber-500/10 group backdrop-blur-xl flex flex-col justify-between h-full relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-full blur-xl pointer-events-none" />
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-3">
+                        <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden border border-amber-500/25">
+                          {job.companies?.logo_url ? (
+                            <img src={job.companies.logo_url} alt={job.companies.name} className="w-full h-full object-cover" />
+                          ) : (
+                            job.companies?.name?.charAt(0) || '🏢'
+                          )}
+                        </div>
+                        <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-[10px] px-2 py-0.5 font-semibold">
+                          <StarIcon className="h-2.5 w-2.5 mr-1 fill-amber-300" />
+                          Featured
+                        </Badge>
                       </div>
-                      <Badge className="bg-amber-500/20 text-amber-500 border-amber-500/30 text-[9px]">
-                        <StarIcon className="h-2.5 w-2.5 mr-0.5 fill-amber-500" />
-                        Featured
-                      </Badge>
+                      <h3 className="font-bold text-sm text-foreground group-hover:text-primary transition-colors line-clamp-1 mb-1">
+                        {job.title}
+                      </h3>
+                      <p className="text-xs text-muted-foreground font-medium mb-3">{job.companies?.name || 'Partner Company'}</p>
                     </div>
-                    <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-                      <span>{job.is_remote ? '🌍 Remote' : '📍 On-site'}</span>
-                      {job.salary_min && job.salary_max && (
-                        <span>💰 {job.salary_currency} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}</span>
+
+                    <div className="pt-3 border-t border-border/40 flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground font-medium">
+                        {job.is_remote ? '🌍 Remote' : '📍 On-site'}
+                      </span>
+                      {job.salary_min && job.salary_max ? (
+                        <span className="font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">
+                          {job.salary_currency || '$'} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground italic">Competitive</span>
                       )}
                     </div>
                   </div>
@@ -627,47 +666,59 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
       )}
 
       {/* ==================== MAIN CONTENT & INLINE JOB FEED ==================== */}
-      <section className="py-6">
+      <section className="py-8">
         <div className="container mx-auto px-4 max-w-5xl">
 
+          {/* Feed Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-border/50">
             <div>
-              <h2 className="text-2xl font-bold font-heading flex items-center gap-2">
-                <span>Active Feed</span>
-                <span className="text-xs font-normal text-muted-foreground">({totalFilteredJobs || 0} available)</span>
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-2">
-                <span>Updated continuously from partner platforms</span>
+              <div className="flex items-center gap-2">
+                <h2 className="text-2xl font-bold font-heading">Active Job Feed</h2>
+                <Badge className="bg-primary/20 text-primary border-primary/30 text-xs font-bold px-2.5 py-0.5">
+                  {totalFilteredJobs || 0} Available
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1 flex items-center gap-2 font-medium">
+                <span>Real-time aggregated listings from vetted networks</span>
                 {stats.new_jobs_today > 0 && (
-                  <Badge className="bg-emerald-500/20 text-emerald-500 border-emerald-500/30 text-[9px]">
-                    {stats.new_jobs_today} new today
-                  </Badge>
+                  <span className="inline-flex items-center text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md text-[10px] font-bold">
+                    🔥 {stats.new_jobs_today} posted today
+                  </span>
                 )}
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground font-medium">Sort by:</span>
-              <Link href={buildUrl({ sort: 'featured', page: '1' })} className={`text-xs font-medium px-3 py-1.5 rounded-xl border transition-all ${currentSort === 'featured' ? 'bg-primary/10 border-primary text-primary' : 'border-border/60 hover:border-primary/40'}`}>
-                Featured
+            {/* Sorting Tabs */}
+            <div className="flex items-center gap-1.5 bg-card/60 p-1.5 rounded-2xl border border-border/60 backdrop-blur-md">
+              <span className="text-[11px] text-muted-foreground font-semibold px-2">Sort:</span>
+              <Link href={buildUrl({ sort: 'featured', page: '1' })}>
+                <button className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'featured' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+                  Featured
+                </button>
               </Link>
-              <Link href={buildUrl({ sort: 'latest', page: '1' })} className={`text-xs font-medium px-3 py-1.5 rounded-xl border transition-all ${currentSort === 'latest' ? 'bg-primary/10 border-primary text-primary' : 'border-border/60 hover:border-primary/40'}`}>
-                Latest
+              <Link href={buildUrl({ sort: 'latest', page: '1' })}>
+                <button className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'latest' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+                  Latest
+                </button>
               </Link>
-              <Link href={buildUrl({ sort: 'salary', page: '1' })} className={`text-xs font-medium px-3 py-1.5 rounded-xl border transition-all ${currentSort === 'salary' ? 'bg-primary/10 border-primary text-primary' : 'border-border/60 hover:border-primary/40'}`}>
-                Highest Pay
+              <Link href={buildUrl({ sort: 'salary', page: '1' })}>
+                <button className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'salary' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+                  Top Pay
+                </button>
               </Link>
             </div>
           </div>
 
           {/* INLINE JOB FEED RENDERED DIRECTLY ON SERVER */}
           {jobsList && jobsList.length > 0 ? (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {jobsList.map((job: any) => (
                 <Link key={job.id} href={`/jobs/${job.slug}`}>
-                  <div className="p-4 sm:p-5 rounded-2xl bg-card/60 border border-border/60 hover:border-primary/40 transition-all hover:shadow-lg hover:shadow-primary/5 group backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-start gap-3.5">
-                      <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden group-hover:scale-105 transition-transform">
+                  <div className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/60 hover:border-primary/50 transition-all duration-300 hover:shadow-xl hover:shadow-primary/5 group backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden">
+                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary/0 group-hover:bg-primary transition-all duration-300" />
+                    
+                    <div className="flex items-start gap-4">
+                      <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden group-hover:scale-105 transition-transform border border-primary/20 shadow-sm">
                         {job.companies?.logo_url ? (
                           <img src={job.companies.logo_url} alt={job.companies.name} className="w-full h-full object-cover" />
                         ) : (
@@ -675,34 +726,34 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
                         )}
                       </div>
                       <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="font-bold text-sm sm:text-base group-hover:text-primary transition-colors">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <h3 className="font-bold text-sm sm:text-base text-foreground group-hover:text-primary transition-colors">
                             {job.title}
                           </h3>
                           {job.is_featured && (
-                            <Badge className="bg-amber-500/15 text-amber-500 border-amber-500/30 text-[10px]">
+                            <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/30 text-[10px] font-semibold">
                               Featured
                             </Badge>
                           )}
                           {job.is_urgent && (
-                            <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-[10px]">
+                            <Badge className="bg-destructive/20 text-destructive border-destructive/30 text-[10px] font-semibold animate-pulse">
                               Urgent
                             </Badge>
                           )}
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5 font-medium">
+                        <p className="text-xs text-muted-foreground font-medium mb-3">
                           {job.companies?.name || 'Partner Company'}
                         </p>
                         
-                        <div className="flex items-center gap-3 mt-2.5 flex-wrap text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-1 bg-muted/60 px-2 py-0.5 rounded-md">
+                        <div className="flex items-center gap-2 flex-wrap text-xs font-medium">
+                          <span className="inline-flex items-center gap-1 bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-xl border border-border/40">
                             {job.is_remote ? '🌍 Remote' : `📍 ${job.location || 'On-site'}`}
                           </span>
-                          <span className="inline-flex items-center gap-1 bg-muted/60 px-2 py-0.5 rounded-md capitalize">
+                          <span className="inline-flex items-center gap-1 bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-xl border border-border/40 capitalize">
                             💼 {job.employment_type?.replace(/-/g, ' ') || 'Contract'}
                           </span>
                           {job.salary_min && job.salary_max && (
-                            <span className="inline-flex items-center gap-1 text-emerald-500 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded-md">
+                            <span className="inline-flex items-center gap-1 text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-1 rounded-xl border border-emerald-500/20">
                               💰 {job.salary_currency || '$'} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}
                             </span>
                           )}
@@ -710,11 +761,11 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-3 pt-3 sm:pt-0 border-t sm:border-t-0 border-border/40 shrink-0">
-                      <span className="text-[11px] text-muted-foreground">
+                    <div className="flex items-center justify-between sm:justify-end gap-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-border/40 shrink-0">
+                      <span className="text-[11px] text-muted-foreground font-medium">
                         {new Date(job.posted_at).toLocaleDateString()}
                       </span>
-                      <Button size="sm" variant="outline" className="rounded-xl group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary transition-all text-xs font-semibold gap-1">
+                      <Button size="sm" className="rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/30 transition-all duration-300 text-xs font-bold gap-1.5 px-4 shadow-sm">
                         <span>View & Apply</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Button>
@@ -724,17 +775,17 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
               ))}
             </div>
           ) : (
-            <div className="p-12 text-center rounded-3xl bg-card/40 border border-border/50">
-              <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-3 text-xl">
+            <div className="p-16 text-center rounded-3xl bg-card/40 border border-border/50 backdrop-blur-xl">
+              <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-4 text-2xl shadow-inner">
                 🔍
               </div>
-              <h3 className="font-bold text-base mb-1">No jobs found</h3>
-              <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
-                We couldn't find any positions matching your selected filters. Try clearing your search or filters.
+              <h3 className="font-bold text-lg mb-1">No matching roles found</h3>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-6">
+                We couldn't find any positions matching your active filters. Try clearing your search query or filters.
               </p>
               <Link href="/">
-                <Button variant="outline" size="sm" className="rounded-xl">
-                  Reset Filters
+                <Button variant="outline" size="sm" className="rounded-xl font-semibold px-5">
+                  Reset All Filters
                 </Button>
               </Link>
             </div>
@@ -742,24 +793,24 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
 
           {/* ==================== PAGINATION ==================== */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-6 mt-4 border-t border-border/40">
-              <div className="text-xs text-muted-foreground">
-                Showing page <span className="font-semibold text-foreground">{currentPage}</span> of{' '}
-                <span className="font-semibold text-foreground">{totalPages}</span>
+            <div className="flex items-center justify-between pt-8 mt-6 border-t border-border/50">
+              <div className="text-xs text-muted-foreground font-medium">
+                Page <span className="font-bold text-foreground">{currentPage}</span> of{' '}
+                <span className="font-bold text-foreground">{totalPages}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Link
                   href={buildUrl({ page: String(Math.max(1, currentPage - 1)) })}
                   className={cn(
-                    'px-4 py-2 rounded-xl text-sm font-medium border transition-all',
+                    'px-4 py-2.5 rounded-xl text-xs font-semibold border transition-all duration-300 backdrop-blur-md',
                     currentPage <= 1
-                      ? 'border-border/30 text-muted-foreground cursor-not-allowed pointer-events-none opacity-50'
-                      : 'border-border/60 hover:border-primary/40 hover:bg-primary/5'
+                      ? 'border-border/20 text-muted-foreground cursor-not-allowed pointer-events-none opacity-40'
+                      : 'border-border/60 bg-card/60 hover:border-primary/50 hover:bg-primary/10 text-foreground'
                   )}
                 >
                   Previous
                 </Link>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
                     let pageNum;
                     if (totalPages <= 5) {
@@ -777,10 +828,10 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
                         key={pageNum}
                         href={buildUrl({ page: String(pageNum) })}
                         className={cn(
-                          'w-9 h-9 rounded-xl text-sm font-medium border transition-all flex items-center justify-center',
+                          'w-9 h-9 rounded-xl text-xs font-bold border transition-all duration-300 flex items-center justify-center shadow-sm',
                           currentPage === pageNum
-                            ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                            : 'border-border/60 hover:border-primary/40 hover:bg-primary/5'
+                            ? 'bg-primary text-primary-foreground border-primary shadow-primary/25 scale-105'
+                            : 'border-border/60 bg-card/50 hover:border-primary/40 hover:bg-primary/10 text-foreground'
                         )}
                       >
                         {pageNum}
@@ -791,10 +842,10 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
                 <Link
                   href={buildUrl({ page: String(Math.min(totalPages, currentPage + 1)) })}
                   className={cn(
-                    'px-4 py-2 rounded-xl text-sm font-medium border transition-all',
+                    'px-4 py-2.5 rounded-xl text-xs font-semibold border transition-all duration-300 backdrop-blur-md',
                     currentPage >= totalPages
-                      ? 'border-border/30 text-muted-foreground cursor-not-allowed pointer-events-none opacity-50'
-                      : 'border-border/60 hover:border-primary/40 hover:bg-primary/5'
+                      ? 'border-border/20 text-muted-foreground cursor-not-allowed pointer-events-none opacity-40'
+                      : 'border-border/60 bg-card/60 hover:border-primary/50 hover:bg-primary/10 text-foreground'
                   )}
                 >
                   Next
@@ -803,33 +854,33 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
             </div>
           )}
 
-          <div className="text-center text-xs text-muted-foreground mt-4">
-            Showing {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalFilteredJobs || 0)} to{' '}
-            {Math.min(currentPage * ITEMS_PER_PAGE, totalFilteredJobs || 0)} of {totalFilteredJobs || 0} jobs
+          <div className="text-center text-xs text-muted-foreground mt-4 font-medium">
+            Showing results {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalFilteredJobs || 0)}–
+            {Math.min(currentPage * ITEMS_PER_PAGE, totalFilteredJobs || 0)} of {totalFilteredJobs || 0} total roles
           </div>
 
           {/* Newsletter Card */}
-          <div className="my-8 p-6 rounded-3xl bg-gradient-to-br from-primary/10 via-card to-primary/5 border border-primary/25 shadow-lg backdrop-blur-xl relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/5 to-transparent pointer-events-none" />
+          <div className="my-10 p-7 rounded-[2rem] bg-gradient-to-br from-primary/15 via-card/80 to-indigo-500/10 border border-primary/30 shadow-2xl backdrop-blur-2xl relative overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-r from-primary/10 to-transparent pointer-events-none" />
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
               <div className="max-w-md">
-                <div className="flex items-center gap-2 text-primary text-xs font-bold uppercase tracking-wider mb-2">
-                  <MailIcon className="h-4 w-4" />
-                  <span>Weekly AI Training Intelligence</span>
+                <div className="inline-flex items-center gap-2 text-primary text-xs font-bold uppercase tracking-wider mb-2 bg-primary/20 px-3 py-1 rounded-full">
+                  <MailIcon className="h-3.5 w-3.5" />
+                  <span>AI Intelligence Dispatch</span>
                 </div>
-                <h3 className="text-lg font-bold">Get high-paying AI jobs directly in your inbox</h3>
-                <p className="text-xs text-muted-foreground mt-1">Trending jobs + new guides + real pay data every Tuesday.</p>
+                <h3 className="text-lg md:text-xl font-extrabold font-heading">Get high-paying AI jobs directly in your inbox</h3>
+                <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">Trending remote listings, salary benchmarks, and platform guides every Tuesday.</p>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+              <div className="flex flex-col sm:flex-row gap-2.5 w-full md:w-auto">
                 <input
                   type="email"
-                  placeholder="your@email.com"
-                  className="px-4 py-2.5 rounded-xl border border-border/70 bg-background/80 text-sm focus:outline-none focus:ring-2 focus:ring-primary w-full sm:w-64"
+                  placeholder="name@domain.com"
+                  className="px-4 py-3 rounded-2xl border border-border/80 bg-background/90 text-sm focus:outline-none focus:ring-2 focus:ring-primary w-full sm:w-72 shadow-inner"
                 />
-                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-semibold px-6 shrink-0">
+                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-2xl font-bold px-7 h-11 shrink-0 shadow-lg shadow-primary/25 transition-all">
                   <Rocket className="h-4 w-4 mr-2" />
-                  Subscribe
+                  Subscribe Free
                 </Button>
               </div>
             </div>
@@ -839,74 +890,74 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
       </section>
 
       {/* ==================== FEATURES & STATS ==================== */}
-      <section className="py-12 bg-muted/20 border-t border-border/40">
+      <section className="py-14 bg-gradient-to-t from-muted/30 to-transparent border-t border-border/40 relative">
         <div className="container mx-auto px-4 max-w-5xl">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
-            <div className="p-4 rounded-2xl bg-card/60 border border-border/50 text-center backdrop-blur-md">
-              <div className="text-2xl sm:text-3xl font-extrabold text-primary">{stats.total_jobs}+</div>
-              <div className="text-xs text-muted-foreground mt-1 font-medium">Active Jobs</div>
+            <div className="p-5 rounded-2xl bg-card/60 border border-border/60 text-center backdrop-blur-xl shadow-lg shadow-primary/5">
+              <div className="text-3xl font-extrabold text-primary mb-1">{stats.total_jobs}+</div>
+              <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Active Jobs</div>
             </div>
-            <div className="p-4 rounded-2xl bg-card/60 border border-border/50 text-center backdrop-blur-md">
-              <div className="text-2xl sm:text-3xl font-extrabold text-emerald-500">{stats.active_companies}+</div>
-              <div className="text-xs text-muted-foreground mt-1 font-medium">Top Platforms</div>
+            <div className="p-5 rounded-2xl bg-card/60 border border-border/60 text-center backdrop-blur-xl shadow-lg shadow-emerald-500/5">
+              <div className="text-3xl font-extrabold text-emerald-400 mb-1">{stats.active_companies}+</div>
+              <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Top Platforms</div>
             </div>
-            <div className="p-4 rounded-2xl bg-card/60 border border-border/50 text-center backdrop-blur-md">
-              <div className="text-2xl sm:text-3xl font-extrabold text-amber-500">{stats.total_applications}+</div>
-              <div className="text-xs text-muted-foreground mt-1 font-medium">Placed Candidates</div>
+            <div className="p-5 rounded-2xl bg-card/60 border border-border/60 text-center backdrop-blur-xl shadow-lg shadow-amber-500/5">
+              <div className="text-3xl font-extrabold text-amber-400 mb-1">{stats.total_applications}+</div>
+              <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Placements</div>
             </div>
-            <div className="p-4 rounded-2xl bg-card/60 border border-border/50 text-center backdrop-blur-md">
-              <div className="text-2xl sm:text-3xl font-extrabold text-sky-500">{stats.one_time_gigs}</div>
-              <div className="text-xs text-muted-foreground mt-1 font-medium">One-Time Gigs</div>
-            </div>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-4">
-            <div className="p-5 rounded-2xl bg-card/40 border border-border/50 backdrop-blur-md hover:border-primary/30 transition-all">
-              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center mb-3">
-                <GlobeIcon className="h-5 w-5 text-primary" />
-              </div>
-              <h4 className="font-bold text-sm mb-1">Country Prioritization</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Automatically filter jobs that accept candidates from your specific region.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-card/40 border border-border/50 backdrop-blur-md hover:border-emerald-500/30 transition-all">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center mb-3">
-                <ShieldIcon className="h-5 w-5 text-emerald-500" />
-              </div>
-              <h4 className="font-bold text-sm mb-1">100% Free & Verified</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Direct links to official company applications. No middleman fees ever.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-card/40 border border-border/50 backdrop-blur-md hover:border-amber-500/30 transition-all">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center mb-3">
-                <ZapIcon className="h-5 w-5 text-amber-500" />
-              </div>
-              <h4 className="font-bold text-sm mb-1">Real-Time Aggregation</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Fresh postings from {stats.active_companies}+ platforms updated daily.
-              </p>
+            <div className="p-5 rounded-2xl bg-card/60 border border-border/60 text-center backdrop-blur-xl shadow-lg shadow-sky-500/5">
+              <div className="text-3xl font-extrabold text-sky-400 mb-1">{stats.one_time_gigs}</div>
+              <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">One-Time Gigs</div>
             </div>
           </div>
 
-          <div className="flex flex-wrap justify-center gap-6 mt-8 pt-6 border-t border-border/30">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <CheckCircleIcon className="h-4 w-4 text-emerald-500" />
+          <div className="grid md:grid-cols-3 gap-5">
+            <div className="p-6 rounded-3xl bg-card/40 border border-border/60 backdrop-blur-xl hover:border-primary/50 transition-all duration-300 shadow-xl group">
+              <div className="w-12 h-12 rounded-2xl bg-primary/20 flex items-center justify-center mb-4 text-primary group-hover:scale-110 transition-transform shadow-inner">
+                <GlobeIcon className="h-6 w-6" />
+              </div>
+              <h4 className="font-bold text-base mb-1.5">Country Prioritization</h4>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Automatically filtered and matched for regional compliance and eligibility in your territory.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-3xl bg-card/40 border border-border/60 backdrop-blur-xl hover:border-emerald-500/50 transition-all duration-300 shadow-xl group">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 flex items-center justify-center mb-4 text-emerald-400 group-hover:scale-110 transition-transform shadow-inner">
+                <ShieldIcon className="h-6 w-6" />
+              </div>
+              <h4 className="font-bold text-base mb-1.5">100% Free & Direct Links</h4>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Connect straight to official employer applications with zero placement fees or middlemen.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-3xl bg-card/40 border border-border/60 backdrop-blur-xl hover:border-amber-500/50 transition-all duration-300 shadow-xl group">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/20 flex items-center justify-center mb-4 text-amber-400 group-hover:scale-110 transition-transform shadow-inner">
+                <ZapIcon className="h-6 w-6" />
+              </div>
+              <h4 className="font-bold text-base mb-1.5">Real-Time Aggregation</h4>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Fresh opportunities indexed continuously from {stats.active_companies}+ top-tier AI platforms.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap justify-center items-center gap-8 mt-10 pt-8 border-t border-border/40 text-xs text-muted-foreground font-semibold">
+            <div className="flex items-center gap-2">
+              <CheckCircleIcon className="h-4 w-4 text-emerald-400" />
               <span>Verified Companies</span>
             </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
               <ShieldIcon className="h-4 w-4 text-primary" />
               <span>Secure Applications</span>
             </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <ClockIcon className="h-4 w-4 text-amber-500" />
-              <span>Real-time Updates</span>
+            <div className="flex items-center gap-2">
+              <ClockIcon className="h-4 w-4 text-amber-400" />
+              <span>Real-time Sync</span>
             </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <UsersIcon className="h-4 w-4 text-sky-500" />
+            <div className="flex items-center gap-2">
+              <UsersIcon className="h-4 w-4 text-sky-400" />
               <span>{stats.total_users}+ Community</span>
             </div>
           </div>
@@ -915,4 +966,4 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
 
     </div>
   );
-} 
+}
