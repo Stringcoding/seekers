@@ -147,26 +147,18 @@ function JobFeedSkeleton() {
         <div className="h-10 w-48 bg-muted rounded-2xl" />
       </div>
 
-      <div className="flex gap-4 overflow-x-auto pb-4">
+      <div className="space-y-3.5">
         {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="shrink-0 w-[320px] sm:w-[380px] md:w-[420px]">
-            <div className="p-5 rounded-2xl bg-card/40 border border-border/40 h-48 flex flex-col">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-muted" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 w-32 bg-muted rounded" />
-                  <div className="h-3 w-24 bg-muted rounded" />
-                  <div className="flex gap-2">
-                    <div className="h-6 w-16 bg-muted rounded" />
-                    <div className="h-6 w-16 bg-muted rounded" />
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/40">
-                <div className="h-3 w-20 bg-muted rounded" />
-                <div className="h-8 w-24 bg-muted rounded-xl" />
+          <div key={i} className="p-5 rounded-2xl bg-card/40 border border-border/40 h-28 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-11 h-11 rounded-2xl bg-muted" />
+              <div className="space-y-2">
+                <div className="h-4 w-48 bg-muted rounded" />
+                <div className="h-3 w-32 bg-muted rounded" />
+                <div className="h-3 w-24 bg-muted rounded" />
               </div>
             </div>
+            <div className="h-9 w-28 bg-muted rounded-xl" />
           </div>
         ))}
       </div>
@@ -175,7 +167,7 @@ function JobFeedSkeleton() {
 }
 
 // ============================================
-// ISOLATED JOB FEED SERVER COMPONENT - UPDATED WITH HORIZONTAL SCROLL & BLUE THEME
+// ISOLATED JOB FEED SERVER COMPONENT
 // ============================================
 
 async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<any> | any; newJobsToday: number }) {
@@ -213,9 +205,7 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
         is_verified
       )
     `, { count: 'exact' })
-    .eq('is_active', true)
-    .eq('status', 'published')
-    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
+    .eq('is_active', true);
 
   // Category filter (slug to uuid resolution)
   if (currentCategory) {
@@ -330,104 +320,76 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
         </div>
       </div>
 
-      {/* ✅ UPDATED: JOB LIST WITH HORIZONTAL SCROLLING - BLUE THEME */}
+      {/* INLINE JOB FEED RENDERED DIRECTLY */}
       {jobsList && jobsList.length > 0 ? (
-        <div className="relative">
-          {/* Horizontal Scroll Container */}
-          <div className="flex gap-4 overflow-x-auto pb-4 snap-x snap-mandatory scroll-smooth">
-            {jobsList.map((job: any) => (
-              <Link 
-                key={job.id} 
-                href={`/jobs/${job.slug}`}
-                className="snap-start shrink-0 w-[320px] sm:w-[380px] md:w-[420px] lg:w-[460px]"
-              >
-                <div className="p-5 rounded-2xl bg-card/50 border border-border/60 hover:border-primary/50 transition-all duration-300 hover:shadow-xl hover:shadow-primary/5 group backdrop-blur-xl h-full flex flex-col relative overflow-hidden">
-                  {/* Left Border Accent - BLUE THEME */}
-                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary/0 group-hover:bg-primary transition-all duration-300 rounded-l-2xl" />
-                  
-                  {/* Top Gradient Accent - BLUE THEME */}
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary/0 via-primary/30 to-primary/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  
-                  <div className="flex items-start gap-4 flex-1">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden group-hover:scale-105 transition-transform border border-primary/20 shadow-sm">
-                      {job.companies?.logo_url ? (
-                        <img src={job.companies.logo_url} alt={job.companies.name} className="w-full h-full object-cover" />
-                      ) : (
-                        job.companies?.name?.charAt(0) || '🏢'
+        <div className="space-y-3.5">
+          {jobsList.map((job: any) => (
+            <Link key={job.id} href={`/jobs/${job.slug}`}>
+              <div className="p-4 sm:p-5 rounded-2xl bg-card/50 border border-border/60 hover:border-primary/50 transition-all duration-300 hover:shadow-xl hover:shadow-primary/5 group backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden">
+                <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary/0 group-hover:bg-primary transition-all duration-300" />
+                
+                <div className="flex items-start gap-4">
+                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden group-hover:scale-105 transition-transform border border-primary/20 shadow-sm">
+                    {job.companies?.logo_url ? (
+                      <img src={job.companies.logo_url} alt={job.companies.name} className="w-full h-full object-cover" />
+                    ) : (
+                      job.companies?.name?.charAt(0) || '🏢'
+                    )}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap mb-1">
+                      <h3 className="font-bold text-sm sm:text-base text-foreground group-hover:text-primary transition-colors">
+                        {job.title}
+                      </h3>
+                      {job.is_featured && (
+                        <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/30 text-[10px] font-semibold">
+                          Featured
+                        </Badge>
+                      )}
+                      {job.is_urgent && (
+                        <Badge className="bg-destructive/20 text-destructive border-destructive/30 text-[10px] font-semibold animate-pulse">
+                          Urgent
+                        </Badge>
                       )}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <h3 className="font-bold text-sm sm:text-base text-foreground group-hover:text-primary transition-colors line-clamp-1">
-                          {job.title}
-                        </h3>
-                        {job.is_featured && (
-                          <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/30 text-[10px] font-semibold shrink-0">
-                            Featured
-                          </Badge>
-                        )}
-                        {job.is_urgent && (
-                          <Badge className="bg-rose-500/20 text-rose-300 border-rose-500/30 text-[10px] font-semibold animate-pulse shrink-0">
-                            Urgent
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground font-medium mb-2 line-clamp-1">
-                        {job.companies?.name || 'Partner Company'}
-                      </p>
-                      
-                      <div className="flex items-center gap-2 flex-wrap text-xs font-medium">
-                        <span className="inline-flex items-center gap-1 bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-xl border border-border/40">
-                          {job.is_remote ? '🌍 Remote' : `📍 ${job.location || 'On-site'}`}
+                    <p className="text-xs text-muted-foreground font-medium mb-3">
+                      {job.companies?.name || 'Partner Company'}
+                    </p>
+                    
+                    <div className="flex items-center gap-2 flex-wrap text-xs font-medium">
+                      <span className="inline-flex items-center gap-1 bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-xl border border-border/40">
+                        {job.is_remote ? '🌍 Remote' : `📍 ${job.location || 'On-site'}`}
+                      </span>
+                      <span className="inline-flex items-center gap-1 bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-xl border border-border/40 capitalize">
+                        💼 {job.employment_type?.replace(/-/g, ' ') || 'Contract'}
+                      </span>
+                      {job.salary_min && job.salary_max && (
+                        <span className="inline-flex items-center gap-1 text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-1 rounded-xl border border-emerald-500/20">
+                          <DollarSign className="h-3 w-3" />
+                          {job.salary_currency || '$'} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}
+                          {job.salary_type && (
+                            <span className="text-[10px] font-normal text-muted-foreground">
+                              {getSalarySuffix(job.salary_type)}
+                            </span>
+                          )}
                         </span>
-                        <span className="inline-flex items-center gap-1 bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-xl border border-border/40 capitalize">
-                          💼 {job.employment_type?.replace(/-/g, ' ') || 'Contract'}
-                        </span>
-                        {job.salary_min && job.salary_max && (
-                          <span className="inline-flex items-center gap-1 text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-1 rounded-xl border border-emerald-500/20">
-                            <DollarSign className="h-3 w-3" />
-                            {job.salary_currency || '$'} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}
-                            {job.salary_type && (
-                              <span className="text-[10px] font-normal text-muted-foreground">
-                                {getSalarySuffix(job.salary_type)}
-                              </span>
-                            )}
-                          </span>
-                        )}
-                      </div>
+                      )}
                     </div>
                   </div>
-
-                  <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/40 shrink-0">
-                    <span className="text-[11px] text-muted-foreground font-medium">
-                      {new Date(job.posted_at).toLocaleDateString()}
-                    </span>
-                    <Button 
-                      size="sm" 
-                      className="rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/30 transition-all duration-300 text-xs font-bold gap-1.5 px-4 shadow-sm"
-                    >
-                      <span>View & Apply</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
                 </div>
-              </Link>
-            ))}
-          </div>
 
-          {/* Scroll Indicators */}
-          <div className="flex justify-center gap-1.5 mt-4">
-            {jobsList.map((_: any, index: number) => (
-              <div
-                key={index}
-                className="h-1.5 rounded-full bg-primary/20 transition-all duration-300"
-                style={{
-                  width: index === 0 ? '24px' : '8px',
-                  opacity: index === 0 ? 1 : 0.5,
-                }}
-              />
-            ))}
-          </div>
+                <div className="flex items-center justify-between sm:justify-end gap-4 pt-3 sm:pt-0 border-t sm:border-t-0 border-border/40 shrink-0">
+                  <span className="text-[11px] text-muted-foreground font-medium">
+                    {new Date(job.posted_at).toLocaleDateString()}
+                  </span>
+                  <Button size="sm" className="rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/30 transition-all duration-300 text-xs font-bold gap-1.5 px-4 shadow-sm">
+                    <span>View & Apply</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            </Link>
+          ))}
         </div>
       ) : (
         <div className="p-16 text-center rounded-3xl bg-card/40 border border-border/50 backdrop-blur-xl">
