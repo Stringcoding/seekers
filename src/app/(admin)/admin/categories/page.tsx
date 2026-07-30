@@ -815,7 +815,7 @@ export default function AdminCategoriesPage() {
 
       if (error) throw error;
 
-      setSelectedCompanies([]);
+      setSelectedCategories([]);
       fetchCategories();
       fetchStats();
       addSuccess(`${selectedCategories.length} categories ${actionLabels[action]}d successfully`);
