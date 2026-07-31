@@ -8,6 +8,7 @@ import {
   Calendar,
   Clock,
   Eye,
+  Mail,
   User,
   Tag,
   ChevronRight,
