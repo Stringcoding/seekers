@@ -1,6 +1,8 @@
+// app/(dashboard)/dashboard/applications/page.tsx
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import {
   Briefcase,
@@ -28,16 +30,94 @@ import {
   TrendingUp,
   Filter,
   SlidersHorizontal,
+  Download,
+  RefreshCw,
+  Loader2,
+  AlertCircle,
+  Check,
+  Copy,
+  Share2,
+  ExternalLink,
+  Award,
+  Medal,
+  Trophy,
+  Crown,
+  Shield,
+  Zap,
+  Target,
+  Brain,
+  Globe,
+  Mail,
+  Phone,
+  Linkedin,
+  Twitter,
+  Facebook,
+  Instagram,
+  Youtube,
+  MessageCircle,
+  LifeBuoy,
+  Gift,
+  Rocket,
+  Gem,
+  Diamond,
+  Sparkle,
+  Stars,
+  Sun,
+  Moon,
+  Palette,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Progress } from '@/components/ui/progress';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+import { formatDistanceToNow, format } from '@/lib/utils';
 
 // ============================================
 // TYPES
@@ -46,9 +126,11 @@ import { createClient } from '@/lib/supabase/client';
 interface Application {
   id: string;
   job_id: string;
+  user_id: string;
   status: 'pending' | 'reviewed' | 'shortlisted' | 'rejected' | 'hired' | 'withdrawn';
   referred: boolean;
   referral_code: string | null;
+  cover_letter: string | null;
   notes: string | null;
   applied_at: string;
   updated_at: string;
@@ -65,35 +147,74 @@ interface Application {
     salary_type: string | null;
     type: string | null;
     is_remote: boolean;
+    countries: string[] | null;
+    experience_level: string | null;
+    employment_type: string | null;
     companies: {
       id: string;
       name: string;
       slug: string;
       logo_url: string | null;
+      is_verified: boolean;
+      headquarters: string | null;
     } | null;
   } | null;
+}
+
+interface ApplicationStats {
+  total: number;
+  pending: number;
+  reviewed: number;
+  shortlisted: number;
+  rejected: number;
+  hired: number;
+  withdrawn: number;
+  success_rate: number;
+  response_rate: number;
+  average_response_time: string | null;
 }
 
 // ============================================
 // CONSTANTS
 // ============================================
 
-const STATUS_COLORS: Record<string, string> = {
-  pending: 'bg-amber-500/10 text-amber-500 border-amber-500/20 shadow-amber-500/5',
-  reviewed: 'bg-blue-500/10 text-blue-500 border-blue-500/20 shadow-blue-500/5',
-  shortlisted: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20 shadow-emerald-500/5',
-  rejected: 'bg-destructive/10 text-destructive border-destructive/20 shadow-destructive/5',
-  hired: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 shadow-emerald-500/10',
-  withdrawn: 'bg-muted/40 text-muted-foreground border-border/50',
-};
-
-const STATUS_ICONS: Record<string, React.ReactNode> = {
-  pending: <ClockIcon className="h-3.5 w-3.5" />,
-  reviewed: <UserCheck className="h-3.5 w-3.5" />,
-  shortlisted: <Star className="h-3.5 w-3.5" />,
-  rejected: <XCircle className="h-3.5 w-3.5" />,
-  hired: <CheckCircle className="h-3.5 w-3.5" />,
-  withdrawn: <X className="h-3.5 w-3.5" />,
+const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.ReactNode; order: number }> = {
+  pending: {
+    label: 'Pending',
+    color: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+    icon: <ClockIcon className="h-3.5 w-3.5" />,
+    order: 1,
+  },
+  reviewed: {
+    label: 'Reviewed',
+    color: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+    icon: <UserCheck className="h-3.5 w-3.5" />,
+    order: 2,
+  },
+  shortlisted: {
+    label: 'Shortlisted',
+    color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+    icon: <Star className="h-3.5 w-3.5" />,
+    order: 3,
+  },
+  rejected: {
+    label: 'Rejected',
+    color: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
+    icon: <XCircle className="h-3.5 w-3.5" />,
+    order: 4,
+  },
+  hired: {
+    label: 'Hired!',
+    color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+    icon: <CheckCircle className="h-3.5 w-3.5" />,
+    order: 5,
+  },
+  withdrawn: {
+    label: 'Withdrawn',
+    color: 'bg-muted/40 text-muted-foreground border-border/50',
+    icon: <X className="h-3.5 w-3.5" />,
+    order: 6,
+  },
 };
 
 const STATUS_FILTERS = [
@@ -111,187 +232,364 @@ const SORT_OPTIONS = [
   { value: 'oldest', label: 'Oldest First' },
   { value: 'status', label: 'By Status' },
   { value: 'company', label: 'By Company' },
+  { value: 'updated', label: 'Recently Updated' },
 ];
 
+const EMPLOYMENT_TYPES: Record<string, string> = {
+  'full-time': 'Full Time',
+  'part-time': 'Part Time',
+  'contract': 'Contract',
+  'freelance': 'Freelance',
+  'internship': 'Internship',
+  'temporary': 'Temporary',
+};
+
+const EXPERIENCE_LEVELS: Record<string, string> = {
+  'entry': 'Entry Level',
+  'junior': 'Junior',
+  'mid': 'Mid Level',
+  'senior': 'Senior',
+  'lead': 'Lead',
+  'manager': 'Manager',
+  'director': 'Director',
+};
+
 // ============================================
-// COMPONENT
+// SUB-COMPONENTS
+// ============================================
+
+interface StatsCardProps {
+  label: string;
+  value: number;
+  icon: React.ReactNode;
+  color: string;
+  trend?: number;
+  onClick?: () => void;
+  isActive?: boolean;
+}
+
+function StatsCard({ label, value, icon, color, trend, onClick, isActive }: StatsCardProps) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        'group relative p-4 text-left rounded-2xl backdrop-blur-xl border transition-all duration-300',
+        'bg-card/30 hover:bg-card/60 border-border/40 hover:border-border/80 shadow-sm',
+        isActive && 'bg-card/70 border-primary/50 ring-1 ring-primary/30 shadow-md shadow-primary/5',
+        onClick && 'cursor-pointer'
+      )}
+    >
+      <div className="flex items-start justify-between">
+        <div>
+          <div className={cn('text-2xl font-black group-hover:scale-105 transition-transform', color)}>
+            {value}
+          </div>
+          <div className="text-xs font-medium text-muted-foreground mt-0.5">{label}</div>
+          {trend !== undefined && (
+            <div className={cn(
+              "flex items-center gap-0.5 text-xs mt-1",
+              trend > 0 ? "text-emerald-500" : "text-rose-500"
+            )}>
+              {trend > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+              <span>{Math.abs(trend)}%</span>
+            </div>
+          )}
+        </div>
+        <div className={cn(
+          "h-9 w-9 rounded-full flex items-center justify-center flex-shrink-0 transition-colors group-hover:scale-110",
+          color.replace('text-', 'bg-').replace('-500', '-500/10')
+        )}>
+          {icon}
+        </div>
+      </div>
+    </button>
+  );
+}
+
+// ============================================
+// MAIN COMPONENT
 // ============================================
 
 export default function ApplicationsPage() {
   const { user, loading: authLoading } = useAuth();
-  // ✅ FIXED: Use individual toast methods
-  const { addError, addSuccess } = useToast();
+  const { addError, addSuccess, addInfo } = useToast();
   const supabase = createClient();
 
   // State
   const [applications, setApplications] = useState<Application[]>([]);
+  const [stats, setStats] = useState<ApplicationStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [isWithdrawDialogOpen, setIsWithdrawDialogOpen] = useState(false);
+  const [applicationToWithdraw, setApplicationToWithdraw] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
-  // Fetch applications
-  useEffect(() => {
+  // ============================================
+  // FETCH APPLICATIONS
+  // ============================================
+
+  const fetchApplications = useCallback(async () => {
     if (!user) return;
 
-    const fetchApplications = async () => {
-      setIsLoading(true);
+    setIsLoading(true);
 
-      try {
-        const { data, error } = await supabase
-          .from('applications')
-          .select(`
+    try {
+      const { data, error } = await supabase
+        .from('applications')
+        .select(`
+          id,
+          job_id,
+          user_id,
+          status,
+          referred,
+          referral_code,
+          cover_letter,
+          notes,
+          applied_at,
+          updated_at,
+          jobs:job_id (
             id,
-            job_id,
-            status,
-            referred,
-            referral_code,
-            notes,
-            applied_at,
-            updated_at,
-            jobs:job_id (
+            title,
+            slug,
+            company_id,
+            location,
+            salary,
+            salary_min,
+            salary_max,
+            salary_currency,
+            salary_type,
+            type,
+            is_remote,
+            countries,
+            experience_level,
+            employment_type,
+            companies:company_id (
               id,
-              title,
+              name,
               slug,
-              company_id,
-              location,
-              salary,
-              salary_min,
-              salary_max,
-              salary_currency,
-              salary_type,
-              type,
-              is_remote,
-              companies:company_id (
-                id,
-                name,
-                slug,
-                logo_url
-              )
+              logo_url,
+              is_verified,
+              headquarters
             )
-          `)
-          .eq('user_id', user.id)
-          .order('applied_at', { ascending: false });
+          )
+        `)
+        .eq('user_id', user.id)
+        .order('applied_at', { ascending: false });
 
-        if (error) throw error;
+      if (error) throw error;
 
-        // Transform data to match Application type
-        const transformedData: Application[] = (data || []).map((item: any) => {
-          // Handle jobs - it might be an array or a single object
-          const jobData = item.jobs;
-          const job = jobData ? {
-            id: jobData.id || '',
-            title: jobData.title || '',
-            slug: jobData.slug || '',
-            company_id: jobData.company_id || '',
-            location: jobData.location || '',
-            salary: jobData.salary || null,
-            salary_min: jobData.salary_min || null,
-            salary_max: jobData.salary_max || null,
-            salary_currency: jobData.salary_currency || null,
-            salary_type: jobData.salary_type || null,
-            type: jobData.type || null,
-            is_remote: jobData.is_remote || false,
-            companies: jobData.companies ? {
-              id: jobData.companies.id || '',
-              name: jobData.companies.name || '',
-              slug: jobData.companies.slug || '',
-              logo_url: jobData.companies.logo_url || null,
-            } : null,
-          } : null;
+      const transformedData: Application[] = (data || []).map((item: any) => {
+        const jobData = item.jobs;
+        const job = jobData ? {
+          id: jobData.id || '',
+          title: jobData.title || '',
+          slug: jobData.slug || '',
+          company_id: jobData.company_id || '',
+          location: jobData.location || '',
+          salary: jobData.salary || null,
+          salary_min: jobData.salary_min || null,
+          salary_max: jobData.salary_max || null,
+          salary_currency: jobData.salary_currency || null,
+          salary_type: jobData.salary_type || null,
+          type: jobData.type || null,
+          is_remote: jobData.is_remote || false,
+          countries: jobData.countries || null,
+          experience_level: jobData.experience_level || null,
+          employment_type: jobData.employment_type || null,
+          companies: jobData.companies ? {
+            id: jobData.companies.id || '',
+            name: jobData.companies.name || '',
+            slug: jobData.companies.slug || '',
+            logo_url: jobData.companies.logo_url || null,
+            is_verified: jobData.companies.is_verified || false,
+            headquarters: jobData.companies.headquarters || null,
+          } : null,
+        } : null;
 
-          return {
-            id: item.id || '',
-            job_id: item.job_id || '',
-            status: item.status || 'pending',
-            referred: item.referred || false,
-            referral_code: item.referral_code || null,
-            notes: item.notes || null,
-            applied_at: item.applied_at || new Date().toISOString(),
-            updated_at: item.updated_at || new Date().toISOString(),
-            jobs: job,
-          };
-        });
+        return {
+          id: item.id || '',
+          job_id: item.job_id || '',
+          user_id: item.user_id || '',
+          status: item.status || 'pending',
+          referred: item.referred || false,
+          referral_code: item.referral_code || null,
+          cover_letter: item.cover_letter || null,
+          notes: item.notes || null,
+          applied_at: item.applied_at || new Date().toISOString(),
+          updated_at: item.updated_at || new Date().toISOString(),
+          jobs: job,
+        };
+      });
 
-        setApplications(transformedData);
-      } catch (error: any) {
-        console.error('Error fetching applications:', error);
-        addError('Failed to load applications');
-      } finally {
-        setIsLoading(false);
-      }
-    };
+      setApplications(transformedData);
 
-    fetchApplications();
+      // Calculate stats
+      const total = transformedData.length;
+      const pending = transformedData.filter(a => a.status === 'pending').length;
+      const reviewed = transformedData.filter(a => a.status === 'reviewed').length;
+      const shortlisted = transformedData.filter(a => a.status === 'shortlisted').length;
+      const rejected = transformedData.filter(a => a.status === 'rejected').length;
+      const hired = transformedData.filter(a => a.status === 'hired').length;
+      const withdrawn = transformedData.filter(a => a.status === 'withdrawn').length;
+      
+      const responded = reviewed + shortlisted + rejected + hired;
+      const response_rate = total > 0 ? (responded / total) * 100 : 0;
+      const success_rate = total > 0 ? ((hired + shortlisted) / total) * 100 : 0;
+
+      setStats({
+        total,
+        pending,
+        reviewed,
+        shortlisted,
+        rejected,
+        hired,
+        withdrawn,
+        success_rate,
+        response_rate,
+        average_response_time: null,
+      });
+
+    } catch (error: any) {
+      console.error('Error fetching applications:', error);
+      addError('Failed to load applications');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
   }, [user, supabase, addError]);
 
-  // Filter applications
-  const filteredApplications = applications.filter((app) => {
+  useEffect(() => {
+    if (user) {
+      fetchApplications();
+    }
+  }, [user, fetchApplications]);
+
+  // ============================================
+  // FILTER & SORT APPLICATIONS
+  // ============================================
+
+  const filteredApplications = useMemo(() => {
+    let filtered = [...applications];
+
+    // Search
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
-      const jobTitle = app.jobs?.title?.toLowerCase() || '';
-      const companyName = app.jobs?.companies?.name?.toLowerCase() || '';
-      if (!jobTitle.includes(query) && !companyName.includes(query)) {
-        return false;
-      }
+      filtered = filtered.filter((app) => {
+        const jobTitle = app.jobs?.title?.toLowerCase() || '';
+        const companyName = app.jobs?.companies?.name?.toLowerCase() || '';
+        return jobTitle.includes(query) || companyName.includes(query);
+      });
     }
 
-    if (statusFilter !== 'all' && app.status !== statusFilter) {
-      return false;
+    // Status filter
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter((app) => app.status === statusFilter);
     }
 
-    return true;
-  });
-
-  // Sort applications
-  const sortedApplications = [...filteredApplications].sort((a, b) => {
+    // Sort
     switch (sortBy) {
       case 'newest':
-        return new Date(b.applied_at).getTime() - new Date(a.applied_at).getTime();
+        filtered.sort((a, b) => new Date(b.applied_at).getTime() - new Date(a.applied_at).getTime());
+        break;
       case 'oldest':
-        return new Date(a.applied_at).getTime() - new Date(b.applied_at).getTime();
+        filtered.sort((a, b) => new Date(a.applied_at).getTime() - new Date(b.applied_at).getTime());
+        break;
+      case 'updated':
+        filtered.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+        break;
       case 'status':
-        return (a.status || '').localeCompare(b.status || '');
+        filtered.sort((a, b) => STATUS_CONFIG[a.status]?.order - STATUS_CONFIG[b.status]?.order);
+        break;
       case 'company':
-        return (a.jobs?.companies?.name || '').localeCompare(b.jobs?.companies?.name || '');
+        filtered.sort((a, b) => (a.jobs?.companies?.name || '').localeCompare(b.jobs?.companies?.name || ''));
+        break;
       default:
-        return 0;
+        break;
     }
-  });
 
-  // Calculate status counts
-  const statusCounts = applications.reduce((acc: Record<string, number>, app) => {
-    acc[app.status] = (acc[app.status] || 0) + 1;
-    return acc;
-  }, {});
+    return filtered;
+  }, [applications, searchQuery, statusFilter, sortBy]);
 
-  // Withdraw handler
-  const handleWithdraw = async (applicationId: string) => {
-    if (!confirm('Are you sure you want to withdraw this application?')) return;
+  // ============================================
+  // APPLICATION ACTIONS
+  // ============================================
+
+  const handleWithdraw = async () => {
+    if (!applicationToWithdraw) return;
 
     try {
       const { error } = await supabase
         .from('applications')
-        .update({ status: 'withdrawn', updated_at: new Date().toISOString() })
-        .eq('id', applicationId);
+        .update({ 
+          status: 'withdrawn', 
+          updated_at: new Date().toISOString() 
+        })
+        .eq('id', applicationToWithdraw);
 
       if (error) throw error;
 
       setApplications((prev) =>
         prev.map((app) =>
-          app.id === applicationId ? { ...app, status: 'withdrawn' } : app
+          app.id === applicationToWithdraw ? { ...app, status: 'withdrawn' } : app
         )
       );
 
       addSuccess('Application withdrawn successfully');
+      setIsWithdrawDialogOpen(false);
+      setApplicationToWithdraw(null);
+
     } catch (error: any) {
       console.error('Error withdrawing application:', error);
       addError('Failed to withdraw application');
     }
   };
 
-  // Helper: Format salary display
+  const handleViewApplication = (application: Application) => {
+    setSelectedApplication(application);
+    setIsViewDialogOpen(true);
+  };
+
+  const handleExportData = async () => {
+    setIsExporting(true);
+
+    try {
+      const headers = ['Job Title', 'Company', 'Status', 'Applied Date', 'Updated Date', 'Referred', 'Notes'];
+      const rows = applications.map((app) => [
+        app.jobs?.title || 'Unknown',
+        app.jobs?.companies?.name || 'Unknown',
+        app.status,
+        new Date(app.applied_at).toLocaleDateString(),
+        new Date(app.updated_at).toLocaleDateString(),
+        app.referred ? 'Yes' : 'No',
+        app.notes || '',
+      ]);
+
+      const csv = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `applications-${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      addSuccess('Applications exported successfully');
+    } catch (error) {
+      addError('Failed to export applications');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // ============================================
+  // HELPER FUNCTIONS
+  // ============================================
+
   const formatSalary = (job: any) => {
     if (!job) return 'N/A';
     if (job.salary) return job.salary;
@@ -302,24 +600,34 @@ export default function ApplicationsPage() {
     return 'Competitive';
   };
 
-  const getSalaryTypeLabel = (type?: string) => {
-    const labels: Record<string, string> = {
-      hourly: '/hr',
-      yearly: '/yr',
-      monthly: '/mo',
-      'per-project': '/project',
-      'per-task': '/task',
-    };
-    return labels[type || ''] || '';
+  const getEmploymentTypeLabel = (type: string | null) => {
+    if (!type) return 'N/A';
+    return EMPLOYMENT_TYPES[type] || type;
   };
 
-  // Glass Skeleton Loading State
+  const getExperienceLevelLabel = (level: string | null) => {
+    if (!level) return 'N/A';
+    return EXPERIENCE_LEVELS[level] || level;
+  };
+
+  const getTimeAgo = (date: string) => {
+    try {
+      return formatDistanceToNow(new Date(date), { addSuffix: true });
+    } catch {
+      return 'Unknown';
+    }
+  };
+
+  // ============================================
+  // LOADING STATE
+  // ============================================
+
   if (isLoading || authLoading) {
     return (
       <div className="container mx-auto px-4 py-8 space-y-8 max-w-7xl">
         <div className="flex justify-between items-center">
           <div className="space-y-2">
-            <Skeleton className="h-9 w-64 rounded-xl bg-card/40 backdrop-blur-md" />
+            <Skeleton className="h-9 w-64 rounded-xl bg-card/40" />
             <Skeleton className="h-4 w-80 rounded-lg bg-card/30" />
           </div>
           <Skeleton className="h-10 w-36 rounded-xl bg-card/40" />
@@ -327,28 +635,37 @@ export default function ApplicationsPage() {
 
         <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           {[...Array(6)].map((_, i) => (
-            <Skeleton key={i} className="h-20 rounded-2xl bg-card/40 backdrop-blur-md border border-border/20" />
+            <Skeleton key={i} className="h-20 rounded-2xl bg-card/40 border border-border/20" />
           ))}
         </div>
 
-        <Skeleton className="h-14 w-full rounded-2xl bg-card/40 backdrop-blur-md border border-border/20" />
+        <Skeleton className="h-14 w-full rounded-2xl bg-card/40 border border-border/20" />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-56 rounded-2xl bg-card/40 backdrop-blur-md border border-border/20" />
+            <Skeleton key={i} className="h-56 rounded-2xl bg-card/40 border border-border/20" />
           ))}
         </div>
       </div>
     );
   }
 
+  if (!user) {
+    return null;
+  }
+
+  // ============================================
+  // MAIN RENDER
+  // ============================================
+
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl relative min-h-screen">
-      {/* Background Subtle Ambient Glowing Orbs */}
+      {/* Background Effects */}
       <div className="absolute top-10 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl -z-10 pointer-events-none" />
       <div className="absolute top-1/3 right-10 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl -z-10 pointer-events-none" />
+      <div className="absolute bottom-10 left-1/3 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl -z-10 pointer-events-none" />
 
-      {/* Header Section */}
+      {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 backdrop-blur-md mb-2">
@@ -358,11 +675,59 @@ export default function ApplicationsPage() {
             My Applications
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Track, manage, and monitor your active application status in real time.
+            Track and manage all your job applications in one place
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setIsRefreshing(true);
+                    fetchApplications();
+                    addSuccess('Applications refreshed');
+                  }}
+                  disabled={isRefreshing}
+                  className="gap-2 backdrop-blur-md bg-card/40 border-border/50"
+                >
+                  {isRefreshing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4" />
+                  )}
+                  Refresh
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Refresh application data</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportData}
+                  disabled={isExporting || applications.length === 0}
+                  className="gap-2 backdrop-blur-md bg-card/40 border-border/50"
+                >
+                  {isExporting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  Export
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Export applications as CSV</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+
           <Link href="/jobs">
             <Button className="gap-2 shadow-lg shadow-primary/20 backdrop-blur-md transition-all duration-300 hover:shadow-primary/30">
               <Search className="h-4 w-4" />
@@ -370,74 +735,87 @@ export default function ApplicationsPage() {
               <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
-          <Button
-            variant="outline"
-            className="gap-2 backdrop-blur-md bg-card/40 border-border/50 hover:bg-card/70"
-            onClick={() => window.print()}
-          >
-            <Printer className="h-4 w-4" />
-            Print
-          </Button>
         </div>
       </div>
 
-      {/* Glass KPI Summary Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
-        {/* Total Tile */}
-        <button
-          onClick={() => setStatusFilter('all')}
-          className={cn(
-            'group relative p-4 text-left rounded-2xl backdrop-blur-xl border transition-all duration-300',
-            'bg-card/30 hover:bg-card/60 border-border/40 hover:border-border/80 shadow-sm',
-            statusFilter === 'all' && 'bg-card/70 border-primary/50 ring-1 ring-primary/30 shadow-md shadow-primary/5'
-          )}
-        >
-          <div className="text-2xl font-black text-foreground group-hover:scale-105 transition-transform">
-            {applications.length}
+      {/* Stats Cards */}
+      {stats && (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
+          <StatsCard
+            label="Total"
+            value={stats.total}
+            icon={<Briefcase className="h-4 w-4" />}
+            color="text-foreground"
+            onClick={() => setStatusFilter('all')}
+            isActive={statusFilter === 'all'}
+          />
+          <StatsCard
+            label="Pending"
+            value={stats.pending}
+            icon={<ClockIcon className="h-4 w-4" />}
+            color="text-amber-500"
+            onClick={() => setStatusFilter('pending')}
+            isActive={statusFilter === 'pending'}
+          />
+          <StatsCard
+            label="Reviewed"
+            value={stats.reviewed}
+            icon={<UserCheck className="h-4 w-4" />}
+            color="text-blue-500"
+            onClick={() => setStatusFilter('reviewed')}
+            isActive={statusFilter === 'reviewed'}
+          />
+          <StatsCard
+            label="Shortlisted"
+            value={stats.shortlisted}
+            icon={<Star className="h-4 w-4" />}
+            color="text-emerald-500"
+            onClick={() => setStatusFilter('shortlisted')}
+            isActive={statusFilter === 'shortlisted'}
+          />
+          <StatsCard
+            label="Rejected"
+            value={stats.rejected}
+            icon={<XCircle className="h-4 w-4" />}
+            color="text-rose-500"
+            onClick={() => setStatusFilter('rejected')}
+            isActive={statusFilter === 'rejected'}
+          />
+          <StatsCard
+            label="Hired"
+            value={stats.hired}
+            icon={<CheckCircle className="h-4 w-4" />}
+            color="text-emerald-400"
+            onClick={() => setStatusFilter('hired')}
+            isActive={statusFilter === 'hired'}
+          />
+        </div>
+      )}
+
+      {/* Success Rate Bar */}
+      {stats && stats.total > 0 && (
+        <div className="mb-6 p-4 rounded-2xl bg-card/30 backdrop-blur-xl border border-border/40">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-medium">Application Success Rate</span>
+            <span className="text-sm font-bold text-emerald-500">{stats.success_rate.toFixed(0)}%</span>
           </div>
-          <div className="text-xs font-medium text-muted-foreground mt-0.5">Total Applied</div>
-        </button>
+          <Progress value={stats.success_rate} className="h-2" />
+          <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
+            <span>{stats.shortlisted + stats.hired} positive responses</span>
+            <span>{stats.response_rate.toFixed(0)}% response rate</span>
+          </div>
+        </div>
+      )}
 
-        {/* Filter KPI Status Cards */}
-        {[
-          { key: 'pending', label: 'Pending', color: 'text-amber-500', bg: 'hover:border-amber-500/40' },
-          { key: 'reviewed', label: 'Reviewed', color: 'text-blue-500', bg: 'hover:border-blue-500/40' },
-          { key: 'shortlisted', label: 'Shortlisted', color: 'text-emerald-500', bg: 'hover:border-emerald-500/40' },
-          { key: 'rejected', label: 'Rejected', color: 'text-destructive', bg: 'hover:border-destructive/40' },
-          { key: 'hired', label: 'Hired', color: 'text-emerald-400', bg: 'hover:border-emerald-400/40' },
-        ].map((item) => {
-          const isSelected = statusFilter === item.key;
-          return (
-            <button
-              key={item.key}
-              onClick={() => setStatusFilter(item.key)}
-              className={cn(
-                'group relative p-4 text-left rounded-2xl backdrop-blur-xl border transition-all duration-300',
-                'bg-card/30 hover:bg-card/60 border-border/40 shadow-sm',
-                item.bg,
-                isSelected && 'bg-card/70 border-primary/50 ring-1 ring-primary/30 shadow-md'
-              )}
-            >
-              <div className={cn('text-2xl font-black group-hover:scale-105 transition-transform', item.color)}>
-                {statusCounts[item.key] || 0}
-              </div>
-              <div className="text-xs font-medium text-muted-foreground mt-0.5 capitalize">{item.label}</div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Filter Toolbar Glass Panel */}
+      {/* Filters */}
       <div className="p-3 mb-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-border/40 shadow-lg shadow-black/5 flex flex-col md:flex-row gap-3 items-center justify-between">
-        {/* Search Input */}
         <div className="relative w-full md:w-96">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            type="text"
             placeholder="Search by role or company..."
             value={searchQuery}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-            className="pl-10 h-10 bg-background/50 border-border/40 backdrop-blur-md rounded-xl focus:bg-background/80 transition-all text-sm placeholder:text-muted-foreground/70"
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10 h-10 bg-background/50 border-border/40 backdrop-blur-md rounded-xl focus:bg-background/80 transition-all"
           />
           {searchQuery && (
             <button
@@ -449,43 +827,35 @@ export default function ApplicationsPage() {
           )}
         </div>
 
-        {/* Filter Controls & Toggle View */}
-        <div className="flex items-center gap-2.5 w-full md:w-auto justify-end flex-wrap">
-          {/* Status Select */}
-          <div className="relative flex items-center">
-            <Filter className="absolute left-3 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <select
-              value={statusFilter}
-              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
-              className="h-10 pl-9 pr-8 bg-background/50 border border-border/40 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 appearance-none cursor-pointer backdrop-blur-md hover:bg-background/80 transition-all"
-            >
+        <div className="flex items-center gap-2 w-full md:w-auto justify-end flex-wrap">
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="h-10 w-[150px] rounded-xl border-border/40 bg-background/50 backdrop-blur-md">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
               {STATUS_FILTERS.map((option) => (
-                <option key={option.value} value={option.value} className="bg-popover text-popover-foreground">
+                <SelectItem key={option.value} value={option.value}>
                   {option.label}
-                </option>
+                </SelectItem>
               ))}
-            </select>
-          </div>
+            </SelectContent>
+          </Select>
 
-          {/* Sort Select */}
-          <div className="relative flex items-center">
-            <SlidersHorizontal className="absolute left-3 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <select
-              value={sortBy}
-              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
-              className="h-10 pl-9 pr-8 bg-background/50 border border-border/40 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 appearance-none cursor-pointer backdrop-blur-md hover:bg-background/80 transition-all"
-            >
+          <Select value={sortBy} onValueChange={setSortBy}>
+            <SelectTrigger className="h-10 w-[150px] rounded-xl border-border/40 bg-background/50 backdrop-blur-md">
+              <SelectValue placeholder="Sort by" />
+            </SelectTrigger>
+            <SelectContent>
               {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value} className="bg-popover text-popover-foreground">
+                <SelectItem key={option.value} value={option.value}>
                   {option.label}
-                </option>
+                </SelectItem>
               ))}
-            </select>
-          </div>
+            </SelectContent>
+          </Select>
 
           <div className="h-6 w-px bg-border/50 mx-1 hidden sm:block" />
 
-          {/* Grid/List View Mode Toggles */}
           <div className="flex items-center gap-1 p-1 bg-background/50 border border-border/40 rounded-xl backdrop-blur-md">
             <button
               onClick={() => setViewMode('grid')}
@@ -495,7 +865,6 @@ export default function ApplicationsPage() {
                   ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/30'
               )}
-              aria-label="Grid view"
             >
               <Grid3x3 className="h-4 w-4" />
             </button>
@@ -507,7 +876,6 @@ export default function ApplicationsPage() {
                   ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/30'
               )}
-              aria-label="List view"
             >
               <List className="h-4 w-4" />
             </button>
@@ -515,52 +883,50 @@ export default function ApplicationsPage() {
         </div>
       </div>
 
-      {/* Results Header Counter */}
+      {/* Results Counter */}
       <div className="flex items-center justify-between px-1 mb-4">
         <span className="text-xs font-medium text-muted-foreground">
-          Showing <strong className="text-foreground font-semibold">{sortedApplications.length}</strong> {sortedApplications.length === 1 ? 'application' : 'applications'}
+          Showing <strong className="text-foreground font-semibold">{filteredApplications.length}</strong>{' '}
+          {filteredApplications.length === 1 ? 'application' : 'applications'}
         </span>
-        {statusCounts.shortlisted ? (
+        {stats?.shortlisted ? (
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 backdrop-blur-md">
             <Sparkles className="h-3 w-3" />
-            {statusCounts.shortlisted} shortlisted
+            {stats.shortlisted} shortlisted
           </div>
         ) : null}
       </div>
 
-      {/* Application Cards Display */}
-      {sortedApplications.length > 0 ? (
-        <div
-          className={cn(
-            'grid gap-4',
-            viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-          )}
-        >
-          {sortedApplications.map((application) => {
+      {/* Applications Grid */}
+      {filteredApplications.length > 0 ? (
+        <div className={cn(
+          'grid gap-4',
+          viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+        )}>
+          {filteredApplications.map((application) => {
             const job = application.jobs;
             const company = job?.companies;
             const isWithdrawn = application.status === 'withdrawn';
+            const statusConfig = STATUS_CONFIG[application.status] || STATUS_CONFIG.pending;
 
             return (
-              <div
+              <Card
                 key={application.id}
                 className={cn(
-                  'group relative rounded-2xl backdrop-blur-xl border transition-all duration-300 p-5 flex flex-col justify-between',
+                  'overflow-hidden rounded-2xl backdrop-blur-xl border transition-all duration-300',
                   'bg-card/40 hover:bg-card/60 border-border/40 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5',
                   isWithdrawn && 'opacity-60 bg-card/20'
                 )}
               >
-                {/* Main Content Info */}
-                <div>
-                  {/* Top Header: Company Avatar + Title + Status Pill */}
+                <div className="p-5">
+                  {/* Header */}
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-start gap-3.5 min-w-0">
-                      {/* Company Logo or Fallback Avatar */}
-                      <div className="h-11 w-11 rounded-xl border border-border/50 bg-background/60 backdrop-blur-md flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
+                      <div className="h-11 w-11 rounded-xl border border-border/50 bg-background/60 backdrop-blur-md flex items-center justify-center shrink-0 overflow-hidden">
                         {company?.logo_url ? (
                           <img
                             src={company.logo_url}
-                            alt={company.name || 'Company Logo'}
+                            alt={company.name || 'Company'}
                             className="h-full w-full object-cover"
                           />
                         ) : (
@@ -577,23 +943,28 @@ export default function ApplicationsPage() {
                         </Link>
                         <div className="text-xs text-muted-foreground font-medium flex items-center gap-1.5 mt-0.5">
                           <span>{company?.name || 'Company Confidential'}</span>
+                          {company?.is_verified && (
+                            <Badge variant="outline" className="text-[10px] border-emerald-500/30 text-emerald-500 bg-emerald-500/5">
+                              <Check className="h-2.5 w-2.5 mr-0.5" />
+                              Verified
+                            </Badge>
+                          )}
                         </div>
                       </div>
                     </div>
 
-                    {/* Status Badge */}
                     <Badge
                       className={cn(
                         'px-2.5 py-1 text-xs font-semibold rounded-full border backdrop-blur-md flex items-center gap-1.5 shrink-0 shadow-sm capitalize',
-                        STATUS_COLORS[application.status] || STATUS_COLORS.pending
+                        statusConfig.color
                       )}
                     >
-                      {STATUS_ICONS[application.status]}
-                      {application.status}
+                      {statusConfig.icon}
+                      {statusConfig.label}
                     </Badge>
                   </div>
 
-                  {/* Metadata Row */}
+                  {/* Metadata */}
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground/90 font-medium my-3 pt-2 border-t border-border/30">
                     <span className="flex items-center gap-1">
                       <MapPin className="h-3.5 w-3.5 text-primary/70" />
@@ -602,78 +973,84 @@ export default function ApplicationsPage() {
                     <span className="flex items-center gap-1">
                       <DollarSign className="h-3.5 w-3.5 text-emerald-500/70" />
                       {formatSalary(job)}
-                      {job?.salary_type && getSalaryTypeLabel(job.salary_type)}
+                      {job?.salary_type && ` ${job.salary_type}`}
                     </span>
                     <span className="flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5 text-blue-500/70" />
-                      Applied{' '}
-                      {new Date(application.applied_at).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
+                      <Briefcase className="h-3.5 w-3.5 text-blue-500/70" />
+                      {getEmploymentTypeLabel(job?.employment_type)}
                     </span>
+                    {job?.experience_level && (
+                      <span className="flex items-center gap-1">
+                        <Target className="h-3.5 w-3.5 text-purple-500/70" />
+                        {getExperienceLevelLabel(job.experience_level)}
+                      </span>
+                    )}
                   </div>
 
-                  {/* Supplemental Metadata (Notes / Referral) */}
-                  {(application.referred || application.notes) && (
+                  {/* Referral & Notes */}
+                  {(application.referred || application.notes || application.cover_letter) && (
                     <div className="flex items-center gap-2 mt-2">
                       {application.referred && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
-                          <Users className="h-3 w-3" /> Referred
-                        </span>
+                        <Badge variant="outline" className="text-[11px] border-primary/20 bg-primary/5">
+                          <Users className="h-3 w-3 mr-1" /> Referred
+                        </Badge>
                       )}
                       {application.notes && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground bg-muted/30 px-2 py-0.5 rounded-md border border-border/30">
-                          <FileText className="h-3 w-3" /> Notes attached
-                        </span>
+                        <Badge variant="outline" className="text-[11px]">
+                          <FileText className="h-3 w-3 mr-1" /> Notes
+                        </Badge>
+                      )}
+                      {application.cover_letter && (
+                        <Badge variant="outline" className="text-[11px]">
+                          <Mail className="h-3 w-3 mr-1" /> Cover Letter
+                        </Badge>
                       )}
                     </div>
                   )}
-                </div>
 
-                {/* Footer Action Strip */}
-                <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-border/30">
-                  <span className="text-[11px] text-muted-foreground/70 flex items-center gap-1">
-                    <Clock className="h-3 w-3" /> Updated{' '}
-                    {new Date(application.updated_at).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                    })}
-                  </span>
+                  {/* Footer */}
+                  <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-border/30">
+                    <div className="flex flex-col">
+                      <span className="text-[11px] text-muted-foreground/70 flex items-center gap-1">
+                        <Clock className="h-3 w-3" /> Applied {getTimeAgo(application.applied_at)}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground/50">
+                        Updated {getTimeAgo(application.updated_at)}
+                      </span>
+                    </div>
 
-                  <div className="flex items-center gap-2">
-                    {!isWithdrawn &&
-                      application.status !== 'hired' &&
-                      application.status !== 'rejected' && (
+                    <div className="flex items-center gap-2">
+                      {!isWithdrawn && application.status !== 'hired' && application.status !== 'rejected' && (
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-8 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 rounded-xl"
-                          onClick={() => handleWithdraw(application.id)}
+                          className="h-8 text-xs text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 rounded-xl"
+                          onClick={() => {
+                            setApplicationToWithdraw(application.id);
+                            setIsWithdrawDialogOpen(true);
+                          }}
                         >
                           Withdraw
                         </Button>
                       )}
-                    <Link href={`/jobs/${job?.slug || '#'}`}>
                       <Button
                         size="sm"
                         variant="secondary"
                         className="h-8 text-xs gap-1.5 rounded-xl bg-background/60 hover:bg-background border border-border/50 backdrop-blur-md"
+                        onClick={() => handleViewApplication(application)}
                       >
                         <Eye className="h-3.5 w-3.5" />
                         Details
-                        <ChevronRight className="h-3 w-3 text-muted-foreground" />
                       </Button>
-                    </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </Card>
             );
           })}
         </div>
       ) : (
-        /* Glass Empty State */
+        /* Empty State */
         <div className="p-12 text-center rounded-3xl bg-card/30 backdrop-blur-2xl border border-border/40 shadow-xl max-w-lg mx-auto my-12">
           <div className="w-16 h-16 mx-auto rounded-2xl bg-primary/10 border border-primary/20 backdrop-blur-md flex items-center justify-center mb-4 text-primary">
             <Briefcase className="h-8 w-8" />
@@ -707,43 +1084,198 @@ export default function ApplicationsPage() {
         </div>
       )}
 
-      {/* Bottom Insights Footer */}
-      {applications.length > 0 && (
-        <div className="mt-12 p-4 rounded-2xl bg-card/30 backdrop-blur-xl border border-border/40 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-          <div className="p-2">
-            <div className="text-xs text-muted-foreground mb-1">Success Rate</div>
-            <div className="text-lg font-bold text-emerald-500 flex items-center justify-center gap-1">
-              <TrendingUp className="h-4 w-4" />
-              {applications.length > 0
-                ? Math.round(
-                  ((statusCounts.hired || 0) + (statusCounts.shortlisted || 0)) /
-                  applications.length *
-                  100
-                )
-                : 0}
-              %
-            </div>
-          </div>
-          <div className="p-2 border-l border-border/30">
-            <div className="text-xs text-muted-foreground mb-1">In Review</div>
-            <div className="text-lg font-bold text-blue-500">
-              {statusCounts.reviewed || 0}
-            </div>
-          </div>
-          <div className="p-2 border-l border-border/30">
-            <div className="text-xs text-muted-foreground mb-1">Awaiting Response</div>
-            <div className="text-lg font-bold text-amber-500">
-              {statusCounts.pending || 0}
-            </div>
-          </div>
-          <div className="p-2 border-l border-border/30">
-            <div className="text-xs text-muted-foreground mb-1">Accepted Offers</div>
-            <div className="text-lg font-bold text-emerald-400">
-              {statusCounts.hired || 0}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* View Application Dialog */}
+      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+          {selectedApplication && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-xl">
+                  <Briefcase className="h-5 w-5 text-primary" />
+                  Application Details
+                </DialogTitle>
+                <DialogDescription>
+                  Review your application status and details
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-6 py-4">
+                {/* Job & Company */}
+                <div className="flex items-start gap-4">
+                  <div className="h-14 w-14 rounded-xl border border-border/50 bg-background/60 flex items-center justify-center shrink-0 overflow-hidden">
+                    {selectedApplication.jobs?.companies?.logo_url ? (
+                      <img
+                        src={selectedApplication.jobs.companies.logo_url}
+                        alt={selectedApplication.jobs.companies.name || 'Company'}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Building2 className="h-6 w-6 text-muted-foreground/70" />
+                    )}
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-lg">{selectedApplication.jobs?.title}</h3>
+                    <p className="text-sm text-muted-foreground flex items-center gap-1">
+                      {selectedApplication.jobs?.companies?.name}
+                      {selectedApplication.jobs?.companies?.is_verified && (
+                        <Badge variant="outline" className="text-[10px] border-emerald-500/30 text-emerald-500">
+                          <Check className="h-2.5 w-2.5 mr-0.5" />
+                          Verified
+                        </Badge>
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Status & Dates */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Status</p>
+                    <Badge className={cn("mt-1 flex items-center gap-1", STATUS_CONFIG[selectedApplication.status]?.color)}>
+                      {STATUS_CONFIG[selectedApplication.status]?.icon}
+                      {STATUS_CONFIG[selectedApplication.status]?.label}
+                    </Badge>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Applied</p>
+                    <p className="font-medium text-sm">
+                      {format(new Date(selectedApplication.applied_at), 'PPP')}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {getTimeAgo(selectedApplication.applied_at)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Last Updated</p>
+                    <p className="font-medium text-sm">
+                      {format(new Date(selectedApplication.updated_at), 'PPP')}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {getTimeAgo(selectedApplication.updated_at)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Referral</p>
+                    <p className="font-medium text-sm">
+                      {selectedApplication.referred ? 'Yes' : 'No'}
+                    </p>
+                    {selectedApplication.referral_code && (
+                      <p className="text-xs text-muted-foreground font-mono">
+                        Code: {selectedApplication.referral_code}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Job Details */}
+                <Separator />
+                <div>
+                  <h4 className="font-semibold text-sm mb-2">Job Details</h4>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Location</p>
+                      <p>{selectedApplication.jobs?.is_remote ? 'Remote' : selectedApplication.jobs?.location || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Salary</p>
+                      <p>{formatSalary(selectedApplication.jobs)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Employment Type</p>
+                      <p>{getEmploymentTypeLabel(selectedApplication.jobs?.employment_type)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Experience Level</p>
+                      <p>{getExperienceLevelLabel(selectedApplication.jobs?.experience_level)}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Notes & Cover Letter */}
+                {(selectedApplication.notes || selectedApplication.cover_letter) && (
+                  <>
+                    <Separator />
+                    <div className="space-y-3">
+                      {selectedApplication.notes && (
+                        <div>
+                          <p className="text-xs text-muted-foreground font-medium">Notes</p>
+                          <p className="text-sm p-3 bg-muted/20 rounded-lg border border-border/30">
+                            {selectedApplication.notes}
+                          </p>
+                        </div>
+                      )}
+                      {selectedApplication.cover_letter && (
+                        <div>
+                          <p className="text-xs text-muted-foreground font-medium">Cover Letter</p>
+                          <div className="text-sm p-3 bg-muted/20 rounded-lg border border-border/30 max-h-32 overflow-y-auto">
+                            {selectedApplication.cover_letter}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <DialogFooter className="gap-2">
+                <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>
+                  Close
+                </Button>
+                {selectedApplication.status !== 'withdrawn' && 
+                 selectedApplication.status !== 'hired' && 
+                 selectedApplication.status !== 'rejected' && (
+                  <Button
+                    variant="destructive"
+                    onClick={() => {
+                      setIsViewDialogOpen(false);
+                      setApplicationToWithdraw(selectedApplication.id);
+                      setIsWithdrawDialogOpen(true);
+                    }}
+                  >
+                    Withdraw Application
+                  </Button>
+                )}
+                <Link href={`/jobs/${selectedApplication.jobs?.slug}`} target="_blank">
+                  <Button className="gap-2">
+                    <ExternalLink className="h-4 w-4" />
+                    View Job
+                  </Button>
+                </Link>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Withdraw Confirmation Dialog */}
+      <AlertDialog open={isWithdrawDialogOpen} onOpenChange={setIsWithdrawDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-rose-500" />
+              Withdraw Application
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to withdraw this application? This action cannot be undone.
+              <br />
+              <span className="text-muted-foreground text-sm">
+                Your application will be moved to the withdrawn status.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleWithdraw}
+              className="bg-rose-500 text-white hover:bg-rose-600"
+            >
+              Withdraw Application
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
