@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+    // Core icons
     Briefcase,
     Search,
     Grid3x3,
@@ -46,6 +47,11 @@ import {
     CheckCircle2,
     BadgeCheck,
     Sparkles,
+    Mail,           // ✅ Added - for share dialog email
+    ArrowRight,     // ✅ Added - for links
+    ChevronRight,   // ✅ Added - for breadcrumb
+    Bookmark,       // ✅ Added - for save/unsave
+    BookmarkCheck,  // ✅ Added - for saved state
 } from 'lucide-react';
 import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
