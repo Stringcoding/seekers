@@ -15,9 +15,6 @@ import {
   BookmarkCheck,
   Heart,
   MessageSquare,
-  Twitter,
-  Linkedin,
-  Facebook,
   Copy,
   Check,
   ChevronRight,
@@ -33,7 +30,10 @@ import {
   Grid3x3,
   List,
 } from 'lucide-react';
+
+// ✅ REACT ICONS FOR SOCIAL MEDIA
 import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -57,7 +57,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-
 // =============================================
 // TYPES
 // =============================================
