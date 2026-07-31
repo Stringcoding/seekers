@@ -6,6 +6,7 @@ import {
   Building2,
   RotateCcw,
   Sparkles,
+  Search,
   Zap,
   X,
   Star,
