@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+
   ArrowLeft,
   Save,
   Loader2,
@@ -90,6 +91,7 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import { Skeleton } from '@/components/ui/skeleton';
 import { slugify, formatCurrency, getInitials } from '@/lib/utils';
 
 // =============================================
@@ -272,8 +274,8 @@ function FormProgressBar({ steps, currentStep }: ProgressBarProps) {
               index < currentStep
                 ? "bg-primary text-white"
                 : index === currentStep
-                ? "bg-primary/20 text-primary border border-primary/50"
-                : "bg-muted text-muted-foreground"
+                  ? "bg-primary/20 text-primary border border-primary/50"
+                  : "bg-muted text-muted-foreground"
             )}>
               {index < currentStep ? (
                 <Check className="h-3 w-3" />

@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  TrendingDown,
   Award,
   Search,
   Plus,
@@ -234,13 +235,13 @@ interface CertificateRowProps {
   onDownload: (certificate: Certificate) => void;
 }
 
-function CertificateRow({ 
-  certificate, 
-  onView, 
-  onDelete, 
-  onCopy, 
-  onShare, 
-  onDownload 
+function CertificateRow({
+  certificate,
+  onView,
+  onDelete,
+  onCopy,
+  onShare,
+  onDownload
 }: CertificateRowProps) {
   const [isCopied, setIsCopied] = useState(false);
 
@@ -256,7 +257,7 @@ function CertificateRow({
         </Badge>
       );
     }
-    
+
     if (expiresAt) {
       const daysRemaining = Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
       if (daysRemaining <= 7) {
@@ -268,7 +269,7 @@ function CertificateRow({
         );
       }
     }
-    
+
     return (
       <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-xs flex items-center gap-1">
         <CheckCircle2 className="h-3 w-3" />
@@ -339,7 +340,7 @@ function CertificateRow({
       </td>
       <td className="px-4 py-3">
         <div>
-          <Link 
+          <Link
             href={`/academy/${certificate.course_slug}`}
             className="text-sm hover:text-primary transition-colors flex items-center gap-1"
             target="_blank"
@@ -621,20 +622,20 @@ export default function AdminCertificatesPage() {
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
       const weekStart = new Date(now);
       weekStart.setDate(weekStart.getDate() - 7);
-      
-      const issued_this_month = data.filter(c => 
+
+      const issued_this_month = data.filter(c =>
         new Date(c.issued_at) >= monthStart
       ).length;
 
-      const issued_this_week = data.filter(c => 
+      const issued_this_week = data.filter(c =>
         new Date(c.issued_at) >= weekStart
       ).length;
 
-      const expired = data.filter(c => 
+      const expired = data.filter(c =>
         c.expires_at && new Date(c.expires_at) < now
       ).length;
 
-      const active = data.filter(c => 
+      const active = data.filter(c =>
         !c.expires_at || new Date(c.expires_at) >= now
       ).length;
 
@@ -869,7 +870,7 @@ export default function AdminCertificatesPage() {
 
   const getExpiryStatus = (certificate: Certificate) => {
     if (!certificate.expires_at) return { label: 'Never', color: 'text-muted-foreground' };
-    
+
     const now = new Date();
     const expiry = new Date(certificate.expires_at);
     const days = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));

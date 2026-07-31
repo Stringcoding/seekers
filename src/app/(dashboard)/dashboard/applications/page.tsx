@@ -49,11 +49,7 @@ import {
   Globe,
   Mail,
   Phone,
-  Linkedin,
-  Twitter,
-  Facebook,
-  Instagram,
-  Youtube,
+
   MessageCircle,
   LifeBuoy,
   Gift,
@@ -437,7 +433,7 @@ export default function ApplicationsPage() {
       const rejected = transformedData.filter(a => a.status === 'rejected').length;
       const hired = transformedData.filter(a => a.status === 'hired').length;
       const withdrawn = transformedData.filter(a => a.status === 'withdrawn').length;
-      
+
       const responded = reviewed + shortlisted + rejected + hired;
       const response_rate = total > 0 ? (responded / total) * 100 : 0;
       const success_rate = total > 0 ? ((hired + shortlisted) / total) * 100 : 0;
@@ -526,9 +522,9 @@ export default function ApplicationsPage() {
     try {
       const { error } = await supabase
         .from('applications')
-        .update({ 
-          status: 'withdrawn', 
-          updated_at: new Date().toISOString() 
+        .update({
+          status: 'withdrawn',
+          updated_at: new Date().toISOString()
         })
         .eq('id', applicationToWithdraw);
 
@@ -1223,20 +1219,20 @@ export default function ApplicationsPage() {
                 <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>
                   Close
                 </Button>
-                {selectedApplication.status !== 'withdrawn' && 
-                 selectedApplication.status !== 'hired' && 
-                 selectedApplication.status !== 'rejected' && (
-                  <Button
-                    variant="destructive"
-                    onClick={() => {
-                      setIsViewDialogOpen(false);
-                      setApplicationToWithdraw(selectedApplication.id);
-                      setIsWithdrawDialogOpen(true);
-                    }}
-                  >
-                    Withdraw Application
-                  </Button>
-                )}
+                {selectedApplication.status !== 'withdrawn' &&
+                  selectedApplication.status !== 'hired' &&
+                  selectedApplication.status !== 'rejected' && (
+                    <Button
+                      variant="destructive"
+                      onClick={() => {
+                        setIsViewDialogOpen(false);
+                        setApplicationToWithdraw(selectedApplication.id);
+                        setIsWithdrawDialogOpen(true);
+                      }}
+                    >
+                      Withdraw Application
+                    </Button>
+                  )}
                 <Link href={`/jobs/${selectedApplication.jobs?.slug}`} target="_blank">
                   <Button className="gap-2">
                     <ExternalLink className="h-4 w-4" />

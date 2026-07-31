@@ -81,12 +81,7 @@ import {
   Hash,
   Link2,
   Globe2,
-  Twitter,
-  Facebook,
-  Instagram,
-  Youtube,
-  Linkedin,
-  Github,
+  Loader2, // Added missing Loader2 import
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -94,7 +89,8 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+// ❌ REMOVED: Tabs imports (not used)
+// import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Tooltip,
   TooltipContent,
@@ -263,7 +259,7 @@ interface StatsCardProps {
 
 function StatsCard({ label, value, icon, color, onClick, subValue, trend }: StatsCardProps) {
   return (
-    <Card 
+    <Card
       className={cn(
         "p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm relative overflow-hidden group",
         onClick && "cursor-pointer"
@@ -845,8 +841,8 @@ export default function DashboardPage() {
             </div>
             <div className="text-sm font-semibold text-primary">
               {stats.profileCompletion < 50 ? '📝 Complete your profile' :
-               stats.profileCompletion < 80 ? '💪 Almost there!' :
-               '🎉 Great profile!'}
+                stats.profileCompletion < 80 ? '💪 Almost there!' :
+                  '🎉 Great profile!'}
             </div>
             <Link href="/dashboard/profile/edit">
               <Button size="sm" variant="outline" className="gap-2">
@@ -979,8 +975,7 @@ export default function DashboardPage() {
                 <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
                   <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
                     <Bookmark className="h-4 w-4 text-primary" />
-                    Saved Opportunities
-                  </h3>
+                    Saved Opportunities                  </h3>
                   <Link href="/jobs" className="text-xs text-primary hover:underline font-semibold">
                     Browse more jobs →
                   </Link>
@@ -1248,7 +1243,7 @@ export default function DashboardPage() {
                 <div>
                   <p className="text-sm font-medium">Success Rate</p>
                   <p className="text-xs text-muted-foreground">
-                    {stats.applicationsCount > 0 
+                    {stats.applicationsCount > 0
                       ? `${Math.round((stats.successfulApplications / stats.applicationsCount) * 100)}% of your applications were successful`
                       : 'Start applying to see your success rate'}
                   </p>

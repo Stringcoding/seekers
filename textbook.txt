@@ -870,3 +870,5 @@ onChange={(e: React.ChangeEvent
             job_id,
             status,
             applied_at,
+            
+            import {FaFacebook, FaGithub, FaTwitter, FaLinkedin, FaYoutube, FaInstagram } from "react-icons/fa"

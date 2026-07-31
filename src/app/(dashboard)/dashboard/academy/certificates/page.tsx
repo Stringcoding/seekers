@@ -37,9 +37,6 @@ import {
   Printer,
   QrCode,
   Mail,
-  Linkedin,
-  Twitter,
-  Facebook,
   Link2,
   Plus,
   RefreshCw,
@@ -49,6 +46,7 @@ import {
   Grid3X3,
   List,
 } from 'lucide-react';
+import { FaFacebook, FaGithub, FaTwitter, FaLinkedin, FaYoutube, FaInstagram } from "react-icons/fa"
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -182,12 +180,12 @@ interface CertificateCardProps {
   onDownload: (certificate: Certificate) => void;
 }
 
-function CertificateCard({ 
-  certificate, 
-  onView, 
-  onShare, 
-  onCopy, 
-  onDownload 
+function CertificateCard({
+  certificate,
+  onView,
+  onShare,
+  onCopy,
+  onDownload
 }: CertificateCardProps) {
   const [isCopied, setIsCopied] = useState(false);
 
@@ -196,7 +194,7 @@ function CertificateCard({
     const now = new Date();
     const expiry = new Date(certificate.expires_at);
     const days = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    
+
     if (days < 0) return { label: 'Expired', color: 'bg-rose-500/10 text-rose-500 border-rose-500/20', icon: XCircle };
     if (days <= 7) return { label: `Expires in ${days}d`, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20', icon: Clock };
     return { label: 'Active', color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20', icon: CheckCircle2 };
@@ -278,7 +276,7 @@ function CertificateCard({
         {/* Course Info */}
         <div>
           <p className="text-xs text-muted-foreground">Course</p>
-          <Link 
+          <Link
             href={`/academy/${certificate.course_slug}`}
             className="font-medium text-sm hover:text-primary transition-colors line-clamp-1 flex items-center gap-1"
           >
@@ -432,7 +430,7 @@ export default function MyCertificatesPage() {
       // Calculate stats
       const total = transformedCertificates.length;
       const now = new Date();
-      const active = transformedCertificates.filter(c => 
+      const active = transformedCertificates.filter(c =>
         !c.expires_at || new Date(c.expires_at) > now
       ).length;
       const expired = total - active;
@@ -480,7 +478,7 @@ export default function MyCertificatesPage() {
 
     // Search
     if (searchQuery) {
-      filtered = filtered.filter(cert => 
+      filtered = filtered.filter(cert =>
         cert.course_title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         cert.certificate_number.toLowerCase().includes(searchQuery.toLowerCase())
       );
@@ -558,7 +556,7 @@ export default function MyCertificatesPage() {
   const getShareLink = (platform: string) => {
     const url = shareUrl;
     const text = `I earned a certificate in "${selectedCertificate?.course_title}"! 🎓 Verify it here:`;
-    
+
     switch (platform) {
       case 'linkedin':
         return `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
@@ -582,7 +580,7 @@ export default function MyCertificatesPage() {
     const now = new Date();
     const expiry = new Date(certificate.expires_at);
     const days = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    
+
     if (days < 0) return { label: 'Expired', color: 'bg-rose-500/10 text-rose-500 border-rose-500/20', icon: XCircle };
     if (days <= 7) return { label: `Expires in ${days}d`, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20', icon: Clock };
     return { label: 'Active', color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20', icon: CheckCircle2 };
@@ -870,7 +868,7 @@ export default function MyCertificatesPage() {
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <Link 
+                          <Link
                             href={`/academy/${certificate.course_slug}`}
                             className="hover:text-primary transition-colors flex items-center gap-1"
                           >
@@ -1143,7 +1141,7 @@ export default function MyCertificatesPage() {
                 className="gap-2"
                 onClick={() => window.open(getShareLink('linkedin'), '_blank')}
               >
-                <Linkedin className="h-4 w-4 text-blue-600" />
+                <FaLinkedin className="h-4 w-4 text-blue-600" />
                 LinkedIn
               </Button>
               <Button
@@ -1151,7 +1149,7 @@ export default function MyCertificatesPage() {
                 className="gap-2"
                 onClick={() => window.open(getShareLink('twitter'), '_blank')}
               >
-                <Twitter className="h-4 w-4 text-sky-500" />
+                <FaTwitter className="h-4 w-4 text-sky-500" />
                 Twitter
               </Button>
               <Button
@@ -1159,7 +1157,7 @@ export default function MyCertificatesPage() {
                 className="gap-2"
                 onClick={() => window.open(getShareLink('facebook'), '_blank')}
               >
-                <Facebook className="h-4 w-4 text-blue-600" />
+                <FaFacebook className="h-4 w-4 text-blue-600" />
                 Facebook
               </Button>
               <Button

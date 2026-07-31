@@ -6,6 +6,8 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  Link2,
+  TrendingDown,
   BookOpen,
   Plus,
   Search,
@@ -299,7 +301,7 @@ function CourseCard({
             <BookOpen className="h-12 w-12 text-muted-foreground/30" />
           </div>
         )}
-        
+
         {/* Badges */}
         <div className="absolute top-2 left-2 flex flex-wrap gap-1">
           {course.is_featured && (
@@ -366,7 +368,7 @@ function CourseCard({
             {course.title}
           </h3>
         </Link>
-        
+
         <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
           {course.description || 'No description available'}
         </p>
@@ -653,7 +655,7 @@ export default function AdminCoursesPage() {
       const avgRating = data
         .filter(c => c.rating > 0)
         .reduce((sum, c) => sum + c.rating, 0) / (data.filter(c => c.rating > 0).length || 1);
-      
+
       // Calculate revenue (only for paid courses)
       const totalRevenue = data
         .filter(c => c.price_type === 'paid' && c.enrolled_count > 0)
@@ -1453,7 +1455,7 @@ export default function AdminCoursesPage() {
               <br />
               {courseToDelete?.enrolled_count && courseToDelete.enrolled_count > 0 ? (
                 <span className="text-destructive block mt-2">
-                  ⚠️ This course has {courseToDelete.enrolled_count} enrollment(s). 
+                  ⚠️ This course has {courseToDelete.enrolled_count} enrollment(s).
                   You must delete all enrollments first.
                 </span>
               ) : (

@@ -84,7 +84,7 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { formatCurrency, formatDate, getInitials } from '@/lib/utils';
+import { formatCurrency, getInitials } from '@/lib/utils';
 
 // =============================================
 // TYPES
@@ -402,7 +402,7 @@ export default function AdminRevenuePage() {
       const paidOrders = transformedOrders.filter(o => o.status === 'paid');
       const pendingOrders = transformedOrders.filter(o => o.status === 'pending');
       const refundedOrders = transformedOrders.filter(o => o.status === 'refunded');
-      
+
       const totalRevenue = paidOrders.reduce((sum, o) => sum + (o.amount || 0), 0);
       const averageOrderValue = paidOrders.length > 0 ? totalRevenue / paidOrders.length : 0;
 
@@ -467,8 +467,8 @@ export default function AdminRevenuePage() {
         .filter(o => new Date(o.created_at) >= sixtyDaysAgo && new Date(o.created_at) < thirtyDaysAgo)
         .reduce((sum, o) => sum + (o.amount || 0), 0);
 
-      const revenueGrowth = previousRevenue > 0 
-        ? ((recentRevenue - previousRevenue) / previousRevenue) * 100 
+      const revenueGrowth = previousRevenue > 0
+        ? ((recentRevenue - previousRevenue) / previousRevenue) * 100
         : 0;
 
       // Today's revenue

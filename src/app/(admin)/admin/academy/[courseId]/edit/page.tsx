@@ -8,6 +8,7 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Save,
+  CheckCircle2,
   Loader2,
   AlertCircle,
   Plus,
@@ -1673,7 +1674,7 @@ export default function EditCoursePage() {
               <br />
               {formData.enrolled_count > 0 ? (
                 <span className="text-destructive block mt-2">
-                  ⚠️ This course has {formData.enrolled_count} enrollment(s). 
+                  ⚠️ This course has {formData.enrolled_count} enrollment(s).
                   You must delete all enrollments first.
                 </span>
               ) : (

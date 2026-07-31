@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   BarChart3,
+  GraduationCap,
   TrendingUp,
   TrendingDown,
   Users,
@@ -68,7 +69,6 @@ import {
   ChartBar,
   ChartPie,
   Gauge,
-  Speedometer,
   Compass,
   Globe,
   MapPin,
@@ -106,7 +106,7 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { formatCurrency, formatDate, getInitials } from '@/lib/utils';
+import { formatCurrency } from '@/lib/utils/index';
 
 // =============================================
 // TYPES
@@ -120,7 +120,7 @@ interface AnalyticsStats {
   featured_courses: number;
   total_lessons: number;
   total_exams: number;
-  
+
   // Enrollment stats
   total_enrollments: number;
   active_enrollments: number;
@@ -129,28 +129,28 @@ interface AnalyticsStats {
   dropped_enrollments: number;
   completion_rate: number;
   active_rate: number;
-  
+
   // User stats
   total_students: number;
   new_students: number;
   returning_students: number;
   student_retention: number;
-  
+
   // Revenue stats
   total_revenue: number;
   monthly_revenue: number;
   average_order_value: number;
-  
+
   // Engagement stats
   total_views: number;
   average_progress: number;
   total_certificates: number;
-  
+
   // Trends
   enrollment_trend: number;
   revenue_trend: number;
   completion_trend: number;
-  
+
   // Top courses by enrollments
   top_courses: {
     id: string;
@@ -159,7 +159,7 @@ interface AnalyticsStats {
     progress: number;
     rating: number;
   }[];
-  
+
   // Monthly data for charts
   monthly_data: {
     month: string;
@@ -168,7 +168,7 @@ interface AnalyticsStats {
     completions: number;
     students: number;
   }[];
-  
+
   // Category breakdown
   category_data: {
     category: string;
@@ -176,7 +176,7 @@ interface AnalyticsStats {
     enrollments: number;
     revenue: number;
   }[];
-  
+
   // Level breakdown
   level_data: {
     level: string;
@@ -184,7 +184,7 @@ interface AnalyticsStats {
     enrollments: number;
     completion_rate: number;
   }[];
-  
+
   // Recent activity
   recent_activity: {
     id: string;
@@ -297,7 +297,7 @@ interface ActivityItemProps {
 
 function ActivityItem({ activity }: ActivityItemProps) {
   const icon = ACTION_ICONS[activity.action_type] || <Activity className="h-4 w-4 text-muted-foreground" />;
-  
+
   const getActionLabel = (type: string) => {
     const labels: Record<string, string> = {
       course_enrolled: 'enrolled in',
@@ -367,7 +367,7 @@ export default function AdminAnalyticsPage() {
       // Get date range
       const now = new Date();
       let startDate: Date | null = null;
-      
+
       switch (timeRange) {
         case '7d':
           startDate = new Date(now);
@@ -424,12 +424,12 @@ export default function AdminAnalyticsPage() {
       const completed_enrollments = enrollmentsData.filter(e => e.status === 'completed').length;
       const expired_enrollments = enrollmentsData.filter(e => e.status === 'expired').length;
       const dropped_enrollments = enrollmentsData.filter(e => e.status === 'dropped').length;
-      
-      const completion_rate = total_enrollments > 0 
-        ? (completed_enrollments / total_enrollments) * 100 
+
+      const completion_rate = total_enrollments > 0
+        ? (completed_enrollments / total_enrollments) * 100
         : 0;
-      const active_rate = total_enrollments > 0 
-        ? (active_enrollments / total_enrollments) * 100 
+      const active_rate = total_enrollments > 0
+        ? (active_enrollments / total_enrollments) * 100
         : 0;
 
       const total_revenue = enrollmentsData
@@ -438,7 +438,7 @@ export default function AdminAnalyticsPage() {
 
       // === STUDENT STATS ===
       const uniqueStudents = new Set(enrollmentsData.map(e => e.user_id)).size;
-      
+
       // New students (first enrollment in range)
       const newStudents = new Set(
         enrollmentsData
@@ -479,7 +479,7 @@ export default function AdminAnalyticsPage() {
 
       // === MONTHLY DATA ===
       const monthMap = new Map<string, { month: string; enrollments: number; revenue: number; completions: number; students: Set<string> }>();
-      
+
       for (let i = 5; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
         const key = d.toISOString().slice(0, 7);
@@ -592,14 +592,14 @@ export default function AdminAnalyticsPage() {
           return date >= prevStart && (!startDate || date < startDate);
         }).length;
 
-      const enrollmentTrend = previousPeriodEnrollments > 0 
-        ? ((total_enrollments - previousPeriodEnrollments) / previousPeriodEnrollments) * 100 
+      const enrollmentTrend = previousPeriodEnrollments > 0
+        ? ((total_enrollments - previousPeriodEnrollments) / previousPeriodEnrollments) * 100
         : 0;
 
       // === AVERAGE ORDER VALUE ===
       const paidOrders = enrollmentsData.filter(e => e.payment_status === 'paid');
-      const averageOrderValue = paidOrders.length > 0 
-        ? paidOrders.reduce((sum, e) => sum + (e.amount_paid || 0), 0) / paidOrders.length 
+      const averageOrderValue = paidOrders.length > 0
+        ? paidOrders.reduce((sum, e) => sum + (e.amount_paid || 0), 0) / paidOrders.length
         : 0;
 
       // === MONTHLY REVENUE ===
@@ -627,8 +627,8 @@ export default function AdminAnalyticsPage() {
         monthly_revenue: monthlyRevenue,
         average_order_value: averageOrderValue,
         total_views,
-        average_progress: enrollmentsData.length > 0 
-          ? enrollmentsData.reduce((sum, e) => sum + (e.progress || 0), 0) / enrollmentsData.length 
+        average_progress: enrollmentsData.length > 0
+          ? enrollmentsData.reduce((sum, e) => sum + (e.progress || 0), 0) / enrollmentsData.length
           : 0,
         total_certificates: certificatesCount || 0,
         enrollment_trend: enrollmentTrend,

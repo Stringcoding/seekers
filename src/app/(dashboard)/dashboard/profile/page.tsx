@@ -48,13 +48,8 @@ import {
   Users,
   Share2,
   Link2,
+  TrendingDown,
   Copy,
-  Linkedin,
-  Github,
-  Twitter,
-  Facebook,
-  Instagram,
-  Youtube,
   Globe2,
   MapPin as MapPinIcon,
   Phone,
@@ -611,13 +606,13 @@ export default function ProfilePage() {
                 )}
                 {profile?.country && (
                   <span className="flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-primary" /> 
+                    <MapPin className="h-3.5 w-3.5 text-primary" />
                     {profile.city ? `${profile.city}, ` : ''}{profile.country}
                   </span>
                 )}
                 {stats?.experience_years > 0 && (
                   <span className="flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-primary" /> 
+                    <Clock className="h-3.5 w-3.5 text-primary" />
                     {stats.experience_years}+ years experience
                   </span>
                 )}

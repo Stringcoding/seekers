@@ -41,10 +41,11 @@ import {
   Check,
   AlertTriangle,
   Film,
-  Youtube,
+
   Link2,
   Square,
 } from 'lucide-react';
+import { FaYoutube } from "react-icons/fa"
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -875,8 +876,8 @@ export default function LessonsManagementPage() {
 
   const filteredLessons = lessons.filter(lesson => {
     const matchesSearch = lesson.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          (lesson.content?.toLowerCase().includes(searchQuery.toLowerCase()) || false);
-    
+      (lesson.content?.toLowerCase().includes(searchQuery.toLowerCase()) || false);
+
     if (!matchesSearch) return false;
 
     switch (filterType) {
@@ -1110,7 +1111,7 @@ export default function LessonsManagementPage() {
       <Card className="overflow-hidden bg-background/60 backdrop-blur-xl border border-border/50">
         <div className="p-3 border-b border-border/30 bg-muted/10 flex items-center justify-between text-xs text-muted-foreground">
           <span>
-            {filteredLessons.length} {filteredLessons.length === 1 ? 'lesson' : 'lessons'} 
+            {filteredLessons.length} {filteredLessons.length === 1 ? 'lesson' : 'lessons'}
             {searchQuery && ` matching "${searchQuery}"`}
             {filterType !== 'all' && ` • Filtered by ${filterType}`}
           </span>
@@ -1284,7 +1285,7 @@ export default function LessonsManagementPage() {
                   />
                   <div className="flex flex-wrap gap-2 mt-2">
                     <Badge variant="outline" className="text-xs bg-blue-500/5">
-                      <Youtube className="h-3 w-3 mr-1 text-red-500" />
+                      <FaYoutube className="h-3 w-3 mr-1 text-red-500" />
                       YouTube
                     </Badge>
                     <Badge variant="outline" className="text-xs bg-blue-500/5">
