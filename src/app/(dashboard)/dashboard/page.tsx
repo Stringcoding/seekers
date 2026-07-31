@@ -1,6 +1,8 @@
+// app/(dashboard)/dashboard/page.tsx
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -29,17 +31,108 @@ import {
   DollarSign,
   Layers,
   ChevronRight,
-  LogOut // ✅ Added LogOut icon
+  LogOut,
+  Home,
+  Settings,
+  HelpCircle,
+  LifeBuoy,
+  Gift,
+  Rocket,
+  Target,
+  Brain,
+  Award,
+  Medal,
+  Trophy,
+  Crown,
+  Diamond,
+  Gem,
+  Star,
+  Heart,
+  Shield,
+  Lock,
+  Key,
+  EyeOff,
+  Copy,
+  Share2,
+  ExternalLink,
+  Download,
+  Upload,
+  Printer,
+  ChevronDown,
+  ChevronUp,
+  MoreVertical,
+  Menu,
+  Sliders,
+  Filter,
+  BarChart3,
+  PieChart,
+  LineChart,
+  Activity as ActivityIcon,
+  ArrowUpRight,
+  ArrowDownRight,
+  RefreshCw,
+  Info,
+  Calendar,
+  Mail,
+  Phone,
+  Globe,
+  MapPin as MapPinIcon,
+  AtSign,
+  Hash,
+  Link2,
+  Globe2,
+  Twitter,
+  Facebook,
+  Instagram,
+  Youtube,
+  Linkedin,
+  Github,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Progress } from '@/components/ui/progress';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
+import { format, getInitials, formatDistanceToNow } from '@/lib/utils';
 
 // ============================================
 // TYPES
@@ -52,6 +145,7 @@ interface DashboardStats {
   reviewedApplications: number;
   successfulApplications: number;
   unreadNotifications: number;
+  profileCompletion: number;
 }
 
 interface Profile {
@@ -75,11 +169,19 @@ interface SavedJob {
   job_id: string;
   created_at: string;
   jobs: {
+    id: string;
     title: string | null;
     company: string | null;
+    company_id: string | null;
     location: string | null;
     salary: string | null;
+    salary_min: number | null;
+    salary_max: number | null;
+    salary_currency: string | null;
     slug: string | null;
+    is_remote: boolean;
+    is_featured: boolean;
+    type: string | null;
   } | null;
 }
 
@@ -89,44 +191,125 @@ interface Application {
   status: string;
   applied_at: string;
   jobs: {
+    id: string;
     title: string | null;
     company: string | null;
+    company_id: string | null;
     location: string | null;
     salary: string | null;
+    salary_min: number | null;
+    salary_max: number | null;
+    salary_currency: string | null;
     slug: string | null;
+    is_remote: boolean;
+    is_featured: boolean;
+    type: string | null;
   } | null;
 }
 
 interface Notification {
   id: string;
+  user_id: string;
   title: string;
   message: string;
   type: string;
   is_read: boolean;
   created_at: string;
+  read_at: string | null;
   link: string | null;
+  data: any;
 }
 
 interface Activity {
   id: string;
+  user_id: string;
   action_type: string;
-  created_at: string;
+  entity_type: string | null;
+  entity_id: string | null;
   metadata: any;
+  created_at: string;
+}
+
+interface RecommendedJob {
+  id: string;
+  title: string;
+  slug: string;
+  company: string;
+  company_id: string;
+  location: string | null;
+  salary: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  is_remote: boolean;
+  is_featured: boolean;
+  type: string | null;
+  match_score: number;
 }
 
 // ============================================
-// COMPONENT
+// SUB-COMPONENTS
+// ============================================
+
+interface StatsCardProps {
+  label: string;
+  value: number;
+  icon: React.ReactNode;
+  color: string;
+  onClick?: () => void;
+  subValue?: string;
+  trend?: number;
+}
+
+function StatsCard({ label, value, icon, color, onClick, subValue, trend }: StatsCardProps) {
+  return (
+    <Card 
+      className={cn(
+        "p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm relative overflow-hidden group",
+        onClick && "cursor-pointer"
+      )}
+      onClick={onClick}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
+        <div className={cn(
+          "p-2 rounded-xl border group-hover:scale-110 transition-transform",
+          color
+        )}>
+          {icon}
+        </div>
+      </div>
+      <div className="text-3xl font-bold tracking-tight mt-3">{value}</div>
+      {subValue && (
+        <span className="text-xs text-muted-foreground mt-2 block">{subValue}</span>
+      )}
+      {trend !== undefined && (
+        <div className={cn(
+          "flex items-center gap-0.5 text-xs mt-1",
+          trend > 0 ? "text-emerald-500" : "text-rose-500"
+        )}>
+          {trend > 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+          <span>{Math.abs(trend)}% from last month</span>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ============================================
+// MAIN COMPONENT
 // ============================================
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, loading: authLoading, signOut } = useAuth(); // ✅ Added signOut
+  const { user, loading: authLoading, signOut } = useAuth();
   const { addError, addSuccess } = useToast();
   const { country } = useCountry();
   const supabase = createClient();
 
   // State
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [stats, setStats] = useState<DashboardStats>({
     savedJobsCount: 0,
@@ -135,21 +318,233 @@ export default function DashboardPage() {
     reviewedApplications: 0,
     successfulApplications: 0,
     unreadNotifications: 0,
+    profileCompletion: 0,
   });
   const [recentActivity, setRecentActivity] = useState<Activity[]>([]);
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
   const [recentApplications, setRecentApplications] = useState<Application[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [recommendedJobs, setRecommendedJobs] = useState<RecommendedJob[]>([]);
   const [activeTab, setActiveTab] = useState<'overview' | 'saved' | 'applications'>('overview');
+  const [showLogoutDialog, setShowLogoutDialog] = useState(false);
 
-  // Redirect if not authenticated
-  useEffect(() => {
-    if (!authLoading && !user) {
-      router.push('/sign-in');
+  // ============================================
+  // FETCH DASHBOARD DATA
+  // ============================================
+
+  const fetchDashboardData = useCallback(async () => {
+    if (!user) return;
+
+    setIsLoading(true);
+
+    try {
+      // 1. Fetch profile
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+      if (profileError) throw profileError;
+      setProfile(profileData);
+
+      // 2. Fetch stats
+      const [
+        savedCount,
+        appCount,
+        pendingCount,
+        reviewedCount,
+        successCount,
+        unreadCount,
+      ] = await Promise.all([
+        supabase.from('saved_jobs').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+        supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+        supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'pending'),
+        supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'reviewed'),
+        supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).in('status', ['hired', 'offered', 'accepted']),
+        supabase.from('notifications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('is_read', false),
+      ]);
+
+      // Calculate profile completion
+      const fields = [
+        profileData?.full_name,
+        profileData?.username,
+        profileData?.bio,
+        profileData?.country,
+        profileData?.city,
+        profileData?.experience_level,
+        profileData?.current_occupation,
+        profileData?.linkedin_url || profileData?.github_url || profileData?.website_url,
+      ];
+      const filled = fields.filter(f => f && f.length > 0).length;
+      const completion = Math.round((filled / fields.length) * 100);
+
+      setStats({
+        savedJobsCount: savedCount.count || 0,
+        applicationsCount: appCount.count || 0,
+        pendingApplications: pendingCount.count || 0,
+        reviewedApplications: reviewedCount.count || 0,
+        successfulApplications: successCount.count || 0,
+        unreadNotifications: unreadCount.count || 0,
+        profileCompletion: completion,
+      });
+
+      // 3. Fetch saved jobs
+      const { data: savedJobsData, error: savedJobsError } = await supabase
+        .from('saved_jobs')
+        .select(`
+          id,
+          job_id,
+          created_at,
+          jobs:job_id (
+            id,
+            title,
+            company,
+            company_id,
+            location,
+            salary,
+            salary_min,
+            salary_max,
+            salary_currency,
+            slug,
+            is_remote,
+            is_featured,
+            type
+          )
+        `)
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(5);
+
+      if (savedJobsError) throw savedJobsError;
+      setSavedJobs(savedJobsData || []);
+
+      // 4. Fetch recent applications
+      const { data: applicationsData, error: applicationsError } = await supabase
+        .from('applications')
+        .select(`
+          id,
+          job_id,
+          status,
+          applied_at,
+          jobs:job_id (
+            id,
+            title,
+            company,
+            company_id,
+            location,
+            salary,
+            salary_min,
+            salary_max,
+            salary_currency,
+            slug,
+            is_remote,
+            is_featured,
+            type
+          )
+        `)
+        .eq('user_id', user.id)
+        .order('applied_at', { ascending: false })
+        .limit(5);
+
+      if (applicationsError) throw applicationsError;
+      setRecentApplications(applicationsData || []);
+
+      // 5. Fetch notifications
+      const { data: notificationsData, error: notificationsError } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('is_read', false)
+        .order('created_at', { ascending: false })
+        .limit(10);
+
+      if (notificationsError) throw notificationsError;
+      setNotifications(notificationsData || []);
+
+      // 6. Fetch recent activity
+      const { data: activityData, error: activityError } = await supabase
+        .from('user_activity')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(5);
+
+      if (activityError) throw activityError;
+      setRecentActivity(activityData || []);
+
+      // 7. Fetch recommended jobs (mock - would use AI matching in production)
+      // In production, this would call a recommendation engine
+      setRecommendedJobs([
+        {
+          id: '1',
+          title: 'AI Training Specialist & Evaluation',
+          slug: 'ai-training-specialist',
+          company: 'Mercor',
+          company_id: '1',
+          location: 'Remote',
+          salary: '$45 – $65 / hr',
+          salary_min: 45,
+          salary_max: 65,
+          salary_currency: 'USD',
+          is_remote: true,
+          is_featured: true,
+          type: 'contract',
+          match_score: 92,
+        },
+        {
+          id: '2',
+          title: 'Prompt Engineering & Code Auditor',
+          slug: 'prompt-engineering-code-auditor',
+          company: 'Turing',
+          company_id: '2',
+          location: 'Remote',
+          salary: '$120,000 – $150,000 / yr',
+          salary_min: 120000,
+          salary_max: 150000,
+          salary_currency: 'USD',
+          is_remote: true,
+          is_featured: false,
+          type: 'full-time',
+          match_score: 85,
+        },
+        {
+          id: '3',
+          title: 'Data Annotation Project Lead',
+          slug: 'data-annotation-project-lead',
+          company: 'Scale AI',
+          company_id: '3',
+          location: 'San Francisco, CA',
+          salary: '$90,000 – $110,000 / yr',
+          salary_min: 90000,
+          salary_max: 110000,
+          salary_currency: 'USD',
+          is_remote: false,
+          is_featured: false,
+          type: 'full-time',
+          match_score: 78,
+        },
+      ]);
+
+    } catch (error: any) {
+      console.error('Error fetching dashboard data:', error);
+      addError('Failed to load dashboard data');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
     }
-  }, [user, authLoading, router]);
+  }, [user, supabase, addError]);
 
-  // ✅ Handle logout
+  useEffect(() => {
+    if (user) {
+      fetchDashboardData();
+    }
+  }, [user, fetchDashboardData]);
+
+  // ============================================
+  // HANDLE ACTIONS
+  // ============================================
+
   const handleLogout = async () => {
     try {
       await signOut();
@@ -159,192 +554,29 @@ export default function DashboardPage() {
       console.error('Error logging out:', error);
       addError('Failed to log out');
     }
+    setShowLogoutDialog(false);
   };
 
-  // Fetch dashboard data
-  useEffect(() => {
-    if (!user) return;
+  const handleRemoveSavedJob = async (savedJobId: string) => {
+    try {
+      const { error } = await supabase
+        .from('saved_jobs')
+        .delete()
+        .eq('id', savedJobId);
 
-    const fetchDashboardData = async () => {
-      setIsLoading(true);
+      if (error) throw error;
 
-      try {
-        // 1. Fetch profile
-        const { data: profileData, error: profileError } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', user.id)
-          .single();
+      setSavedJobs(prev => prev.filter(j => j.id !== savedJobId));
+      setStats(prev => ({ ...prev, savedJobsCount: Math.max(0, prev.savedJobsCount - 1) }));
+      addSuccess('Job removed from saved list');
 
-        if (profileError) throw profileError;
-        setProfile(profileData);
+    } catch (error: any) {
+      console.error('Error removing saved job:', error);
+      addError('Failed to remove saved job');
+    }
+  };
 
-        // 2. Fetch stats - manual aggregation
-        // Saved jobs count
-        const { count: savedCount } = await supabase
-          .from('saved_jobs')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', user.id);
-
-        // Applications count
-        const { count: appCount } = await supabase
-          .from('applications')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', user.id);
-
-        // Pending applications
-        const { count: pendingCount } = await supabase
-          .from('applications')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', user.id)
-          .eq('status', 'pending');
-
-        // Reviewed applications
-        const { count: reviewedCount } = await supabase
-          .from('applications')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', user.id)
-          .eq('status', 'reviewed');
-
-        // Successful applications (hired or offered)
-        const { count: successCount } = await supabase
-          .from('applications')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', user.id)
-          .in('status', ['hired', 'offered', 'accepted']);
-
-        // Unread notifications
-        const { count: unreadCount } = await supabase
-          .from('notifications')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', user.id)
-          .eq('is_read', false);
-
-        setStats({
-          savedJobsCount: savedCount || 0,
-          applicationsCount: appCount || 0,
-          pendingApplications: pendingCount || 0,
-          reviewedApplications: reviewedCount || 0,
-          successfulApplications: successCount || 0,
-          unreadNotifications: unreadCount || 0,
-        });
-
-        // 3. Fetch saved jobs with proper data transformation
-        const { data: savedJobsData, error: savedJobsError } = await supabase
-          .from('saved_jobs')
-          .select(`
-            id,
-            job_id,
-            created_at,
-            jobs:job_id (
-              title,
-              company,
-              location,
-              salary,
-              slug
-            )
-          `)
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: false })
-          .limit(5);
-
-        if (savedJobsError) throw savedJobsError;
-
-        // Transform saved jobs data
-        const transformedSavedJobs: SavedJob[] = (savedJobsData || []).map((item: any) => {
-          const jobData = item.jobs;
-          return {
-            id: item.id || '',
-            job_id: item.job_id || '',
-            created_at: item.created_at || new Date().toISOString(),
-            jobs: jobData ? {
-              title: jobData.title || null,
-              company: jobData.company || null,
-              location: jobData.location || null,
-              salary: jobData.salary || null,
-              slug: jobData.slug || null,
-            } : null,
-          };
-        });
-        setSavedJobs(transformedSavedJobs);
-
-        // 4. Fetch recent applications with proper data transformation
-        const { data: applicationsData, error: applicationsError } = await supabase
-          .from('applications')
-          .select(`
-            id,
-            job_id,
-            status,
-            applied_at,
-            jobs:job_id (
-              title,
-              company,
-              location,
-              salary,
-              slug
-            )
-          `)
-          .eq('user_id', user.id)
-          .order('applied_at', { ascending: false })
-          .limit(5);
-
-        if (applicationsError) throw applicationsError;
-
-        // Transform applications data
-        const transformedApplications: Application[] = (applicationsData || []).map((item: any) => {
-          const jobData = item.jobs;
-          return {
-            id: item.id || '',
-            job_id: item.job_id || '',
-            status: item.status || 'pending',
-            applied_at: item.applied_at || new Date().toISOString(),
-            jobs: jobData ? {
-              title: jobData.title || null,
-              company: jobData.company || null,
-              location: jobData.location || null,
-              salary: jobData.salary || null,
-              slug: jobData.slug || null,
-            } : null,
-          };
-        });
-        setRecentApplications(transformedApplications);
-
-        // 5. Fetch unread notifications
-        const { data: notificationsData, error: notificationsError } = await supabase
-          .from('notifications')
-          .select('*')
-          .eq('user_id', user.id)
-          .eq('is_read', false)
-          .order('created_at', { ascending: false })
-          .limit(10);
-
-        if (notificationsError) throw notificationsError;
-        setNotifications(notificationsData || []);
-
-        // 6. Fetch recent activity
-        const { data: activityData, error: activityError } = await supabase
-          .from('user_activity')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: false })
-          .limit(5);
-
-        if (activityError) throw activityError;
-        setRecentActivity(activityData || []);
-
-      } catch (error: any) {
-        console.error('Error fetching dashboard data:', error);
-        addError('Failed to load dashboard data');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchDashboardData();
-  }, [user, supabase, addError]);
-
-  // Handle notification read
-  const markNotificationRead = async (notificationId: string) => {
+  const handleMarkNotificationRead = async (notificationId: string) => {
     try {
       const { error } = await supabase
         .from('notifications')
@@ -361,8 +593,7 @@ export default function DashboardPage() {
     }
   };
 
-  // Handle mark all as read
-  const markAllNotificationsRead = async () => {
+  const handleMarkAllNotificationsRead = async () => {
     if (notifications.length === 0) return;
 
     try {
@@ -377,7 +608,6 @@ export default function DashboardPage() {
 
       setNotifications([]);
       setStats(prev => ({ ...prev, unreadNotifications: 0 }));
-
       addSuccess('All notifications marked as read');
 
     } catch (error: any) {
@@ -386,26 +616,57 @@ export default function DashboardPage() {
     }
   };
 
-  // Remove saved job handler
-  const handleRemoveSavedJob = async (savedJobId: string) => {
+  // ============================================
+  // HELPERS
+  // ============================================
+
+  const getTimeAgo = (date: string) => {
     try {
-      const { error } = await supabase
-        .from('saved_jobs')
-        .delete()
-        .eq('id', savedJobId);
-
-      if (error) throw error;
-
-      setSavedJobs(prev => prev.filter(j => j.id !== savedJobId));
-      setStats(prev => ({ ...prev, savedJobsCount: Math.max(0, prev.savedJobsCount - 1) }));
-      addSuccess('Job removed from saved list');
-    } catch (error: any) {
-      console.error('Error removing saved job:', error);
-      addError('Failed to remove saved job');
+      return formatDistanceToNow(new Date(date), { addSuffix: true });
+    } catch {
+      return 'Unknown';
     }
   };
 
-  // Loading state skeleton
+  const getStatusColor = (status: string) => {
+    const colors: Record<string, string> = {
+      pending: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+      reviewed: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+      shortlisted: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+      rejected: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+      hired: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+      offered: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+      accepted: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+    };
+    return colors[status] || 'bg-muted/30 text-muted-foreground border-border/50';
+  };
+
+  const getActionIcon = (actionType: string) => {
+    const icons: Record<string, React.ReactNode> = {
+      saved_job: <Bookmark className="h-4 w-4" />,
+      applied_job: <Briefcase className="h-4 w-4" />,
+      profile_updated: <User className="h-4 w-4" />,
+      course_enrolled: <Bookmark className="h-4 w-4" />,
+      certificate_issued: <Award className="h-4 w-4" />,
+    };
+    return icons[actionType] || <Zap className="h-4 w-4" />;
+  };
+
+  const getActionLabel = (actionType: string) => {
+    const labels: Record<string, string> = {
+      saved_job: 'Saved a new job listing',
+      applied_job: 'Submitted an application',
+      profile_updated: 'Updated your profile',
+      course_enrolled: 'Enrolled in a course',
+      certificate_issued: 'Earned a certificate',
+    };
+    return labels[actionType] || actionType?.replace(/_/g, ' ') || 'Activity recorded';
+  };
+
+  // ============================================
+  // LOADING STATE
+  // ============================================
+
   if (isLoading || authLoading) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-6xl space-y-6">
@@ -440,10 +701,15 @@ export default function DashboardPage() {
     );
   }
 
+  // ============================================
+  // MAIN RENDER
+  // ============================================
+
   return (
     <div className="relative min-h-screen pb-16">
       {/* Ambient Background Glows */}
       <div className="absolute top-10 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-gradient-to-tr from-primary/15 via-indigo-500/10 to-purple-500/15 blur-[120px] pointer-events-none -z-10 rounded-full" />
+      <div className="absolute bottom-10 right-1/4 w-64 h-64 bg-emerald-500/10 blur-[100px] pointer-events-none -z-10 rounded-full" />
 
       <div className="container mx-auto px-4 py-8 max-w-6xl space-y-8">
 
@@ -463,105 +729,141 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setIsRefreshing(true);
+                      fetchDashboardData();
+                      addSuccess('Dashboard refreshed');
+                    }}
+                    disabled={isRefreshing}
+                    className="gap-2"
+                  >
+                    {isRefreshing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4" />
+                    )}
+                    Refresh
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Refresh dashboard data</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+
             <Link href="/jobs">
               <Button className="rounded-xl shadow-md shadow-primary/20 gap-2 font-medium">
                 <Search className="h-4 w-4" />
                 Find Opportunities
               </Button>
             </Link>
-            <Link href="/dashboard/profile/edit">
-              <Button variant="outline" className="rounded-xl border-border/60 hover:bg-muted/50 gap-2 font-medium">
-                <Edit className="h-4 w-4" />
-                Edit Profile
-              </Button>
-            </Link>
-            {/* ✅ Added Logout Button */}
-            <Button 
-              variant="ghost" 
-              onClick={handleLogout}
-              className="rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10 gap-2 font-medium"
-            >
-              <LogOut className="h-4 w-4" />
-              Logout
-            </Button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuLabel>Account</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild className="gap-2">
+                  <Link href="/dashboard/profile">
+                    <User className="h-4 w-4" />
+                    Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="gap-2">
+                  <Link href="/dashboard/settings">
+                    <Settings className="h-4 w-4" />
+                    Settings
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => setShowLogoutDialog(true)}
+                  className="gap-2 text-rose-500 focus:text-rose-500"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-
-          {/* Saved Jobs Stat */}
-          <Card className="p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm relative overflow-hidden group">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Saved Jobs</span>
-              <div className="p-2 rounded-xl bg-primary/10 text-primary border border-primary/20 group-hover:scale-110 transition-transform">
-                <Bookmark className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="text-3xl font-bold tracking-tight mt-3">{stats.savedJobsCount}</div>
-            <button onClick={() => setActiveTab('saved')} className="text-xs text-primary hover:underline font-medium mt-2 inline-flex items-center gap-1">
-              Manage saved roles <ChevronRight className="h-3 w-3" />
-            </button>
-          </Card>
-
-          {/* Applications Stat */}
-          <Card className="p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm relative overflow-hidden group">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Applications</span>
-              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20 group-hover:scale-110 transition-transform">
-                <Briefcase className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="text-3xl font-bold tracking-tight mt-3">{stats.applicationsCount}</div>
-            <button onClick={() => setActiveTab('applications')} className="text-xs text-purple-400 hover:underline font-medium mt-2 inline-flex items-center gap-1">
-              View application history <ChevronRight className="h-3 w-3" />
-            </button>
-          </Card>
-
-          {/* Pending Reviews Stat */}
-          <Card className="p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm relative overflow-hidden group">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">In Review</span>
-              <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 group-hover:scale-110 transition-transform">
-                <ClockIcon className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="text-3xl font-bold tracking-tight mt-3">{stats.pendingApplications}</div>
-            <span className="text-xs text-muted-foreground mt-2 block">
-              {stats.reviewedApplications} reviewed by teams
-            </span>
-          </Card>
-
-          {/* Notifications Stat */}
-          <Card className="p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm relative overflow-hidden group">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Notifications</span>
-              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 group-hover:scale-110 transition-transform">
-                <Bell className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="text-3xl font-bold tracking-tight mt-3">{stats.unreadNotifications}</div>
-            {stats.unreadNotifications > 0 ? (
-              <button
-                onClick={markAllNotificationsRead}
-                className="text-xs text-rose-400 hover:underline font-medium mt-2 inline-block"
-              >
-                Clear all unread
-              </button>
-            ) : (
-              <span className="text-xs text-muted-foreground mt-2 block">All caught up</span>
-            )}
-          </Card>
-
+          <StatsCard
+            label="Saved Jobs"
+            value={stats.savedJobsCount}
+            icon={<Bookmark className="h-4 w-4 text-primary" />}
+            color="bg-primary/10 border-primary/20 text-primary"
+            onClick={() => setActiveTab('saved')}
+          />
+          <StatsCard
+            label="Applications"
+            value={stats.applicationsCount}
+            icon={<Briefcase className="h-4 w-4 text-purple-400" />}
+            color="bg-purple-500/10 border-purple-500/20 text-purple-400"
+            onClick={() => setActiveTab('applications')}
+          />
+          <StatsCard
+            label="In Review"
+            value={stats.pendingApplications}
+            icon={<ClockIcon className="h-4 w-4 text-amber-400" />}
+            color="bg-amber-500/10 border-amber-500/20 text-amber-400"
+            subValue={`${stats.reviewedApplications} reviewed`}
+          />
+          <StatsCard
+            label="Notifications"
+            value={stats.unreadNotifications}
+            icon={<Bell className="h-4 w-4 text-rose-400" />}
+            color="bg-rose-500/10 border-rose-500/20 text-rose-400"
+            subValue={stats.unreadNotifications > 0 ? 'Unread' : 'All caught up'}
+          />
         </div>
+
+        {/* Profile Completion */}
+        <Card className="p-4 bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 border-primary/20">
+          <div className="flex flex-col md:flex-row md:items-center gap-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                <Target className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm font-medium">Profile Completion</p>
+                <p className="text-xs text-muted-foreground">{stats.profileCompletion}% complete</p>
+              </div>
+            </div>
+            <div className="flex-1">
+              <Progress value={stats.profileCompletion} className="h-2" />
+            </div>
+            <div className="text-sm font-semibold text-primary">
+              {stats.profileCompletion < 50 ? '📝 Complete your profile' :
+               stats.profileCompletion < 80 ? '💪 Almost there!' :
+               '🎉 Great profile!'}
+            </div>
+            <Link href="/dashboard/profile/edit">
+              <Button size="sm" variant="outline" className="gap-2">
+                <Edit className="h-3.5 w-3.5" />
+                Update
+              </Button>
+            </Link>
+          </div>
+        </Card>
 
         {/* Main Dashboard Layout */}
         <div className="grid lg:grid-cols-3 gap-6">
 
-          {/* Left Column: Segmented Tabs & Activity/Jobs */}
+          {/* Left Column */}
           <div className="lg:col-span-2 space-y-6">
 
-            {/* Segmented Glass Tab Controller */}
+            {/* Tabs */}
             <div className="flex p-1.5 bg-muted/40 backdrop-blur-md rounded-2xl border border-border/50 w-fit">
               {(['overview', 'saved', 'applications'] as const).map((tab) => (
                 <button
@@ -574,20 +876,20 @@ export default function DashboardPage() {
                       : 'hover:text-foreground text-muted-foreground'
                   )}
                 >
-                  {tab}
+                  {tab === 'overview' ? 'Activity' : tab}
                 </button>
               ))}
             </div>
 
-            {/* OVERVIEW TAB */}
+            {/* Overview Tab */}
             {activeTab === 'overview' && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
 
-                {/* Recent Activity Card */}
+                {/* Recent Activity */}
                 <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl">
                   <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
                     <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
-                      <Activity className="h-4 w-4 text-primary" />
+                      <ActivityIcon className="h-4 w-4 text-primary" />
                       Recent Activity
                     </h3>
                     <span className="text-xs text-muted-foreground">Past 7 days</span>
@@ -598,29 +900,12 @@ export default function DashboardPage() {
                       {recentActivity.map((activity) => (
                         <div key={activity.id} className="flex items-start gap-3.5 pb-4 border-b border-border/30 last:border-0 last:pb-0">
                           <div className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 mt-0.5">
-                            {activity.action_type === 'saved_job' && <Bookmark className="h-4 w-4" />}
-                            {activity.action_type === 'applied_job' && <Briefcase className="h-4 w-4" />}
-                            {activity.action_type === 'profile_updated' && <User className="h-4 w-4" />}
-                            {!['saved_job', 'applied_job', 'profile_updated'].includes(activity.action_type) && (
-                              <Zap className="h-4 w-4" />
-                            )}
+                            {getActionIcon(activity.action_type)}
                           </div>
                           <div className="flex-1">
-                            <p className="text-sm font-medium">
-                              {activity.action_type === 'saved_job' && 'Saved a new job listing'}
-                              {activity.action_type === 'applied_job' && 'Submitted an application'}
-                              {activity.action_type === 'profile_updated' && 'Updated your profile'}
-                              {!['saved_job', 'applied_job', 'profile_updated'].includes(activity.action_type) && (
-                                activity.action_type?.replace(/_/g, ' ') || 'Activity recorded'
-                              )}
-                            </p>
+                            <p className="text-sm font-medium">{getActionLabel(activity.action_type)}</p>
                             <span className="text-[11px] text-muted-foreground">
-                              {new Date(activity.created_at).toLocaleDateString('en-US', {
-                                month: 'short',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
+                              {getTimeAgo(activity.created_at)}
                             </span>
                           </div>
                         </div>
@@ -629,7 +914,7 @@ export default function DashboardPage() {
                   ) : (
                     <div className="text-center py-10">
                       <div className="w-12 h-12 rounded-2xl bg-muted/30 border border-border/40 flex items-center justify-center mx-auto mb-3 text-muted-foreground">
-                        <Activity className="h-6 w-6 opacity-60" />
+                        <ActivityIcon className="h-6 w-6 opacity-60" />
                       </div>
                       <p className="text-sm font-semibold">No recent activity</p>
                       <p className="text-xs text-muted-foreground mt-1">Explore job postings to populate your log.</p>
@@ -637,7 +922,7 @@ export default function DashboardPage() {
                   )}
                 </Card>
 
-                {/* Recommended Jobs Card - Static placeholder */}
+                {/* Recommended Jobs */}
                 <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl">
                   <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
                     <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
@@ -650,54 +935,45 @@ export default function DashboardPage() {
                   </div>
 
                   <div className="space-y-4">
-                    <div className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h4 className="font-semibold text-sm">AI Training Specialist & Evaluation</h4>
-                          <p className="text-xs text-muted-foreground mt-0.5">Mercor • Remote Global</p>
-                          <p className="text-xs font-semibold text-primary mt-2">$45 – $65 / hr</p>
+                    {recommendedJobs.map((job) => (
+                      <div key={job.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <h4 className="font-semibold text-sm">{job.title}</h4>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              {job.company} • {job.is_remote ? 'Remote' : job.location || 'On-site'}
+                            </p>
+                            <div className="flex items-center gap-2 mt-1.5">
+                              <p className="text-xs font-semibold text-primary">{job.salary}</p>
+                              <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[10px]">
+                                {job.match_score}% Match
+                              </Badge>
+                              {job.is_featured && (
+                                <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/20 text-[10px]">
+                                  Featured
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                        <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px]">
-                          Featured
-                        </Badge>
-                      </div>
-                      <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
-                        <Button size="sm" className="rounded-xl h-8 text-xs gap-1">
-                          <Eye className="h-3.5 w-3.5" /> View
-                        </Button>
-                        <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs gap-1 border-border/60">
-                          <Bookmark className="h-3.5 w-3.5" /> Save
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h4 className="font-semibold text-sm">Prompt Engineering & Code Auditor</h4>
-                          <p className="text-xs text-muted-foreground mt-0.5">Turing • Remote</p>
-                          <p className="text-xs font-semibold text-primary mt-2">$120,000 – $150,000 / yr</p>
+                        <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
+                          <Link href={`/jobs/${job.slug}`}>
+                            <Button size="sm" className="rounded-xl h-8 text-xs gap-1">
+                              <Eye className="h-3.5 w-3.5" /> View
+                            </Button>
+                          </Link>
+                          <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs gap-1 border-border/60">
+                            <Bookmark className="h-3.5 w-3.5" /> Save
+                          </Button>
                         </div>
-                        <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/20 text-[10px]">
-                          Verified
-                        </Badge>
                       </div>
-                      <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
-                        <Button size="sm" className="rounded-xl h-8 text-xs gap-1">
-                          <Eye className="h-3.5 w-3.5" /> View
-                        </Button>
-                        <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs gap-1 border-border/60">
-                          <Bookmark className="h-3.5 w-3.5" /> Save
-                        </Button>
-                      </div>
-                    </div>
+                    ))}
                   </div>
                 </Card>
-
               </div>
             )}
 
-            {/* SAVED JOBS TAB */}
+            {/* Saved Jobs Tab */}
             {activeTab === 'saved' && (
               <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl animate-in fade-in-50 duration-300">
                 <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
@@ -718,7 +994,7 @@ export default function DashboardPage() {
                           <div>
                             <h4 className="font-semibold text-sm">{savedJob.jobs?.title || 'Untitled Role'}</h4>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                              {savedJob.jobs?.company || 'Company'} • {savedJob.jobs?.location || 'Remote'}
+                              {savedJob.jobs?.company || 'Company'} • {savedJob.jobs?.is_remote ? 'Remote' : savedJob.jobs?.location || 'On-site'}
                             </p>
                             <p className="text-xs text-primary font-medium mt-1.5">{savedJob.jobs?.salary || 'Salary not listed'}</p>
                           </div>
@@ -726,7 +1002,7 @@ export default function DashboardPage() {
                             size="sm"
                             variant="ghost"
                             onClick={() => handleRemoveSavedJob(savedJob.id)}
-                            className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-xl"
+                            className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-xl"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -753,12 +1029,17 @@ export default function DashboardPage() {
                     </div>
                     <p className="text-sm font-semibold">No saved jobs yet</p>
                     <p className="text-xs text-muted-foreground mt-1">Bookmark roles during search to review them here.</p>
+                    <Link href="/jobs">
+                      <Button size="sm" className="mt-3 gap-1">
+                        <Search className="h-3.5 w-3.5" /> Browse Jobs
+                      </Button>
+                    </Link>
                   </div>
                 )}
               </Card>
             )}
 
-            {/* APPLICATIONS TAB */}
+            {/* Applications Tab */}
             {activeTab === 'applications' && (
               <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl animate-in fade-in-50 duration-300">
                 <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
@@ -779,22 +1060,15 @@ export default function DashboardPage() {
                             <div>
                               <h4 className="font-semibold text-sm">{app.jobs?.title || 'Position'}</h4>
                               <p className="text-xs text-muted-foreground mt-0.5">
-                                {app.jobs?.company || 'Company'} • {app.jobs?.location || 'Remote'}
+                                {app.jobs?.company || 'Company'} • {app.jobs?.is_remote ? 'Remote' : app.jobs?.location || 'On-site'}
                               </p>
 
                               <div className="flex items-center gap-2.5 mt-2.5">
-                                <Badge className={cn(
-                                  'text-[10px] px-2.5 py-0.5 font-semibold rounded-lg',
-                                  status === 'pending' && 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-                                  status === 'reviewed' && 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-                                  status === 'shortlisted' && 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-                                  status === 'rejected' && 'bg-destructive/10 text-destructive border-destructive/20',
-                                  status === 'hired' && 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 shadow-sm'
-                                )}>
+                                <Badge className={cn('text-[10px] px-2.5 py-0.5 font-semibold rounded-lg', getStatusColor(status))}>
                                   {status.toUpperCase()}
                                 </Badge>
                                 <span className="text-[11px] text-muted-foreground">
-                                  Applied {new Date(app.applied_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                  Applied {getTimeAgo(app.applied_at)}
                                 </span>
                               </div>
                             </div>
@@ -824,19 +1098,22 @@ export default function DashboardPage() {
                 )}
               </Card>
             )}
-
           </div>
 
-          {/* Right Column: Profile Summary & Sidebar Cards */}
+          {/* Right Column - Sidebar */}
           <div className="space-y-6">
 
-            {/* User Profile Card */}
+            {/* Profile Card */}
             <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl text-center relative overflow-hidden">
               <div className="relative inline-block mb-2">
                 <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-primary/30 to-purple-500/30 border border-primary/30 flex items-center justify-center text-2xl font-bold text-primary mx-auto shadow-inner">
-                  {profile?.full_name?.charAt(0) || 'U'}
+                  {getInitials(profile?.full_name || 'U')}
                 </div>
-                <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full border-2 border-background" />
+                {profile?.is_verified && (
+                  <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full border-2 border-background flex items-center justify-center">
+                    <Check className="h-2.5 w-2.5 text-white" />
+                  </div>
+                )}
               </div>
 
               <h3 className="font-bold text-base">{profile?.full_name || 'User Profile'}</h3>
@@ -854,20 +1131,18 @@ export default function DashboardPage() {
               <div className="grid grid-cols-2 gap-2 mt-5">
                 <Link href="/dashboard/profile">
                   <Button size="sm" variant="outline" className="w-full rounded-xl border-border/60 text-xs gap-1">
-                    <User className="h-3.5 w-3.5" />
-                    View
+                    <User className="h-3.5 w-3.5" /> View
                   </Button>
                 </Link>
                 <Link href="/dashboard/profile/edit">
                   <Button size="sm" className="w-full rounded-xl text-xs gap-1">
-                    <Edit className="h-3.5 w-3.5" />
-                    Edit Profile
+                    <Edit className="h-3.5 w-3.5" /> Edit
                   </Button>
                 </Link>
               </div>
             </Card>
 
-            {/* Quick Actions Card */}
+            {/* Quick Actions */}
             <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-3">
               <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">Quick Shortcuts</h4>
               <div className="grid grid-cols-2 gap-2">
@@ -894,7 +1169,7 @@ export default function DashboardPage() {
               </div>
             </Card>
 
-            {/* Notifications Widget */}
+            {/* Notifications */}
             <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-border/30">
                 <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
@@ -902,7 +1177,7 @@ export default function DashboardPage() {
                 </h4>
                 {notifications.length > 0 && (
                   <button
-                    onClick={markAllNotificationsRead}
+                    onClick={handleMarkAllNotificationsRead}
                     className="text-[11px] text-primary hover:underline font-medium"
                   >
                     Clear all
@@ -917,7 +1192,7 @@ export default function DashboardPage() {
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-semibold text-foreground leading-snug">{n.title}</p>
                         <button
-                          onClick={() => markNotificationRead(n.id)}
+                          onClick={() => handleMarkNotificationRead(n.id)}
                           className="text-muted-foreground hover:text-foreground shrink-0"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -935,7 +1210,7 @@ export default function DashboardPage() {
               )}
             </Card>
 
-            {/* Talent Pool Status Callout */}
+            {/* Talent Pool Status */}
             <Card className="p-5 bg-gradient-to-br from-primary/10 via-purple-500/5 to-transparent backdrop-blur-xl border border-primary/20 shadow-lg rounded-2xl relative overflow-hidden">
               <div className="flex items-start justify-between">
                 <div>
@@ -960,10 +1235,60 @@ export default function DashboardPage() {
             </Card>
 
           </div>
-
         </div>
 
+        {/* Bottom Stats */}
+        {stats.successfulApplications > 0 && (
+          <Card className="p-4 bg-gradient-to-r from-emerald-500/5 via-emerald-500/10 to-emerald-500/5 border-emerald-500/20">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-emerald-500/10 flex items-center justify-center">
+                  <Award className="h-5 w-5 text-emerald-500" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium">Success Rate</p>
+                  <p className="text-xs text-muted-foreground">
+                    {stats.applicationsCount > 0 
+                      ? `${Math.round((stats.successfulApplications / stats.applicationsCount) * 100)}% of your applications were successful`
+                      : 'Start applying to see your success rate'}
+                  </p>
+                </div>
+              </div>
+              <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30">
+                {stats.successfulApplications} successful
+              </Badge>
+            </div>
+          </Card>
+        )}
       </div>
+
+      {/* Logout Confirmation Dialog */}
+      <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <LogOut className="h-5 w-5 text-amber-500" />
+              Logout?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to log out of your account?
+              <br />
+              <span className="text-muted-foreground text-sm">
+                You'll need to sign in again to access your dashboard.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleLogout}
+              className="bg-amber-500 text-white hover:bg-amber-600"
+            >
+              Logout
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
