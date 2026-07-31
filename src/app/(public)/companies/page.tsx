@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   Building2,
   RotateCcw,
+  Sparkles,
   Zap,
   X,
   Star,
