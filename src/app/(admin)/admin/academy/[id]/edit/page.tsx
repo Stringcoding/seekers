@@ -1,4 +1,4 @@
-// app/(admin)/admin/academy/[id]/edit/page.tsx
+// app/(admin)/admin/acaemy/[courseId]/edit/page.tsx
 
 'use client';
 
