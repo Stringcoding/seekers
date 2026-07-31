@@ -8,6 +8,7 @@ import {
   Sparkles,
   ChevronDown,
   Search,
+  Share2,
   Zap,
   X,
   Star,
