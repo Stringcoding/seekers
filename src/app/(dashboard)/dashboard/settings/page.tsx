@@ -1,6 +1,8 @@
+// app/(dashboard)/dashboard/settings/page.tsx
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Settings,
@@ -33,7 +35,51 @@ import {
   Clock,
   Coins,
   Calendar,
-  AlertCircle
+  AlertCircle,
+  ArrowLeft,
+  RefreshCw,
+  Download,
+  Share2,
+  ExternalLink,
+  Heart,
+  Star,
+  Crown,
+  Diamond,
+  Gem,
+  Rocket,
+  Zap,
+  Target,
+  Brain,
+  PenTool,
+  BookOpen,
+  Users,
+  Mail,
+  Phone,
+  Linkedin,
+  Github,
+  Twitter,
+  Facebook,
+  Instagram,
+  Youtube,
+  Globe2,
+  MapPin as MapPinIcon,
+  AtSign,
+  Hash,
+  TrendingUp,
+  BarChart3,
+  PieChart,
+  LineChart,
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  MoreVertical,
+  Menu,
+  Plus,
+  Minus,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpRight,
+  ArrowDownRight,
 } from 'lucide-react';
 import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
@@ -41,11 +87,54 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Progress } from '@/components/ui/progress';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+import { format, getInitials } from '@/lib/utils';
 
 // ============================================
 // TYPES
@@ -135,16 +224,166 @@ interface Profile {
   updated_at: string;
 }
 
+interface PasswordData {
+  current_password: string;
+  new_password: string;
+  confirm_password: string;
+}
+
 // ============================================
-// COMPONENT
+// CONSTANTS
+// ============================================
+
+const EXPERIENCE_LEVELS = [
+  { value: 'entry', label: 'Entry Level' },
+  { value: 'junior', label: 'Junior' },
+  { value: 'mid', label: 'Mid Level' },
+  { value: 'senior', label: 'Senior' },
+  { value: 'lead', label: 'Lead' },
+  { value: 'manager', label: 'Manager' },
+  { value: 'director', label: 'Director' },
+];
+
+const EDUCATION_OPTIONS = [
+  { value: 'high_school', label: 'High School Diploma' },
+  { value: 'associate', label: 'Associate Degree' },
+  { value: 'bachelor', label: "Bachelor's Degree" },
+  { value: 'master', label: "Master's Degree" },
+  { value: 'phd', label: 'PhD / Doctorate' },
+  { value: 'certification', label: 'Professional Certification' },
+];
+
+const LANGUAGES = [
+  { value: 'en', label: 'English (US)' },
+  { value: 'es', label: 'Spanish' },
+  { value: 'fr', label: 'French' },
+  { value: 'de', label: 'German' },
+  { value: 'pt', label: 'Portuguese' },
+  { value: 'zh', label: 'Chinese' },
+  { value: 'ja', label: 'Japanese' },
+  { value: 'ar', label: 'Arabic' },
+  { value: 'hi', label: 'Hindi' },
+  { value: 'sw', label: 'Swahili' },
+];
+
+const TIMEZONES = [
+  { value: 'UTC', label: 'UTC (Universal)' },
+  { value: 'Africa/Lagos', label: 'Lagos (WAT, UTC+1)' },
+  { value: 'America/New_York', label: 'New York (EST)' },
+  { value: 'America/Los_Angeles', label: 'Los Angeles (PST)' },
+  { value: 'Europe/London', label: 'London (GMT)' },
+  { value: 'Europe/Paris', label: 'Paris (CET)' },
+  { value: 'Asia/Dubai', label: 'Dubai (GST)' },
+  { value: 'Asia/Tokyo', label: 'Tokyo (JST)' },
+  { value: 'Australia/Sydney', label: 'Sydney (AEDT)' },
+];
+
+const DATE_FORMATS = [
+  { value: 'MM/DD/YYYY', label: 'MM/DD/YYYY' },
+  { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY' },
+  { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD' },
+];
+
+const CURRENCIES = [
+  { value: 'USD', label: 'USD ($)' },
+  { value: 'NGN', label: 'NGN (₦)' },
+  { value: 'EUR', label: 'EUR (€)' },
+  { value: 'GBP', label: 'GBP (£)' },
+  { value: 'CAD', label: 'CAD ($)' },
+  { value: 'AUD', label: 'AUD ($)' },
+  { value: 'KES', label: 'KES (KSh)' },
+  { value: 'ZAR', label: 'ZAR (R)' },
+];
+
+// ============================================
+// SUB-COMPONENTS
+// ============================================
+
+interface SectionNavProps {
+  sections: { id: string; label: string; icon: React.ReactNode; description: string }[];
+  activeSection: string;
+  onSectionChange: (id: string) => void;
+}
+
+function SectionNav({ sections, activeSection, onSectionChange }: SectionNavProps) {
+  return (
+    <div className="sticky top-24 rounded-2xl border border-white/10 dark:border-white/5 bg-card/40 backdrop-blur-xl p-3 shadow-xl shadow-black/5">
+      <div className="px-3 py-2 mb-2">
+        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Menu</span>
+      </div>
+      <nav className="space-y-1">
+        {sections.map((section) => {
+          const isActive = activeSection === section.id;
+          return (
+            <button
+              key={section.id}
+              onClick={() => onSectionChange(section.id)}
+              className={cn(
+                'w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition-all duration-200 group text-left relative overflow-hidden',
+                isActive
+                  ? 'bg-primary/15 text-primary border border-primary/20 shadow-lg shadow-primary/5 backdrop-blur-md font-semibold'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
+              )}
+            >
+              <div className={cn(
+                'p-2 rounded-lg transition-colors',
+                isActive ? 'bg-primary/20 text-primary' : 'bg-muted/50 group-hover:bg-muted text-muted-foreground'
+              )}>
+                {section.icon}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="truncate leading-none">{section.label}</p>
+                <p className="text-[11px] text-muted-foreground/70 truncate mt-1 font-normal">
+                  {section.description}
+                </p>
+              </div>
+              {isActive && (
+                <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-l-full" />
+              )}
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+interface GlassSwitchProps {
+  checked: boolean;
+  onChange: () => void;
+  disabled?: boolean;
+}
+
+function GlassSwitch({ checked, onChange, disabled }: GlassSwitchProps) {
+  return (
+    <button
+      type="button"
+      onClick={onChange}
+      disabled={disabled}
+      className={cn(
+        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2 focus:ring-offset-background',
+        checked ? 'bg-primary shadow-lg shadow-primary/25' : 'bg-muted/80 backdrop-blur-md',
+        disabled && 'opacity-50 cursor-not-allowed'
+      )}
+    >
+      <span
+        className={cn(
+          'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out',
+          checked ? 'translate-x-5' : 'translate-x-0'
+        )}
+      />
+    </button>
+  );
+}
+
+// ============================================
+// MAIN COMPONENT
 // ============================================
 
 export default function SettingsPage() {
   const router = useRouter();
   const { user, signOut, loading: authLoading } = useAuth();
   const { theme, toggleTheme } = useTheme();
-
-  // ✅ FIXED: Use individual toast methods
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
@@ -152,10 +391,11 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [activeSection, setActiveSection] = useState('profile');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [passwordData, setPasswordData] = useState({
+  const [passwordData, setPasswordData] = useState<PasswordData>({
     current_password: '',
     new_password: '',
     confirm_password: '',
@@ -164,6 +404,8 @@ export default function SettingsPage() {
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [hasChanges, setHasChanges] = useState(false);
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
 
   // Settings state
   const [settings, setSettings] = useState<SettingsState>({
@@ -212,69 +454,133 @@ export default function SettingsPage() {
     currency: 'USD',
   });
 
-  // Fetch profile data
-  useEffect(() => {
+  // Navigation sections
+  const sections = [
+    { id: 'profile', label: 'Profile', icon: <User className="h-4 w-4" />, description: 'Personal details & links' },
+    { id: 'notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" />, description: 'Alerts & communications' },
+    { id: 'privacy', label: 'Privacy', icon: <Shield className="h-4 w-4" />, description: 'Visibility & talent pool' },
+    { id: 'security', label: 'Security', icon: <Lock className="h-4 w-4" />, description: 'Password & authentication' },
+    { id: 'appearance', label: 'Appearance', icon: <Palette className="h-4 w-4" />, description: 'Themes & layouts' },
+    { id: 'language', label: 'Language & Region', icon: <Globe className="h-4 w-4" />, description: 'Timezone & formatting' },
+    { id: 'danger', label: 'Danger Zone', icon: <AlertTriangle className="h-4 w-4 text-destructive" />, description: 'Account deletion' },
+  ];
+
+  // ============================================
+  // FETCH PROFILE
+  // ============================================
+
+  const fetchProfile = useCallback(async () => {
     if (!user) return;
 
-    const fetchProfile = async () => {
-      setIsLoading(true);
+    setIsLoading(true);
 
-      try {
-        const { data: profileData, error: profileError } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', user.id)
-          .single();
+    try {
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
 
-        if (profileError) throw profileError;
-        setProfile(profileData);
+      if (profileError) throw profileError;
+      setProfile(profileData);
 
-        if (profileData) {
-          setSettings((prev) => ({
-            ...prev,
-            full_name: profileData.full_name || '',
-            username: profileData.username || '',
-            email: user.email || '',
-            bio: profileData.bio || '',
-            country: profileData.country || '',
-            city: profileData.city || '',
-            experience_level: profileData.experience_level || '',
-            current_occupation: profileData.current_occupation || '',
-            employer: profileData.employer || '',
-            highest_education: profileData.highest_education || '',
-            field_of_study: profileData.field_of_study || '',
-            school: profileData.school || '',
-            linkedin_url: profileData.linkedin_url || '',
-            github_url: profileData.github_url || '',
-            website_url: profileData.website_url || '',
-            languages: profileData.languages || [],
-            skills: profileData.skills || [],
-            interests: profileData.interests || [],
-            email_notifications: profileData.email_notifications !== false,
-            job_alerts: profileData.job_alerts !== false,
-            is_public: profileData.is_public !== false,
-            opt_in_talent_pool: profileData.opt_in_talent_pool || false,
-          }));
-        }
-
-      } catch (error: any) {
-        console.error('Error fetching profile:', error);
-        addError('Failed to load settings');
-      } finally {
-        setIsLoading(false);
+      if (profileData) {
+        setSettings((prev) => ({
+          ...prev,
+          full_name: profileData.full_name || '',
+          username: profileData.username || '',
+          email: user.email || '',
+          bio: profileData.bio || '',
+          country: profileData.country || '',
+          city: profileData.city || '',
+          experience_level: profileData.experience_level || '',
+          current_occupation: profileData.current_occupation || '',
+          employer: profileData.employer || '',
+          highest_education: profileData.highest_education || '',
+          field_of_study: profileData.field_of_study || '',
+          school: profileData.school || '',
+          linkedin_url: profileData.linkedin_url || '',
+          github_url: profileData.github_url || '',
+          website_url: profileData.website_url || '',
+          languages: profileData.languages || [],
+          skills: profileData.skills || [],
+          interests: profileData.interests || [],
+          email_notifications: profileData.email_notifications !== false,
+          job_alerts: profileData.job_alerts !== false,
+          is_public: profileData.is_public !== false,
+          opt_in_talent_pool: profileData.opt_in_talent_pool || false,
+        }));
       }
-    };
 
-    fetchProfile();
+    } catch (error: any) {
+      console.error('Error fetching profile:', error);
+      addError('Failed to load settings');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
   }, [user, supabase, addError]);
 
-  // Handle settings change
+  useEffect(() => {
+    if (user) {
+      fetchProfile();
+    }
+  }, [user, fetchProfile]);
+
+  // ============================================
+  // TRACK CHANGES
+  // ============================================
+
+  useEffect(() => {
+    if (profile) {
+      const profileSettings = {
+        full_name: profile.full_name || '',
+        username: profile.username || '',
+        bio: profile.bio || '',
+        country: profile.country || '',
+        city: profile.city || '',
+        experience_level: profile.experience_level || '',
+        current_occupation: profile.current_occupation || '',
+        employer: profile.employer || '',
+        highest_education: profile.highest_education || '',
+        field_of_study: profile.field_of_study || '',
+        school: profile.school || '',
+        linkedin_url: profile.linkedin_url || '',
+        github_url: profile.github_url || '',
+        website_url: profile.website_url || '',
+        languages: profile.languages || [],
+        skills: profile.skills || [],
+        interests: profile.interests || [],
+        email_notifications: profile.email_notifications !== false,
+        job_alerts: profile.job_alerts !== false,
+        is_public: profile.is_public !== false,
+        opt_in_talent_pool: profile.opt_in_talent_pool || false,
+      };
+
+      const hasChanges = JSON.stringify(settings) !== JSON.stringify({
+        ...settings,
+        ...profileSettings,
+      });
+      setHasChanges(hasChanges);
+    }
+  }, [settings, profile]);
+
+  // ============================================
+  // HANDLE CHANGES
+  // ============================================
+
   const handleChange = <K extends keyof SettingsState>(field: K, value: SettingsState[K]) => {
     setSettings((prev) => ({ ...prev, [field]: value }));
+    setHasChanges(true);
   };
 
-  // Handle save settings
+  // ============================================
+  // SAVE SETTINGS
+  // ============================================
+
   const handleSaveSettings = async () => {
+    if (!user) return;
+    setShowSaveDialog(false);
     setIsSaving(true);
 
     try {
@@ -304,12 +610,13 @@ export default function SettingsPage() {
           opt_in_talent_pool: settings.opt_in_talent_pool,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', user?.id);
+        .eq('id', user.id);
 
       if (error) throw error;
 
-      addSuccess('Settings updated successfully!');
       setProfile({ ...profile, ...settings } as Profile);
+      setHasChanges(false);
+      addSuccess('Settings updated successfully! 🎉');
 
     } catch (error: any) {
       console.error('Error updating settings:', error);
@@ -319,7 +626,10 @@ export default function SettingsPage() {
     }
   };
 
-  // Handle password change
+  // ============================================
+  // PASSWORD CHANGE
+  // ============================================
+
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -357,7 +667,10 @@ export default function SettingsPage() {
     }
   };
 
-  // Handle account deletion
+  // ============================================
+  // ACCOUNT DELETION
+  // ============================================
+
   const handleDeleteAccount = async () => {
     if (deleteConfirmText !== 'DELETE') {
       addError('Please type DELETE to confirm');
@@ -388,37 +701,10 @@ export default function SettingsPage() {
     }
   };
 
-  // Navigation sections
-  const sections = [
-    { id: 'profile', label: 'Profile', icon: <User className="h-4 w-4" />, description: 'Personal details & links' },
-    { id: 'notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" />, description: 'Alerts & communications' },
-    { id: 'privacy', label: 'Privacy', icon: <Shield className="h-4 w-4" />, description: 'Visibility & talent pool' },
-    { id: 'security', label: 'Security', icon: <Lock className="h-4 w-4" />, description: 'Password & authentication' },
-    { id: 'appearance', label: 'Appearance', icon: <Palette className="h-4 w-4" />, description: 'Themes & layouts' },
-    { id: 'language', label: 'Language & Region', icon: <Globe className="h-4 w-4" />, description: 'Timezone & formatting' },
-    { id: 'danger', label: 'Danger Zone', icon: <AlertTriangle className="h-4 w-4 text-destructive" />, description: 'Account deletion' },
-  ];
+  // ============================================
+  // LOADING STATE
+  // ============================================
 
-  // Helper component for styled Glass Switches
-  const GlassSwitch = ({ checked, onChange }: { checked: boolean; onChange: () => void }) => (
-    <button
-      type="button"
-      onClick={onChange}
-      className={cn(
-        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2 focus:ring-offset-background',
-        checked ? 'bg-primary shadow-lg shadow-primary/25' : 'bg-muted/80 backdrop-blur-md'
-      )}
-    >
-      <span
-        className={cn(
-          'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out',
-          checked ? 'translate-x-5' : 'translate-x-0'
-        )}
-      />
-    </button>
-  );
-
-  // Loading Skeleton
   if (isLoading || authLoading) {
     return (
       <div className="relative min-h-screen py-10 px-4 md:px-8 max-w-7xl mx-auto space-y-8">
@@ -438,6 +724,10 @@ export default function SettingsPage() {
     );
   }
 
+  // ============================================
+  // MAIN RENDER
+  // ============================================
+
   return (
     <div className="relative min-h-screen pb-16">
       {/* Ambient Glowing Background Elements */}
@@ -448,7 +738,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="container mx-auto px-4 md:px-8 py-8 max-w-7xl">
-        {/* Header Section */}
+        {/* Header */}
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-border/40 backdrop-blur-md">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -463,9 +753,41 @@ export default function SettingsPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setIsRefreshing(true);
+                      fetchProfile();
+                      addSuccess('Settings refreshed');
+                    }}
+                    disabled={isRefreshing}
+                    className="gap-2"
+                  >
+                    {isRefreshing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4" />
+                    )}
+                    Refresh
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Refresh settings</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+
+            {hasChanges && (
+              <Badge variant="outline" className="text-amber-500 border-amber-500/30 animate-pulse">
+                Unsaved changes
+              </Badge>
+            )}
+
             <Button
-              onClick={handleSaveSettings}
-              disabled={isSaving}
+              onClick={() => setShowSaveDialog(true)}
+              disabled={isSaving || !hasChanges}
               className="relative group overflow-hidden shadow-lg shadow-primary/20 transition-all duration-300 hover:shadow-primary/30 rounded-xl px-5"
             >
               {isSaving ? (
@@ -483,56 +805,20 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {/* Main Glass Grid Layout */}
+        {/* Main Grid */}
         <div className="grid lg:grid-cols-4 gap-8">
           {/* Sidebar Nav */}
           <div className="lg:col-span-1">
-            <div className="sticky top-24 rounded-2xl border border-white/10 dark:border-white/5 bg-card/40 backdrop-blur-xl p-3 shadow-xl shadow-black/5">
-              <div className="px-3 py-2 mb-2">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Menu
-                </span>
-              </div>
-              <nav className="space-y-1">
-                {sections.map((section) => {
-                  const isActive = activeSection === section.id;
-                  return (
-                    <button
-                      key={section.id}
-                      onClick={() => setActiveSection(section.id)}
-                      className={cn(
-                        'w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition-all duration-200 group text-left relative overflow-hidden',
-                        isActive
-                          ? 'bg-primary/15 text-primary border border-primary/20 shadow-lg shadow-primary/5 backdrop-blur-md font-semibold'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
-                      )}
-                    >
-                      <div className={cn(
-                        'p-2 rounded-lg transition-colors',
-                        isActive ? 'bg-primary/20 text-primary' : 'bg-muted/50 group-hover:bg-muted text-muted-foreground'
-                      )}>
-                        {section.icon}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="truncate leading-none">{section.label}</p>
-                        <p className="text-[11px] text-muted-foreground/70 truncate mt-1 font-normal">
-                          {section.description}
-                        </p>
-                      </div>
-                      {isActive && (
-                        <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-l-full" />
-                      )}
-                    </button>
-                  );
-                })}
-              </nav>
-            </div>
+            <SectionNav
+              sections={sections}
+              activeSection={activeSection}
+              onSectionChange={setActiveSection}
+            />
           </div>
 
-          {/* Main Content Pane */}
+          {/* Content */}
           <div className="lg:col-span-3 space-y-6">
-
-            {/* PROFILE SECTION */}
+            {/* Profile Section */}
             {activeSection === 'profile' && (
               <div className="space-y-6">
                 <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
@@ -550,7 +836,7 @@ export default function SettingsPage() {
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Full Name</label>
                         <Input
                           value={settings.full_name}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('full_name', e.target.value)}
+                          onChange={(e) => handleChange('full_name', e.target.value)}
                           placeholder="Your full name"
                           className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -559,7 +845,7 @@ export default function SettingsPage() {
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Username</label>
                         <Input
                           value={settings.username}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('username', e.target.value)}
+                          onChange={(e) => handleChange('username', e.target.value)}
                           placeholder="username"
                           className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -580,7 +866,7 @@ export default function SettingsPage() {
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bio</label>
                       <textarea
                         value={settings.bio}
-                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('bio', e.target.value)}
+                        onChange={(e) => handleChange('bio', e.target.value)}
                         className="w-full min-h-[100px] rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all resize-y"
                         placeholder="Share a short bio about your professional focus and achievements..."
                       />
@@ -593,7 +879,7 @@ export default function SettingsPage() {
                           <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.country}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('country', e.target.value)}
+                            onChange={(e) => handleChange('country', e.target.value)}
                             placeholder="e.g. Nigeria"
                             className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                           />
@@ -603,7 +889,7 @@ export default function SettingsPage() {
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">City</label>
                         <Input
                           value={settings.city}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('city', e.target.value)}
+                          onChange={(e) => handleChange('city', e.target.value)}
                           placeholder="e.g. Lagos"
                           className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -627,7 +913,7 @@ export default function SettingsPage() {
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Current Role</label>
                         <Input
                           value={settings.current_occupation}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('current_occupation', e.target.value)}
+                          onChange={(e) => handleChange('current_occupation', e.target.value)}
                           placeholder="e.g. Frontend Engineer"
                           className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -638,7 +924,7 @@ export default function SettingsPage() {
                           <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.employer}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('employer', e.target.value)}
+                            onChange={(e) => handleChange('employer', e.target.value)}
                             placeholder="e.g. Tech Corp"
                             className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                           />
@@ -653,7 +939,7 @@ export default function SettingsPage() {
                           <FaLinkedin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.linkedin_url}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('linkedin_url', e.target.value)}
+                            onChange={(e) => handleChange('linkedin_url', e.target.value)}
                             placeholder="https://linkedin.com/in/..."
                             className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl text-xs"
                           />
@@ -665,7 +951,7 @@ export default function SettingsPage() {
                           <FaGithub className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.github_url}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('github_url', e.target.value)}
+                            onChange={(e) => handleChange('github_url', e.target.value)}
                             placeholder="https://github.com/..."
                             className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl text-xs"
                           />
@@ -677,7 +963,7 @@ export default function SettingsPage() {
                           <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                           <Input
                             value={settings.website_url}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('website_url', e.target.value)}
+                            onChange={(e) => handleChange('website_url', e.target.value)}
                             placeholder="https://yourportfolio.com"
                             className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl text-xs"
                           />
@@ -689,7 +975,7 @@ export default function SettingsPage() {
               </div>
             )}
 
-            {/* NOTIFICATIONS SECTION */}
+            {/* Notifications Section */}
             {activeSection === 'notifications' && (
               <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
                 <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
@@ -725,7 +1011,7 @@ export default function SettingsPage() {
               </Card>
             )}
 
-            {/* PRIVACY SECTION */}
+            {/* Privacy Section */}
             {activeSection === 'privacy' && (
               <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
                 <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
@@ -760,7 +1046,7 @@ export default function SettingsPage() {
               </Card>
             )}
 
-            {/* SECURITY SECTION */}
+            {/* Security Section */}
             {activeSection === 'security' && (
               <div className="space-y-6">
                 <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
@@ -797,17 +1083,21 @@ export default function SettingsPage() {
 
                     <div className="pt-2 border-t border-border/20">
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Session Timeout Duration</label>
-                      <select
+                      <Select
                         value={settings.session_timeout}
-                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('session_timeout', e.target.value)}
-                        className="w-full mt-1.5 rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
+                        onValueChange={(value) => handleChange('session_timeout', value)}
                       >
-                        <option value="1h">1 Hour</option>
-                        <option value="6h">6 Hours</option>
-                        <option value="12h">12 Hours</option>
-                        <option value="24h">24 Hours (Default)</option>
-                        <option value="7d">7 Days</option>
-                      </select>
+                        <SelectTrigger className="mt-1.5">
+                          <SelectValue placeholder="Select timeout" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="1h">1 Hour</SelectItem>
+                          <SelectItem value="6h">6 Hours</SelectItem>
+                          <SelectItem value="12h">12 Hours</SelectItem>
+                          <SelectItem value="24h">24 Hours (Default)</SelectItem>
+                          <SelectItem value="7d">7 Days</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 </Card>
@@ -828,7 +1118,7 @@ export default function SettingsPage() {
                         <Input
                           type={showPassword ? 'text' : 'password'}
                           value={passwordData.current_password}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPasswordData(prev => ({ ...prev, current_password: e.target.value }))}
+                          onChange={(e) => setPasswordData(prev => ({ ...prev, current_password: e.target.value }))}
                           placeholder="••••••••"
                           className="pr-10 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -849,7 +1139,7 @@ export default function SettingsPage() {
                           <Input
                             type={showConfirmPassword ? 'text' : 'password'}
                             value={passwordData.new_password}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPasswordData(prev => ({ ...prev, new_password: e.target.value }))}
+                            onChange={(e) => setPasswordData(prev => ({ ...prev, new_password: e.target.value }))}
                             placeholder="At least 8 characters"
                             className="pr-10 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                           />
@@ -868,7 +1158,7 @@ export default function SettingsPage() {
                         <Input
                           type="password"
                           value={passwordData.confirm_password}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPasswordData(prev => ({ ...prev, confirm_password: e.target.value }))}
+                          onChange={(e) => setPasswordData(prev => ({ ...prev, confirm_password: e.target.value }))}
                           placeholder="Re-enter new password"
                           className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
                         />
@@ -893,7 +1183,7 @@ export default function SettingsPage() {
               </div>
             )}
 
-            {/* APPEARANCE SECTION */}
+            {/* Appearance Section */}
             {activeSection === 'appearance' && (
               <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
                 <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
@@ -993,7 +1283,7 @@ export default function SettingsPage() {
               </Card>
             )}
 
-            {/* LANGUAGE & REGION */}
+            {/* Language & Region Section */}
             {activeSection === 'language' && (
               <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
                 <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
@@ -1007,66 +1297,84 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Language</label>
-                    <select
+                    <Select
                       value={settings.language}
-                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('language', e.target.value)}
-                      className="w-full rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
+                      onValueChange={(value) => handleChange('language', value)}
                     >
-                      <option value="en">English (US)</option>
-                      <option value="es">Spanish</option>
-                      <option value="fr">French</option>
-                      <option value="de">German</option>
-                      <option value="pt">Portuguese</option>
-                    </select>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select language" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {LANGUAGES.map((lang) => (
+                          <SelectItem key={lang.value} value={lang.value}>
+                            {lang.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Timezone</label>
-                    <select
+                    <Select
                       value={settings.timezone}
-                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>handleChange('timezone', e.target.value)}
-                      className="w-full rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
+                      onValueChange={(value) => handleChange('timezone', value)}
                     >
-                      <option value="UTC">UTC (Universal)</option>
-                      <option value="Africa/Lagos">Lagos (WAT, UTC+1)</option>
-                      <option value="America/New_York">New York (EST)</option>
-                      <option value="Europe/London">London (GMT)</option>
-                      <option value="Asia/Tokyo">Tokyo (JST)</option>
-                    </select>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select timezone" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {TIMEZONES.map((tz) => (
+                          <SelectItem key={tz.value} value={tz.value}>
+                            {tz.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Date Format</label>
-                    <select
+                    <Select
                       value={settings.date_format}
-                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange('date_format', e.target.value)}
-                      className="w-full rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
+                      onValueChange={(value) => handleChange('date_format', value)}
                     >
-                      <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-                      <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-                      <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-                    </select>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select date format" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DATE_FORMATS.map((format) => (
+                          <SelectItem key={format.value} value={format.value}>
+                            {format.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Currency Symbol</label>
-                    <select
+                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Currency</label>
+                    <Select
                       value={settings.currency}
-                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>handleChange('currency', e.target.value)}
-                      className="w-full rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
+                      onValueChange={(value) => handleChange('currency', value)}
                     >
-                      <option value="USD">USD ($)</option>
-                      <option value="NGN">NGN (₦)</option>
-                      <option value="EUR">EUR (€)</option>
-                      <option value="GBP">GBP (£)</option>
-                      <option value="CAD">CAD ($)</option>
-                    </select>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select currency" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CURRENCIES.map((curr) => (
+                          <SelectItem key={curr.value} value={curr.value}>
+                            {curr.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               </Card>
             )}
 
-            {/* DANGER ZONE */}
+            {/* Danger Zone Section */}
             {activeSection === 'danger' && (
               <Card className="relative overflow-hidden rounded-2xl border border-destructive/30 bg-destructive/5 backdrop-blur-xl p-6 shadow-xl shadow-destructive/5">
                 <div className="flex items-center gap-3 pb-4 mb-6 border-b border-destructive/20">
@@ -1110,7 +1418,7 @@ export default function SettingsPage() {
                       <div className="space-y-3 pt-2">
                         <Input
                           value={deleteConfirmText}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDeleteConfirmText(e.target.value)}
+                          onChange={(e) => setDeleteConfirmText(e.target.value)}
                           placeholder="Type DELETE to confirm"
                           className="bg-background border-destructive/40 focus:border-destructive rounded-xl text-sm"
                         />
@@ -1138,10 +1446,48 @@ export default function SettingsPage() {
                 </div>
               </Card>
             )}
-
           </div>
         </div>
       </div>
+
+      {/* Save Confirmation Dialog */}
+      <AlertDialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Save className="h-5 w-5 text-primary" />
+              Save Changes?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to save your settings changes?
+              <br />
+              <span className="text-muted-foreground text-sm">
+                Your updated settings will be applied immediately.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleSaveSettings}
+              disabled={isSaving}
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4 mr-2" />
+                  Save Changes
+                </>
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
