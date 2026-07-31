@@ -1,616 +1,908 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
-  Sparkles,
-  Rocket,
-  Users,
-  Shield,
-  Globe,
-  Briefcase,
-  Target,
-  ArrowRight,
+  Search,
+  Calendar,
   Clock,
-  Building2,
-  Mail,
-  GraduationCap,
-  Trophy,
-  AtSign,
-  Link as LinkIcon,
-  Brain,
-  Code,
-  CheckCircle2,
-  Sparkle,
-  Zap,
+  Eye,
+  User,
+  Tag,
+  ChevronRight,
+  ChevronDown,
+  X,
+  Loader2,
+  Sparkles,
+  TrendingUp,
+  ArrowLeft,
+  Grid3x3,
+  List,
+  RefreshCw,
+  Filter,
+  SlidersHorizontal,
   BookOpen,
-  Loader2
+  MessageSquare,
+  Heart,
+  Share2,
+  Copy,
+  Check,
+  AlertCircle,
+  Zap,
+  Flame,
+  Star,
 } from 'lucide-react';
-import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
+import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 // =============================================
 // TYPES
 // =============================================
 
-interface TeamMember {
+interface BlogPost {
   id: string;
-  name: string;
-  role: string;
-  avatar: string;
-  bio: string;
-  social: {
-    linkedin?: string;
-    twitter?: string;
-    github?: string;
-  };
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  cover_image: string | null;
+  author_id: string | null;
+  read_time: number | null;
+  views: number;
+  is_published: boolean;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+  tags: string[];
+  category: string;
+  meta_description: string | null;
+  featured_image_alt: string | null;
+  // Joined fields
+  author_name?: string;
+  author_avatar?: string;
+  author_role?: string;
+  comment_count?: number;
+  like_count?: number;
+  is_saved?: boolean;
 }
 
-interface Platform {
+interface Category {
   id: string;
   name: string;
   slug: string;
-  logo_url: string | null;
-  is_verified: boolean;
+  count: number;
+}
+
+interface Stats {
+  total: number;
+  published: number;
+  draft: number;
+  total_views: number;
+  categories: number;
 }
 
 // =============================================
 // CONSTANTS
 // =============================================
 
-const VALUES = [
-  {
-    icon: <Target className="h-5 w-5" />,
-    title: 'Mission-Driven',
-    description: 'Democratizing access to high-paying, remote AI model training and evaluation roles globally.',
-    color: 'from-blue-500/10 via-blue-500/5 to-transparent border-blue-500/20',
-    textColor: 'text-blue-500',
-  },
-  {
-    icon: <Users className="h-5 w-5" />,
-    title: 'Community First',
-    description: 'Empowering specialists and domain experts through transparent pay rates and shared insights.',
-    color: 'from-emerald-500/10 via-emerald-500/5 to-transparent border-emerald-500/20',
-    textColor: 'text-emerald-500',
-  },
-  {
-    icon: <Shield className="h-5 w-5" />,
-    title: 'Trust & Transparency',
-    description: 'Rigorous vetting of job listings, eliminating spam and scam posts from unverified sources.',
-    color: 'from-purple-500/10 via-purple-500/5 to-transparent border-purple-500/20',
-    textColor: 'text-purple-500',
-  },
-  {
-    icon: <Sparkle className="h-5 w-5" />,
-    title: 'Continuous Innovation',
-    description: 'Pioneering new ways to match niche skills like RLHF, STEM, and bilingual writing with top AI labs.',
-    color: 'from-pink-500/10 via-pink-500/5 to-transparent border-pink-500/20',
-    textColor: 'text-pink-500',
-  },
+const CATEGORIES = [
+  'All',
+  'AI Training',
+  'Career Guide',
+  'Industry News',
+  'Tips & Tricks',
+  'Company Spotlight',
+  'Remote Work',
+  'Interviews',
+  'AI Safety',
+  'Productivity',
+  'Community',
 ];
 
-const STATS = [
-  { label: 'Platforms Tracked', value: '12+', icon: <Building2 className="h-4 w-4" /> },
-  { label: 'Active Openings', value: '1,600+', icon: <Briefcase className="h-4 w-4" /> },
-  { label: 'Placed Experts', value: '250+', icon: <Users className="h-4 w-4" /> },
-  { label: 'Countries Covered', value: '65+', icon: <Globe className="h-4 w-4" /> },
-  { label: 'Community Members', value: '12K+', icon: <Brain className="h-4 w-4" /> },
-  { label: 'Specialized Gigs', value: '85+', icon: <Clock className="h-4 w-4" /> },
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest First' },
+  { value: 'oldest', label: 'Oldest First' },
+  { value: 'popular', label: 'Most Popular' },
+  { value: 'trending', label: 'Trending' },
 ];
 
-const MILESTONES = [
-  {
-    year: 'Q1 2024',
-    title: 'Platform Aggregator Launch',
-    description: 'Rolled out unified tracking across Scale AI, Mercor, Turing, and Outlier.',
-    icon: <Rocket className="h-4 w-4" />,
-  },
-  {
-    year: 'Q3 2024',
-    title: 'Crossed 10K Talent Network',
-    description: 'Built a global network of STEM PhDs, developers, and bilingual writers.',
-    icon: <Users className="h-4 w-4" />,
-  },
-  {
-    year: 'Q1 2025',
-    title: 'AI Seeker Academy',
-    description: 'Launched RLHF, Prompting, and Code Evaluation training modules.',
-    icon: <GraduationCap className="h-4 w-4" />,
-  },
-  {
-    year: 'Q1 2026',
-    title: 'Direct Talent Matching',
-    description: 'Enabled direct platform applications and instant skills verification.',
-    icon: <Trophy className="h-4 w-4" />,
-  },
-];
+const ITEMS_PER_PAGE = 9;
 
 // =============================================
 // COMPONENT
 // =============================================
 
-export default function AboutPage() {
-  // ✅ FIXED: Use individual toast methods
-  const { addError } = useToast();
+export default function BlogPage() {
+  const { addError, addSuccess } = useToast();
+  const { user } = useAuth();
   const supabase = createClient();
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
-  const [partnerPlatforms, setPartnerPlatforms] = useState<Platform[]>([]);
+  const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedSort, setSelectedSort] = useState('newest');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [savedPosts, setSavedPosts] = useState<Set<string>>(new Set());
+  const [selectedPost, setSelectedPost] = useState<BlogPost | null>(null);
+  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
+  const [featuredPost, setFeaturedPost] = useState<BlogPost | null>(null);
 
-  // Fetch team members and partner platforms
+  // ============================================
+  // KEYBOARD SHORTCUTS
+  // ============================================
+
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-
-      try {
-        // 1. Fetch team members from profiles with admin/team role
-        const { data: teamData, error: teamError } = await supabase
-          .from('profiles')
-          .select('id, full_name, role, bio, linkedin_url, github_url')
-          .in('role', ['admin', 'team'])
-          .limit(10);
-
-        if (teamError) throw teamError;
-
-        // Transform team data
-        const transformedTeam: TeamMember[] = (teamData || []).map((member: any) => ({
-          id: member.id,
-          name: member.full_name || 'Team Member',
-          role: member.role === 'admin' ? 'Team Lead' : 'Team Member',
-          avatar: (member.full_name || 'T').charAt(0).toUpperCase(),
-          bio: member.bio || 'Building the future of AI training discovery.',
-          social: {
-            linkedin: member.linkedin_url || undefined,
-            github: member.github_url || undefined,
-            twitter: undefined,
-          },
-        }));
-
-        // Fallback team members if none exist
-        if (transformedTeam.length === 0) {
-          setTeamMembers([
-            {
-              id: '1',
-              name: 'Alex Johnson',
-              role: 'Founder & CEO',
-              avatar: 'AJ',
-              bio: 'Ex-Google AI researcher with 10+ years of experience in machine learning and RLHF dataset curation.',
-              social: { linkedin: 'https://linkedin.com', twitter: 'https://twitter.com' },
-            },
-            {
-              id: '2',
-              name: 'Sarah Chen',
-              role: 'Head of Product',
-              avatar: 'SC',
-              bio: 'Product leader focused on building AI talent match engines and domain expert training pipelines.',
-              social: { linkedin: 'https://linkedin.com' },
-            },
-            {
-              id: '3',
-              name: 'Michael Okafor',
-              role: 'Lead AI Engineer',
-              avatar: 'MO',
-              bio: 'Full-stack ML engineer specializing in LLM evaluation frameworks and algorithmic code benchmarks.',
-              social: { linkedin: 'https://linkedin.com', github: 'https://github.com' },
-            },
-            {
-              id: '4',
-              name: 'Emily Williams',
-              role: 'Head of Community',
-              avatar: 'EW',
-              bio: 'Community builder dedicated to empowering global AI annotators, STEM experts, and linguists.',
-              social: { linkedin: 'https://linkedin.com' },
-            },
-          ]);
-        } else {
-          setTeamMembers(transformedTeam);
-        }
-
-        // 2. Fetch partner platforms (verified companies with jobs)
-        const { data: platformData, error: platformError } = await supabase
-          .from('companies')
-          .select('id, name, slug, logo_url, is_verified')
-          .eq('is_verified', true)
-          .limit(10);
-
-        if (platformError) throw platformError;
-
-        if (platformData && platformData.length > 0) {
-          setPartnerPlatforms(platformData);
-        } else {
-          // Fallback platforms
-          setPartnerPlatforms([
-            { id: '1', name: 'Mercor', slug: 'mercor', logo_url: null, is_verified: true },
-            { id: '2', name: 'Scale AI', slug: 'scale-ai', logo_url: null, is_verified: true },
-            { id: '3', name: 'Outlier', slug: 'outlier', logo_url: null, is_verified: true },
-            { id: '4', name: 'Turing', slug: 'turing', logo_url: null, is_verified: true },
-            { id: '5', name: 'Alignerr', slug: 'alignerr', logo_url: null, is_verified: true },
-          ]);
-        }
-
-      } catch (error: any) {
-        console.error('Error fetching about page data:', error);
-        addError('Failed to load some content');
-
-        // Set fallback data
-        setTeamMembers([
-          {
-            id: '1',
-            name: 'Alex Johnson',
-            role: 'Founder & CEO',
-            avatar: 'AJ',
-            bio: 'Ex-Google AI researcher with 10+ years of experience in machine learning and RLHF dataset curation.',
-            social: { linkedin: 'https://linkedin.com', twitter: 'https://twitter.com' },
-          },
-          {
-            id: '2',
-            name: 'Sarah Chen',
-            role: 'Head of Product',
-            avatar: 'SC',
-            bio: 'Product leader focused on building AI talent match engines and domain expert training pipelines.',
-            social: { linkedin: 'https://linkedin.com' },
-          },
-          {
-            id: '3',
-            name: 'Michael Okafor',
-            role: 'Lead AI Engineer',
-            avatar: 'MO',
-            bio: 'Full-stack ML engineer specializing in LLM evaluation frameworks and algorithmic code benchmarks.',
-            social: { linkedin: 'https://linkedin.com', github: 'https://github.com' },
-          },
-          {
-            id: '4',
-            name: 'Emily Williams',
-            role: 'Head of Community',
-            avatar: 'EW',
-            bio: 'Community builder dedicated to empowering global AI annotators, STEM experts, and linguists.',
-            social: { linkedin: 'https://linkedin.com' },
-          },
-        ]);
-        setPartnerPlatforms([
-          { id: '1', name: 'Mercor', slug: 'mercor', logo_url: null, is_verified: true },
-          { id: '2', name: 'Scale AI', slug: 'scale-ai', logo_url: null, is_verified: true },
-          { id: '3', name: 'Outlier', slug: 'outlier', logo_url: null, is_verified: true },
-          { id: '4', name: 'Turing', slug: 'turing', logo_url: null, is_verified: true },
-          { id: '5', name: 'Alignerr', slug: 'alignerr', logo_url: null, is_verified: true },
-        ]);
-      } finally {
-        setIsLoading(false);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+      if (e.key === 'Escape' && searchQuery) {
+        setSearchQuery('');
+        searchInputRef.current?.blur();
       }
     };
 
-    fetchData();
-  }, [supabase, addError]);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [searchQuery]);
 
-  // Loading state
+  // ============================================
+  // FETCH BLOG POSTS
+  // ============================================
+
+  const fetchBlogPosts = useCallback(async () => {
+    setIsLoading(true);
+
+    try {
+      // Build query for posts
+      let query = supabase
+        .from('blog_posts')
+        .select(`
+          *,
+          profiles!blog_posts_author_id_fkey (
+            full_name,
+            avatar_url,
+            role
+          )
+        `)
+        .eq('is_published', true)
+        .order('published_at', { ascending: false });
+
+      // Apply search
+      if (searchQuery) {
+        const searchTerm = searchQuery.trim();
+        query = query.or(
+          `title.ilike.%${searchTerm}%,` +
+          `excerpt.ilike.%${searchTerm}%,` +
+          `content.ilike.%${searchTerm}%,` +
+          `tags.cs.{${searchTerm}}`
+        );
+      }
+
+      // Apply category filter
+      if (selectedCategory !== 'All') {
+        query = query.contains('tags', [selectedCategory]);
+      }
+
+      // Apply sorting
+      switch (selectedSort) {
+        case 'newest':
+          query = query.order('published_at', { ascending: false });
+          break;
+        case 'oldest':
+          query = query.order('published_at', { ascending: true });
+          break;
+        case 'popular':
+          query = query.order('views', { ascending: false });
+          break;
+        case 'trending':
+          query = query.order('views', { ascending: false }).order('published_at', { ascending: false });
+          break;
+        default:
+          query = query.order('published_at', { ascending: false });
+      }
+
+      // Pagination
+      const from = (currentPage - 1) * ITEMS_PER_PAGE;
+      const to = from + ITEMS_PER_PAGE - 1;
+      query = query.range(from, to);
+
+      const { data: postsData, error: postsError } = await query;
+
+      if (postsError) throw postsError;
+
+      // Transform posts with author data
+      const transformedPosts: BlogPost[] = (postsData || []).map((post: any) => {
+        const profile = post.profiles || {};
+        return {
+          ...post,
+          author_name: profile.full_name || 'Anonymous',
+          author_avatar: profile.avatar_url || undefined,
+          author_role: profile.role || 'Contributor',
+          comment_count: 0,
+          like_count: 0,
+        };
+      });
+
+      setPosts(transformedPosts);
+
+      // Get featured post (most viewed)
+      if (transformedPosts.length > 0) {
+        setFeaturedPost(transformedPosts[0]);
+      }
+
+      // Fetch categories with counts
+      const { data: categoriesData, error: categoriesError } = await supabase
+        .from('blog_posts')
+        .select('tags')
+        .eq('is_published', true);
+
+      if (!categoriesError && categoriesData) {
+        const categoryCounts: Record<string, number> = {};
+        categoriesData.forEach((post: any) => {
+          if (post.tags && Array.isArray(post.tags)) {
+            post.tags.forEach((tag: string) => {
+              categoryCounts[tag] = (categoryCounts[tag] || 0) + 1;
+            });
+          }
+        });
+
+        const categoryList: Category[] = [
+          { id: 'all', name: 'All', slug: 'all', count: categoriesData.length },
+          ...Object.entries(categoryCounts)
+            .map(([name, count]) => ({
+              id: name.toLowerCase().replace(/\s+/g, '-'),
+              name,
+              slug: name.toLowerCase().replace(/\s+/g, '-'),
+              count,
+            }))
+            .sort((a, b) => b.count - a.count)
+        ];
+
+        setCategories(categoryList);
+      }
+
+      // Calculate stats
+      const total = postsData?.length || 0;
+      const published = postsData?.filter((p: any) => p.is_published).length || 0;
+      const draft = postsData?.filter((p: any) => !p.is_published).length || 0;
+      const totalViews = postsData?.reduce((sum: number, p: any) => sum + (p.views || 0), 0) || 0;
+
+      setStats({
+        total,
+        published,
+        draft,
+        total_views: totalViews,
+        categories: categories.length,
+      });
+
+    } catch (error: any) {
+      console.error('Error fetching blog posts:', error);
+      addError('Failed to load blog posts');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, [supabase, addError, searchQuery, selectedCategory, selectedSort, currentPage]);
+
+  useEffect(() => {
+    fetchBlogPosts();
+  }, [fetchBlogPosts]);
+
+  // ============================================
+  // HANDLE SHARE
+  // ============================================
+
+  const handleShare = (post: BlogPost) => {
+    setSelectedPost(post);
+    setIsShareDialogOpen(true);
+  };
+
+  const handleCopyLink = async () => {
+    if (!selectedPost) return;
+    const url = `${window.location.origin}/blog/${selectedPost.slug}`;
+    await navigator.clipboard.writeText(url);
+    setIsCopied(true);
+    setTimeout(() => setIsCopied(false), 2000);
+  };
+
+  // ============================================
+  // HANDLE SAVE POST
+  // ============================================
+
+  const toggleSavePost = async (postId: string) => {
+    if (!user) {
+      addError('Please sign in to save posts');
+      return;
+    }
+
+    const isSaved = savedPosts.has(postId);
+
+    try {
+      if (isSaved) {
+        const { error } = await supabase
+          .from('saved_blog_posts')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('post_id', postId);
+
+        if (error) throw error;
+
+        setSavedPosts(prev => {
+          const next = new Set(prev);
+          next.delete(postId);
+          return next;
+        });
+        addSuccess('Post removed from saved list');
+      } else {
+        const { error } = await supabase
+          .from('saved_blog_posts')
+          .insert({
+            user_id: user.id,
+            post_id: postId,
+          });
+
+        if (error) throw error;
+
+        setSavedPosts(prev => {
+          const next = new Set(prev);
+          next.add(postId);
+          return next;
+        });
+        addSuccess('Post saved successfully');
+      }
+    } catch (error: any) {
+      console.error('Error toggling saved post:', error);
+      addError('Failed to update saved status');
+    }
+  };
+
+  // ============================================
+  // CLEAR FILTERS
+  // ============================================
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('All');
+    setSelectedSort('newest');
+    setCurrentPage(1);
+  };
+
+  const totalFilters = (selectedCategory !== 'All' ? 1 : 0) + (searchQuery ? 1 : 0);
+
+  // ============================================
+  // GET TIME AGO
+  // ============================================
+
+  const getTimeAgo = (dateString: string) => {
+    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
+    if (diff < 60) return `${diff}m ago`;
+    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
+    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
+
+  // ============================================
+  // LOADING STATE
+  // ============================================
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
-        <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background pt-16 pb-16 md:pt-24 md:pb-20 border-b">
-          <div className="container mx-auto px-4">
-            <div className="max-w-3xl mx-auto text-center space-y-4">
-              <Skeleton className="h-6 w-32 mx-auto" />
-              <Skeleton className="h-12 w-96 mx-auto" />
-              <Skeleton className="h-6 w-72 mx-auto" />
+      <div className="min-h-screen bg-background">
+        <section className="relative overflow-hidden border-b bg-gradient-to-b from-primary/5 via-background to-background pt-8 pb-12">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="max-w-3xl space-y-4">
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-10 w-64" />
+              <Skeleton className="h-4 w-96" />
             </div>
           </div>
         </section>
-        <section className="py-8">
-          <div className="container mx-auto px-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {[...Array(6)].map((_, i) => (
-                <Skeleton key={i} className="h-20 rounded-xl" />
-              ))}
-            </div>
+        <section className="container mx-auto px-4 py-8 max-w-6xl">
+          <div className="flex gap-4 mb-6">
+            <Skeleton className="h-10 flex-1" />
+            <Skeleton className="h-10 w-32" />
           </div>
-        </section>
-        <section className="py-16">
-          <div className="container mx-auto px-4">
-            <div className="grid md:grid-cols-2 gap-10 max-w-5xl mx-auto">
-              <Skeleton className="h-64 rounded-xl" />
-              <div className="grid grid-cols-2 gap-3">
-                {[...Array(4)].map((_, i) => (
-                  <Skeleton key={i} className="h-32 rounded-xl" />
-                ))}
-              </div>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[...Array(6)].map((_, i) => (
+              <Skeleton key={i} className="h-72 rounded-xl" />
+            ))}
           </div>
         </section>
       </div>
     );
   }
 
+  // ============================================
+  // MAIN RENDER
+  // ============================================
+
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background pt-16 pb-16 md:pt-24 md:pb-20 border-b">
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-32 -right-32 w-96 h-96 bg-primary/10 rounded-full blur-3xl" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary/5 rounded-full blur-3xl" />
-        </div>
-
-        <div className="container mx-auto px-4 relative">
-          <div className="max-w-3xl mx-auto text-center space-y-4">
-            <Badge variant="outline" className="px-3 py-1 bg-background/80 backdrop-blur-xs border-primary/20 text-primary rounded-full text-xs font-semibold">
-              <Sparkles className="h-3.5 w-3.5 mr-1.5 text-primary" />
-              About AI Seeker
+      {/* Hero Header */}
+      <section className="relative overflow-hidden border-b bg-gradient-to-b from-primary/5 via-background to-background pt-8 pb-12">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="max-w-3xl space-y-4">
+            <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 gap-1.5">
+              <Sparkles className="h-3.5 w-3.5" />
+              AI Seeker Blog
             </Badge>
 
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
-              Building the Gateway to <br />
-              <span className="bg-gradient-to-r from-primary via-primary/80 to-purple-600 bg-clip-text text-transparent">
-                Next-Gen AI Training Careers
+            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
+              Insights & Guides for <br />
+              <span className="bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+                AI Training Careers
               </span>
             </h1>
 
-            <p className="text-muted-foreground text-sm sm:text-base md:text-lg leading-relaxed max-w-2xl mx-auto">
-              AI Seeker connects domain experts, software engineers, linguists, and researchers directly with leading AI platforms and frontier research labs.
+            <p className="text-muted-foreground text-sm md:text-base max-w-2xl">
+              Expert advice, industry trends, and practical tips to help you succeed in the world of AI training and evaluation.
             </p>
-          </div>
-        </div>
-      </section>
 
-      {/* Stats Section */}
-      <section className="border-b bg-muted/20 py-8">
-        <div className="container mx-auto px-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {STATS.map((stat, index) => (
-              <div
-                key={index}
-                className="p-3.5 rounded-xl bg-background border shadow-2xs hover:border-primary/30 transition-all text-center group"
-              >
-                <div className="flex justify-center text-primary mb-1.5 group-hover:scale-110 transition-transform">
-                  {stat.icon}
-                </div>
-                <div className="text-lg md:text-xl font-bold text-foreground tracking-tight">{stat.value}</div>
-                <div className="text-[11px] text-muted-foreground font-medium">{stat.label}</div>
+            {/* Stats */}
+            {stats && (
+              <div className="flex flex-wrap gap-6 pt-2 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <BookOpen className="h-4 w-4 text-primary" />
+                  {stats.published} articles
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Eye className="h-4 w-4 text-primary" />
+                  {stats.total_views.toLocaleString()} total views
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Tag className="h-4 w-4 text-primary" />
+                  {stats.categories} categories
+                </span>
               </div>
-            ))}
+            )}
           </div>
         </div>
       </section>
 
-      {/* Partner Platforms Banner */}
-      <section className="py-6 border-b bg-background">
-        <div className="container mx-auto px-4">
-          <p className="text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4">
-            Aggregating Opportunities Across Leading Platforms
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 opacity-80">
-            {partnerPlatforms.map((platform) => (
-              <span
-                key={platform.id}
-                className="px-3 py-1 bg-muted/50 border rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {platform.name}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Story & Value Prop Section */}
-      <section className="py-16 md:py-20">
-        <div className="container mx-auto px-4">
-          <div className="grid md:grid-cols-2 gap-10 items-center max-w-5xl mx-auto">
-            <div className="space-y-4">
-              <Badge variant="secondary" className="text-xs">Our Purpose</Badge>
-              <h2 className="text-2xl md:text-3xl font-bold tracking-tight">
-                Empowering Humans Behind the AI Revolution
-              </h2>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Frontier Large Language Models (LLMs) depend on specialized human intelligence for Reinforcement Learning from Human Feedback (RLHF), code evaluation, mathematical reasoning, and translation.
-              </p>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                However, finding these high-paying flexible opportunities across scattered platforms used to be chaotic. AI Seeker aggregates, verifies, and simplifies access to top AI training contracts, gigs, and full-time roles in one place.
-              </p>
-
-              <div className="pt-2 flex flex-wrap gap-3">
-                <Link href="/jobs">
-                  <Button size="sm" className="gap-2 text-xs">
-                    Explore AI Roles
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </Link>
-                <Link href="/sign-up">
-                  <Button variant="outline" size="sm" className="gap-2 text-xs">
-                    Join Talent Pool
-                    <Users className="h-3.5 w-3.5" />
-                  </Button>
-                </Link>
+      {/* Featured Post */}
+      {featuredPost && (
+        <section className="container mx-auto px-4 py-8 max-w-6xl">
+          <Link href={`/blog/${featuredPost.slug}`}>
+            <div className="relative rounded-2xl overflow-hidden border bg-gradient-to-br from-primary/5 via-background to-background hover:border-primary/40 transition-all group">
+              <div className="grid md:grid-cols-2 gap-6 p-6 md:p-8">
+                <div className="space-y-4">
+                  <Badge variant="secondary" className="text-[10px] bg-amber-500/10 text-amber-500 border-amber-500/20">
+                    <Star className="h-3 w-3 mr-1 fill-amber-500" />
+                    Featured Article
+                  </Badge>
+                  <h2 className="text-xl md:text-2xl font-bold group-hover:text-primary transition-colors line-clamp-2">
+                    {featuredPost.title}
+                  </h2>
+                  <p className="text-sm text-muted-foreground line-clamp-3">
+                    {featuredPost.excerpt}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                      <User className="h-3.5 w-3.5" />
+                      {featuredPost.author_name}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" />
+                      {featuredPost.published_at && getTimeAgo(featuredPost.published_at)}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" />
+                      {featuredPost.read_time || 5} min read
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Eye className="h-3.5 w-3.5" />
+                      {featuredPost.views} views
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {featuredPost.tags?.slice(0, 3).map((tag) => (
+                      <Badge key={tag} variant="outline" className="text-[10px]">
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+                <div className="relative aspect-video md:aspect-auto rounded-xl overflow-hidden bg-muted/20">
+                  {featuredPost.cover_image ? (
+                    <img
+                      src={featuredPost.cover_image}
+                      alt={featuredPost.featured_image_alt || featuredPost.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-primary/5">
+                      <BookOpen className="h-16 w-16 text-primary/30" />
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
+          </Link>
+        </section>
+      )}
 
-            {/* Feature Cards Grid */}
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { icon: <Code className="h-5 w-5" />, title: 'Code Reviewers', desc: 'Python, C++, System Design' },
-                { icon: <Brain className="h-5 w-5" />, title: 'STEM Specialists', desc: 'Math, Physics & Chemistry' },
-                { icon: <Globe className="h-5 w-5" />, title: 'Bilingual AI', desc: 'Translation & Localization' },
-                { icon: <BookOpen className="h-5 w-5" />, title: 'Prompt Evaluation', desc: 'RLHF & Quality Auditing' },
-              ].map((item, index) => (
-                <div
-                  key={index}
-                  className="p-4 rounded-xl bg-muted/20 border hover:border-primary/30 transition-all space-y-1.5"
+      {/* Search & Filters */}
+      <section className="sticky top-16 z-30 bg-background/80 backdrop-blur-xl border-b">
+        <div className="container mx-auto px-4 py-3 max-w-6xl">
+          <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
+            {/* Search */}
+            <div className="relative flex-1 w-full">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                ref={searchInputRef}
+                placeholder="Search articles... (Ctrl+K)"
+                value={searchQuery}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="pl-9 h-10 bg-background/50 border-border/60 rounded-xl"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => {
+                    setSearchQuery('');
+                    searchInputRef.current?.focus();
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
-                  <div className="text-primary">{item.icon}</div>
-                  <h3 className="font-semibold text-xs sm:text-sm">{item.title}</h3>
-                  <p className="text-[11px] text-muted-foreground leading-snug">{item.desc}</p>
-                </div>
-              ))}
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center gap-2 w-full md:w-auto justify-end">
+              {/* Category Filter */}
+              <Select value={selectedCategory} onValueChange={(value) => {
+                setSelectedCategory(value);
+                setCurrentPage(1);
+              }}>
+                <SelectTrigger className="w-[140px] h-10 rounded-xl border-border/60 bg-background/50 text-xs">
+                  <SelectValue placeholder="Category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.slice(0, 10).map((category) => (
+                    <SelectItem key={category.id} value={category.name}>
+                      {category.name} ({category.count})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Sort */}
+              <Select value={selectedSort} onValueChange={(value) => {
+                setSelectedSort(value);
+                setCurrentPage(1);
+              }}>
+                <SelectTrigger className="w-[130px] h-10 rounded-xl border-border/60 bg-background/50 text-xs">
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Refresh */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  setIsRefreshing(true);
+                  await fetchBlogPosts();
+                  addSuccess('Posts refreshed');
+                }}
+                disabled={isRefreshing}
+                className="h-10 rounded-xl border-border/60 gap-1"
+              >
+                {isRefreshing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4" />
+                )}
+              </Button>
+
+              {/* View Toggle */}
+              <div className="flex border border-border/60 rounded-xl overflow-hidden">
+                <button
+                  onClick={() => setViewMode('grid')}
+                  className={cn(
+                    'p-2 transition-all',
+                    viewMode === 'grid' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted text-muted-foreground'
+                  )}
+                  aria-label="Grid view"
+                >
+                  <Grid3x3 className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setViewMode('list')}
+                  className={cn(
+                    'p-2 transition-all',
+                    viewMode === 'list' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted text-muted-foreground'
+                  )}
+                  aria-label="List view"
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           </div>
+
+          {/* Active Filters */}
+          {totalFilters > 0 && (
+            <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t">
+              <span className="text-xs text-muted-foreground">Active filters:</span>
+              {selectedCategory !== 'All' && (
+                <Badge variant="secondary" className="gap-1 text-xs">
+                  {selectedCategory}
+                  <button onClick={() => { setSelectedCategory('All'); setCurrentPage(1); }}>
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              )}
+              {searchQuery && (
+                <Badge variant="secondary" className="gap-1 text-xs">
+                  &quot;{searchQuery}&quot;
+                  <button onClick={() => setSearchQuery('')}>
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              )}
+              <button onClick={clearFilters} className="text-xs text-primary hover:underline ml-2">
+                Clear all
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* Our Core Values Section */}
-      <section className="py-16 bg-muted/30 border-y">
-        <div className="container mx-auto px-4">
-          <div className="text-center max-w-xl mx-auto mb-10 space-y-2">
-            <Badge variant="outline" className="text-xs">Core Principles</Badge>
-            <h2 className="text-2xl md:text-3xl font-bold tracking-tight">What Drives AI Seeker</h2>
-            <p className="text-muted-foreground text-xs sm:text-sm">
-              Principles guiding how we curate opportunities and serve our community.
-            </p>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-6xl mx-auto">
-            {VALUES.map((value, index) => (
+      {/* Blog Posts Grid */}
+      <section className="container mx-auto px-4 py-8 max-w-6xl">
+        {posts.length > 0 ? (
+          <div className={cn(
+            'grid gap-6',
+            viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
+          )}>
+            {posts.map((post) => (
               <div
-                key={index}
+                key={post.id}
                 className={cn(
-                  'p-5 rounded-xl border bg-gradient-to-b transition-all hover:shadow-sm space-y-2.5',
-                  value.color
+                  'group bg-background rounded-xl border hover:border-primary/40 transition-all hover:shadow-lg overflow-hidden',
+                  viewMode === 'list' && 'flex flex-col md:flex-row'
                 )}
               >
-                <div className={cn('p-2 rounded-lg bg-background border inline-block shadow-2xs', value.textColor)}>
-                  {value.icon}
+                {/* Cover Image */}
+                <Link href={`/blog/${post.slug}`} className={cn(
+                  'relative overflow-hidden',
+                  viewMode === 'list' ? 'md:w-48 md:h-auto h-48 flex-shrink-0' : 'h-48'
+                )}>
+                  {post.cover_image ? (
+                    <img
+                      src={post.cover_image}
+                      alt={post.featured_image_alt || post.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
+                      <BookOpen className="h-12 w-12 text-primary/30" />
+                    </div>
+                  )}
+                  {post.is_published && (
+                    <Badge className="absolute top-2 left-2 text-[10px] bg-emerald-500/90 border-emerald-500/30">
+                      Published
+                    </Badge>
+                  )}
+                </Link>
+
+                {/* Content */}
+                <div className="p-5 flex flex-col flex-1">
+                  {/* Tags */}
+                  {post.tags && post.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-3">
+                      {post.tags.slice(0, 2).map((tag) => (
+                        <Badge key={tag} variant="secondary" className="text-[10px]">
+                          {tag}
+                        </Badge>
+                      ))}
+                      {post.tags.length > 2 && (
+                        <Badge variant="secondary" className="text-[10px]">
+                          +{post.tags.length - 2}
+                        </Badge>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Title */}
+                  <Link href={`/blog/${post.slug}`}>
+                    <h3 className="text-lg font-bold group-hover:text-primary transition-colors line-clamp-2 mb-2">
+                      {post.title}
+                    </h3>
+                  </Link>
+
+                  {/* Excerpt */}
+                  <p className="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">
+                    {post.excerpt}
+                  </p>
+
+                  {/* Meta */}
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-3 border-t">
+                    <span className="flex items-center gap-1.5">
+                      <User className="h-3.5 w-3.5" />
+                      {post.author_name}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" />
+                      {post.published_at && getTimeAgo(post.published_at)}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" />
+                      {post.read_time || 5} min
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Eye className="h-3.5 w-3.5" />
+                      {post.views}
+                    </span>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center justify-between mt-3 pt-3 border-t">
+                    <Link href={`/blog/${post.slug}`}>
+                      <Button variant="ghost" size="sm" className="text-xs gap-1 h-8">
+                        Read More
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </Link>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => handleShare(post)}
+                        className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        aria-label="Share"
+                      >
+                        <Share2 className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => toggleSavePost(post.id)}
+                        className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        aria-label={savedPosts.has(post.id) ? 'Unsave' : 'Save'}
+                      >
+                        {savedPosts.has(post.id) ? (
+                          <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                        ) : (
+                          <Star className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <h3 className="font-semibold text-sm">{value.title}</h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {value.description}
-                </p>
               </div>
             ))}
           </div>
-        </div>
+        ) : (
+          <div className="text-center py-16 border rounded-xl bg-muted/10">
+            <BookOpen className="h-12 w-12 mx-auto text-muted-foreground/60 mb-4" />
+            <h3 className="text-lg font-semibold mb-2">No articles found</h3>
+            <p className="text-sm text-muted-foreground max-w-md mx-auto mb-6">
+              {searchQuery || selectedCategory !== 'All'
+                ? "We couldn't find any articles matching your criteria. Try adjusting your filters."
+                : "Check back soon for new articles and insights."}
+            </p>
+            {(searchQuery || selectedCategory !== 'All') && (
+              <Button variant="outline" onClick={clearFilters} className="gap-2">
+                <X className="h-4 w-4" />
+                Clear Filters
+              </Button>
+            )}
+          </div>
+        )}
       </section>
 
-      {/* Milestones Section */}
-      <section className="py-16">
-        <div className="container mx-auto px-4">
-          <div className="text-center max-w-xl mx-auto mb-10 space-y-2">
-            <Badge variant="outline" className="text-xs">Roadmap & Growth</Badge>
-            <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Key Milestones</h2>
-            <p className="text-muted-foreground text-xs sm:text-sm">
-              Our continuous evolution in shaping the AI training job market.
-            </p>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-6xl mx-auto">
-            {MILESTONES.map((milestone, index) => (
-              <div key={index} className="p-5 rounded-xl bg-background border hover:border-primary/30 transition-all space-y-2 relative">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-primary px-2 py-0.5 rounded-full bg-primary/10">
-                    {milestone.year}
-                  </span>
-                  <div className="text-muted-foreground">{milestone.icon}</div>
-                </div>
-                <h3 className="font-semibold text-sm pt-1">{milestone.title}</h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">{milestone.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Team Section */}
-      <section className="py-16 bg-muted/20 border-t">
-        <div className="container mx-auto px-4">
-          <div className="text-center max-w-xl mx-auto mb-10 space-y-2">
-            <Badge variant="outline" className="text-xs">Leadership</Badge>
-            <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Meet the Team</h2>
-            <p className="text-muted-foreground text-xs sm:text-sm">
-              Engineers, researchers, and community creators building AI Seeker.
-            </p>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-6xl mx-auto">
-            {teamMembers.map((member) => (
-              <div key={member.id} className="p-5 rounded-xl bg-background border hover:border-primary/30 transition-all text-center space-y-3">
-                <div className="w-16 h-16 mx-auto rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-lg font-bold text-primary">
-                  {member.avatar}
-                </div>
-                <div>
-                  <h3 className="font-semibold text-sm">{member.name}</h3>
-                  <p className="text-xs font-medium text-primary">{member.role}</p>
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3">
-                  {member.bio}
-                </p>
-                <div className="flex justify-center gap-1.5 pt-1">
-                  {member.social?.linkedin && (
-                    <a
-                      href={member.social.linkedin}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      <FaLinkedin className="h-3.5 w-3.5" />
-                    </a>
-                  )}
-                  {member.social?.twitter && (
-                    <a
-                      href={member.social.twitter}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      <FaTwitter className="h-3.5 w-3.5" />
-                    </a>
-                  )}
-                  {member.social?.github && (
-                    <a
-                      href={member.social.github}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      <FaGithub className="h-3.5 w-3.5" />
-                    </a>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Call to Action Footer Section */}
-      <section className="py-16 bg-primary text-primary-foreground relative overflow-hidden">
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="max-w-2xl mx-auto text-center space-y-5">
-            <Badge className="bg-primary-foreground/10 text-primary-foreground border-primary-foreground/20 text-xs">
-              <Sparkles className="h-3.5 w-3.5 mr-1" />
-              Start Your AI Career
-            </Badge>
-
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight">
-              Ready to Shape the Next Generation of AI Models?
-            </h2>
-
-            <p className="text-primary-foreground/80 text-xs sm:text-sm max-w-lg mx-auto">
-              Browse vetted remote positions across writing, code evaluation, mathematics, and bilingual AI training.
-            </p>
-
-            <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
-              <Link href="/sign-up">
-                <Button size="lg" variant="secondary" className="w-full sm:w-auto text-xs font-semibold gap-2">
-                  <Sparkles className="h-4 w-4" />
-                  Create Free Account
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/jobs">
-                <Button size="lg" variant="outline" className="w-full sm:w-auto text-xs font-semibold border-primary-foreground/30 hover:bg-primary-foreground/10 text-primary-foreground">
-                  View Open Positions
-                </Button>
-              </Link>
+      {/* Share Dialog */}
+      <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Share this article</DialogTitle>
+            <DialogDescription>
+              Share "{selectedPost?.title}" with your network
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <Input
+                value={`${window.location.origin}/blog/${selectedPost?.slug}`}
+                readOnly
+                className="flex-1"
+              />
+              <Button variant="outline" onClick={handleCopyLink}>
+                {isCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              </Button>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1 gap-2"
+                onClick={() => {
+                  window.open(
+                    `https://twitter.com/intent/tweet?text=${selectedPost?.title}&url=${window.location.origin}/blog/${selectedPost?.slug}`,
+                    '_blank'
+                  );
+                }}
+              >
+                <FaTwitter className="h-4 w-4" />
+                Twitter
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1 gap-2"
+                onClick={() => {
+                  window.open(
+                    `https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/blog/${selectedPost?.slug}`,
+                    '_blank'
+                  );
+                }}
+              >
+                <FaLinkedin className="h-4 w-4" />
+                LinkedIn
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1 gap-2"
+                onClick={() => {
+                  window.open(
+                    `mailto:?subject=${selectedPost?.title}&body=Check out this article: ${window.location.origin}/blog/${selectedPost?.slug}`,
+                    '_blank'
+                  );
+                }}
+              >
+                <Mail className="h-4 w-4" />
+                Email
+              </Button>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* Footer Disclaimer */}
-      <footer className="border-t py-6 text-center text-[11px] text-muted-foreground bg-background">
-        <p>AI Seeker is an independent job discovery platform connecting talent with AI research and training partners worldwide.</p>
-      </footer>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
