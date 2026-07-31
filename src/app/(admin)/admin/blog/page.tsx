@@ -31,6 +31,7 @@ import {
   List,
   Copy,
   ExternalLink,
+  MessageSquare,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -292,16 +293,17 @@ export default function AdminBlogPage() {
   }, [isAdmin, supabase, addError, searchQuery, filters, currentPage]);
 
   // ============================================
-  // FETCH STATS
+  // FETCH STATS - ✅ FIXED: Added 'tags' to select
   // ============================================
 
   const fetchStats = useCallback(async () => {
     if (!isAdmin) return;
 
     try {
+      // ✅ FIX: Added 'tags' to the select query
       const { data, error } = await supabase
         .from('blog_posts')
-        .select('is_published, views');
+        .select('is_published, views, tags');
 
       if (error) throw error;
 
@@ -320,7 +322,7 @@ export default function AdminBlogPage() {
         .from('blog_likes')
         .select('*', { count: 'exact', head: true });
 
-      // Get category count
+      // Get category count from tags
       const categories = new Set<string>();
       data.forEach(post => {
         if (post.tags && Array.isArray(post.tags)) {
