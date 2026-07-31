@@ -1,41 +1,62 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  Clock,
+  ArrowLeft,
   Calendar,
-  User,
+  Clock,
   Eye,
-  MessageSquare,
+  User,
+  Tag,
   Share2,
   Bookmark,
   BookmarkCheck,
-  ChevronRight,
-  Tag,
+  Heart,
+  MessageSquare,
+  Twitter,
+  Linkedin,
+  Facebook,
   Copy,
   Check,
-  ThumbsUp,
-  Send,
+  ChevronRight,
   Sparkles,
+  TrendingUp,
+  Loader2,
+  AlertCircle,
   Star,
-  ArrowLeft,
-  Lightbulb,
+  Flame,
   Zap,
-  GraduationCap,
-  Briefcase,
-  Loader2
+  Mail,
+  ExternalLink,
+  Grid3x3,
+  List,
 } from 'lucide-react';
+import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 // =============================================
 // TYPES
@@ -43,323 +64,336 @@ import { useAuth } from '@/providers/auth-provider';
 
 interface BlogPost {
   id: string;
-  title: string;
   slug: string;
+  title: string;
   excerpt: string;
   content: string;
-  author: string;
-  authorAvatar: string;
-  authorRole: string;
-  authorBio: string;
-  category: string;
-  tags: string[];
-  readTime: number;
+  cover_image: string | null;
+  author_id: string | null;
+  read_time: number | null;
   views: number;
-  likes: number;
-  commentsCount: number;
-  date: string;
+  is_published: boolean;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+  tags: string[];
+  category: string;
+  meta_description: string | null;
+  featured_image_alt: string | null;
+  author_name?: string;
+  author_avatar?: string;
+  author_role?: string;
+  author_bio?: string;
+  comment_count?: number;
+  like_count?: number;
+  is_saved?: boolean;
+  is_liked?: boolean;
+}
+
+interface RelatedPost {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  cover_image: string | null;
   published_at: string;
-  isPopular: boolean;
-  isNew: boolean;
-  coverImage?: string;
+  views: number;
+  read_time: number | null;
+  tags: string[];
 }
 
 interface Comment {
   id: string;
-  author: string;
-  authorAvatar: string;
-  date: string;
   content: string;
-  likes: number;
+  user_id: string;
+  user_name: string;
+  user_avatar: string | null;
+  created_at: string;
+  is_approved: boolean;
 }
 
 // =============================================
 // COMPONENT
 // =============================================
 
-export default function BlogPostPage() {
+export default function BlogDetailPage() {
   const params = useParams();
   const router = useRouter();
-
-  const { addError, addSuccess } = useToast();
+  const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
 
-  const slug = (params.slug || params['post-slug']) as string;
+  const slug = params.slug as string;
 
   const [post, setPost] = useState<BlogPost | null>(null);
-  const [relatedPosts, setRelatedPosts] = useState<BlogPost[]>([]);
+  const [relatedPosts, setRelatedPosts] = useState<RelatedPost[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [likesCount, setLikesCount] = useState(0);
-  const [isLiked, setIsLiked] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isLiking, setIsLiking] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
+  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [commentText, setCommentText] = useState('');
-  const [authorName, setAuthorName] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const [isLiked, setIsLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(0);
+  const [viewTracked, setViewTracked] = useState(false);
 
-  // Fetch blog post data
-  useEffect(() => {
-    const fetchPost = async () => {
-      setIsLoading(true);
+  // ============================================
+  // FETCH BLOG POST
+  // ============================================
 
-      try {
-        // 1. Fetch the blog post
-        const { data, error } = await supabase
+  const fetchBlogPost = useCallback(async () => {
+    setIsLoading(true);
+
+    try {
+      // 1. Fetch post with author
+      const { data: postData, error: postError } = await supabase
+        .from('blog_posts')
+        .select(`
+          *,
+          profiles!blog_posts_author_id_fkey (
+            full_name,
+            avatar_url,
+            role,
+            bio
+          )
+        `)
+        .eq('slug', slug)
+        .eq('is_published', true)
+        .single();
+
+      if (postError) throw postError;
+
+      if (!postData) {
+        router.push('/blog');
+        return;
+      }
+
+      // Transform post data
+      const profile = postData.profiles || {};
+      const transformedPost: BlogPost = {
+        ...postData,
+        author_name: profile.full_name || 'Anonymous',
+        author_avatar: profile.avatar_url || undefined,
+        author_role: profile.role || 'Contributor',
+        author_bio: profile.bio || undefined,
+        comment_count: 0,
+        like_count: 0,
+      };
+
+      setPost(transformedPost);
+
+      // 2. Increment views (only once per session)
+      if (!viewTracked) {
+        await supabase
           .from('blog_posts')
-          .select('*')
-          .eq('slug', slug)
-          .eq('is_published', true)
-          .single();
+          .update({ views: (postData.views || 0) + 1 })
+          .eq('id', postData.id);
+        setViewTracked(true);
+      }
 
-        if (error) throw error;
+      // 3. Fetch comments
+      const { data: commentsData, error: commentsError } = await supabase
+        .from('blog_comments')
+        .select(`
+          *,
+          profiles!blog_comments_user_id_fkey (
+            full_name,
+            avatar_url
+          )
+        `)
+        .eq('post_id', postData.id)
+        .eq('is_approved', true)
+        .order('created_at', { ascending: true });
 
-        if (!data) {
-          router.push('/blog');
-          return;
-        }
-
-        // 2. Parse tags
-        let tags: string[] = ['AI Training', 'RLHF'];
-        try {
-          if (data.tags) {
-            tags = Array.isArray(data.tags) ? data.tags : JSON.parse(data.tags);
-          }
-        } catch {
-          tags = ['AI Training', 'RLHF'];
-        }
-
-        // 3. Determine category
-        let category = 'Technical';
-        if (data.category) {
-          const catMap: Record<string, string> = {
-            'career': 'Career Guide',
-            'safety': 'Ethics & Safety',
-            'stem': 'Technical',
-            'code': 'Technical',
-            'prompt': 'Technical',
-            'languages': 'Technical',
-            'review': 'Platform Reviews',
+      if (!commentsError && commentsData) {
+        const transformedComments: Comment[] = commentsData.map((comment: any) => {
+          const profile = comment.profiles || {};
+          return {
+            ...comment,
+            user_name: profile.full_name || 'Anonymous',
+            user_avatar: profile.avatar_url || null,
           };
-          category = catMap[data.category] || 'Technical';
-        }
-
-        // 4. Calculate read time
-        const wordCount = data.content ? data.content.split(/\s+/).length : 500;
-        const readTime = Math.max(3, Math.round(wordCount / 200));
-
-        // 5. Format date
-        const date = new Date(data.published_at || data.created_at);
-        const formattedDate = date.toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
         });
+        setComments(transformedComments);
+      }
 
-        // 6. Build post object
-        const postData: BlogPost = {
-          id: data.id,
-          title: data.title,
-          slug: data.slug,
-          excerpt: data.excerpt || data.content?.substring(0, 150) + '...' || 'Read this article to learn more.',
-          content: data.content || '<p>Content coming soon.</p>',
-          author: data.author_name || 'AI Seeker Team',
-          authorAvatar: (data.author_name || 'A').charAt(0).toUpperCase(),
-          authorRole: data.author_role || 'Contributor',
-          authorBio: data.author_bio || 'Sharing insights about AI training and evaluation.',
-          category: category,
-          tags: tags,
-          readTime: data.read_time || readTime,
-          views: data.views || 0,
-          likes: 0,
-          commentsCount: 0,
-          date: formattedDate,
-          published_at: data.published_at || data.created_at,
-          isPopular: (data.views || 0) > 1000,
-          isNew: new Date(data.published_at || data.created_at) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-          coverImage: data.cover_image,
-        };
-
-        setPost(postData);
-        setLikesCount(0);
-
-        // 7. Fetch comments
-        const { data: commentsData } = await supabase
-          .from('blog_comments')
-          .select('*')
-          .eq('blog_post_id', data.id)
-          .order('created_at', { ascending: false })
-          .limit(10);
-
-        if (commentsData) {
-          const formattedComments: Comment[] = commentsData.map((c: any) => ({
-            id: c.id,
-            author: c.author_name || 'Anonymous',
-            authorAvatar: (c.author_name || 'A').slice(0, 2).toUpperCase(),
-            date: new Date(c.created_at).toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            }),
-            content: c.content,
-            likes: 0,
-          }));
-          setComments(formattedComments);
-          // ✅ FIX: Use setPost instead of setPostData
-          setPost(prev => prev ? { ...prev, commentsCount: formattedComments.length } : null);
-        }
-
-        // 8. Fetch related posts
-        const { data: relatedData } = await supabase
+      // 4. Fetch related posts (same tags)
+      if (postData.tags && postData.tags.length > 0) {
+        const { data: relatedData, error: relatedError } = await supabase
           .from('blog_posts')
-          .select('*')
+          .select('id, slug, title, excerpt, cover_image, published_at, views, read_time, tags')
           .eq('is_published', true)
-          .neq('id', data.id)
+          .neq('id', postData.id)
+          .contains('tags', postData.tags.slice(0, 2))
           .limit(3)
           .order('published_at', { ascending: false });
 
-        if (relatedData) {
-          const related = relatedData.map((p: any) => ({
-            id: p.id,
-            title: p.title,
-            slug: p.slug,
-            excerpt: p.excerpt || p.content?.substring(0, 100) + '...' || '',
-            content: p.content || '',
-            author: p.author_name || 'AI Seeker Team',
-            authorAvatar: (p.author_name || 'A').charAt(0).toUpperCase(),
-            authorRole: p.author_role || 'Contributor',
-            authorBio: '',
-            category: 'Technical',
-            tags: ['AI Training'],
-            readTime: Math.max(3, Math.round((p.content?.split(/\s+/).length || 500) / 200)),
-            views: p.views || 0,
-            likes: 0,
-            commentsCount: 0,
-            date: new Date(p.published_at || p.created_at).toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            }),
-            published_at: p.published_at || p.created_at,
-            isPopular: (p.views || 0) > 1000,
-            isNew: false,
-          }));
-          setRelatedPosts(related);
+        if (!relatedError && relatedData) {
+          setRelatedPosts(relatedData);
         }
-
-        // 9. Increment view count
-        await supabase
-          .from('blog_posts')
-          .update({ views: (data.views || 0) + 1 })
-          .eq('id', data.id);
-
-        // 10. Check if saved
-        if (user) {
-          const { data: savedData } = await supabase
-            .from('saved_blog_posts')
-            .select('id')
-            .eq('user_id', user.id)
-            .eq('blog_post_id', data.id)
-            .maybeSingle();
-
-          setIsSaved(!!savedData);
-        }
-
-      } catch (error: any) {
-        console.error('Error fetching blog post:', error);
-        addError('Failed to load article');
-        router.push('/blog');
-      } finally {
-        setIsLoading(false);
       }
-    };
 
-    if (slug) {
-      fetchPost();
-    }
-  }, [slug, supabase, addError, router, user]);
-
-  const handleLike = async () => {
-    if (!post || !user) {
-      addError('Please sign in to like posts');
-      return;
-    }
-
-    try {
-      if (isLiked) {
-        setLikesCount(prev => prev - 1);
-        setIsLiked(false);
-        await supabase
-          .from('blog_post_likes')
-          .delete()
+      // 5. Check if saved
+      if (user) {
+        const { data: savedData } = await supabase
+          .from('saved_blog_posts')
+          .select('id')
           .eq('user_id', user.id)
-          .eq('blog_post_id', post.id);
-      } else {
-        setLikesCount(prev => prev + 1);
-        setIsLiked(true);
-        await supabase
-          .from('blog_post_likes')
-          .insert({
-            user_id: user.id,
-            blog_post_id: post.id,
-          });
+          .eq('post_id', postData.id)
+          .maybeSingle();
+
+        setIsSaved(!!savedData);
       }
+
+      // 6. Check if liked
+      if (user) {
+        const { data: likedData } = await supabase
+          .from('blog_likes')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('post_id', postData.id)
+          .maybeSingle();
+
+        setIsLiked(!!likedData);
+      }
+
+      // 7. Get like count
+      const { count: likesCount } = await supabase
+        .from('blog_likes')
+        .select('*', { count: 'exact', head: true })
+        .eq('post_id', postData.id);
+
+      setLikeCount(likesCount || 0);
+
     } catch (error: any) {
-      console.error('Error toggling like:', error);
-      addError('Failed to update like status');
+      console.error('Error fetching blog post:', error);
+      addError('Failed to load article');
+      router.push('/blog');
+    } finally {
+      setIsLoading(false);
     }
-  };
+  }, [slug, supabase, addError, router, user, viewTracked]);
 
-  const handleCopyLink = () => {
-    if (typeof window !== 'undefined') {
-      navigator.clipboard.writeText(window.location.href);
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 2000);
+  useEffect(() => {
+    if (slug) {
+      fetchBlogPost();
     }
-  };
+  }, [slug, fetchBlogPost]);
 
-  const toggleSave = async () => {
-    if (!post || !user) {
-      addError('Please sign in to save posts');
+  // ============================================
+  // HANDLE SAVE POST
+  // ============================================
+
+  const toggleSavePost = async () => {
+    if (!user) {
+      addError('Please sign in to save articles');
+      router.push('/sign-in');
       return;
     }
+
+    if (!post) return;
+
+    setIsSaving(true);
 
     try {
       if (isSaved) {
-        await supabase
+        const { error } = await supabase
           .from('saved_blog_posts')
           .delete()
           .eq('user_id', user.id)
-          .eq('blog_post_id', post.id);
+          .eq('post_id', post.id);
 
+        if (error) throw error;
         setIsSaved(false);
-        addSuccess('Post removed from saved');
+        addSuccess('Article removed from saved list');
       } else {
-        await supabase
+        const { error } = await supabase
           .from('saved_blog_posts')
           .insert({
             user_id: user.id,
-            blog_post_id: post.id,
+            post_id: post.id,
           });
 
+        if (error) throw error;
         setIsSaved(true);
-        addSuccess('Post saved successfully');
+        addSuccess('Article saved successfully');
       }
     } catch (error: any) {
       console.error('Error toggling saved post:', error);
       addError('Failed to update saved status');
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const handleCommentSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!post || !commentText.trim() || !authorName.trim()) return;
+  // ============================================
+  // HANDLE LIKE POST
+  // ============================================
 
+  const toggleLikePost = async () => {
     if (!user) {
-      addError('Please sign in to comment');
+      addError('Please sign in to like articles');
+      router.push('/sign-in');
       return;
     }
+
+    if (!post) return;
+
+    setIsLiking(true);
+
+    try {
+      if (isLiked) {
+        const { error } = await supabase
+          .from('blog_likes')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('post_id', post.id);
+
+        if (error) throw error;
+        setIsLiked(false);
+        setLikeCount(prev => prev - 1);
+        addSuccess('Like removed');
+      } else {
+        const { error } = await supabase
+          .from('blog_likes')
+          .insert({
+            user_id: user.id,
+            post_id: post.id,
+          });
+
+        if (error) throw error;
+        setIsLiked(true);
+        setLikeCount(prev => prev + 1);
+        addSuccess('Liked!');
+      }
+    } catch (error: any) {
+      console.error('Error toggling like:', error);
+      addError('Failed to update like status');
+    } finally {
+      setIsLiking(false);
+    }
+  };
+
+  // ============================================
+  // HANDLE COMMENT
+  // ============================================
+
+  const handleCommentSubmit = async () => {
+    if (!user) {
+      addError('Please sign in to comment');
+      router.push('/sign-in');
+      return;
+    }
+
+    if (!commentText.trim()) {
+      addError('Please enter a comment');
+      return;
+    }
+
+    if (!post) return;
 
     setIsSubmittingComment(true);
 
@@ -367,28 +401,30 @@ export default function BlogPostPage() {
       const { data, error } = await supabase
         .from('blog_comments')
         .insert({
-          blog_post_id: post.id,
+          post_id: post.id,
           user_id: user.id,
-          author_name: authorName,
-          content: commentText,
+          content: commentText.trim(),
+          is_approved: true,
         })
-        .select()
+        .select(`
+          *,
+          profiles!blog_comments_user_id_fkey (
+            full_name,
+            avatar_url
+          )
+        `)
         .single();
 
       if (error) throw error;
 
+      const profile = data.profiles || {};
       const newComment: Comment = {
-        id: data.id,
-        author: data.author_name,
-        authorAvatar: data.author_name.slice(0, 2).toUpperCase(),
-        date: 'Just now',
-        content: data.content,
-        likes: 0,
+        ...data,
+        user_name: profile.full_name || 'Anonymous',
+        user_avatar: profile.avatar_url || null,
       };
 
-      setComments([newComment, ...comments]);
-      // Update comments count when a new comment is added
-      setPost(prev => prev ? { ...prev, commentsCount: prev.commentsCount + 1 } : null);
+      setComments(prev => [...prev, newComment]);
       setCommentText('');
       addSuccess('Comment posted successfully');
     } catch (error: any) {
@@ -399,288 +435,443 @@ export default function BlogPostPage() {
     }
   };
 
-  // Loading state
+  // ============================================
+  // HANDLE SHARE
+  // ============================================
+
+  const handleShare = () => {
+    setIsShareDialogOpen(true);
+  };
+
+  const handleCopyLink = async () => {
+    const url = `${window.location.origin}/blog/${post?.slug}`;
+    await navigator.clipboard.writeText(url);
+    setIsCopied(true);
+    setTimeout(() => setIsCopied(false), 2000);
+  };
+
+  // ============================================
+  // GET TIME AGO
+  // ============================================
+
+  const getTimeAgo = (dateString: string) => {
+    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
+    if (diff < 60) return `${diff}m ago`;
+    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
+    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
+
+  // ============================================
+  // FORMAT CONTENT (Simple markdown to HTML)
+  // ============================================
+
+  const formatContent = (content: string) => {
+    if (!content) return '';
+    // Simple formatting - replace newlines with <br> tags
+    return content.split('\n').map((line, i) => {
+      // Check if line is a heading (starts with #)
+      if (line.startsWith('# ')) {
+        return <h2 key={i} className="text-2xl font-bold mt-6 mb-3">{line.slice(2)}</h2>;
+      }
+      if (line.startsWith('## ')) {
+        return <h3 key={i} className="text-xl font-bold mt-5 mb-2">{line.slice(3)}</h3>;
+      }
+      if (line.startsWith('### ')) {
+        return <h4 key={i} className="text-lg font-bold mt-4 mb-2">{line.slice(4)}</h4>;
+      }
+      // Check if line is a list item
+      if (line.startsWith('- ')) {
+        return <li key={i} className="ml-4 text-muted-foreground">{line.slice(2)}</li>;
+      }
+      if (line.startsWith('* ')) {
+        return <li key={i} className="ml-4 text-muted-foreground">{line.slice(2)}</li>;
+      }
+      // Empty line
+      if (!line.trim()) {
+        return <br key={i} />;
+      }
+      // Regular paragraph
+      return <p key={i} className="text-muted-foreground leading-relaxed mb-3">{line}</p>;
+    });
+  };
+
+  // ============================================
+  // LOADING STATE
+  // ============================================
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
-        <div className="border-b bg-muted/20">
-          <div className="container mx-auto px-4 py-3 max-w-5xl">
-            <Skeleton className="h-4 w-48" />
+      <div className="min-h-screen bg-background">
+        <div className="container mx-auto px-4 py-8 max-w-4xl">
+          <Skeleton className="h-8 w-32 mb-6" />
+          <Skeleton className="h-12 w-full mb-4" />
+          <div className="flex gap-4 mb-6">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-4 w-32" />
           </div>
-        </div>
-        <div className="container mx-auto px-4 py-8 max-w-5xl">
-          <div className="grid lg:grid-cols-4 gap-8">
-            <div className="lg:col-span-3 space-y-6">
-              <Skeleton className="h-12 w-3/4" />
-              <Skeleton className="h-6 w-1/2" />
-              <Skeleton className="h-64 w-full rounded-xl" />
-              <Skeleton className="h-48 w-full rounded-xl" />
-            </div>
-            <div className="lg:col-span-1 space-y-4">
-              <Skeleton className="h-48 w-full rounded-xl" />
-              <Skeleton className="h-32 w-full rounded-xl" />
-            </div>
+          <Skeleton className="h-64 w-full rounded-xl mb-6" />
+          <div className="space-y-4">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/4" />
           </div>
         </div>
       </div>
     );
   }
 
-  if (!post) return null;
+  if (!post) {
+    return null;
+  }
+
+  // ============================================
+  // MAIN RENDER
+  // ============================================
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-
-      {/* Top Breadcrumb */}
-      <div className="border-b bg-muted/20">
-        <div className="container mx-auto px-4 py-3 max-w-5xl">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Link href="/" className="hover:text-primary transition-colors">Home</Link>
-            <ChevronRight className="h-3 w-3" />
-            <Link href="/blog" className="hover:text-primary transition-colors">AI Insights & Blog</Link>
-            <ChevronRight className="h-3 w-3" />
-            <span className="text-foreground font-medium truncate">{post.title}</span>
+    <TooltipProvider>
+      <div className="min-h-screen bg-background text-foreground">
+        {/* Top Bar */}
+        <div className="border-b bg-muted/20">
+          <div className="container mx-auto px-4 py-3 max-w-4xl">
+            <Link
+              href="/blog"
+              className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors group"
+            >
+              <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" />
+              Back to Blog
+            </Link>
           </div>
-        </div>
-      </div>
-
-      <div className="container mx-auto px-4 py-8 max-w-5xl">
-
-        {/* Navigation Back */}
-        <div className="mb-6">
-          <Link href="/blog" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors group">
-            <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
-            Back to Articles
-          </Link>
         </div>
 
         {/* Article Header */}
-        <header className="space-y-4 mb-8">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="text-[10px] px-2.5 py-0.5 bg-primary/10 text-primary border-primary/20">
-              {post.category}
-            </Badge>
-            {post.isPopular && (
-              <Badge variant="outline" className="text-[10px] px-2 py-0.5 text-amber-500 border-amber-500/30 gap-1">
-                <Star className="h-2.5 w-2.5 fill-current" /> Popular Insight
-              </Badge>
-            )}
-          </div>
-
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">
-            {post.title}
-          </h1>
-
-          <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-            {post.excerpt}
-          </p>
-
-          {/* Author & Meta Row */}
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t text-xs text-muted-foreground">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-xs text-primary shrink-0">
-                {post.authorAvatar}
-              </div>
-              <div>
-                <div className="font-semibold text-foreground">{post.author}</div>
-                <div className="text-[11px] text-muted-foreground">{post.authorRole}</div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4 text-[11px]">
-              <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {post.date}</span>
-              <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {post.readTime} min read</span>
-              <span className="flex items-center gap-1"><Eye className="h-3 w-3" /> {post.views.toLocaleString()} reads</span>
-            </div>
-          </div>
-        </header>
-
-        <div className="grid lg:grid-cols-4 gap-8">
-
-          {/* Article Main Body */}
-          <main className="lg:col-span-3 space-y-8">
-
-            {/* HTML Article Content */}
-            <article className="prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-relaxed text-foreground space-y-4">
-              <div dangerouslySetInnerHTML={{ __html: post.content }} />
-            </article>
-
-            {/* Article Tags */}
-            <div className="flex flex-wrap items-center gap-2 pt-6 border-t">
-              <span className="text-xs text-muted-foreground flex items-center gap-1 mr-1">
-                <Tag className="h-3.5 w-3.5" /> Topics:
-              </span>
+        <article className="container mx-auto px-4 py-8 max-w-4xl">
+          {/* Tags */}
+          {post.tags && post.tags.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-4">
               {post.tags.map((tag) => (
-                <Badge key={tag} variant="outline" className="text-[11px] px-2 py-0.5 hover:border-primary cursor-pointer transition-colors">
-                  #{tag}
+                <Badge key={tag} variant="secondary" className="text-xs">
+                  {tag}
                 </Badge>
               ))}
             </div>
+          )}
 
-            {/* Author Bio Card */}
-            <div className="p-5 rounded-xl bg-muted/30 border space-y-2">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-xs text-primary shrink-0">
-                  {post.authorAvatar}
-                </div>
-                <div>
-                  <div className="font-bold text-xs sm:text-sm">{post.author}</div>
-                  <div className="text-[11px] text-muted-foreground">{post.authorRole}</div>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground leading-normal pl-13">
-                {post.authorBio}
-              </p>
+          {/* Title */}
+          <h1 className="text-3xl md:text-4xl lg:text-5xl font-extrabold tracking-tight mb-4">
+            {post.title}
+          </h1>
+
+          {/* Meta */}
+          <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground mb-6">
+            <span className="flex items-center gap-1.5">
+              <User className="h-4 w-4" />
+              {post.author_name}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Calendar className="h-4 w-4" />
+              {post.published_at && getTimeAgo(post.published_at)}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Clock className="h-4 w-4" />
+              {post.read_time || 5} min read
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Eye className="h-4 w-4" />
+              {post.views} views
+            </span>
+          </div>
+
+          {/* Cover Image */}
+          {post.cover_image && (
+            <div className="relative aspect-video rounded-xl overflow-hidden mb-8 bg-muted/20">
+              <img
+                src={post.cover_image}
+                alt={post.featured_image_alt || post.title}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
+
+          {/* Author Card */}
+          <div className="flex items-center gap-4 p-4 rounded-xl bg-muted/20 border mb-8">
+            <div className="w-12 h-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-lg font-bold text-primary">
+              {post.author_avatar ? (
+                <img src={post.author_avatar} alt={post.author_name} className="w-full h-full object-cover rounded-full" />
+              ) : (
+                post.author_name?.charAt(0) || 'A'
+              )}
+            </div>
+            <div>
+              <div className="font-semibold text-sm">{post.author_name}</div>
+              <div className="text-xs text-muted-foreground">{post.author_role || 'Contributor'}</div>
+              {post.author_bio && (
+                <p className="text-xs text-muted-foreground mt-1">{post.author_bio}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Article Content */}
+          <div className="prose prose-sm sm:prose-base prose-headings:font-bold prose-a:text-primary prose-img:rounded-xl max-w-none mb-8">
+            {formatContent(post.content)}
+          </div>
+
+          {/* Engagement Actions */}
+          <div className="flex flex-wrap items-center gap-4 pt-6 border-t">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={toggleLikePost}
+                disabled={isLiking}
+                className={cn(
+                  'flex items-center gap-2 px-4 py-2 rounded-xl border transition-all',
+                  isLiked
+                    ? 'bg-rose-500/10 border-rose-500/30 text-rose-500'
+                    : 'hover:bg-muted border-border/60 text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <Heart className={cn('h-4 w-4', isLiked && 'fill-rose-500')} />
+                <span className="text-sm font-medium">{likeCount}</span>
+              </button>
             </div>
 
-            {/* AI Seeker Marketplace Action CTA */}
-            <div className="p-6 rounded-xl bg-gradient-to-br from-primary/10 via-background to-background border border-primary/30 space-y-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-primary">
-                <Sparkles className="h-4 w-4" /> Ready to apply these techniques?
+            <button
+              onClick={toggleSavePost}
+              disabled={isSaving}
+              className={cn(
+                'flex items-center gap-2 px-4 py-2 rounded-xl border transition-all',
+                isSaved
+                  ? 'bg-primary/10 border-primary/30 text-primary'
+                  : 'hover:bg-muted border-border/60 text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {isSaved ? (
+                <BookmarkCheck className="h-4 w-4" />
+              ) : (
+                <Bookmark className="h-4 w-4" />
+              )}
+              <span className="text-sm font-medium">{isSaved ? 'Saved' : 'Save'}</span>
+            </button>
+
+            <button
+              onClick={handleShare}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-all"
+            >
+              <Share2 className="h-4 w-4" />
+              <span className="text-sm font-medium">Share</span>
+            </button>
+
+            {post.tags && post.tags.length > 0 && (
+              <div className="flex items-center gap-2 ml-auto">
+                <span className="text-xs text-muted-foreground">Tags:</span>
+                {post.tags.slice(0, 3).map((tag) => (
+                  <Badge key={tag} variant="outline" className="text-[10px]">
+                    {tag}
+                  </Badge>
+                ))}
               </div>
-              <h3 className="text-base font-bold tracking-tight">
-                Put your evaluation skills to work on paid AI Seeker tasks
-              </h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Complete verified skill assessments in our Academy sandbox to unlock live AI evaluation gigs paying $30 - $60/hr.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Button size="sm" asChild className="text-xs font-bold gap-1.5 h-8">
-                  <Link href="/academy">
-                    <GraduationCap className="h-3.5 w-3.5" /> Take Skill Assessment
-                  </Link>
-                </Button>
-                <Button variant="outline" size="sm" asChild className="text-xs gap-1.5 h-8">
-                  <Link href="/jobs">
-                    <Briefcase className="h-3.5 w-3.5" /> Explore AI Tasks
-                  </Link>
-                </Button>
-              </div>
+            )}
+          </div>
+
+          {/* Comments Section */}
+          <section className="mt-12 pt-8 border-t">
+            <div className="flex items-center gap-3 mb-6">
+              <MessageSquare className="h-5 w-5 text-primary" />
+              <h2 className="text-xl font-bold">
+                Comments ({comments.length})
+              </h2>
             </div>
 
-            {/* Comments Section */}
-            <section className="space-y-6 pt-4">
-              <div className="flex items-center justify-between border-b pb-3">
-                <h3 className="text-base font-bold tracking-tight flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-primary" /> Community Discussion ({post.commentsCount || comments.length})
-                </h3>
-              </div>
-
-              {/* Add Comment Form */}
-              <form onSubmit={handleCommentSubmit} className="p-4 rounded-xl bg-background border space-y-3">
-                <h4 className="text-xs font-bold text-foreground">Leave a response</h4>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <Input
-                    placeholder="Your name"
-                    value={authorName}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAuthorName(e.target.value)}
-                    className="text-xs h-8"
-                    required
-                  />
-                </div>
+            {/* Comment Form */}
+            {user ? (
+              <div className="mb-6 space-y-3">
                 <Textarea
-                  placeholder="Share your perspective or ask a question about this article..."
+                  placeholder="Share your thoughts on this article..."
                   value={commentText}
-                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCommentText(e.target.value)}
+                  onChange={(e) => setCommentText(e.target.value)}
                   rows={3}
-                  className="text-xs min-h-[70px]"
-                  required
+                  className="resize-none"
                 />
                 <div className="flex justify-end">
-                  <Button type="submit" size="sm" className="text-xs gap-1.5 h-8" disabled={isSubmittingComment}>
-                    {isSubmittingComment ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
-                    {isSubmittingComment ? 'Posting...' : 'Post Comment'}
+                  <Button
+                    onClick={handleCommentSubmit}
+                    disabled={isSubmittingComment || !commentText.trim()}
+                    size="sm"
+                    className="gap-2"
+                  >
+                    {isSubmittingComment ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Posting...
+                      </>
+                    ) : (
+                      <>
+                        <MessageSquare className="h-4 w-4" />
+                        Post Comment
+                      </>
+                    )}
                   </Button>
                 </div>
-              </form>
+              </div>
+            ) : (
+              <div className="p-4 rounded-xl bg-muted/20 border text-center mb-6">
+                <p className="text-sm text-muted-foreground">
+                  <Link href="/sign-in" className="text-primary hover:underline">
+                    Sign in
+                  </Link>
+                  {' '}to join the conversation
+                </p>
+              </div>
+            )}
 
-              {/* Comments List */}
-              <div className="space-y-3">
-                {comments.map((c) => (
-                  <div key={c.id} className="p-4 rounded-xl bg-background border text-xs space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-[10px]">
-                          {c.authorAvatar}
-                        </div>
-                        <span className="font-semibold text-foreground">{c.author}</span>
+            {/* Comments List */}
+            <div className="space-y-4">
+              {comments.length > 0 ? (
+                comments.map((comment) => (
+                  <div key={comment.id} className="p-4 rounded-xl bg-muted/10 border">
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
+                        {comment.user_avatar ? (
+                          <img src={comment.user_avatar} alt={comment.user_name} className="w-full h-full object-cover rounded-full" />
+                        ) : (
+                          comment.user_name?.charAt(0) || 'U'
+                        )}
                       </div>
-                      <span className="text-[10px] text-muted-foreground">{c.date}</span>
+                      <div>
+                        <div className="font-semibold text-sm">{comment.user_name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {getTimeAgo(comment.created_at)}
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-muted-foreground leading-normal pl-8">{c.content}</p>
+                    <p className="text-sm text-muted-foreground">{comment.content}</p>
                   </div>
+                ))
+              ) : (
+                <div className="text-center py-8 text-sm text-muted-foreground">
+                  No comments yet. Be the first to share your thoughts!
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Related Posts */}
+          {relatedPosts.length > 0 && (
+            <section className="mt-12 pt-8 border-t">
+              <div className="flex items-center gap-3 mb-6">
+                <TrendingUp className="h-5 w-5 text-primary" />
+                <h2 className="text-xl font-bold">Related Articles</h2>
+              </div>
+
+              <div className="grid md:grid-cols-3 gap-4">
+                {relatedPosts.map((related) => (
+                  <Link
+                    key={related.id}
+                    href={`/blog/${related.slug}`}
+                    className="group p-4 rounded-xl border hover:border-primary/40 transition-all hover:shadow-md"
+                  >
+                    {related.cover_image && (
+                      <div className="aspect-video rounded-lg overflow-hidden mb-3 bg-muted/20">
+                        <img
+                          src={related.cover_image}
+                          alt={related.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      </div>
+                    )}
+                    <h3 className="font-semibold text-sm group-hover:text-primary transition-colors line-clamp-2">
+                      {related.title}
+                    </h3>
+                    <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
+                      {related.excerpt}
+                    </p>
+                    <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {related.read_time || 5} min
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Eye className="h-3 w-3" />
+                        {related.views}
+                      </span>
+                    </div>
+                  </Link>
                 ))}
               </div>
             </section>
+          )}
+        </article>
 
-          </main>
-
-          {/* Right Sidebar */}
-          <aside className="lg:col-span-1 space-y-4">
-            <div className="sticky top-20 space-y-4">
-
-              {/* Engagement Actions */}
-              <div className="p-4 rounded-xl bg-background border space-y-3">
-                <h4 className="font-bold text-xs text-foreground">Article Actions</h4>
-
-                <Button
-                  onClick={handleLike}
-                  variant={isLiked ? "default" : "outline"}
-                  className="w-full text-xs gap-2 h-9"
-                >
-                  <ThumbsUp className={cn("h-3.5 w-3.5", isLiked && "fill-current")} />
-                  {isLiked ? 'Helpful' : 'Mark as Helpful'} ({likesCount})
+        {/* Share Dialog */}
+        <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Share this article</DialogTitle>
+              <DialogDescription>
+                Share "{post?.title}" with your network
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="flex gap-2">
+                <Input
+                  value={`${window.location.origin}/blog/${post?.slug}`}
+                  readOnly
+                  className="flex-1"
+                />
+                <Button variant="outline" onClick={handleCopyLink}>
+                  {isCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 </Button>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" size="sm" onClick={handleCopyLink} className="text-xs gap-1.5 h-8">
-                    {isCopied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                    {isCopied ? 'Copied' : 'Share'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={toggleSave}
-                    className="text-xs gap-1.5 h-8"
-                  >
-                    <Bookmark className={cn("h-3 w-3", isSaved && "fill-primary text-primary")} />
-                    {isSaved ? 'Saved' : 'Bookmark'}
-                  </Button>
-                </div>
               </div>
-
-              {/* Related Insights */}
-              {relatedPosts.length > 0 && (
-                <div className="p-4 rounded-xl bg-background border space-y-3">
-                  <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
-                    <Lightbulb className="h-3.5 w-3.5 text-amber-500" /> Related Insights
-                  </h4>
-                  <div className="space-y-2">
-                    {relatedPosts.map((rp) => (
-                      <Link
-                        key={rp.id}
-                        href={`/blog/${rp.slug}`}
-                        className="block p-2.5 rounded-lg hover:bg-muted/40 transition-colors group space-y-1 border border-transparent hover:border-border"
-                      >
-                        <div className="font-semibold text-xs group-hover:text-primary transition-colors line-clamp-2">
-                          {rp.title}
-                        </div>
-                        <div className="text-[10px] text-muted-foreground flex items-center gap-2">
-                          <span>{rp.date}</span>
-                          <span>•</span>
-                          <span>{rp.readTime} min read</span>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1 gap-2"
+                  onClick={() => {
+                    window.open(
+                      `https://twitter.com/intent/tweet?text=${post?.title}&url=${window.location.origin}/blog/${post?.slug}`,
+                      '_blank'
+                    );
+                  }}
+                >
+                  <FaTwitter className="h-4 w-4" />
+                  Twitter
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1 gap-2"
+                  onClick={() => {
+                    window.open(
+                      `https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/blog/${post?.slug}`,
+                      '_blank'
+                    );
+                  }}
+                >
+                  <FaLinkedin className="h-4 w-4" />
+                  LinkedIn
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1 gap-2"
+                  onClick={() => {
+                    window.open(
+                      `mailto:?subject=${post?.title}&body=Check out this article: ${window.location.origin}/blog/${post?.slug}`,
+                      '_blank'
+                    );
+                  }}
+                >
+                  <Mail className="h-4 w-4" />
+                  Email
+                </Button>
+              </div>
             </div>
-          </aside>
-
-        </div>
+          </DialogContent>
+        </Dialog>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }
