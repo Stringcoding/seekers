@@ -1,34 +1,39 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
-  Newspaper,
   Search,
-  ChevronDown,
-  Sparkles,
-  Clock,
-  Zap,
-  X,
-  Eye,
-  Bookmark,
-  ArrowRight,
-  TrendingUp,
   Calendar,
+  Clock,
+  Eye,
   User,
-  LayoutGrid,
+  Tag,
+  ChevronRight,
+  ChevronDown,
+  X,
+  Loader2,
+  Sparkles,
+  TrendingUp,
+  ArrowLeft,
+  Grid3x3,
   List,
+  RefreshCw,
+  Filter,
   SlidersHorizontal,
-  GraduationCap,
-  Code,
-  Shield,
-  Users,
-  Brain,
-  Star,
-  CheckCircle2,
+  BookOpen,
+  MessageSquare,
+  Heart,
   Share2,
-  Loader2
+  Copy,
+  Check,
+  AlertCircle,
+  Zap,
+  Flame,
+  Star,
 } from 'lucide-react';
+import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -37,31 +42,66 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 // =============================================
 // TYPES
 // =============================================
 
-export interface BlogPost {
+interface BlogPost {
   id: string;
-  title: string;
   slug: string;
+  title: string;
   excerpt: string;
-  author: string;
-  authorAvatar: string;
-  authorRole: string;
-  category: string;
-  tags: string[];
-  readTime: number;
+  content: string;
+  cover_image: string | null;
+  author_id: string | null;
+  read_time: number | null;
   views: number;
-  likes: number;
-  date: string;
-  published_at: string;
-  isFeatured: boolean;
-  isPopular: boolean;
-  isNew: boolean;
-  content?: string;
-  coverImage?: string;
+  is_published: boolean;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+  tags: string[];
+  category: string;
+  meta_description: string | null;
+  featured_image_alt: string | null;
+  // Joined fields
+  author_name?: string;
+  author_avatar?: string;
+  author_role?: string;
+  comment_count?: number;
+  like_count?: number;
+  is_saved?: boolean;
+}
+
+interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  count: number;
+}
+
+interface Stats {
+  total: number;
+  published: number;
+  draft: number;
+  total_views: number;
+  categories: number;
 }
 
 // =============================================
@@ -69,186 +109,241 @@ export interface BlogPost {
 // =============================================
 
 const CATEGORIES = [
-  { name: 'All', icon: <Newspaper className="h-3.5 w-3.5" /> },
-  { name: 'Career Guide', icon: <GraduationCap className="h-3.5 w-3.5" /> },
-  { name: 'Technical', icon: <Code className="h-3.5 w-3.5" /> },
-  { name: 'Platform Reviews', icon: <Brain className="h-3.5 w-3.5" /> },
-  { name: 'Ethics & Safety', icon: <Shield className="h-3.5 w-3.5" /> },
-];
-
-const POPULAR_TAGS = [
-  'RLHF', 'Prompt Engineering', 'Python', 'Outlier', 'Scale AI',
-  'STEM PhD', 'Red Teaming', 'DataAnnotation', 'Remote Work'
+  'All',
+  'AI Training',
+  'Career Guide',
+  'Industry News',
+  'Tips & Tricks',
+  'Company Spotlight',
+  'Remote Work',
+  'Interviews',
+  'AI Safety',
+  'Productivity',
+  'Community',
 ];
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
-  { value: 'popular', label: 'Most Read' },
   { value: 'oldest', label: 'Oldest First' },
+  { value: 'popular', label: 'Most Popular' },
+  { value: 'trending', label: 'Trending' },
 ];
+
+const ITEMS_PER_PAGE = 9;
 
 // =============================================
 // COMPONENT
 // =============================================
 
 export default function BlogPage() {
-
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [sortBy, setSortBy] = useState('newest');
-  const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [showFilters, setShowFilters] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedSort, setSelectedSort] = useState('newest');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [savedPosts, setSavedPosts] = useState<Set<string>>(new Set());
+  const [selectedPost, setSelectedPost] = useState<BlogPost | null>(null);
+  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
+  const [featuredPost, setFeaturedPost] = useState<BlogPost | null>(null);
 
-  // Fetch blog posts from Supabase
+  // ============================================
+  // KEYBOARD SHORTCUTS
+  // ============================================
+
   useEffect(() => {
-    const fetchPosts = async () => {
-      setIsLoading(true);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+      if (e.key === 'Escape' && searchQuery) {
+        setSearchQuery('');
+        searchInputRef.current?.blur();
+      }
+    };
 
-      try {
-        const { data, error } = await supabase
-          .from('blog_posts')
-          .select('*')
-          .eq('is_published', true)
-          .order('published_at', { ascending: false });
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [searchQuery]);
 
-        if (error) throw error;
+  // ============================================
+  // FETCH BLOG POSTS
+  // ============================================
 
-        // Transform blog posts
-        const transformedPosts: BlogPost[] = (data || []).map((post: any) => {
-          // Parse tags
-          let tags: string[] = ['AI Training', 'RLHF'];
-          try {
-            if (post.tags) {
-              tags = Array.isArray(post.tags) ? post.tags : JSON.parse(post.tags);
-            }
-          } catch {
-            tags = ['AI Training', 'RLHF'];
+  const fetchBlogPosts = useCallback(async () => {
+    setIsLoading(true);
+
+    try {
+      // Build query for posts
+      let query = supabase
+        .from('blog_posts')
+        .select(`
+          *,
+          profiles!blog_posts_author_id_fkey (
+            full_name,
+            avatar_url,
+            role
+          )
+        `)
+        .eq('is_published', true)
+        .order('published_at', { ascending: false });
+
+      // Apply search
+      if (searchQuery) {
+        const searchTerm = searchQuery.trim();
+        query = query.or(
+          `title.ilike.%${searchTerm}%,` +
+          `excerpt.ilike.%${searchTerm}%,` +
+          `content.ilike.%${searchTerm}%,` +
+          `tags.cs.{${searchTerm}}`
+        );
+      }
+
+      // Apply category filter
+      if (selectedCategory !== 'All') {
+        query = query.contains('tags', [selectedCategory]);
+      }
+
+      // Apply sorting
+      switch (selectedSort) {
+        case 'newest':
+          query = query.order('published_at', { ascending: false });
+          break;
+        case 'oldest':
+          query = query.order('published_at', { ascending: true });
+          break;
+        case 'popular':
+          query = query.order('views', { ascending: false });
+          break;
+        case 'trending':
+          query = query.order('views', { ascending: false }).order('published_at', { ascending: false });
+          break;
+        default:
+          query = query.order('published_at', { ascending: false });
+      }
+
+      // Pagination
+      const from = (currentPage - 1) * ITEMS_PER_PAGE;
+      const to = from + ITEMS_PER_PAGE - 1;
+      query = query.range(from, to);
+
+      const { data: postsData, error: postsError } = await query;
+
+      if (postsError) throw postsError;
+
+      // Transform posts with author data
+      const transformedPosts: BlogPost[] = (postsData || []).map((post: any) => {
+        const profile = post.profiles || {};
+        return {
+          ...post,
+          author_name: profile.full_name || 'Anonymous',
+          author_avatar: profile.avatar_url || undefined,
+          author_role: profile.role || 'Contributor',
+          comment_count: 0,
+          like_count: 0,
+        };
+      });
+
+      setPosts(transformedPosts);
+
+      // Get featured post (most viewed)
+      if (transformedPosts.length > 0) {
+        setFeaturedPost(transformedPosts[0]);
+      }
+
+      // Fetch categories with counts
+      const { data: categoriesData, error: categoriesError } = await supabase
+        .from('blog_posts')
+        .select('tags')
+        .eq('is_published', true);
+
+      if (!categoriesError && categoriesData) {
+        const categoryCounts: Record<string, number> = {};
+        categoriesData.forEach((post: any) => {
+          if (post.tags && Array.isArray(post.tags)) {
+            post.tags.forEach((tag: string) => {
+              categoryCounts[tag] = (categoryCounts[tag] || 0) + 1;
+            });
           }
-
-          // Determine category
-          let category = 'Technical';
-          if (post.category) {
-            const catMap: Record<string, string> = {
-              'career': 'Career Guide',
-              'safety': 'Ethics & Safety',
-              'stem': 'Technical',
-              'code': 'Technical',
-              'prompt': 'Technical',
-              'languages': 'Technical',
-              'review': 'Platform Reviews',
-            };
-            category = catMap[post.category] || 'Technical';
-          }
-
-          // Calculate read time
-          const wordCount = post.content ? post.content.split(/\s+/).length : 500;
-          const readTime = Math.max(3, Math.round(wordCount / 200));
-
-          // Format date
-          const date = new Date(post.published_at || post.created_at);
-          const formattedDate = date.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          });
-
-          return {
-            id: post.id,
-            title: post.title,
-            slug: post.slug,
-            excerpt: post.excerpt || post.content?.substring(0, 150) + '...' || 'Read this article to learn more.',
-            author: post.author_name || 'AI Seeker Team',
-            authorAvatar: (post.author_name || 'A').charAt(0).toUpperCase(),
-            authorRole: post.author_role || 'Contributor',
-            category: category,
-            tags: tags,
-            readTime: post.read_time || readTime,
-            views: post.views || 0,
-            likes: 0,
-            date: formattedDate,
-            published_at: post.published_at || post.created_at,
-            isFeatured: post.is_featured || false,
-            isPopular: (post.views || 0) > 1000,
-            isNew: new Date(post.published_at || post.created_at) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-            content: post.content,
-            coverImage: post.cover_image,
-          };
         });
 
-        setPosts(transformedPosts);
+        const categoryList: Category[] = [
+          { id: 'all', name: 'All', slug: 'all', count: categoriesData.length },
+          ...Object.entries(categoryCounts)
+            .map(([name, count]) => ({
+              id: name.toLowerCase().replace(/\s+/g, '-'),
+              name,
+              slug: name.toLowerCase().replace(/\s+/g, '-'),
+              count,
+            }))
+            .sort((a, b) => b.count - a.count)
+        ];
 
-      } catch (error: any) {
-        console.error('Error fetching blog posts:', error);
-        addError('Failed to load blog posts');
-      } finally {
-        setIsLoading(false);
+        setCategories(categoryList);
       }
-    };
 
-    fetchPosts();
-  }, [supabase, addError]);
+      // Calculate stats
+      const total = postsData?.length || 0;
+      const published = postsData?.filter((p: any) => p.is_published).length || 0;
+      const draft = postsData?.filter((p: any) => !p.is_published).length || 0;
+      const totalViews = postsData?.reduce((sum: number, p: any) => sum + (p.views || 0), 0) || 0;
 
-  // Check saved posts
+      setStats({
+        total,
+        published,
+        draft,
+        total_views: totalViews,
+        categories: categories.length,
+      });
+
+    } catch (error: any) {
+      console.error('Error fetching blog posts:', error);
+      addError('Failed to load blog posts');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, [supabase, addError, searchQuery, selectedCategory, selectedSort, currentPage]);
+
   useEffect(() => {
-    if (!user || posts.length === 0) return;
+    fetchBlogPosts();
+  }, [fetchBlogPosts]);
 
-    const checkSaved = async () => {
-      const postIds = posts.map(p => p.id);
-      const { data } = await supabase
-        .from('saved_blog_posts')
-        .select('blog_post_id')
-        .eq('user_id', user.id)
-        .in('blog_post_id', postIds);
+  // ============================================
+  // HANDLE SHARE
+  // ============================================
 
-      const savedSet = new Set(data?.map(item => item.blog_post_id) || []);
-      setSavedPosts(savedSet);
-    };
+  const handleShare = (post: BlogPost) => {
+    setSelectedPost(post);
+    setIsShareDialogOpen(true);
+  };
 
-    checkSaved();
-  }, [user, posts, supabase]);
+  const handleCopyLink = async () => {
+    if (!selectedPost) return;
+    const url = `${window.location.origin}/blog/${selectedPost.slug}`;
+    await navigator.clipboard.writeText(url);
+    setIsCopied(true);
+    setTimeout(() => setIsCopied(false), 2000);
+  };
 
-  // Filter posts
-  const filteredPosts = useMemo(() => {
-    return posts.filter(post => {
-      const matchesCategory = selectedCategory === 'All' || post.category === selectedCategory;
-      const matchesSearch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        post.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        post.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()));
-      const matchesTags = selectedTags.length === 0 || selectedTags.some(tag => post.tags.includes(tag));
-      return matchesCategory && matchesSearch && matchesTags;
-    });
-  }, [posts, selectedCategory, searchQuery, selectedTags]);
+  // ============================================
+  // HANDLE SAVE POST
+  // ============================================
 
-  // Sort posts
-  const sortedPosts = useMemo(() => {
-    return [...filteredPosts].sort((a, b) => {
-      switch (sortBy) {
-        case 'newest':
-          return new Date(b.published_at).getTime() - new Date(a.published_at).getTime();
-        case 'oldest':
-          return new Date(a.published_at).getTime() - new Date(b.published_at).getTime();
-        case 'popular':
-          return (b.views || 0) - (a.views || 0);
-        default:
-          return 0;
-      }
-    });
-  }, [filteredPosts, sortBy]);
-
-  const featuredPosts = posts.filter(p => p.isFeatured);
-
-  const toggleSavePost = async (postId: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
+  const toggleSavePost = async (postId: string) => {
     if (!user) {
       addError('Please sign in to save posts');
       return;
@@ -258,30 +353,34 @@ export default function BlogPage() {
 
     try {
       if (isSaved) {
-        await supabase
+        const { error } = await supabase
           .from('saved_blog_posts')
           .delete()
           .eq('user_id', user.id)
-          .eq('blog_post_id', postId);
+          .eq('post_id', postId);
+
+        if (error) throw error;
 
         setSavedPosts(prev => {
-          const newSet = new Set(prev);
-          newSet.delete(postId);
-          return newSet;
+          const next = new Set(prev);
+          next.delete(postId);
+          return next;
         });
-        addSuccess('Post removed from saved');
+        addSuccess('Post removed from saved list');
       } else {
-        await supabase
+        const { error } = await supabase
           .from('saved_blog_posts')
           .insert({
             user_id: user.id,
-            blog_post_id: postId,
+            post_id: postId,
           });
 
+        if (error) throw error;
+
         setSavedPosts(prev => {
-          const newSet = new Set(prev);
-          newSet.add(postId);
-          return newSet;
+          const next = new Set(prev);
+          next.add(postId);
+          return next;
         });
         addSuccess('Post saved successfully');
       }
@@ -291,378 +390,519 @@ export default function BlogPage() {
     }
   };
 
-  const toggleTag = (tag: string) => {
-    setSelectedTags(prev =>
-      prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]
-    );
-  };
+  // ============================================
+  // CLEAR FILTERS
+  // ============================================
 
   const clearFilters = () => {
-    setSelectedCategory('All');
-    setSelectedTags([]);
     setSearchQuery('');
+    setSelectedCategory('All');
+    setSelectedSort('newest');
+    setCurrentPage(1);
   };
 
-  const totalFilters = (selectedCategory !== 'All' ? 1 : 0) + selectedTags.length;
+  const totalFilters = (selectedCategory !== 'All' ? 1 : 0) + (searchQuery ? 1 : 0);
 
-  // Loading state
+  // ============================================
+  // GET TIME AGO
+  // ============================================
+
+  const getTimeAgo = (dateString: string) => {
+    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
+    if (diff < 60) return `${diff}m ago`;
+    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
+    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
+
+  // ============================================
+  // LOADING STATE
+  // ============================================
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
-        <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background border-b pt-12 pb-12 md:pt-16 md:pb-16">
-          <div className="container mx-auto px-4">
-            <div className="max-w-3xl mx-auto text-center space-y-3">
-              <Skeleton className="h-6 w-48 mx-auto" />
-              <Skeleton className="h-12 w-96 mx-auto" />
-              <Skeleton className="h-6 w-72 mx-auto" />
+      <div className="min-h-screen bg-background">
+        <section className="relative overflow-hidden border-b bg-gradient-to-b from-primary/5 via-background to-background pt-8 pb-12">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="max-w-3xl space-y-4">
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-10 w-64" />
+              <Skeleton className="h-4 w-96" />
             </div>
           </div>
         </section>
-        <section className="py-8">
-          <div className="container mx-auto px-4 max-w-6xl">
-            <div className="grid md:grid-cols-2 gap-4">
-              {[...Array(2)].map((_, i) => (
-                <Skeleton key={i} className="h-48 rounded-xl" />
-              ))}
-            </div>
-            <div className="grid md:grid-cols-3 gap-4 mt-6">
-              {[...Array(6)].map((_, i) => (
-                <Skeleton key={i} className="h-64 rounded-xl" />
-              ))}
-            </div>
+        <section className="container mx-auto px-4 py-8 max-w-6xl">
+          <div className="flex gap-4 mb-6">
+            <Skeleton className="h-10 flex-1" />
+            <Skeleton className="h-10 w-32" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[...Array(6)].map((_, i) => (
+              <Skeleton key={i} className="h-72 rounded-xl" />
+            ))}
           </div>
         </section>
       </div>
     );
   }
 
+  // ============================================
+  // MAIN RENDER
+  // ============================================
+
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background border-b pt-12 pb-12 md:pt-16 md:pb-16">
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-32 -right-32 w-80 h-80 bg-primary/10 rounded-full blur-3xl" />
-          <div className="absolute -bottom-32 -left-32 w-80 h-80 bg-primary/5 rounded-full blur-3xl" />
-        </div>
-
-        <div className="container mx-auto px-4 relative">
-          <div className="max-w-3xl mx-auto text-center space-y-3">
-            <Badge variant="outline" className="px-3 py-1 bg-background/80 backdrop-blur-xs border-primary/20 text-primary rounded-full text-xs font-semibold">
-              <Newspaper className="h-3.5 w-3.5 mr-1.5" />
-              AI Seeker Articles & Knowledge Base
+      {/* Hero Header */}
+      <section className="relative overflow-hidden border-b bg-gradient-to-b from-primary/5 via-background to-background pt-8 pb-12">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="max-w-3xl space-y-4">
+            <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 gap-1.5">
+              <Sparkles className="h-3.5 w-3.5" />
+              AI Seeker Blog
             </Badge>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
-              Insights for <br />
-              <span className="bg-gradient-to-r from-primary via-primary/80 to-purple-600 bg-clip-text text-transparent">
-                AI Trainers & Domain Experts
+
+            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
+              Insights & Guides for <br />
+              <span className="bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+                AI Training Careers
               </span>
             </h1>
-            <p className="text-muted-foreground text-xs sm:text-sm md:text-base leading-relaxed max-w-xl mx-auto">
-              In-depth guides, RLHF frameworks, code evaluation benchmarks, and platform pay breakdowns.
+
+            <p className="text-muted-foreground text-sm md:text-base max-w-2xl">
+              Expert advice, industry trends, and practical tips to help you succeed in the world of AI training and evaluation.
             </p>
+
+            {/* Stats */}
+            {stats && (
+              <div className="flex flex-wrap gap-6 pt-2 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <BookOpen className="h-4 w-4 text-primary" />
+                  {stats.published} articles
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Eye className="h-4 w-4 text-primary" />
+                  {stats.total_views.toLocaleString()} total views
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Tag className="h-4 w-4 text-primary" />
+                  {stats.categories} categories
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Featured Articles */}
-      {featuredPosts.length > 0 && (
-        <section className="border-b py-8 bg-muted/20">
-          <div className="container mx-auto px-4 max-w-6xl">
-            <div className="flex items-center gap-2 mb-4">
-              <Sparkles className="h-4 w-4 text-primary" />
-              <h2 className="text-base font-bold tracking-tight">Featured Articles</h2>
-              <Badge variant="secondary" className="text-[10px] bg-primary/10 text-primary">Editor's Choice</Badge>
-            </div>
-
-            <div className="grid md:grid-cols-2 gap-4">
-              {featuredPosts.slice(0, 2).map((post) => (
-                <Link key={post.id} href={`/blog/${post.slug}`} className="group block">
-                  <div className="p-5 rounded-xl bg-background border hover:border-primary/40 hover:shadow-md transition-all duration-200 flex flex-col justify-between h-full relative">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="text-[10px] font-semibold border-primary/20 text-primary">
-                            {post.category}
-                          </Badge>
-                          {post.isPopular && (
-                            <Badge variant="secondary" className="text-[10px] gap-1 bg-amber-500/10 text-amber-600 border-amber-500/20">
-                              <Star className="h-2.5 w-2.5 fill-amber-500 text-amber-500" /> Popular
-                            </Badge>
-                          )}
-                        </div>
-                        <button
-                          onClick={(e) => toggleSavePost(post.id, e)}
-                          className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                          title="Bookmark article"
-                        >
-                          <Bookmark className={cn("h-4 w-4", savedPosts.has(post.id) && "fill-primary text-primary")} />
-                        </button>
-                      </div>
-
-                      <h3 className="text-lg font-bold group-hover:text-primary transition-colors leading-snug">
-                        {post.title}
-                      </h3>
-
-                      <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                        {post.excerpt}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-4 mt-4 border-t text-[11px] text-muted-foreground">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-[10px] text-primary">
-                          {post.authorAvatar}
-                        </div>
-                        <span className="font-medium text-foreground">{post.author}</span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{post.date}</span>
-                        <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{post.readTime} min</span>
-                      </div>
-                    </div>
+      {/* Featured Post */}
+      {featuredPost && (
+        <section className="container mx-auto px-4 py-8 max-w-6xl">
+          <Link href={`/blog/${featuredPost.slug}`}>
+            <div className="relative rounded-2xl overflow-hidden border bg-gradient-to-br from-primary/5 via-background to-background hover:border-primary/40 transition-all group">
+              <div className="grid md:grid-cols-2 gap-6 p-6 md:p-8">
+                <div className="space-y-4">
+                  <Badge variant="secondary" className="text-[10px] bg-amber-500/10 text-amber-500 border-amber-500/20">
+                    <Star className="h-3 w-3 mr-1 fill-amber-500" />
+                    Featured Article
+                  </Badge>
+                  <h2 className="text-xl md:text-2xl font-bold group-hover:text-primary transition-colors line-clamp-2">
+                    {featuredPost.title}
+                  </h2>
+                  <p className="text-sm text-muted-foreground line-clamp-3">
+                    {featuredPost.excerpt}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                      <User className="h-3.5 w-3.5" />
+                      {featuredPost.author_name}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" />
+                      {featuredPost.published_at && getTimeAgo(featuredPost.published_at)}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" />
+                      {featuredPost.read_time || 5} min read
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Eye className="h-3.5 w-3.5" />
+                      {featuredPost.views} views
+                    </span>
                   </div>
-                </Link>
-              ))}
+                  <div className="flex flex-wrap gap-1.5">
+                    {featuredPost.tags?.slice(0, 3).map((tag) => (
+                      <Badge key={tag} variant="outline" className="text-[10px]">
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+                <div className="relative aspect-video md:aspect-auto rounded-xl overflow-hidden bg-muted/20">
+                  {featuredPost.cover_image ? (
+                    <img
+                      src={featuredPost.cover_image}
+                      alt={featuredPost.featured_image_alt || featuredPost.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-primary/5">
+                      <BookOpen className="h-16 w-16 text-primary/30" />
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
+          </Link>
         </section>
       )}
 
-      {/* Sticky Search & Filter Toolbar */}
-      <section className="sticky top-16 z-30 bg-background/95 backdrop-blur-md border-b">
+      {/* Search & Filters */}
+      <section className="sticky top-16 z-30 bg-background/80 backdrop-blur-xl border-b">
         <div className="container mx-auto px-4 py-3 max-w-6xl">
           <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
-
-            {/* Search Input */}
-            <div className="relative w-full md:w-80">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            {/* Search */}
+            <div className="relative flex-1 w-full">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                type="text"
-                placeholder="Search topics, skills, or tools..."
+                ref={searchInputRef}
+                placeholder="Search articles... (Ctrl+K)"
                 value={searchQuery}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-                className="pl-9 pr-3 py-1.5 h-9 text-xs bg-muted/40 border-muted rounded-lg focus-visible:ring-1 focus-visible:ring-primary"
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="pl-9 h-10 bg-background/50 border-border/60 rounded-xl"
               />
               {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                  <X className="h-3.5 w-3.5" />
+                <button
+                  onClick={() => {
+                    setSearchQuery('');
+                    searchInputRef.current?.focus();
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
                 </button>
               )}
             </div>
 
-            {/* Category Pills Scrolling Row */}
-            <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto no-scrollbar py-0.5">
-              {CATEGORIES.map((category) => (
-                <button
-                  key={category.name}
-                  onClick={() => setSelectedCategory(category.name)}
-                  className={cn(
-                    'px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all flex items-center gap-1.5 border',
-                    selectedCategory === category.name
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-background hover:bg-muted border-border text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {category.icon}
-                  {category.name}
-                </button>
-              ))}
-            </div>
+            {/* Actions */}
+            <div className="flex items-center gap-2 w-full md:w-auto justify-end">
+              {/* Category Filter */}
+              <Select value={selectedCategory} onValueChange={(value) => {
+                setSelectedCategory(value);
+                setCurrentPage(1);
+              }}>
+                <SelectTrigger className="w-[140px] h-10 rounded-xl border-border/60 bg-background/50 text-xs">
+                  <SelectValue placeholder="Category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.slice(0, 10).map((category) => (
+                    <SelectItem key={category.id} value={category.name}>
+                      {category.name} ({category.count})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            {/* Actions & View Switcher */}
-            <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
+              {/* Sort */}
+              <Select value={selectedSort} onValueChange={(value) => {
+                setSelectedSort(value);
+                setCurrentPage(1);
+              }}>
+                <SelectTrigger className="w-[130px] h-10 rounded-xl border-border/60 bg-background/50 text-xs">
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Refresh */}
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setShowFilters(!showFilters)}
-                className="h-9 text-xs gap-1.5 border-muted"
+                onClick={async () => {
+                  setIsRefreshing(true);
+                  await fetchBlogPosts();
+                  addSuccess('Posts refreshed');
+                }}
+                disabled={isRefreshing}
+                className="h-10 rounded-xl border-border/60 gap-1"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                Filter
-                {totalFilters > 0 && (
-                  <Badge variant="default" className="ml-1 h-4 px-1.5 text-[10px] rounded-full">
-                    {totalFilters}
-                  </Badge>
+                {isRefreshing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4" />
                 )}
               </Button>
 
-              <div className="flex items-center border rounded-lg p-0.5 bg-muted/20">
+              {/* View Toggle */}
+              <div className="flex border border-border/60 rounded-xl overflow-hidden">
                 <button
                   onClick={() => setViewMode('grid')}
-                  className={cn('p-1.5 rounded-md text-xs transition-colors', viewMode === 'grid' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground')}
-                  aria-label="Grid Mode"
+                  className={cn(
+                    'p-2 transition-all',
+                    viewMode === 'grid' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted text-muted-foreground'
+                  )}
+                  aria-label="Grid view"
                 >
-                  <LayoutGrid className="h-3.5 w-3.5" />
+                  <Grid3x3 className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => setViewMode('list')}
-                  className={cn('p-1.5 rounded-md text-xs transition-colors', viewMode === 'list' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground')}
-                  aria-label="List Mode"
+                  className={cn(
+                    'p-2 transition-all',
+                    viewMode === 'list' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted text-muted-foreground'
+                  )}
+                  aria-label="List view"
                 >
-                  <List className="h-3.5 w-3.5" />
+                  <List className="h-4 w-4" />
                 </button>
               </div>
-
-              <select
-                value={sortBy}
-                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
-                className="h-9 bg-background border border-muted rounded-lg px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-              >
-                {SORT_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
             </div>
           </div>
 
-          {/* Drawer Filter Panel */}
-          {showFilters && (
-            <div className="mt-3 p-4 bg-muted/30 border rounded-xl space-y-3 animate-in slide-in-from-top-2 duration-200">
-              <div className="flex items-center justify-between border-b pb-2">
-                <span className="text-xs font-semibold text-foreground">Filter Articles by Tag</span>
-                {totalFilters > 0 && (
-                  <button onClick={clearFilters} className="text-xs text-primary hover:underline flex items-center gap-1">
-                    <X className="h-3 w-3" /> Clear filters
+          {/* Active Filters */}
+          {totalFilters > 0 && (
+            <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t">
+              <span className="text-xs text-muted-foreground">Active filters:</span>
+              {selectedCategory !== 'All' && (
+                <Badge variant="secondary" className="gap-1 text-xs">
+                  {selectedCategory}
+                  <button onClick={() => { setSelectedCategory('All'); setCurrentPage(1); }}>
+                    <X className="h-3 w-3" />
                   </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {POPULAR_TAGS.map((tag) => (
-                  <button
-                    key={tag}
-                    onClick={() => toggleTag(tag)}
-                    className={cn(
-                      'px-2.5 py-1 rounded-full text-[11px] transition-colors border',
-                      selectedTags.includes(tag)
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-background hover:bg-muted border-muted text-muted-foreground'
-                    )}
-                  >
-                    #{tag}
+                </Badge>
+              )}
+              {searchQuery && (
+                <Badge variant="secondary" className="gap-1 text-xs">
+                  &quot;{searchQuery}&quot;
+                  <button onClick={() => setSearchQuery('')}>
+                    <X className="h-3 w-3" />
                   </button>
-                ))}
-              </div>
+                </Badge>
+              )}
+              <button onClick={clearFilters} className="text-xs text-primary hover:underline ml-2">
+                Clear all
+              </button>
             </div>
           )}
         </div>
       </section>
 
-      {/* Main Blog Post Listing */}
-      <section className="py-10">
-        <div className="container mx-auto px-4 max-w-6xl">
-          {/* Active Count Bar */}
-          <div className="flex items-center justify-between mb-6">
-            <p className="text-xs text-muted-foreground">
-              Showing <span className="font-semibold text-foreground">{sortedPosts.length}</span> articles
-            </p>
-            <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <TrendingUp className="h-3.5 w-3.5 text-primary" /> Regularly updated with frontier model news
-            </span>
-          </div>
-
-          {sortedPosts.length > 0 ? (
-            <div className={cn(
-              'gap-4',
-              viewMode === 'grid' ? 'grid sm:grid-cols-2 lg:grid-cols-3' : 'space-y-3'
-            )}>
-              {sortedPosts.map((post) => (
-                <Link key={post.id} href={`/blog/${post.slug}`} className="group block">
-                  <div className={cn(
-                    'p-5 rounded-xl bg-background border hover:border-primary/30 hover:shadow-xs transition-all duration-200 flex flex-col justify-between h-full relative',
-                    viewMode === 'list' && 'sm:flex-row sm:items-center sm:gap-6'
-                  )}>
-                    <div className="space-y-2.5 flex-1">
-                      <div className="flex items-center justify-between">
-                        <Badge variant="secondary" className="text-[10px] font-medium bg-muted text-muted-foreground">
-                          {post.category}
-                        </Badge>
-                        <button
-                          onClick={(e) => toggleSavePost(post.id, e)}
-                          className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          <Bookmark className={cn("h-3.5 w-3.5", savedPosts.has(post.id) && "fill-primary text-primary")} />
-                        </button>
-                      </div>
-
-                      <h3 className="font-bold text-sm sm:text-base group-hover:text-primary transition-colors leading-snug">
-                        {post.title}
-                      </h3>
-
-                      <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                        {post.excerpt}
-                      </p>
-
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        {post.tags.slice(0, 3).map(tag => (
-                          <span key={tag} className="text-[10px] text-muted-foreground bg-muted/50 px-2 py-0.5 rounded-md">
-                            #{tag}
-                          </span>
-                        ))}
-                        {post.tags.length > 3 && (
-                          <span className="text-[10px] text-muted-foreground px-1">+{post.tags.length - 3}</span>
-                        )}
-                      </div>
+      {/* Blog Posts Grid */}
+      <section className="container mx-auto px-4 py-8 max-w-6xl">
+        {posts.length > 0 ? (
+          <div className={cn(
+            'grid gap-6',
+            viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
+          )}>
+            {posts.map((post) => (
+              <div
+                key={post.id}
+                className={cn(
+                  'group bg-background rounded-xl border hover:border-primary/40 transition-all hover:shadow-lg overflow-hidden',
+                  viewMode === 'list' && 'flex flex-col md:flex-row'
+                )}
+              >
+                {/* Cover Image */}
+                <Link href={`/blog/${post.slug}`} className={cn(
+                  'relative overflow-hidden',
+                  viewMode === 'list' ? 'md:w-48 md:h-auto h-48 flex-shrink-0' : 'h-48'
+                )}>
+                  {post.cover_image ? (
+                    <img
+                      src={post.cover_image}
+                      alt={post.featured_image_alt || post.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
+                      <BookOpen className="h-12 w-12 text-primary/30" />
                     </div>
+                  )}
+                  {post.is_published && (
+                    <Badge className="absolute top-2 left-2 text-[10px] bg-emerald-500/90 border-emerald-500/30">
+                      Published
+                    </Badge>
+                  )}
+                </Link>
 
-                    <div className={cn(
-                      'flex items-center justify-between pt-3 mt-3 border-t text-[11px] text-muted-foreground',
-                      viewMode === 'list' && 'sm:border-t-0 sm:pt-0 sm:mt-0 sm:w-48 sm:flex-col sm:items-end sm:justify-center sm:gap-1'
-                    )}>
-                      <span className="font-medium text-foreground">{post.author}</span>
-                      <div className="flex items-center gap-2">
-                        <span>{post.date}</span>
-                        <span>•</span>
-                        <span>{post.readTime} min</span>
-                      </div>
+                {/* Content */}
+                <div className="p-5 flex flex-col flex-1">
+                  {/* Tags */}
+                  {post.tags && post.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-3">
+                      {post.tags.slice(0, 2).map((tag) => (
+                        <Badge key={tag} variant="secondary" className="text-[10px]">
+                          {tag}
+                        </Badge>
+                      ))}
+                      {post.tags.length > 2 && (
+                        <Badge variant="secondary" className="text-[10px]">
+                          +{post.tags.length - 2}
+                        </Badge>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Title */}
+                  <Link href={`/blog/${post.slug}`}>
+                    <h3 className="text-lg font-bold group-hover:text-primary transition-colors line-clamp-2 mb-2">
+                      {post.title}
+                    </h3>
+                  </Link>
+
+                  {/* Excerpt */}
+                  <p className="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">
+                    {post.excerpt}
+                  </p>
+
+                  {/* Meta */}
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-3 border-t">
+                    <span className="flex items-center gap-1.5">
+                      <User className="h-3.5 w-3.5" />
+                      {post.author_name}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" />
+                      {post.published_at && getTimeAgo(post.published_at)}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" />
+                      {post.read_time || 5} min
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Eye className="h-3.5 w-3.5" />
+                      {post.views}
+                    </span>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center justify-between mt-3 pt-3 border-t">
+                    <Link href={`/blog/${post.slug}`}>
+                      <Button variant="ghost" size="sm" className="text-xs gap-1 h-8">
+                        Read More
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </Link>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => handleShare(post)}
+                        className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        aria-label="Share"
+                      >
+                        <Share2 className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => toggleSavePost(post.id)}
+                        className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        aria-label={savedPosts.has(post.id) ? 'Unsave' : 'Save'}
+                      >
+                        {savedPosts.has(post.id) ? (
+                          <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                        ) : (
+                          <Star className="h-4 w-4" />
+                        )}
+                      </button>
                     </div>
                   </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            /* Empty State */
-            <div className="text-center py-16 border rounded-xl bg-muted/10 space-y-3">
-              <div className="w-12 h-12 mx-auto rounded-full bg-muted flex items-center justify-center text-muted-foreground">
-                <Newspaper className="h-6 w-6" />
+                </div>
               </div>
-              <h3 className="text-base font-bold">No articles match your criteria</h3>
-              <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-                Try searching for broader keywords or clearing your selected filters.
-              </p>
-              <Button variant="outline" size="sm" onClick={clearFilters} className="text-xs gap-1.5">
-                <X className="h-3.5 w-3.5" /> Reset All Filters
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-16 border rounded-xl bg-muted/10">
+            <BookOpen className="h-12 w-12 mx-auto text-muted-foreground/60 mb-4" />
+            <h3 className="text-lg font-semibold mb-2">No articles found</h3>
+            <p className="text-sm text-muted-foreground max-w-md mx-auto mb-6">
+              {searchQuery || selectedCategory !== 'All'
+                ? "We couldn't find any articles matching your criteria. Try adjusting your filters."
+                : "Check back soon for new articles and insights."}
+            </p>
+            {(searchQuery || selectedCategory !== 'All') && (
+              <Button variant="outline" onClick={clearFilters} className="gap-2">
+                <X className="h-4 w-4" />
+                Clear Filters
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Share Dialog */}
+      <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Share this article</DialogTitle>
+            <DialogDescription>
+              Share "{selectedPost?.title}" with your network
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <Input
+                value={`${window.location.origin}/blog/${selectedPost?.slug}`}
+                readOnly
+                className="flex-1"
+              />
+              <Button variant="outline" onClick={handleCopyLink}>
+                {isCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               </Button>
             </div>
-          )}
-        </div>
-      </section>
-
-      {/* Newsletter / Stay Updated */}
-      <section className="py-12 bg-muted/20 border-t">
-        <div className="container mx-auto px-4 max-w-2xl text-center space-y-4">
-          <Badge variant="outline" className="text-xs border-primary/20 text-primary">
-            Weekly Digest
-          </Badge>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Stay Ahead in AI Training</h2>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            Get curated platform updates, new contract alerts, and RLHF evaluation guides sent straight to your inbox.
-          </p>
-
-          <form onSubmit={(e) => e.preventDefault()} className="flex flex-col sm:flex-row gap-2 max-w-md mx-auto pt-2">
-            <Input
-              type="email"
-              placeholder="Enter your email address"
-              className="text-xs bg-background h-9 border-muted"
-              required
-            />
-            <Button size="sm" type="submit" className="text-xs font-semibold gap-1.5 h-9 shrink-0">
-              Subscribe Free
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </form>
-          <p className="text-[10px] text-muted-foreground">No spam. Unsubscribe anytime.</p>
-        </div>
-      </section>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1 gap-2"
+                onClick={() => {
+                  window.open(
+                    `https://twitter.com/intent/tweet?text=${selectedPost?.title}&url=${window.location.origin}/blog/${selectedPost?.slug}`,
+                    '_blank'
+                  );
+                }}
+              >
+                <FaTwitter className="h-4 w-4" />
+                Twitter
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1 gap-2"
+                onClick={() => {
+                  window.open(
+                    `https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/blog/${selectedPost?.slug}`,
+                    '_blank'
+                  );
+                }}
+              >
+                <FaLinkedin className="h-4 w-4" />
+                LinkedIn
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1 gap-2"
+                onClick={() => {
+                  window.open(
+                    `mailto:?subject=${selectedPost?.title}&body=Check out this article: ${window.location.origin}/blog/${selectedPost?.slug}`,
+                    '_blank'
+                  );
+                }}
+              >
+                <Mail className="h-4 w-4" />
+                Email
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
