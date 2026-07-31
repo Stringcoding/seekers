@@ -39,11 +39,14 @@ import {
   X,
   ChevronDown,
   Search,
+  Mail,
+  FileText,
 } from 'lucide-react';
 import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -71,7 +74,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { JobCard } from '@/components/jobs/job-card';
-import { CompanyLogo } from '@/components/companies/company-logo';
 
 // =============================================
 // TYPES - FULLY MATCHING YOUR SCHEMA
@@ -190,6 +192,10 @@ export default function CompanyDetailPage() {
   const slug = params.slug as string;
   const countryCode = country?.code || null;
 
+  // ============================================
+  // STATE DECLARATIONS
+  // ============================================
+  
   const [company, setCompany] = useState<Company | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaved, setIsSaved] = useState(false);
@@ -198,12 +204,12 @@ export default function CompanyDetailPage() {
   const [activeTab, setActiveTab] = useState<'jobs' | 'about' | 'reviews'>('jobs');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [selectedJobType, setSelectedJobType] = useState<string>('all');
-  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
+  const [isAlertDialogOpen, setIsAlertDialogOpen] = useState(false);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [viewTracked, setViewTracked] = useState(false);
 
   // ============================================
-  // FETCH COMPANY DATA - FULLY ENHANCED
+  // FETCH COMPANY DATA
   // ============================================
 
   const fetchCompany = useCallback(async () => {
@@ -233,7 +239,7 @@ export default function CompanyDetailPage() {
         .eq('status', 'published')
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
-      // 3. Fetch jobs for this company with full details
+      // 3. Fetch jobs for this company
       const { data: jobsData, error: jobsError } = await supabase
         .from('jobs')
         .select(`
@@ -267,7 +273,7 @@ export default function CompanyDetailPage() {
 
       if (jobsError) throw jobsError;
 
-      // 4. Get categories for jobs and combine with category array
+      // 4. Get categories for jobs
       const jobsWithCategories = await Promise.all(
         (jobsData || []).map(async (job: any) => {
           const { data: catData } = await supabase
@@ -343,7 +349,7 @@ export default function CompanyDetailPage() {
           c.toLowerCase().includes(countryCode.toLowerCase())
         ) || false : false;
 
-      // Build company object with all data
+      // Build company object
       const companyWithDetails: Company = {
         ...companyData,
         jobsCount: jobsCount || 0,
@@ -450,7 +456,7 @@ export default function CompanyDetailPage() {
         url: window.location.href,
       });
     } else {
-      setShowShareDialog(true);
+      setIsShareDialogOpen(true);
     }
   };
 
@@ -586,21 +592,17 @@ export default function CompanyDetailPage() {
   };
 
   // ============================================
-  // FILTER JOBS BY TYPE
-  // ============================================
-
-  const filteredJobs = company?.jobs?.filter(job => {
-    if (selectedJobType === 'all') return true;
-    return job.type === selectedJobType;
-  }) || [];
-
-  // ============================================
   // GET UNIQUE JOB TYPES
   // ============================================
 
   const jobTypes = company?.jobs 
     ? ['all', ...new Set(company.jobs.map(j => j.type))]
     : ['all'];
+
+  const filteredJobs = company?.jobs?.filter(job => {
+    if (selectedJobType === 'all') return true;
+    return job.type === selectedJobType;
+  }) || [];
 
   // ============================================
   // TRANSFORM JOB FOR CARD
@@ -756,7 +758,7 @@ export default function CompanyDetailPage() {
                       <span className="flex items-center gap-1"><Star className="h-3.5 w-3.5 text-amber-500 fill-current" /> {company.rating?.toFixed(1) || '4.5'} ({company.reviewCount || 0} reviews)</span>
                     </div>
 
-                    {/* ✅ Display countries accepted */}
+                    {/* Countries accepted */}
                     {company.countries_accepted && company.countries_accepted.length > 0 && (
                       <div className="flex flex-wrap gap-1 pt-1">
                         <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
@@ -775,7 +777,7 @@ export default function CompanyDetailPage() {
                       </div>
                     )}
 
-                    {/* ✅ Display referral program */}
+                    {/* Referral program */}
                     {company.referral_program && (
                       <div className="flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-md">
                         <Gift className="h-3 w-3" />
@@ -1065,7 +1067,7 @@ export default function CompanyDetailPage() {
                 </p>
               </div>
 
-              {/* ✅ Application Process */}
+              {/* Application Process */}
               {company.application_process && (
                 <div className="p-6 rounded-xl bg-background border space-y-3">
                   <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
@@ -1097,7 +1099,7 @@ export default function CompanyDetailPage() {
                 </div>
               </div>
 
-              {/* ✅ Countries Accepted */}
+              {/* Countries Accepted */}
               {company.countries_accepted && company.countries_accepted.length > 0 && (
                 <div className="p-6 rounded-xl bg-background border space-y-3">
                   <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
