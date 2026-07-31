@@ -198,7 +198,7 @@ export default function CompanyDetailPage() {
   const [activeTab, setActiveTab] = useState<'jobs' | 'about' | 'reviews'>('jobs');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [selectedJobType, setSelectedJobType] = useState<string>('all');
-  const [isAlertDialogOpen, setIsAlertDialogOpen] = useState(false);
+  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [viewTracked, setViewTracked] = useState(false);
 
