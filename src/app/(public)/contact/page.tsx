@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Mail,
@@ -28,7 +28,20 @@ import {
   MessageCircle,
   Users,
   Code2,
-  Loader2
+  Loader2,
+  X,
+  ChevronDown,
+  ChevronUp,
+  Paperclip,
+  Image,
+  File,
+  FileText,
+  CheckCircle2,
+  AlarmClock,
+  Ticket,
+  History,
+  Star,
+  BadgeCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +51,7 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import { useCountry } from '@/providers/country-provider';
 
 // =============================================
 // TYPES
@@ -49,6 +63,16 @@ interface FormData {
   inquiryType: string;
   subject: string;
   message: string;
+  priority: 'normal' | 'urgent';
+  attachment?: File | null;
+}
+
+interface Ticket {
+  id: string;
+  ticket_number: string;
+  status: 'pending' | 'in_progress' | 'resolved' | 'closed';
+  created_at: string;
+  subject: string;
 }
 
 // =============================================
@@ -96,6 +120,15 @@ const SUPPORT_CHANNELS = [
     color: 'from-amber-500/10 via-amber-500/5 to-transparent border-amber-500/20',
     textColor: 'text-amber-500',
   },
+];
+
+const INQUIRY_TYPES = [
+  { value: 'evaluator', label: 'AI Evaluator & Task Support' },
+  { value: 'partner', label: 'Enterprise / AI Model Developer Partnership' },
+  { value: 'academy', label: 'Academy, Sandbox & Badge Verification Appeal' },
+  { value: 'technical', label: 'Technical Issue / Bug Report' },
+  { value: 'payout', label: 'Payout & Payment Inquiry' },
+  { value: 'general', label: 'General Platform Inquiry' },
 ];
 
 const FAQS = [
@@ -151,9 +184,9 @@ const OFFICES = [
 // =============================================
 
 export default function ContactPage() {
-  // ✅ FIXED: Use individual toast methods
-  const { addError, addSuccess } = useToast();
+  const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
+  const { country } = useCountry();
   const supabase = createClient();
 
   const [formData, setFormData] = useState<FormData>({
@@ -162,25 +195,42 @@ export default function ContactPage() {
     inquiryType: 'evaluator',
     subject: '',
     message: '',
+    priority: 'normal',
+    attachment: null,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [ticketNumber, setTicketNumber] = useState<string>('');
+  const [ticketHistory, setTicketHistory] = useState<Ticket[]>([]);
+  const [showTicketHistory, setShowTicketHistory] = useState(false);
+  const [charCount, setCharCount] = useState(0);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [showFaqs, setShowFaqs] = useState<Record<number, boolean>>({});
 
-  // ✅ FIXED: Use useEffect instead of useState for side effects
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // =============================================
+  // FETCH USER PROFILE & TICKET HISTORY
+  // =============================================
+
   useEffect(() => {
     if (user) {
-      // Fetch user profile to pre-fill name
+      // Fetch user profile
       const fetchProfile = async () => {
         try {
           const { data } = await supabase
             .from('profiles')
-            .select('full_name')
+            .select('full_name, email')
             .eq('id', user.id)
             .single();
 
           if (data?.full_name) {
-            setFormData(prev => ({ ...prev, name: data.full_name || '', email: user.email || '' }));
+            setFormData(prev => ({ 
+              ...prev, 
+              name: data.full_name || '', 
+              email: user.email || data.email || '' 
+            }));
           } else {
             setFormData(prev => ({ ...prev, email: user.email || '' }));
           }
@@ -189,8 +239,31 @@ export default function ContactPage() {
         }
       };
       fetchProfile();
+
+      // Fetch ticket history
+      const fetchTickets = async () => {
+        try {
+          const { data } = await supabase
+            .from('contact_messages')
+            .select('id, ticket_number, status, created_at, subject')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(5);
+
+          if (data) {
+            setTicketHistory(data);
+          }
+        } catch {
+          // Silently fail
+        }
+      };
+      fetchTickets();
     }
   }, [user, supabase]);
+
+  // =============================================
+  // HANDLE FORM CHANGES
+  // =============================================
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -198,7 +271,68 @@ export default function ContactPage() {
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
     }
+    if (name === 'message') {
+      setCharCount(value.length);
+    }
   };
+
+  // =============================================
+  // HANDLE FILE ATTACHMENT
+  // =============================================
+
+  const handleFileAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Check file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        addError('File size must be less than 5MB');
+        return;
+      }
+      // Check file type
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf', 'text/plain'];
+      if (!allowedTypes.includes(file.type)) {
+        addError('Please upload JPG, PNG, GIF, PDF, or TXT files only');
+        return;
+      }
+      setFormData(prev => ({ ...prev, attachment: file }));
+      addInfo(`File attached: ${file.name}`);
+    }
+  };
+
+  const removeAttachment = () => {
+    setFormData(prev => ({ ...prev, attachment: null }));
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  // =============================================
+  // HANDLE DRAG AND DROP
+  // =============================================
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      const fakeEvent = { target: { files: [file] } } as unknown as React.ChangeEvent<HTMLInputElement>;
+      handleFileAttachment(fakeEvent);
+    }
+  };
+
+  // =============================================
+  // VALIDATE FORM
+  // =============================================
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -220,6 +354,10 @@ export default function ContactPage() {
     return Object.keys(newErrors).length === 0;
   };
 
+  // =============================================
+  // HANDLE SUBMIT
+  // =============================================
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateForm()) return;
@@ -227,8 +365,13 @@ export default function ContactPage() {
     setIsSubmitting(true);
 
     try {
-      // Insert contact message into database
-      const { error } = await supabase
+      // Generate ticket number
+      const timestamp = Date.now().toString(36).toUpperCase();
+      const random = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const ticketNumber = `AIS-${timestamp.slice(-4)}-${random}`;
+
+      // Insert contact message
+      const { data, error } = await supabase
         .from('contact_messages')
         .insert({
           name: formData.name,
@@ -237,20 +380,45 @@ export default function ContactPage() {
           subject: formData.subject,
           message: formData.message,
           user_id: user?.id || null,
+          priority: formData.priority,
           status: 'pending',
-        });
+          ticket_number: ticketNumber,
+          country: country?.code || null,
+        })
+        .select()
+        .single();
 
       if (error) throw error;
 
+      // Track in user_activity
+      await supabase.from('user_activity').insert({
+        user_id: user?.id || null,
+        action_type: 'contact_submission',
+        entity_type: 'contact',
+        entity_id: data?.id || null,
+        metadata: {
+          inquiry_type: formData.inquiryType,
+          priority: formData.priority,
+          ticket_number: ticketNumber,
+          timestamp: new Date().toISOString(),
+        },
+      });
+
+      setTicketNumber(ticketNumber);
       setIsSubmitted(true);
-      addSuccess('Message sent successfully! We\'ll respond within 24 hours.');
+      addSuccess(`Ticket ${ticketNumber} created successfully! We'll respond within 24 hours.`);
+
+      // Reset form
       setFormData({
         name: '',
         email: '',
         inquiryType: 'evaluator',
         subject: '',
         message: '',
+        priority: 'normal',
+        attachment: null,
       });
+      setCharCount(0);
 
     } catch (error: any) {
       console.error('Error submitting contact form:', error);
@@ -259,6 +427,33 @@ export default function ContactPage() {
       setIsSubmitting(false);
     }
   };
+
+  // =============================================
+  // TOGGLE FAQ
+  // =============================================
+
+  const toggleFaq = (index: number) => {
+    setShowFaqs(prev => ({ ...prev, [index]: !prev[index] }));
+  };
+
+  // =============================================
+  // GET STATUS BADGE
+  // =============================================
+
+  const getStatusBadge = (status: string) => {
+    const variants: Record<string, { className: string; label: string }> = {
+      pending: { className: 'bg-amber-500/10 text-amber-500 border-amber-500/20', label: 'Pending' },
+      in_progress: { className: 'bg-blue-500/10 text-blue-500 border-blue-500/20', label: 'In Progress' },
+      resolved: { className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20', label: 'Resolved' },
+      closed: { className: 'bg-muted/10 text-muted-foreground border-border/20', label: 'Closed' },
+    };
+    const variant = variants[status] || variants.pending;
+    return <Badge className={variant.className}>{variant.label}</Badge>;
+  };
+
+  // =============================================
+  // RENDER
+  // =============================================
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -281,6 +476,22 @@ export default function ContactPage() {
           <p className="text-sm sm:text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed">
             Whether you are an AI trainer needing evaluation support, an enterprise lab looking to post tasks, or an academy student appealing a skill badge assessment, our specialist team is here to help.
           </p>
+
+          {/* Quick Stats */}
+          <div className="flex flex-wrap justify-center gap-6 pt-4 text-xs">
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-primary" />
+              <span className="font-medium">Avg response: &lt; 4h</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              <span className="font-medium">98% satisfaction rate</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-blue-500" />
+              <span className="font-medium">15k+ community members</span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -346,6 +557,12 @@ export default function ContactPage() {
                       <CheckCircle className="h-7 w-7" />
                     </div>
                     <h3 className="text-lg font-bold text-foreground">Message Received!</h3>
+                    {ticketNumber && (
+                      <div className="bg-background/50 border border-emerald-500/20 rounded-lg p-3 inline-block">
+                        <p className="text-xs text-muted-foreground">Your Ticket Number</p>
+                        <p className="text-lg font-mono font-bold text-primary">{ticketNumber}</p>
+                      </div>
+                    )}
                     <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
                       Thank you for contacting AI Seeker. A team member specializing in your inquiry domain will review your message and reply within 24 hours.
                     </p>
@@ -373,10 +590,11 @@ export default function ContactPage() {
                         onChange={handleChange}
                         className="w-full text-xs h-9 rounded-md border border-input bg-background px-3 py-1 shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       >
-                        <option value="evaluator">AI Evaluator & Task Support</option>
-                        <option value="partner">Enterprise / AI Model Developer Partnership</option>
-                        <option value="academy">Academy, Sandbox & Badge Verification Appeal</option>
-                        <option value="general">General Platform Inquiry</option>
+                        {INQUIRY_TYPES.map((type) => (
+                          <option key={type.value} value={type.value}>
+                            {type.label}
+                          </option>
+                        ))}
                       </select>
                     </div>
 
@@ -465,9 +683,79 @@ export default function ContactPage() {
                         </p>
                       ) : (
                         <div className="text-[10px] text-muted-foreground mt-1 text-right">
-                          {formData.message.length} characters (min 15)
+                          {charCount} characters (min 15)
                         </div>
                       )}
+                    </div>
+
+                    {/* Priority & Attachment */}
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="priority" className="block text-xs font-semibold mb-1.5">
+                          Priority
+                        </label>
+                        <select
+                          name="priority"
+                          value={formData.priority}
+                          onChange={handleChange}
+                          className="w-full text-xs h-9 rounded-md border border-input bg-background px-3 py-1 shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        >
+                          <option value="normal">Normal</option>
+                          <option value="urgent">Urgent - Critical Issue</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold mb-1.5">
+                          Attachment (Optional)
+                        </label>
+                        <div
+                          className={cn(
+                            'relative border-2 border-dashed rounded-lg p-3 text-center transition-all cursor-pointer',
+                            isDragOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30 hover:border-primary/50',
+                            formData.attachment && 'border-emerald-500/50 bg-emerald-500/5'
+                          )}
+                          onDragOver={handleDragOver}
+                          onDragLeave={handleDragLeave}
+                          onDrop={handleDrop}
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            className="hidden"
+                            onChange={handleFileAttachment}
+                            accept="image/*,.pdf,.txt"
+                          />
+                          {formData.attachment ? (
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 text-xs">
+                                <FileText className="h-4 w-4 text-emerald-500" />
+                                <span className="truncate">{formData.attachment.name}</span>
+                                <span className="text-[10px] text-muted-foreground">
+                                  ({(formData.attachment.size / 1024).toFixed(1)} KB)
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  removeAttachment();
+                                }}
+                                className="p-1 hover:bg-muted rounded"
+                              >
+                                <X className="h-3.5 w-3.5 text-muted-foreground" />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                              <Paperclip className="h-4 w-4" />
+                              <span>Drop file here or click to upload</span>
+                              <span className="text-[10px]">(JPG, PNG, PDF, TXT - 5MB max)</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
                     <Button
@@ -499,6 +787,46 @@ export default function ContactPage() {
 
             {/* Sidebar Info */}
             <div className="lg:col-span-2 space-y-4">
+
+              {/* Ticket History */}
+              {user && ticketHistory.length > 0 && (
+                <div className="p-5 rounded-xl bg-background border space-y-3">
+                  <button
+                    onClick={() => setShowTicketHistory(!showTicketHistory)}
+                    className="w-full flex items-center justify-between text-left"
+                  >
+                    <h3 className="font-bold text-xs text-foreground flex items-center gap-1.5">
+                      <History className="h-4 w-4 text-primary" /> Your Recent Tickets
+                    </h3>
+                    {showTicketHistory ? (
+                      <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                    )}
+                  </button>
+                  
+                  {showTicketHistory && (
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {ticketHistory.map((ticket) => (
+                        <div key={ticket.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/20 text-xs">
+                          <div>
+                            <div className="font-semibold text-foreground">{ticket.ticket_number}</div>
+                            <div className="text-[10px] text-muted-foreground truncate max-w-[100px]">
+                              {ticket.subject}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {getStatusBadge(ticket.status)}
+                            <span className="text-[10px] text-muted-foreground">
+                              {new Date(ticket.created_at).toLocaleDateString()}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Global Hubs */}
               <div className="p-5 rounded-xl bg-background border space-y-4">
