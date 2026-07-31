@@ -7,6 +7,7 @@ import {
   RotateCcw,
   Sparkles,
   ChevronDown,
+  Search,
   Zap,
   X,
   Star,
