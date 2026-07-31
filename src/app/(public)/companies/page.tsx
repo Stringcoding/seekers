@@ -4,9 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
   Building2,
-  Search,
-  ChevronDown,
-  Sparkles,
+  RotateCcw,
   Zap,
   X,
   Star,
