@@ -64,7 +64,7 @@ interface FormData {
   subject: string;
   message: string;
   priority: 'normal' | 'urgent';
-  attachment?: File | null;
+  attachment: File | null;
 }
 
 interface Ticket {
@@ -215,50 +215,52 @@ export default function ContactPage() {
   // =============================================
 
   useEffect(() => {
-    if (user) {
-      // Fetch user profile
-      const fetchProfile = async () => {
-        try {
-          const { data } = await supabase
-            .from('profiles')
-            .select('full_name, email')
-            .eq('id', user.id)
-            .single();
+    if (!user) return;
 
-          if (data?.full_name) {
-            setFormData(prev => ({ 
-              ...prev, 
-              name: data.full_name || '', 
-              email: user.email || data.email || '' 
-            }));
-          } else {
-            setFormData(prev => ({ ...prev, email: user.email || '' }));
-          }
-        } catch {
-          // Silently fail - user can fill manually
+    // Fetch user profile
+    const fetchProfile = async () => {
+      try {
+        const { data } = await supabase
+          .from('profiles')
+          .select('full_name, email')
+          .eq('id', user.id)
+          .single();
+
+        if (data?.full_name) {
+          setFormData(prev => ({ 
+            ...prev, 
+            name: data.full_name || '', 
+            email: user.email || data.email || '' 
+          }));
+        } else {
+          setFormData(prev => ({ ...prev, email: user.email || '' }));
         }
-      };
-      fetchProfile();
+      } catch {
+        // Silently fail - user can fill manually
+      }
+    };
+    fetchProfile();
 
-      // Fetch ticket history
-      const fetchTickets = async () => {
-        try {
-          const { data } = await supabase
-            .from('contact_messages')
-            .select('id, ticket_number, status, created_at, subject')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false })
-            .limit(5);
+    // Fetch ticket history
+    const fetchTickets = async () => {
+      if (!user?.id) return;
 
-          if (data) {
-            setTicketHistory(data);
-          }
-        } catch {
-          // Silently fail
+      try {
+        const { data } = await supabase
+          .from('contact_messages')
+          .select('id, ticket_number, status, created_at, subject')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(5);
+
+        if (data) {
+          setTicketHistory(data);
         }
-      };
-      fetchTickets();
-    }
+      } catch {
+        // Silently fail
+      }
+    };
+    fetchTickets();
   }, [user, supabase]);
 
   // =============================================
@@ -370,7 +372,7 @@ export default function ContactPage() {
       const random = Math.random().toString(36).substring(2, 6).toUpperCase();
       const ticketNumber = `AIS-${timestamp.slice(-4)}-${random}`;
 
-      // Insert contact message
+      // Insert contact message into contact_messages table
       const { data, error } = await supabase
         .from('contact_messages')
         .insert({
@@ -384,6 +386,7 @@ export default function ContactPage() {
           status: 'pending',
           ticket_number: ticketNumber,
           country: country?.code || null,
+          user_agent: typeof window !== 'undefined' ? navigator.userAgent : null,
         })
         .select()
         .single();
@@ -394,7 +397,7 @@ export default function ContactPage() {
       await supabase.from('user_activity').insert({
         user_id: user?.id || null,
         action_type: 'contact_submission',
-        entity_type: 'contact',
+        entity_type: 'contact_message',
         entity_id: data?.id || null,
         metadata: {
           inquiry_type: formData.inquiryType,
