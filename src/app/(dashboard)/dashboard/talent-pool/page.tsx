@@ -1,6 +1,8 @@
+// app/(dashboard)/dashboard/talent-pool/page.tsx
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -27,18 +29,123 @@ import {
   ArrowRight,
   Zap,
   TrendingUp,
-  Info
+  Info,
+  Award,
+  Medal,
+  Trophy,
+  Crown,
+  Diamond,
+  Gem,
+  Target,
+  Brain,
+  PenTool,
+  BookOpen,
+  Mail,
+  Phone,
+  Linkedin,
+  Github,
+  Twitter,
+  Facebook,
+  Instagram,
+  Youtube,
+  Globe2,
+  MapPin as MapPinIcon,
+  AtSign,
+  Hash,
+  Heart,
+  Shield,
+  Lock,
+  Key,
+  Eye,
+  EyeOff,
+  Copy,
+  Share2,
+  ExternalLink,
+  Download,
+  Upload,
+  Printer,
+  ChevronDown,
+  ChevronUp,
+  MoreVertical,
+  Menu,
+  Sliders,
+  Filter,
+  BarChart3,
+  PieChart,
+  LineChart,
+  Activity,
+  ArrowUpRight,
+  ArrowDownRight,
+  RefreshCw,
+  AlertCircle,
+  HelpCircle,
+  LifeBuoy,
+  Gift,
+  Ticket,
+  Percent,
+  Coins,
+  Wallet,
+  CreditCard,
+  Banknote,
+  Receipt,
+  FileText,
+  Folder,
+  FolderOpen,
+  File,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Progress } from '@/components/ui/progress';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
+import { format, getInitials } from '@/lib/utils';
 
 // ============================================
 // TYPES
@@ -90,24 +197,34 @@ interface FormData {
   available_from: string;
 }
 
+interface TalentPoolStats {
+  total_views: number;
+  total_invites: number;
+  response_rate: number;
+  active_since: string;
+}
+
 // ============================================
 // CONSTANTS
 // ============================================
 
 const EXPERIENCE_LEVELS = [
-  { value: 'entry', label: 'Entry Level' },
-  { value: 'mid', label: 'Mid Level' },
-  { value: 'senior', label: 'Senior Level' },
-  { value: 'lead', label: 'Lead' },
-  { value: 'director', label: 'Director' },
+  { value: 'entry', label: 'Entry Level', icon: '🌱' },
+  { value: 'junior', label: 'Junior', icon: '🌿' },
+  { value: 'mid', label: 'Mid Level', icon: '🌳' },
+  { value: 'senior', label: 'Senior', icon: '🏔️' },
+  { value: 'lead', label: 'Lead', icon: '👑' },
+  { value: 'manager', label: 'Manager', icon: '📊' },
+  { value: 'director', label: 'Director', icon: '🎯' },
 ];
 
 const EMPLOYMENT_TYPES = [
-  { value: 'full-time', label: 'Full-Time' },
-  { value: 'part-time', label: 'Part-Time' },
-  { value: 'contract', label: 'Contract' },
-  { value: 'freelance', label: 'Freelance' },
-  { value: 'one-time-gig', label: 'One-Time Gig' },
+  { value: 'full-time', label: 'Full-Time', icon: '💼' },
+  { value: 'part-time', label: 'Part-Time', icon: '⏳' },
+  { value: 'contract', label: 'Contract', icon: '📝' },
+  { value: 'freelance', label: 'Freelance', icon: '🎨' },
+  { value: 'one-time-gig', label: 'One-Time Gig', icon: '⚡' },
+  { value: 'internship', label: 'Internship', icon: '🎓' },
 ];
 
 const ROLE_CATEGORIES = [
@@ -125,12 +242,22 @@ const ROLE_CATEGORIES = [
   'UX/UI Design',
   'Content Writing',
   'Translation',
+  'Project Management',
+  'Product Management',
+  'DevOps',
+  'Cloud Architecture',
 ];
 
 const COUNTRY_OPTIONS = [
   'Nigeria', 'United States', 'United Kingdom', 'Canada', 'India',
   'Germany', 'Philippines', 'Brazil', 'Australia', 'Kenya',
-  'South Africa', 'France', 'United Arab Emirates', 'Worldwide'
+  'South Africa', 'France', 'United Arab Emirates', 'Worldwide',
+  'Spain', 'Italy', 'Netherlands', 'Sweden', 'Norway',
+  'Denmark', 'Finland', 'Poland', 'Ukraine', 'Romania',
+  'Turkey', 'Israel', 'Singapore', 'Malaysia', 'Indonesia',
+  'Vietnam', 'Thailand', 'Pakistan', 'Bangladesh', 'Egypt',
+  'Morocco', 'Tunisia', 'Algeria', 'Ghana', 'Cameroon',
+  'Uganda', 'Tanzania', 'Zimbabwe', 'New Zealand', 'Ireland',
 ];
 
 const AVAILABILITY_STATUS = [
@@ -140,13 +267,57 @@ const AVAILABILITY_STATUS = [
 ];
 
 // ============================================
-// COMPONENT
+// SUB-COMPONENTS
+// ============================================
+
+interface StatsCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ReactNode;
+  color: string;
+  trend?: number;
+  subValue?: string;
+}
+
+function StatsCard({ label, value, icon, color, trend, subValue }: StatsCardProps) {
+  return (
+    <Card className={cn(
+      "p-4 bg-background/60 backdrop-blur-xl border border-border/50 transition-all",
+      "hover:border-primary/20 hover:shadow-lg"
+    )}>
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-xs text-muted-foreground font-medium">{label}</p>
+          <p className="text-2xl font-bold mt-1">{value}</p>
+          {subValue && <p className="text-xs text-muted-foreground mt-1">{subValue}</p>}
+          {trend !== undefined && (
+            <div className={cn(
+              "flex items-center gap-0.5 text-xs mt-1",
+              trend > 0 ? "text-emerald-500" : "text-rose-500"
+            )}>
+              {trend > 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+              <span>{Math.abs(trend)}%</span>
+            </div>
+          )}
+        </div>
+        <div className={cn(
+          "h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0",
+          color
+        )}>
+          {icon}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ============================================
+// MAIN COMPONENT
 // ============================================
 
 export default function TalentPoolPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  // ✅ FIXED: Use individual toast methods
   const { addError, addSuccess } = useToast();
   const { country: userCountry } = useCountry();
   const supabase = createClient();
@@ -154,10 +325,14 @@ export default function TalentPoolPage() {
   // State
   const [profile, setProfile] = useState<Profile | null>(null);
   const [talentPoolEntry, setTalentPoolEntry] = useState<TalentPoolEntry | null>(null);
+  const [stats, setStats] = useState<TalentPoolStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isOptingIn, setIsOptingIn] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [activeTab, setActiveTab] = useState('preferences');
+  const [showOptOutDialog, setShowOptOutDialog] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState<FormData>({
@@ -178,64 +353,83 @@ export default function TalentPoolPage() {
   const [newCountry, setNewCountry] = useState('');
   const [newEmploymentType, setNewEmploymentType] = useState('');
 
-  // Fetch talent pool data
-  useEffect(() => {
+  // ============================================
+  // FETCH DATA
+  // ============================================
+
+  const fetchTalentPoolData = useCallback(async () => {
     if (!user) return;
 
-    const fetchTalentPoolData = async () => {
-      setIsLoading(true);
+    setIsLoading(true);
 
-      try {
-        const { data: profileData, error: profileError } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', user.id)
-          .single();
+    try {
+      // Fetch profile
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
 
-        if (profileError) throw profileError;
-        setProfile(profileData);
+      if (profileError) throw profileError;
+      setProfile(profileData);
 
-        const { data: talentData, error: talentError } = await supabase
-          .from('talent_pool_entries')
-          .select('*')
-          .eq('user_id', user.id)
-          .single();
+      // Fetch talent pool entry
+      const { data: talentData, error: talentError } = await supabase
+        .from('talent_pool_entries')
+        .select('*')
+        .eq('user_id', user.id)
+        .single();
 
-        if (talentError && talentError.code !== 'PGRST116') throw talentError;
+      if (talentError && talentError.code !== 'PGRST116') throw talentError;
 
-        if (talentData) {
-          setTalentPoolEntry(talentData);
-          setFormData({
-            is_active: talentData.is_active || false,
-            availability_status: talentData.availability_status || 'actively_looking',
-            preferred_roles: talentData.preferred_roles || [],
-            preferred_countries: talentData.preferred_countries || [],
-            preferred_employment_types: talentData.preferred_employment_types || [],
-            salary_expectation_min: talentData.salary_expectation_min?.toString() || '',
-            salary_expectation_max: talentData.salary_expectation_max?.toString() || '',
-            salary_currency: talentData.salary_currency || 'USD',
-            willing_to_relocate: talentData.willing_to_relocate || false,
-            available_from: talentData.available_from || '',
-          });
-        } else {
-          setFormData((prev) => ({
-            ...prev,
-            preferred_countries: profileData?.country ? [profileData.country] : [],
-          }));
-        }
-
-      } catch (error: any) {
-        console.error('Error fetching talent pool data:', error);
-        addError('Failed to load talent pool data');
-      } finally {
-        setIsLoading(false);
+      if (talentData) {
+        setTalentPoolEntry(talentData);
+        setFormData({
+          is_active: talentData.is_active || false,
+          availability_status: talentData.availability_status || 'actively_looking',
+          preferred_roles: talentData.preferred_roles || [],
+          preferred_countries: talentData.preferred_countries || [],
+          preferred_employment_types: talentData.preferred_employment_types || [],
+          salary_expectation_min: talentData.salary_expectation_min?.toString() || '',
+          salary_expectation_max: talentData.salary_expectation_max?.toString() || '',
+          salary_currency: talentData.salary_currency || 'USD',
+          willing_to_relocate: talentData.willing_to_relocate || false,
+          available_from: talentData.available_from || '',
+        });
+      } else {
+        setFormData((prev) => ({
+          ...prev,
+          preferred_countries: profileData?.country ? [profileData.country] : [],
+        }));
       }
-    };
 
-    fetchTalentPoolData();
+      // Fetch stats (mock data for now - would need real analytics)
+      setStats({
+        total_views: 0,
+        total_invites: 0,
+        response_rate: 0,
+        active_since: talentData?.created_at || new Date().toISOString(),
+      });
+
+    } catch (error: any) {
+      console.error('Error fetching talent pool data:', error);
+      addError('Failed to load talent pool data');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
   }, [user, supabase, addError]);
 
-  // Handle opt-in
+  useEffect(() => {
+    if (user) {
+      fetchTalentPoolData();
+    }
+  }, [user, fetchTalentPoolData]);
+
+  // ============================================
+  // HANDLE OPT-IN
+  // ============================================
+
   const handleOptIn = async () => {
     setIsOptingIn(true);
 
@@ -278,7 +472,7 @@ export default function TalentPoolPage() {
 
       setProfile((prev) => prev ? { ...prev, opt_in_talent_pool: true } : null);
       addSuccess('Welcome! You are now live in the Talent Pool 🎉');
-      window.location.reload();
+      fetchTalentPoolData();
 
     } catch (error: any) {
       console.error('Error opting into talent pool:', error);
@@ -288,10 +482,11 @@ export default function TalentPoolPage() {
     }
   };
 
-  // Handle opt-out
-  const handleOptOut = async () => {
-    if (!confirm('Are you sure you want to pause your Talent Pool visibility? Employers won\'t be able to discover your profile.')) return;
+  // ============================================
+  // HANDLE OPT-OUT
+  // ============================================
 
+  const handleOptOut = async () => {
     setIsSaving(true);
 
     try {
@@ -312,6 +507,7 @@ export default function TalentPoolPage() {
       setProfile((prev) => prev ? { ...prev, opt_in_talent_pool: false } : null);
       setFormData((prev) => ({ ...prev, is_active: false }));
       addSuccess('Your profile is now hidden from the Talent Pool');
+      setShowOptOutDialog(false);
 
     } catch (error: any) {
       console.error('Error opting out:', error);
@@ -321,7 +517,10 @@ export default function TalentPoolPage() {
     }
   };
 
-  // Handle save preferences
+  // ============================================
+  // HANDLE SAVE PREFERENCES
+  // ============================================
+
   const handleSavePreferences = async () => {
     setIsSaving(true);
 
@@ -346,6 +545,7 @@ export default function TalentPoolPage() {
 
       addSuccess('Preferences updated successfully!');
       setIsEditing(false);
+      fetchTalentPoolData();
 
     } catch (error: any) {
       console.error('Error saving preferences:', error);
@@ -355,7 +555,10 @@ export default function TalentPoolPage() {
     }
   };
 
-  // Tag Handlers
+  // ============================================
+  // TAG HANDLERS
+  // ============================================
+
   const addTag = (type: 'preferred_roles' | 'preferred_countries' | 'preferred_employment_types', value: string) => {
     const trimmed = value.trim();
     if (!trimmed || formData[type]?.includes(trimmed)) return;
@@ -377,7 +580,10 @@ export default function TalentPoolPage() {
     }));
   };
 
-  // Loading Skeleton
+  // ============================================
+  // LOADING STATE
+  // ============================================
+
   if (isLoading || authLoading) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-6xl space-y-6">
@@ -396,6 +602,10 @@ export default function TalentPoolPage() {
     );
   }
 
+  // ============================================
+  // MAIN RENDER
+  // ============================================
+
   return (
     <div className="relative min-h-screen pb-16">
       {/* Background Decorative Ambient Glows */}
@@ -403,7 +613,7 @@ export default function TalentPoolPage() {
 
       <div className="container mx-auto px-4 py-8 max-w-6xl space-y-8">
 
-        {/* Page Top Banner */}
+        {/* Page Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border/40">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-medium text-primary mb-2">
@@ -422,15 +632,15 @@ export default function TalentPoolPage() {
             <div className="flex items-center gap-3">
               <Badge className="px-3 py-1.5 text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 gap-1.5 backdrop-blur-md">
                 <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                 </span>
                 Live in Talent Pool
               </Badge>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={handleOptOut}
+                onClick={() => setShowOptOutDialog(true)}
                 disabled={isSaving}
                 className="hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 border-border/60 transition-all duration-200"
               >
@@ -477,7 +687,7 @@ export default function TalentPoolPage() {
               </Card>
             </div>
 
-            {/* Setup Glass Form Card */}
+            {/* Setup Form */}
             <Card className="p-6 md:p-8 bg-background/70 backdrop-blur-2xl border border-border/60 shadow-2xl rounded-3xl relative overflow-hidden">
               <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
 
@@ -517,7 +727,7 @@ export default function TalentPoolPage() {
                   </div>
                 </div>
 
-                {/* Preferred Roles Tag Input */}
+                {/* Preferred Roles */}
                 <div>
                   <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
                     Preferred Roles
@@ -525,7 +735,7 @@ export default function TalentPoolPage() {
                   <div className="flex gap-2 mb-2">
                     <Input
                       value={newRole}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewRole(e.target.value)}
+                      onChange={(e) => setNewRole(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_roles', newRole); } }}
                       placeholder="e.g. AI Trainer, Data Annotator, Prompt Engineer"
                       className="bg-background/80 border-border/60 focus-visible:ring-primary/30 rounded-xl"
@@ -535,7 +745,6 @@ export default function TalentPoolPage() {
                     </Button>
                   </div>
 
-                  {/* Quick Pill Suggestions */}
                   <div className="flex flex-wrap gap-1.5 mb-3">
                     <span className="text-[11px] text-muted-foreground self-center mr-1">Quick Suggestions:</span>
                     {ROLE_CATEGORIES.slice(0, 6).map((cat) => (
@@ -550,7 +759,6 @@ export default function TalentPoolPage() {
                     ))}
                   </div>
 
-                  {/* Selected Tags */}
                   <div className="flex flex-wrap gap-2">
                     {formData.preferred_roles.map((role) => (
                       <Badge key={role} variant="secondary" className="px-2.5 py-1 rounded-lg border border-primary/20 bg-primary/10 text-primary gap-1.5">
@@ -561,19 +769,18 @@ export default function TalentPoolPage() {
                   </div>
                 </div>
 
-                {/* Preferred Countries & Employment Types */}
+                {/* Countries & Employment */}
                 <div className="grid sm:grid-cols-2 gap-6">
-                  {/* Countries */}
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
-                      Preferred Target Locations
+                      Preferred Locations
                     </label>
                     <div className="flex gap-2 mb-2">
                       <Input
                         value={newCountry}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewCountry(e.target.value)}
+                        onChange={(e) => setNewCountry(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_countries', newCountry); } }}
-                        placeholder="Add location (e.g. Worldwide, Nigeria)..."
+                        placeholder="Add location..."
                         className="bg-background/80 border-border/60 rounded-xl text-sm"
                       />
                       <Button type="button" onClick={() => addTag('preferred_countries', newCountry)} size="sm" className="rounded-xl">
@@ -590,7 +797,6 @@ export default function TalentPoolPage() {
                     </div>
                   </div>
 
-                  {/* Employment Types */}
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
                       Engagement Model
@@ -621,45 +827,51 @@ export default function TalentPoolPage() {
                   </div>
                 </div>
 
-                {/* Compensation Expectations */}
+                {/* Compensation */}
                 <div className="pt-2 border-t border-border/40">
                   <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
-                    Target Compensation Expectations (Optional)
+                    Target Compensation (Optional)
                   </label>
                   <div className="grid sm:grid-cols-3 gap-3">
                     <div>
-                      <span className="text-[11px] text-muted-foreground mb-1 block">Min Annual Range</span>
+                      <span className="text-[11px] text-muted-foreground mb-1 block">Min (Annual)</span>
                       <Input
                         type="number"
                         value={formData.salary_expectation_min}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
                         placeholder="e.g. 15000"
                         className="bg-background/80 border-border/60 rounded-xl"
                       />
                     </div>
                     <div>
-                      <span className="text-[11px] text-muted-foreground mb-1 block">Max Annual Range</span>
+                      <span className="text-[11px] text-muted-foreground mb-1 block">Max (Annual)</span>
                       <Input
                         type="number"
                         value={formData.salary_expectation_max}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
                         placeholder="e.g. 45000"
                         className="bg-background/80 border-border/60 rounded-xl"
                       />
                     </div>
                     <div>
                       <span className="text-[11px] text-muted-foreground mb-1 block">Currency</span>
-                      <select
+                      <Select
                         value={formData.salary_currency}
-                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>setFormData((prev) => ({ ...prev, salary_currency: e.target.value }))}
-                        className="w-full h-10 rounded-xl border border-border/60 bg-background/80 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                        onValueChange={(value) => setFormData((prev) => ({ ...prev, salary_currency: value }))}
                       >
-                        <option value="USD">USD ($)</option>
-                        <option value="EUR">EUR (€)</option>
-                        <option value="GBP">GBP (£)</option>
-                        <option value="NGN">NGN (₦)</option>
-                        <option value="CAD">CAD ($)</option>
-                      </select>
+                        <SelectTrigger className="bg-background/80 border-border/60 rounded-xl">
+                          <SelectValue placeholder="Currency" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="USD">USD ($)</SelectItem>
+                          <SelectItem value="EUR">EUR (€)</SelectItem>
+                          <SelectItem value="GBP">GBP (£)</SelectItem>
+                          <SelectItem value="NGN">NGN (₦)</SelectItem>
+                          <SelectItem value="CAD">CAD ($)</SelectItem>
+                          <SelectItem value="AUD">AUD ($)</SelectItem>
+                          <SelectItem value="KES">KES (KSh)</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 </div>
@@ -685,7 +897,6 @@ export default function TalentPoolPage() {
                   </button>
                 </div>
 
-                {/* Submit Action */}
                 <Button
                   onClick={handleOptIn}
                   disabled={isOptingIn}
@@ -704,7 +915,6 @@ export default function TalentPoolPage() {
                     </>
                   )}
                 </Button>
-
               </div>
             </Card>
           </div>
@@ -739,7 +949,7 @@ export default function TalentPoolPage() {
                 </div>
               </Card>
 
-              {/* Preferences Configuration View / Edit Card */}
+              {/* Preferences Card */}
               <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-6">
                 <div className="flex items-center justify-between pb-4 border-b border-border/40">
                   <div>
@@ -765,32 +975,35 @@ export default function TalentPoolPage() {
                 </div>
 
                 {isEditing ? (
-                  /* Form Input Mode */
+                  /* Edit Mode */
                   <div className="space-y-5">
                     <div>
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
                         Availability Status
                       </label>
-                      <select
+                      <Select
                         value={formData.availability_status}
-                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setFormData((prev) => ({ ...prev, availability_status: e.target.value }))}
-                        className="w-full h-10 rounded-xl border border-border/60 bg-background/80 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                        onValueChange={(value) => setFormData((prev) => ({ ...prev, availability_status: value }))}
                       >
-                        {AVAILABILITY_STATUS.map((s) => (
-                          <option key={s.value} value={s.value}>
-                            {s.icon} {s.label}
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger className="bg-background/80 border-border/60 rounded-xl">
+                          <SelectValue placeholder="Select status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {AVAILABILITY_STATUS.map((s) => (
+                            <SelectItem key={s.value} value={s.value}>
+                              {s.icon} {s.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
 
-                    {/* Roles Edit */}
                     <div>
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1 block">Preferred Roles</label>
                       <div className="flex gap-2 mb-2">
                         <Input
                           value={newRole}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewRole(e.target.value)}
+                          onChange={(e) => setNewRole(e.target.value)}
                           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_roles', newRole); } }}
                           placeholder="Add role..."
                           className="bg-background/80 border-border/60 rounded-xl"
@@ -809,13 +1022,12 @@ export default function TalentPoolPage() {
                       </div>
                     </div>
 
-                    {/* Countries Edit */}
                     <div>
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1 block">Target Countries</label>
                       <div className="flex gap-2 mb-2">
                         <Input
                           value={newCountry}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewCountry(e.target.value)}
+                          onChange={(e) => setNewCountry(e.target.value)}
                           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_countries', newCountry); } }}
                           placeholder="Add country..."
                           className="bg-background/80 border-border/60 rounded-xl"
@@ -834,14 +1046,13 @@ export default function TalentPoolPage() {
                       </div>
                     </div>
 
-                    {/* Salary Edit */}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1 block">Min Salary</label>
                         <Input
                           type="number"
                           value={formData.salary_expectation_min}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
                           className="bg-background/80 border-border/60 rounded-xl"
                         />
                       </div>
@@ -850,13 +1061,12 @@ export default function TalentPoolPage() {
                         <Input
                           type="number"
                           value={formData.salary_expectation_max}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
                           className="bg-background/80 border-border/60 rounded-xl"
                         />
                       </div>
                     </div>
 
-                    {/* Relocation Toggle Edit */}
                     <div className="flex items-center justify-between p-3.5 rounded-xl bg-muted/30 border border-border/40">
                       <span className="text-sm font-medium">Open to Relocate</span>
                       <button
@@ -880,21 +1090,20 @@ export default function TalentPoolPage() {
                     </Button>
                   </div>
                 ) : (
-                  /* Read-Only Display Mode */
+                  /* Read Mode */
                   <div className="space-y-6">
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div className="p-3.5 rounded-xl bg-muted/20 border border-border/30">
-                        <span className="text-xs text-muted-foreground block mb-0.5">Target Salary Expectation</span>
+                        <span className="text-xs text-muted-foreground block mb-0.5">Target Salary</span>
                         <span className="text-sm font-semibold">
                           {formData.salary_expectation_min && formData.salary_expectation_max
-                            ? `${formData.salary_currency} ${formData.salary_expectation_min} – ${formData.salary_expectation_max}`
+                            ? `${formData.salary_currency} ${Number(formData.salary_expectation_min).toLocaleString()} – ${Number(formData.salary_expectation_max).toLocaleString()}`
                             : 'Not specified'}
                         </span>
                       </div>
-
                       <div className="p-3.5 rounded-xl bg-muted/20 border border-border/30">
-                        <span className="text-xs text-muted-foreground block mb-0.5">Willing to Relocate</span>
-                        <span className="text-sm font-semibold">{formData.willing_to_relocate ? 'Yes, open to options' : 'No (Remote / Local only)'}</span>
+                        <span className="text-xs text-muted-foreground block mb-0.5">Relocation</span>
+                        <span className="text-sm font-semibold">{formData.willing_to_relocate ? 'Yes, open to options' : 'No (Remote/Local only)'}</span>
                       </div>
                     </div>
 
@@ -956,12 +1165,10 @@ export default function TalentPoolPage() {
                   </div>
                 )}
               </Card>
-
             </div>
 
-            {/* Right Sidebar Column */}
+            {/* Right Sidebar */}
             <div className="space-y-6">
-
               {/* Profile Card */}
               <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-4">
                 <h4 className="font-bold text-sm tracking-wide uppercase text-muted-foreground">Linked Profile</h4>
@@ -982,19 +1189,19 @@ export default function TalentPoolPage() {
                     <span className="font-semibold text-xs">{profile?.country || 'Not set'}</span>
                   </div>
                   <div className="flex justify-between items-center py-1">
-                    <span className="text-muted-foreground text-xs">Tagged Skills</span>
+                    <span className="text-muted-foreground text-xs">Skills</span>
                     <Badge variant="secondary" className="text-[10px]">{profile?.skills?.length || 0} Skills</Badge>
                   </div>
                 </div>
 
                 <Link href="/dashboard/profile/edit" className="block pt-2">
                   <Button variant="outline" size="sm" className="w-full rounded-xl border-border/60 gap-1.5 text-xs">
-                    <Edit3 className="h-3.5 w-3.5" /> Edit Full Resume Profile
+                    <Edit3 className="h-3.5 w-3.5" /> Edit Full Profile
                   </Button>
                 </Link>
               </Card>
 
-              {/* Optimization Tips */}
+              {/* Tips Card */}
               <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-3">
                 <div className="flex items-center gap-2">
                   <Zap className="h-4 w-4 text-amber-400" />
@@ -1016,13 +1223,46 @@ export default function TalentPoolPage() {
                   </div>
                 </div>
               </Card>
-
             </div>
-
           </div>
         )}
-
       </div>
+
+      {/* Opt-Out Confirmation Dialog */}
+      <AlertDialog open={showOptOutDialog} onOpenChange={setShowOptOutDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-amber-500" />
+              Pause Talent Pool Visibility?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Your profile will be hidden from employer searches. You can reactivate at any time.
+              <br />
+              <span className="text-muted-foreground text-sm">
+                This will not affect your existing applications or saved jobs.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleOptOut}
+              disabled={isSaving}
+              className="bg-amber-500 text-white hover:bg-amber-600"
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Pausing...
+                </>
+              ) : (
+                'Pause Visibility'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
