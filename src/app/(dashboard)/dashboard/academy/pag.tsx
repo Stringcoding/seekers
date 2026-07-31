@@ -1,23 +1,74 @@
+// app/(admin)/admin/academy/page.tsx
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  GraduationCap,
   BookOpen,
-  Clock,
-  CheckCircle2,
-  Play,
-  Loader2,
-  AlertCircle,
-  Calendar,
-  ChevronRight,
-  TrendingUp,
+  Users,
   Award,
-  Sparkles,
-  X,
+  Plus,
   Search,
   Filter,
+  X,
+  Edit,
+  Trash2,
+  Eye,
+  Loader2,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+  MoreVertical,
+  Calendar,
+  Clock,
+  DollarSign,
+  TrendingUp,
+  TrendingDown,
+  User,
+  CheckCircle2,
+  AlertCircle,
+  Crown,
+  ExternalLink,
+  Copy,
+  Check,
+  BarChart3,
+  FileText,
+  Settings,
+  Share2,
+  Star,
+  StarHalf,
+  PlayCircle,
+  FileCheck,
+  AlertTriangle,
+  Sparkles,
+  Zap,
+  Shield,
+  Layers,
+  ArrowUpRight,
+  ArrowDownRight,
+  Activity,
+  Target,
+  Award as AwardIcon,
+  Gift,
+  Rocket,
+  Brain,
+  Code,
+  PenTool,
+  Languages,
+  Bot,
+  Cpu,
+  Network,
+  Database,
+  Cloud,
+  Lock,
+  Globe,
+  Smartphone,
+  Tablet,
+  Laptop,
+  Monitor,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -25,195 +76,481 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import { formatDistanceToNow, formatCurrency, getInitials } from '@/lib/utils';
 
 // =============================================
-// TYPES
+// TYPES - Full Supabase Schema Alignment
 // =============================================
 
-interface Enrollment {
-  id: string;
-  course_id: string;
-  status: 'active' | 'completed' | 'expired' | 'dropped';
-  progress: number;
-  enrolled_at: string;
-  expires_at: string;
-  completed_at: string | null;
-  payment_status: string;
-  amount_paid: number;
+interface DashboardStats {
+  total_courses: number;
+  published_courses: number;
+  draft_courses: number;
+  featured_courses: number;
+  total_enrollments: number;
+  active_enrollments: number;
+  completed_enrollments: number;
+  total_certificates: number;
+  total_revenue: number;
+  monthly_revenue: number;
+  total_views: number;
+  avg_rating: number;
+  total_lessons: number;
+  total_exams: number;
+  unique_students: number;
 }
 
-interface Course {
+interface RecentCourse {
   id: string;
   title: string;
   slug: string;
-  description: string;
   cover_image: string | null;
   level: string;
-  category: string;
-  duration: string;
-  lessons_count: number;
-  instructor: string;
   price_amount: number;
+  price_type: 'free' | 'paid';
+  is_published: boolean;
+  is_featured: boolean;
+  enrolled_count: number;
+  created_at: string;
+  instructor: string | null;
 }
 
-interface Lesson {
+interface RecentEnrollment {
   id: string;
-  title: string;
-  order_number: number;
+  user_id: string;
+  course_id: string;
+  user_name: string;
+  user_email: string;
+  course_title: string;
+  course_slug: string;
+  status: string;
+  progress: number;
+  enrolled_at: string;
+  amount_paid: number;
+  payment_status: string;
+}
+
+interface RecentCertificate {
+  id: string;
+  user_id: string;
+  course_id: string;
+  user_name: string;
+  user_email: string;
+  course_title: string;
+  certificate_number: string;
+  issued_at: string;
+  verification_url: string | null;
+}
+
+interface ChartData {
+  labels: string[];
+  enrollments: number[];
+  revenue: number[];
 }
 
 // =============================================
-// COMPONENT
+// SUB-COMPONENTS
 // =============================================
 
-export default function MyLearningPage() {
+interface StatCardProps {
+  title: string;
+  value: string | number;
+  icon: React.ReactNode;
+  color: string;
+  trend?: number;
+  subValue?: string;
+  href?: string;
+}
+
+function StatCard({ title, value, icon, color, trend, subValue, href }: StatCardProps) {
+  const content = (
+    <Card className={cn(
+      "p-4 bg-background/60 backdrop-blur-xl border border-border/50 transition-all",
+      "hover:border-primary/20 hover:shadow-lg group",
+      href && "cursor-pointer"
+    )}>
+      <div className="flex items-start justify-between">
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground font-medium">{title}</p>
+          <p className="text-2xl font-bold">{value}</p>
+          {subValue && <p className="text-xs text-muted-foreground">{subValue}</p>}
+          {trend !== undefined && (
+            <div className={cn(
+              "flex items-center gap-0.5 text-xs mt-1",
+              trend > 0 ? "text-emerald-500" : "text-rose-500"
+            )}>
+              {trend > 0 ? (
+                <TrendingUp className="h-3 w-3" />
+              ) : (
+                <TrendingDown className="h-3 w-3" />
+              )}
+              <span>{Math.abs(trend)}% from last month</span>
+            </div>
+          )}
+        </div>
+        <div className={cn(
+          "h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0 transition-colors group-hover:scale-110",
+          color
+        )}>
+          {icon}
+        </div>
+      </div>
+    </Card>
+  );
+
+  if (href) {
+    return <Link href={href}>{content}</Link>;
+  }
+
+  return content;
+}
+
+interface ActivityItemProps {
+  icon: React.ReactNode;
+  color: string;
+  title: string;
+  description: string;
+  time: string;
+}
+
+function ActivityItem({ icon, color, title, description, time }: ActivityItemProps) {
+  return (
+    <div className="flex items-start gap-3 p-3 rounded-lg hover:bg-muted/20 transition-colors">
+      <div className={cn(
+        "h-8 w-8 rounded-full flex items-center justify-center flex-shrink-0",
+        color
+      )}>
+        {icon}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium">{title}</p>
+        <p className="text-xs text-muted-foreground truncate">{description}</p>
+        <p className="text-[10px] text-muted-foreground/60 mt-0.5">{time}</p>
+      </div>
+    </div>
+  );
+}
+
+// =============================================
+// MAIN COMPONENT
+// =============================================
+
+export default function AdminAcademyDashboard() {
   const router = useRouter();
-  const { addError } = useToast();
-  const { user } = useAuth();
+  const { user, isAdmin, loading: authLoading } = useAuth();
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [recentCourses, setRecentCourses] = useState<RecentCourse[]>([]);
+  const [recentEnrollments, setRecentEnrollments] = useState<RecentEnrollment[]>([]);
+  const [recentCertificates, setRecentCertificates] = useState<RecentCertificate[]>([]);
+  const [chartData, setChartData] = useState<ChartData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'completed' | 'expired'>('all');
-  const [stats, setStats] = useState({
-    total: 0,
-    active: 0,
-    completed: 0,
-    expired: 0,
-    total_progress: 0,
-  });
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState('overview');
+
+  // Check admin access
+  useEffect(() => {
+    if (!authLoading && !isAdmin) {
+      router.push('/');
+      addError('Access denied. Admin privileges required.');
+    }
+  }, [user, authLoading, isAdmin, router, addError]);
 
   // ============================================
-  // FETCH DATA
+  // FETCH DASHBOARD DATA
   // ============================================
 
-  const fetchData = useCallback(async () => {
-    if (!user) return;
+  const fetchDashboardData = useCallback(async () => {
+    if (!isAdmin) return;
 
     setIsLoading(true);
 
     try {
-      // Fetch enrollments
+      // === STATS ===
+      // Get courses
+      const { data: coursesData, error: coursesError } = await supabase
+        .from('academy_courses')
+        .select('is_published, is_featured, enrolled_count, rating, views, price_amount, price_type, lessons_count');
+
+      if (coursesError) throw coursesError;
+
+      const total_courses = coursesData.length;
+      const published_courses = coursesData.filter(c => c.is_published).length;
+      const draft_courses = coursesData.filter(c => !c.is_published).length;
+      const featured_courses = coursesData.filter(c => c.is_featured).length;
+      const total_enrollments = coursesData.reduce((sum, c) => sum + (c.enrolled_count || 0), 0);
+      const total_views = coursesData.reduce((sum, c) => sum + (c.views || 0), 0);
+      const avg_rating = coursesData
+        .filter(c => c.rating > 0)
+        .reduce((sum, c) => sum + c.rating, 0) / (coursesData.filter(c => c.rating > 0).length || 1);
+      const total_lessons = coursesData.reduce((sum, c) => sum + (c.lessons_count || 0), 0);
+
+      // Get enrollments
       const { data: enrollmentsData, error: enrollmentsError } = await supabase
         .from('academy_enrollments')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('enrolled_at', { ascending: false });
+        .select('status, amount_paid, payment_status, user_id');
 
       if (enrollmentsError) throw enrollmentsError;
 
-      setEnrollments(enrollmentsData || []);
+      const active_enrollments = enrollmentsData.filter(e => e.status === 'active').length;
+      const completed_enrollments = enrollmentsData.filter(e => e.status === 'completed').length;
+      const total_revenue = enrollmentsData
+        .filter(e => e.payment_status === 'paid')
+        .reduce((sum, e) => sum + (e.amount_paid || 0), 0);
+      const unique_students = new Set(enrollmentsData.map(e => e.user_id)).size;
 
-      // Calculate stats
-      const total = enrollmentsData?.length || 0;
-      const active = enrollmentsData?.filter(e => e.status === 'active').length || 0;
-      const completed = enrollmentsData?.filter(e => e.status === 'completed').length || 0;
-      const expired = enrollmentsData?.filter(e => e.status === 'expired').length || 0;
-      const totalProgress = enrollmentsData?.reduce((sum, e) => sum + (e.progress || 0), 0) || 0;
+      // Get certificates
+      const { count: certificatesCount } = await supabase
+        .from('academy_certificates')
+        .select('*', { count: 'exact', head: true });
+
+      // Get exams
+      const { count: examsCount } = await supabase
+        .from('academy_exams')
+        .select('*', { count: 'exact', head: true });
+
+      // Monthly revenue (last 30 days)
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      
+      const { data: monthlyRevenueData } = await supabase
+        .from('academy_enrollments')
+        .select('amount_paid, enrolled_at')
+        .eq('payment_status', 'paid')
+        .gte('enrolled_at', thirtyDaysAgo.toISOString());
+
+      const monthly_revenue = monthlyRevenueData?.reduce((sum, e) => sum + (e.amount_paid || 0), 0) || 0;
 
       setStats({
-        total,
-        active,
-        completed,
-        expired,
-        total_progress: total > 0 ? Math.round(totalProgress / total) : 0,
+        total_courses,
+        published_courses,
+        draft_courses,
+        featured_courses,
+        total_enrollments,
+        active_enrollments,
+        completed_enrollments,
+        total_certificates: certificatesCount || 0,
+        total_revenue,
+        monthly_revenue,
+        total_views,
+        avg_rating: avg_rating || 0,
+        total_lessons,
+        total_exams: examsCount || 0,
+        unique_students,
       });
 
-      // Fetch course details for each enrollment
-      if (enrollmentsData && enrollmentsData.length > 0) {
-        const courseIds = enrollmentsData.map(e => e.course_id);
-        const { data: coursesData, error: coursesError } = await supabase
-          .from('academy_courses')
-          .select('id, title, slug, description, cover_image, level, category, duration, lessons_count, instructor, price_amount')
-          .in('id', courseIds);
+      // === RECENT COURSES ===
+      const { data: recentCoursesData } = await supabase
+        .from('academy_courses')
+        .select('id, title, slug, cover_image, level, price_amount, price_type, is_published, is_featured, enrolled_count, created_at, instructor')
+        .order('created_at', { ascending: false })
+        .limit(5);
 
-        if (coursesError) throw coursesError;
+      setRecentCourses(recentCoursesData || []);
 
-        setCourses(coursesData || []);
+      // === RECENT ENROLLMENTS ===
+      const { data: recentEnrollmentsData } = await supabase
+        .from('academy_enrollments')
+        .select(`
+          id,
+          user_id,
+          course_id,
+          status,
+          progress,
+          enrolled_at,
+          amount_paid,
+          payment_status,
+          profiles:user_id (full_name, email),
+          courses:course_id (title, slug)
+        `)
+        .order('enrolled_at', { ascending: false })
+        .limit(5);
+
+      const transformedEnrollments: RecentEnrollment[] = (recentEnrollmentsData || []).map((item: any) => ({
+        id: item.id,
+        user_id: item.user_id,
+        course_id: item.course_id,
+        user_name: item.profiles?.full_name || 'Unknown User',
+        user_email: item.profiles?.email || '',
+        course_title: item.courses?.title || 'Unknown Course',
+        course_slug: item.courses?.slug || '',
+        status: item.status,
+        progress: item.progress || 0,
+        enrolled_at: item.enrolled_at,
+        amount_paid: item.amount_paid || 0,
+        payment_status: item.payment_status || 'pending',
+      }));
+
+      setRecentEnrollments(transformedEnrollments);
+
+      // === RECENT CERTIFICATES ===
+      const { data: recentCertificatesData } = await supabase
+        .from('academy_certificates')
+        .select(`
+          id,
+          user_id,
+          course_id,
+          certificate_number,
+          issued_at,
+          verification_url,
+          profiles:user_id (full_name, email),
+          courses:course_id (title)
+        `)
+        .order('issued_at', { ascending: false })
+        .limit(5);
+
+      const transformedCertificates: RecentCertificate[] = (recentCertificatesData || []).map((item: any) => ({
+        id: item.id,
+        user_id: item.user_id,
+        course_id: item.course_id,
+        user_name: item.profiles?.full_name || 'Unknown User',
+        user_email: item.profiles?.email || '',
+        course_title: item.courses?.title || 'Unknown Course',
+        certificate_number: item.certificate_number,
+        issued_at: item.issued_at,
+        verification_url: item.verification_url,
+      }));
+
+      setRecentCertificates(transformedCertificates);
+
+      // === CHART DATA ===
+      // Get last 6 months of enrollment data
+      const months = [];
+      const enrollments = [];
+      const revenue = [];
+
+      for (let i = 5; i >= 0; i--) {
+        const date = new Date();
+        date.setMonth(date.getMonth() - i);
+        const monthStart = new Date(date.getFullYear(), date.getMonth(), 1);
+        const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+        
+        months.push(date.toLocaleString('default', { month: 'short' }));
+
+        const { count } = await supabase
+          .from('academy_enrollments')
+          .select('*', { count: 'exact', head: true })
+          .gte('enrolled_at', monthStart.toISOString())
+          .lte('enrolled_at', monthEnd.toISOString());
+
+        enrollments.push(count || 0);
+
+        const { data: monthRevenue } = await supabase
+          .from('academy_enrollments')
+          .select('amount_paid')
+          .eq('payment_status', 'paid')
+          .gte('enrolled_at', monthStart.toISOString())
+          .lte('enrolled_at', monthEnd.toISOString());
+
+        const total = monthRevenue?.reduce((sum, e) => sum + (e.amount_paid || 0), 0) || 0;
+        revenue.push(total);
       }
 
+      setChartData({
+        labels: months,
+        enrollments,
+        revenue,
+      });
+
     } catch (error: any) {
-      console.error('Error fetching learning data:', error);
-      addError('Failed to load your learning data');
+      console.error('Error fetching dashboard data:', error);
+      addError('Failed to load dashboard data');
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
-  }, [user, supabase, addError]);
+  }, [isAdmin, supabase, addError]);
 
   useEffect(() => {
-    if (user) {
-      fetchData();
+    if (isAdmin) {
+      fetchDashboardData();
     }
-  }, [user, fetchData]);
+  }, [isAdmin, fetchDashboardData]);
 
   // ============================================
-  // FILTER ENROLLMENTS
+  // GET TIME AGO
   // ============================================
 
-  const filteredEnrollments = enrollments.filter(enrollment => {
-    const course = courses.find(c => c.id === enrollment.course_id);
-    const matchesSearch = course?.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      course?.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || enrollment.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
-
-  // ============================================
-  // GET COURSE DETAILS
-  // ============================================
-
-  const getCourseForEnrollment = (enrollment: Enrollment) => {
-    return courses.find(c => c.id === enrollment.course_id);
+  const getTimeAgo = (dateString: string) => {
+    try {
+      return formatDistanceToNow(new Date(dateString), { addSuffix: true });
+    } catch {
+      return 'Unknown';
+    }
   };
-
-  // ============================================
-  // GET STATUS BADGE
-  // ============================================
 
   const getStatusBadge = (status: string) => {
     const variants: Record<string, { className: string; label: string }> = {
-      active: { className: 'bg-blue-500/10 text-blue-500 border-blue-500/20', label: 'In Progress' },
-      completed: { className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20', label: 'Completed' },
+      active: { className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20', label: 'Active' },
+      completed: { className: 'bg-blue-500/10 text-blue-500 border-blue-500/20', label: 'Completed' },
       expired: { className: 'bg-rose-500/10 text-rose-500 border-rose-500/20', label: 'Expired' },
       dropped: { className: 'bg-muted/10 text-muted-foreground border-border/20', label: 'Dropped' },
     };
-    return variants[status] || variants.dropped;
+    const variant = variants[status] || variants.dropped;
+    return <Badge className={variant.className}>{variant.label}</Badge>;
   };
 
-  // ============================================
-  // GET DAYS REMAINING
-  // ============================================
-
-  const getDaysRemaining = (expiresAt: string) => {
-    const diff = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-    return diff;
+  const getLevelBadge = (level: string) => {
+    const colors: Record<string, string> = {
+      beginner: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+      intermediate: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+      advanced: 'bg-red-500/10 text-red-500 border-red-500/20',
+    };
+    const className = colors[level.toLowerCase()] || 'bg-muted/10 text-muted-foreground border-border/20';
+    return (
+      <Badge className={className}>
+        {level.charAt(0).toUpperCase() + level.slice(1)}
+      </Badge>
+    );
   };
 
   // ============================================
   // LOADING STATE
   // ============================================
 
-  if (isLoading) {
+  if (isLoading || authLoading) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[...Array(4)].map((_, i) => (
+        <div className="flex items-center justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-64" />
+          </div>
+          <Skeleton className="h-10 w-32" />
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
+          {[...Array(8)].map((_, i) => (
             <Skeleton key={i} className="h-24 w-full" />
           ))}
         </div>
-        <div className="space-y-4">
-          {[...Array(3)].map((_, i) => (
-            <Skeleton key={i} className="h-32 w-full" />
-          ))}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Skeleton className="h-64 lg:col-span-2" />
+          <Skeleton className="h-64" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Skeleton className="h-64" />
+          <Skeleton className="h-64" />
         </div>
       </div>
     );
+  }
+
+  if (!isAdmin) {
+    return null;
   }
 
   // ============================================
@@ -221,233 +558,486 @@ export default function MyLearningPage() {
   // ============================================
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">My Learning</h1>
-        <p className="text-muted-foreground text-sm">
-          Track your progress and continue learning
-        </p>
-      </div>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Total Enrolled</p>
-              <p className="text-2xl font-bold">{stats.total}</p>
-            </div>
-            <BookOpen className="h-8 w-8 text-muted-foreground/60" />
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+              Academy Dashboard
+            </h1>
+            <p className="text-muted-foreground text-sm mt-1">
+              Overview of your academy's performance and metrics
+            </p>
           </div>
-        </Card>
-        <Card className="p-4 bg-blue-500/5 border-blue-500/20">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">In Progress</p>
-              <p className="text-2xl font-bold text-blue-500">{stats.active}</p>
-            </div>
-            <Clock className="h-8 w-8 text-blue-500/60" />
-          </div>
-        </Card>
-        <Card className="p-4 bg-emerald-500/5 border-emerald-500/20">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Completed</p>
-              <p className="text-2xl font-bold text-emerald-500">{stats.completed}</p>
-            </div>
-            <CheckCircle2 className="h-8 w-8 text-emerald-500/60" />
-          </div>
-        </Card>
-        <Card className="p-4 bg-amber-500/5 border-amber-500/20">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Avg Progress</p>
-              <p className="text-2xl font-bold text-amber-500">{stats.total_progress}%</p>
-            </div>
-            <TrendingUp className="h-8 w-8 text-amber-500/60" />
-          </div>
-        </Card>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search your courses..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-10 bg-background/50 border-border/60 rounded-xl"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          {(['all', 'active', 'completed', 'expired'] as const).map((status) => (
-            <button
-              key={status}
-              onClick={() => setStatusFilter(status)}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-medium transition-all border',
-                statusFilter === status
-                  ? 'bg-primary text-primary-foreground border-primary'
-                  : 'bg-background hover:bg-muted text-muted-foreground border-border/60'
-              )}
-            >
-              {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Enrollment List */}
-      {filteredEnrollments.length > 0 ? (
-        <div className="space-y-4">
-          {filteredEnrollments.map((enrollment) => {
-            const course = getCourseForEnrollment(enrollment);
-            if (!course) return null;
-
-            const statusBadge = getStatusBadge(enrollment.status);
-            const daysRemaining = getDaysRemaining(enrollment.expires_at);
-            const isExpiringSoon = daysRemaining > 0 && daysRemaining <= 7;
-
-            return (
-              <Card
-                key={enrollment.id}
-                className="p-4 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all"
-              >
-                <div className="flex flex-col md:flex-row gap-4">
-                  {/* Course Image */}
-                  <div className="md:w-48 h-32 md:h-auto rounded-lg overflow-hidden bg-muted/20 flex-shrink-0">
-                    {course.cover_image ? (
-                      <img
-                        src={course.cover_image}
-                        alt={course.title}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-4xl">
-                        <BookOpen className="h-12 w-12 text-muted-foreground/30" />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Course Info */}
-                  <div className="flex-1 min-w-0 space-y-2">
-                    <div className="flex flex-wrap items-start gap-2">
-                      <Badge className={cn('text-xs font-medium', statusBadge.className)}>
-                        {statusBadge.label}
-                      </Badge>
-                      {enrollment.status === 'active' && isExpiringSoon && (
-                        <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-xs">
-                          <Clock className="h-3 w-3 mr-1" />
-                          {daysRemaining} days left
-                        </Badge>
-                      )}
-                      <Badge variant="outline" className="text-xs">
-                        {course.level}
-                      </Badge>
-                    </div>
-
-                    <Link href={`/academy/${course.slug}`}>
-                      <h3 className="font-bold text-base hover:text-primary transition-colors">
-                        {course.title}
-                      </h3>
-                    </Link>
-
-                    <p className="text-sm text-muted-foreground line-clamp-2">
-                      {course.description}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {course.duration}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <BookOpen className="h-3.5 w-3.5" />
-                        {course.lessons_count} lessons
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5" />
-                        Enrolled: {new Date(enrollment.enrolled_at).toLocaleDateString()}
-                      </span>
-                    </div>
-
-                    {/* Progress */}
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">Progress</span>
-                        <span className="font-semibold">{enrollment.progress}%</span>
-                      </div>
-                      <Progress value={enrollment.progress} className="h-1.5" />
-                    </div>
-                  </div>
-
-                  {/* Action Button */}
-                  <div className="flex flex-col justify-center gap-2 min-w-[120px]">
-                    {enrollment.status === 'completed' ? (
-                      <>
-                        <Link href={`/academy/${course.slug}`}>
-                          <Button variant="outline" size="sm" className="w-full gap-1">
-                            <Eye className="h-4 w-4" />
-                            Review
-                          </Button>
-                        </Link>
-                        <Link href={`/dashboard/academy/certificates`}>
-                          <Button variant="outline" size="sm" className="w-full gap-1 text-emerald-500">
-                            <Award className="h-4 w-4" />
-                            Certificate
-                          </Button>
-                        </Link>
-                      </>
-                    ) : enrollment.status === 'expired' ? (
-                      <Link href={`/academy/${course.slug}`}>
-                        <Button variant="outline" size="sm" className="w-full gap-1">
-                          <Clock className="h-4 w-4" />
-                          Re-enroll
-                        </Button>
-                      </Link>
-                    ) : (
-                      <Link href={`/academy/${course.slug}/learn`}>
-                        <Button size="sm" className="w-full gap-1">
-                          <Play className="h-4 w-4" />
-                          Continue
-                        </Button>
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="text-center py-16 border rounded-xl bg-muted/10">
-          <BookOpen className="h-12 w-12 text-muted-foreground/60 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold mb-2">No courses yet</h3>
-          <p className="text-sm text-muted-foreground max-w-md mx-auto mb-6">
-            {searchQuery || statusFilter !== 'all'
-              ? 'No courses match your filters.'
-              : 'Start your learning journey by enrolling in a course.'}
-          </p>
-          {searchQuery || statusFilter !== 'all' ? (
+          <div className="flex items-center gap-2">
             <Button
               variant="outline"
+              size="sm"
               onClick={() => {
-                setSearchQuery('');
-                setStatusFilter('all');
+                setIsRefreshing(true);
+                fetchDashboardData();
+                addSuccess('Dashboard refreshed');
               }}
+              disabled={isRefreshing}
+              className="gap-2"
             >
-              Clear Filters
+              {isRefreshing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+              Refresh
             </Button>
-          ) : (
-            <Link href="/academy">
-              <Button className="gap-2">
-                <Sparkles className="h-4 w-4" />
-                Browse Courses
+            <Link href="/admin/academy/new">
+              <Button className="gap-2 shadow-lg shadow-primary/20">
+                <Plus className="h-4 w-4" />
+                New Course
               </Button>
             </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Stats Grid */}
+      {stats && (
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
+          <StatCard
+            title="Total Courses"
+            value={stats.total_courses}
+            icon={<BookOpen className="h-5 w-5 text-blue-500" />}
+            color="bg-blue-500/10"
+            href="/admin/academy/courses"
+          />
+          <StatCard
+            title="Published"
+            value={stats.published_courses}
+            icon={<CheckCircle2 className="h-5 w-5 text-emerald-500" />}
+            color="bg-emerald-500/10"
+            subValue={`${stats.draft_courses} drafts`}
+            href="/admin/academy/courses?status=published"
+          />
+          <StatCard
+            title="Enrollments"
+            value={stats.total_enrollments}
+            icon={<Users className="h-5 w-5 text-purple-500" />}
+            color="bg-purple-500/10"
+            subValue={`${stats.active_enrollments} active`}
+            href="/admin/academy/enrollments"
+          />
+          <StatCard
+            title="Students"
+            value={stats.unique_students}
+            icon={<User className="h-5 w-5 text-cyan-500" />}
+            color="bg-cyan-500/10"
+            href="/admin/academy/enrollments"
+          />
+          <StatCard
+            title="Revenue"
+            value={formatCurrency(stats.total_revenue, 'USD')}
+            icon={<DollarSign className="h-5 w-5 text-emerald-500" />}
+            color="bg-emerald-500/10"
+            subValue={`${formatCurrency(stats.monthly_revenue, 'USD')} this month`}
+            href="/admin/academy/revenue"
+          />
+          <StatCard
+            title="Certificates"
+            value={stats.total_certificates}
+            icon={<Award className="h-5 w-5 text-amber-500" />}
+            color="bg-amber-500/10"
+            href="/admin/academy/certificates"
+          />
+          <StatCard
+            title="Rating"
+            value={stats.avg_rating.toFixed(1)}
+            icon={<Star className="h-5 w-5 text-amber-500" />}
+            color="bg-amber-500/10"
+          />
+          <StatCard
+            title="Views"
+            value={stats.total_views}
+            icon={<Eye className="h-5 w-5 text-rose-500" />}
+            color="bg-rose-500/10"
+          />
+        </div>
+      )}
+
+      {/* Quick Stats Bar */}
+      {stats && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <Card className="p-3 bg-background/60 backdrop-blur-xl border border-border/50">
+            <div className="flex items-center gap-3">
+              <div className="h-8 w-8 rounded-full bg-blue-500/10 flex items-center justify-center">
+                <GraduationCap className="h-4 w-4 text-blue-500" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Lessons</p>
+                <p className="font-bold">{stats.total_lessons}</p>
+              </div>
+            </div>
+          </Card>
+          <Card className="p-3 bg-background/60 backdrop-blur-xl border border-border/50">
+            <div className="flex items-center gap-3">
+              <div className="h-8 w-8 rounded-full bg-purple-500/10 flex items-center justify-center">
+                <FileText className="h-4 w-4 text-purple-500" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Exams</p>
+                <p className="font-bold">{stats.total_exams}</p>
+              </div>
+            </div>
+          </Card>
+          <Card className="p-3 bg-background/60 backdrop-blur-xl border border-border/50">
+            <div className="flex items-center gap-3">
+              <div className="h-8 w-8 rounded-full bg-emerald-500/10 flex items-center justify-center">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Completed</p>
+                <p className="font-bold">{stats.completed_enrollments}</p>
+              </div>
+            </div>
+          </Card>
+          <Card className="p-3 bg-background/60 backdrop-blur-xl border border-border/50">
+            <div className="flex items-center gap-3">
+              <div className="h-8 w-8 rounded-full bg-amber-500/10 flex items-center justify-center">
+                <Crown className="h-4 w-4 text-amber-500" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Featured</p>
+                <p className="font-bold">{stats.featured_courses}</p>
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Charts & Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Chart */}
+        <Card className="lg:col-span-2 p-4 bg-background/60 backdrop-blur-xl border border-border/50">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="font-semibold">Monthly Performance</h3>
+              <p className="text-xs text-muted-foreground">Enrollments & Revenue trends</p>
+            </div>
+            <Badge variant="outline" className="text-xs">
+              Last 6 months
+            </Badge>
+          </div>
+          {chartData && (
+            <div className="space-y-4">
+              {/* Enrollments Chart */}
+              <div>
+                <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                  <span>Enrollments</span>
+                  <span>Total: {chartData.enrollments.reduce((a, b) => a + b, 0)}</span>
+                </div>
+                <div className="flex items-end gap-2 h-24">
+                  {chartData.enrollments.map((value, index) => {
+                    const max = Math.max(...chartData.enrollments, 1);
+                    const height = (value / max) * 100;
+                    return (
+                      <div key={index} className="flex-1 flex flex-col items-center gap-1">
+                        <div
+                          className="w-full bg-primary/20 rounded-t transition-all hover:bg-primary/40"
+                          style={{ height: `${Math.max(height, 4)}%` }}
+                        />
+                        <span className="text-[10px] text-muted-foreground">
+                          {chartData.labels[index]}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Revenue Chart */}
+              <div>
+                <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                  <span>Revenue</span>
+                  <span>Total: {formatCurrency(chartData.revenue.reduce((a, b) => a + b, 0), 'USD')}</span>
+                </div>
+                <div className="flex items-end gap-2 h-24">
+                  {chartData.revenue.map((value, index) => {
+                    const max = Math.max(...chartData.revenue, 1);
+                    const height = (value / max) * 100;
+                    return (
+                      <div key={index} className="flex-1 flex flex-col items-center gap-1">
+                        <div
+                          className="w-full bg-emerald-500/20 rounded-t transition-all hover:bg-emerald-500/40"
+                          style={{ height: `${Math.max(height, 4)}%` }}
+                        />
+                        <span className="text-[10px] text-muted-foreground">
+                          {chartData.labels[index]}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           )}
+        </Card>
+
+        {/* Quick Actions */}
+        <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
+          <h3 className="font-semibold mb-4">Quick Actions</h3>
+          <div className="space-y-2">
+            <Link href="/admin/academy/new">
+              <Button className="w-full justify-start gap-2" variant="outline">
+                <Plus className="h-4 w-4" />
+                Create New Course
+              </Button>
+            </Link>
+            <Link href="/admin/academy/enrollments/new">
+              <Button className="w-full justify-start gap-2" variant="outline">
+                <Users className="h-4 w-4" />
+                Enroll Student
+              </Button>
+            </Link>
+            <Link href="/admin/academy/certificates">
+              <Button className="w-full justify-start gap-2" variant="outline">
+                <Award className="h-4 w-4" />
+                Issue Certificate
+              </Button>
+            </Link>
+            <Link href="/admin/academy/courses">
+              <Button className="w-full justify-start gap-2" variant="outline">
+                <BookOpen className="h-4 w-4" />
+                Manage Courses
+              </Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+
+      {/* Recent Activity */}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid grid-cols-3 w-full max-w-md">
+          <TabsTrigger value="courses">Recent Courses</TabsTrigger>
+          <TabsTrigger value="enrollments">Recent Enrollments</TabsTrigger>
+          <TabsTrigger value="certificates">Recent Certificates</TabsTrigger>
+        </TabsList>
+
+        {/* Recent Courses */}
+        <TabsContent value="courses" className="mt-4">
+          <Card className="overflow-hidden bg-background/60 backdrop-blur-xl border border-border/50">
+            {recentCourses.length > 0 ? (
+              <div className="divide-y divide-border/30">
+                {recentCourses.map((course) => (
+                  <div key={course.id} className="flex items-center gap-4 p-4 hover:bg-muted/20 transition-colors">
+                    <div className="w-16 h-16 rounded-lg bg-muted/20 flex items-center justify-center overflow-hidden flex-shrink-0">
+                      {course.cover_image ? (
+                        <img src={course.cover_image} alt={course.title} className="w-full h-full object-cover" />
+                      ) : (
+                        <BookOpen className="h-6 w-6 text-muted-foreground/30" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Link href={`/admin/academy/${course.id}/edit`} className="font-medium hover:text-primary transition-colors">
+                          {course.title}
+                        </Link>
+                        {course.is_featured && <Crown className="h-3.5 w-3.5 text-amber-500" />}
+                        {!course.is_published && (
+                          <Badge variant="secondary" className="text-[10px]">Draft</Badge>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        {getLevelBadge(course.level)}
+                        <span className="text-xs text-muted-foreground">
+                          {course.price_type === 'free' ? 'Free' : formatCurrency(course.price_amount, 'USD')}
+                        </span>
+                        <span className="text-xs text-muted-foreground">•</span>
+                        <span className="text-xs text-muted-foreground">{course.enrolled_count} enrolled</span>
+                        <span className="text-xs text-muted-foreground">•</span>
+                        <span className="text-xs text-muted-foreground">{getTimeAgo(course.created_at)}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Link href={`/academy/${course.slug}`} target="_blank">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
+                          <ExternalLink className="h-4 w-4" />
+                        </Button>
+                      </Link>
+                      <Link href={`/admin/academy/${course.id}/edit`}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-sm text-muted-foreground">No courses yet</p>
+              </div>
+            )}
+            <div className="p-3 border-t border-border/30 bg-muted/10 text-center">
+              <Link href="/admin/academy/courses" className="text-sm text-primary hover:underline">
+                View all courses →
+              </Link>
+            </div>
+          </Card>
+        </TabsContent>
+
+        {/* Recent Enrollments */}
+        <TabsContent value="enrollments" className="mt-4">
+          <Card className="overflow-hidden bg-background/60 backdrop-blur-xl border border-border/50">
+            {recentEnrollments.length > 0 ? (
+              <div className="divide-y divide-border/30">
+                {recentEnrollments.map((enrollment) => (
+                  <div key={enrollment.id} className="flex items-center gap-4 p-4 hover:bg-muted/20 transition-colors">
+                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-medium flex-shrink-0">
+                      {getInitials(enrollment.user_name)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">{enrollment.user_name}</span>
+                        {getStatusBadge(enrollment.status)}
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
+                        <span>{enrollment.course_title}</span>
+                        <span>•</span>
+                        <span>Progress: {enrollment.progress}%</span>
+                        <span>•</span>
+                        <span>{getTimeAgo(enrollment.enrolled_at)}</span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
+                        {formatCurrency(enrollment.amount_paid, 'USD')}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">{enrollment.payment_status}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-sm text-muted-foreground">No enrollments yet</p>
+              </div>
+            )}
+            <div className="p-3 border-t border-border/30 bg-muted/10 text-center">
+              <Link href="/admin/academy/enrollments" className="text-sm text-primary hover:underline">
+                View all enrollments →
+              </Link>
+            </div>
+          </Card>
+        </TabsContent>
+
+        {/* Recent Certificates */}
+        <TabsContent value="certificates" className="mt-4">
+          <Card className="overflow-hidden bg-background/60 backdrop-blur-xl border border-border/50">
+            {recentCertificates.length > 0 ? (
+              <div className="divide-y divide-border/30">
+                {recentCertificates.map((certificate) => (
+                  <div key={certificate.id} className="flex items-center gap-4 p-4 hover:bg-muted/20 transition-colors">
+                    <div className="h-10 w-10 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-500 flex-shrink-0">
+                      <Award className="h-5 w-5" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">{certificate.user_name}</span>
+                        <Badge variant="outline" className="text-[10px] font-mono">
+                          {certificate.certificate_number}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
+                        <span>{certificate.course_title}</span>
+                        <span>•</span>
+                        <span>{getTimeAgo(certificate.issued_at)}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-primary"
+                        onClick={() => {
+                          navigator.clipboard.writeText(certificate.verification_url || '');
+                          addSuccess('Verification link copied');
+                        }}
+                      >
+                        <Copy className="h-4 w-4" />
+                      </Button>
+                      <Link href={`/academy/certificate/verify/${certificate.certificate_number}`} target="_blank">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
+                          <ExternalLink className="h-4 w-4" />
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-sm text-muted-foreground">No certificates issued yet</p>
+              </div>
+            )}
+            <div className="p-3 border-t border-border/30 bg-muted/10 text-center">
+              <Link href="/admin/academy/certificates" className="text-sm text-primary hover:underline">
+                View all certificates →
+              </Link>
+            </div>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Bottom Stats */}
+      {stats && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-blue-500/10 flex items-center justify-center">
+                <Target className="h-5 w-5 text-blue-500" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Published Rate</p>
+                <p className="text-lg font-bold">
+                  {stats.total_courses > 0 ? Math.round((stats.published_courses / stats.total_courses) * 100) : 0}%
+                </p>
+                <Progress 
+                  value={stats.total_courses > 0 ? (stats.published_courses / stats.total_courses) * 100 : 0} 
+                  className="h-1.5 w-32" 
+                />
+              </div>
+            </div>
+          </Card>
+          <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-emerald-500/10 flex items-center justify-center">
+                <Activity className="h-5 w-5 text-emerald-500" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Active Students</p>
+                <p className="text-lg font-bold">{stats.active_enrollments}</p>
+                <p className="text-xs text-muted-foreground">
+                  {stats.total_enrollments > 0 ? Math.round((stats.active_enrollments / stats.total_enrollments) * 100) : 0}% of total
+                </p>
+              </div>
+            </div>
+          </Card>
+          <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-purple-500/10 flex items-center justify-center">
+                <AwardIcon className="h-5 w-5 text-purple-500" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Completion Rate</p>
+                <p className="text-lg font-bold">
+                  {stats.total_enrollments > 0 ? Math.round((stats.completed_enrollments / stats.total_enrollments) * 100) : 0}%
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {stats.completed_enrollments} completed
+                </p>
+              </div>
+            </div>
+          </Card>
         </div>
       )}
     </div>
