@@ -63,6 +63,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { FaFacebook, FaGithub, FaTwitter, FaLinkedin, FaYoutube, FaInstagram } from "react-icons/fa";
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -258,7 +259,7 @@ export default function CertificateVerifyPage() {
   const shareToPlatform = (platform: string) => {
     const url = shareUrl;
     const text = `I verified a certificate from AI Seeker Academy! 🎓 Certificate: ${certificate?.certificate_number}`;
-    
+
     let shareLink = '';
     switch (platform) {
       case 'linkedin':
@@ -276,7 +277,7 @@ export default function CertificateVerifyPage() {
       default:
         return;
     }
-    
+
     window.open(shareLink, '_blank');
     setIsShareDialogOpen(false);
   };
@@ -383,8 +384,8 @@ export default function CertificateVerifyPage() {
           verificationStatus === 'verified' && "bg-emerald-500/5 border-emerald-500/20",
           verificationStatus === 'expired' && "bg-rose-500/5 border-rose-500/20"
         )}>
-          <VerificationBadge 
-            verified={verificationStatus === 'verified'} 
+          <VerificationBadge
+            verified={verificationStatus === 'verified'}
             expired={verificationStatus === 'expired'}
           />
           <Badge variant={verificationStatus === 'verified' ? 'default' : 'destructive'} className="text-xs">
@@ -396,7 +397,7 @@ export default function CertificateVerifyPage() {
         <Card className="relative overflow-hidden border-2 border-primary/20 shadow-2xl bg-gradient-to-b from-background via-background to-primary/5">
           {/* Decorative Border */}
           <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-primary via-amber-500 to-primary" />
-          
+
           {/* Decorative Corners */}
           <div className="absolute top-0 left-0 w-24 h-24 border-t-4 border-l-4 border-primary/20 rounded-tl-3xl" />
           <div className="absolute top-0 right-0 w-24 h-24 border-t-4 border-r-4 border-primary/20 rounded-tr-3xl" />
@@ -505,7 +506,7 @@ export default function CertificateVerifyPage() {
               <div className="bg-muted/20 rounded-xl p-3">
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Expires</p>
                 <p className="font-medium text-sm">
-                  {certificate.expires_at 
+                  {certificate.expires_at
                     ? format(new Date(certificate.expires_at), 'MMM d, yyyy')
                     : 'Never'}
                 </p>
@@ -662,7 +663,7 @@ export default function CertificateVerifyPage() {
                 className="gap-2"
                 onClick={() => shareToPlatform('linkedin')}
               >
-                <Linkedin className="h-4 w-4 text-blue-600" />
+                <FaLinkedin className="h-4 w-4 text-blue-600" />
                 LinkedIn
               </Button>
               <Button
@@ -670,7 +671,7 @@ export default function CertificateVerifyPage() {
                 className="gap-2"
                 onClick={() => shareToPlatform('twitter')}
               >
-                <Twitter className="h-4 w-4 text-sky-500" />
+                <FaTwitter className="h-4 w-4 text-sky-500" />
                 Twitter
               </Button>
               <Button
@@ -678,7 +679,7 @@ export default function CertificateVerifyPage() {
                 className="gap-2"
                 onClick={() => shareToPlatform('facebook')}
               >
-                <Facebook className="h-4 w-4 text-blue-600" />
+                <FaFacebook className="h-4 w-4 text-blue-600" />
                 Facebook
               </Button>
               <Button

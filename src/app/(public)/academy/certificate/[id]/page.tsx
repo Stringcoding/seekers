@@ -1,4 +1,4 @@
-// src/app/(public)/academy/certificate/[id]/page.tsx
+
 
 'use client';
 
@@ -28,9 +28,6 @@ import {
   Gem,
   Diamond,
   QrCode,
-  Linkedin,
-  Twitter,
-  Facebook,
   Mail,
   Printer,
   Eye,
@@ -38,6 +35,7 @@ import {
   Users,
   GraduationCap,
 } from 'lucide-react';
+import { FaFacebook, FaGithub, FaTwitter, FaLinkedin, FaYoutube, FaInstagram } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -102,16 +100,16 @@ interface CertificatePreviewProps {
   isCopied: boolean;
 }
 
-function CertificatePreview({ 
-  certificate, 
-  onShare, 
-  onCopy, 
-  onDownload, 
+function CertificatePreview({
+  certificate,
+  onShare,
+  onCopy,
+  onDownload,
   onPrint,
-  isCopied 
+  isCopied
 }: CertificatePreviewProps) {
   const isExpired = certificate.expires_at && new Date(certificate.expires_at) < new Date();
-  const isExpiringSoon = certificate.expires_at && !isExpired && 
+  const isExpiringSoon = certificate.expires_at && !isExpired &&
     new Date(certificate.expires_at).getTime() - Date.now() < 7 * 24 * 60 * 60 * 1000;
 
   const getStatusColor = () => {
@@ -124,7 +122,7 @@ function CertificatePreview({
     <Card className="relative overflow-hidden border-2 border-primary/20 shadow-2xl bg-gradient-to-b from-background via-background to-primary/5">
       {/* Decorative Border */}
       <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-primary via-amber-500 to-primary" />
-      
+
       {/* Decorative Corners */}
       <div className="absolute top-0 left-0 w-24 h-24 border-t-4 border-l-4 border-primary/20 rounded-tl-3xl" />
       <div className="absolute top-0 right-0 w-24 h-24 border-t-4 border-r-4 border-primary/20 rounded-tr-3xl" />
@@ -232,7 +230,7 @@ function CertificatePreview({
           <div className="bg-muted/20 rounded-xl p-3">
             <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Expires</p>
             <p className="font-medium text-sm">
-              {certificate.expires_at 
+              {certificate.expires_at
                 ? format(new Date(certificate.expires_at), 'MMM d, yyyy')
                 : 'Never'}
             </p>
@@ -452,7 +450,7 @@ export default function CertificateViewPage() {
   const shareToPlatform = (platform: string) => {
     const url = shareUrl;
     const text = `I earned a certificate in "${certificate?.course_title}" from AI Seeker Academy! 🎓 Verify it here:`;
-    
+
     let shareLink = '';
     switch (platform) {
       case 'linkedin':
@@ -470,7 +468,7 @@ export default function CertificateViewPage() {
       default:
         return;
     }
-    
+
     window.open(shareLink, '_blank');
     setIsShareDialogOpen(false);
   };
@@ -621,7 +619,7 @@ export default function CertificateViewPage() {
                 className="gap-2"
                 onClick={() => shareToPlatform('linkedin')}
               >
-                <Linkedin className="h-4 w-4 text-blue-600" />
+                <FaLinkedin className="h-4 w-4 text-blue-600" />
                 LinkedIn
               </Button>
               <Button
@@ -629,7 +627,7 @@ export default function CertificateViewPage() {
                 className="gap-2"
                 onClick={() => shareToPlatform('twitter')}
               >
-                <Twitter className="h-4 w-4 text-sky-500" />
+                <FaTwitter className="h-4 w-4 text-sky-500" />
                 Twitter
               </Button>
               <Button
@@ -637,7 +635,7 @@ export default function CertificateViewPage() {
                 className="gap-2"
                 onClick={() => shareToPlatform('facebook')}
               >
-                <Facebook className="h-4 w-4 text-blue-600" />
+                <FaFacebook className="h-4 w-4 text-blue-600" />
                 Facebook
               </Button>
               <Button

@@ -871,4 +871,4 @@ onChange={(e: React.ChangeEvent
             status,
             applied_at,
             
-            import {FaFacebook, FaGithub, FaTwitter, FaLinkedin, FaYoutube, FaInstagram } from "react-icons/fa"
+            import {FaFacebook, FaGithub, FaTwitter, FaLinkedin, FaYoutube, FaInstagram } from "react-icons/fa";
