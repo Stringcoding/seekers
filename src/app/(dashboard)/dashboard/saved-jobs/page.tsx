@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  TrendingDown,
   Bookmark,
   Search,
   Grid3x3,
@@ -50,11 +51,6 @@ import {
   Users,
   Mail,
   Phone,
-  Linkedin,
-  Twitter,
-  Facebook,
-  Instagram,
-  Youtube,
   Globe2,
   MapPin as MapPinIcon,
   Check,

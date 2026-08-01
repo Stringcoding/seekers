@@ -126,7 +126,33 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
-import { format, getInitials, formatDistanceToNow } from '@/lib/utils';
+
+// ============================================
+// UTILITY FUNCTIONS
+// ============================================
+
+function formatDistanceToNow(date: string | Date, options?: { addSuffix: boolean }): string {
+  const now = new Date();
+  const past = typeof date === 'string' ? new Date(date) : date;
+  const diff = Math.floor((now.getTime() - past.getTime()) / 1000);
+
+  if (diff < 60) return options?.addSuffix ? 'just now' : 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+  if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
+  return past.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function getInitials(name: string): string {
+  if (!name) return 'U';
+  return name
+    .split(' ')
+    .map(word => word[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+}
 
 // ============================================
 // TYPES
@@ -615,7 +641,7 @@ export default function DashboardPage() {
 
   const getTimeAgo = (date: string) => {
     try {
-      return formatDistanceToNow(new Date(date), { addSuffix: true });
+      return formatDistanceToNow(date, { addSuffix: true });
     } catch {
       return 'Unknown';
     }
@@ -764,14 +790,17 @@ export default function DashboardPage() {
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuLabel>Account</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {/* ✅ FIXED: Removed asChild, using onClick with router.push */}
-                <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/profile')}>
-                  <User className="h-4 w-4" />
-                  Profile
+                <DropdownMenuItem asChild className="gap-2">
+                  <Link href="/dashboard/profile">
+                    <User className="h-4 w-4" />
+                    Profile
+                  </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/settings')}>
-                  <Settings className="h-4 w-4" />
-                  Settings
+                <DropdownMenuItem asChild className="gap-2">
+                  <Link href="/dashboard/settings">
+                    <Settings className="h-4 w-4" />
+                    Settings
+                  </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
