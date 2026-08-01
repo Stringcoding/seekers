@@ -248,7 +248,7 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
                         </>
                       )}
                     </button>
-                    {!isCollapsed && isExpanded && hasChildren && (
+                    {!isCollapsed && isExpanded && hasChildren && item.children && (
                       <div className="ml-6 mt-1 space-y-1">
                         {item.children.map((child) => (
                           <Link
