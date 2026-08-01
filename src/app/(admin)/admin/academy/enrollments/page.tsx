@@ -1,3 +1,5 @@
+// app/(admin)/admin/academy/enrollments/page.tsx
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -204,6 +206,93 @@ function StatsCard({ label, value, icon, color, subValue, trend }: StatsCardProp
   );
 }
 
+// =============================================
+// ✅ HELPER FUNCTIONS - Moved outside EnrollmentRow
+// =============================================
+
+const getStatusBadge = (status: string) => {
+  const variants: Record<string, { className: string; label: string; icon: React.ReactNode }> = {
+    active: {
+      className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+      label: 'Active',
+      icon: <CheckCircle2 className="h-3 w-3 mr-1" />
+    },
+    completed: {
+      className: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+      label: 'Completed',
+      icon: <Award className="h-3 w-3 mr-1" />
+    },
+    expired: {
+      className: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
+      label: 'Expired',
+      icon: <Clock className="h-3 w-3 mr-1" />
+    },
+    dropped: {
+      className: 'bg-muted/10 text-muted-foreground border-border/20',
+      label: 'Dropped',
+      icon: <X className="h-3 w-3 mr-1" />
+    },
+  };
+  const variant = variants[status] || variants.dropped;
+  return (
+    <Badge className={cn("flex items-center", variant.className)}>
+      {variant.icon}
+      {variant.label}
+    </Badge>
+  );
+};
+
+const getPaymentBadge = (status: string) => {
+  const variants: Record<string, { className: string; label: string; icon: React.ReactNode }> = {
+    paid: {
+      className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+      label: 'Paid',
+      icon: <CheckCircle2 className="h-3 w-3 mr-1" />
+    },
+    pending: {
+      className: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+      label: 'Pending',
+      icon: <Clock className="h-3 w-3 mr-1" />
+    },
+    failed: {
+      className: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
+      label: 'Failed',
+      icon: <AlertCircle className="h-3 w-3 mr-1" />
+    },
+    refunded: {
+      className: 'bg-muted/10 text-muted-foreground border-border/20',
+      label: 'Refunded',
+      icon: <ArrowLeft className="h-3 w-3 mr-1" />
+    },
+  };
+  const variant = variants[status] || variants.pending;
+  return (
+    <Badge className={cn("flex items-center", variant.className)}>
+      {variant.icon}
+      {variant.label}
+    </Badge>
+  );
+};
+
+const getDaysRemaining = (expiresAt: string) => {
+  const expiry = new Date(expiresAt);
+  const now = new Date();
+  const diff = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  return diff;
+};
+
+const getTimeAgo = (dateString: string) => {
+  try {
+    return formatDistanceToNow(new Date(dateString), { addSuffix: true });
+  } catch {
+    return 'Unknown';
+  }
+};
+
+// =============================================
+// EnrollmentRow Component
+// =============================================
+
 interface EnrollmentRowProps {
   enrollment: Enrollment;
   onEdit: (id: string) => void;
@@ -212,85 +301,6 @@ interface EnrollmentRowProps {
 }
 
 function EnrollmentRow({ enrollment, onEdit, onDelete, onView }: EnrollmentRowProps) {
-  const getStatusBadge = (status: string) => {
-    const variants: Record<string, { className: string; label: string; icon: React.ReactNode }> = {
-      active: { 
-        className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20', 
-        label: 'Active',
-        icon: <CheckCircle2 className="h-3 w-3 mr-1" />
-      },
-      completed: { 
-        className: 'bg-blue-500/10 text-blue-500 border-blue-500/20', 
-        label: 'Completed',
-        icon: <Award className="h-3 w-3 mr-1" />
-      },
-      expired: { 
-        className: 'bg-rose-500/10 text-rose-500 border-rose-500/20', 
-        label: 'Expired',
-        icon: <Clock className="h-3 w-3 mr-1" />
-      },
-      dropped: { 
-        className: 'bg-muted/10 text-muted-foreground border-border/20', 
-        label: 'Dropped',
-        icon: <X className="h-3 w-3 mr-1" />
-      },
-    };
-    const variant = variants[status] || variants.dropped;
-    return (
-      <Badge className={cn("flex items-center", variant.className)}>
-        {variant.icon}
-        {variant.label}
-      </Badge>
-    );
-  };
-
-  const getPaymentBadge = (status: string) => {
-    const variants: Record<string, { className: string; label: string; icon: React.ReactNode }> = {
-      paid: { 
-        className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20', 
-        label: 'Paid',
-        icon: <CheckCircle2 className="h-3 w-3 mr-1" />
-      },
-      pending: { 
-        className: 'bg-amber-500/10 text-amber-500 border-amber-500/20', 
-        label: 'Pending',
-        icon: <Clock className="h-3 w-3 mr-1" />
-      },
-      failed: { 
-        className: 'bg-rose-500/10 text-rose-500 border-rose-500/20', 
-        label: 'Failed',
-        icon: <AlertCircle className="h-3 w-3 mr-1" />
-      },
-      refunded: { 
-        className: 'bg-muted/10 text-muted-foreground border-border/20', 
-        label: 'Refunded',
-        icon: <ArrowLeft className="h-3 w-3 mr-1" />
-      },
-    };
-    const variant = variants[status] || variants.pending;
-    return (
-      <Badge className={cn("flex items-center", variant.className)}>
-        {variant.icon}
-        {variant.label}
-      </Badge>
-    );
-  };
-
-  const getDaysRemaining = (expiresAt: string) => {
-    const expiry = new Date(expiresAt);
-    const now = new Date();
-    const diff = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    return diff;
-  };
-
-  const getTimeAgo = (dateString: string) => {
-    try {
-      return formatDistanceToNow(new Date(dateString), { addSuffix: true });
-    } catch {
-      return 'Unknown';
-    }
-  };
-
   const daysRemaining = getDaysRemaining(enrollment.expires_at);
   const isExpiringSoon = daysRemaining > 0 && daysRemaining <= 7;
   const isExpired = daysRemaining <= 0;
@@ -310,8 +320,8 @@ function EnrollmentRow({ enrollment, onEdit, onDelete, onView }: EnrollmentRowPr
       </td>
       <td className="px-4 py-3">
         <div>
-          <Link 
-            href={`/academy/${enrollment.course_slug}`} 
+          <Link
+            href={`/academy/${enrollment.course_slug}`}
             className="text-sm hover:text-primary transition-colors flex items-center gap-1"
             target="_blank"
           >
@@ -335,8 +345,8 @@ function EnrollmentRow({ enrollment, onEdit, onDelete, onView }: EnrollmentRowPr
               className={cn(
                 'h-full rounded-full transition-all',
                 enrollment.progress >= 70 ? 'bg-emerald-500' :
-                enrollment.progress >= 40 ? 'bg-amber-500' :
-                'bg-rose-500'
+                  enrollment.progress >= 40 ? 'bg-amber-500' :
+                    'bg-rose-500'
               )}
               style={{ width: `${enrollment.progress}%` }}
             />
@@ -583,7 +593,7 @@ export default function AdminAcademyEnrollments() {
         totalRevenue: allData
           .filter((e: any) => e.payment_status === 'paid')
           .reduce((sum: number, e: any) => sum + (e.amount_paid || 0), 0),
-        avgProgress: allData.length > 0 
+        avgProgress: allData.length > 0
           ? Math.round(allData.reduce((sum: number, e: any) => sum + (e.progress || 0), 0) / allData.length)
           : 0,
       };
@@ -1111,7 +1121,7 @@ export default function AdminAcademyEnrollments() {
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Course</p>
-                  <Link 
+                  <Link
                     href={`/academy/${selectedEnrollment.course_slug}`}
                     className="font-medium hover:text-primary transition-colors flex items-center gap-1"
                     target="_blank"
