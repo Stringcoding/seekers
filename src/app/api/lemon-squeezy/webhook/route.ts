@@ -87,7 +87,7 @@ function verifyWebhookSignature(
   secret: string
 ): boolean {
   if (!signature) return false;
-  
+
   try {
     const hmac = createHmac('sha256', secret);
     const digest = hmac.update(payload).digest('hex');
@@ -145,7 +145,7 @@ async function handleOrderCreated(
   // If user doesn't exist, try to create one (for guest checkout)
   if (userError || !user) {
     console.log(`ℹ️ User not found for ${userEmail}, creating profile...`);
-    
+
     // Check if user exists in auth
     const { data: authUser, error: authError } = await supabase.auth.admin
       .getUserByEmail(userEmail);
@@ -186,8 +186,8 @@ async function handleOrderCreated(
   }
 
   // Get product ID from order or custom data
-  const productId = 
-    order.first_order_item?.product_id || 
+  const productId =
+    order.first_order_item?.product_id ||
     customData.product_id ||
     order.product_id;
 
@@ -200,14 +200,23 @@ async function handleOrderCreated(
     };
   }
 
+  // ✅ FIX 1: Change const to let for course
+  let course: any = null;
+  let foundCourse = false;
+
   // Find course by Lemon Squeezy product ID
-  const { data: course, error: courseError } = await supabase
+  const { data: courseData, error: courseError } = await supabase
     .from('academy_courses')
     .select('id, title, slug, price_amount, price_type, level, category')
     .eq('lemon_squeezy_product_id', productId)
     .single();
 
-  if (courseError || !course) {
+  if (courseData && !courseError) {
+    course = courseData;
+    foundCourse = true;
+  }
+
+  if (!foundCourse) {
     // Try to find by variant ID
     const variantId = order.variant_id || order.first_order_item?.variant_id;
     if (variantId) {
@@ -217,12 +226,13 @@ async function handleOrderCreated(
         .eq('lemon_squeezy_variant_id', variantId)
         .single();
 
-      if (!variantError && variantCourse) {
+      if (variantCourse && !variantError) {
         course = variantCourse;
+        foundCourse = true;
       }
     }
 
-    if (!course) {
+    if (!foundCourse) {
       console.error(`❌ Course not found for product ID: ${productId}`);
       return {
         success: false,
@@ -427,14 +437,23 @@ async function handleOrderRefunded(
     };
   }
 
+  // ✅ FIX 2: Change const to let for enrollment
+  let enrollment: any = null;
+  let foundEnrollment = false;
+
   // Find enrollment by payment_id
-  const { data: enrollment, error: enrollError } = await supabase
+  const { data: enrollmentData, error: enrollError } = await supabase
     .from('academy_enrollments')
     .select('id, course_id, user_id')
     .eq('payment_id', data.id)
     .single();
 
-  if (enrollError || !enrollment) {
+  if (enrollmentData && !enrollError) {
+    enrollment = enrollmentData;
+    foundEnrollment = true;
+  }
+
+  if (!foundEnrollment) {
     // Try to find by user_id and order
     const { data: userEnrollment, error: userEnrollError } = await supabase
       .from('academy_enrollments')
@@ -444,7 +463,12 @@ async function handleOrderRefunded(
       .limit(1)
       .single();
 
-    if (userEnrollError || !userEnrollment) {
+    if (userEnrollment && !userEnrollError) {
+      enrollment = userEnrollment;
+      foundEnrollment = true;
+    }
+
+    if (!foundEnrollment) {
       console.error(`❌ No enrollment found for refund`);
       return {
         success: false,
@@ -452,7 +476,6 @@ async function handleOrderRefunded(
         error: 'ENROLLMENT_NOT_FOUND',
       };
     }
-    enrollment = userEnrollment;
   }
 
   // Update enrollment
@@ -651,7 +674,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   } catch (error: any) {
     console.error(`❌ ${requestId} - Webhook processing error:`, error);
-    
+
     // Return 200 to prevent retries for any processing error
     return NextResponse.json(
       {

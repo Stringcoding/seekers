@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  MoreVertical,
   Settings,
   Save,
   Loader2,
@@ -107,6 +108,7 @@ import {
   Sliders,
   ToggleLeft,
   ToggleRight,
+  LogOut,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -170,36 +172,26 @@ import { formatCurrency, getInitials } from '@/lib/utils';
 
 interface UserSettings {
   id: string;
-  // Profile
   full_name: string;
   username: string;
   email: string;
   avatar_url: string | null;
   bio: string | null;
-  
-  // Preferences
   preferred_language: string;
   timezone: string;
   theme: 'light' | 'dark' | 'system';
   email_notifications: boolean;
   push_notifications: boolean;
   job_alerts: boolean;
-  
-  // Learning
   preferred_work_type: string[];
   skills: string[];
   experience_level: 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert';
   current_occupation: string | null;
-  
-  // Security
   two_factor_enabled: boolean;
   session_timeout: number;
-  
-  // Social
   linkedin_url: string | null;
   github_url: string | null;
   website_url: string | null;
-  
   created_at: string;
   updated_at: string;
 }
@@ -452,6 +444,7 @@ export default function StudentSettingsPage() {
   const [hasChanges, setHasChanges] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showResetDialog, setShowResetDialog] = useState(false);
+  const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
   const [skillInput, setSkillInput] = useState('');
   const [showSkillSuggestions, setShowSkillSuggestions] = useState(false);
@@ -677,6 +670,22 @@ export default function StudentSettingsPage() {
   };
 
   // ============================================
+  // LOGOUT
+  // ============================================
+
+  const handleLogout = async () => {
+    try {
+      await signOut();
+      addSuccess('Logged out successfully');
+      router.push('/');
+    } catch (error) {
+      console.error('Error logging out:', error);
+      addError('Failed to log out');
+    }
+    setShowLogoutDialog(false);
+  };
+
+  // ============================================
   // RESET SETTINGS
   // ============================================
 
@@ -736,24 +745,32 @@ export default function StudentSettingsPage() {
                 Unsaved changes
               </Badge>
             )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setIsRefreshing(true);
-                fetchSettings();
-                addSuccess('Settings refreshed');
-              }}
-              disabled={isRefreshing}
-              className="gap-2"
-            >
-              {isRefreshing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <RefreshCw className="h-4 w-4" />
-              )}
-              Refresh
-            </Button>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setIsRefreshing(true);
+                      fetchSettings();
+                      addSuccess('Settings refreshed');
+                    }}
+                    disabled={isRefreshing}
+                    className="gap-2"
+                  >
+                    {isRefreshing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4" />
+                    )}
+                    Refresh
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Refresh settings</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+
             {hasChanges && (
               <Button
                 variant="outline"
@@ -765,6 +782,7 @@ export default function StudentSettingsPage() {
                 Reset
               </Button>
             )}
+
             <Button
               onClick={saveSettings}
               disabled={isSaving || !hasChanges}
@@ -777,6 +795,29 @@ export default function StudentSettingsPage() {
               )}
               Save Changes
             </Button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl">
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => router.push('/dashboard/profile')} className="gap-2">
+                  <User className="h-4 w-4" />
+                  Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push('/dashboard')} className="gap-2">
+                  <Layout className="h-4 w-4" />
+                  Dashboard
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setShowLogoutDialog(true)} className="gap-2 text-rose-500 focus:text-rose-500">
+                  <LogOut className="h-4 w-4" />
+                  Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </div>
@@ -1099,6 +1140,7 @@ export default function StudentSettingsPage() {
               <p className="text-xs text-muted-foreground">Automatically log out after inactivity</p>
             </SettingField>
 
+            {/* ✅ FIXED: Security Tips Section - All tags properly closed */}
             <div className="bg-amber-500/5 border border-amber-500/20 rounded-lg p-4">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
@@ -1109,3 +1151,69 @@ export default function StudentSettingsPage() {
                     <li>Enable two-factor authentication for extra security</li>
                     <li>Never share your login credentials with anyone</li>
                     <li>Log out from shared devices after use</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </SettingSection>
+        </TabsContent>
+      </Tabs>
+
+      {/* Reset Confirmation Dialog */}
+      <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Reset Settings?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to reset all changes?
+              <br />
+              <span className="text-muted-foreground text-sm">
+                This will revert to your last saved settings.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={resetSettings}
+              className="bg-amber-500 text-white hover:bg-amber-600"
+            >
+              Reset Changes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Logout Confirmation Dialog */}
+      <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <LogOut className="h-5 w-5 text-amber-500" />
+              Logout?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to log out of your account?
+              <br />
+              <span className="text-muted-foreground text-sm">
+                You'll need to sign in again to access your dashboard.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleLogout}
+              className="bg-amber-500 text-white hover:bg-amber-600"
+            >
+              Logout
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

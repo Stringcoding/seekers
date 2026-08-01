@@ -1,3 +1,5 @@
+// app/(public)/academy/[course-slug]/page.tsx
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -30,15 +32,41 @@ import {
   Rocket,
   Download,
   ExternalLink,
+  Award,
+  Medal,
+  Trophy,
+  Sparkles,
+  Zap,
+  Info,
+  HelpCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FaCopy, FaLinkedin, FaTwitter, FaFacebook } from 'react-icons/fa';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Card } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { Progress } from '@/components/ui/progress';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { createLemonSqueezyCheckout } from '@/lib/lemon-squeezy/client';
+import { formatCurrency, getInitials } from '@/lib/utils';
 
 // =============================================
 // TYPES
@@ -53,6 +81,7 @@ interface Course {
   cover_image: string | null;
   level: 'Beginner' | 'Intermediate' | 'Advanced';
   category: string;
+  price_type: 'free' | 'paid';
   price_amount: number;
   currency: string;
   lemon_squeezy_variant_id: string | null;
@@ -68,6 +97,7 @@ interface Course {
   enrolled_count: number;
   rating: number;
   reviews_count: number;
+  views: number;
   created_at: string;
   updated_at: string;
 }
@@ -84,12 +114,15 @@ interface Lesson {
 
 interface Enrollment {
   id: string;
+  user_id: string;
+  course_id: string;
   status: 'active' | 'completed' | 'expired' | 'dropped';
   progress: number;
   enrolled_at: string;
   expires_at: string;
   completed_at: string | null;
   payment_status: string;
+  amount_paid: number;
 }
 
 // =============================================
@@ -164,7 +197,7 @@ export default function CourseDetailPage() {
           setEnrollment(enrollmentData);
         }
 
-        // Check if saved
+        // Check if course is saved (using academy_courses table for now)
         const { data: savedData } = await supabase
           .from('saved_blog_posts')
           .select('id')
@@ -210,7 +243,7 @@ export default function CourseDetailPage() {
     }
 
     // Free course
-    if (course.price_amount === 0) {
+    if (course.price_type === 'free' || course.price_amount === 0) {
       setIsEnrolling(true);
 
       try {
@@ -225,11 +258,13 @@ export default function CourseDetailPage() {
             payment_status: 'paid',
             amount_paid: 0,
             enrolled_at: new Date().toISOString(),
+            progress: 0,
+            completed_lessons: [],
           });
 
         if (error) throw error;
 
-        addSuccess(`Successfully enrolled in "${course.title}"!`);
+        addSuccess(`Successfully enrolled in "${course.title}"! 🎉`);
         router.push(`/academy/${course.slug}/learn`);
 
       } catch (error: any) {
@@ -250,7 +285,7 @@ export default function CourseDetailPage() {
     setIsEnrolling(true);
 
     try {
-      const checkoutUrl = await createLemonSqueezyCheckout({
+      const result = await createLemonSqueezyCheckout({
         variantId: course.lemon_squeezy_variant_id,
         productId: course.lemon_squeezy_product_id || '',
         customerEmail: user.email || '',
@@ -264,10 +299,10 @@ export default function CourseDetailPage() {
         },
       });
 
-      if (checkoutUrl) {
-        window.location.href = checkoutUrl;
+      if (result.success && result.url) {
+        window.location.href = result.url;
       } else {
-        throw new Error('Failed to create checkout');
+        throw new Error(result.error || 'Failed to create checkout');
       }
 
     } catch (error: any) {
@@ -275,6 +310,16 @@ export default function CourseDetailPage() {
       addError('Failed to start checkout. Please try again.');
     } finally {
       setIsEnrolling(false);
+    }
+  };
+
+  // ============================================
+  // CONTINUE LEARNING
+  // ============================================
+
+  const handleContinue = () => {
+    if (course) {
+      router.push(`/academy/${course.slug}/learn`);
     }
   };
 
@@ -356,7 +401,7 @@ export default function CourseDetailPage() {
   };
 
   // ============================================
-  // GET ICON
+  // GET CATEGORY ICON
   // ============================================
 
   const getCategoryIcon = (category: string) => {
@@ -373,16 +418,26 @@ export default function CourseDetailPage() {
   };
 
   // ============================================
+  // CHECK IF USER CAN ACCESS LESSON
+  // ============================================
+
+  const canAccessLesson = (lesson: Lesson) => {
+    if (!user) return lesson.is_free_preview;
+    if (enrollment) return true;
+    return lesson.is_free_preview;
+  };
+
+  // ============================================
   // LOADING STATE
   // ============================================
 
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8 max-w-4xl">
+        <div className="container mx-auto px-4 py-8 max-w-6xl">
           <Skeleton className="h-8 w-32 mb-6" />
-          <div className="grid md:grid-cols-3 gap-8">
-            <div className="md:col-span-2 space-y-4">
+          <div className="grid lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 space-y-4">
               <Skeleton className="h-12 w-3/4" />
               <Skeleton className="h-4 w-full" />
               <Skeleton className="h-4 w-3/4" />
@@ -404,7 +459,7 @@ export default function CourseDetailPage() {
   if (!course) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
+        <div className="text-center max-w-md">
           <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
           <h2 className="text-xl font-bold">Course not found</h2>
           <p className="text-muted-foreground mt-2">The course you're looking for doesn't exist.</p>
@@ -416,4 +471,406 @@ export default function CourseDetailPage() {
     );
   }
 
-  const isEnrolled = enrollment && (enrollment.status ===
+  // ✅ FIXED: Complete the condition
+  const isEnrolled = enrollment && (
+    enrollment.status === 'active' ||
+    enrollment.status === 'completed'
+  );
+
+  const isCompleted = enrollment?.status === 'completed';
+  const isActive = enrollment?.status === 'active';
+  const progress = enrollment?.progress || 0;
+
+  // ============================================
+  // MAIN RENDER
+  // ============================================
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto px-4 py-8 max-w-6xl">
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 text-sm text-muted-foreground mb-6">
+          <Link href="/academy" className="hover:text-primary transition-colors">
+            Academy
+          </Link>
+          <ChevronRight className="h-4 w-4" />
+          <span className="text-foreground">{course.title}</span>
+        </div>
+
+        {/* Main Content */}
+        <div className="grid lg:grid-cols-3 gap-8">
+          {/* Left Column */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Header */}
+            <div>
+              <div className="flex items-center gap-2 mb-3 flex-wrap">
+                <Badge className={cn('text-xs', getLevelColor(course.level))}>
+                  {course.level}
+                </Badge>
+                <Badge variant="outline" className="text-xs">
+                  {course.category}
+                </Badge>
+                {course.is_featured && (
+                  <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-xs">
+                    <Sparkles className="h-3 w-3 mr-1" />
+                    Featured
+                  </Badge>
+                )}
+              </div>
+
+              <h1 className="text-3xl md:text-4xl font-bold">{course.title}</h1>
+
+              <p className="text-muted-foreground text-lg mt-2">
+                {course.description}
+              </p>
+
+              {/* Instructor */}
+              {course.instructor && (
+                <div className="flex items-center gap-3 mt-4">
+                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-medium text-sm">
+                    {getInitials(course.instructor)}
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">{course.instructor}</p>
+                    {course.instructor_bio && (
+                      <p className="text-xs text-muted-foreground line-clamp-1">
+                        {course.instructor_bio}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Stats */}
+            <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1">
+                <Clock className="h-4 w-4" />
+                {course.duration}
+              </span>
+              <span className="flex items-center gap-1">
+                <BookOpen className="h-4 w-4" />
+                {course.lessons_count} lessons
+              </span>
+              <span className="flex items-center gap-1">
+                <Users className="h-4 w-4" />
+                {course.enrolled_count || 0} students
+              </span>
+              {course.rating > 0 && (
+                <span className="flex items-center gap-1">
+                  <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                  {course.rating.toFixed(1)} ({course.reviews_count || 0} reviews)
+                </span>
+              )}
+            </div>
+
+            {/* Skills */}
+            {course.skills && course.skills.length > 0 && (
+              <div>
+                <p className="text-sm font-semibold mb-2">What you'll learn</p>
+                <div className="flex flex-wrap gap-2">
+                  {course.skills.map((skill) => (
+                    <Badge key={skill} variant="outline" className="text-xs">
+                      {skill}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <Separator />
+
+            {/* Content */}
+            <div>
+              <h2 className="text-xl font-semibold mb-3">Course Content</h2>
+              <div className="prose prose-sm dark:prose-invert max-w-none">
+                <div className="whitespace-pre-wrap">{course.content}</div>
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Lessons Preview */}
+            <div>
+              <h2 className="text-xl font-semibold mb-3">Lessons</h2>
+              <div className="space-y-2">
+                {lessons.map((lesson, index) => {
+                  const accessible = canAccessLesson(lesson);
+                  return (
+                    <div
+                      key={lesson.id}
+                      className={cn(
+                        'flex items-center gap-3 p-3 rounded-lg border transition-colors',
+                        accessible ? 'hover:bg-muted/30' : 'opacity-60',
+                        index === 0 && 'border-primary/30 bg-primary/5'
+                      )}
+                    >
+                      <div className="flex-shrink-0 w-6 h-6 rounded-full bg-muted/30 flex items-center justify-center text-xs font-medium text-muted-foreground">
+                        {index + 1}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">
+                          {lesson.title}
+                        </p>
+                        {lesson.duration && (
+                          <p className="text-xs text-muted-foreground">
+                            {lesson.duration} min
+                          </p>
+                        )}
+                      </div>
+                      {lesson.is_free_preview && (
+                        <Badge variant="outline" className="text-[10px] text-amber-500 border-amber-500/30">
+                          <Play className="h-3 w-3 mr-0.5" />
+                          Preview
+                        </Badge>
+                      )}
+                      {!accessible && (
+                        <Lock className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                      )}
+                      {accessible && (
+                        <Play className="h-4 w-4 text-primary flex-shrink-0" />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column - Sidebar */}
+          <div className="space-y-6">
+            {/* Course Card */}
+            <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 sticky top-24">
+              {/* Cover Image */}
+              {course.cover_image ? (
+                <div className="aspect-video rounded-lg overflow-hidden mb-4 bg-muted/20">
+                  <img
+                    src={course.cover_image}
+                    alt={course.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ) : (
+                <div className="aspect-video rounded-lg mb-4 bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
+                  {getCategoryIcon(course.category)}
+                </div>
+              )}
+
+              {/* Price */}
+              <div className="text-center mb-4">
+                <p className="text-3xl font-bold">
+                  {course.price_type === 'free' || course.price_amount === 0 ? (
+                    'Free'
+                  ) : (
+                    formatCurrency(course.price_amount, course.currency || 'USD')
+                  )}
+                </p>
+                {course.price_type === 'paid' && course.price_amount > 0 && (
+                  <p className="text-xs text-muted-foreground">One-time payment</p>
+                )}
+              </div>
+
+              {/* Actions */}
+              {isEnrolled ? (
+                <>
+                  <Button
+                    className="w-full gap-2 shadow-lg shadow-primary/20"
+                    onClick={handleContinue}
+                  >
+                    {isCompleted ? (
+                      <>
+                        <Award className="h-4 w-4" />
+                        Review Course
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-4 w-4" />
+                        Continue Learning
+                      </>
+                    )}
+                  </Button>
+                  {isActive && (
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                        <span>Progress</span>
+                        <span>{progress}%</span>
+                      </div>
+                      <Progress value={progress} className="h-2" />
+                    </div>
+                  )}
+                  {isCompleted && (
+                    <div className="mt-3 text-center">
+                      <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+                        <CheckCircle2 className="h-3 w-3 mr-1" />
+                        Completed
+                      </Badge>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <Button
+                  className="w-full gap-2 shadow-lg shadow-primary/20"
+                  onClick={handleEnroll}
+                  disabled={isEnrolling}
+                >
+                  {isEnrolling ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Enrolling...
+                    </>
+                  ) : course.price_type === 'free' || course.price_amount === 0 ? (
+                    <>
+                      <Play className="h-4 w-4" />
+                      Start Free Course
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="h-4 w-4" />
+                      Enroll Now - {formatCurrency(course.price_amount, course.currency || 'USD')}
+                    </>
+                  )}
+                </Button>
+              )}
+
+              {/* Quick Actions */}
+              <div className="flex items-center gap-2 mt-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 gap-1.5"
+                  onClick={toggleSave}
+                >
+                  {isSaved ? (
+                    <>
+                      <BookmarkCheck className="h-4 w-4 text-primary" />
+                      Saved
+                    </>
+                  ) : (
+                    <>
+                      <Bookmark className="h-4 w-4" />
+                      Save
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 gap-1.5"
+                  onClick={handleShare}
+                >
+                  <Share2 className="h-4 w-4" />
+                  Share
+                </Button>
+              </div>
+            </Card>
+
+            {/* Enrollment Info */}
+            {isEnrolled && (
+              <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    <GraduationCap className="h-4 w-4 text-primary" />
+                    <span className="font-medium">Enrolled</span>
+                  </div>
+                  {enrollment?.expires_at && (
+                    <p className="text-xs text-muted-foreground">
+                      Access until {new Date(enrollment.expires_at).toLocaleDateString()}
+                    </p>
+                  )}
+                  {enrollment?.payment_status && (
+                    <Badge variant="outline" className="text-[10px]">
+                      Payment: {enrollment.payment_status}
+                    </Badge>
+                  )}
+                </div>
+              </Card>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Share Dialog */}
+      <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Share2 className="h-5 w-5 text-primary" />
+              Share Course
+            </DialogTitle>
+            <DialogDescription>
+              Share this course with your network.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="p-3 bg-muted/20 rounded-lg border border-border/50">
+              <p className="text-xs text-muted-foreground mb-1">Course Link</p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-mono truncate flex-1">
+                  {typeof window !== 'undefined' ? window.location.href : ''}
+                </p>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 flex-shrink-0"
+                  onClick={() => {
+                    navigator.clipboard.writeText(window.location.href);
+                    addSuccess('Link copied to clipboard');
+                    setIsShareDialogOpen(false);
+                  }}
+                >
+                  <FaCopy className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Button
+                variant="outline"
+                className="gap-2"
+                onClick={() => {
+                  const url = window.location.href;
+                  window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`, '_blank');
+                }}
+              >
+                <FaLinkedin className="h-4 w-4 text-blue-600" />
+                Share on LinkedIn
+              </Button>
+              <Button
+                variant="outline"
+                className="gap-2"
+                onClick={() => {
+                  const url = window.location.href;
+                  const text = `Check out this course: ${course?.title}`;
+                  window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank');
+                }}
+              >
+                <FaTwitter className="h-4 w-4 text-sky-500" />
+                Share on Twitter
+              </Button>
+              <Button
+                variant="outline"
+                className="gap-2"
+                onClick={() => {
+                  const url = window.location.href;
+                  window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank');
+                }}
+              >
+                <FaFacebook className="h-4 w-4 text-blue-600" />
+                Share on Facebook
+              </Button>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsShareDialogOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+
