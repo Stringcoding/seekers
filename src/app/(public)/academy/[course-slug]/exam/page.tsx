@@ -69,7 +69,16 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { formatTime } from '@/lib/utils';
+
+// =============================================
+// UTILITY FUNCTIONS
+// =============================================
+
+function formatExamTime(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
 
 // =============================================
 // TYPES
@@ -145,24 +154,31 @@ interface QuestionNavigatorProps {
 function QuestionNavigator({ total, current, answered, flagged, onSelect }: QuestionNavigatorProps) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      {Array.from({ length: total }, (_, i) => (
-        <button
-          key={i}
-          onClick={() => onSelect(i)}
-          className={cn(
-            'w-8 h-8 rounded-lg text-xs font-medium transition-all border-2',
-            i === current && 'border-primary bg-primary/10',
-            answered.has(`q-${i}`) && i !== current && 'bg-emerald-500/20 border-emerald-500/30',
-            flagged.has(`q-${i}`) && 'border-amber-500',
-            !answered.has(`q-${i}`) && i !== current && 'border-border/50 hover:border-primary/30'
-          )}
-        >
-          {i + 1}
-          {flagged.has(`q-${i}`) && (
-            <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-amber-500" />
-          )}
-        </button>
-      ))}
+      {Array.from({ length: total }, (_, i) => {
+        const questionId = `q-${i}`;
+        const isAnswered = answered.has(questionId);
+        const isFlagged = flagged.has(questionId);
+        const isCurrent = i === current;
+
+        return (
+          <button
+            key={i}
+            onClick={() => onSelect(i)}
+            className={cn(
+              'relative w-8 h-8 rounded-lg text-xs font-medium transition-all border-2',
+              isCurrent && 'border-primary bg-primary/10',
+              isAnswered && !isCurrent && !isFlagged && 'bg-emerald-500/20 border-emerald-500/30',
+              isFlagged && !isCurrent && 'border-amber-500',
+              !isAnswered && !isCurrent && !isFlagged && 'border-border/50 hover:border-primary/30'
+            )}
+          >
+            {i + 1}
+            {isFlagged && (
+              <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-amber-500" />
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -200,7 +216,6 @@ export default function ExamPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
   const [showConfirmExit, setShowConfirmExit] = useState(false);
-  const [examWarning, setExamWarning] = useState(false);
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -311,7 +326,7 @@ export default function ExamPage() {
           // Calculate remaining time
           const started = new Date(existingAttempt.started_at);
           const elapsed = Math.floor((Date.now() - started.getTime()) / 1000);
-          const remaining = Math.max(0, (examData.time_limit || 30) * 60 - elapsed);
+          const remaining = Math.max(0, ((examData.time_limit || 30) * 60) - elapsed);
           setTimeRemaining(remaining);
         }
       }
@@ -353,6 +368,7 @@ export default function ExamPage() {
         clearInterval(timerRef.current);
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examStarted, examCompleted]);
 
   // ============================================
@@ -422,7 +438,6 @@ export default function ExamPage() {
   const selectAnswer = (questionId: string, option: string) => {
     setAnswers(prev => {
       const newAnswers = { ...prev, [questionId]: option };
-      // Save progress periodically (could add auto-save)
       return newAnswers;
     });
   };
@@ -468,13 +483,13 @@ export default function ExamPage() {
       const resultsData: { questionId: string; correct: boolean; selected: string }[] = [];
 
       questions.forEach(q => {
-        const selected = answers[q.id];
+        const selected = answers[q.id] || '';
         const correct = selected === q.correct_answer;
         if (correct) correctCount++;
         resultsData.push({
           questionId: q.id,
           correct,
-          selected: selected || '',
+          selected,
         });
       });
 
@@ -501,7 +516,7 @@ export default function ExamPage() {
       if (error) throw error;
 
       // If passed, update enrollment
-      if (passed) {
+      if (passed && enrollment) {
         await supabase
           .from('academy_enrollments')
           .update({
@@ -509,7 +524,7 @@ export default function ExamPage() {
             completed_at: new Date().toISOString(),
             progress: 100,
           })
-          .eq('id', enrollment!.id);
+          .eq('id', enrollment.id);
       }
 
       setExamCompleted(true);
@@ -558,16 +573,6 @@ export default function ExamPage() {
     setAttempt(null);
     setTimeRemaining(0);
     fetchExamData();
-  };
-
-  // ============================================
-  // FORMAT TIME
-  // ============================================
-
-  const formatExamTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
   // ============================================
@@ -782,7 +787,7 @@ export default function ExamPage() {
     const answeredCount = Object.keys(answers).length;
     const totalQuestions = questions.length;
     const isTimeLow = timeRemaining < 60;
-    const progress = (answeredCount / totalQuestions) * 100;
+    const progress = totalQuestions > 0 ? (answeredCount / totalQuestions) * 100 : 0;
 
     const answeredSet = new Set(Object.keys(answers));
     const flaggedSet = new Set(flaggedQuestions);
