@@ -27,7 +27,7 @@ import {
   Gem,
   Diamond,
   QrCode,
-  
+
   Mail,
   Printer,
   Eye,
@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -677,7 +678,7 @@ export default function CertificateVerifyPage() {
                 className="gap-2"
                 onClick={() => shareToPlatform('facebook')}
               >
-                <FaFaFacebook className="h-4 w-4 text-blue-600" />
+                <FaFacebook className="h-4 w-4 text-blue-600" />
                 Facebook
               </Button>
               <Button
