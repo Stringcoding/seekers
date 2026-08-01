@@ -70,7 +70,7 @@ export interface SeparatorProps
 
 interface AnimatedSeparatorProps {
   children: React.ReactNode;
-  variant?: string;
+  variant?: 'default' | 'light' | 'gradient' | 'dashed' | 'dotted' | 'primary' | 'subtle' | 'muted' | 'accent' | 'gradientVertical' | null;
 }
 
 function AnimatedSeparator({ children, variant = 'default' }: AnimatedSeparatorProps) {
