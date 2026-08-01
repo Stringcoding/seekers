@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+
+  Settings,
   ArrowLeft,
   Save,
   Loader2,
@@ -74,6 +76,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { formatCurrency, getInitials } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 
 // =============================================
 // TYPES - Full Supabase Schema Alignment
@@ -154,7 +157,7 @@ function UserSearch({ users, selectedId, onSelect, error }: UserSearchProps) {
   const [search, setSearch] = useState('');
   const [isOpen, setIsOpen] = useState(false);
 
-  const filteredUsers = users.filter(user => 
+  const filteredUsers = users.filter(user =>
     user.full_name?.toLowerCase().includes(search.toLowerCase()) ||
     user.email?.toLowerCase().includes(search.toLowerCase())
   );
@@ -385,7 +388,7 @@ export default function CreateEnrollmentPage() {
     if (!formData.user_id) newErrors.user_id = 'Please select a user';
     if (!formData.course_id) newErrors.course_id = 'Please select a course';
     if (!formData.expires_at) newErrors.expires_at = 'Expiry date is required';
-    
+
     const expiryDate = new Date(formData.expires_at);
     if (expiryDate <= new Date()) {
       newErrors.expires_at = 'Expiry date must be in the future';
@@ -474,7 +477,7 @@ export default function CreateEnrollmentPage() {
       if (courseData) {
         await supabase
           .from('academy_courses')
-          .update({ 
+          .update({
             enrolled_count: (courseData.enrolled_count || 0) + 1,
             updated_at: new Date().toISOString()
           })
