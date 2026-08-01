@@ -429,20 +429,20 @@ export default function LearningProgressPage() {
         const streak_days = calculateStreak(enrollList);
 
         setStats({
-          total_courses,
-          completed_courses,
-          in_progress_courses,
-          expired_courses,
-          average_progress,
-          total_lessons_completed,
-          total_lessons,
-          total_hours_spent,
-          courses_by_level: levelCounts,
-          courses_by_category: categoryCounts,
-          weekly_progress,
-          monthly_completions,
-          streak_days,
-        });
+  total_courses,
+  completed_courses,
+  in_progress_courses,
+  expired_courses,
+  average_progress,
+  total_lessons_completed,
+  total_lessons,
+  total_hours_spent,
+  courses_by_level: levelCounts,
+  courses_by_category: categoryCounts,
+  weeklyProgress,  // ✅ Fixed: changed from weekly_progress to weeklyProgress
+  monthly_completions,
+  streak_days,
+});
       } else {
         setStats({
           total_courses: 0,
