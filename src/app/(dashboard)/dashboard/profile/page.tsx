@@ -133,7 +133,36 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
-import { format, getInitials } from '@/lib/utils';
+
+// ============================================
+// UTILITY FUNCTIONS
+// ============================================
+
+function formatDate(date: string | Date | null | undefined, formatStr: string): string {
+  if (!date) return 'Recently';
+  try {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    if (isNaN(d.getTime())) return 'Recently';
+    
+    const options: Intl.DateTimeFormatOptions = {
+      year: 'numeric',
+      month: 'long',
+    };
+    return new Intl.DateTimeFormat('en-US', options).format(d);
+  } catch {
+    return 'Recently';
+  }
+}
+
+function getInitials(name: string | null | undefined): string {
+  if (!name) return 'U';
+  return name
+    .split(' ')
+    .map(word => word[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+}
 
 // ============================================
 // TYPES
@@ -308,9 +337,9 @@ export default function ProfilePage() {
     linkedin_url: '',
     github_url: '',
     website_url: '',
-    languages: [],
-    skills: [],
-    interests: [],
+    languages: [] as string[],
+    skills: [] as string[],
+    interests: [] as string[],
     email_notifications: true,
     job_alerts: true,
     is_public: true,
@@ -610,7 +639,8 @@ export default function ProfilePage() {
                     {profile.city ? `${profile.city}, ` : ''}{profile.country}
                   </span>
                 )}
-                {stats?.experience_years > 0 && (
+                {/* ✅ Fixed: Added null check for stats.experience_years */}
+                {stats && stats.experience_years > 0 && (
                   <span className="flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5 text-primary" />
                     {stats.experience_years}+ years experience
@@ -714,7 +744,7 @@ export default function ProfilePage() {
             <div className="space-y-1 text-sm">
               <InfoRow
                 label="Joined"
-                value={profile?.created_at ? format(new Date(profile.created_at), 'MMMM yyyy') : 'Recently'}
+                value={profile?.created_at ? formatDate(profile.created_at, 'MMMM yyyy') : 'Recently'}
                 icon={<Calendar className="h-4 w-4" />}
               />
               <InfoRow
@@ -1235,7 +1265,6 @@ export default function ProfilePage() {
                 className="gap-2"
                 onClick={() => {
                   const url = `${window.location.origin}/profile/${profile?.username}`;
-                  const text = `Check out my professional profile on AI Seeker: ${url}`;
                   window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`, '_blank');
                 }}
               >
