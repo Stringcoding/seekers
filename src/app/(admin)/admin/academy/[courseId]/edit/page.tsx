@@ -6,7 +6,9 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  Crown,
   ArrowLeft,
+  User,
   Save,
   CheckCircle2,
   Loader2,
