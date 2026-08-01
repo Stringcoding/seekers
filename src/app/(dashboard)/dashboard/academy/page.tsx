@@ -326,7 +326,7 @@ export default function AdminAcademyDashboard() {
       // Monthly revenue (last 30 days)
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      
+
       const { data: monthlyRevenueData } = await supabase
         .from('academy_enrollments')
         .select('amount_paid, enrolled_at')
@@ -438,7 +438,7 @@ export default function AdminAcademyDashboard() {
         date.setMonth(date.getMonth() - i);
         const monthStart = new Date(date.getFullYear(), date.getMonth(), 1);
         const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0);
-        
+
         months.push(date.toLocaleString('default', { month: 'short' }));
 
         const { count } = await supabase
@@ -1001,9 +1001,9 @@ export default function AdminAcademyDashboard() {
                 <p className="text-lg font-bold">
                   {stats.total_courses > 0 ? Math.round((stats.published_courses / stats.total_courses) * 100) : 0}%
                 </p>
-                <Progress 
-                  value={stats.total_courses > 0 ? (stats.published_courses / stats.total_courses) * 100 : 0} 
-                  className="h-1.5 w-32" 
+                <Progress
+                  value={stats.total_courses > 0 ? (stats.published_courses / stats.total_courses) * 100 : 0}
+                  className="h-1.5 w-32"
                 />
               </div>
             </div>
