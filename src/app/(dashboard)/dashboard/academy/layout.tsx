@@ -484,15 +484,14 @@ export default function DashboardAcademyLayout({
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                {/* ✅ FIXED: Removed asChild, using onClick with router.push */}
                 <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/profile')}>
-  <User className="h-4 w-4" />
-  Profile
-</DropdownMenuItem>
-                <DropdownMenuItem asChild className="gap-2">
-                  <Link href="/dashboard/settings">
-                    <Settings className="h-4 w-4" />
-                    Settings
-                  </Link>
+                  <User className="h-4 w-4" />
+                  Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/settings')}>
+                  <Settings className="h-4 w-4" />
+                  Settings
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -676,17 +675,14 @@ export default function DashboardAcademyLayout({
                       </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild className="gap-2">
-                      <Link href="/dashboard/profile">
-                        <User className="h-4 w-4" />
-                        Profile
-                      </Link>
+                    {/* ✅ FIXED: Removed asChild, using onClick with router.push */}
+                    <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/profile')}>
+                      <User className="h-4 w-4" />
+                      Profile
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild className="gap-2">
-                      <Link href="/dashboard/settings">
-                        <Settings className="h-4 w-4" />
-                        Settings
-                      </Link>
+                    <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/settings')}>
+                      <Settings className="h-4 w-4" />
+                      Settings
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
