@@ -977,4 +977,333 @@ export default function DashboardPage() {
                               <Eye className="h-3.5 w-3.5" /> View
                             </Button>
                           </Link>
-                          <Button size="sm" variant="outline" className
+                          <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs gap-1 border-border/60">
+                            <Bookmark className="h-3.5 w-3.5" /> Save
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              </div>
+            )}
+
+            {/* Saved Jobs Tab */}
+            {activeTab === 'saved' && (
+              <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl animate-in fade-in-50 duration-300">
+                <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
+                  <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
+                    <Bookmark className="h-4 w-4 text-primary" />
+                    Saved Opportunities
+                  </h3>
+                  <Link href="/jobs" className="text-xs text-primary hover:underline font-semibold">
+                    Browse more jobs →
+                  </Link>
+                </div>
+
+                {savedJobs.length > 0 ? (
+                  <div className="space-y-4">
+                    {savedJobs.map((savedJob) => (
+                      <div key={savedJob.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <h4 className="font-semibold text-sm">{savedJob.jobs?.title || 'Untitled Role'}</h4>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              {savedJob.jobs?.company || 'Company'} • {savedJob.jobs?.is_remote ? 'Remote' : savedJob.jobs?.location || 'On-site'}
+                            </p>
+                            <p className="text-xs text-primary font-medium mt-1.5">{savedJob.jobs?.salary || 'Salary not listed'}</p>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleRemoveSavedJob(savedJob.id)}
+                            className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-xl"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
+                          {savedJob.jobs?.slug && (
+                            <Link href={`/jobs/${savedJob.jobs.slug}`}>
+                              <Button size="sm" className="rounded-xl h-8 text-xs gap-1">
+                                <Eye className="h-3.5 w-3.5" /> View Role
+                              </Button>
+                            </Link>
+                          )}
+                          <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs gap-1 border-border/60">
+                            <Briefcase className="h-3.5 w-3.5" /> Apply
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-12">
+                    <div className="w-12 h-12 rounded-2xl bg-muted/30 border border-border/40 flex items-center justify-center mx-auto mb-3 text-muted-foreground">
+                      <Bookmark className="h-6 w-6 opacity-60" />
+                    </div>
+                    <p className="text-sm font-semibold">No saved jobs yet</p>
+                    <p className="text-xs text-muted-foreground mt-1">Bookmark roles during search to review them here.</p>
+                    <Link href="/jobs">
+                      <Button size="sm" className="mt-3 gap-1">
+                        <Search className="h-3.5 w-3.5" /> Browse Jobs
+                      </Button>
+                    </Link>
+                  </div>
+                )}
+              </Card>
+            )}
+
+            {/* Applications Tab */}
+            {activeTab === 'applications' && (
+              <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl animate-in fade-in-50 duration-300">
+                <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
+                  <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
+                    <Briefcase className="h-4 w-4 text-purple-400" />
+                    Submitted Applications
+                  </h3>
+                  <span className="text-xs text-muted-foreground">{recentApplications.length} Total</span>
+                </div>
+
+                {recentApplications.length > 0 ? (
+                  <div className="space-y-4">
+                    {recentApplications.map((app) => {
+                      const status = app.status || 'pending';
+                      return (
+                        <div key={app.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <h4 className="font-semibold text-sm">{app.jobs?.title || 'Position'}</h4>
+                              <p className="text-xs text-muted-foreground mt-0.5">
+                                {app.jobs?.company || 'Company'} • {app.jobs?.is_remote ? 'Remote' : app.jobs?.location || 'On-site'}
+                              </p>
+
+                              <div className="flex items-center gap-2.5 mt-2.5">
+                                <Badge className={cn('text-[10px] px-2.5 py-0.5 font-semibold rounded-lg', getStatusColor(status))}>
+                                  {status.toUpperCase()}
+                                </Badge>
+                                <span className="text-[11px] text-muted-foreground">
+                                  Applied {getTimeAgo(app.applied_at)}
+                                </span>
+                              </div>
+                            </div>
+
+                            {app.jobs?.slug && (
+                              <Link href={`/jobs/${app.jobs.slug}`}>
+                                <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs border-border/60 gap-1">
+                                  <Eye className="h-3.5 w-3.5" /> View Posting
+                                </Button>
+                              </Link>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-center py-12">
+                    <div className="w-12 h-12 rounded-2xl bg-muted/30 border border-border/40 flex items-center justify-center mx-auto mb-3 text-muted-foreground">
+                      <Briefcase className="h-6 w-6 opacity-60" />
+                    </div>
+                    <p className="text-sm font-semibold">No applications submitted yet</p>
+                    <Link href="/jobs" className="text-xs text-primary hover:underline mt-1.5 inline-block font-medium">
+                      Find opportunities to apply →
+                    </Link>
+                  </div>
+                )}
+              </Card>
+            )}
+          </div>
+
+          {/* Right Column - Sidebar */}
+          <div className="space-y-6">
+
+            {/* Profile Card */}
+            <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl text-center relative overflow-hidden">
+              <div className="relative inline-block mb-2">
+                <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-primary/30 to-purple-500/30 border border-primary/30 flex items-center justify-center text-2xl font-bold text-primary mx-auto shadow-inner">
+                  {getInitials(profile?.full_name || 'U')}
+                </div>
+                {profile?.is_verified && (
+                  <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full border-2 border-background flex items-center justify-center">
+                    <Check className="h-2.5 w-2.5 text-white" />
+                  </div>
+                )}
+              </div>
+
+              <h3 className="font-bold text-base">{profile?.full_name || 'User Profile'}</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">@{profile?.username || 'user'}</p>
+
+              <div className="flex items-center justify-center gap-1.5 mt-3 flex-wrap">
+                <Badge variant="outline" className="text-[10px] bg-muted/30 border-border/50">
+                  {profile?.experience_level ? `${profile.experience_level} level` : 'Experience Not set'}
+                </Badge>
+                <Badge variant="outline" className="text-[10px] bg-muted/30 border-border/50">
+                  {profile?.country || 'Location pending'}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 mt-5">
+                <Link href="/dashboard/profile">
+                  <Button size="sm" variant="outline" className="w-full rounded-xl border-border/60 text-xs gap-1">
+                    <User className="h-3.5 w-3.5" /> View
+                  </Button>
+                </Link>
+                <Link href="/dashboard/profile/edit">
+                  <Button size="sm" className="w-full rounded-xl text-xs gap-1">
+                    <Edit className="h-3.5 w-3.5" /> Edit
+                  </Button>
+                </Link>
+              </div>
+            </Card>
+
+            {/* Quick Actions */}
+            <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-3">
+              <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">Quick Shortcuts</h4>
+              <div className="grid grid-cols-2 gap-2">
+                <Link href="/jobs">
+                  <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
+                    <Search className="h-3.5 w-3.5 text-primary" /> Search
+                  </Button>
+                </Link>
+                <button onClick={() => setActiveTab('saved')} className="w-full">
+                  <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
+                    <Bookmark className="h-3.5 w-3.5 text-amber-400" /> Saved
+                  </Button>
+                </button>
+                <button onClick={() => setActiveTab('applications')} className="w-full">
+                  <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
+                    <Briefcase className="h-3.5 w-3.5 text-purple-400" /> Applications
+                  </Button>
+                </button>
+                <Link href="/dashboard/talent-pool">
+                  <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
+                    <Users className="h-3.5 w-3.5 text-emerald-400" /> Talent Pool
+                  </Button>
+                </Link>
+              </div>
+            </Card>
+
+            {/* Notifications */}
+            <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-border/30">
+                <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Bell className="h-3.5 w-3.5 text-rose-400" /> Notifications
+                </h4>
+                {notifications.length > 0 && (
+                  <button
+                    onClick={handleMarkAllNotificationsRead}
+                    className="text-[11px] text-primary hover:underline font-medium"
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
+
+              {notifications.length > 0 ? (
+                <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                  {notifications.slice(0, 5).map((n) => (
+                    <div key={n.id} className="p-3 rounded-xl bg-muted/30 border border-border/30 text-xs space-y-1 relative group">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-semibold text-foreground leading-snug">{n.title}</p>
+                        <button
+                          onClick={() => handleMarkNotificationRead(n.id)}
+                          className="text-muted-foreground hover:text-foreground shrink-0"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <p className="text-muted-foreground text-[11px]">{n.message}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-4 text-xs text-muted-foreground">
+                  <CheckCircle2 className="h-6 w-6 text-emerald-400/80 mx-auto mb-1.5" />
+                  All notifications caught up!
+                </div>
+              )}
+            </Card>
+
+            {/* Talent Pool Status */}
+            <Card className="p-5 bg-gradient-to-br from-primary/10 via-purple-500/5 to-transparent backdrop-blur-xl border border-primary/20 shadow-lg rounded-2xl relative overflow-hidden">
+              <div className="flex items-start justify-between">
+                <div>
+                  <Badge className="bg-primary/20 text-primary border-primary/30 text-[10px] mb-2">
+                    DISCOVERY STATUS
+                  </Badge>
+                  <h4 className="font-bold text-sm">Talent Pool Visibility</h4>
+                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                    {profile?.opt_in_talent_pool
+                      ? 'Your profile is live for top employers to query directly.'
+                      : 'Opt into the talent pool to get direct inbound requests.'}
+                  </p>
+                </div>
+              </div>
+
+              <Link href="/dashboard/talent-pool" className="block mt-4">
+                <Button size="sm" className="w-full rounded-xl text-xs gap-1 font-semibold">
+                  {profile?.opt_in_talent_pool ? 'Manage Settings' : 'Opt In Now'}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            </Card>
+
+          </div>
+        </div>
+
+        {/* Bottom Stats */}
+        {stats.successfulApplications > 0 && (
+          <Card className="p-4 bg-gradient-to-r from-emerald-500/5 via-emerald-500/10 to-emerald-500/5 border-emerald-500/20">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-emerald-500/10 flex items-center justify-center">
+                  <Award className="h-5 w-5 text-emerald-500" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium">Success Rate</p>
+                  <p className="text-xs text-muted-foreground">
+                    {stats.applicationsCount > 0
+                      ? `${Math.round((stats.successfulApplications / stats.applicationsCount) * 100)}% of your applications were successful`
+                      : 'Start applying to see your success rate'}
+                  </p>
+                </div>
+              </div>
+              <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30">
+                {stats.successfulApplications} successful
+              </Badge>
+            </div>
+          </Card>
+        )}
+      </div>
+
+      {/* Logout Confirmation Dialog */}
+      <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <LogOut className="h-5 w-5 text-amber-500" />
+              Logout?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to log out of your account?
+              <br />
+              <span className="text-muted-foreground text-sm">
+                You'll need to sign in again to access your dashboard.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleLogout}
+              className="bg-amber-500 text-white hover:bg-amber-600"
+            >
+              Logout
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
