@@ -439,7 +439,7 @@ export default function LearningProgressPage() {
   total_hours_spent,
   courses_by_level: levelCounts,
   courses_by_category: categoryCounts,
-  weeklyProgress,  // ✅ Fixed: changed from weekly_progress to weeklyProgress
+  weekly_progress: weeklyProgress,  // ✅ Map the variable to the interface field
   monthly_completions,
   streak_days,
 });
