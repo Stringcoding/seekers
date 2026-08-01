@@ -65,6 +65,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input'; // ✅ Added missing Input import
 import {
   Tooltip,
   TooltipContent,
@@ -82,7 +83,6 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { formatDistanceToNow, format } from '@/lib/utils';
 
 // =============================================
 // TYPES
@@ -330,6 +330,21 @@ function CourseProgressCard({ enrollment, course, onContinue }: CourseProgressCa
 }
 
 // =============================================
+// UTILITY FUNCTIONS
+// =============================================
+
+function formatDistanceToNow(date: Date, options?: { addSuffix: boolean }): string {
+  const diff = Math.floor((Date.now() - date.getTime()) / 1000);
+  
+  if (diff < 60) return options?.addSuffix ? 'just now' : 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+  if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// =============================================
 // MAIN COMPONENT
 // =============================================
 
@@ -429,20 +444,20 @@ export default function LearningProgressPage() {
         const streak_days = calculateStreak(enrollList);
 
         setStats({
-  total_courses,
-  completed_courses,
-  in_progress_courses,
-  expired_courses,
-  average_progress,
-  total_lessons_completed,
-  total_lessons,
-  total_hours_spent,
-  courses_by_level: levelCounts,
-  courses_by_category: categoryCounts,
-  weekly_progress: weeklyProgress,  // ✅ Map the variable to the interface field
-  monthly_completions,
-  streak_days,
-});
+          total_courses,
+          completed_courses,
+          in_progress_courses,
+          expired_courses,
+          average_progress,
+          total_lessons_completed,
+          total_lessons,
+          total_hours_spent,
+          courses_by_level: levelCounts,
+          courses_by_category: categoryCounts,
+          weekly_progress: weeklyProgress, // ✅ Fixed: matches interface
+          monthly_completions,
+          streak_days,
+        });
       } else {
         setStats({
           total_courses: 0,
@@ -654,7 +669,7 @@ export default function LearningProgressPage() {
   }
 
   // ============================================
-  // MAIN RENDER
+  // MAIN RENDER WITH DATA
   // ============================================
 
   return (
@@ -921,39 +936,3 @@ export default function LearningProgressPage() {
             {filteredEnrollments.map((enrollment) => {
               const course = getCourseForEnrollment(enrollment);
               if (!course) return null;
-              return (
-                <CourseProgressCard
-                  key={enrollment.id}
-                  enrollment={enrollment}
-                  course={course}
-                  onContinue={handleContinue}
-                />
-              );
-            })}
-          </div>
-        ) : (
-          <Card className="p-8 text-center bg-background/60 backdrop-blur-xl border border-border/50">
-            <p className="text-sm text-muted-foreground">
-              {searchQuery || filterStatus !== 'all'
-                ? 'No courses match your search filters'
-                : 'You haven\'t enrolled in any courses yet'}
-            </p>
-            {(searchQuery || filterStatus !== 'all') && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                onClick={() => {
-                  setSearchQuery('');
-                  setFilterStatus('all');
-                }}
-              >
-                Clear filters
-              </Button>
-            )}
-          </Card>
-        )}
-      </div>
-    </div>
-  );
-}
