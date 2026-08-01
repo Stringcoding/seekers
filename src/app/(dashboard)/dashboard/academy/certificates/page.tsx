@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Award,
+  X,
   Download,
   Eye,
   ExternalLink,
