@@ -178,7 +178,7 @@ interface AcademySettings {
   enable_discussions: boolean;
   
   // Payments
-  default_currency: string;
+  default_currency: string;  // ✅ Keep this one
   enable_payments: boolean;
   lemon_squeezy_api_key: string | null;
   lemon_squeezy_store_id: string | null;
@@ -200,7 +200,7 @@ interface AcademySettings {
   // Content
   default_duration: string;
   default_price: number;
-  default_currency: string;
+  // ❌ Remove this duplicate: default_currency: string;  // <-- DELETE THIS LINE
   max_lessons_per_course: number;
   max_skills_per_course: number;
   
