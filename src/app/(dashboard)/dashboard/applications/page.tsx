@@ -5,6 +5,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import {
+  TrendingDown,
   Briefcase,
   Search,
   Grid3x3,
