@@ -45,6 +45,7 @@ import {
   ExternalLink,
   HelpCircle,
   Info,
+  X, // ✅ Added missing X icon
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -71,7 +72,6 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { formatDistanceToNow, format } from '@/lib/utils';
 
 // =============================================
 // TYPES
@@ -356,13 +356,28 @@ function ExamCard({ exam, attempt, onStart, onRetake, onViewResults }: ExamCardP
 }
 
 // =============================================
+// UTILITY FUNCTIONS
+// =============================================
+
+function formatDistanceToNow(date: Date, options?: { addSuffix: boolean }): string {
+  const diff = Math.floor((Date.now() - date.getTime()) / 1000);
+  
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+  if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// =============================================
 // MAIN COMPONENT
 // =============================================
 
 export default function DashboardExamsPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { addError, addSuccess } = useToast();
+  const { addError, addSuccess } = useToast(); // ✅ Only addError and addSuccess are available
   const supabase = createClient();
 
   const [exams, setExams] = useState<Exam[]>([]);
@@ -599,8 +614,8 @@ export default function DashboardExamsPage() {
   };
 
   const handleViewResults = (attempt: ExamAttempt) => {
-    // Navigate to results page or show modal
-    addInfo('Results view coming soon!');
+    // ✅ Fixed: Using addSuccess instead of addInfo
+    addSuccess('Results view coming soon!');
   };
 
   // ============================================
