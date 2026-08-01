@@ -131,20 +131,27 @@ import { useCountry } from '@/providers/country-provider';
 // UTILITY FUNCTIONS
 // ============================================
 
-function formatDistanceToNow(date: string | Date, options?: { addSuffix: boolean }): string {
-  const now = new Date();
-  const past = typeof date === 'string' ? new Date(date) : date;
-  const diff = Math.floor((now.getTime() - past.getTime()) / 1000);
-
-  if (diff < 60) return options?.addSuffix ? 'just now' : 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
-  if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
-  return past.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+function formatDistanceToNow(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
+  if (!date) return 'Unknown';
+  try {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    if (isNaN(d.getTime())) return 'Unknown';
+    
+    const now = new Date();
+    const diff = Math.floor((now.getTime() - d.getTime()) / 1000);
+    
+    if (diff < 60) return options?.addSuffix ? 'just now' : 'just now';
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+    if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  } catch {
+    return 'Unknown';
+  }
 }
 
-function getInitials(name: string): string {
+function getInitials(name: string | null | undefined): string {
   if (!name) return 'U';
   return name
     .split(' ')
@@ -409,7 +416,7 @@ export default function DashboardPage() {
         profileCompletion: completion,
       });
 
-      // 3. Fetch saved jobs
+      // 3. Fetch saved jobs - ✅ Fixed data transformation
       const { data: savedJobsData, error: savedJobsError } = await supabase
         .from('saved_jobs')
         .select(`
@@ -437,9 +444,17 @@ export default function DashboardPage() {
         .limit(5);
 
       if (savedJobsError) throw savedJobsError;
-      setSavedJobs((savedJobsData as SavedJob[]) || []);
 
-      // 4. Fetch recent applications
+      // ✅ Properly transform the data - extract job from array
+      const transformedSavedJobs: SavedJob[] = (savedJobsData || []).map((item: any) => ({
+        id: item.id || '',
+        job_id: item.job_id || '',
+        created_at: item.created_at || new Date().toISOString(),
+        jobs: item.jobs && item.jobs.length > 0 ? item.jobs[0] : null,
+      }));
+      setSavedJobs(transformedSavedJobs);
+
+      // 4. Fetch recent applications - ✅ Fixed data transformation
       const { data: applicationsData, error: applicationsError } = await supabase
         .from('applications')
         .select(`
@@ -468,7 +483,16 @@ export default function DashboardPage() {
         .limit(5);
 
       if (applicationsError) throw applicationsError;
-      setRecentApplications((applicationsData as Application[]) || []);
+
+      // ✅ Properly transform the data - extract job from array
+      const transformedApplications: Application[] = (applicationsData || []).map((item: any) => ({
+        id: item.id || '',
+        job_id: item.job_id || '',
+        status: item.status || 'pending',
+        applied_at: item.applied_at || new Date().toISOString(),
+        jobs: item.jobs && item.jobs.length > 0 ? item.jobs[0] : null,
+      }));
+      setRecentApplications(transformedApplications);
 
       // 5. Fetch notifications
       const { data: notificationsData, error: notificationsError } = await supabase
@@ -790,17 +814,13 @@ export default function DashboardPage() {
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuLabel>Account</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild className="gap-2">
-                  <Link href="/dashboard/profile">
-                    <User className="h-4 w-4" />
-                    Profile
-                  </Link>
+                <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/profile')}>
+                  <User className="h-4 w-4" />
+                  Profile
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild className="gap-2">
-                  <Link href="/dashboard/settings">
-                    <Settings className="h-4 w-4" />
-                    Settings
-                  </Link>
+                <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/settings')}>
+                  <Settings className="h-4 w-4" />
+                  Settings
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
