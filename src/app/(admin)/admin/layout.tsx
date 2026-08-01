@@ -192,9 +192,17 @@ interface SidebarProps {
   isCollapsed: boolean;
   onToggle: () => void;
   pathname: string;
+  isMobileMenuOpen: boolean;
+  onMobileMenuClose: () => void;
 }
 
-function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
+function Sidebar({ 
+  isCollapsed, 
+  onToggle, 
+  pathname, 
+  isMobileMenuOpen, 
+  onMobileMenuClose 
+}: SidebarProps) {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
 
   const toggleExpand = (label: string) => {
@@ -226,10 +234,17 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
     }
   };
 
+  // ✅ Handle navigation click - closes mobile menu
+  const handleNavClick = () => {
+    if (isMobileMenuOpen) {
+      onMobileMenuClose();
+    }
+  };
+
   return (
     <aside
       className={cn(
-        "fixed lg:sticky top-0 z-40 h-screen bg-background border-r border-border/50 transition-all duration-300",
+        "flex flex-col h-full bg-background border-r border-border/50 transition-all duration-300",
         isCollapsed ? "w-16" : "w-64"
       )}
     >
@@ -257,10 +272,21 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
             isCollapsed ? "rotate-90" : "rotate-0"
           )} />
         </Button>
+        {/* Mobile close button */}
+        {isMobileMenuOpen && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 flex-shrink-0 lg:hidden"
+            onClick={onMobileMenuClose}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
       </div>
 
       {/* Navigation */}
-      <ScrollArea className="h-[calc(100vh-8rem)] px-3 py-3">
+      <ScrollArea className="flex-1 px-3 py-3">
         <div className="space-y-1">
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
@@ -272,7 +298,10 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
                 {hasChildren ? (
                   <>
                     <button
-                      onClick={() => toggleExpand(item.label)}
+                      onClick={() => {
+                        toggleExpand(item.label);
+                        handleNavClick();
+                      }}
                       className={cn(
                         "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all group",
                         active
@@ -306,6 +335,7 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
                           <Link
                             key={child.href}
                             href={child.href}
+                            onClick={handleNavClick}
                             className={cn(
                               "flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-all",
                               isActive(child.href)
@@ -323,6 +353,7 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
                 ) : (
                   <Link
                     href={item.href}
+                    onClick={handleNavClick}
                     className={cn(
                       "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all group",
                       active
@@ -359,7 +390,7 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
       </ScrollArea>
 
       {/* Bottom Section */}
-      <div className="absolute bottom-0 left-0 right-0 p-3 border-t border-border/50 bg-background/80 backdrop-blur-sm">
+      <div className="p-3 border-t border-border/50 bg-background/80 backdrop-blur-sm">
         <div className="flex items-center gap-2">
           <Avatar className="h-8 w-8">
             <AvatarFallback className="bg-primary/10 text-primary text-xs">
@@ -418,6 +449,11 @@ export default function AdminLayout({
     }
   };
 
+  // ✅ Close mobile menu when route changes
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [pathname]);
+
   // Loading state
   if (authLoading) {
     return (
@@ -448,7 +484,7 @@ export default function AdminLayout({
 
   return (
     <div className="flex min-h-screen bg-background">
-      {/* Mobile Menu Overlay */}
+      {/* ✅ Mobile Menu Overlay */}
       {isMobileMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 lg:hidden"
@@ -456,12 +492,21 @@ export default function AdminLayout({
         />
       )}
 
-      {/* Sidebar */}
-      <Sidebar
-        isCollapsed={isCollapsed}
-        onToggle={() => setIsCollapsed(!isCollapsed)}
-        pathname={pathname || ''}
-      />
+      {/* ✅ Sidebar - Mobile responsive */}
+      <div
+        className={cn(
+          "fixed lg:sticky top-0 z-50 h-screen transition-transform duration-300",
+          isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        )}
+      >
+        <Sidebar
+          isCollapsed={isCollapsed}
+          onToggle={() => setIsCollapsed(!isCollapsed)}
+          pathname={pathname || ''}
+          isMobileMenuOpen={isMobileMenuOpen}
+          onMobileMenuClose={() => setIsMobileMenuOpen(false)}
+        />
+      </div>
 
       {/* Main Content */}
       <div className={cn(
@@ -472,7 +517,7 @@ export default function AdminLayout({
         <header className="sticky top-0 z-30 border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <div className="flex h-16 items-center justify-between px-4">
             <div className="flex items-center gap-3">
-              {/* Mobile Menu Toggle */}
+              {/* ✅ Mobile Menu Toggle */}
               <Button
                 variant="ghost"
                 size="icon"
