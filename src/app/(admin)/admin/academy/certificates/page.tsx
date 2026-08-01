@@ -51,6 +51,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
@@ -100,7 +101,6 @@ import {
   TabsTrigger,
 } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils/cn';
-import { Label } from '@/components/ui/label';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
@@ -227,6 +227,47 @@ function StatsCard({ label, value, icon, color, subValue, trend }: StatsCardProp
   );
 }
 
+// =============================================
+// ✅ FIXED: getStatusBadge function moved outside CertificateRow
+// =============================================
+
+const getStatusBadge = (certificate: Certificate) => {
+  const now = new Date();
+  const expiresAt = certificate.expires_at ? new Date(certificate.expires_at) : null;
+
+  if (expiresAt && expiresAt < now) {
+    return (
+      <Badge variant="destructive" className="text-xs flex items-center gap-1">
+        <AlertCircle className="h-3 w-3" />
+        Expired
+      </Badge>
+    );
+  }
+
+  if (expiresAt) {
+    const daysRemaining = Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    if (daysRemaining <= 7) {
+      return (
+        <Badge variant="warning" className="text-xs flex items-center gap-1 bg-amber-500/10 text-amber-500 border-amber-500/20">
+          <Clock className="h-3 w-3" />
+          Expiring Soon
+        </Badge>
+      );
+    }
+  }
+
+  return (
+    <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-xs flex items-center gap-1">
+      <CheckCircle2 className="h-3 w-3" />
+      Active
+    </Badge>
+  );
+};
+
+// =============================================
+// CertificateRow Component
+// =============================================
+
 interface CertificateRowProps {
   certificate: Certificate;
   onView: (certificate: Certificate) => void;
@@ -246,39 +287,6 @@ function CertificateRow({
 }: CertificateRowProps) {
   const [isCopied, setIsCopied] = useState(false);
 
-  const getStatusBadge = (cert: Certificate) => {
-    const now = new Date();
-    const expiresAt = cert.expires_at ? new Date(cert.expires_at) : null;
-
-    if (expiresAt && expiresAt < now) {
-      return (
-        <Badge variant="destructive" className="text-xs flex items-center gap-1">
-          <AlertCircle className="h-3 w-3" />
-          Expired
-        </Badge>
-      );
-    }
-
-    if (expiresAt) {
-      const daysRemaining = Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-      if (daysRemaining <= 7) {
-        return (
-          <Badge variant="warning" className="text-xs flex items-center gap-1 bg-amber-500/10 text-amber-500 border-amber-500/20">
-            <Clock className="h-3 w-3" />
-            Expiring Soon
-          </Badge>
-        );
-      }
-    }
-
-    return (
-      <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-xs flex items-center gap-1">
-        <CheckCircle2 className="h-3 w-3" />
-        Active
-      </Badge>
-    );
-  };
-
   const getTimeAgo = (dateString: string) => {
     try {
       return formatDistanceToNow(new Date(dateString), { addSuffix: true });
@@ -294,15 +302,6 @@ function CertificateRow({
       setTimeout(() => setIsCopied(false), 2000);
       onCopy(certificate.verification_url);
     }
-  };
-
-  const getInitials = (name: string) => {
-    return name
-      .split(' ')
-      .map(word => word[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
   };
 
   return (
@@ -1439,6 +1438,7 @@ export default function AdminCertificatesPage() {
                   <div>
                     <p className="text-xs text-muted-foreground">Status</p>
                     <div className="mt-1">
+                      {/* ✅ FIXED: getStatusBadge is now defined globally */}
                       {getStatusBadge(selectedCertificate)}
                     </div>
                     {selectedCertificate.expires_at && (
