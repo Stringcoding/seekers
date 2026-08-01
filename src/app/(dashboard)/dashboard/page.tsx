@@ -81,7 +81,7 @@ import {
   Hash,
   Link2,
   Globe2,
-  Loader2, // Added missing Loader2 import
+  Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -89,8 +89,6 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-// ❌ REMOVED: Tabs imports (not used)
-// import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Tooltip,
   TooltipContent,
@@ -413,7 +411,7 @@ export default function DashboardPage() {
         .limit(5);
 
       if (savedJobsError) throw savedJobsError;
-      setSavedJobs(savedJobsData || []);
+      setSavedJobs((savedJobsData as SavedJob[]) || []);
 
       // 4. Fetch recent applications
       const { data: applicationsData, error: applicationsError } = await supabase
@@ -444,7 +442,7 @@ export default function DashboardPage() {
         .limit(5);
 
       if (applicationsError) throw applicationsError;
-      setRecentApplications(applicationsData || []);
+      setRecentApplications((applicationsData as Application[]) || []);
 
       // 5. Fetch notifications
       const { data: notificationsData, error: notificationsError } = await supabase
@@ -470,7 +468,6 @@ export default function DashboardPage() {
       setRecentActivity(activityData || []);
 
       // 7. Fetch recommended jobs (mock - would use AI matching in production)
-      // In production, this would call a recommendation engine
       setRecommendedJobs([
         {
           id: '1',
@@ -767,17 +764,14 @@ export default function DashboardPage() {
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuLabel>Account</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild className="gap-2">
-                  <Link href="/dashboard/profile">
-                    <User className="h-4 w-4" />
-                    Profile
-                  </Link>
+                {/* ✅ FIXED: Removed asChild, using onClick with router.push */}
+                <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/profile')}>
+                  <User className="h-4 w-4" />
+                  Profile
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild className="gap-2">
-                  <Link href="/dashboard/settings">
-                    <Settings className="h-4 w-4" />
-                    Settings
-                  </Link>
+                <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/settings')}>
+                  <Settings className="h-4 w-4" />
+                  Settings
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -975,7 +969,8 @@ export default function DashboardPage() {
                 <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
                   <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
                     <Bookmark className="h-4 w-4 text-primary" />
-                    Saved Opportunities                  </h3>
+                    Saved Opportunities
+                  </h3>
                   <Link href="/jobs" className="text-xs text-primary hover:underline font-semibold">
                     Browse more jobs →
                   </Link>
