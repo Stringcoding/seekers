@@ -5,6 +5,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import {
+  Info,
   GraduationCap,
   Sparkles,
   Clock,
@@ -183,13 +184,13 @@ interface CourseCardProps {
   onContinue: (slug: string) => void;
 }
 
-function CourseCard({ 
-  course, 
-  enrolled, 
-  enrollmentStatus, 
-  daysRemaining, 
-  onEnroll, 
-  onContinue 
+function CourseCard({
+  course,
+  enrolled,
+  enrollmentStatus,
+  daysRemaining,
+  onEnroll,
+  onContinue
 }: CourseCardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [showShare, setShowShare] = useState(false);
@@ -250,7 +251,7 @@ function CourseCard({
             </div>
           </div>
         )}
-        
+
         {/* Gradient Overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
 
@@ -409,7 +410,7 @@ function CourseCard({
               onClick={() => onEnroll(course.id)}
               className={cn(
                 "flex-1 gap-2",
-                course.price_type === 'free' 
+                course.price_type === 'free'
                   ? "bg-emerald-600 hover:bg-emerald-700 shadow-lg shadow-emerald-500/20"
                   : "shadow-lg shadow-primary/20"
               )}
@@ -604,7 +605,7 @@ export default function AcademyPage() {
 
       addSuccess(`Successfully enrolled in "${course.title}"!`);
       fetchData();
-      
+
       // Navigate to course
       window.location.href = `/academy/${course.slug}/learn`;
 
@@ -630,7 +631,7 @@ export default function AcademyPage() {
     // Search
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(course => 
+      filtered = filtered.filter(course =>
         course.title.toLowerCase().includes(query) ||
         course.description.toLowerCase().includes(query) ||
         course.skills.some(skill => skill.toLowerCase().includes(query)) ||
@@ -745,7 +746,7 @@ export default function AcademyPage() {
             </h1>
 
             <p className="text-muted-foreground text-base md:text-lg max-w-2xl mx-auto">
-              Gain hands-on skills in Prompt Engineering, Data Annotation, RLHF, and AI Safety. 
+              Gain hands-on skills in Prompt Engineering, Data Annotation, RLHF, and AI Safety.
               Get certified and fast-track your AI career.
             </p>
 
@@ -960,8 +961,8 @@ export default function AcademyPage() {
 
             <div className={cn(
               "grid gap-6",
-              viewMode === 'grid' 
-                ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3" 
+              viewMode === 'grid'
+                ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
                 : "grid-cols-1"
             )}>
               {filteredCourses.map((course) => {
@@ -1058,7 +1059,7 @@ export default function AcademyPage() {
             <Button variant="outline" onClick={() => setShowEnrollDialog(false)}>
               Cancel
             </Button>
-            <Button 
+            <Button
               onClick={() => {
                 setShowEnrollDialog(false);
                 // Redirect to checkout or payment page
