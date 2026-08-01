@@ -6,7 +6,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-
+  Crown,
   ArrowLeft,
   Save,
   Loader2,
@@ -50,6 +50,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   TrendingUp,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -92,7 +93,33 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { Skeleton } from '@/components/ui/skeleton';
-import { slugify, formatCurrency, getInitials } from '@/lib/utils';
+
+// =============================================
+// UTILITY FUNCTIONS
+// =============================================
+
+const slugify = (text: string): string => {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+};
+
+const formatCurrency = (amount: number, currency: string = 'USD'): string => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency,
+  }).format(amount);
+};
+
+const getInitials = (name: string): string => {
+  return name
+    .split(' ')
+    .map(word => word[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+};
 
 // =============================================
 // TYPES - Full Supabase Schema Alignment
@@ -1026,11 +1053,10 @@ export default function CreateCoursePage() {
                   <Label className="text-sm font-semibold">
                     Level <span className="text-destructive">*</span>
                   </Label>
+                  {/* ✅ FIXED: Removed explicit type annotation, let TypeScript infer */}
                   <Select
                     value={formData.level}
-                    onValueChange={(value: 'Beginner' | 'Intermediate' | 'Advanced') =>
-                      handleSelectChange('level', value)
-                    }
+                    onValueChange={(value) => handleSelectChange('level', value)}
                   >
                     <SelectTrigger>
                       <SelectValue />
@@ -1389,7 +1415,7 @@ export default function CreateCoursePage() {
             </div>
           )}
 
-          {/* Navigation Buttons */}
+
           <div className="flex items-center justify-between pt-4 border-t">
             <Button
               type="button"
