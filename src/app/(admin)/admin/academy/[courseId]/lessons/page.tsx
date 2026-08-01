@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  Search,
   ArrowLeft,
   Plus,
   Edit,
@@ -134,7 +135,7 @@ interface LessonStats {
 // =============================================
 
 const VIDEO_PLATFORMS = [
-  { id: 'youtube', label: 'YouTube', icon: Youtube, color: 'text-red-500' },
+  { id: 'youtube', label: 'YouTube', icon: FaYoutube, color: 'text-red-500' },
   { id: 'vimeo', label: 'Vimeo', icon: Video, color: 'text-blue-500' },
   { id: 'other', label: 'Other', icon: Film, color: 'text-muted-foreground' },
 ];
