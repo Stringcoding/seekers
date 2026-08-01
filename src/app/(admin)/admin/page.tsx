@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';  // ✅ Make sure this is imported
 import Link from 'next/link';
+// ... rest of imports
 import {
   Briefcase,
   Search,
