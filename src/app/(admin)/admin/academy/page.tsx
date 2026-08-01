@@ -1,3 +1,5 @@
+// app/(admin)/admin/academy/course/page.tsx
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -39,6 +41,7 @@ import {
   PlayCircle,
   FileCheck,
   AlertTriangle,
+  TrendingDown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -83,7 +86,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { format, formatDistanceToNow, formatCurrency } from '@/lib/utils';
 
 // =============================================
-// TYPES - Enhanced with all Supabase fields
+// TYPES - Full Supabase Schema Alignment
 // =============================================
 
 interface Course {
@@ -159,25 +162,25 @@ const LEVEL_COLORS: Record<string, string> = {
 };
 
 const STATUS_CONFIG = {
-  published: { 
-    label: 'Published', 
-    icon: CheckCircle2, 
-    className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' 
+  published: {
+    label: 'Published',
+    icon: CheckCircle2,
+    className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
   },
-  draft: { 
-    label: 'Draft', 
-    icon: Clock, 
-    className: 'bg-muted/10 text-muted-foreground border-border/20' 
+  draft: {
+    label: 'Draft',
+    icon: Clock,
+    className: 'bg-muted/10 text-muted-foreground border-border/20'
   },
-  featured: { 
-    label: 'Featured', 
-    icon: Crown, 
-    className: 'bg-amber-500/10 text-amber-500 border-amber-500/20' 
+  featured: {
+    label: 'Featured',
+    icon: Crown,
+    className: 'bg-amber-500/10 text-amber-500 border-amber-500/20'
   },
 };
 
 // =============================================
-// COMPONENT
+// MAIN COMPONENT
 // =============================================
 
 export default function AdminAcademyPage() {
@@ -215,7 +218,7 @@ export default function AdminAcademyPage() {
   }, [user, authLoading, isAdmin, router, addError]);
 
   // ============================================
-  // FETCH DATA - Enhanced with all fields
+  // FETCH DATA
   // ============================================
 
   const fetchCourses = useCallback(async () => {
@@ -527,7 +530,7 @@ export default function AdminAcademyPage() {
   };
 
   // ============================================
-  // BULK ACTIONS
+  // BULK ACTIONS - PRODUCTION READY ✅
   // ============================================
 
   const handleBulkAction = async (action: 'publish' | 'unpublish' | 'feature' | 'unfeature' | 'delete') => {
@@ -539,6 +542,35 @@ export default function AdminAcademyPage() {
     setIsBulkActionOpen(false);
 
     try {
+      // ✅ Handle delete action separately (clean separation)
+      if (action === 'delete') {
+        // Check if any courses have enrollments
+        const { count } = await supabase
+          .from('academy_enrollments')
+          .select('*', { count: 'exact', head: true })
+          .in('course_id', Array.from(selectedCourses));
+
+        if (count && count > 0) {
+          addError(`Cannot delete selected courses because they have ${count} enrollment(s)`);
+          setSelectedCourses(new Set());
+          return;
+        }
+
+        const { error: deleteError } = await supabase
+          .from('academy_courses')
+          .delete()
+          .in('id', Array.from(selectedCourses));
+
+        if (deleteError) throw deleteError;
+
+        addSuccess(`Successfully deleted ${selectedCourses.size} course(s)`);
+        setSelectedCourses(new Set());
+        fetchCourses();
+        fetchStats();
+        return;
+      }
+
+      // ✅ Handle update actions (publish, unpublish, feature, unfeature)
       const updates: any = { updated_at: new Date().toISOString() };
 
       switch (action) {
@@ -554,44 +586,21 @@ export default function AdminAcademyPage() {
         case 'unfeature':
           updates.is_featured = false;
           break;
-        case 'delete':
-          // Check for enrollments before deleting
-          const { count } = await supabase
-            .from('academy_enrollments')
-            .select('*', { count: 'exact', head: true })
-            .in('course_id', Array.from(selectedCourses));
-
-          if (count && count > 0) {
-            addError(`Cannot delete selected courses because they have ${count} enrollment(s)`);
-            return;
-          }
-
-          const { error: deleteError } = await supabase
-            .from('academy_courses')
-            .delete()
-            .in('id', Array.from(selectedCourses));
-
-          if (deleteError) throw deleteError;
-          
-          addSuccess(`Successfully deleted ${selectedCourses.size} course(s)`);
-          setSelectedCourses(new Set());
-          fetchCourses();
-          fetchStats();
+        default:
+          // This should never happen due to the type guard
           return;
       }
 
-      if (action !== 'delete') {
-        const { error } = await supabase
-          .from('academy_courses')
-          .update(updates)
-          .in('id', Array.from(selectedCourses));
+      const { error } = await supabase
+        .from('academy_courses')
+        .update(updates)
+        .in('id', Array.from(selectedCourses));
 
-        if (error) throw error;
-        addSuccess(`Successfully updated ${selectedCourses.size} course(s)`);
-        setSelectedCourses(new Set());
-        fetchCourses();
-        fetchStats();
-      }
+      if (error) throw error;
+      addSuccess(`Successfully updated ${selectedCourses.size} course(s)`);
+      setSelectedCourses(new Set());
+      fetchCourses();
+      fetchStats();
 
     } catch (error: any) {
       console.error('Error performing bulk action:', error);
@@ -695,8 +704,14 @@ export default function AdminAcademyPage() {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-10 w-32" />
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-64" />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton className="h-10 w-32" />
+            <Skeleton className="h-10 w-32" />
+          </div>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {[...Array(6)].map((_, i) => (
@@ -727,15 +742,19 @@ export default function AdminAcademyPage() {
   // ============================================
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
-            Academy Management
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 backdrop-blur-md mb-2">
+            <GraduationCap className="h-3.5 w-3.5" />
+            <span>Academy Management</span>
+          </div>
+          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground via-foreground/90 to-muted-foreground bg-clip-text text-transparent">
+            Courses
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Manage courses, enrollments, and certificates • {totalCount} total courses
+            Manage all academy courses • {totalCount} total courses
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -752,7 +771,7 @@ export default function AdminAcademyPage() {
                     addSuccess('Academy data refreshed');
                   }}
                   disabled={isRefreshing}
-                  className="gap-2"
+                  className="gap-2 backdrop-blur-md bg-card/40 border-border/50"
                 >
                   {isRefreshing ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -766,7 +785,7 @@ export default function AdminAcademyPage() {
             </Tooltip>
           </TooltipProvider>
           <Link href="/admin/academy/new">
-            <Button className="gap-2 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-shadow">
+            <Button className="gap-2 shadow-lg shadow-primary/20 backdrop-blur-md transition-all duration-300 hover:shadow-primary/30">
               <Plus className="h-4 w-4" />
               New Course
             </Button>
@@ -774,7 +793,7 @@ export default function AdminAcademyPage() {
         </div>
       </div>
 
-      {/* Stats Cards - Enhanced */}
+      {/* Stats Cards */}
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
           <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/20 transition-colors">
@@ -856,7 +875,7 @@ export default function AdminAcademyPage() {
         </div>
       )}
 
-      {/* Filters & Controls - Enhanced */}
+      {/* Filters */}
       <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col md:flex-row gap-4">
@@ -865,7 +884,7 @@ export default function AdminAcademyPage() {
               <Input
                 placeholder="Search courses by title, description, category, or instructor..."
                 value={searchQuery}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 h-10 bg-background/50 border-border/60 rounded-xl focus:ring-2 focus:ring-primary/20"
               />
               {searchQuery && (
@@ -877,59 +896,65 @@ export default function AdminAcademyPage() {
                 </button>
               )}
             </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="published">Published</SelectItem>
-                <SelectItem value="draft">Draft</SelectItem>
-                <SelectItem value="featured">Featured</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={levelFilter} onValueChange={setLevelFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Level" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Levels</SelectItem>
-                <SelectItem value="beginner">Beginner</SelectItem>
-                <SelectItem value="intermediate">Intermediate</SelectItem>
-                <SelectItem value="advanced">Advanced</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="newest">Newest</SelectItem>
-                <SelectItem value="oldest">Oldest</SelectItem>
-                <SelectItem value="popular">Most Popular</SelectItem>
-                <SelectItem value="rating">Highest Rated</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="flex gap-1">
-              <Button
-                variant={viewMode === 'table' ? 'default' : 'ghost'}
-                size="icon"
-                className="h-10 w-10 rounded-xl"
-                onClick={() => setViewMode('table')}
-              >
-                <FileText className="h-4 w-4" />
-              </Button>
-              <Button
-                variant={viewMode === 'grid' ? 'default' : 'ghost'}
-                size="icon"
-                className="h-10 w-10 rounded-xl"
-                onClick={() => setViewMode('grid')}
-              >
-                <BarChart3 className="h-4 w-4" />
-              </Button>
+
+            <div className="flex gap-2 flex-wrap">
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="published">Published</SelectItem>
+                  <SelectItem value="draft">Draft</SelectItem>
+                  <SelectItem value="featured">Featured</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={levelFilter} onValueChange={setLevelFilter}>
+                <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+                  <SelectValue placeholder="Level" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Levels</SelectItem>
+                  <SelectItem value="Beginner">Beginner</SelectItem>
+                  <SelectItem value="Intermediate">Intermediate</SelectItem>
+                  <SelectItem value="Advanced">Advanced</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
+                <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="newest">Newest</SelectItem>
+                  <SelectItem value="oldest">Oldest</SelectItem>
+                  <SelectItem value="popular">Most Popular</SelectItem>
+                  <SelectItem value="rating">Highest Rated</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <div className="flex gap-1 p-1 bg-background/50 border border-border/40 rounded-xl backdrop-blur-md">
+                <Button
+                  variant={viewMode === 'table' ? 'default' : 'ghost'}
+                  size="icon"
+                  className="h-9 w-9 rounded-lg"
+                  onClick={() => setViewMode('table')}
+                >
+                  <FileText className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant={viewMode === 'grid' ? 'default' : 'ghost'}
+                  size="icon"
+                  className="h-9 w-9 rounded-lg"
+                  onClick={() => setViewMode('grid')}
+                >
+                  <BarChart3 className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           </div>
-          
+
           {/* Bulk Actions Bar */}
           {selectedCourses.size > 0 && (
             <div className="flex items-center gap-3 p-2 bg-primary/5 rounded-xl border border-primary/20">
@@ -964,7 +989,7 @@ export default function AdminAcademyPage() {
                     Unfeature
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem 
+                  <DropdownMenuItem
                     onClick={() => handleBulkAction('delete')}
                     className="text-destructive focus:text-destructive"
                   >
@@ -1102,7 +1127,7 @@ export default function AdminAcademyPage() {
                         </TooltipProvider>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-0.5">
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
