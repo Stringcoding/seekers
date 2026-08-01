@@ -92,7 +92,7 @@ interface SwitchIconProps {
   checked: boolean;
   checkedIcon?: React.ReactNode;
   uncheckedIcon?: React.ReactNode;
-  size?: string;
+  size?: 'default' | 'sm' | 'lg' | 'xl' | null; // ✅ Fixed: Added null to type
 }
 
 function SwitchIcon({ checked, checkedIcon, uncheckedIcon, size = 'default' }: SwitchIconProps) {
@@ -213,7 +213,7 @@ const Switch = React.forwardRef<
                   checked={isChecked} 
                   checkedIcon={checkedIcon}
                   uncheckedIcon={uncheckedIcon}
-                  size={size}
+                  size={size} // ✅ Now passes the correct type
                 />
               </div>
             )}
