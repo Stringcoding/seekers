@@ -109,12 +109,12 @@ import { formatDistanceToNow, formatCurrency, getInitials } from '@/lib/utils';
 // TYPES - Full Supabase Schema Alignment
 // =============================================
 
+// ✅ AFTER - Added instructor_bio
 interface Course {
   id: string;
   title: string;
   slug: string;
   description: string | null;
-  content: string | null;
   cover_image: string | null;
   level: string;
   category: string;
@@ -124,8 +124,10 @@ interface Course {
   duration: string;
   lessons_count: number;
   skills: string[];
-  instructor: string | null;
+  instructor: string;
   instructor_avatar: string | null;
+  content: string | null;  // ✅ ADD THIS
+  instructor_bio: string | null;  // ✅ ADD THIS
   is_published: boolean;
   is_featured: boolean;
   views: number;
