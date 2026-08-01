@@ -255,7 +255,7 @@ function QuestionCard({
             {showAnswer ? 'Hide' : 'Show'} Answer
           </Button>
         </div>
-        
+
         {/* Options */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 mt-2">
           {question.options.map((option, idx) => {
@@ -714,7 +714,7 @@ export default function AdminExamManagementPage() {
       // Update exam questions count
       await supabase
         .from('academy_exams')
-        .update({ 
+        .update({
           questions_count: questions.length + 1,
           updated_at: new Date().toISOString()
         })
@@ -783,7 +783,7 @@ export default function AdminExamManagementPage() {
       // Update exam questions count
       await supabase
         .from('academy_exams')
-        .update({ 
+        .update({
           questions_count: questions.length - 1,
           updated_at: new Date().toISOString()
         })
@@ -843,7 +843,7 @@ export default function AdminExamManagementPage() {
       // Update exam questions count
       await supabase
         .from('academy_exams')
-        .update({ 
+        .update({
           questions_count: questions.length + 1,
           updated_at: new Date().toISOString()
         })
@@ -1479,7 +1479,7 @@ export default function AdminExamManagementPage() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteExam}
-              disabled={isDeleting || (stats && stats.total_attempts > 0)}
+              disabled={isDeleting || (stats?.total_attempts ?? 0) > 0}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isDeleting ? (
