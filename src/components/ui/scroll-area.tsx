@@ -1,46 +1,40 @@
-// components/ui/switch.tsx
+// components/ui/scroll-area.tsx
 
 'use client';
 
 import * as React from 'react';
-import * as SwitchPrimitives from '@radix-ui/react-switch';
+import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area';
 import { cn } from '@/lib/utils/cn';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { Check, X, Loader2 } from 'lucide-react';
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
 // =============================================
 // VARIANT CONFIGURATION
 // =============================================
 
-const switchVariants = cva(
-  'peer inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:shadow-md',
+const scrollBarVariants = cva(
+  'flex touch-none select-none transition-all duration-200',
   {
     variants: {
       variant: {
-        default: 'data-[state=checked]:bg-primary data-[state=unchecked]:bg-input',
-        success: 'data-[state=checked]:bg-emerald-500 data-[state=unchecked]:bg-input',
-        destructive: 'data-[state=checked]:bg-rose-500 data-[state=unchecked]:bg-input',
-        warning: 'data-[state=checked]:bg-amber-500 data-[state=unchecked]:bg-input',
-        info: 'data-[state=checked]:bg-sky-500 data-[state=unchecked]:bg-input',
-        premium: 'data-[state=checked]:bg-gradient-to-r from-primary via-violet-600 to-indigo-600 data-[state=unchecked]:bg-input',
-        ghost: 'data-[state=checked]:bg-primary/20 data-[state=unchecked]:bg-input/20',
+        default: 'bg-muted/30 hover:bg-muted/50',
+        primary: 'bg-primary/20 hover:bg-primary/30',
+        subtle: 'bg-border/20 hover:bg-border/40',
+        ghost: 'bg-transparent hover:bg-muted/20',
+        gradient: 'bg-gradient-to-b from-primary/10 via-primary/20 to-primary/10',
+        gradientHorizontal: 'bg-gradient-to-r from-primary/10 via-primary/20 to-primary/10',
       },
       size: {
-        default: 'h-6 w-11',
-        sm: 'h-5 w-9',
-        lg: 'h-7 w-13',
-        xl: 'h-8 w-15',
-      },
-      thumbSize: {
-        default: 'h-5 w-5 data-[state=checked]:translate-x-5',
-        sm: 'h-4 w-4 data-[state=checked]:translate-x-4',
-        lg: 'h-6 w-6 data-[state=checked]:translate-x-6',
-        xl: 'h-7 w-7 data-[state=checked]:translate-x-7',
+        default: 'w-2.5',
+        sm: 'w-1.5',
+        lg: 'w-3',
+        xl: 'w-4',
       },
       rounded: {
         default: 'rounded-full',
-        sm: 'rounded-md',
-        lg: 'rounded-2xl',
+        sm: 'rounded-sm',
+        lg: 'rounded-lg',
+        none: 'rounded-none',
       },
     },
     defaultVariants: {
@@ -55,71 +49,199 @@ const switchVariants = cva(
 // TYPES
 // =============================================
 
-export interface SwitchProps
-  extends React.ComponentPropsWithoutRef<typeof SwitchPrimitives.Root>,
-    VariantProps<typeof switchVariants> {
-  /** Custom label for the switch */
-  label?: string;
-  /** Description text below the switch */
-  description?: string;
-  /** Position of the label relative to the switch */
-  labelPosition?: 'left' | 'right' | 'top' | 'bottom';
-  /** Whether to show icons inside the switch */
-  showIcons?: boolean;
-  /** Loading state */
-  loading?: boolean;
-  /** Custom checked icon */
-  checkedIcon?: React.ReactNode;
-  /** Custom unchecked icon */
-  uncheckedIcon?: React.ReactNode;
-  /** Error state */
-  error?: string;
-  /** Success state */
-  success?: boolean;
-  /** Helper text */
-  helperText?: string;
-  /** Custom class for label */
-  labelClassName?: string;
-  /** Custom class for description */
-  descriptionClassName?: string;
+export interface ScrollAreaProps
+  extends React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>,
+  VariantProps<typeof scrollBarVariants> {
+  /** Content to render inside the scroll area */
+  children: React.ReactNode;
+  /** Maximum height of the scroll area */
+  maxHeight?: string | number;
+  /** Maximum width of the scroll area */
+  maxWidth?: string | number;
+  /** Whether to show scroll buttons */
+  showScrollButtons?: boolean;
+  /** Whether to auto-hide scrollbar */
+  autoHide?: boolean;
+  /** Custom class for viewport */
+  viewportClassName?: string;
+  /** Custom class for scrollbar */
+  scrollbarClassName?: string;
+  /** Custom class for thumb */
+  thumbClassName?: string;
+  /** Custom class for corner */
+  cornerClassName?: string;
+  /** Whether to show gradient overlays */
+  showGradients?: boolean;
+}
+
+export interface ScrollBarProps
+  extends React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>,
+  VariantProps<typeof scrollBarVariants> {
+  /** Custom class for the scrollbar */
+  className?: string;
+  /** Custom class for the thumb */
+  thumbClassName?: string;
+  /** Whether to show scroll buttons */
+  showButtons?: boolean;
+  /** Show/hide scrollbar */
+  forceVisible?: boolean;
 }
 
 // =============================================
-// SUB-COMPONENTS
+// SCROLL BUTTONS
 // =============================================
 
-interface SwitchIconProps {
-  checked: boolean;
-  checkedIcon?: React.ReactNode;
-  uncheckedIcon?: React.ReactNode;
-  size?: string;
+interface ScrollButtonsProps {
+  orientation?: 'vertical' | 'horizontal';
+  onScroll: (direction: 'up' | 'down' | 'left' | 'right') => void;
+  className?: string;
+  variant?: 'default' | 'primary' | 'subtle' | 'ghost';
+  size?: 'sm' | 'default' | 'lg';
 }
 
-function SwitchIcon({ checked, checkedIcon, uncheckedIcon, size = 'default' }: SwitchIconProps) {
-  const iconSize = size === 'sm' ? 'h-3 w-3' : size === 'lg' ? 'h-4 w-4' : 'h-3.5 w-3.5';
-  
-  if (checked && checkedIcon) {
-    return <span className={cn('text-white flex-shrink-0', iconSize)}>{checkedIcon}</span>;
+function ScrollButtons({
+  orientation = 'vertical',
+  onScroll,
+  className,
+  variant = 'default',
+  size = 'default',
+}: ScrollButtonsProps) {
+  const buttonSize = size === 'sm' ? 'h-3 w-3' : size === 'lg' ? 'h-5 w-5' : 'h-4 w-4';
+  const iconSize = size === 'sm' ? 'h-2.5 w-2.5' : size === 'lg' ? 'h-4 w-4' : 'h-3 w-3';
+
+  const bgColor = variant === 'primary'
+    ? 'bg-primary/20 hover:bg-primary/30'
+    : variant === 'subtle'
+      ? 'bg-border/20 hover:bg-border/40'
+      : 'bg-muted/30 hover:bg-muted/50';
+
+  if (orientation === 'vertical') {
+    return (
+      <div className={cn('flex flex-col gap-0.5 p-0.5', className)}>
+        <button
+          onClick={() => onScroll('up')}
+          className={cn(
+            'rounded-full transition-colors flex items-center justify-center',
+            buttonSize,
+            bgColor
+          )}
+          aria-label="Scroll up"
+        >
+          <ChevronUp className={cn('text-muted-foreground', iconSize)} />
+        </button>
+        <button
+          onClick={() => onScroll('down')}
+          className={cn(
+            'rounded-full transition-colors flex items-center justify-center',
+            buttonSize,
+            bgColor
+          )}
+          aria-label="Scroll down"
+        >
+          <ChevronDown className={cn('text-muted-foreground', iconSize)} />
+        </button>
+      </div>
+    );
   }
-  
-  if (!checked && uncheckedIcon) {
-    return <span className={cn('text-muted-foreground/70 flex-shrink-0', iconSize)}>{uncheckedIcon}</span>;
-  }
-  
-  if (checked) {
-    return <Check className={cn('text-white flex-shrink-0', iconSize)} />;
-  }
-  
-  return <X className={cn('text-muted-foreground/50 flex-shrink-0', iconSize)} />;
+
+  return (
+    <div className={cn('flex gap-0.5 p-0.5', className)}>
+      <button
+        onClick={() => onScroll('left')}
+        className={cn(
+          'rounded-full transition-colors flex items-center justify-center',
+          buttonSize,
+          bgColor
+        )}
+        aria-label="Scroll left"
+      >
+        <ChevronLeft className={cn('text-muted-foreground', iconSize)} />
+      </button>
+      <button
+        onClick={() => onScroll('right')}
+        className={cn(
+          'rounded-full transition-colors flex items-center justify-center',
+          buttonSize,
+          bgColor
+        )}
+        aria-label="Scroll right"
+      >
+        <ChevronRight className={cn('text-muted-foreground', iconSize)} />
+      </button>
+    </div>
+  );
 }
+
+// =============================================
+// SCROLL BAR
+// =============================================
+
+const ScrollBar = React.forwardRef<
+  React.ElementRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>,
+  ScrollBarProps
+>(
+  (
+    {
+      className,
+      orientation = 'vertical',
+      variant = 'default',
+      size = 'default',
+      rounded = 'default',
+      thumbClassName,
+      showButtons = false,
+      forceVisible = false,
+      ...props
+    },
+    ref
+  ) => (
+    <ScrollAreaPrimitive.ScrollAreaScrollbar
+      ref={ref}
+      orientation={orientation}
+      className={cn(
+        'flex touch-none select-none transition-all duration-200',
+        orientation === 'vertical' &&
+        'h-full w-2.5 border-l border-l-transparent p-[1px]',
+        orientation === 'horizontal' &&
+        'h-2.5 flex-col border-t border-t-transparent p-[1px]',
+        forceVisible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 data-[state=visible]:opacity-100',
+        className
+      )}
+      {...props}
+    >
+      <ScrollAreaPrimitive.ScrollAreaThumb
+        className={cn(
+          'relative flex-1 rounded-full bg-border transition-colors duration-200 hover:bg-muted-foreground/30',
+          variant === 'primary' && 'bg-primary/30 hover:bg-primary/50',
+          variant === 'subtle' && 'bg-border/30 hover:bg-border/50',
+          variant === 'ghost' && 'bg-transparent hover:bg-muted/20',
+          variant === 'gradient' && 'bg-gradient-to-b from-primary/20 via-primary/30 to-primary/20',
+          variant === 'gradientHorizontal' && 'bg-gradient-to-r from-primary/20 via-primary/30 to-primary/20',
+          scrollBarVariants({ size, rounded }),
+          thumbClassName
+        )}
+      />
+      {showButtons && (
+        <ScrollButtons
+          orientation={orientation}
+          onScroll={() => { }}
+          className="mt-0.5"
+          variant={variant === 'primary' ? 'primary' : variant === 'subtle' ? 'subtle' : 'default'}
+          size={size === 'sm' ? 'sm' : size === 'lg' ? 'lg' : 'default'}
+        />
+      )}
+    </ScrollAreaPrimitive.ScrollAreaScrollbar>
+  )
+);
+
+ScrollBar.displayName = ScrollAreaPrimitive.ScrollAreaScrollbar.displayName;
 
 // =============================================
 // MAIN COMPONENT
 // =============================================
 
-const Switch = React.forwardRef<
-  React.ElementRef<typeof SwitchPrimitives.Root>,
-  SwitchProps
+const ScrollArea = React.forwardRef<
+  React.ElementRef<typeof ScrollAreaPrimitive.Root>,
+  ScrollAreaProps
 >(
   (
     {
@@ -127,180 +249,180 @@ const Switch = React.forwardRef<
       variant = 'default',
       size = 'default',
       rounded = 'default',
-      thumbSize,
-      label,
-      description,
-      labelPosition = 'left',
-      showIcons = true,
-      loading = false,
-      checked = false,
-      defaultChecked,
-      onCheckedChange,
-      checkedIcon,
-      uncheckedIcon,
-      error,
-      success,
-      helperText,
-      labelClassName,
-      descriptionClassName,
-      disabled,
+      children,
+      maxHeight,
+      maxWidth,
+      showScrollButtons = false,
+      autoHide = true,
+      viewportClassName,
+      scrollbarClassName,
+      thumbClassName,
+      cornerClassName,
+      showGradients = true,
       ...props
     },
     ref
   ) => {
-    const [internalChecked, setInternalChecked] = React.useState(
-      defaultChecked || checked || false
-    );
+    const [isHovered, setIsHovered] = React.useState(false);
+    const [showTopGradient, setShowTopGradient] = React.useState(false);
+    const [showBottomGradient, setShowBottomGradient] = React.useState(false);
+    const viewportRef = React.useRef<HTMLDivElement>(null);
 
-    const isChecked = checked !== undefined ? checked : internalChecked;
-    const isDisabled = disabled || loading;
+    // Handle scroll events for gradient visibility
+    const handleScroll = React.useCallback(() => {
+      const viewport = viewportRef.current;
+      if (!viewport) return;
 
-    const handleCheckedChange = (newChecked: boolean) => {
-      if (loading || disabled) return;
-      
-      if (checked === undefined) {
-        setInternalChecked(newChecked);
-      }
-      
-      onCheckedChange?.(newChecked);
-    };
+      const { scrollTop, scrollHeight, clientHeight } = viewport;
+      setShowTopGradient(scrollTop > 0);
+      setShowBottomGradient(scrollTop + clientHeight < scrollHeight - 1);
+    }, []);
 
-    // Determine thumb size if not explicitly provided
-    const getThumbSize = () => {
-      if (thumbSize) return thumbSize;
-      switch (size) {
-        case 'sm': return 'sm';
-        case 'lg': return 'lg';
-        case 'xl': return 'xl';
-        default: return 'default';
-      }
-    };
+    // Handle scroll button clicks
+    const handleScrollButton = (direction: 'up' | 'down' | 'left' | 'right') => {
+      const viewport = viewportRef.current;
+      if (!viewport) return;
 
-    const renderSwitch = () => (
-      <div className="relative flex-shrink-0">
-        <SwitchPrimitives.Root
-          ref={ref}
-          checked={isChecked}
-          onCheckedChange={handleCheckedChange}
-          disabled={isDisabled}
-          className={cn(
-            switchVariants({ variant, size, rounded }),
-            error && 'data-[state=unchecked]:border-rose-500 data-[state=unchecked]:ring-2 data-[state=unchecked]:ring-rose-500/20',
-            success && 'data-[state=unchecked]:border-emerald-500 data-[state=unchecked]:ring-2 data-[state=unchecked]:ring-emerald-500/20',
-            className
-          )}
-          {...props}
-        >
-          {/* Loading Spinner */}
-          {loading && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <Loader2 className="h-4 w-4 animate-spin text-white" />
-            </div>
-          )}
-
-          {/* Thumb */}
-          <SwitchPrimitives.Thumb
-            className={cn(
-              'pointer-events-none block rounded-full bg-white shadow-lg ring-0 transition-transform duration-200',
-              switchVariants({ thumbSize: getThumbSize() }),
-              loading && 'opacity-0'
-            )}
-          >
-            {/* Icons inside thumb */}
-            {showIcons && !loading && (
-              <div className="flex items-center justify-center h-full w-full">
-                <SwitchIcon 
-                  checked={isChecked} 
-                  checkedIcon={checkedIcon}
-                  uncheckedIcon={uncheckedIcon}
-                  size={size}
-                />
-              </div>
-            )}
-          </SwitchPrimitives.Thumb>
-
-          {/* Glow effect when checked */}
-          {isChecked && (
-            <div className="absolute inset-0 rounded-full bg-primary/20 blur-sm animate-pulse" />
-          )}
-        </SwitchPrimitives.Root>
-      </div>
-    );
-
-    // If no label, description, or helper text, return just the switch
-    if (!label && !description && !helperText && !error) {
-      return renderSwitch();
-    }
-
-    // Determine label position classes
-    const getLabelPositionClasses = () => {
-      switch (labelPosition) {
+      const scrollAmount = 100;
+      switch (direction) {
+        case 'up':
+          viewport.scrollBy({ top: -scrollAmount, behavior: 'smooth' });
+          break;
+        case 'down':
+          viewport.scrollBy({ top: scrollAmount, behavior: 'smooth' });
+          break;
         case 'left':
-          return 'flex-row items-center gap-3';
+          viewport.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
+          break;
         case 'right':
-          return 'flex-row-reverse items-center gap-3';
-        case 'top':
-          return 'flex-col items-start gap-1.5';
-        case 'bottom':
-          return 'flex-col-reverse items-start gap-1.5';
-        default:
-          return 'flex-row items-center gap-3';
+          viewport.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+          break;
       }
     };
+
+    // Auto-hide scrollbar after inactivity
+    React.useEffect(() => {
+      if (!autoHide) return;
+
+      let timeout: NodeJS.Timeout;
+      const viewport = viewportRef.current;
+      if (!viewport) return;
+
+      const handleScrollStart = () => {
+        clearTimeout(timeout);
+        // Scrollbar will show via CSS
+        timeout = setTimeout(() => {
+          // Scrollbar will hide via CSS
+        }, 1500);
+      };
+
+      viewport.addEventListener('scroll', handleScrollStart);
+      viewport.addEventListener('scroll', handleScroll);
+
+      return () => {
+        viewport.removeEventListener('scroll', handleScrollStart);
+        viewport.removeEventListener('scroll', handleScroll);
+        clearTimeout(timeout);
+      };
+    }, [autoHide, handleScroll]);
 
     return (
-      <div className="space-y-1.5">
-        <div className={cn('flex', getLabelPositionClasses())}>
-          {renderSwitch()}
-          
-          <div className={cn(
-            'flex-1 min-w-0',
-            labelPosition === 'left' && 'text-right',
-            labelPosition === 'right' && 'text-left'
-          )}>
-            {label && (
-              <label className={cn(
-                'text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
-                isDisabled && 'opacity-70',
-                error && 'text-destructive',
-                labelClassName
-              )}>
-                {label}
-              </label>
-            )}
-            
-            {description && (
-              <p className={cn(
-                'text-xs text-muted-foreground mt-0.5',
-                isDisabled && 'opacity-70',
-                descriptionClassName
-              )}>
-                {description}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Helper Text / Error */}
-        {(helperText || error) && (
-          <p className={cn(
-            'text-xs',
-            error ? 'text-destructive' : 'text-muted-foreground',
-            isDisabled && 'opacity-70'
-          )}>
-            {error || helperText}
-          </p>
+      <ScrollAreaPrimitive.Root
+        ref={ref}
+        className={cn(
+          'relative overflow-hidden group',
+          maxHeight && `max-h-[${typeof maxHeight === 'number' ? maxHeight + 'px' : maxHeight}]`,
+          maxWidth && `max-w-[${typeof maxWidth === 'number' ? maxWidth + 'px' : maxWidth}]`,
+          className
         )}
-      </div>
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        {...props}
+      >
+        {/* Gradient Top Fade */}
+        {showGradients && (
+          <div
+            className={cn(
+              'absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-background to-transparent pointer-events-none z-10 transition-opacity duration-300',
+              showTopGradient ? 'opacity-100' : 'opacity-0'
+            )}
+          />
+        )}
+
+        {/* Gradient Bottom Fade */}
+        {showGradients && (
+          <div
+            className={cn(
+              'absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-background to-transparent pointer-events-none z-10 transition-opacity duration-300',
+              showBottomGradient ? 'opacity-100' : 'opacity-0'
+            )}
+          />
+        )}
+
+        <ScrollAreaPrimitive.Viewport
+          ref={viewportRef}
+          className={cn(
+            'h-full w-full rounded-[inherit]',
+            'scroll-smooth',
+            // Custom scrollbar styling for Webkit browsers
+            '[&::-webkit-scrollbar]:w-2',
+            '[&::-webkit-scrollbar-track]:bg-transparent',
+            '[&::-webkit-scrollbar-thumb]:rounded-full',
+            '[&::-webkit-scrollbar-thumb]:bg-muted-foreground/20',
+            '[&::-webkit-scrollbar-thumb]:hover:bg-muted-foreground/30',
+            viewportClassName
+          )}
+        >
+          {children}
+        </ScrollAreaPrimitive.Viewport>
+
+        {/* Custom Scrollbar - Vertical */}
+        <ScrollBar
+          orientation="vertical"
+          variant={variant}
+          size={size}
+          rounded={rounded}
+          className={scrollbarClassName}
+          thumbClassName={thumbClassName}
+          showButtons={showScrollButtons}
+          forceVisible={isHovered}
+        />
+
+        {/* Custom Scrollbar - Horizontal */}
+        <ScrollBar
+          orientation="horizontal"
+          variant={variant}
+          size={size}
+          rounded={rounded}
+          className={scrollbarClassName}
+          thumbClassName={thumbClassName}
+          showButtons={showScrollButtons}
+          forceVisible={isHovered}
+        />
+
+        <ScrollAreaPrimitive.Corner className={cn('bg-transparent', cornerClassName)} />
+
+        {/* Scroll Buttons (Outside) */}
+        {showScrollButtons && (
+          <div className="absolute bottom-2 right-2 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+            <ScrollButtons
+              orientation="vertical"
+              onScroll={handleScrollButton}
+              variant={variant === 'primary' ? 'primary' : variant === 'subtle' ? 'subtle' : 'default'}
+              size={size === 'sm' ? 'sm' : size === 'lg' ? 'lg' : 'default'}
+            />
+          </div>
+        )}
+      </ScrollAreaPrimitive.Root>
     );
   }
 );
 
-Switch.displayName = SwitchPrimitives.Root.displayName;
+ScrollArea.displayName = ScrollAreaPrimitive.Root.displayName;
 
 // =============================================
 // EXPORTS
 // =============================================
 
-export { Switch, switchVariants };
-export default Switch;
+export { ScrollArea, ScrollBar, scrollBarVariants };
+export default ScrollArea;
