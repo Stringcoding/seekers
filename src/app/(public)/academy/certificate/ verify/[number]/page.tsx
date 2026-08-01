@@ -41,10 +41,7 @@ import {
   Scan,
   Fingerprint,
 } from 'lucide-react';
-import {FaLinkedin,
-  FaTwitter,
-  FaFacebook,} from 'react-icons/fa';
-import { Button } from '@/components/ui/button';
+
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card } from '@/components/ui/card';
