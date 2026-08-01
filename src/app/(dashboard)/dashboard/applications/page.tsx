@@ -50,18 +50,12 @@ import {
   Globe,
   Mail,
   Phone,
-
   MessageCircle,
   LifeBuoy,
   Gift,
   Rocket,
   Gem,
   Diamond,
-  Sparkle,
-  Stars,
-  Sun,
-  Moon,
-  Palette,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -70,7 +64,6 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -114,7 +107,6 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
-import { formatDistanceToNow, format } from '@/lib/utils';
 
 // ============================================
 // TYPES
@@ -136,7 +128,7 @@ interface Application {
     title: string;
     slug: string;
     company_id: string;
-    location: string;
+    location: string | null;
     salary: string | null;
     salary_min: number | null;
     salary_max: number | null;
@@ -252,6 +244,47 @@ const EXPERIENCE_LEVELS: Record<string, string> = {
 };
 
 // ============================================
+// UTILITY FUNCTIONS
+// ============================================
+
+function format(date: Date | string | null | undefined, formatStr: string): string {
+  if (!date) return 'N/A';
+  try {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    if (isNaN(d.getTime())) return 'N/A';
+    
+    const options: Intl.DateTimeFormatOptions = {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    };
+    return new Intl.DateTimeFormat('en-US', options).format(d);
+  } catch {
+    return 'N/A';
+  }
+}
+
+function formatDistanceToNow(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
+  if (!date) return 'Unknown';
+  try {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    if (isNaN(d.getTime())) return 'Unknown';
+    
+    const now = new Date();
+    const diff = Math.floor((now.getTime() - d.getTime()) / 1000);
+    
+    if (diff < 60) return options?.addSuffix ? 'just now' : 'just now';
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+    if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  } catch {
+    return 'Unknown';
+  }
+}
+
+// ============================================
 // SUB-COMPONENTS
 // ============================================
 
@@ -309,7 +342,7 @@ function StatsCard({ label, value, icon, color, trend, onClick, isActive }: Stat
 
 export default function ApplicationsPage() {
   const { user, loading: authLoading } = useAuth();
-  const { addError, addSuccess, addInfo } = useToast();
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   // State
@@ -388,7 +421,7 @@ export default function ApplicationsPage() {
           title: jobData.title || '',
           slug: jobData.slug || '',
           company_id: jobData.company_id || '',
-          location: jobData.location || '',
+          location: jobData.location || null,
           salary: jobData.salary || null,
           salary_min: jobData.salary_min || null,
           salary_max: jobData.salary_max || null,
@@ -597,19 +630,19 @@ export default function ApplicationsPage() {
     return 'Competitive';
   };
 
-  const getEmploymentTypeLabel = (type: string | null) => {
+  const getEmploymentTypeLabel = (type: string | null | undefined) => {
     if (!type) return 'N/A';
     return EMPLOYMENT_TYPES[type] || type;
   };
 
-  const getExperienceLevelLabel = (level: string | null) => {
+  const getExperienceLevelLabel = (level: string | null | undefined) => {
     if (!level) return 'N/A';
     return EXPERIENCE_LEVELS[level] || level;
   };
 
   const getTimeAgo = (date: string) => {
     try {
-      return formatDistanceToNow(new Date(date), { addSuffix: true });
+      return formatDistanceToNow(date, { addSuffix: true });
     } catch {
       return 'Unknown';
     }
@@ -1111,9 +1144,9 @@ export default function ApplicationsPage() {
                     )}
                   </div>
                   <div>
-                    <h3 className="font-bold text-lg">{selectedApplication.jobs?.title}</h3>
+                    <h3 className="font-bold text-lg">{selectedApplication.jobs?.title || 'Untitled Role'}</h3>
                     <p className="text-sm text-muted-foreground flex items-center gap-1">
-                      {selectedApplication.jobs?.companies?.name}
+                      {selectedApplication.jobs?.companies?.name || 'Unknown Company'}
                       {selectedApplication.jobs?.companies?.is_verified && (
                         <Badge variant="outline" className="text-[10px] border-emerald-500/30 text-emerald-500">
                           <Check className="h-2.5 w-2.5 mr-0.5" />
@@ -1138,7 +1171,7 @@ export default function ApplicationsPage() {
                   <div>
                     <p className="text-xs text-muted-foreground">Applied</p>
                     <p className="font-medium text-sm">
-                      {format(new Date(selectedApplication.applied_at), 'PPP')}
+                      {format(selectedApplication.applied_at, 'PPP')}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {getTimeAgo(selectedApplication.applied_at)}
@@ -1147,7 +1180,7 @@ export default function ApplicationsPage() {
                   <div>
                     <p className="text-xs text-muted-foreground">Last Updated</p>
                     <p className="font-medium text-sm">
-                      {format(new Date(selectedApplication.updated_at), 'PPP')}
+                      {format(selectedApplication.updated_at, 'PPP')}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {getTimeAgo(selectedApplication.updated_at)}
