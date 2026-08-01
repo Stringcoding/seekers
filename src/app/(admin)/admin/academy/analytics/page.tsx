@@ -407,9 +407,10 @@ export default function AdminAnalyticsPage() {
       const total_views = coursesData.reduce((sum, c) => sum + (c.views || 0), 0);
 
       // === ENROLLMENT STATS ===
+      // ✅ FIXED: Added user_id to select
       let enrollmentsQuery = supabase
         .from('academy_enrollments')
-        .select('id, status, progress, amount_paid, payment_status, enrolled_at, completed_at, course_id');
+        .select('id, user_id, status, progress, amount_paid, payment_status, enrolled_at, completed_at, course_id');
 
       if (startDateStr) {
         enrollmentsQuery = enrollmentsQuery.gte('enrolled_at', startDateStr);
@@ -437,6 +438,7 @@ export default function AdminAnalyticsPage() {
         .reduce((sum, e) => sum + (e.amount_paid || 0), 0);
 
       // === STUDENT STATS ===
+      // ✅ FIXED: user_id is now available
       const uniqueStudents = new Set(enrollmentsData.map(e => e.user_id)).size;
 
       // New students (first enrollment in range)
@@ -445,6 +447,12 @@ export default function AdminAnalyticsPage() {
           .filter(e => e.enrolled_at >= (startDateStr || '1970-01-01'))
           .map(e => e.user_id)
       ).size;
+
+      // Returning students
+      const returningStudents = uniqueStudents - newStudents;
+
+      // Student retention
+      const student_retention = uniqueStudents > 0 ? (1 - (newStudents / uniqueStudents)) * 100 : 0;
 
       // === CERTIFICATE STATS ===
       let certQuery = supabase
@@ -458,23 +466,38 @@ export default function AdminAnalyticsPage() {
       const { count: certificatesCount } = await certQuery;
 
       // === TOP COURSES ===
-      const courseEnrollments = new Map<string, { title: string; count: number; progress: number; rating: number }>();
+      // ✅ FIXED: Changed 'count' to 'enrollments'
+      const courseEnrollments = new Map<string, {
+        title: string;
+        enrollments: number;
+        progress: number;
+        rating: number
+      }>();
+
       coursesData.forEach(c => {
         const enrolled = enrollmentsData.filter(e => e.course_id === c.id).length;
         const avgProgress = enrollmentsData
           .filter(e => e.course_id === c.id)
           .reduce((sum, e) => sum + (e.progress || 0), 0) / (enrolled || 1);
+
         courseEnrollments.set(c.id, {
           title: c.title,
-          count: enrolled,
+          enrollments: enrolled,
           progress: avgProgress || 0,
           rating: c.rating || 0,
         });
       });
 
+      // ✅ FIXED: Use 'enrollments' instead of 'count'
       const topCourses = Array.from(courseEnrollments.entries())
-        .map(([id, data]) => ({ id, ...data }))
-        .sort((a, b) => b.count - a.count)
+        .map(([id, data]) => ({
+          id,
+          title: data.title,
+          enrollments: data.enrollments,
+          progress: data.progress,
+          rating: data.rating
+        }))
+        .sort((a, b) => b.enrollments - a.enrollments)
         .slice(0, 5);
 
       // === MONTHLY DATA ===
@@ -621,8 +644,8 @@ export default function AdminAnalyticsPage() {
         active_rate,
         total_students: uniqueStudents,
         new_students: newStudents,
-        returning_students: uniqueStudents - newStudents,
-        student_retention: uniqueStudents > 0 ? (1 - (newStudents / uniqueStudents)) * 100 : 0,
+        returning_students: returningStudents,
+        student_retention: student_retention,
         total_revenue,
         monthly_revenue: monthlyRevenue,
         average_order_value: averageOrderValue,
@@ -971,7 +994,7 @@ export default function AdminAnalyticsPage() {
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{course.title}</p>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <span>{course.count} enrollments</span>
+                          <span>{course.enrollments} enrollments</span>
                           <span>•</span>
                           <span>{course.progress.toFixed(0)}% avg progress</span>
                           {course.rating > 0 && (
@@ -986,7 +1009,7 @@ export default function AdminAnalyticsPage() {
                         </div>
                       </div>
                       <Progress
-                        value={stats.top_courses.length > 0 ? (course.count / stats.top_courses[0].count) * 100 : 0}
+                        value={stats.top_courses.length > 0 ? (course.enrollments / stats.top_courses[0].enrollments) * 100 : 0}
                         className="w-12 h-1.5"
                       />
                     </div>
