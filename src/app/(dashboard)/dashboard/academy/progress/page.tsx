@@ -936,3 +936,39 @@ export default function LearningProgressPage() {
             {filteredEnrollments.map((enrollment) => {
               const course = getCourseForEnrollment(enrollment);
               if (!course) return null;
+              return (
+                <CourseProgressCard
+                  key={enrollment.id}
+                  enrollment={enrollment}
+                  course={course}
+                  onContinue={handleContinue}
+                />
+              );
+            })}
+          </div>
+        ) : (
+          <Card className="p-8 text-center bg-background/60 backdrop-blur-xl border border-border/50">
+            <p className="text-sm text-muted-foreground">
+              {searchQuery || filterStatus !== 'all'
+                ? 'No courses match your search filters'
+                : 'You haven\'t enrolled in any courses yet'}
+            </p>
+            {(searchQuery || filterStatus !== 'all') && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={() => {
+                  setSearchQuery('');
+                  setFilterStatus('all');
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
