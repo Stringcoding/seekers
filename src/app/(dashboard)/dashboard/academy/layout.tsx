@@ -484,12 +484,10 @@ export default function DashboardAcademyLayout({
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild className="gap-2">
-                  <Link href="/dashboard/profile">
-                    <User className="h-4 w-4" />
-                    Profile
-                  </Link>
-                </DropdownMenuItem>
+                <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/profile')}>
+  <User className="h-4 w-4" />
+  Profile
+</DropdownMenuItem>
                 <DropdownMenuItem asChild className="gap-2">
                   <Link href="/dashboard/settings">
                     <Settings className="h-4 w-4" />
