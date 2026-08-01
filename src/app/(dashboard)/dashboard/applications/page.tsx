@@ -856,6 +856,9 @@ export default function ApplicationsPage() {
     if (!applicationToWithdraw) return;
 
     try {
+      // ✅ Find the application object first
+      const applicationToUpdate = applications.find(app => app.id === applicationToWithdraw);
+      
       const { error } = await supabase
         .from('applications')
         .update({
@@ -872,13 +875,13 @@ export default function ApplicationsPage() {
         )
       );
 
-      // Update stats
-      if (stats) {
+      // ✅ Update stats using the found application
+      if (stats && applicationToUpdate) {
         setStats({
           ...stats,
           total: stats.total - 1,
           withdrawn: stats.withdrawn + 1,
-          pending: app.status === 'pending' ? stats.pending - 1 : stats.pending,
+          pending: applicationToUpdate.status === 'pending' ? stats.pending - 1 : stats.pending,
         });
       }
 
