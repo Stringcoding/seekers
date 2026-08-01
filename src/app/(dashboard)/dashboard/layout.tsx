@@ -47,6 +47,53 @@ import {
   HelpCircle,
   LifeBuoy,
   Gift,
+  Building2,
+  Search,
+  Eye,
+  CheckCircle2,
+  AlertCircle,
+  ArrowUpRight,
+  ArrowDownRight,
+  RefreshCw,
+  Filter,
+  Plus,
+  Trash2,
+  Edit,
+  Copy,
+  Share2,
+  ExternalLink,
+  Download,
+  Upload,
+  Printer,
+  ChevronUp,
+  MoreVertical,
+  Sliders,
+  PieChart,
+  LineChart,
+  Activity,
+  Info,
+  Calendar as CalendarIcon,
+  MapPin,
+  DollarSign,
+  Clock as ClockIcon,
+  Award as AwardIcon,
+  Medal as MedalIcon,
+  Trophy as TrophyIcon,
+  Crown as CrownIcon,
+  Diamond as DiamondIcon,
+  Gem as GemIcon,
+  Sparkle,
+  Stars,
+  Sun,
+  Moon,
+  Palette,
+  AtSign,
+  Hash,
+  Link2,
+  Globe2,
+  MapPin as MapPinIcon,
+  Phone as PhoneIcon,
+  Mail as MailIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -156,9 +203,17 @@ interface SidebarProps {
   isCollapsed: boolean;
   onToggle: () => void;
   pathname: string;
+  isMobileMenuOpen: boolean;
+  onMobileMenuClose: () => void;
 }
 
-function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
+function Sidebar({ 
+  isCollapsed, 
+  onToggle, 
+  pathname, 
+  isMobileMenuOpen, 
+  onMobileMenuClose 
+}: SidebarProps) {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
 
   const toggleExpand = (label: string) => {
@@ -190,10 +245,17 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
     }
   };
 
+  // Handle navigation click - closes mobile menu
+  const handleNavClick = () => {
+    if (isMobileMenuOpen) {
+      onMobileMenuClose();
+    }
+  };
+
   return (
     <aside
       className={cn(
-        "fixed lg:sticky top-0 z-40 h-screen bg-background border-r border-border/50 transition-all duration-300",
+        "flex flex-col h-full bg-background border-r border-border/50 transition-all duration-300",
         isCollapsed ? "w-16" : "w-64"
       )}
     >
@@ -221,10 +283,21 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
             isCollapsed ? "rotate-90" : "rotate-0"
           )} />
         </Button>
+        {/* Mobile close button */}
+        {isMobileMenuOpen && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 flex-shrink-0 lg:hidden"
+            onClick={onMobileMenuClose}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
       </div>
 
       {/* Navigation */}
-      <ScrollArea className="h-[calc(100vh-8rem)] px-3 py-3">
+      <ScrollArea className="flex-1 px-3 py-3">
         <div className="space-y-1">
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
@@ -236,7 +309,10 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
                 {hasChildren ? (
                   <>
                     <button
-                      onClick={() => toggleExpand(item.label)}
+                      onClick={() => {
+                        toggleExpand(item.label);
+                        handleNavClick();
+                      }}
                       className={cn(
                         "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all group",
                         active
@@ -270,6 +346,7 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
                           <Link
                             key={child.href}
                             href={child.href}
+                            onClick={handleNavClick}
                             className={cn(
                               "flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-all",
                               isActive(child.href)
@@ -287,6 +364,7 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
                 ) : (
                   <Link
                     href={item.href}
+                    onClick={handleNavClick}
                     className={cn(
                       "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all group",
                       active
@@ -331,13 +409,15 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
               </p>
               <Link
                 href="/jobs"
+                onClick={handleNavClick}
                 className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
               >
-                <Briefcase className="h-4 w-4" />
+                <Search className="h-4 w-4" />
                 Find Jobs
               </Link>
               <Link
                 href="/academy"
+                onClick={handleNavClick}
                 className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
               >
                 <GraduationCap className="h-4 w-4" />
@@ -345,10 +425,19 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
               </Link>
               <Link
                 href="/companies"
+                onClick={handleNavClick}
                 className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
               >
                 <Building2 className="h-4 w-4" />
                 View Companies
+              </Link>
+              <Link
+                href="/dashboard/talent-pool"
+                onClick={handleNavClick}
+                className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+              >
+                <Users className="h-4 w-4" />
+                Talent Pool
               </Link>
             </div>
           </>
@@ -356,7 +445,7 @@ function Sidebar({ isCollapsed, onToggle, pathname }: SidebarProps) {
       </ScrollArea>
 
       {/* Bottom Section */}
-      <div className="absolute bottom-0 left-0 right-0 p-3 border-t border-border/50 bg-background/80 backdrop-blur-sm">
+      <div className="p-3 border-t border-border/50 bg-background/80 backdrop-blur-sm">
         <div className="flex items-center gap-2">
           <Avatar className="h-8 w-8">
             <AvatarFallback className="bg-primary/10 text-primary text-xs">
@@ -410,6 +499,11 @@ export default function DashboardLayout({
       addError('Please sign in to access your dashboard');
     }
   }, [user, authLoading, router, addError]);
+
+  // Close mobile menu when route changes
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [pathname]);
 
   // Fetch user progress
   useEffect(() => {
@@ -504,12 +598,21 @@ export default function DashboardLayout({
         />
       )}
 
-      {/* Sidebar */}
-      <Sidebar
-        isCollapsed={isCollapsed}
-        onToggle={() => setIsCollapsed(!isCollapsed)}
-        pathname={pathname || ''}
-      />
+      {/* Sidebar - Mobile responsive */}
+      <div
+        className={cn(
+          "fixed lg:sticky top-0 z-50 h-screen transition-transform duration-300",
+          isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        )}
+      >
+        <Sidebar
+          isCollapsed={isCollapsed}
+          onToggle={() => setIsCollapsed(!isCollapsed)}
+          pathname={pathname || ''}
+          isMobileMenuOpen={isMobileMenuOpen}
+          onMobileMenuClose={() => setIsMobileMenuOpen(false)}
+        />
+      </div>
 
       {/* Main Content */}
       <div className={cn(
@@ -619,12 +722,13 @@ export default function DashboardLayout({
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="flex items-center gap-2 h-9 px-2">
                     <Avatar className="h-8 w-8">
+                      <AvatarImage src={user?.user_metadata?.avatar_url} />
                       <AvatarFallback className="bg-primary/10 text-primary text-xs">
                         {user?.email?.[0]?.toUpperCase() || 'U'}
                       </AvatarFallback>
                     </Avatar>
                     <span className="hidden sm:inline text-sm font-medium">
-                      {user?.email?.split('@')[0] || 'User'}
+                      {user?.user_metadata?.full_name?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}
                     </span>
                     <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                   </Button>
@@ -633,10 +737,10 @@ export default function DashboardLayout({
                   <DropdownMenuLabel>
                     <div className="flex flex-col space-y-1">
                       <p className="text-sm font-medium leading-none">
-                        {user?.email || 'User'}
+                        {user?.user_metadata?.full_name || user?.email || 'User'}
                       </p>
                       <p className="text-xs leading-none text-muted-foreground">
-                        Student
+                        {user?.email}
                       </p>
                     </div>
                   </DropdownMenuLabel>
