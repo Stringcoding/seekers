@@ -200,7 +200,6 @@ interface SavedJob {
     title: string | null;
     company_id: string | null;
     location: string | null;
-    salary: string | null;
     salary_min: number | null;
     salary_max: number | null;
     salary_currency: string | null;
@@ -225,7 +224,6 @@ interface Application {
     title: string | null;
     company_id: string | null;
     location: string | null;
-    salary: string | null;
     salary_min: number | null;
     salary_max: number | null;
     salary_currency: string | null;
@@ -422,7 +420,7 @@ export default function DashboardPage() {
         profileCompletion: completion,
       });
 
-      // 3. Fetch saved jobs - FIXED: Use company_id instead of company
+      // 3. Fetch saved jobs - FIXED: Removed 'salary' column, using salary_min and salary_max
       const { data: savedJobsData, error: savedJobsError } = await supabase
         .from('saved_jobs')
         .select(`
@@ -434,7 +432,6 @@ export default function DashboardPage() {
             title,
             company_id,
             location,
-            salary,
             salary_min,
             salary_max,
             salary_currency,
@@ -466,7 +463,6 @@ export default function DashboardPage() {
             title: jobData.title || '',
             company_id: jobData.company_id || '',
             location: jobData.location || null,
-            salary: jobData.salary || null,
             salary_min: jobData.salary_min || null,
             salary_max: jobData.salary_max || null,
             salary_currency: jobData.salary_currency || null,
@@ -483,7 +479,7 @@ export default function DashboardPage() {
       });
       setSavedJobs(transformedSavedJobs);
 
-      // 4. Fetch recent applications - FIXED: Use company_id instead of company
+      // 4. Fetch recent applications - FIXED: Removed 'salary' column
       const { data: applicationsData, error: applicationsError } = await supabase
         .from('applications')
         .select(`
@@ -496,7 +492,6 @@ export default function DashboardPage() {
             title,
             company_id,
             location,
-            salary,
             salary_min,
             salary_max,
             salary_currency,
@@ -529,7 +524,6 @@ export default function DashboardPage() {
             title: jobData.title || '',
             company_id: jobData.company_id || '',
             location: jobData.location || null,
-            salary: jobData.salary || null,
             salary_min: jobData.salary_min || null,
             salary_max: jobData.salary_max || null,
             salary_currency: jobData.salary_currency || null,
@@ -1090,7 +1084,9 @@ export default function DashboardPage() {
                                 {company?.name || 'Company'} • {job?.is_remote ? 'Remote' : job?.location || 'On-site'}
                               </p>
                               <p className="text-xs text-primary font-medium mt-1.5">
-                                {job?.salary || 'Salary not listed'}
+                                {job?.salary_min && job?.salary_max 
+                                  ? `${job.salary_currency || '$'}${job.salary_min.toLocaleString()} - ${job.salary_currency || '$'}${job.salary_max.toLocaleString()}`
+                                  : 'Salary not listed'}
                               </p>
                             </div>
                             <Button
