@@ -771,9 +771,9 @@ export default function DashboardLayout({
           </div>
         </header>
 
-        {/* ✅ Page Content - Full Width */}
-        <main className="p-4 md:p-6 w-full">
-          <div className="w-full">
+        {/* ✅ FIXED: Centered content with max width */}
+        <main className="flex-1 overflow-y-auto bg-background/50">
+          <div className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-6 w-full">
             {children}
           </div>
         </main>
