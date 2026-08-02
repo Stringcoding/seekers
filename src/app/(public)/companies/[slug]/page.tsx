@@ -648,33 +648,39 @@ export default function CompanyDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
-        <div className="border-b bg-muted/20">
+      <div className="min-h-screen bg-background text-foreground animate-pulse">
+        <div className="border-b border-border/40 bg-muted/10 backdrop-blur-md">
           <div className="container mx-auto px-4 py-3 max-w-6xl">
-            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-4 w-48 rounded-md" />
           </div>
         </div>
-        <section className="relative overflow-hidden bg-gradient-to-br from-primary/5 via-background to-muted/20 border-b">
-          <div className="container mx-auto px-4 py-8 md:py-12 max-w-6xl">
+        <section className="relative overflow-hidden bg-gradient-to-br from-primary/5 via-background to-muted/20 border-b border-border/40 py-12">
+          <div className="container mx-auto px-4 max-w-6xl">
             <div className="grid lg:grid-cols-3 gap-8">
               <div className="lg:col-span-2 space-y-4">
                 <div className="flex items-start gap-4">
                   <Skeleton className="w-20 h-20 rounded-2xl" />
-                  <div className="space-y-2">
-                    <Skeleton className="h-8 w-48" />
-                    <Skeleton className="h-4 w-64" />
-                    <Skeleton className="h-4 w-80" />
+                  <div className="space-y-3 flex-1">
+                    <Skeleton className="h-8 w-3/4 rounded-md" />
+                    <Skeleton className="h-4 w-full rounded-md" />
+                    <Skeleton className="h-4 w-1/2 rounded-md" />
                   </div>
                 </div>
               </div>
-              <div className="p-5 rounded-2xl bg-background border shadow-sm">
-                <Skeleton className="h-32 w-full" />
+              <div className="p-6 rounded-2xl bg-background/60 backdrop-blur-md border border-border/60 shadow-xl space-y-4">
+                <Skeleton className="h-6 w-1/2 rounded-md" />
+                <Skeleton className="h-10 w-full rounded-xl" />
+                <Skeleton className="h-10 w-full rounded-xl" />
               </div>
             </div>
           </div>
         </section>
-        <div className="container mx-auto px-4 py-8 max-w-6xl">
-          <Skeleton className="h-96 w-full" />
+        <div className="container mx-auto px-4 py-12 max-w-6xl space-y-6">
+          <Skeleton className="h-12 w-full rounded-xl" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Skeleton className="h-64 rounded-2xl" />
+            <Skeleton className="h-64 rounded-2xl" />
+          </div>
         </div>
       </div>
     );
@@ -690,86 +696,89 @@ export default function CompanyDetailPage() {
 
   return (
     <TooltipProvider>
-      <div className="min-h-screen bg-background text-foreground">
+      <div className="min-h-screen bg-background text-foreground transition-colors duration-300">
 
         {/* Top Breadcrumb */}
-        <div className="border-b bg-muted/20">
+        <div className="border-b border-border/40 bg-muted/20 backdrop-blur-md">
           <div className="container mx-auto px-4 py-3 max-w-6xl">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
               <Link href="/" className="hover:text-primary transition-colors">Home</Link>
-              <ChevronRight className="h-3 w-3" />
+              <ChevronRight className="h-3 w-3 opacity-60" />
               <Link href="/companies" className="hover:text-primary transition-colors">AI Labs & Employers</Link>
-              <ChevronRight className="h-3 w-3" />
-              <span className="text-foreground font-medium truncate">{company.name}</span>
+              <ChevronRight className="h-3 w-3 opacity-60" />
+              <span className="text-foreground font-semibold truncate">{company.name}</span>
             </div>
           </div>
         </div>
 
         {/* Hero Header */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-primary/5 via-background to-muted/20 border-b">
-          <div className="container mx-auto px-4 py-8 md:py-12 max-w-6xl">
+        <section className="relative overflow-hidden bg-gradient-to-br from-primary/10 via-background to-muted/20 border-b border-border/40">
+          {/* Subtle background glow effect */}
+          <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
+          
+          <div className="container mx-auto px-4 py-10 md:py-16 max-w-6xl relative z-10">
             <div className="grid lg:grid-cols-3 gap-8 items-start">
 
-              <div className="lg:col-span-2 space-y-4">
-                <div className="flex items-start gap-4 sm:gap-6">
+              <div className="lg:col-span-2 space-y-6">
+                <div className="flex items-start gap-5 sm:gap-6">
 
                   {/* Logo Avatar */}
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-2xl sm:text-3xl font-extrabold text-primary shrink-0 shadow-sm">
+                  <div className="w-18 h-18 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-background to-muted border border-border/80 shadow-lg shadow-primary/5 flex items-center justify-center text-3xl sm:text-4xl font-black text-primary shrink-0 backdrop-blur-md group transition-all duration-300 hover:scale-105">
                     {company.logo_url ? (
-                      <img src={company.logo_url} alt={company.name} className="w-10 h-10 object-contain" />
+                      <img src={company.logo_url} alt={company.name} className="w-12 h-12 object-contain rounded-xl" />
                     ) : (
                       company.name.charAt(0)
                     )}
                   </div>
 
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight">
+                  <div className="space-y-3 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h1 className="text-2xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-foreground to-foreground/80 bg-clip-text text-transparent">
                         {company.name}
                       </h1>
                       {company.is_verified && (
-                        <Badge variant="secondary" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20 gap-1 px-2 py-0.5">
-                          <CheckCircle2 className="h-3 w-3" /> Verified
+                        <Badge variant="secondary" className="text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 gap-1.5 px-2.5 py-1 shadow-xs">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Verified
                         </Badge>
                       )}
                       {company.payoutGuarantee && (
-                        <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20 gap-1 px-2 py-0.5">
-                          <ShieldCheck className="h-3 w-3" /> Guaranteed Payouts
+                        <Badge variant="outline" className="text-[11px] font-semibold bg-primary/10 text-primary border-primary/25 gap-1.5 px-2.5 py-1 shadow-xs">
+                          <ShieldCheck className="h-3.5 w-3.5" /> Guaranteed Payouts
                         </Badge>
                       )}
                       {company.isAvailableInCountry && (
-                        <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20 gap-1 px-2 py-0.5">
-                          <Globe className="h-3 w-3" /> Available in Your Country
+                        <Badge variant="outline" className="text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25 gap-1.5 px-2.5 py-1 shadow-xs">
+                          <Globe className="h-3.5 w-3.5" /> Available in Your Country
                         </Badge>
                       )}
                     </div>
 
-                    <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
+                    <p className="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed font-normal">
                       {company.description}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground pt-1">
-                      <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {company.headquarters || 'Remote'}</span>
-                      <span className="flex items-center gap-1"><Building2 className="h-3.5 w-3.5" /> {company.company_size || 'Various'}</span>
+                    <div className="flex flex-wrap items-center gap-5 text-xs text-muted-foreground pt-1 font-medium">
+                      <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4 text-primary/80" /> {company.headquarters || 'Remote'}</span>
+                      <span className="flex items-center gap-1.5"><Building2 className="h-4 w-4 text-primary/80" /> {company.company_size || 'Various'}</span>
                       {company.founded_year && (
-                        <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> Est. {company.founded_year}</span>
+                        <span className="flex items-center gap-1.5"><Calendar className="h-4 w-4 text-primary/80" /> Est. {company.founded_year}</span>
                       )}
-                      <span className="flex items-center gap-1"><Star className="h-3.5 w-3.5 text-amber-500 fill-current" /> {company.rating?.toFixed(1) || '4.5'} ({company.reviewCount || 0} reviews)</span>
+                      <span className="flex items-center gap-1.5 font-semibold text-foreground"><Star className="h-4 w-4 text-amber-500 fill-current" /> {company.rating?.toFixed(1) || '4.5'} <span className="text-muted-foreground font-normal">({company.reviewCount || 0} reviews)</span></span>
                     </div>
 
                     {/* Countries accepted */}
                     {company.countries_accepted && company.countries_accepted.length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
-                          <Globe className="h-3 w-3" /> Accepts:
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        <span className="text-xs text-muted-foreground font-medium flex items-center gap-1 mr-1">
+                          <Globe className="h-3.5 w-3.5 text-primary" /> Accepts:
                         </span>
                         {company.countries_accepted.slice(0, 5).map((country: string) => (
-                          <Badge key={country} variant="outline" className="text-[9px] py-0 px-1.5">
+                          <Badge key={country} variant="outline" className="text-[10px] py-0.5 px-2 font-medium bg-background/50 backdrop-blur-xs">
                             {country}
                           </Badge>
                         ))}
                         {company.countries_accepted.length > 5 && (
-                          <span className="text-[9px] text-muted-foreground">
+                          <span className="text-[10px] text-muted-foreground font-medium">
                             +{company.countries_accepted.length - 5} more
                           </span>
                         )}
@@ -778,49 +787,51 @@ export default function CompanyDetailPage() {
 
                     {/* Referral program */}
                     {company.referral_program && (
-                      <div className="flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-md">
-                        <Gift className="h-3 w-3" />
-                        <span>{company.referral_program}</span>
+                      <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-lg w-fit shadow-xs">
+                        <Gift className="h-4 w-4" />
+                        <span className="font-semibold">{company.referral_program}</span>
                       </div>
                     )}
                   </div>
                 </div>
 
                 {/* Tag Badges */}
-                <div className="flex flex-wrap gap-1.5 pt-2">
+                <div className="flex flex-wrap gap-2 pt-2">
                   {company.categories?.map((cat) => (
-                    <Badge key={cat} variant="secondary" className="text-[11px] px-2.5 py-0.5">
+                    <Badge key={cat} variant="secondary" className="text-xs px-3 py-1 font-medium bg-secondary/80 backdrop-blur-xs hover:bg-secondary transition-colors">
                       {cat}
                     </Badge>
                   ))}
                   {company.perks?.map((perk) => (
-                    <Badge key={perk} variant="outline" className="text-[11px] px-2.5 py-0.5 text-muted-foreground">
+                    <Badge key={perk} variant="outline" className="text-xs px-3 py-1 font-medium text-muted-foreground border-border/80 bg-background/30 backdrop-blur-xs">
                       {perk}
                     </Badge>
                   ))}
                 </div>
               </div>
 
-              {/* Quick Action Card */}
-              <div className="p-5 rounded-2xl bg-background border shadow-sm space-y-3">
-                <h3 className="font-bold text-sm flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-primary" /> Fast-Track Applications
-                </h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Applicants with verified AI Seeker Academy skill badges receive priority review from {company.name}.
-                </p>
+              {/* Quick Action Card - Glassmorphism */}
+              <div className="p-6 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-xl shadow-primary/5 space-y-4 transition-all duration-300 hover:shadow-2xl">
+                <div className="space-y-1.5">
+                  <h3 className="font-bold text-sm sm:text-base flex items-center gap-2 text-foreground">
+                    <Sparkles className="h-4 w-4 text-primary animate-pulse" /> Fast-Track Applications
+                  </h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Applicants with verified AI Seeker Academy skill badges receive priority review from {company.name}.
+                  </p>
+                </div>
 
-                <Button size="sm" className="w-full text-xs font-bold gap-2 h-9" asChild>
+                <Button size="lg" className="w-full text-xs sm:text-sm font-bold gap-2 h-11 shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200" asChild>
                   <a href="#open-positions">
-                    <Briefcase className="h-3.5 w-3.5" /> View {company.jobsCount} Open Tasks
+                    <Briefcase className="h-4 w-4" /> View {company.jobsCount} Open Tasks
                   </a>
                 </Button>
 
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   {company.website_url && (
-                    <Button variant="outline" size="sm" asChild className="text-xs gap-1.5 h-8">
+                    <Button variant="outline" size="sm" asChild className="text-xs font-semibold gap-1.5 h-9 bg-background/50 hover:bg-muted/50 transition-all">
                       <a href={company.website_url} target="_blank" rel="noopener noreferrer">
-                        <Globe className="h-3 w-3" /> Website <ArrowUpRight className="h-3 w-3 text-muted-foreground" />
+                        <Globe className="h-3.5 w-3.5 text-primary" /> Website <ArrowUpRight className="h-3 w-3 text-muted-foreground" />
                       </a>
                     </Button>
                   )}
@@ -828,27 +839,27 @@ export default function CompanyDetailPage() {
                     variant="outline"
                     size="sm"
                     onClick={toggleSaveCompany}
-                    className="text-xs gap-1.5 h-8"
+                    className="text-xs font-semibold gap-1.5 h-9 bg-background/50 hover:bg-muted/50 transition-all"
                     disabled={isSaving}
                   >
                     {isSaved ? (
-                      <><BookmarkCheck className="h-3 w-3 text-primary fill-primary" /> Saved</>
+                      <><BookmarkCheck className="h-3.5 w-3.5 text-primary fill-primary" /> Saved</>
                     ) : (
-                      <><Bookmark className="h-3 w-3" /> Save</>
+                      <><Bookmark className="h-3.5 w-3.5" /> Save</>
                     )}
                   </Button>
                 </div>
 
-                <div className="flex items-center gap-2 pt-1 border-t text-xs">
-                  <Button variant="ghost" size="sm" onClick={handleCopyLink} className="flex-1 text-[11px] h-7 gap-1">
-                    {isCopied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                <div className="flex items-center gap-2 pt-3 border-t border-border/60 text-xs">
+                  <Button variant="ghost" size="sm" onClick={handleCopyLink} className="flex-1 text-xs h-8 gap-1.5 font-medium hover:bg-primary/5 hover:text-primary transition-colors">
+                    {isCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                     {isCopied ? 'Copied' : 'Copy Link'}
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={handleShare} className="flex-1 text-[11px] h-7 gap-1">
-                    <Share2 className="h-3 w-3" /> Share
+                  <Button variant="ghost" size="sm" onClick={handleShare} className="flex-1 text-xs h-8 gap-1.5 font-medium hover:bg-primary/5 hover:text-primary transition-colors">
+                    <Share2 className="h-3.5 w-3.5" /> Share
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setIsAlertDialogOpen(true)} className="flex-1 text-[11px] h-7 gap-1">
-                    <Bell className="h-3 w-3" /> Alert
+                  <Button variant="ghost" size="sm" onClick={() => setIsAlertDialogOpen(true)} className="flex-1 text-xs h-8 gap-1.5 font-medium hover:bg-primary/5 hover:text-primary transition-colors">
+                    <Bell className="h-3.5 w-3.5" /> Alert
                   </Button>
                 </div>
               </div>
@@ -857,50 +868,53 @@ export default function CompanyDetailPage() {
           </div>
         </section>
 
-        {/* Tabs Bar */}
-        <div className="border-b bg-background sticky top-0 z-10">
+        {/* Tabs Bar - Glassmorphism Sticky Header */}
+        <div className="border-b border-border/40 bg-background/80 backdrop-blur-xl sticky top-0 z-20 shadow-xs">
           <div className="container mx-auto px-4 max-w-6xl">
-            <div className="flex gap-2 overflow-x-auto">
+            <div className="flex gap-4 overflow-x-auto no-scrollbar">
               <button
                 onClick={() => setActiveTab('jobs')}
                 className={cn(
-                  'px-4 py-3 text-xs sm:text-sm font-bold transition-all relative whitespace-nowrap',
+                  'px-4 py-3.5 text-xs sm:text-sm font-bold transition-all relative whitespace-nowrap flex items-center gap-2',
                   activeTab === 'jobs'
                     ? 'text-primary'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
+                <Briefcase className="h-4 w-4" />
                 Open AI Tasks ({company.jobsCount})
                 {activeTab === 'jobs' && (
-                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary shadow-sm shadow-primary" />
                 )}
               </button>
               <button
                 onClick={() => setActiveTab('about')}
                 className={cn(
-                  'px-4 py-3 text-xs sm:text-sm font-bold transition-all relative whitespace-nowrap',
+                  'px-4 py-3.5 text-xs sm:text-sm font-bold transition-all relative whitespace-nowrap flex items-center gap-2',
                   activeTab === 'about'
                     ? 'text-primary'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
+                <FileText className="h-4 w-4" />
                 About & Evaluation Standards
                 {activeTab === 'about' && (
-                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary shadow-sm shadow-primary" />
                 )}
               </button>
               <button
                 onClick={() => setActiveTab('reviews')}
                 className={cn(
-                  'px-4 py-3 text-xs sm:text-sm font-bold transition-all relative whitespace-nowrap',
+                  'px-4 py-3.5 text-xs sm:text-sm font-bold transition-all relative whitespace-nowrap flex items-center gap-2',
                   activeTab === 'reviews'
                     ? 'text-primary'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
+                <Star className="h-4 w-4" />
                 Contractor Experience ({company.reviewCount || 0})
                 {activeTab === 'reviews' && (
-                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary shadow-sm shadow-primary" />
                 )}
               </button>
             </div>
@@ -908,54 +922,54 @@ export default function CompanyDetailPage() {
         </div>
 
         {/* Main Tab Content */}
-        <div id="open-positions" className="container mx-auto px-4 py-8 max-w-6xl">
+        <div id="open-positions" className="container mx-auto px-4 py-10 max-w-6xl">
 
           {/* TAB 1: JOBS & TASKS */}
           {activeTab === 'jobs' && (
             <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-6">
                 <div>
-                  <h2 className="text-lg font-extrabold tracking-tight">Active Evaluation Projects & Open Roles</h2>
-                  <p className="text-xs text-muted-foreground">
+                  <h2 className="text-xl font-black tracking-tight text-foreground">Active Evaluation Projects & Open Roles</h2>
+                  <p className="text-xs sm:text-sm text-muted-foreground font-medium mt-0.5">
                     Direct contracts vetted by AI Seeker. All hourly tasks include verified payout protection.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-3 flex-wrap">
                   {/* Job Type Filter */}
                   <Select value={selectedJobType} onValueChange={setSelectedJobType}>
-                    <SelectTrigger className="w-[130px] h-9 text-xs rounded-lg bg-muted/40 border-muted/20">
+                    <SelectTrigger className="w-[150px] h-10 text-xs font-semibold rounded-xl bg-muted/40 backdrop-blur-md border-border/80 shadow-xs hover:border-primary/40 transition-colors">
                       <SelectValue placeholder="All Types" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="rounded-xl border-border/80 shadow-xl">
                       {jobTypes.map((type) => (
-                        <SelectItem key={type} value={type} className="text-xs">
+                        <SelectItem key={type} value={type} className="text-xs font-medium py-2">
                           {type === 'all' ? 'All Types' : type.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
 
-                  <div className="flex items-center gap-1 p-1 bg-muted/40 rounded-lg border">
+                  <div className="flex items-center gap-1 p-1 bg-muted/40 backdrop-blur-md rounded-xl border border-border/80 shadow-xs">
                     <button
                       onClick={() => setViewMode('grid')}
                       className={cn(
-                        'p-1.5 rounded text-xs transition-all',
-                        viewMode === 'grid' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                        'p-2 rounded-lg text-xs transition-all duration-200',
+                        viewMode === 'grid' ? 'bg-background text-primary font-bold shadow-md shadow-primary/5' : 'text-muted-foreground hover:text-foreground'
                       )}
                       title="Grid view"
                     >
-                      <Grid className="h-3.5 w-3.5" />
+                      <Grid className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => setViewMode('list')}
                       className={cn(
-                        'p-1.5 rounded text-xs transition-all',
-                        viewMode === 'list' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                        'p-2 rounded-lg text-xs transition-all duration-200',
+                        viewMode === 'list' ? 'bg-background text-primary font-bold shadow-md shadow-primary/5' : 'text-muted-foreground hover:text-foreground'
                       )}
                       title="List view"
                     >
-                      <List className="h-3.5 w-3.5" />
+                      <List className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -964,7 +978,7 @@ export default function CompanyDetailPage() {
               {/* Job Grid / List */}
               {filteredJobs.length > 0 ? (
                 <div className={cn(
-                  'grid gap-4',
+                  'grid gap-6',
                   viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
                 )}>
                   {filteredJobs.map((job) => (
@@ -975,59 +989,59 @@ export default function CompanyDetailPage() {
                         viewMode="grid"
                       />
                     ) : (
-                      <div key={job.id} className="p-5 rounded-xl bg-background border hover:border-primary/30 transition-all space-y-3 shadow-xs hover:shadow-md">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <Link href={`/jobs/${job.slug}`} className="font-bold text-sm sm:text-base hover:text-primary transition-colors line-clamp-1">
+                      <div key={job.id} className="p-6 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 hover:border-primary/40 transition-all duration-300 space-y-4 shadow-sm hover:shadow-xl hover:shadow-primary/5">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="space-y-1">
+                            <Link href={`/jobs/${job.slug}`} className="font-bold text-base sm:text-lg hover:text-primary transition-colors line-clamp-1">
                               {job.title}
                             </Link>
-                            <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-muted-foreground">
-                              <span className="flex items-center gap-1"><DollarSign className="h-3 w-3 text-emerald-500" /> {job.salary}</span>
-                              <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {job.location}</span>
-                              <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {job.postedTime}</span>
+                            <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-muted-foreground">
+                              <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold"><DollarSign className="h-3.5 w-3.5" /> {job.salary}</span>
+                              <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-primary/80" /> {job.location}</span>
+                              <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /> {job.postedTime}</span>
                             </div>
                           </div>
-                          <Badge variant="secondary" className="text-[10px] shrink-0 capitalize">
+                          <Badge variant="secondary" className="text-xs font-semibold px-2.5 py-1 shrink-0 capitalize bg-secondary/80">
                             {job.type}
                           </Badge>
                         </div>
 
                         {/* Skill Badge Recommendation */}
                         {job.requiredSkills && job.requiredSkills.length > 0 && (
-                          <div className="p-2 rounded-lg bg-primary/5 border border-primary/10 text-[11px] text-primary flex items-center gap-1.5 flex-wrap">
-                            <GraduationCap className="h-3.5 w-3.5 shrink-0" />
-                            <span>Skills: </span>
+                          <div className="p-3 rounded-xl bg-primary/5 border border-primary/15 text-xs text-primary flex items-center gap-2 flex-wrap">
+                            <GraduationCap className="h-4 w-4 shrink-0" />
+                            <span className="font-semibold">Required Skills:</span>
                             {job.requiredSkills.slice(0, 3).map((skill) => (
-                              <Badge key={skill} variant="outline" className="text-[9px] py-0 px-1.5">
+                              <Badge key={skill} variant="outline" className="text-[10px] py-0.5 px-2 font-medium bg-background/80 border-primary/20">
                                 {skill}
                               </Badge>
                             ))}
                             {job.requiredSkills.length > 3 && (
-                              <span className="text-[9px] text-muted-foreground">+{job.requiredSkills.length - 3} more</span>
+                              <span className="text-[10px] text-muted-foreground font-medium">+{job.requiredSkills.length - 3} more</span>
                             )}
                           </div>
                         )}
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
-                          <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border/60">
+                          <div className="flex flex-wrap gap-1.5">
                             {job.category.slice(0, 3).map((cat) => (
-                              <Badge key={cat} variant="outline" className="text-[10px] px-2 py-0">
+                              <Badge key={cat} variant="outline" className="text-[11px] px-2.5 py-0.5 font-medium border-border/80">
                                 {cat}
                               </Badge>
                             ))}
                             {job.category.length > 3 && (
-                              <Badge variant="outline" className="text-[10px] px-2 py-0">
+                              <Badge variant="outline" className="text-[11px] px-2.5 py-0.5 font-medium border-border/80">
                                 +{job.category.length - 3}
                               </Badge>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2.5">
                             {job.referralUrl && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <Badge variant="outline" className="text-[9px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20 px-1.5 py-0">
-                                    <Gift className="h-3 w-3" />
+                                  <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-600 border-emerald-500/25 px-2 py-1 font-semibold">
+                                    <Gift className="h-3.5 w-3.5" />
                                   </Badge>
                                 </TooltipTrigger>
                                 <TooltipContent>Referral link available</TooltipContent>
@@ -1035,10 +1049,10 @@ export default function CompanyDetailPage() {
                             )}
                             <Button 
                               size="sm" 
-                              className="text-xs h-7 gap-1 font-semibold"
+                              className="text-xs h-9 px-4 gap-1.5 font-bold shadow-md shadow-primary/10 hover:scale-[1.02] active:scale-[0.98] transition-all"
                               onClick={() => handleApply(job)}
                             >
-                              Apply <ChevronRight className="h-3 w-3" />
+                              Apply Now <ChevronRight className="h-3.5 w-3.5" />
                             </Button>
                           </div>
                         </div>
@@ -1047,10 +1061,10 @@ export default function CompanyDetailPage() {
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 border rounded-xl bg-muted/10">
-                  <Briefcase className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-                  <h3 className="text-sm font-bold">No active public tasks right now</h3>
-                  <p className="text-xs text-muted-foreground">Check back shortly or complete Academy sandbox evaluations for invite-only roles.</p>
+                <div className="text-center py-16 border border-dashed border-border/80 rounded-2xl bg-muted/20 backdrop-blur-md space-y-3">
+                  <Briefcase className="h-10 w-10 mx-auto text-muted-foreground/60 animate-bounce" />
+                  <h3 className="text-base font-bold text-foreground">No active public tasks right now</h3>
+                  <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">Check back shortly or complete Academy sandbox evaluations for exclusive invite-only roles.</p>
                 </div>
               )}
             </div>
@@ -1058,40 +1072,46 @@ export default function CompanyDetailPage() {
 
           {/* TAB 2: ABOUT */}
           {activeTab === 'about' && (
-            <div className="space-y-6 max-w-4xl">
-              <div className="p-6 rounded-xl bg-background border space-y-3">
-                <h2 className="text-base font-extrabold tracking-tight">About {company.name}</h2>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+            <div className="space-y-6 max-w-4xl mx-auto">
+              <div className="p-8 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-xl shadow-primary/5 space-y-4 transition-all duration-300">
+                <h2 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2.5">
+                  <Building2 className="h-5 w-5 text-primary" /> About {company.name}
+                </h2>
+                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed font-normal">
                   {company.full_description || company.description || `${company.name} is a leading AI platform.`}
                 </p>
               </div>
 
               {/* Application Process */}
               {company.application_process && (
-                <div className="p-6 rounded-xl bg-background border space-y-3">
-                  <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-primary" />
+                <div className="p-8 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-xl shadow-primary/5 space-y-4 transition-all duration-300">
+                  <h2 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2.5">
+                    <FileText className="h-5 w-5 text-primary" />
                     Application Process
                   </h2>
-                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  <p className="text-sm sm:text-base text-muted-foreground leading-relaxed font-normal">
                     {company.application_process}
                   </p>
                 </div>
               )}
 
-              <div className="p-6 rounded-xl bg-background border space-y-3">
-                <h2 className="text-base font-extrabold tracking-tight">Evaluation Philosophy & Culture</h2>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              <div className="p-8 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-xl shadow-primary/5 space-y-4 transition-all duration-300">
+                <h2 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2.5">
+                  <Sparkles className="h-5 w-5 text-primary" /> Evaluation Philosophy & Culture
+                </h2>
+                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed font-normal">
                   {company.culture || `${company.name} is dedicated to advancing AI capabilities through high-quality human feedback and evaluation.`}
                 </p>
               </div>
 
-              <div className="p-6 rounded-xl bg-background border space-y-4">
-                <h2 className="text-base font-extrabold tracking-tight">Contractor Guarantees & Perks</h2>
-                <div className="grid sm:grid-cols-2 gap-3">
+              <div className="p-8 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-xl shadow-primary/5 space-y-5 transition-all duration-300">
+                <h2 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2.5">
+                  <ShieldCheck className="h-5 w-5 text-primary" /> Contractor Guarantees & Perks
+                </h2>
+                <div className="grid sm:grid-cols-2 gap-4">
                   {company.benefits?.map((benefit, index) => (
-                    <div key={index} className="flex items-start gap-2 text-xs text-muted-foreground">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                    <div key={index} className="flex items-start gap-3 text-sm text-muted-foreground font-medium p-3 rounded-xl bg-muted/30 border border-border/50">
+                      <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0 mt-0.5" />
                       <span>{benefit}</span>
                     </div>
                   ))}
@@ -1100,14 +1120,14 @@ export default function CompanyDetailPage() {
 
               {/* Countries Accepted */}
               {company.countries_accepted && company.countries_accepted.length > 0 && (
-                <div className="p-6 rounded-xl bg-background border space-y-3">
-                  <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
-                    <Globe className="h-4 w-4 text-primary" />
+                <div className="p-8 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-xl shadow-primary/5 space-y-4 transition-all duration-300">
+                  <h2 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2.5">
+                    <Globe className="h-5 w-5 text-primary" />
                     Countries Accepted
                   </h2>
                   <div className="flex flex-wrap gap-2">
                     {company.countries_accepted.map((country: string) => (
-                      <Badge key={country} variant="outline" className="text-xs">
+                      <Badge key={country} variant="outline" className="text-xs font-semibold py-1.5 px-3 bg-secondary/40 border-border/80">
                         {country}
                       </Badge>
                     ))}
@@ -1115,27 +1135,29 @@ export default function CompanyDetailPage() {
                 </div>
               )}
 
-              <div className="p-6 rounded-xl bg-background border space-y-3">
-                <h2 className="text-base font-extrabold tracking-tight">Official Links & Socials</h2>
+              <div className="p-8 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-xl shadow-primary/5 space-y-4 transition-all duration-300">
+                <h2 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2.5">
+                  <Globe className="h-5 w-5 text-primary" /> Official Links & Socials
+                </h2>
                 <div className="flex flex-wrap gap-3">
                   {company.website_url && (
-                    <a href={company.website_url} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
-                      <Globe className="h-3.5 w-3.5 text-primary" /> Website
+                    <a href={company.website_url} target="_blank" rel="noopener noreferrer" className="px-4 py-2.5 rounded-xl border border-border/80 hover:bg-muted/60 text-xs font-semibold flex items-center gap-2 transition-all shadow-xs">
+                      <Globe className="h-4 w-4 text-primary" /> Website
                     </a>
                   )}
                   {company.social?.linkedin && (
-                    <a href={company.social.linkedin} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
-                      <FaLinkedin className="h-3.5 w-3.5 text-primary" /> LinkedIn
+                    <a href={company.social.linkedin} target="_blank" rel="noopener noreferrer" className="px-4 py-2.5 rounded-xl border border-border/80 hover:bg-muted/60 text-xs font-semibold flex items-center gap-2 transition-all shadow-xs">
+                      <FaLinkedin className="h-4 w-4 text-primary" /> LinkedIn
                     </a>
                   )}
                   {company.social?.twitter && (
-                    <a href={company.social.twitter} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
-                      <FaTwitter className="h-3.5 w-3.5 text-sky-500" /> Twitter
+                    <a href={company.social.twitter} target="_blank" rel="noopener noreferrer" className="px-4 py-2.5 rounded-xl border border-border/80 hover:bg-muted/60 text-xs font-semibold flex items-center gap-2 transition-all shadow-xs">
+                      <FaTwitter className="h-4 w-4 text-sky-500" /> Twitter
                     </a>
                   )}
                   {company.social?.github && (
-                    <a href={company.social.github} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
-                      <FaGithub className="h-3.5 w-3.5" /> GitHub
+                    <a href={company.social.github} target="_blank" rel="noopener noreferrer" className="px-4 py-2.5 rounded-xl border border-border/80 hover:bg-muted/60 text-xs font-semibold flex items-center gap-2 transition-all shadow-xs">
+                      <FaGithub className="h-4 w-4" /> GitHub
                     </a>
                   )}
                 </div>
@@ -1145,48 +1167,54 @@ export default function CompanyDetailPage() {
 
           {/* TAB 3: REVIEWS & CONTRACTOR EXPERIENCE */}
           {activeTab === 'reviews' && (
-            <div className="space-y-6 max-w-4xl">
+            <div className="space-y-6 max-w-4xl mx-auto">
               {/* Rating Summary Card */}
-              <div className="p-6 rounded-xl bg-background border grid sm:grid-cols-3 gap-6 items-center">
-                <div className="text-center sm:border-r sm:pr-6">
-                  <div className="text-4xl font-black text-foreground">{company.rating?.toFixed(1) || '4.5'}</div>
-                  <div className="flex justify-center gap-0.5 my-1">
+              <div className="p-8 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-xl shadow-primary/5 grid sm:grid-cols-3 gap-6 items-center">
+                <div className="text-center sm:border-r sm:border-border/60 sm:pr-8 space-y-2">
+                  <div className="text-5xl font-black text-foreground">{company.rating?.toFixed(1) || '4.5'}</div>
+                  <div className="flex justify-center gap-1 my-1">
                     {[...Array(5)].map((_, i) => (
-                      <Star key={i} className={cn('h-3.5 w-3.5', i < Math.floor(company.rating || 4.5) ? 'text-amber-500 fill-current' : 'text-muted-foreground/30')} />
+                      <Star key={i} className={cn('h-4 w-4', i < Math.floor(company.rating || 4.5) ? 'text-amber-500 fill-current' : 'text-muted-foreground/30')} />
                     ))}
                   </div>
-                  <div className="text-[11px] text-muted-foreground">Based on {company.reviewCount || 0} contractor logs</div>
+                  <div className="text-xs font-medium text-muted-foreground">Based on {company.reviewCount || 0} contractor logs</div>
                 </div>
 
-                <div className="sm:col-span-2 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Rubric Clarity & Guidelines</span>
-                    <span className="font-bold">{company.ratingBreakdown?.rubricClarity.toFixed(1) || '4.5'} / 5.0</span>
-                  </div>
-                  <div className="w-full bg-muted h-1.5 rounded-full overflow-hidden">
-                    <div className="bg-primary h-full rounded-full" style={{ width: `${((company.ratingBreakdown?.rubricClarity || 4.5) / 5) * 100}%` }} />
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-muted-foreground">Payout Timeliness</span>
-                    <span className="font-bold">{company.ratingBreakdown?.payoutTimeliness.toFixed(1) || '4.6'} / 5.0</span>
-                  </div>
-                  <div className="w-full bg-muted h-1.5 rounded-full overflow-hidden">
-                    <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${((company.ratingBreakdown?.payoutTimeliness || 4.6) / 5) * 100}%` }} />
+                <div className="sm:col-span-2 space-y-3.5 text-xs font-medium">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground font-semibold">Rubric Clarity & Guidelines</span>
+                      <span className="font-bold text-foreground">{company.ratingBreakdown?.rubricClarity.toFixed(1) || '4.5'} / 5.0</span>
+                    </div>
+                    <div className="w-full bg-muted/60 h-2 rounded-full overflow-hidden">
+                      <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: `${((company.ratingBreakdown?.rubricClarity || 4.5) / 5) * 100}%` }} />
+                    </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-muted-foreground">Admin & Slack Support</span>
-                    <span className="font-bold">{company.ratingBreakdown?.adminSupport.toFixed(1) || '4.4'} / 5.0</span>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground font-semibold">Payout Timeliness</span>
+                      <span className="font-bold text-foreground">{company.ratingBreakdown?.payoutTimeliness.toFixed(1) || '4.6'} / 5.0</span>
+                    </div>
+                    <div className="w-full bg-muted/60 h-2 rounded-full overflow-hidden">
+                      <div className="bg-emerald-500 h-full rounded-full transition-all duration-500" style={{ width: `${((company.ratingBreakdown?.payoutTimeliness || 4.6) / 5) * 100}%` }} />
+                    </div>
                   </div>
-                  <div className="w-full bg-muted h-1.5 rounded-full overflow-hidden">
-                    <div className="bg-amber-500 h-full rounded-full" style={{ width: `${((company.ratingBreakdown?.adminSupport || 4.4) / 5) * 100}%` }} />
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground font-semibold">Admin & Slack Support</span>
+                      <span className="font-bold text-foreground">{company.ratingBreakdown?.adminSupport.toFixed(1) || '4.4'} / 5.0</span>
+                    </div>
+                    <div className="w-full bg-muted/60 h-2 rounded-full overflow-hidden">
+                      <div className="bg-amber-500 h-full rounded-full transition-all duration-500" style={{ width: `${((company.ratingBreakdown?.adminSupport || 4.4) / 5) * 100}%` }} />
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* Individual Reviews */}
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {[
                   {
                     author: 'Dr. Aris V.',
@@ -1203,15 +1231,15 @@ export default function CompanyDetailPage() {
                     rating: 4,
                   }
                 ].map((rev, idx) => (
-                  <div key={idx} className="p-4 rounded-xl bg-background border space-y-2 text-xs">
+                  <div key={idx} className="p-6 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-md space-y-3 text-xs transition-all duration-300 hover:shadow-xl">
                     <div className="flex items-center justify-between">
                       <div>
-                        <span className="font-bold text-foreground">{rev.author}</span>
-                        <span className="text-muted-foreground ml-2">• {rev.role}</span>
+                        <span className="font-extrabold text-sm text-foreground">{rev.author}</span>
+                        <span className="text-muted-foreground ml-2 font-medium">• {rev.role}</span>
                       </div>
-                      <span className="text-[10px] text-muted-foreground">{rev.date}</span>
+                      <span className="text-[11px] text-muted-foreground font-medium">{rev.date}</span>
                     </div>
-                    <p className="text-muted-foreground leading-normal">{rev.text}</p>
+                    <p className="text-muted-foreground leading-relaxed text-sm font-normal">{rev.text}</p>
                   </div>
                 ))}
               </div>
@@ -1222,22 +1250,23 @@ export default function CompanyDetailPage() {
 
         {/* Share Dialog */}
         <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
-          <DialogContent>
+          <DialogContent className="rounded-2xl border-border/80 shadow-2xl backdrop-blur-xl">
             <DialogHeader>
-              <DialogTitle>Share this company</DialogTitle>
-              <DialogDescription>
+              <DialogTitle className="text-lg font-black">Share this company</DialogTitle>
+              <DialogDescription className="text-xs">
                 Share {company?.name} with your network
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
+            <div className="space-y-4 py-2">
               <div className="flex gap-2">
                 <Input
                   value={`${window.location.origin}/companies/${company?.slug}`}
                   readOnly
-                  className="flex-1"
+                  className="flex-1 text-xs h-10 rounded-xl bg-muted/40"
                 />
                 <Button
                   variant="outline"
+                  className="h-10 px-4 rounded-xl font-semibold"
                   onClick={async () => {
                     await navigator.clipboard.writeText(`${window.location.origin}/companies/${company?.slug}`);
                     addSuccess('Link copied to clipboard');
@@ -1247,10 +1276,10 @@ export default function CompanyDetailPage() {
                   <Copy className="h-4 w-4" />
                 </Button>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 pt-2">
                 <Button
                   variant="outline"
-                  className="flex-1 gap-2"
+                  className="flex-1 gap-2 h-10 text-xs font-semibold rounded-xl bg-background/50 hover:bg-muted/60"
                   onClick={() => {
                     window.open(
                       `https://twitter.com/intent/tweet?text=Check out ${company?.name} - a leading AI platform with ${company?.jobsCount} open roles&url=${window.location.origin}/companies/${company?.slug}`,
@@ -1259,12 +1288,12 @@ export default function CompanyDetailPage() {
                     setIsShareDialogOpen(false);
                   }}
                 >
-                  <FaTwitter className="h-4 w-4" />
+                  <FaTwitter className="h-4 w-4 text-sky-500" />
                   Twitter
                 </Button>
                 <Button
                   variant="outline"
-                  className="flex-1 gap-2"
+                  className="flex-1 gap-2 h-10 text-xs font-semibold rounded-xl bg-background/50 hover:bg-muted/60"
                   onClick={() => {
                     window.open(
                       `https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/companies/${company?.slug}`,
@@ -1273,12 +1302,12 @@ export default function CompanyDetailPage() {
                     setIsShareDialogOpen(false);
                   }}
                 >
-                  <FaLinkedin className="h-4 w-4" />
+                  <FaLinkedin className="h-4 w-4 text-primary" />
                   LinkedIn
                 </Button>
                 <Button
                   variant="outline"
-                  className="flex-1 gap-2"
+                  className="flex-1 gap-2 h-10 text-xs font-semibold rounded-xl bg-background/50 hover:bg-muted/60"
                   onClick={() => {
                     window.open(
                       `mailto:?subject=${company?.name} - AI Platform&body=Check out ${company?.name}: ${window.location.origin}/companies/${company?.slug}`,
@@ -1287,7 +1316,7 @@ export default function CompanyDetailPage() {
                     setIsShareDialogOpen(false);
                   }}
                 >
-                  <Mail className="h-4 w-4" />
+                  <Mail className="h-4 w-4 text-primary" />
                   Email
                 </Button>
               </div>
@@ -1297,34 +1326,36 @@ export default function CompanyDetailPage() {
 
         {/* Job Alert Dialog */}
         <Dialog open={isAlertDialogOpen} onOpenChange={setIsAlertDialogOpen}>
-          <DialogContent>
+          <DialogContent className="rounded-2xl border-border/80 shadow-2xl backdrop-blur-xl">
             <DialogHeader>
-              <DialogTitle>Create Job Alert</DialogTitle>
-              <DialogDescription>
+              <DialogTitle className="text-lg font-black">Create Job Alert</DialogTitle>
+              <DialogDescription className="text-xs">
                 Get notified when new jobs at "{company?.name}" are posted.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
-              <div className="p-4 bg-muted/30 rounded-lg border border-border/50">
+            <div className="space-y-4 py-2">
+              <div className="p-4 bg-muted/40 rounded-xl border border-border/60">
                 <div className="flex items-center gap-3">
-                  <Building2 className="h-5 w-5 text-primary" />
+                  <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold">
+                    {company?.name.charAt(0)}
+                  </div>
                   <div>
-                    <p className="font-medium">{company?.name}</p>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="font-bold text-sm">{company?.name}</p>
+                    <p className="text-xs text-muted-foreground font-medium">
                       {company?.industry || 'AI Platform'} • {company?.jobsCount} open roles
                     </p>
                   </div>
                 </div>
               </div>
-              <p className="text-sm text-muted-foreground">
-                We'll send you an email when new jobs match these criteria.
+              <p className="text-xs text-muted-foreground font-medium">
+                We'll send you an instant notification when new matching roles become available.
               </p>
             </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)}>
+            <DialogFooter className="gap-2">
+              <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)} className="rounded-xl h-10 text-xs font-semibold">
                 Cancel
               </Button>
-              <Button onClick={createCompanyAlert}>
+              <Button onClick={createCompanyAlert} className="rounded-xl h-10 text-xs font-bold shadow-lg shadow-primary/20">
                 Create Alert
               </Button>
             </DialogFooter>
