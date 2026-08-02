@@ -5,7 +5,12 @@ import { createClient } from '@/lib/supabase/server';
 export async function GET(request: NextRequest) {
     const requestUrl = new URL(request.url);
     const code = requestUrl.searchParams.get('code');
-    const redirectTo = requestUrl.searchParams.get('redirect_to') || '/dashboard';
+    
+    // Support both 'redirect_to' and 'redirect' query parameters for maximum compatibility
+    const redirectTo = 
+        requestUrl.searchParams.get('redirect_to') || 
+        requestUrl.searchParams.get('redirect') || 
+        '/dashboard';
 
     const supabase = await createClient();
 
