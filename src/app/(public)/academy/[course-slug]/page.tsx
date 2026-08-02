@@ -119,7 +119,7 @@ interface Enrollment {
   status: 'active' | 'completed' | 'expired' | 'dropped';
   progress: number;
   enrolled_at: string;
-  expires_at: string;
+  expires_at: string | null; // ✅ Now exists
   completed_at: string | null;
   payment_status: string;
   amount_paid: number;
@@ -197,7 +197,7 @@ export default function CourseDetailPage() {
           setEnrollment(enrollmentData);
         }
 
-        // Check if course is saved (using academy_courses table for now)
+        // Check if course is saved (using saved_blog_posts table for now)
         const { data: savedData } = await supabase
           .from('saved_blog_posts')
           .select('id')
@@ -224,7 +224,29 @@ export default function CourseDetailPage() {
   }, [slug, fetchCourse]);
 
   // ============================================
-  // ENROLL IN COURSE
+  // CHECK IF ENROLLMENT IS EXPIRED
+  // ============================================
+
+  const isEnrollmentExpired = (enrollment: Enrollment | null): boolean => {
+    if (!enrollment) return false;
+    if (!enrollment.expires_at) return false;
+    return new Date(enrollment.expires_at) < new Date();
+  };
+
+  const isEnrollmentActive = (enrollment: Enrollment | null): boolean => {
+    if (!enrollment) return false;
+    if (enrollment.status === 'completed') return true;
+    if (enrollment.status === 'expired') return false;
+    if (enrollment.status === 'dropped') return false;
+    
+    // Check if expired
+    if (isEnrollmentExpired(enrollment)) return false;
+    
+    return enrollment.status === 'active';
+  };
+
+  // ============================================
+  // ENROLL IN COURSE - FIXED
   // ============================================
 
   const handleEnroll = async () => {
@@ -236,10 +258,16 @@ export default function CourseDetailPage() {
 
     if (!course) return;
 
-    // Check if already enrolled
-    if (enrollment) {
+    // Check if already enrolled and active
+    if (enrollment && isEnrollmentActive(enrollment)) {
       router.push(`/academy/${course.slug}/learn`);
       return;
+    }
+
+    // Check if enrollment is expired
+    if (enrollment && isEnrollmentExpired(enrollment)) {
+      addInfo('Your previous enrollment has expired. Please re-enroll to continue.');
+      // Allow re-enrollment
     }
 
     // Free course
@@ -247,14 +275,17 @@ export default function CourseDetailPage() {
       setIsEnrolling(true);
 
       try {
-        const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
+        // ✅ Calculate expiration date (90 days from now)
+        const expiresAt = new Date();
+        expiresAt.setDate(expiresAt.getDate() + 90);
+
         const { error } = await supabase
           .from('academy_enrollments')
           .insert({
             user_id: user.id,
             course_id: course.id,
             status: 'active',
-            expires_at: expiresAt.toISOString(),
+            expires_at: expiresAt.toISOString(), // ✅ Now works!
             payment_status: 'paid',
             amount_paid: 0,
             enrolled_at: new Date().toISOString(),
@@ -423,8 +454,18 @@ export default function CourseDetailPage() {
 
   const canAccessLesson = (lesson: Lesson) => {
     if (!user) return lesson.is_free_preview;
-    if (enrollment) return true;
+    if (enrollment && isEnrollmentActive(enrollment)) return true;
     return lesson.is_free_preview;
+  };
+
+  // ============================================
+  // GET DAYS REMAINING
+  // ============================================
+
+  const getDaysRemaining = (expiresAt: string | null): number | null => {
+    if (!expiresAt) return null;
+    const diff = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+    return diff > 0 ? diff : 0;
   };
 
   // ============================================
@@ -471,15 +512,13 @@ export default function CourseDetailPage() {
     );
   }
 
-  // ✅ FIXED: Complete the condition
-  const isEnrolled = enrollment && (
-    enrollment.status === 'active' ||
-    enrollment.status === 'completed'
-  );
-
+  // ✅ Check enrollment status
+  const isEnrolled = enrollment && isEnrollmentActive(enrollment);
+  const isExpired = enrollment && isEnrollmentExpired(enrollment);
   const isCompleted = enrollment?.status === 'completed';
-  const isActive = enrollment?.status === 'active';
+  const isActive = enrollment?.status === 'active' && !isExpired;
   const progress = enrollment?.progress || 0;
+  const daysRemaining = enrollment?.expires_at ? getDaysRemaining(enrollment.expires_at) : null;
 
   // ============================================
   // MAIN RENDER
@@ -670,8 +709,26 @@ export default function CourseDetailPage() {
                 )}
               </div>
 
+              {/* Expiration Warning */}
+              {isExpired && (
+                <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg">
+                  <p className="text-xs text-rose-500 text-center font-medium">
+                    ⚠️ Your access has expired. Please re-enroll to continue.
+                  </p>
+                </div>
+              )}
+
+              {/* Days Remaining */}
+              {isActive && daysRemaining !== null && daysRemaining <= 7 && (
+                <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+                  <p className="text-xs text-amber-500 text-center font-medium">
+                    ⏰ {daysRemaining} days remaining in your enrollment
+                  </p>
+                </div>
+              )}
+
               {/* Actions */}
-              {isEnrolled ? (
+              {isEnrolled && !isExpired ? (
                 <>
                   <Button
                     className="w-full gap-2 shadow-lg shadow-primary/20"
@@ -706,7 +763,32 @@ export default function CourseDetailPage() {
                       </Badge>
                     </div>
                   )}
+                  {isActive && daysRemaining !== null && daysRemaining > 0 && (
+                    <div className="mt-2 text-center">
+                      <p className="text-xs text-muted-foreground">
+                        Access until {new Date(enrollment!.expires_at!).toLocaleDateString()}
+                      </p>
+                    </div>
+                  )}
                 </>
+              ) : isExpired ? (
+                <Button
+                  className="w-full gap-2 shadow-lg shadow-primary/20"
+                  onClick={handleEnroll}
+                  disabled={isEnrolling}
+                >
+                  {isEnrolling ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Re-enrolling...
+                    </>
+                  ) : (
+                    <>
+                      <Rocket className="h-4 w-4" />
+                      Re-enroll Now
+                    </>
+                  )}
+                </Button>
               ) : (
                 <Button
                   className="w-full gap-2 shadow-lg shadow-primary/20"
@@ -765,22 +847,39 @@ export default function CourseDetailPage() {
             </Card>
 
             {/* Enrollment Info */}
-            {isEnrolled && (
+            {enrollment && (
               <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
                 <div className="space-y-2 text-sm">
                   <div className="flex items-center gap-2">
                     <GraduationCap className="h-4 w-4 text-primary" />
-                    <span className="font-medium">Enrolled</span>
+                    <span className="font-medium">
+                      {isExpired ? 'Expired Enrollment' : 'Enrolled'}
+                    </span>
                   </div>
-                  {enrollment?.expires_at && (
+                  {enrollment.expires_at && !isExpired && (
                     <p className="text-xs text-muted-foreground">
                       Access until {new Date(enrollment.expires_at).toLocaleDateString()}
+                      {daysRemaining !== null && daysRemaining > 0 && (
+                        <span className="ml-1 text-primary">
+                          ({daysRemaining} days left)
+                        </span>
+                      )}
                     </p>
                   )}
-                  {enrollment?.payment_status && (
+                  {enrollment.expires_at && isExpired && (
+                    <p className="text-xs text-rose-500">
+                      Expired on {new Date(enrollment.expires_at).toLocaleDateString()}
+                    </p>
+                  )}
+                  {enrollment.payment_status && (
                     <Badge variant="outline" className="text-[10px]">
                       Payment: {enrollment.payment_status}
                     </Badge>
+                  )}
+                  {enrollment.amount_paid > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      Paid: {formatCurrency(enrollment.amount_paid, 'USD')}
+                    </p>
                   )}
                 </div>
               </Card>
@@ -872,5 +971,3 @@ export default function CourseDetailPage() {
     </div>
   );
 }
-
-
