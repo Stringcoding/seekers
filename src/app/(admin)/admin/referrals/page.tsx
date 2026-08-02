@@ -127,7 +127,6 @@ interface Referral {
   converted_at: string | null;
   paid_at: string | null;
   expires_at: string | null;
-  created_at: string;
   updated_at: string;
   job_title: string;
   referrer_name: string;
@@ -288,11 +287,16 @@ export default function AdminReferralsPage() {
     setCurrentPage(1);
   }, [searchQuery, statusFilter, sortBy, sortOrder]);
 
+  // ============================================
+  // FETCH STATS - FIXED (using clicked_at)
+  // ============================================
+
   const fetchStats = useCallback(async () => {
     try {
+      // ✅ FIXED: Use clicked_at instead of created_at
       const { data, error } = await supabase
         .from('referral_clicks')
-        .select('*');
+        .select('id, job_id, user_id, referral_code, status, commission_amount, commission_currency, clicked_at, converted_at, paid_at, expires_at, country, updated_at');
 
       if (error) throw error;
 
@@ -401,11 +405,16 @@ export default function AdminReferralsPage() {
     }
   }, [supabase]);
 
+  // ============================================
+  // GENERATE MONTHLY DATA - FIXED
+  // ============================================
+
   const generateMonthlyData = (referralsList: any[]): MonthlyData[] => {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return months.map((month, index) => {
       const monthReferrals = referralsList.filter((r) => {
-        const date = new Date(r.created_at);
+        // ✅ FIXED: Use clicked_at instead of created_at
+        const date = new Date(r.clicked_at || r.updated_at);
         return date.getMonth() === index;
       });
       return {
@@ -416,6 +425,10 @@ export default function AdminReferralsPage() {
       };
     });
   };
+
+  // ============================================
+  // FETCH REFERRALS - FIXED (using clicked_at)
+  // ============================================
 
   const fetchReferrals = useCallback(async () => {
     setIsLoading(true);
@@ -445,13 +458,13 @@ export default function AdminReferralsPage() {
         query = query.eq('status', statusFilter);
       }
 
-      // Apply sorting
+      // ✅ FIXED: Use clicked_at instead of created_at for sorting
       switch (sortBy) {
         case 'newest':
-          query = query.order('created_at', { ascending: sortOrder === 'asc' });
+          query = query.order('clicked_at', { ascending: sortOrder === 'asc' });
           break;
         case 'oldest':
-          query = query.order('created_at', { ascending: true });
+          query = query.order('clicked_at', { ascending: true });
           break;
         case 'commission-high':
           query = query.order('commission_amount', { ascending: false });
@@ -492,8 +505,7 @@ export default function AdminReferralsPage() {
         converted_at: item.converted_at || null,
         paid_at: item.paid_at || null,
         expires_at: item.expires_at || null,
-        created_at: item.created_at,
-        updated_at: item.updated_at,
+        updated_at: item.updated_at || item.clicked_at || new Date().toISOString(),
         job_title: item.jobs?.title || 'General Referral',
         referrer_name: item.profiles?.full_name || 'System / Anonymous',
         referred_name: item.referred_name || 'N/A',
@@ -519,14 +531,26 @@ export default function AdminReferralsPage() {
     addSuccess('Data refreshed');
   };
 
-  // Handle Export CSV
+  // ============================================
+  // HANDLE EXPORT CSV - FIXED
+  // ============================================
+
   const handleExportCSV = async () => {
     setIsExporting(true);
     try {
+      // ✅ FIXED: Specify columns without created_at
       const { data, error } = await supabase
         .from('referral_clicks')
         .select(`
-          *,
+          referral_code,
+          user_id,
+          job_id,
+          referred_email,
+          status,
+          commission_amount,
+          commission_currency,
+          country,
+          clicked_at,
           jobs:job_id (title),
           profiles:user_id (full_name)
         `);
@@ -543,7 +567,8 @@ export default function AdminReferralsPage() {
         r.commission_amount || 0,
         r.commission_currency || 'USD',
         r.country || '',
-        new Date(r.created_at).toLocaleDateString(),
+        // ✅ FIXED: Use clicked_at instead of created_at
+        r.clicked_at ? new Date(r.clicked_at).toLocaleDateString() : 'N/A',
       ]);
 
       const csv = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
@@ -700,6 +725,8 @@ export default function AdminReferralsPage() {
           job_id: formData.job_id || null,
           user_id: formData.user_id || null,
           status: 'pending',
+          clicked_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         })
         .select()
         .single();
@@ -720,8 +747,7 @@ export default function AdminReferralsPage() {
         converted_at: data.converted_at || null,
         paid_at: data.paid_at || null,
         expires_at: data.expires_at || null,
-        created_at: data.created_at,
-        updated_at: data.updated_at,
+        updated_at: data.updated_at || new Date().toISOString(),
         job_title: 'General Referral',
         referrer_name: 'System Admin',
         referred_name: 'N/A',
@@ -804,7 +830,9 @@ export default function AdminReferralsPage() {
     );
   };
 
-  const getTimeAgo = (dateString: string) => {
+  // ✅ FIXED: getTimeAgo using clicked_at
+  const getTimeAgo = (dateString: string | null) => {
+    if (!dateString) return 'N/A';
     const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
     if (diff < 60) return `${diff}m ago`;
     if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
@@ -1399,7 +1427,7 @@ export default function AdminReferralsPage() {
                             <span className="flex items-center gap-1.5">
                               <Calendar className="h-3.5 w-3.5 text-emerald-500" /> Created
                             </span>
-                            <span>{getTimeAgo(referral.created_at)}</span>
+                            <span>{getTimeAgo(referral.clicked_at)}</span>
                           </div>
                         </div>
                       </div>
@@ -1498,7 +1526,7 @@ export default function AdminReferralsPage() {
                               {getStatusBadge(referral.status)}
                             </td>
                             <td className="px-6 py-4 text-muted-foreground text-xs">
-                              {getTimeAgo(referral.created_at)}
+                              {getTimeAgo(referral.clicked_at)}
                             </td>
                             <td className="px-6 py-4 text-right">
                               <div className="flex items-center justify-end gap-1">
@@ -1646,11 +1674,11 @@ export default function AdminReferralsPage() {
                     </div>
                   )}
                   <div>
-                    <p className="text-muted-foreground text-xs">Created</p>
-                    <p>{new Date(viewingReferral.created_at).toLocaleString()}</p>
+                    <p className="text-muted-foreground text-xs">Clicked At</p>
+                    <p>{viewingReferral.clicked_at ? new Date(viewingReferral.clicked_at).toLocaleString() : 'N/A'}</p>
                   </div>
                   <div>
-                    <p className="text-muted-foreground text-xs">Updated</p>
+                    <p className="text-muted-foreground text-xs">Updated At</p>
                     <p>{new Date(viewingReferral.updated_at).toLocaleString()}</p>
                   </div>
                   {viewingReferral.converted_at && (
