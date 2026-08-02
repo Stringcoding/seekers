@@ -22,7 +22,6 @@ import {
   Loader2,
   MailCheck
 } from 'lucide-react';
-// ✅ FIXED: Use the same icons as sign-in page
 import { FaGithub } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -32,7 +31,6 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { useCountry } from '@/providers/country-provider';
 
-// ✅ ADDED: Same Google Icon component from sign-in
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" width="16" height="16" {...props}>
@@ -56,7 +54,6 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-// Password strength checker
 const checkPasswordStrength = (password: string) => {
   let score = 0;
   if (password.length >= 8) score++;
@@ -97,7 +94,6 @@ export default function SignUpPage() {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [isSignUpSuccess, setIsSignUpSuccess] = useState(false);
 
-  // Derived state calculated during render
   const passwordStrength = checkPasswordStrength(formData.password);
   const passwordStrengthInfo = getPasswordStrengthLabel(passwordStrength);
   const passwordMatch = !formData.confirmPassword || formData.password === formData.confirmPassword;
@@ -106,7 +102,6 @@ export default function SignUpPage() {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
 
-    // Clear error dynamically as user types
     if (errors[name]) {
       setErrors((prev) => {
         const next = { ...prev };
@@ -303,7 +298,6 @@ export default function SignUpPage() {
                 </p>
               </div>
 
-              {/* ✅ FIXED: Social Buttons with same icons as sign-in */}
               <div className="grid grid-cols-2 gap-3 mb-6">
                 <Button
                   variant="outline"
@@ -455,7 +449,6 @@ export default function SignUpPage() {
                     </button>
                   </div>
 
-                  {/* Password Strength Indicator */}
                   {formData.password && (
                     <div className="mt-2 space-y-1.5">
                       <div className="flex items-center gap-2">
