@@ -39,6 +39,7 @@ import {
   Zap,
   Info,
   HelpCircle,
+  CreditCard,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FaCopy, FaLinkedin, FaTwitter, FaFacebook } from 'react-icons/fa';
@@ -119,7 +120,7 @@ interface Enrollment {
   status: 'active' | 'completed' | 'expired' | 'dropped';
   progress: number;
   enrolled_at: string;
-  expires_at: string | null; // ✅ Now exists
+  expires_at: string | null;
   completed_at: string | null;
   payment_status: string;
   amount_paid: number;
@@ -145,6 +146,7 @@ export default function CourseDetailPage() {
   const [isEnrolling, setIsEnrolling] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
 
   // ============================================
   // FETCH COURSE DATA
@@ -197,7 +199,7 @@ export default function CourseDetailPage() {
           setEnrollment(enrollmentData);
         }
 
-        // Check if course is saved (using saved_blog_posts table for now)
+        // Check if course is saved
         const { data: savedData } = await supabase
           .from('saved_blog_posts')
           .select('id')
@@ -239,14 +241,13 @@ export default function CourseDetailPage() {
     if (enrollment.status === 'expired') return false;
     if (enrollment.status === 'dropped') return false;
     
-    // Check if expired
     if (isEnrollmentExpired(enrollment)) return false;
     
     return enrollment.status === 'active';
   };
 
   // ============================================
-  // ENROLL IN COURSE - FIXED
+  // ENROLL IN COURSE - WITH PAID OPTION
   // ============================================
 
   const handleEnroll = async () => {
@@ -267,53 +268,73 @@ export default function CourseDetailPage() {
     // Check if enrollment is expired
     if (enrollment && isEnrollmentExpired(enrollment)) {
       addInfo('Your previous enrollment has expired. Please re-enroll to continue.');
-      // Allow re-enrollment
     }
 
-    // Free course
+    // ✅ FOR FREE COURSES
     if (course.price_type === 'free' || course.price_amount === 0) {
-      setIsEnrolling(true);
-
-      try {
-        // ✅ Calculate expiration date (90 days from now)
-        const expiresAt = new Date();
-        expiresAt.setDate(expiresAt.getDate() + 90);
-
-        const { error } = await supabase
-          .from('academy_enrollments')
-          .insert({
-            user_id: user.id,
-            course_id: course.id,
-            status: 'active',
-            expires_at: expiresAt.toISOString(), // ✅ Now works!
-            payment_status: 'paid',
-            amount_paid: 0,
-            enrolled_at: new Date().toISOString(),
-            progress: 0,
-            completed_lessons: [],
-          });
-
-        if (error) throw error;
-
-        addSuccess(`Successfully enrolled in "${course.title}"! 🎉`);
-        router.push(`/academy/${course.slug}/learn`);
-
-      } catch (error: any) {
-        console.error('Error enrolling:', error);
-        addError('Failed to enroll. Please try again.');
-      } finally {
-        setIsEnrolling(false);
-      }
+      await handleFreeEnrollment();
       return;
     }
 
-    // Premium course - Lemon Squeezy
+    // ✅ FOR PAID COURSES - Show payment dialog
+    setShowPaymentDialog(true);
+  };
+
+  // ============================================
+  // HANDLE FREE ENROLLMENT
+  // ============================================
+
+  const handleFreeEnrollment = async () => {
+    if (!user || !course) return;
+
+    setIsEnrolling(true);
+
+    try {
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 90);
+
+      const { error } = await supabase
+        .from('academy_enrollments')
+        .insert({
+          user_id: user.id,
+          course_id: course.id,
+          status: 'active',
+          expires_at: expiresAt.toISOString(),
+          payment_status: 'free',
+          amount_paid: 0,
+          enrolled_at: new Date().toISOString(),
+          progress: 0,
+          completed_lessons: [],
+        });
+
+      if (error) throw error;
+
+      addSuccess(`Successfully enrolled in "${course.title}"! 🎉`);
+      router.push(`/academy/${course.slug}/learn`);
+
+    } catch (error: any) {
+      console.error('Error enrolling:', error);
+      addError('Failed to enroll. Please try again.');
+    } finally {
+      setIsEnrolling(false);
+    }
+  };
+
+  // ============================================
+  // HANDLE PAID ENROLLMENT - LEMON SQUEEZY
+  // ============================================
+
+  const handlePaidEnrollment = async () => {
+    if (!user || !course) return;
+
     if (!course.lemon_squeezy_variant_id) {
       addError('Course enrollment is currently unavailable. Please try again later.');
+      setShowPaymentDialog(false);
       return;
     }
 
     setIsEnrolling(true);
+    setShowPaymentDialog(false);
 
     try {
       const result = await createLemonSqueezyCheckout({
@@ -321,8 +342,8 @@ export default function CourseDetailPage() {
         productId: course.lemon_squeezy_product_id || '',
         customerEmail: user.email || '',
         customerName: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
-        returnUrl: `${window.location.origin}/academy/${course.slug}?enrolled=true`,
-        cancelUrl: `${window.location.origin}/academy/${course.slug}`,
+        returnUrl: `${window.location.origin}/academy/${course.slug}?enrolled=true&payment=success`,
+        cancelUrl: `${window.location.origin}/academy/${course.slug}?payment=cancelled`,
         metadata: {
           user_id: user.id,
           course_id: course.id,
@@ -331,6 +352,7 @@ export default function CourseDetailPage() {
       });
 
       if (result.success && result.url) {
+        // Redirect to Lemon Squeezy checkout
         window.location.href = result.url;
       } else {
         throw new Error(result.error || 'Failed to create checkout');
@@ -339,7 +361,6 @@ export default function CourseDetailPage() {
     } catch (error: any) {
       console.error('Error creating checkout:', error);
       addError('Failed to start checkout. Please try again.');
-    } finally {
       setIsEnrolling(false);
     }
   };
@@ -520,6 +541,9 @@ export default function CourseDetailPage() {
   const progress = enrollment?.progress || 0;
   const daysRemaining = enrollment?.expires_at ? getDaysRemaining(enrollment.expires_at) : null;
 
+  // Check if course is paid
+  const isPaid = course.price_type === 'paid' && course.price_amount > 0;
+
   // ============================================
   // MAIN RENDER
   // ============================================
@@ -553,6 +577,12 @@ export default function CourseDetailPage() {
                   <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-xs">
                     <Sparkles className="h-3 w-3 mr-1" />
                     Featured
+                  </Badge>
+                )}
+                {isPaid && (
+                  <Badge className="bg-primary/10 text-primary border-primary/20 text-xs">
+                    <CreditCard className="h-3 w-3 mr-1" />
+                    Premium
                   </Badge>
                 )}
               </div>
@@ -698,15 +728,22 @@ export default function CourseDetailPage() {
               {/* Price */}
               <div className="text-center mb-4">
                 <p className="text-3xl font-bold">
-                  {course.price_type === 'free' || course.price_amount === 0 ? (
-                    'Free'
+                  {isPaid ? (
+                    <>
+                      {formatCurrency(course.price_amount, course.currency || 'USD')}
+                      <span className="text-sm font-normal text-muted-foreground block">
+                        One-time payment • Lifetime access
+                      </span>
+                    </>
                   ) : (
-                    formatCurrency(course.price_amount, course.currency || 'USD')
+                    <>
+                      Free
+                      <span className="text-sm font-normal text-muted-foreground block">
+                        No payment required
+                      </span>
+                    </>
                   )}
                 </p>
-                {course.price_type === 'paid' && course.price_amount > 0 && (
-                  <p className="text-xs text-muted-foreground">One-time payment</p>
-                )}
               </div>
 
               {/* Expiration Warning */}
@@ -785,7 +822,7 @@ export default function CourseDetailPage() {
                   ) : (
                     <>
                       <Rocket className="h-4 w-4" />
-                      Re-enroll Now
+                      {isPaid ? `Re-enroll - ${formatCurrency(course.price_amount, course.currency || 'USD')}` : 'Re-enroll Free'}
                     </>
                   )}
                 </Button>
@@ -798,17 +835,17 @@ export default function CourseDetailPage() {
                   {isEnrolling ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Enrolling...
+                      Processing...
                     </>
-                  ) : course.price_type === 'free' || course.price_amount === 0 ? (
-                    <>
-                      <Play className="h-4 w-4" />
-                      Start Free Course
-                    </>
-                  ) : (
+                  ) : isPaid ? (
                     <>
                       <Lock className="h-4 w-4" />
                       Enroll Now - {formatCurrency(course.price_amount, course.currency || 'USD')}
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4" />
+                      Start Free Course
                     </>
                   )}
                 </Button>
@@ -844,6 +881,16 @@ export default function CourseDetailPage() {
                   Share
                 </Button>
               </div>
+
+              {/* Payment Info for Paid Courses */}
+              {isPaid && (
+                <div className="mt-4 p-3 bg-muted/20 rounded-lg border border-border/30">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Shield className="h-3.5 w-3.5 text-emerald-500" />
+                    <span>Secure payment powered by Lemon Squeezy</span>
+                  </div>
+                </div>
+              )}
             </Card>
 
             {/* Enrollment Info */}
@@ -887,6 +934,85 @@ export default function CourseDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Payment Dialog for Paid Courses */}
+      <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-primary" />
+              Complete Enrollment
+            </DialogTitle>
+            <DialogDescription>
+              You're about to enroll in <strong>{course?.title}</strong>
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="p-4 bg-muted/20 rounded-lg border border-border/50">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Course Price</span>
+                <span className="text-lg font-bold">
+                  {formatCurrency(course?.price_amount || 0, course?.currency || 'USD')}
+                </span>
+              </div>
+              <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
+                <span>One-time payment</span>
+                <span>Lifetime access</span>
+              </div>
+            </div>
+
+            <div className="space-y-2 text-sm">
+              <div className="flex items-center gap-2 text-emerald-500">
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Full course access</span>
+              </div>
+              <div className="flex items-center gap-2 text-emerald-500">
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Lifetime updates</span>
+              </div>
+              <div className="flex items-center gap-2 text-emerald-500">
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Certificate of completion</span>
+              </div>
+            </div>
+
+            <div className="p-3 bg-amber-500/5 border border-amber-500/20 rounded-lg">
+              <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-2">
+                <Info className="h-4 w-4" />
+                Secure payment powered by Lemon Squeezy. Your payment information is encrypted and secure.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="flex flex-col sm:flex-row gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setShowPaymentDialog(false)}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handlePaidEnrollment}
+              disabled={isEnrolling}
+              className="flex-1 gap-2"
+            >
+              {isEnrolling ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <Lock className="h-4 w-4" />
+                  Pay {formatCurrency(course?.price_amount || 0, course?.currency || 'USD')}
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Share Dialog */}
       <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
