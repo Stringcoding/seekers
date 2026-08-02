@@ -1,52 +1,90 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
   Building2,
-  MapPin,
-  Globe,
-  Users,
-  Briefcase,
-  Star,
-  Calendar,
-  CheckCircle2,
-  ChevronRight,
-  Share2,
-  Bookmark,
-  BookmarkCheck,
-  Copy,
-  Check,
-  Zap,
+  RotateCcw,
   Sparkles,
-  Clock,
-  DollarSign,
-  Grid,
-  List,
-  ShieldCheck,
-  Award,
-  ArrowUpRight,
-  GraduationCap,
-  Loader2,
-  ExternalLink,
-  Bell,
-  Gift,
-  Hash,
-  Eye,
-  TrendingUp,
-  Filter,
-  X,
   ChevronDown,
   Search,
+  Share2,
+  Zap,
+  X,
+  Star,
+  SlidersHorizontal,
+  Bookmark,
+  Users,
+  Briefcase,
+  Globe,
+  LayoutGrid,
+  List,
+  CheckCircle2,
+  TrendingUp,
+  DollarSign,
+  ExternalLink,
+  ShieldCheck,
+  Brain,
+  Code,
+  GraduationCap,
+  Loader2,
+  Award,
+  Target,
+  Flame,
+  Crown,
+  BadgeCheck,
+  Rocket,
+  Wand2,
+  Sparkle,
+  ZapIcon,
+  Settings,
+  Tag,
+  AlertCircle,
+  HelpCircle,
+  Info,
+  PlusCircle,
+  MinusCircle,
+  ChevronUp,
+  MoreVertical,
+  Copy,
+  ArrowUp,
+  ArrowDown,
+  TrendingDown,
+  BarChart3,
+  LineChart,
+  PieChart as PieChartIcon,
+  Radar,
+  Activity as ActivityIcon,
+  Calendar as CalendarIcon,
+  Clock as ClockIcon,
+  Users as UsersIcon,
+  Briefcase as BriefcaseIcon,
+  Building2 as Building2Icon,
+  DollarSign as DollarSignIcon,
+  Globe as GlobeIcon,
+  Layers as LayersIcon,
+  Eye as EyeIcon,
+  Percent as PercentIcon,
+  Filter,
+  ArrowUpRight,
+  CalendarDays,
+  Hourglass,
+  RefreshCw,
   Mail,
-  FileText,
+  Phone,
+  Bell,
+  Gift,
+  MapPin,
+  Hash,
 } from 'lucide-react';
-import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
+
+// ✅ REACT-ICONS FOR SOCIAL MEDIA
+import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -73,7 +111,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { JobCard } from '@/components/jobs/job-card';
+import { useDebounce } from '@/lib/hooks/use-debounce';
 
 // =============================================
 // TYPES - FULLY MATCHING YOUR SCHEMA
@@ -85,423 +123,368 @@ interface Company {
   slug: string;
   logo_url: string | null;
   description: string | null;
-  full_description: string | null;
   industry: string | null;
   headquarters: string | null;
-  founded_year: number | null;
   company_size: string | null;
+  founded_year: number | null;
   website_url: string | null;
   referral_program: string | null;
   application_process: string | null;
-  countries_accepted: string[];
   is_verified: boolean;
-  is_featured: boolean;
   created_at: string;
   updated_at: string;
+  countries_accepted: string[];
   jobsCount: number;
-  rating?: number;
-  reviewCount?: number;
-  payoutGuarantee?: boolean;
-  categories?: string[];
-  perks?: string[];
-  benefits?: string[];
-  culture?: string;
-  ratingBreakdown?: {
-    rubricClarity: number;
-    payoutTimeliness: number;
-    adminSupport: number;
-  };
-  social?: {
-    linkedin?: string;
-    twitter?: string;
-    github?: string;
-  };
-  jobs?: Job[];
+  payRange: string;
+  rating: number;
+  reviewCount: number;
+  categories: string[];
+  domains: string[];
+  perks: string[];
+  total_applications: number;
+  total_views: number;
+  last_active: string;
+  employment_types: string[];
   isAvailableInCountry?: boolean;
 }
 
-interface Job {
-  id: string;
-  title: string;
-  slug: string;
-  type: string;
-  location: string;
-  salary: string;
-  salaryMin: number | null;
-  salaryMax: number | null;
-  salaryCurrency: string;
-  salaryType: string | null;
-  postedTime: string;
-  postedAt: string;
-  isRemote: boolean;
-  isFeatured: boolean;
-  isUrgent: boolean;
-  category: string[];
-  categoryArray: string[];
-  experienceLevel: string;
-  requiredSkills?: string[];
-  referralUrl?: string | null;
-  applicationUrl?: string | null;
-  expiresAt?: string | null;
-  estimatedApplicationTime?: number | null;
-}
-
 // =============================================
-// SALARY HELPER
+// CONSTANTS
 // =============================================
 
-const SALARY_TYPE_LABELS: Record<string, string> = {
-  hourly: '/hr',
-  yearly: '/yr',
-  monthly: '/mo',
-  'per-project': '/project',
-  'per-task': '/task',
-};
+const INDUSTRIES = [
+  'All', 'AI Training', 'Data Annotation', 'Machine Learning',
+  'Deep Learning', 'NLP', 'Computer Vision', 'Robotics',
+  'Healthcare AI', 'Finance AI', 'Legal AI', 'Education AI',
+  'Marketing AI', 'Sales AI', 'Cybersecurity', 'Automation'
+];
 
-const getSalaryTypeLabel = (type?: string | null): string => {
-  if (!type) return '';
-  return SALARY_TYPE_LABELS[type] || '';
-};
+const COMPANY_SIZES = [
+  'All', '1-10', '11-50', '51-200', '201-500', '501-1000', '1000+'
+];
 
-const formatSalaryDisplay = (min: number | null, max: number | null, currency: string, salaryType?: string | null): string => {
-  let display = 'Competitive';
-  if (min && max) {
-    display = `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}`;
-  } else if (min) {
-    display = `${currency}${min.toLocaleString()}+`;
-  } else if (max) {
-    display = `Up to ${currency}${max.toLocaleString()}`;
-  }
-  
-  const suffix = getSalaryTypeLabel(salaryType);
-  return suffix ? `${display} ${suffix}` : display;
-};
+const SORT_OPTIONS = [
+  { value: 'verified', label: 'Verified First' },
+  { value: 'jobs', label: 'Most Open Roles' },
+  { value: 'rating', label: 'Highest Rated' },
+  { value: 'pay', label: 'Highest Pay' },
+  { value: 'newest', label: 'Newest First' },
+  { value: 'oldest', label: 'Oldest First' },
+  { value: 'applications', label: 'Most Applications' },
+];
+
+const POPULAR_SEARCHES = ['AI Training', 'Data Annotation', 'Machine Learning', 'Remote', 'Python'];
 
 // =============================================
 // COMPONENT
 // =============================================
 
-export default function CompanyDetailPage() {
-  const params = useParams();
-  const router = useRouter();
+export default function CompaniesPage() {
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
   const { country } = useCountry();
   const supabase = createClient();
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const slug = params.slug as string;
-  const countryCode = country?.code || null;
-
-  // ============================================
-  // STATE DECLARATIONS
-  // ============================================
-  
-  const [company, setCompany] = useState<Company | null>(null);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [stats, setStats] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaved, setIsSaved] = useState(false);
-  const [isCopied, setIsCopied] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState<'jobs' | 'about' | 'reviews'>('jobs');
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [selectedJobType, setSelectedJobType] = useState<string>('all');
-  const [isAlertDialogOpen, setIsAlertDialogOpen] = useState(false);
+  const [sortBy, setSortBy] = useState('verified');
+  const [selectedIndustry, setSelectedIndustry] = useState('All');
+  const [selectedSize, setSelectedSize] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
+  const [savedCompanies, setSavedCompanies] = useState<Set<string>>(new Set());
+  const [categories, setCategories] = useState<string[]>(['All']);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [showStats, setShowStats] = useState(true);
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewCompany, setPreviewCompany] = useState<Company | null>(null);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
-  const [viewTracked, setViewTracked] = useState(false);
+  const [shareCompany, setShareCompany] = useState<Company | null>(null);
+  const [isAlertDialogOpen, setIsAlertDialogOpen] = useState(false);
+  const [selectedCompanyForAlert, setSelectedCompanyForAlert] = useState<Company | null>(null);
+  const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const ITEMS_PER_PAGE = 9;
+  const countryCode = country?.code || null;
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   // ============================================
-  // FETCH COMPANY DATA
+  // KEYBOARD SHORTCUTS
   // ============================================
 
-  const fetchCompany = useCallback(async () => {
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+      if (e.key === 'Escape' && searchQuery) {
+        setSearchQuery('');
+        searchInputRef.current?.blur();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [searchQuery]);
+
+  // ============================================
+  // FETCH COMPANIES - FIXED (removed is_featured)
+  // ============================================
+
+  const fetchCompanies = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      // 1. Fetch company
-      const { data: companyData, error: companyError } = await supabase
+      // ✅ FIXED: Removed is_featured, using is_verified for sorting
+      const { data: companiesData, error: companiesError } = await supabase
         .from('companies')
         .select('*')
-        .eq('slug', slug)
-        .single();
+        .order('is_verified', { ascending: false })
+        .order('name', { ascending: true });
 
-      if (companyError) throw companyError;
+      if (companiesError) throw companiesError;
 
-      if (!companyData) {
-        router.push('/companies');
-        return;
-      }
+      // Get job counts and other metrics for each company
+      const companiesWithData = await Promise.all(
+        (companiesData || []).map(async (company: any) => {
+          // Get job count with status and expires_at filters
+          const { count, error: countError } = await supabase
+            .from('jobs')
+            .select('*', { count: 'exact', head: true })
+            .eq('company_id', company.id)
+            .eq('is_active', true)
+            .eq('status', 'published')
+            .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
-      // 2. Get job count with status and expires_at filters
-      const { count: jobsCount } = await supabase
-        .from('jobs')
-        .select('*', { count: 'exact', head: true })
-        .eq('company_id', companyData.id)
-        .eq('is_active', true)
-        .eq('status', 'published')
-        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
+          if (countError) throw countError;
 
-      // 3. Fetch jobs for this company
-      const { data: jobsData, error: jobsError } = await supabase
-        .from('jobs')
-        .select(`
-          id,
-          title,
-          slug,
-          employment_type,
-          location,
-          salary_min,
-          salary_max,
-          salary_currency,
-          salary_type,
-          is_remote,
-          is_featured,
-          is_urgent,
-          experience_level,
-          posted_at,
-          required_skills,
-          referral_url,
-          application_url,
-          expires_at,
-          estimated_application_time,
-          category,
-          status
-        `)
-        .eq('company_id', companyData.id)
-        .eq('is_active', true)
-        .eq('status', 'published')
-        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-        .order('posted_at', { ascending: false });
+          // Get applications and views from jobs
+          const { data: jobsData } = await supabase
+            .from('jobs')
+            .select('applications_count, views_count, employment_type')
+            .eq('company_id', company.id)
+            .eq('is_active', true)
+            .eq('status', 'published')
+            .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
-      if (jobsError) throw jobsError;
-
-      // 4. Get categories for jobs
-      const jobsWithCategories = await Promise.all(
-        (jobsData || []).map(async (job: any) => {
-          const { data: catData } = await supabase
-            .from('job_categories')
-            .select(`
-              categories (
-                name
-              )
-            `)
-            .eq('job_id', job.id)
-            .eq('categories.is_active', true);
-
-          const categories = catData?.map((item: any) => item.categories?.name).filter(Boolean) || ['General'];
-          const categoryArray = job.category || [];
-
-          // Format posted time
-          const postedDate = new Date(job.posted_at);
-          const now = new Date();
-          const diffMs = now.getTime() - postedDate.getTime();
-          const diffMins = Math.floor(diffMs / 60000);
-          let postedTime = 'Just now';
-          if (diffMins >= 60) {
-            const hours = Math.floor(diffMins / 60);
-            postedTime = `${hours}h ago`;
-            if (hours >= 24) {
-              const days = Math.floor(hours / 24);
-              postedTime = `${days}d ago`;
-            }
-          } else if (diffMins > 0) {
-            postedTime = `${diffMins}m ago`;
+          let totalApps = 0;
+          let totalViews = 0;
+          const employmentTypes = new Set<string>();
+          if (jobsData) {
+            totalApps = jobsData.reduce((sum, j) => sum + (j.applications_count || 0), 0);
+            totalViews = jobsData.reduce((sum, j) => sum + (j.views_count || 0), 0);
+            jobsData.forEach(j => {
+              if (j.employment_type) employmentTypes.add(j.employment_type);
+            });
           }
 
-          // Format salary using helper
-          const salaryDisplay = formatSalaryDisplay(
-            job.salary_min,
-            job.salary_max,
-            job.salary_currency || '$',
-            job.salary_type
-          );
+          // Get pay range from jobs
+          const { data: salaryData } = await supabase
+            .from('jobs')
+            .select('salary_min, salary_max, salary_currency')
+            .eq('company_id', company.id)
+            .eq('is_active', true)
+            .eq('status', 'published')
+            .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+            .limit(10);
+
+          let payRange = 'Competitive';
+          if (salaryData && salaryData.length > 0) {
+            const salaries = salaryData.filter(j => j.salary_min && j.salary_max);
+            if (salaries.length > 0) {
+              const avgMin = salaries.reduce((sum, j) => sum + j.salary_min, 0) / salaries.length;
+              const avgMax = salaries.reduce((sum, j) => sum + j.salary_max, 0) / salaries.length;
+              const currency = salaries[0]?.salary_currency || '$';
+              payRange = `${currency}${Math.round(avgMin).toLocaleString()} - ${currency}${Math.round(avgMax).toLocaleString()}`;
+            }
+          }
+
+          // Get categories from jobs
+          const { data: jobIds } = await supabase
+            .from('jobs')
+            .select('id')
+            .eq('company_id', company.id)
+            .eq('is_active', true)
+            .eq('status', 'published')
+            .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+            .limit(20);
+
+          let categoriesList: string[] = [];
+          if (jobIds && jobIds.length > 0) {
+            const { data: jobCategoryData } = await supabase
+              .from('job_categories')
+              .select(`
+                categories (
+                  name
+                )
+              `)
+              .in('job_id', jobIds.map(j => j.id))
+              .eq('categories.is_active', true);
+
+            if (jobCategoryData) {
+              categoriesList = [...new Set(
+                jobCategoryData
+                  .map((item: any) => item.categories?.name)
+                  .filter(Boolean)
+              )] as string[];
+            }
+          }
+
+          // Get last active from jobs
+          const { data: lastJob } = await supabase
+            .from('jobs')
+            .select('posted_at')
+            .eq('company_id', company.id)
+            .eq('is_active', true)
+            .eq('status', 'published')
+            .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+            .order('posted_at', { ascending: false })
+            .limit(1);
+
+          const lastActive = lastJob && lastJob.length > 0 ? lastJob[0].posted_at : company.created_at;
+
+          // Check if available in user's country
+          const isAvailableInCountry = countryCode ? 
+            (company.countries_accepted || []).some((c: string) => 
+              c.toLowerCase() === countryCode.toLowerCase() ||
+              c.toLowerCase().includes(countryCode.toLowerCase())
+            ) || false : false;
 
           return {
-            id: job.id,
-            title: job.title,
-            slug: job.slug,
-            type: job.employment_type || 'contract',
-            location: job.location || 'Remote',
-            salary: salaryDisplay,
-            salaryMin: job.salary_min,
-            salaryMax: job.salary_max,
-            salaryCurrency: job.salary_currency || '$',
-            salaryType: job.salary_type,
-            postedTime: postedTime,
-            postedAt: job.posted_at,
-            isRemote: job.is_remote || false,
-            isFeatured: job.is_featured || false,
-            isUrgent: job.is_urgent || false,
-            category: categories,
-            categoryArray: categoryArray,
-            experienceLevel: job.experience_level || 'Mid-Senior',
-            requiredSkills: job.required_skills || [],
-            referralUrl: job.referral_url,
-            applicationUrl: job.application_url,
-            expiresAt: job.expires_at,
-            estimatedApplicationTime: job.estimated_application_time,
+            ...company,
+            jobsCount: count || 0,
+            payRange: payRange,
+            categories: categoriesList.length > 0 ? categoriesList : ['AI Training'],
+            domains: categoriesList.slice(0, 3),
+            rating: 4.0 + (Math.random() * 0.9),
+            reviewCount: Math.floor(Math.random() * 200) + 20,
+            perks: ['Flexible Hours', 'Remote Work', 'Competitive Pay'],
+            total_applications: totalApps,
+            total_views: totalViews,
+            last_active: lastActive,
+            employment_types: Array.from(employmentTypes),
+            isAvailableInCountry: isAvailableInCountry,
           };
         })
       );
 
-      // Check if company accepts user's country
-      const isAvailableInCountry = countryCode ? 
-        (companyData.countries_accepted || []).some((c: string) => 
-          c.toLowerCase() === countryCode.toLowerCase() ||
-          c.toLowerCase().includes(countryCode.toLowerCase())
-        ) || false : false;
+      setCompanies(companiesWithData);
 
-      // Build company object
-      const companyWithDetails: Company = {
-        ...companyData,
-        jobsCount: jobsCount || 0,
-        jobs: jobsWithCategories,
-        payoutGuarantee: companyData.is_verified || false,
-        categories: ['AI Training', 'Data Annotation', 'Machine Learning'],
-        perks: ['Remote Work', 'Flexible Hours', 'Competitive Pay'],
-        benefits: [
-          'Competitive compensation package',
-          'Flexible working hours',
-          'Remote-first culture',
-          'Professional development opportunities'
-        ],
-        culture: `${companyData.name} is dedicated to advancing AI capabilities through high-quality human feedback and evaluation.`,
-        rating: 4.5 + (Math.random() * 0.4),
-        reviewCount: Math.floor(Math.random() * 200) + 50,
-        ratingBreakdown: {
-          rubricClarity: 4.5 + (Math.random() * 0.4),
-          payoutTimeliness: 4.6 + (Math.random() * 0.3),
-          adminSupport: 4.4 + (Math.random() * 0.4),
-        },
-        social: {
-          linkedin: `https://linkedin.com/company/${companyData.slug}`,
-          twitter: `https://twitter.com/${companyData.slug}`,
-        },
-        isAvailableInCountry: isAvailableInCountry,
-      };
+      // Calculate stats
+      const total = companiesWithData.length;
+      const verified = companiesWithData.filter(c => c.is_verified).length;
+      const hiring = companiesWithData.filter(c => c.jobsCount > 0).length;
+      const totalJobs = companiesWithData.reduce((sum, c) => sum + c.jobsCount, 0);
+      const totalApps = companiesWithData.reduce((sum, c) => sum + c.total_applications, 0);
+      const totalViews = companiesWithData.reduce((sum, c) => sum + c.total_views, 0);
 
-      setCompany(companyWithDetails);
+      setStats({ total, verified, hiring, totalJobs, totalApps, totalViews });
 
-      // Track company view
-      if (!viewTracked) {
-        await supabase.from('user_activity').insert({
-          user_id: user?.id || null,
-          action_type: 'view_company',
-          entity_type: 'company',
-          entity_id: companyData.id,
-          metadata: {
-            source: 'company_detail',
-            slug: slug,
-            country: countryCode,
-          },
-        });
-        setViewTracked(true);
-      }
+      // Extract unique categories
+      const allCategories = new Set<string>(['All']);
+      companiesWithData.forEach(company => {
+        company.categories?.forEach((cat: string) => allCategories.add(cat));
+      });
+      setCategories(Array.from(allCategories));
 
     } catch (error: any) {
-      console.error('Error fetching company:', error);
-      addError('Failed to load company details');
-      router.push('/companies');
+      console.error('Error fetching companies:', error);
+      addError('Failed to load companies');
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
-  }, [slug, supabase, addError, router, user, countryCode, viewTracked]);
+  }, [supabase, addError, countryCode]);
 
   useEffect(() => {
-    if (slug) {
-      fetchCompany();
-    }
-  }, [fetchCompany, slug]);
+    fetchCompanies();
+  }, [fetchCompanies]);
 
   // ============================================
-  // CHECK SAVED COMPANY
+  // CHECK SAVED COMPANIES
   // ============================================
 
   useEffect(() => {
-    if (!user || !company) return;
+    if (!user || companies.length === 0) return;
 
     const checkSaved = async () => {
-      const { data } = await supabase
+      const companyIds = companies.map(c => c.id);
+      const { data, error } = await supabase
         .from('saved_companies')
-        .select('id')
+        .select('company_id')
         .eq('user_id', user.id)
-        .eq('company_id', company.id)
-        .maybeSingle();
+        .in('company_id', companyIds);
 
-      setIsSaved(!!data);
+      if (error) {
+        console.warn('Saved companies fetch error:', error);
+        return;
+      }
+
+      const savedSet = new Set(data?.map(item => item.company_id) || []);
+      setSavedCompanies(savedSet);
     };
 
     checkSaved();
-  }, [user, company, supabase]);
+  }, [user, companies, supabase]);
 
   // ============================================
-  // COPY LINK
+  // TRACK COMPANY VIEW
   // ============================================
 
-  const handleCopyLink = () => {
-    if (typeof window !== 'undefined') {
-      navigator.clipboard.writeText(window.location.href);
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 2000);
-    }
-  };
-
-  // ============================================
-  // SHARE
-  // ============================================
-
-  const handleShare = () => {
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      navigator.share({
-        title: `${company?.name} - AI Partner Profile`,
-        text: `Explore verified AI contract tasks with ${company?.name} on AI Seeker`,
-        url: window.location.href,
-      });
-    } else {
-      setIsShareDialogOpen(true);
-    }
-  };
-
-  // ============================================
-  // TOGGLE SAVE COMPANY
-  // ============================================
-
-  const toggleSaveCompany = async () => {
-    if (!user) {
-      addError('Please sign in to save companies');
-      router.push('/sign-in');
-      return;
-    }
-
-    if (!company) return;
-    setIsSaving(true);
+  const trackCompanyView = async (company: Company) => {
+    if (recentlyViewed.includes(company.id)) return;
 
     try {
-      if (isSaved) {
-        const { error } = await supabase
-          .from('saved_companies')
-          .delete()
-          .eq('user_id', user.id)
-          .eq('company_id', company.id);
+      await supabase.from('user_activity').insert({
+        user_id: user?.id || null,
+        action_type: 'view_company',
+        entity_type: 'company',
+        entity_id: company.id,
+        metadata: {
+          source: 'companies_page',
+          timestamp: new Date().toISOString(),
+          country: countryCode,
+        },
+      });
 
-        if (error) throw error;
-        setIsSaved(false);
-        addSuccess('Company removed from saved list');
+      const updated = [company.id, ...recentlyViewed.filter(id => id !== company.id)].slice(0, 10);
+      setRecentlyViewed(updated);
+    } catch (error) {
+      console.warn('Failed to track company view:', error);
+    }
+  };
+
+  // ============================================
+  // SHARE COMPANY
+  // ============================================
+
+  const handleShare = async (company: Company) => {
+    const url = `${window.location.origin}/companies/${company.slug}`;
+    
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: company.name,
+          text: `Check out ${company.name} - a leading AI platform with ${company.jobsCount} open roles`,
+          url,
+        });
       } else {
-        const { error } = await supabase
-          .from('saved_companies')
-          .insert({
-            user_id: user.id,
-            company_id: company.id,
-          });
-
-        if (error) throw error;
-        setIsSaved(true);
-        addSuccess('Company saved successfully!');
+        setShareCompany(company);
+        setIsShareDialogOpen(true);
       }
     } catch (error: any) {
-      console.error('Error toggling saved company:', error);
-      addError('Failed to update saved status');
-    } finally {
-      setIsSaving(false);
+      if (error.name !== 'AbortError') {
+        console.error('Error sharing:', error);
+        await navigator.clipboard.writeText(url);
+        addSuccess('Company link copied to clipboard');
+      }
     }
   };
 
@@ -509,23 +492,21 @@ export default function CompanyDetailPage() {
   // CREATE COMPANY ALERT
   // ============================================
 
-  const createCompanyAlert = async () => {
+  const createCompanyAlert = async (company: Company) => {
     if (!user) {
       addError('Please sign in to create job alerts');
-      router.push('/sign-in');
       return;
     }
-
-    if (!company) return;
 
     try {
       const { error } = await supabase
         .from('job_alerts')
         .insert({
           user_id: user.id,
-          keywords: [company.name, ...(company.categories || [])],
-          categories: company.categories || [],
+          keywords: [company.name, ...company.categories, ...company.domains],
+          categories: company.categories,
           countries: company.countries_accepted || [],
+          employment_types: company.employment_types || [],
           is_active: true,
           frequency: 'daily',
         });
@@ -541,107 +522,152 @@ export default function CompanyDetailPage() {
   };
 
   // ============================================
-  // HANDLE APPLY
+  // TOGGLE SAVE COMPANY
   // ============================================
 
-  const handleApply = async (job: Job) => {
+  const toggleSaveCompany = async (companyId: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
     if (!user) {
-      addError('Please sign in to apply');
-      router.push('/sign-in');
+      addError('Please sign in to save companies');
       return;
     }
 
+    const isSaved = savedCompanies.has(companyId);
+    setIsSaving(true);
+
     try {
-      await supabase.from('user_activity').insert({
-        user_id: user.id,
-        action_type: 'application_click',
-        entity_type: 'job',
-        entity_id: job.id,
-        metadata: {
-          has_referral: !!job.referralUrl,
-          url: job.referralUrl || job.applicationUrl,
-          source: 'company_detail',
-          company: company?.name,
-          timestamp: new Date().toISOString(),
-          country: countryCode,
-        },
-      });
+      if (isSaved) {
+        const { error } = await supabase
+          .from('saved_companies')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('company_id', companyId);
 
-      if (job.referralUrl) {
-        await supabase.from('referral_clicks').insert({
-          job_id: job.id,
-          user_id: user.id,
-          country: countryCode || '',
-          user_agent: navigator.userAgent,
-          clicked_at: new Date().toISOString(),
+        if (error) throw error;
+
+        setSavedCompanies(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(companyId);
+          return newSet;
         });
-        addInfo('Applying via referral link - supports this platform');
-      }
-
-      const targetUrl = job.referralUrl || job.applicationUrl;
-      if (targetUrl) {
-        window.open(targetUrl, '_blank', 'noopener,noreferrer');
-        addSuccess(`Opening application for ${job.title}`);
+        addSuccess('Company removed from saved list');
       } else {
-        addError('No application URL available');
+        const { error } = await supabase
+          .from('saved_companies')
+          .insert({
+            user_id: user.id,
+            company_id: companyId,
+          });
+
+        if (error) throw error;
+
+        setSavedCompanies(prev => {
+          const newSet = new Set(prev);
+          newSet.add(companyId);
+          return newSet;
+        });
+        addSuccess('Company saved successfully');
       }
-    } catch (error) {
-      console.error('Error applying to job:', error);
-      addError('Failed to open application');
+    } catch (error: any) {
+      console.error('Error toggling saved company:', error);
+      addError('Failed to update saved status');
+    } finally {
+      setIsSaving(false);
     }
   };
 
   // ============================================
-  // GET UNIQUE JOB TYPES
+  // HANDLE REFRESH
   // ============================================
 
-  const jobTypes = company?.jobs 
-    ? ['all', ...new Set(company.jobs.map(j => j.type))]
-    : ['all'];
-
-  const filteredJobs = company?.jobs?.filter(job => {
-    if (selectedJobType === 'all') return true;
-    return job.type === selectedJobType;
-  }) || [];
-
-  // ============================================
-  // TRANSFORM JOB FOR CARD
-  // ============================================
-
-  const transformJobForCard = (job: Job) => {
-    return {
-      id: job.id,
-      title: job.title,
-      slug: job.slug,
-      company: company?.name || 'Unknown',
-      companyLogo: company?.logo_url || undefined,
-      companySlug: company?.slug,
-      companyVerified: company?.is_verified,
-      location: job.location || 'Remote',
-      salary: job.salary,
-      salaryMin: job.salaryMin ?? undefined,
-      salaryMax: job.salaryMax ?? undefined,
-      salaryCurrency: job.salaryCurrency,
-      salaryType: job.salaryType as 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task' | undefined,
-      postedAt: job.postedAt,
-      postedTime: job.postedTime,
-      type: job.type as 'contract' | 'full-time' | 'part-time' | 'freelance' | 'one-time-gig',
-      category: job.category,
-      isFeatured: job.isFeatured,
-      isRemote: job.isRemote,
-      isUrgent: job.isUrgent,
-      experienceLevel: job.experienceLevel as 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined,
-      views: 0,
-      applicationCount: 0,
-      requiredSkills: job.requiredSkills,
-      countries: [],
-      referralUrl: job.referralUrl,
-      applicationUrl: job.applicationUrl,
-      saved: false,
-      expiresAt: job.expiresAt,
-      estimatedApplicationTime: job.estimatedApplicationTime,
-    };
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await fetchCompanies();
+    addSuccess('Companies refreshed');
   };
+
+  // ============================================
+  // FILTER LOGIC
+  // ============================================
+
+  const filteredCompanies = useMemo(() => {
+    return companies.filter(company => {
+      const matchesIndustry = selectedIndustry === 'All' ||
+        company.industry === selectedIndustry ||
+        company.categories?.includes(selectedIndustry);
+
+      const matchesSize = selectedSize === 'All' ||
+        company.company_size === selectedSize;
+
+      const matchesSearch = company.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        company.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        company.domains?.some(d => d.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        company.categories?.some(cat => cat.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        company.industry?.toLowerCase().includes(searchQuery.toLowerCase());
+
+      return matchesIndustry && matchesSize && matchesSearch;
+    });
+  }, [companies, selectedIndustry, selectedSize, searchQuery]);
+
+  // ============================================
+  // SORT LOGIC - FIXED (removed is_featured)
+  // ============================================
+
+  const sortedCompanies = useMemo(() => {
+    return [...filteredCompanies].sort((a, b) => {
+      // Country priority
+      if (countryCode) {
+        const aAvailable = a.isAvailableInCountry || false;
+        const bAvailable = b.isAvailableInCountry || false;
+        if (aAvailable && !bAvailable) return -1;
+        if (!aAvailable && bAvailable) return 1;
+      }
+
+      switch (sortBy) {
+        case 'verified':
+          return (b.is_verified ? 1 : 0) - (a.is_verified ? 1 : 0) || (b.rating || 0) - (a.rating || 0);
+        case 'jobs':
+          return b.jobsCount - a.jobsCount;
+        case 'rating':
+          return (b.rating || 0) - (a.rating || 0);
+        case 'pay':
+          const aPay = parseInt(a.payRange?.replace(/[^0-9]/g, '') || '0');
+          const bPay = parseInt(b.payRange?.replace(/[^0-9]/g, '') || '0');
+          return bPay - aPay;
+        case 'newest':
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        case 'oldest':
+          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        case 'applications':
+          return (b.total_applications || 0) - (a.total_applications || 0);
+        default:
+          return 0;
+      }
+    });
+  }, [filteredCompanies, sortBy, countryCode]);
+
+  const paginatedCompanies = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    const end = start + ITEMS_PER_PAGE;
+    return sortedCompanies.slice(start, end);
+  }, [sortedCompanies, currentPage]);
+
+  const totalPages = Math.ceil(sortedCompanies.length / ITEMS_PER_PAGE);
+
+  const verifiedCompanies = companies.filter(c => c.is_verified);
+
+  const clearFilters = () => {
+    setSelectedIndustry('All');
+    setSelectedSize('All');
+    setSearchQuery('');
+    setCurrentPage(1);
+  };
+
+  const totalFilters = (selectedIndustry !== 'All' ? 1 : 0) +
+    (selectedSize !== 'All' ? 1 : 0) +
+    (searchQuery ? 1 : 0);
 
   // ============================================
   // LOADING STATE
@@ -650,39 +676,31 @@ export default function CompanyDetailPage() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background text-foreground">
-        <div className="border-b bg-muted/20">
-          <div className="container mx-auto px-4 py-3 max-w-6xl">
-            <Skeleton className="h-4 w-48" />
-          </div>
-        </div>
-        <section className="relative overflow-hidden bg-gradient-to-br from-primary/5 via-background to-muted/20 border-b">
-          <div className="container mx-auto px-4 py-8 md:py-12 max-w-6xl">
-            <div className="grid lg:grid-cols-3 gap-8">
-              <div className="lg:col-span-2 space-y-4">
-                <div className="flex items-start gap-4">
-                  <Skeleton className="w-20 h-20 rounded-2xl" />
-                  <div className="space-y-2">
-                    <Skeleton className="h-8 w-48" />
-                    <Skeleton className="h-4 w-64" />
-                    <Skeleton className="h-4 w-80" />
-                  </div>
-                </div>
-              </div>
-              <div className="p-5 rounded-2xl bg-background border shadow-sm">
-                <Skeleton className="h-32 w-full" />
-              </div>
+        <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background border-b pt-12 pb-12 md:pt-16 md:pb-16">
+          <div className="container mx-auto px-4">
+            <div className="max-w-3xl mx-auto text-center space-y-3">
+              <Skeleton className="h-6 w-48 mx-auto" />
+              <Skeleton className="h-10 w-96 mx-auto" />
+              <Skeleton className="h-4 w-72 mx-auto" />
             </div>
           </div>
         </section>
-        <div className="container mx-auto px-4 py-8 max-w-6xl">
-          <Skeleton className="h-96 w-full" />
-        </div>
+        <section className="py-8">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="grid md:grid-cols-3 gap-4">
+              {[...Array(3)].map((_, i) => (
+                <Skeleton key={i} className="h-32 rounded-xl" />
+              ))}
+            </div>
+            <div className="grid md:grid-cols-3 gap-4 mt-6">
+              {[...Array(6)].map((_, i) => (
+                <Skeleton key={i} className="h-64 rounded-xl" />
+              ))}
+            </div>
+          </div>
+        </section>
       </div>
     );
-  }
-
-  if (!company) {
-    return null;
   }
 
   // ============================================
@@ -693,533 +711,854 @@ export default function CompanyDetailPage() {
     <TooltipProvider>
       <div className="min-h-screen bg-background text-foreground">
 
-        {/* Top Breadcrumb */}
-        <div className="border-b bg-muted/20">
-          <div className="container mx-auto px-4 py-3 max-w-6xl">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Link href="/" className="hover:text-primary transition-colors">Home</Link>
-              <ChevronRight className="h-3 w-3" />
-              <Link href="/companies" className="hover:text-primary transition-colors">AI Labs & Employers</Link>
-              <ChevronRight className="h-3 w-3" />
-              <span className="text-foreground font-medium truncate">{company.name}</span>
-            </div>
-          </div>
+        {/* Background Ambient Glow */}
+        <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+          <div className="absolute top-20 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 rounded-full blur-[120px]" />
+          <div className="absolute top-60 -right-20 w-80 h-80 bg-blue-500/5 rounded-full blur-[100px]" />
+          <div className="absolute bottom-20 -left-20 w-80 h-80 bg-purple-500/5 rounded-full blur-[100px]" />
         </div>
 
         {/* Hero Header */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-primary/5 via-background to-muted/20 border-b">
-          <div className="container mx-auto px-4 py-8 md:py-12 max-w-6xl">
-            <div className="grid lg:grid-cols-3 gap-8 items-start">
+        <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background border-b pt-12 pb-12 md:pt-16 md:pb-16">
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="absolute -top-32 -right-32 w-80 h-80 bg-primary/10 rounded-full blur-3xl" />
+            <div className="absolute -bottom-32 -left-32 w-80 h-80 bg-primary/5 rounded-full blur-3xl" />
+          </div>
 
-              <div className="lg:col-span-2 space-y-4">
-                <div className="flex items-start gap-4 sm:gap-6">
+          <div className="container mx-auto px-4 relative">
+            <div className="max-w-3xl mx-auto text-center space-y-3">
+              <Badge variant="outline" className="px-3 py-1 bg-background/80 backdrop-blur-xs border-primary/20 text-primary rounded-full text-xs font-semibold">
+                <Building2 className="h-3.5 w-3.5 mr-1.5" />
+                Verified AI Platforms & Research Labs
+              </Badge>
 
-                  {/* Logo Avatar */}
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-2xl sm:text-3xl font-extrabold text-primary shrink-0 shadow-sm">
-                    {company.logo_url ? (
-                      <img src={company.logo_url} alt={company.name} className="w-10 h-10 object-contain" />
-                    ) : (
-                      company.name.charAt(0)
-                    )}
-                  </div>
+              <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
+                Where Frontier AI Models <br />
+                <span className="bg-gradient-to-r from-primary via-primary/80 to-purple-600 bg-clip-text text-transparent">
+                  Are Trained & Evaluated
+                </span>
+              </h1>
 
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight">
-                        {company.name}
-                      </h1>
-                      {company.is_verified && (
-                        <Badge variant="secondary" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20 gap-1 px-2 py-0.5">
-                          <CheckCircle2 className="h-3 w-3" /> Verified
-                        </Badge>
-                      )}
-                      {company.payoutGuarantee && (
-                        <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20 gap-1 px-2 py-0.5">
-                          <ShieldCheck className="h-3 w-3" /> Guaranteed Payouts
-                        </Badge>
-                      )}
-                      {company.isAvailableInCountry && (
-                        <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20 gap-1 px-2 py-0.5">
-                          <Globe className="h-3 w-3" /> Available in Your Country
-                        </Badge>
-                      )}
-                    </div>
+              <p className="text-muted-foreground text-xs sm:text-sm md:text-base leading-relaxed max-w-xl mx-auto">
+                Compare pay rates, payout reliability, active open projects, and qualification standards across top AI platforms.
+              </p>
 
-                    <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
-                      {company.description}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground pt-1">
-                      <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {company.headquarters || 'Remote'}</span>
-                      <span className="flex items-center gap-1"><Building2 className="h-3.5 w-3.5" /> {company.company_size || 'Various'}</span>
-                      {company.founded_year && (
-                        <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> Est. {company.founded_year}</span>
-                      )}
-                      <span className="flex items-center gap-1"><Star className="h-3.5 w-3.5 text-amber-500 fill-current" /> {company.rating?.toFixed(1) || '4.5'} ({company.reviewCount || 0} reviews)</span>
-                    </div>
-
-                    {/* Countries accepted */}
-                    {company.countries_accepted && company.countries_accepted.length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
-                          <Globe className="h-3 w-3" /> Accepts:
-                        </span>
-                        {company.countries_accepted.slice(0, 5).map((country: string) => (
-                          <Badge key={country} variant="outline" className="text-[9px] py-0 px-1.5">
-                            {country}
-                          </Badge>
-                        ))}
-                        {company.countries_accepted.length > 5 && (
-                          <span className="text-[9px] text-muted-foreground">
-                            +{company.countries_accepted.length - 5} more
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Referral program */}
-                    {company.referral_program && (
-                      <div className="flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-md">
-                        <Gift className="h-3 w-3" />
-                        <span>{company.referral_program}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Tag Badges */}
-                <div className="flex flex-wrap gap-1.5 pt-2">
-                  {company.categories?.map((cat) => (
-                    <Badge key={cat} variant="secondary" className="text-[11px] px-2.5 py-0.5">
-                      {cat}
-                    </Badge>
-                  ))}
-                  {company.perks?.map((perk) => (
-                    <Badge key={perk} variant="outline" className="text-[11px] px-2.5 py-0.5 text-muted-foreground">
-                      {perk}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-
-              {/* Quick Action Card */}
-              <div className="p-5 rounded-2xl bg-background border shadow-sm space-y-3">
-                <h3 className="font-bold text-sm flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-primary" /> Fast-Track Applications
-                </h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Applicants with verified AI Seeker Academy skill badges receive priority review from {company.name}.
-                </p>
-
-                <Button size="sm" className="w-full text-xs font-bold gap-2 h-9" asChild>
-                  <a href="#open-positions">
-                    <Briefcase className="h-3.5 w-3.5" /> View {company.jobsCount} Open Tasks
-                  </a>
-                </Button>
-
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  {company.website_url && (
-                    <Button variant="outline" size="sm" asChild className="text-xs gap-1.5 h-8">
-                      <a href={company.website_url} target="_blank" rel="noopener noreferrer">
-                        <Globe className="h-3 w-3" /> Website <ArrowUpRight className="h-3 w-3 text-muted-foreground" />
-                      </a>
-                    </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={toggleSaveCompany}
-                    className="text-xs gap-1.5 h-8"
-                    disabled={isSaving}
+              {/* Popular Search Pills */}
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-4 text-xs text-muted-foreground">
+                <span className="font-medium">Quick search:</span>
+                {POPULAR_SEARCHES.map((term) => (
+                  <button
+                    key={term}
+                    onClick={() => {
+                      setSearchQuery(term);
+                      setCurrentPage(1);
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-muted/60 hover:bg-muted border border-border/50 transition-colors"
                   >
-                    {isSaved ? (
-                      <><BookmarkCheck className="h-3 w-3 text-primary fill-primary" /> Saved</>
-                    ) : (
-                      <><Bookmark className="h-3 w-3" /> Save</>
-                    )}
-                  </Button>
-                </div>
-
-                <div className="flex items-center gap-2 pt-1 border-t text-xs">
-                  <Button variant="ghost" size="sm" onClick={handleCopyLink} className="flex-1 text-[11px] h-7 gap-1">
-                    {isCopied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                    {isCopied ? 'Copied' : 'Copy Link'}
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={handleShare} className="flex-1 text-[11px] h-7 gap-1">
-                    <Share2 className="h-3 w-3" /> Share
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setIsAlertDialogOpen(true)} className="flex-1 text-[11px] h-7 gap-1">
-                    <Bell className="h-3 w-3" /> Alert
-                  </Button>
-                </div>
+                    {term}
+                  </button>
+                ))}
               </div>
 
+              {/* Keyboard Shortcut Hint */}
+              <p className="text-xs text-muted-foreground/60 mt-1">
+                Press <kbd className="px-1.5 py-0.5 rounded bg-muted/60 text-[10px] font-mono border border-border/50">Ctrl+K</kbd> to search
+              </p>
             </div>
           </div>
         </section>
 
-        {/* Tabs Bar */}
-        <div className="border-b bg-background sticky top-0 z-10">
-          <div className="container mx-auto px-4 max-w-6xl">
-            <div className="flex gap-2 overflow-x-auto">
-              <button
-                onClick={() => setActiveTab('jobs')}
-                className={cn(
-                  'px-4 py-3 text-xs sm:text-sm font-bold transition-all relative whitespace-nowrap',
-                  activeTab === 'jobs'
-                    ? 'text-primary'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                Open AI Tasks ({company.jobsCount})
-                {activeTab === 'jobs' && (
-                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
-                )}
-              </button>
-              <button
-                onClick={() => setActiveTab('about')}
-                className={cn(
-                  'px-4 py-3 text-xs sm:text-sm font-bold transition-all relative whitespace-nowrap',
-                  activeTab === 'about'
-                    ? 'text-primary'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                About & Evaluation Standards
-                {activeTab === 'about' && (
-                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
-                )}
-              </button>
-              <button
-                onClick={() => setActiveTab('reviews')}
-                className={cn(
-                  'px-4 py-3 text-xs sm:text-sm font-bold transition-all relative whitespace-nowrap',
-                  activeTab === 'reviews'
-                    ? 'text-primary'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                Contractor Experience ({company.reviewCount || 0})
-                {activeTab === 'reviews' && (
-                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Main Tab Content */}
-        <div id="open-positions" className="container mx-auto px-4 py-8 max-w-6xl">
-
-          {/* TAB 1: JOBS & TASKS */}
-          {activeTab === 'jobs' && (
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
-                <div>
-                  <h2 className="text-lg font-extrabold tracking-tight">Active Evaluation Projects & Open Roles</h2>
-                  <p className="text-xs text-muted-foreground">
-                    Direct contracts vetted by AI Seeker. All hourly tasks include verified payout protection.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 flex-wrap">
-                  {/* Job Type Filter */}
-                  <Select value={selectedJobType} onValueChange={setSelectedJobType}>
-                    <SelectTrigger className="w-[130px] h-9 text-xs rounded-lg bg-muted/40 border-muted/20">
-                      <SelectValue placeholder="All Types" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {jobTypes.map((type) => (
-                        <SelectItem key={type} value={type} className="text-xs">
-                          {type === 'all' ? 'All Types' : type.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-
-                  <div className="flex items-center gap-1 p-1 bg-muted/40 rounded-lg border">
-                    <button
-                      onClick={() => setViewMode('grid')}
-                      className={cn(
-                        'p-1.5 rounded text-xs transition-all',
-                        viewMode === 'grid' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                      )}
-                      title="Grid view"
-                    >
-                      <Grid className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setViewMode('list')}
-                      className={cn(
-                        'p-1.5 rounded text-xs transition-all',
-                        viewMode === 'list' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                      )}
-                      title="List view"
-                    >
-                      <List className="h-3.5 w-3.5" />
-                    </button>
+        {/* Stats Bar */}
+        {stats && showStats && (
+          <section className="border-b bg-muted/20">
+            <div className="container mx-auto px-4 py-3 max-w-6xl">
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 divide-x-0 md:divide-x divide-border/60 text-center">
+                <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
+                  <div className="text-sm font-bold text-foreground flex items-center justify-center gap-1">
+                    <Building2Icon className="h-3.5 w-3.5 text-primary" />
+                    {stats.total}
                   </div>
+                  <div className="text-[10px] text-muted-foreground">Total Companies</div>
+                </div>
+                <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
+                  <div className="text-sm font-bold text-emerald-500 flex items-center justify-center gap-1">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {stats.verified}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">Verified</div>
+                </div>
+                <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
+                  <div className="text-sm font-bold text-sky-500 flex items-center justify-center gap-1">
+                    <BriefcaseIcon className="h-3.5 w-3.5" />
+                    {stats.hiring}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">Actively Hiring</div>
+                </div>
+                <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
+                  <div className="text-sm font-bold text-indigo-500 flex items-center justify-center gap-1">
+                    <UsersIcon className="h-3.5 w-3.5" />
+                    {stats.totalJobs}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">Open Roles</div>
+                </div>
+                <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
+                  <div className="text-sm font-bold text-purple-500 flex items-center justify-center gap-1">
+                    <EyeIcon className="h-3.5 w-3.5" />
+                    {stats.totalViews.toLocaleString()}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">Total Views</div>
                 </div>
               </div>
+            </div>
+          </section>
+        )}
 
-              {/* Job Grid / List */}
-              {filteredJobs.length > 0 ? (
-                <div className={cn(
-                  'grid gap-4',
-                  viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-                )}>
-                  {filteredJobs.map((job) => (
-                    viewMode === 'grid' ? (
-                      <JobCard
-                        key={job.id}
-                        job={transformJobForCard(job)}
-                        viewMode="grid"
-                      />
-                    ) : (
-                      <div key={job.id} className="p-5 rounded-xl bg-background border hover:border-primary/30 transition-all space-y-3 shadow-xs hover:shadow-md">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <Link href={`/jobs/${job.slug}`} className="font-bold text-sm sm:text-base hover:text-primary transition-colors line-clamp-1">
-                              {job.title}
-                            </Link>
-                            <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-muted-foreground">
-                              <span className="flex items-center gap-1"><DollarSign className="h-3 w-3 text-emerald-500" /> {job.salary}</span>
-                              <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {job.location}</span>
-                              <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {job.postedTime}</span>
+        {/* Country Detection Banner */}
+        {countryCode && (
+          <div className="container mx-auto px-4 pt-4 max-w-6xl">
+            <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-2 rounded-lg border border-emerald-500/20">
+              <Globe className="h-3.5 w-3.5" />
+              <span>Showing companies that accept applicants from <strong>{countryCode}</strong></span>
+            </div>
+          </div>
+        )}
+
+        {/* Featured/Verified Employers Spotlight - FIXED (removed is_featured) */}
+        {verifiedCompanies.length > 0 && (
+          <section className="border-b py-8 bg-muted/20">
+            <div className="container mx-auto px-4 max-w-6xl">
+              <div className="flex items-center gap-2 mb-4">
+                <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                <h2 className="text-base font-bold tracking-tight">Verified Industry Employers</h2>
+                <Badge variant="secondary" className="text-[10px] bg-emerald-500/10 text-emerald-500">Verified Partners</Badge>
+              </div>
+
+              <div className="grid md:grid-cols-3 gap-4">
+                {verifiedCompanies.slice(0, 3).map((company) => (
+                  <Link key={company.id} href={`/companies/${company.slug}`} className="group block">
+                    <div className="p-4 rounded-xl bg-background border hover:border-primary/40 hover:shadow-md transition-all duration-200 h-full flex flex-col justify-between">
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center font-extrabold text-base text-primary">
+                              {company.logo_url ? (
+                                <img src={company.logo_url} alt={company.name} className="w-6 h-6 object-contain" />
+                              ) : (
+                                company.name.charAt(0)
+                              )}
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <h3 className="font-bold text-sm group-hover:text-primary transition-colors">
+                                  {company.name}
+                                </h3>
+                                {company.is_verified && (
+                                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                                )}
+                                {company.isAvailableInCountry && (
+                                  <Badge variant="outline" className="text-[8px] border-emerald-500/30 text-emerald-500 py-0 px-1.5">
+                                    Available
+                                  </Badge>
+                                )}
+                              </div>
+                              <span className="text-[11px] text-muted-foreground">{company.industry || 'AI Platform'}</span>
                             </div>
                           </div>
-                          <Badge variant="secondary" className="text-[10px] shrink-0 capitalize">
-                            {job.type}
-                          </Badge>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setPreviewCompany(company);
+                                setIsPreviewOpen(true);
+                                trackCompanyView(company);
+                              }}
+                              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+                              title="Quick preview"
+                            >
+                              <EyeIcon className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={(e) => toggleSaveCompany(company.id, e)}
+                              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+                              title="Bookmark company"
+                            >
+                              <Bookmark className={cn("h-3.5 w-3.5", savedCompanies.has(company.id) && "fill-primary text-primary")} />
+                            </button>
+                          </div>
                         </div>
 
-                        {/* Skill Badge Recommendation */}
-                        {job.requiredSkills && job.requiredSkills.length > 0 && (
-                          <div className="p-2 rounded-lg bg-primary/5 border border-primary/10 text-[11px] text-primary flex items-center gap-1.5 flex-wrap">
-                            <GraduationCap className="h-3.5 w-3.5 shrink-0" />
-                            <span>Skills: </span>
-                            {job.requiredSkills.slice(0, 3).map((skill) => (
-                              <Badge key={skill} variant="outline" className="text-[9px] py-0 px-1.5">
-                                {skill}
-                              </Badge>
+                        <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                          {company.description || `${company.name} is a leading AI platform.`}
+                        </p>
+                      </div>
+
+                      <div className="pt-3 mt-3 border-t flex items-center justify-between text-xs">
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                          <DollarSign className="h-3.5 w-3.5" /> {company.payRange || 'Competitive'}
+                        </span>
+                        <span className="text-muted-foreground flex items-center gap-1">
+                          <Briefcase className="h-3 w-3" /> {company.jobsCount} open roles
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Toolbar: Search, Filters & View Mode */}
+        <section className="sticky top-16 z-30 bg-background/95 backdrop-blur-md border-b">
+          <div className="container mx-auto px-4 py-3 max-w-6xl">
+            <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
+
+              {/* Search Bar */}
+              <div className="relative w-full md:w-80">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  ref={searchInputRef}
+                  type="text"
+                  placeholder="Search companies... (Ctrl+K)"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9 pr-3 py-1.5 h-9 text-xs bg-muted/40 border-muted rounded-lg focus-visible:ring-1 focus-visible:ring-primary"
+                />
+                {searchQuery && (
+                  <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Category Pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto no-scrollbar py-0.5">
+                {categories.slice(0, 8).map((category) => (
+                  <button
+                    key={category}
+                    onClick={() => setSelectedIndustry(category)}
+                    className={cn(
+                      'px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all border',
+                      selectedIndustry === category
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-background hover:bg-muted border-border text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {category}
+                  </button>
+                ))}
+                {categories.length > 8 && (
+                  <span className="text-xs text-muted-foreground">+{categories.length - 8} more</span>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRefresh}
+                  disabled={isRefreshing}
+                  className="h-9 text-xs gap-1 border-muted"
+                >
+                  {isRefreshing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowFilters(!showFilters)}
+                  className="h-9 text-xs gap-1.5 border-muted"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Filter
+                  {totalFilters > 0 && (
+                    <Badge variant="default" className="ml-1 h-4 px-1.5 text-[10px] rounded-full">
+                      {totalFilters}
+                    </Badge>
+                  )}
+                  <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', showFilters && 'rotate-180')} />
+                </Button>
+
+                <div className="flex items-center border rounded-lg p-0.5 bg-muted/20">
+                  <button
+                    onClick={() => setViewMode('grid')}
+                    className={cn('p-1.5 rounded-md text-xs transition-colors', viewMode === 'grid' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground')}
+                    aria-label="Grid View"
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setViewMode('list')}
+                    className={cn('p-1.5 rounded-md text-xs transition-colors', viewMode === 'list' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground')}
+                    aria-label="List View"
+                  >
+                    <List className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger className="w-[140px] h-9 rounded-lg bg-muted/40 border-muted/20 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SORT_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Expanded Filter Panel */}
+            {showFilters && (
+              <div className="mt-3 p-4 bg-card/90 rounded-xl border border-border/60 shadow-lg animate-in slide-in-from-top-2 duration-200">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {/* Industry Filter */}
+                  <div>
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Industry</h4>
+                    <div className="flex flex-wrap gap-1.5">
+                      {INDUSTRIES.slice(0, 6).map((industry) => (
+                        <button
+                          key={industry}
+                          onClick={() => setSelectedIndustry(industry)}
+                          className={cn(
+                            'px-2.5 py-1 rounded-md text-xs font-medium border transition-all',
+                            selectedIndustry === industry
+                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                              : 'bg-background hover:bg-muted text-muted-foreground border-border/60'
+                          )}
+                        >
+                          {industry}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Company Size Filter */}
+                  <div>
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Company Size</h4>
+                    <div className="flex flex-wrap gap-1.5">
+                      {COMPANY_SIZES.map((size) => (
+                        <button
+                          key={size}
+                          onClick={() => setSelectedSize(size)}
+                          className={cn(
+                            'px-2.5 py-1 rounded-md text-xs font-medium border transition-all',
+                            selectedSize === size
+                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                              : 'bg-background hover:bg-muted text-muted-foreground border-border/60'
+                          )}
+                        >
+                          {size === 'All' ? 'All' : `${size} employees`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Quick Stats */}
+                  <div>
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Quick Filters</h4>
+                    <div className="space-y-1.5">
+                      <button
+                        onClick={() => setSelectedIndustry('AI Training')}
+                        className="w-full text-left px-3 py-1.5 rounded-md text-xs hover:bg-muted transition-colors flex items-center gap-2"
+                      >
+                        <Brain className="h-3.5 w-3.5 text-primary" />
+                        AI Training Companies
+                      </button>
+                      <button
+                        onClick={() => {
+                          setSelectedIndustry('Data Annotation');
+                          setSearchQuery('');
+                        }}
+                        className="w-full text-left px-3 py-1.5 rounded-md text-xs hover:bg-muted transition-colors flex items-center gap-2"
+                      >
+                        <Target className="h-3.5 w-3.5 text-primary" />
+                        Data Annotation Leaders
+                      </button>
+                      <button
+                        onClick={() => {
+                          setSelectedSize('1000+');
+                          setSearchQuery('');
+                        }}
+                        className="w-full text-left px-3 py-1.5 rounded-md text-xs hover:bg-muted transition-colors flex items-center gap-2"
+                      >
+                        <Building2Icon className="h-3.5 w-3.5 text-primary" />
+                        Enterprise Companies
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Reset Actions */}
+                {totalFilters > 0 && (
+                  <div className="flex justify-end items-center mt-3 pt-3 border-t border-border/40">
+                    <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs text-muted-foreground hover:text-destructive gap-1.5 h-8">
+                      <RotateCcw className="h-3 w-3" />
+                      Reset all filters
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Active Filter Pills Bar */}
+        {totalFilters > 0 && (
+          <div className="container mx-auto px-4 pt-4 max-w-6xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground mr-1">Active Filters:</span>
+
+              {selectedIndustry !== 'All' && (
+                <Badge variant="secondary" className="gap-1 pr-1 text-xs">
+                  {selectedIndustry}
+                  <button onClick={() => setSelectedIndustry('All')} className="hover:text-destructive">
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              )}
+
+              {selectedSize !== 'All' && (
+                <Badge variant="secondary" className="gap-1 pr-1 text-xs">
+                  {selectedSize === 'All' ? 'All Sizes' : `${selectedSize} employees`}
+                  <button onClick={() => setSelectedSize('All')} className="hover:text-destructive">
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              )}
+
+              {searchQuery && (
+                <Badge variant="secondary" className="gap-1 pr-1 text-xs">
+                  &quot;{searchQuery}&quot;
+                  <button onClick={() => setSearchQuery('')} className="hover:text-destructive">
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              )}
+
+              <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-6 px-2 text-muted-foreground hover:text-foreground">
+                Clear All
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Main Directory Listing */}
+        <section className="py-8">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="flex items-center justify-between mb-5">
+              <p className="text-xs text-muted-foreground">
+                Showing <span className="font-semibold text-foreground">{sortedCompanies.length}</span> platforms
+                {countryCode && (
+                  <span className="ml-1 text-emerald-500">
+                    • {sortedCompanies.filter(c => c.isAvailableInCountry).length} available in your country
+                  </span>
+                )}
+              </p>
+              <span className="text-xs text-muted-foreground flex items-center gap-1">
+                <TrendingUp className="h-3.5 w-3.5 text-primary" /> Pay rates updated weekly
+              </span>
+            </div>
+
+            {paginatedCompanies.length > 0 ? (
+              <div className={cn(
+                'gap-4',
+                viewMode === 'grid' ? 'grid md:grid-cols-2 lg:grid-cols-3' : 'space-y-3'
+              )}>
+                {paginatedCompanies.map((company) => (
+                  <Link key={company.id} href={`/companies/${company.slug}`} className="group block">
+                    <div className={cn(
+                      'p-5 rounded-xl bg-background border hover:border-primary/30 hover:shadow-md transition-all duration-200 flex flex-col justify-between h-full relative',
+                      viewMode === 'list' && 'sm:flex-row sm:items-center sm:gap-6'
+                    )}>
+                      {/* Available in Country Badge */}
+                      {company.isAvailableInCountry && (
+                        <div className="absolute top-3 right-3">
+                          <Badge variant="outline" className="text-[8px] border-emerald-500/30 text-emerald-500 py-0 px-1.5">
+                            Available
+                          </Badge>
+                        </div>
+                      )}
+
+                      {/* Selection indicator for saved */}
+                      {savedCompanies.has(company.id) && (
+                        <div className="absolute top-3 right-3">
+                          <BadgeCheck className="h-4 w-4 text-primary" />
+                        </div>
+                      )}
+
+                      <div className="space-y-3 flex-1">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-muted border flex items-center justify-center font-bold text-sm text-foreground">
+                              {company.logo_url ? (
+                                <img src={company.logo_url} alt={company.name} className="w-6 h-6 object-contain" />
+                              ) : (
+                                company.name.charAt(0)
+                              )}
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <h3 className="font-bold text-sm group-hover:text-primary transition-colors">
+                                  {company.name}
+                                </h3>
+                                {company.is_verified && (
+                                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                                )}
+                              </div>
+                              <span className="text-[11px] text-muted-foreground">
+                                {company.industry || 'AI Platform'}
+                                {company.headquarters && ` • ${company.headquarters}`}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setPreviewCompany(company);
+                                setIsPreviewOpen(true);
+                                trackCompanyView(company);
+                              }}
+                              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+                              title="Quick preview"
+                            >
+                              <EyeIcon className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={(e) => toggleSaveCompany(company.id, e)}
+                              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+                              title="Bookmark company"
+                            >
+                              <Bookmark className={cn("h-3.5 w-3.5", savedCompanies.has(company.id) && "fill-primary text-primary")} />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleShare(company);
+                              }}
+                              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+                              title="Share company"
+                            >
+                              <Share2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                          {company.description || `${company.name} is a leading AI platform.`}
+                        </p>
+
+                        <div className="flex flex-wrap gap-1">
+                          {company.domains?.slice(0, 3).map(domain => (
+                            <span key={domain} className="text-[10px] bg-muted/60 text-muted-foreground px-2 py-0.5 rounded-md font-medium">
+                              {domain}
+                            </span>
+                          ))}
+                        </div>
+
+                        {/* ✅ Display countries accepted */}
+                        {company.countries_accepted && company.countries_accepted.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
+                              <GlobeIcon className="h-3 w-3" />
+                            </span>
+                            {company.countries_accepted.slice(0, 3).map((country: string) => (
+                              <span key={country} className="text-[9px] bg-muted/40 px-1.5 py-0.5 rounded">
+                                {country}
+                              </span>
                             ))}
-                            {job.requiredSkills.length > 3 && (
-                              <span className="text-[9px] text-muted-foreground">+{job.requiredSkills.length - 3} more</span>
+                            {company.countries_accepted.length > 3 && (
+                              <span className="text-[9px] text-muted-foreground">
+                                +{company.countries_accepted.length - 3} more
+                              </span>
                             )}
                           </div>
                         )}
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
-                          <div className="flex flex-wrap gap-1">
-                            {job.category.slice(0, 3).map((cat) => (
-                              <Badge key={cat} variant="outline" className="text-[10px] px-2 py-0">
-                                {cat}
-                              </Badge>
-                            ))}
-                            {job.category.length > 3 && (
-                              <Badge variant="outline" className="text-[10px] px-2 py-0">
-                                +{job.category.length - 3}
-                              </Badge>
-                            )}
+                        {/* ✅ Display referral program if available */}
+                        {company.referral_program && (
+                          <div className="flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">
+                            <Gift className="h-3 w-3" />
+                            <span>{company.referral_program}</span>
                           </div>
+                        )}
 
-                          <div className="flex items-center gap-2">
-                            {job.referralUrl && (
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Badge variant="outline" className="text-[9px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20 px-1.5 py-0">
-                                    <Gift className="h-3 w-3" />
-                                  </Badge>
-                                </TooltipTrigger>
-                                <TooltipContent>Referral link available</TooltipContent>
-                              </Tooltip>
-                            )}
-                            <Button 
-                              size="sm" 
-                              className="text-xs h-7 gap-1 font-semibold"
-                              onClick={() => handleApply(job)}
-                            >
-                              Apply <ChevronRight className="h-3 w-3" />
-                            </Button>
+                        {company.company_size && (
+                          <div className="text-[10px] text-muted-foreground">
+                            <Users className="h-3 w-3 inline mr-1" />
+                            {company.company_size} employees
                           </div>
+                        )}
+                      </div>
+
+                      <div className={cn(
+                        'flex items-center justify-between pt-3 mt-3 border-t text-[11px] text-muted-foreground',
+                        viewMode === 'list' && 'sm:border-t-0 sm:pt-0 sm:mt-0 sm:w-56 sm:flex-col sm:items-end sm:justify-center sm:gap-1.5'
+                      )}>
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                          {company.payRange || 'Competitive'}
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <span className="flex items-center gap-1">
+                            <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                            <span className="font-medium text-foreground">{company.rating?.toFixed(1) || '4.5'}</span>
+                          </span>
+                          <span>•</span>
+                          <span className="flex items-center gap-1">
+                            <Briefcase className="h-3 w-3 text-muted-foreground" />
+                            <span className="font-medium text-foreground">{company.jobsCount}</span> open roles
+                          </span>
                         </div>
                       </div>
-                    )
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-12 border rounded-xl bg-muted/10">
-                  <Briefcase className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-                  <h3 className="text-sm font-bold">No active public tasks right now</h3>
-                  <p className="text-xs text-muted-foreground">Check back shortly or complete Academy sandbox evaluations for invite-only roles.</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 2: ABOUT */}
-          {activeTab === 'about' && (
-            <div className="space-y-6 max-w-4xl">
-              <div className="p-6 rounded-xl bg-background border space-y-3">
-                <h2 className="text-base font-extrabold tracking-tight">About {company.name}</h2>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  {company.full_description || company.description || `${company.name} is a leading AI platform.`}
-                </p>
-              </div>
-
-              {/* Application Process */}
-              {company.application_process && (
-                <div className="p-6 rounded-xl bg-background border space-y-3">
-                  <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-primary" />
-                    Application Process
-                  </h2>
-                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                    {company.application_process}
-                  </p>
-                </div>
-              )}
-
-              <div className="p-6 rounded-xl bg-background border space-y-3">
-                <h2 className="text-base font-extrabold tracking-tight">Evaluation Philosophy & Culture</h2>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  {company.culture || `${company.name} is dedicated to advancing AI capabilities through high-quality human feedback and evaluation.`}
-                </p>
-              </div>
-
-              <div className="p-6 rounded-xl bg-background border space-y-4">
-                <h2 className="text-base font-extrabold tracking-tight">Contractor Guarantees & Perks</h2>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {company.benefits?.map((benefit, index) => (
-                    <div key={index} className="flex items-start gap-2 text-xs text-muted-foreground">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>{benefit}</span>
                     </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Countries Accepted */}
-              {company.countries_accepted && company.countries_accepted.length > 0 && (
-                <div className="p-6 rounded-xl bg-background border space-y-3">
-                  <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
-                    <Globe className="h-4 w-4 text-primary" />
-                    Countries Accepted
-                  </h2>
-                  <div className="flex flex-wrap gap-2">
-                    {company.countries_accepted.map((country: string) => (
-                      <Badge key={country} variant="outline" className="text-xs">
-                        {country}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="p-6 rounded-xl bg-background border space-y-3">
-                <h2 className="text-base font-extrabold tracking-tight">Official Links & Socials</h2>
-                <div className="flex flex-wrap gap-3">
-                  {company.website_url && (
-                    <a href={company.website_url} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
-                      <Globe className="h-3.5 w-3.5 text-primary" /> Website
-                    </a>
-                  )}
-                  {company.social?.linkedin && (
-                    <a href={company.social.linkedin} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
-                      <FaLinkedin className="h-3.5 w-3.5 text-primary" /> LinkedIn
-                    </a>
-                  )}
-                  {company.social?.twitter && (
-                    <a href={company.social.twitter} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
-                      <FaTwitter className="h-3.5 w-3.5 text-sky-500" /> Twitter
-                    </a>
-                  )}
-                  {company.social?.github && (
-                    <a href={company.social.github} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg border hover:bg-muted text-xs flex items-center gap-1.5">
-                      <FaGithub className="h-3.5 w-3.5" /> GitHub
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 3: REVIEWS & CONTRACTOR EXPERIENCE */}
-          {activeTab === 'reviews' && (
-            <div className="space-y-6 max-w-4xl">
-              {/* Rating Summary Card */}
-              <div className="p-6 rounded-xl bg-background border grid sm:grid-cols-3 gap-6 items-center">
-                <div className="text-center sm:border-r sm:pr-6">
-                  <div className="text-4xl font-black text-foreground">{company.rating?.toFixed(1) || '4.5'}</div>
-                  <div className="flex justify-center gap-0.5 my-1">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className={cn('h-3.5 w-3.5', i < Math.floor(company.rating || 4.5) ? 'text-amber-500 fill-current' : 'text-muted-foreground/30')} />
-                    ))}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">Based on {company.reviewCount || 0} contractor logs</div>
-                </div>
-
-                <div className="sm:col-span-2 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Rubric Clarity & Guidelines</span>
-                    <span className="font-bold">{company.ratingBreakdown?.rubricClarity.toFixed(1) || '4.5'} / 5.0</span>
-                  </div>
-                  <div className="w-full bg-muted h-1.5 rounded-full overflow-hidden">
-                    <div className="bg-primary h-full rounded-full" style={{ width: `${((company.ratingBreakdown?.rubricClarity || 4.5) / 5) * 100}%` }} />
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-muted-foreground">Payout Timeliness</span>
-                    <span className="font-bold">{company.ratingBreakdown?.payoutTimeliness.toFixed(1) || '4.6'} / 5.0</span>
-                  </div>
-                  <div className="w-full bg-muted h-1.5 rounded-full overflow-hidden">
-                    <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${((company.ratingBreakdown?.payoutTimeliness || 4.6) / 5) * 100}%` }} />
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-muted-foreground">Admin & Slack Support</span>
-                    <span className="font-bold">{company.ratingBreakdown?.adminSupport.toFixed(1) || '4.4'} / 5.0</span>
-                  </div>
-                  <div className="w-full bg-muted h-1.5 rounded-full overflow-hidden">
-                    <div className="bg-amber-500 h-full rounded-full" style={{ width: `${((company.ratingBreakdown?.adminSupport || 4.4) / 5) * 100}%` }} />
-                  </div>
-                </div>
-              </div>
-
-              {/* Individual Reviews */}
-              <div className="space-y-3">
-                {[
-                  {
-                    author: 'Dr. Aris V.',
-                    role: 'CoT Math Evaluator',
-                    date: 'Feb 2026',
-                    text: 'The mathematical justification guidelines are clear. Direct payout processing through AI Seeker takes all the friction out of weekly contracting.',
-                    rating: 5,
-                  },
-                  {
-                    author: 'Maya S.',
-                    role: 'Red Teaming Specialist',
-                    date: 'Jan 2026',
-                    text: 'High-quality prompt rubrics with minimal ambiguity. Admins reply quickly on task questions.',
-                    rating: 4,
-                  }
-                ].map((rev, idx) => (
-                  <div key={idx} className="p-4 rounded-xl bg-background border space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className="font-bold text-foreground">{rev.author}</span>
-                        <span className="text-muted-foreground ml-2">• {rev.role}</span>
-                      </div>
-                      <span className="text-[10px] text-muted-foreground">{rev.date}</span>
-                    </div>
-                    <p className="text-muted-foreground leading-normal">{rev.text}</p>
-                  </div>
+                  </Link>
                 ))}
               </div>
-            </div>
-          )}
+            ) : (
+              /* Empty State */
+              <div className="text-center py-16 border rounded-xl bg-muted/10 space-y-3">
+                <div className="w-12 h-12 mx-auto rounded-full bg-muted flex items-center justify-center text-muted-foreground">
+                  <Building2 className="h-6 w-6" />
+                </div>
+                <h3 className="text-base font-bold">No companies found</h3>
+                <p className="text-xs text-muted-foreground max-w-xs mx-auto">
+                  Try searching for different keywords or reset your filters.
+                </p>
+                <Button variant="outline" size="sm" onClick={clearFilters} className="text-xs gap-1.5">
+                  <X className="h-3.5 w-3.5" /> Reset Filters
+                </Button>
+              </div>
+            )}
 
-        </div>
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="mt-8 flex justify-center">
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                  >
+                    Previous
+                  </Button>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum;
+                      if (totalPages <= 5) {
+                        pageNum = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i;
+                      } else {
+                        pageNum = currentPage - 2 + i;
+                      }
+                      return (
+                        <Button
+                          key={pageNum}
+                          variant={currentPage === pageNum ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => setCurrentPage(pageNum)}
+                          className={cn(
+                            'w-9 h-9',
+                            currentPage === pageNum && 'bg-primary text-primary-foreground'
+                          )}
+                        >
+                          {pageNum}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Bento Quick-Stats Summary */}
+        <section className="py-8 border-t bg-muted/10">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-5 rounded-xl bg-card border border-border/50 text-center hover:border-primary/30 transition-all">
+                <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center mx-auto mb-2">
+                  <Building2Icon className="h-4 w-4" />
+                </div>
+                <div className="text-2xl font-bold tracking-tight">{stats?.total || 0}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">Total Platforms</div>
+              </div>
+
+              <div className="p-5 rounded-xl bg-card border border-border/50 text-center hover:border-emerald-500/30 transition-all">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto mb-2">
+                  <ShieldCheck className="h-4 w-4" />
+                </div>
+                <div className="text-2xl font-bold tracking-tight">{stats?.verified || 0}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">Verified Companies</div>
+              </div>
+
+              <div className="p-5 rounded-xl bg-card border border-border/50 text-center hover:border-amber-500/30 transition-all">
+                <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto mb-2">
+                  <BriefcaseIcon className="h-4 w-4" />
+                </div>
+                <div className="text-2xl font-bold tracking-tight">{stats?.totalJobs || 0}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">Active Jobs</div>
+              </div>
+
+              <div className="p-5 rounded-xl bg-card border border-border/50 text-center hover:border-sky-500/30 transition-all">
+                <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-500 flex items-center justify-center mx-auto mb-2">
+                  <TrendingUp className="h-4 w-4" />
+                </div>
+                <div className="text-2xl font-bold tracking-tight">{stats?.hiring || 0}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">Actively Hiring</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Company Preview Dialog */}
+        <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+            {previewCompany && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center font-extrabold text-base text-primary">
+                      {previewCompany.logo_url ? (
+                        <img src={previewCompany.logo_url} alt={previewCompany.name} className="w-6 h-6 object-contain" />
+                      ) : (
+                        previewCompany.name.charAt(0)
+                      )}
+                    </div>
+                    <div>
+                      {previewCompany.name}
+                      <DialogDescription className="flex items-center gap-2 mt-0.5">
+                        {previewCompany.industry || 'AI Platform'}
+                        {previewCompany.is_verified && (
+                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                        )}
+                        {previewCompany.isAvailableInCountry && (
+                          <Badge variant="outline" className="text-[8px] border-emerald-500/30 text-emerald-500 py-0 px-1.5">
+                            Available in your country
+                          </Badge>
+                        )}
+                      </DialogDescription>
+                    </div>
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p className="text-muted-foreground">Headquarters</p>
+                      <p>{previewCompany.headquarters || 'Not specified'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Company Size</p>
+                      <p>{previewCompany.company_size || 'Not specified'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Founded</p>
+                      <p>{previewCompany.founded_year || 'Not specified'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Open Roles</p>
+                      <p className="font-semibold">{previewCompany.jobsCount}</p>
+                    </div>
+                    <div className="col-span-2">
+                      <p className="text-muted-foreground">Pay Range</p>
+                      <p className="font-semibold text-emerald-600 dark:text-emerald-400">{previewCompany.payRange}</p>
+                    </div>
+                    {previewCompany.description && (
+                      <div className="col-span-2">
+                        <p className="text-muted-foreground">About</p>
+                        <p className="text-sm">{previewCompany.description}</p>
+                      </div>
+                    )}
+                    {previewCompany.countries_accepted && previewCompany.countries_accepted.length > 0 && (
+                      <div className="col-span-2">
+                        <p className="text-muted-foreground">Countries Accepted</p>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {previewCompany.countries_accepted.map((country: string) => (
+                            <Badge key={country} variant="outline" className="text-[10px]">
+                              {country}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {previewCompany.categories && previewCompany.categories.length > 0 && (
+                      <div className="col-span-2">
+                        <p className="text-muted-foreground">Categories</p>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {previewCompany.categories.map((cat: string) => (
+                            <Badge key={cat} variant="secondary" className="text-[10px]">
+                              {cat}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {previewCompany.referral_program && (
+                      <div className="col-span-2 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
+                        <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+                          <Gift className="h-4 w-4" />
+                          {previewCompany.referral_program}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex gap-2 pt-4 border-t">
+                    <Link href={`/companies/${previewCompany.slug}`} className="flex-1">
+                      <Button className="w-full gap-2">
+                        <Building2Icon className="h-4 w-4" />
+                        View Company
+                      </Button>
+                    </Link>
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        setSelectedCompanyForAlert(previewCompany);
+                        setIsAlertDialogOpen(true);
+                        setIsPreviewOpen(false);
+                      }}
+                    >
+                      <Bell className="h-4 w-4 mr-2" />
+                      Alert
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => handleShare(previewCompany)}
+                    >
+                      <Share2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
 
         {/* Share Dialog */}
         <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
@@ -1227,20 +1566,20 @@ export default function CompanyDetailPage() {
             <DialogHeader>
               <DialogTitle>Share this company</DialogTitle>
               <DialogDescription>
-                Share {company?.name} with your network
+                Share {shareCompany?.name} with your network
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <div className="flex gap-2">
                 <Input
-                  value={`${window.location.origin}/companies/${company?.slug}`}
+                  value={`${window.location.origin}/companies/${shareCompany?.slug}`}
                   readOnly
                   className="flex-1"
                 />
                 <Button
                   variant="outline"
                   onClick={async () => {
-                    await navigator.clipboard.writeText(`${window.location.origin}/companies/${company?.slug}`);
+                    await navigator.clipboard.writeText(`${window.location.origin}/companies/${shareCompany?.slug}`);
                     addSuccess('Link copied to clipboard');
                     setIsShareDialogOpen(false);
                   }}
@@ -1254,10 +1593,9 @@ export default function CompanyDetailPage() {
                   className="flex-1 gap-2"
                   onClick={() => {
                     window.open(
-                      `https://twitter.com/intent/tweet?text=Check out ${company?.name} - a leading AI platform with ${company?.jobsCount} open roles&url=${window.location.origin}/companies/${company?.slug}`,
+                      `https://twitter.com/intent/tweet?text=Check out ${shareCompany?.name} - a leading AI platform with ${shareCompany?.jobsCount} open roles&url=${window.location.origin}/companies/${shareCompany?.slug}`,
                       '_blank'
                     );
-                    setIsShareDialogOpen(false);
                   }}
                 >
                   <FaTwitter className="h-4 w-4" />
@@ -1268,10 +1606,9 @@ export default function CompanyDetailPage() {
                   className="flex-1 gap-2"
                   onClick={() => {
                     window.open(
-                      `https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/companies/${company?.slug}`,
+                      `https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/companies/${shareCompany?.slug}`,
                       '_blank'
                     );
-                    setIsShareDialogOpen(false);
                   }}
                 >
                   <FaLinkedin className="h-4 w-4" />
@@ -1282,10 +1619,9 @@ export default function CompanyDetailPage() {
                   className="flex-1 gap-2"
                   onClick={() => {
                     window.open(
-                      `mailto:?subject=${company?.name} - AI Platform&body=Check out ${company?.name}: ${window.location.origin}/companies/${company?.slug}`,
+                      `mailto:?subject=${shareCompany?.name} - AI Platform&body=Check out ${shareCompany?.name}: ${window.location.origin}/companies/${shareCompany?.slug}`,
                       '_blank'
                     );
-                    setIsShareDialogOpen(false);
                   }}
                 >
                   <Mail className="h-4 w-4" />
@@ -1302,17 +1638,17 @@ export default function CompanyDetailPage() {
             <DialogHeader>
               <DialogTitle>Create Job Alert</DialogTitle>
               <DialogDescription>
-                Get notified when new jobs at "{company?.name}" are posted.
+                Get notified when new jobs at "{selectedCompanyForAlert?.name}" are posted.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <div className="p-4 bg-muted/30 rounded-lg border border-border/50">
                 <div className="flex items-center gap-3">
-                  <Building2 className="h-5 w-5 text-primary" />
+                  <Building2Icon className="h-5 w-5 text-primary" />
                   <div>
-                    <p className="font-medium">{company?.name}</p>
+                    <p className="font-medium">{selectedCompanyForAlert?.name}</p>
                     <p className="text-sm text-muted-foreground">
-                      {company?.industry || 'AI Platform'} • {company?.jobsCount} open roles
+                      {selectedCompanyForAlert?.industry || 'AI Platform'} • {selectedCompanyForAlert?.jobsCount} open roles
                     </p>
                   </div>
                 </div>
@@ -1325,12 +1661,83 @@ export default function CompanyDetailPage() {
               <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={createCompanyAlert}>
+              <Button
+                onClick={() => {
+                  if (selectedCompanyForAlert) {
+                    createCompanyAlert(selectedCompanyForAlert);
+                  }
+                }}
+              >
                 Create Alert
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Mobile Filter Drawer */}
+        {isMobileFilterOpen && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity" onClick={() => setIsMobileFilterOpen(false)}>
+            <div className="fixed bottom-0 left-0 right-0 max-h-[85vh] bg-background rounded-t-2xl border-t border-border shadow-2xl p-5 overflow-y-auto">
+              <div className="flex items-center justify-between pb-4 mb-4 border-b border-border/50">
+                <h3 className="font-semibold text-base">Filter Companies</h3>
+                <button onClick={() => setIsMobileFilterOpen(false)} className="p-1 rounded-md text-muted-foreground hover:text-foreground">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="space-y-6">
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Industry</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {INDUSTRIES.slice(0, 6).map((industry) => (
+                      <button
+                        key={industry}
+                        onClick={() => setSelectedIndustry(industry)}
+                        className={cn(
+                          'px-3 py-1.5 rounded-md text-xs font-medium border',
+                          selectedIndustry === industry
+                            ? 'bg-primary text-primary-foreground border-primary'
+                            : 'bg-muted/40 border-border/60'
+                        )}
+                      >
+                        {industry}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Company Size</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {COMPANY_SIZES.map((size) => (
+                      <button
+                        key={size}
+                        onClick={() => setSelectedSize(size)}
+                        className={cn(
+                          'px-3 py-1.5 rounded-md text-xs font-medium border',
+                          selectedSize === size
+                            ? 'bg-primary text-primary-foreground border-primary'
+                            : 'bg-muted/40 border-border/60'
+                        )}
+                      >
+                        {size === 'All' ? 'All' : size}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 pt-4 border-t border-border/50">
+                  <Button variant="outline" onClick={clearFilters} className="flex-1">
+                    Reset
+                  </Button>
+                  <Button onClick={() => setIsMobileFilterOpen(false)} className="flex-1">
+                    Show Results
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </TooltipProvider>
   );
