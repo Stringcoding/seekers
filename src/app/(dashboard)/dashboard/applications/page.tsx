@@ -194,7 +194,6 @@ interface Application {
     slug: string;
     company_id: string;
     location: string | null;
-    salary: string | null;
     salary_min: number | null;
     salary_max: number | null;
     salary_currency: string | null;
@@ -404,7 +403,6 @@ function ApplicationCard({ application, onView, onWithdraw }: ApplicationCardPro
 
   const formatSalary = () => {
     if (!job) return 'N/A';
-    if (job.salary) return job.salary;
     if (job.salary_min && job.salary_max) {
       const currency = job.salary_currency || '$';
       return `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
@@ -624,7 +622,7 @@ export default function ApplicationsPage() {
     setIsLoading(true);
 
     try {
-      // ✅ FIXED: Removed 'website' and 'description' from companies select
+      // ✅ FIXED: Removed 'salary' column (doesn't exist), using salary_min and salary_max
       let query = supabase
         .from('applications')
         .select(`
@@ -644,7 +642,6 @@ export default function ApplicationsPage() {
             slug,
             company_id,
             location,
-            salary,
             salary_min,
             salary_max,
             salary_currency,
@@ -749,7 +746,7 @@ export default function ApplicationsPage() {
 
       if (error) throw error;
 
-      // ✅ FIXED: Transform data without website and description
+      // ✅ FIXED: Transform data without 'salary' column
       const transformedData: Application[] = (data || []).map((item: any) => {
         const jobData = item.jobs;
         const job = jobData ? {
@@ -758,7 +755,6 @@ export default function ApplicationsPage() {
           slug: jobData.slug || '',
           company_id: jobData.company_id || '',
           location: jobData.location || null,
-          salary: jobData.salary || null,
           salary_min: jobData.salary_min || null,
           salary_max: jobData.salary_max || null,
           salary_currency: jobData.salary_currency || null,
@@ -924,7 +920,9 @@ export default function ApplicationsPage() {
         app.jobs?.is_remote ? 'Yes' : 'No',
         EMPLOYMENT_TYPES[app.jobs?.employment_type || ''] || app.jobs?.employment_type || 'N/A',
         EXPERIENCE_LEVELS[app.jobs?.experience_level || ''] || app.jobs?.experience_level || 'N/A',
-        app.jobs?.salary || 'Competitive',
+        app.jobs?.salary_min && app.jobs?.salary_max 
+          ? `${app.jobs.salary_currency || '$'}${app.jobs.salary_min} - ${app.jobs.salary_currency || '$'}${app.jobs.salary_max}`
+          : 'Competitive',
         app.notes || '',
       ]);
 
@@ -969,7 +967,6 @@ export default function ApplicationsPage() {
 
   const formatSalary = (job: any) => {
     if (!job) return 'N/A';
-    if (job.salary) return job.salary;
     if (job.salary_min && job.salary_max) {
       const currency = job.salary_currency || '$';
       return `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
