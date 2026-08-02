@@ -198,7 +198,6 @@ interface SavedJob {
   jobs: {
     id: string;
     title: string | null;
-    company: string | null;
     company_id: string | null;
     location: string | null;
     salary: string | null;
@@ -208,7 +207,11 @@ interface SavedJob {
     slug: string | null;
     is_remote: boolean;
     is_featured: boolean;
-    type: string | null;
+    employment_type: string | null;
+    companies: {
+      name: string;
+      logo_url: string | null;
+    } | null;
   } | null;
 }
 
@@ -220,7 +223,6 @@ interface Application {
   jobs: {
     id: string;
     title: string | null;
-    company: string | null;
     company_id: string | null;
     location: string | null;
     salary: string | null;
@@ -230,7 +232,11 @@ interface Application {
     slug: string | null;
     is_remote: boolean;
     is_featured: boolean;
-    type: string | null;
+    employment_type: string | null;
+    companies: {
+      name: string;
+      logo_url: string | null;
+    } | null;
   } | null;
 }
 
@@ -356,7 +362,7 @@ export default function DashboardPage() {
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
 
   // ============================================
-  // FETCH DASHBOARD DATA
+  // FETCH DASHBOARD DATA - FIXED
   // ============================================
 
   const fetchDashboardData = useCallback(async () => {
@@ -375,7 +381,7 @@ export default function DashboardPage() {
       if (profileError) throw profileError;
       setProfile(profileData);
 
-      // 2. Fetch stats
+      // 2. Fetch stats - Fixed: removed 'offered' from status list
       const [
         savedCount,
         appCount,
@@ -388,7 +394,7 @@ export default function DashboardPage() {
         supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
         supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'pending'),
         supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'reviewed'),
-        supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).in('status', ['hired', 'offered', 'accepted']),
+        supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).in('status', ['hired', 'accepted']),
         supabase.from('notifications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('is_read', false),
       ]);
 
@@ -416,7 +422,7 @@ export default function DashboardPage() {
         profileCompletion: completion,
       });
 
-      // 3. Fetch saved jobs - ✅ Fixed data transformation
+      // 3. Fetch saved jobs - FIXED: Use company_id instead of company
       const { data: savedJobsData, error: savedJobsError } = await supabase
         .from('saved_jobs')
         .select(`
@@ -426,7 +432,6 @@ export default function DashboardPage() {
           jobs:job_id (
             id,
             title,
-            company,
             company_id,
             location,
             salary,
@@ -436,7 +441,11 @@ export default function DashboardPage() {
             slug,
             is_remote,
             is_featured,
-            type
+            employment_type,
+            companies:company_id (
+              name,
+              logo_url
+            )
           )
         `)
         .eq('user_id', user.id)
@@ -445,16 +454,36 @@ export default function DashboardPage() {
 
       if (savedJobsError) throw savedJobsError;
 
-      // ✅ Properly transform the data - extract job from array
-      const transformedSavedJobs: SavedJob[] = (savedJobsData || []).map((item: any) => ({
-        id: item.id || '',
-        job_id: item.job_id || '',
-        created_at: item.created_at || new Date().toISOString(),
-        jobs: item.jobs && item.jobs.length > 0 ? item.jobs[0] : null,
-      }));
+      // Transform saved jobs data
+      const transformedSavedJobs: SavedJob[] = (savedJobsData || []).map((item: any) => {
+        const jobData = item.jobs;
+        return {
+          id: item.id || '',
+          job_id: item.job_id || '',
+          created_at: item.created_at || new Date().toISOString(),
+          jobs: jobData ? {
+            id: jobData.id || '',
+            title: jobData.title || '',
+            company_id: jobData.company_id || '',
+            location: jobData.location || null,
+            salary: jobData.salary || null,
+            salary_min: jobData.salary_min || null,
+            salary_max: jobData.salary_max || null,
+            salary_currency: jobData.salary_currency || null,
+            slug: jobData.slug || null,
+            is_remote: jobData.is_remote || false,
+            is_featured: jobData.is_featured || false,
+            employment_type: jobData.employment_type || null,
+            companies: jobData.companies ? {
+              name: jobData.companies.name || '',
+              logo_url: jobData.companies.logo_url || null,
+            } : null,
+          } : null,
+        };
+      });
       setSavedJobs(transformedSavedJobs);
 
-      // 4. Fetch recent applications - ✅ Fixed data transformation
+      // 4. Fetch recent applications - FIXED: Use company_id instead of company
       const { data: applicationsData, error: applicationsError } = await supabase
         .from('applications')
         .select(`
@@ -465,7 +494,6 @@ export default function DashboardPage() {
           jobs:job_id (
             id,
             title,
-            company,
             company_id,
             location,
             salary,
@@ -475,7 +503,11 @@ export default function DashboardPage() {
             slug,
             is_remote,
             is_featured,
-            type
+            employment_type,
+            companies:company_id (
+              name,
+              logo_url
+            )
           )
         `)
         .eq('user_id', user.id)
@@ -484,14 +516,34 @@ export default function DashboardPage() {
 
       if (applicationsError) throw applicationsError;
 
-      // ✅ Properly transform the data - extract job from array
-      const transformedApplications: Application[] = (applicationsData || []).map((item: any) => ({
-        id: item.id || '',
-        job_id: item.job_id || '',
-        status: item.status || 'pending',
-        applied_at: item.applied_at || new Date().toISOString(),
-        jobs: item.jobs && item.jobs.length > 0 ? item.jobs[0] : null,
-      }));
+      // Transform applications data
+      const transformedApplications: Application[] = (applicationsData || []).map((item: any) => {
+        const jobData = item.jobs;
+        return {
+          id: item.id || '',
+          job_id: item.job_id || '',
+          status: item.status || 'pending',
+          applied_at: item.applied_at || new Date().toISOString(),
+          jobs: jobData ? {
+            id: jobData.id || '',
+            title: jobData.title || '',
+            company_id: jobData.company_id || '',
+            location: jobData.location || null,
+            salary: jobData.salary || null,
+            salary_min: jobData.salary_min || null,
+            salary_max: jobData.salary_max || null,
+            salary_currency: jobData.salary_currency || null,
+            slug: jobData.slug || null,
+            is_remote: jobData.is_remote || false,
+            is_featured: jobData.is_featured || false,
+            employment_type: jobData.employment_type || null,
+            companies: jobData.companies ? {
+              name: jobData.companies.name || '',
+              logo_url: jobData.companies.logo_url || null,
+            } : null,
+          } : null,
+        };
+      });
       setRecentApplications(transformedApplications);
 
       // 5. Fetch notifications
@@ -678,7 +730,6 @@ export default function DashboardPage() {
       shortlisted: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
       rejected: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
       hired: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
-      offered: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
       accepted: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
     };
     return colors[status] || 'bg-muted/30 text-muted-foreground border-border/50';
@@ -1027,39 +1078,45 @@ export default function DashboardPage() {
 
                 {savedJobs.length > 0 ? (
                   <div className="space-y-4">
-                    {savedJobs.map((savedJob) => (
-                      <div key={savedJob.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <h4 className="font-semibold text-sm">{savedJob.jobs?.title || 'Untitled Role'}</h4>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                              {savedJob.jobs?.company || 'Company'} • {savedJob.jobs?.is_remote ? 'Remote' : savedJob.jobs?.location || 'On-site'}
-                            </p>
-                            <p className="text-xs text-primary font-medium mt-1.5">{savedJob.jobs?.salary || 'Salary not listed'}</p>
+                    {savedJobs.map((savedJob) => {
+                      const job = savedJob.jobs;
+                      const company = job?.companies;
+                      return (
+                        <div key={savedJob.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <h4 className="font-semibold text-sm">{job?.title || 'Untitled Role'}</h4>
+                              <p className="text-xs text-muted-foreground mt-0.5">
+                                {company?.name || 'Company'} • {job?.is_remote ? 'Remote' : job?.location || 'On-site'}
+                              </p>
+                              <p className="text-xs text-primary font-medium mt-1.5">
+                                {job?.salary || 'Salary not listed'}
+                              </p>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleRemoveSavedJob(savedJob.id)}
+                              className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-xl"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
                           </div>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleRemoveSavedJob(savedJob.id)}
-                            className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-xl"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
+                            {job?.slug && (
+                              <Link href={`/jobs/${job.slug}`}>
+                                <Button size="sm" className="rounded-xl h-8 text-xs gap-1">
+                                  <Eye className="h-3.5 w-3.5" /> View Role
+                                </Button>
+                              </Link>
+                            )}
+                            <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs gap-1 border-border/60">
+                              <Briefcase className="h-3.5 w-3.5" /> Apply
+                            </Button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
-                          {savedJob.jobs?.slug && (
-                            <Link href={`/jobs/${savedJob.jobs.slug}`}>
-                              <Button size="sm" className="rounded-xl h-8 text-xs gap-1">
-                                <Eye className="h-3.5 w-3.5" /> View Role
-                              </Button>
-                            </Link>
-                          )}
-                          <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs gap-1 border-border/60">
-                            <Briefcase className="h-3.5 w-3.5" /> Apply
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="text-center py-12">
@@ -1092,14 +1149,16 @@ export default function DashboardPage() {
                 {recentApplications.length > 0 ? (
                   <div className="space-y-4">
                     {recentApplications.map((app) => {
+                      const job = app.jobs;
+                      const company = job?.companies;
                       const status = app.status || 'pending';
                       return (
                         <div key={app.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
                           <div className="flex items-start justify-between">
                             <div>
-                              <h4 className="font-semibold text-sm">{app.jobs?.title || 'Position'}</h4>
+                              <h4 className="font-semibold text-sm">{job?.title || 'Position'}</h4>
                               <p className="text-xs text-muted-foreground mt-0.5">
-                                {app.jobs?.company || 'Company'} • {app.jobs?.is_remote ? 'Remote' : app.jobs?.location || 'On-site'}
+                                {company?.name || 'Company'} • {job?.is_remote ? 'Remote' : job?.location || 'On-site'}
                               </p>
 
                               <div className="flex items-center gap-2.5 mt-2.5">
@@ -1112,8 +1171,8 @@ export default function DashboardPage() {
                               </div>
                             </div>
 
-                            {app.jobs?.slug && (
-                              <Link href={`/jobs/${app.jobs.slug}`}>
+                            {job?.slug && (
+                              <Link href={`/jobs/${job.slug}`}>
                                 <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs border-border/60 gap-1">
                                   <Eye className="h-3.5 w-3.5" /> View Posting
                                 </Button>
