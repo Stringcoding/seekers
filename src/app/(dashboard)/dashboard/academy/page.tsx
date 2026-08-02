@@ -22,6 +22,77 @@ import {
   TrendingUp,
   Sparkles,
   ChevronRight,
+  Rocket,
+  User,
+  Settings,
+  LogOut,
+  Bell,
+  Menu,
+  X,
+  Home,
+  Search,
+  Filter,
+  Plus,
+  Trash2,
+  Edit,
+  Copy,
+  Share2,
+  ExternalLink,
+  Download,
+  Upload,
+  Printer,
+  ChevronDown,
+  ChevronUp,
+  MoreVertical,
+  Sliders,
+  PieChart,
+  LineChart,
+  Activity,
+  Info,
+  MapPin,
+  DollarSign,
+  Globe,
+  Building2,
+  Shield,
+  Zap,
+  Crown,
+  Medal,
+  Trophy,
+  Diamond,
+  Gem,
+  HelpCircle,
+  LifeBuoy,
+  Gift,
+  MessageCircle,
+  Brain,
+  Code,
+  PenTool,
+  Languages,
+  Bot,
+  Cpu,
+  Network,
+  Database,
+  Cloud,
+  Lock,
+  Smartphone,
+  Tablet,
+  Laptop,
+  Monitor,
+  Sun,
+  Moon,
+  Palette,
+  AtSign,
+  Hash,
+  Link2,
+  Globe2,
+  MapPin as MapPinIcon,
+  Phone,
+  Mail,
+  Sparkle,
+  Stars,
+  Target,
+  Flame,
+  Timer,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -178,16 +249,36 @@ export default function MyLearningPage() {
 
   const getStatusBadge = (enrollment: Enrollment) => {
     if (enrollment.status === 'completed') {
-      return <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Completed ✅</Badge>;
+      return (
+        <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+          <CheckCircle2 className="h-3 w-3 mr-1" />
+          Completed
+        </Badge>
+      );
     }
     if (enrollment.status === 'active') {
       if (enrollment.progress === 0) {
-        return <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">Not Started</Badge>;
+        return (
+          <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">
+            <Clock className="h-3 w-3 mr-1" />
+            Not Started
+          </Badge>
+        );
       }
-      return <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20">In Progress</Badge>;
+      return (
+        <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20">
+          <TrendingUp className="h-3 w-3 mr-1" />
+          In Progress
+        </Badge>
+      );
     }
     if (enrollment.status === 'expired') {
-      return <Badge className="bg-rose-500/10 text-rose-500 border-rose-500/20">Expired</Badge>;
+      return (
+        <Badge className="bg-rose-500/10 text-rose-500 border-rose-500/20">
+          <AlertCircle className="h-3 w-3 mr-1" />
+          Expired
+        </Badge>
+      );
     }
     return <Badge variant="outline">Dropped</Badge>;
   };
@@ -311,7 +402,11 @@ export default function MyLearningPage() {
                     {/* Course Image */}
                     <div className="w-24 h-24 rounded-lg bg-muted/20 flex items-center justify-center overflow-hidden flex-shrink-0">
                       {course.cover_image ? (
-                        <img src={course.cover_image} alt={course.title} className="w-full h-full object-cover" />
+                        <img
+                          src={course.cover_image}
+                          alt={course.title}
+                          className="w-full h-full object-cover"
+                        />
                       ) : (
                         <BookOpen className="h-8 w-8 text-muted-foreground/30" />
                       )}
@@ -321,10 +416,17 @@ export default function MyLearningPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <Link href={`/academy/${course.slug}`} className="hover:text-primary transition-colors">
-                            <h3 className="font-bold text-lg line-clamp-1">{course.title}</h3>
+                          <Link
+                            href={`/academy/${course.slug}`}
+                            className="hover:text-primary transition-colors"
+                          >
+                            <h3 className="font-bold text-lg line-clamp-1">
+                              {course.title}
+                            </h3>
                           </Link>
-                          <p className="text-sm text-muted-foreground line-clamp-1">{course.description}</p>
+                          <p className="text-sm text-muted-foreground line-clamp-1">
+                            {course.description}
+                          </p>
                           <div className="flex flex-wrap items-center gap-2 mt-1">
                             <Badge className={getLevelColor(course.level)}>
                               {course.level}
@@ -333,11 +435,13 @@ export default function MyLearningPage() {
                               {course.category}
                             </Badge>
                             <span className="text-xs text-muted-foreground">
+                              <Clock className="h-3 w-3 inline mr-0.5" />
                               {course.duration}
                             </span>
                             {course.instructor && (
                               <span className="text-xs text-muted-foreground">
-                                • {course.instructor}
+                                • <User className="h-3 w-3 inline mr-0.5" />
+                                {course.instructor}
                               </span>
                             )}
                           </div>
@@ -358,13 +462,14 @@ export default function MyLearningPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2 border-t border-border/30">
                         <div className="flex items-center gap-3 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
+                            <Calendar className="h-3 w-3" />
                             Enrolled {getTimeAgo(enrollment.enrolled_at)}
                           </span>
                           {enrollment.expires_at && (
                             <span className="flex items-center gap-1">
-                              <Calendar className="h-3 w-3" />
-                              Access until {new Date(enrollment.expires_at).toLocaleDateString()}
+                              <Clock className="h-3 w-3" />
+                              Access until{' '}
+                              {new Date(enrollment.expires_at).toLocaleDateString()}
                             </span>
                           )}
                           <span className="flex items-center gap-1">
