@@ -1,4 +1,5 @@
 // app/page.tsx
+
 import { createClient } from '@/lib/supabase/server';
 import { JobSearch } from '@/components/jobs/job-search';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,7 @@ import {
   ChevronRight,
   Loader2,
   DollarSign,
+  GraduationCap,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -757,6 +759,46 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
                 <BriefcaseIcon className="h-4 w-4 text-primary" />
                 <span className="text-muted-foreground">Open Roles:</span>
                 <span className="font-semibold text-foreground">{stats.total_jobs} available</span>
+              </div>
+            </div>
+
+            {/* ✅ NEW: Join AI Job Training Button */}
+            <div className="flex flex-wrap justify-center items-center gap-4 mt-6">
+              <Link href="/academy">
+                <Button 
+                  size="lg" 
+                  className="gap-2.5 rounded-2xl bg-gradient-to-r from-primary via-primary/90 to-indigo-500 hover:from-primary/90 hover:to-indigo-600 text-primary-foreground font-bold shadow-2xl shadow-primary/30 transition-all duration-300 hover:scale-[1.02] px-8 py-6 text-base"
+                >
+                  <GraduationCap className="h-5 w-5" />
+                  Join AI Job Training
+                  <Sparkles className="h-4 w-4 animate-pulse" />
+                </Button>
+              </Link>
+              <Link href="/jobs">
+                <Button 
+                  variant="outline" 
+                  size="lg"
+                  className="gap-2 rounded-2xl border-2 border-primary/30 hover:border-primary/60 bg-card/40 backdrop-blur-sm hover:bg-primary/10 font-semibold px-8 py-6 text-base"
+                >
+                  Browse All Jobs
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
+
+            {/* Trust Badges */}
+            <div className="flex flex-wrap justify-center items-center gap-6 mt-6 text-[11px] text-muted-foreground font-medium">
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                <span>100% Free Access</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Shield className="h-3.5 w-3.5 text-primary" />
+                <span>Verified Employers</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Users className="h-3.5 w-3.5 text-sky-400" />
+                <span>{stats.total_users}+ Community</span>
               </div>
             </div>
           </div>
