@@ -771,9 +771,11 @@ export default function DashboardLayout({
           </div>
         </header>
 
-        {/* Page Content */}
-        <main className="p-4 md:p-6">
-          {children}
+        {/* ✅ Page Content - Full Width */}
+        <main className="p-4 md:p-6 w-full">
+          <div className="w-full">
+            {children}
+          </div>
         </main>
       </div>
     </div>
