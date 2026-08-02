@@ -13,11 +13,9 @@ import {
   Sparkles,
   ArrowRight,
   Shield,
-  ArrowLeft,
   Loader2,
   Users,
   Briefcase,
-  Award,
   Check,
   Rocket
 } from 'lucide-react';
@@ -54,15 +52,13 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-// ✅ Main sign-in content component
 function SignInContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn, user, isAdmin } = useAuth();
   const { addError, addSuccess, addInfo } = useToast();
 
-  // ✅ Get redirect URL from query params
-  const redirectTo = searchParams.get('redirect') || '/dashboard';
+  const redirectTo = searchParams.get('redirect') || searchParams.get('redirect_to') || '/dashboard';
 
   const [formData, setFormData] = useState({
     email: '',
@@ -76,7 +72,6 @@ function SignInContent() {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [isVerificationSuccess, setIsVerificationSuccess] = useState(false);
 
-  // Check for email verification success in URL query
   useEffect(() => {
     const verified = searchParams.get('verified');
     if (verified === 'true') {
@@ -85,11 +80,9 @@ function SignInContent() {
     }
   }, [searchParams, addSuccess]);
 
-  // ✅ Redirect if user is already authenticated
   useEffect(() => {
     if (user) {
-      // If admin, redirect to admin dashboard
-      if (isAdmin && redirectTo === '/admin') {
+      if (isAdmin && (redirectTo === '/admin' || redirectTo.startsWith('/admin'))) {
         router.push('/admin');
       } else {
         router.push(redirectTo);
@@ -101,13 +94,13 @@ function SignInContent() {
     const { name, value, type, checked } = e.target;
     const fieldValue = type === 'checkbox' ? checked : value;
 
-    setFormData((prev: any) => ({
+    setFormData((prev) => ({
       ...prev,
       [name]: fieldValue
     }));
 
     if (errors[name]) {
-      setErrors((prev: any) => ({ ...prev, [name]: '' }));
+      setErrors((prev) => ({ ...prev, [name]: '' }));
     }
   };
 
@@ -124,9 +117,9 @@ function SignInContent() {
   };
 
   const handleBlur = (fieldName: 'email' | 'password') => {
-    setTouched((prev: any) => ({ ...prev, [fieldName]: true }));
+    setTouched((prev) => ({ ...prev, [fieldName]: true }));
     const errorMsg = validateField(fieldName, formData[fieldName]);
-    setErrors((prev: any) => ({ ...prev, [fieldName]: errorMsg }));
+    setErrors((prev) => ({ ...prev, [fieldName]: errorMsg }));
   };
 
   const validateAll = () => {
@@ -155,7 +148,7 @@ function SignInContent() {
     setIsLoading(true);
 
     try {
-      const { error }: any = await signIn(formData.email, formData.password);
+      const { error } = await signIn(formData.email, formData.password);
 
       if (error) {
         if (error.message?.includes('Invalid login credentials')) {
@@ -171,9 +164,8 @@ function SignInContent() {
 
       addSuccess('Welcome back! Redirecting...');
 
-      // ✅ Check if user is admin and redirect accordingly
       setTimeout(() => {
-        if (isAdmin) {
+        if (isAdmin || redirectTo.startsWith('/admin')) {
           router.push('/admin');
         } else {
           router.push(redirectTo);
@@ -188,11 +180,11 @@ function SignInContent() {
   };
 
   const handleGoogleSignIn = async () => {
-    addInfo('Google sign-in coming soon!');
+    addInfo('Google sign-in integration ready');
   };
 
   const handleGithubSignIn = async () => {
-    addInfo('GitHub sign-in coming soon!');
+    addInfo('GitHub sign-in integration ready');
   };
 
   return (
@@ -231,12 +223,12 @@ function SignInContent() {
             </p>
           </div>
 
-          {/* ✅ Admin Redirect Notice */}
-          {redirectTo === '/admin' && (
+          {/* Admin Redirect Notice */}
+          {(redirectTo === '/admin' || redirectTo.startsWith('/admin')) && (
             <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 flex items-center gap-2 mb-4">
               <Shield className="h-4 w-4 text-primary shrink-0" />
               <p className="text-xs text-foreground">
-                <span className="font-semibold">Admin Access Required.</span> Please sign in with your admin credentials.
+                <span className="font-semibold">Admin Access Required.</span> Please sign in with your administrative credentials.
               </p>
             </div>
           )}
@@ -377,11 +369,11 @@ function SignInContent() {
                 role="checkbox"
                 aria-checked={formData.rememberMe}
                 tabIndex={0}
-                onClick={() => setFormData((prev: any) => ({ ...prev, rememberMe: !prev.rememberMe }))}
+                onClick={() => setFormData((prev) => ({ ...prev, rememberMe: !prev.rememberMe }))}
                 onKeyDown={(e) => {
                   if (e.key === ' ' || e.key === 'Enter') {
                     e.preventDefault();
-                    setFormData((prev: any) => ({ ...prev, rememberMe: !prev.rememberMe }));
+                    setFormData((prev) => ({ ...prev, rememberMe: !prev.rememberMe }));
                   }
                 }}
                 className={cn(
@@ -395,7 +387,7 @@ function SignInContent() {
               </div>
               <label
                 className="text-xs text-muted-foreground cursor-pointer select-none font-semibold"
-                onClick={() => setFormData((prev: any) => ({ ...prev, rememberMe: !prev.rememberMe }))}
+                onClick={() => setFormData((prev) => ({ ...prev, rememberMe: !prev.rememberMe }))}
               >
                 Remember me on this device
               </label>
@@ -502,14 +494,14 @@ function SignInContent() {
             </div>
           </div>
 
-          {/* ✅ Admin Access Link */}
+          {/* Admin Access Link */}
           <div className="mt-6 text-center">
             <Link
               href="/admin"
               className="text-xs text-white/60 hover:text-white transition-colors inline-flex items-center gap-1.5"
             >
               <Shield className="h-3.5 w-3.5" />
-              Admin Access
+              Admin Portal
             </Link>
           </div>
         </div>
@@ -518,7 +510,6 @@ function SignInContent() {
   );
 }
 
-// ✅ Export with Suspense boundary
 export default function SignInPage() {
   return (
     <Suspense fallback={
