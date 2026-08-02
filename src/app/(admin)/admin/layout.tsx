@@ -196,12 +196,12 @@ interface SidebarProps {
   onMobileMenuClose: () => void;
 }
 
-function Sidebar({ 
-  isCollapsed, 
-  onToggle, 
-  pathname, 
-  isMobileMenuOpen, 
-  onMobileMenuClose 
+function Sidebar({
+  isCollapsed,
+  onToggle,
+  pathname,
+  isMobileMenuOpen,
+  onMobileMenuClose,
 }: SidebarProps) {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
 
@@ -234,7 +234,6 @@ function Sidebar({
     }
   };
 
-  // ✅ Handle navigation click - closes mobile menu
   const handleNavClick = () => {
     if (isMobileMenuOpen) {
       onMobileMenuClose();
@@ -272,7 +271,6 @@ function Sidebar({
             isCollapsed ? "rotate-90" : "rotate-0"
           )} />
         </Button>
-        {/* Mobile close button */}
         {isMobileMenuOpen && (
           <Button
             variant="ghost"
@@ -430,31 +428,43 @@ export default function AdminLayout({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // Check admin access
+  // ✅ FIXED: Check auth and redirect to sign-in if not authenticated
   useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push('/');
+    // If auth is still loading, wait
+    if (authLoading) return;
+
+    // If user is not logged in, redirect to sign-in
+    if (!user) {
+      addError('Please sign in to access the admin panel');
+      router.push('/sign-in');
+      return;
+    }
+
+    // If user is logged in but not admin, redirect to home
+    if (user && !isAdmin) {
       addError('Access denied. Admin privileges required.');
+      router.push('/');
+      return;
     }
   }, [user, authLoading, isAdmin, router, addError]);
+
+  // Close mobile menu on route change
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [pathname]);
 
   // Handle logout
   const handleLogout = async () => {
     try {
       await signOut();
-      router.push('/');
       addSuccess('Logged out successfully');
+      router.push('/');
     } catch (error) {
       addError('Failed to logout');
     }
   };
 
-  // ✅ Close mobile menu when route changes
-  useEffect(() => {
-    setIsMobileMenuOpen(false);
-  }, [pathname]);
-
-  // Loading state
+  // ✅ Show loading state while checking auth
   if (authLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -470,7 +480,8 @@ export default function AdminLayout({
     );
   }
 
-  if (!isAdmin) {
+  // ✅ Don't render anything if not logged in or not admin (will redirect in useEffect)
+  if (!user || !isAdmin) {
     return null;
   }
 
@@ -484,7 +495,7 @@ export default function AdminLayout({
 
   return (
     <div className="flex min-h-screen bg-background">
-      {/* ✅ Mobile Menu Overlay */}
+      {/* Mobile Menu Overlay */}
       {isMobileMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 lg:hidden"
@@ -492,7 +503,7 @@ export default function AdminLayout({
         />
       )}
 
-      {/* ✅ Sidebar - Mobile responsive */}
+      {/* Sidebar - Mobile responsive */}
       <div
         className={cn(
           "fixed lg:sticky top-0 z-50 h-screen transition-transform duration-300",
@@ -517,7 +528,7 @@ export default function AdminLayout({
         <header className="sticky top-0 z-30 border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <div className="flex h-16 items-center justify-between px-4">
             <div className="flex items-center gap-3">
-              {/* ✅ Mobile Menu Toggle */}
+              {/* Mobile Menu Toggle */}
               <Button
                 variant="ghost"
                 size="icon"
@@ -575,6 +586,7 @@ export default function AdminLayout({
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="flex items-center gap-2 h-9 px-2">
                     <Avatar className="h-8 w-8">
+                      <AvatarImage src={user?.user_metadata?.avatar_url} />
                       <AvatarFallback className="bg-primary/10 text-primary text-xs">
                         {user?.email?.[0]?.toUpperCase() || 'A'}
                       </AvatarFallback>
@@ -620,8 +632,10 @@ export default function AdminLayout({
         </header>
 
         {/* Page Content */}
-        <main className="p-4 md:p-6">
-          {children}
+        <main className="flex-1 overflow-y-auto bg-background/50">
+          <div className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-6 w-full">
+            {children}
+          </div>
         </main>
       </div>
     </div>
