@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-    // Core icons
     Briefcase,
     Search,
     Grid3x3,
@@ -47,11 +46,11 @@ import {
     CheckCircle2,
     BadgeCheck,
     Sparkles,
-    Mail,           // ✅ Added - for share dialog email
-    ArrowRight,     // ✅ Added - for links
-    ChevronRight,   // ✅ Added - for breadcrumb
-    Bookmark,       // ✅ Added - for save/unsave
-    BookmarkCheck,  // ✅ Added - for saved state
+    Mail,
+    ArrowRight,
+    ChevronRight,
+    Bookmark,
+    BookmarkCheck,
 } from 'lucide-react';
 import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
@@ -87,7 +86,7 @@ import {
 } from '@/components/ui/dialog';
 
 // =============================================
-// TYPES - FULLY MATCHING YOUR SCHEMA
+// TYPES
 // =============================================
 
 interface Job {
@@ -108,7 +107,7 @@ interface Job {
     postedTime: string;
     type: 'contract' | 'full-time' | 'part-time' | 'one-time-gig' | 'freelance';
     category: string[];
-    categoryArray: string[]; // From jobs.category column
+    categoryArray: string[];
     isFeatured: boolean;
     isRemote: boolean;
     isUrgent: boolean;
@@ -142,7 +141,7 @@ interface CategoryStats {
 }
 
 // =============================================
-// CONSTANTS
+// CONSTANTS & HELPERS
 // =============================================
 
 const CATEGORY_INFO: Record<string, CategoryInfo> = {
@@ -267,10 +266,6 @@ const getCategoryDisplayName = (slug: string): string => {
     return CATEGORY_INFO[slug]?.name || slug.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase());
 };
 
-// =============================================
-// SALARY HELPER
-// =============================================
-
 const SALARY_TYPE_LABELS: Record<string, string> = {
     hourly: '/hr',
     yearly: '/yr',
@@ -361,7 +356,7 @@ export default function CategoryPage() {
     }, [searchQuery]);
 
     // ============================================
-    // FETCH CATEGORY JOBS - FULLY ENHANCED
+    // FETCH CATEGORY JOBS
     // ============================================
 
     const fetchCategoryJobs = useCallback(async () => {
@@ -369,7 +364,6 @@ export default function CategoryPage() {
         setIsRefreshing(false);
 
         try {
-            // 1. Get category ID from slug
             const { data: categoryData, error: categoryError } = await supabase
                 .from('categories')
                 .select('id, name, icon, description')
@@ -386,7 +380,6 @@ export default function CategoryPage() {
                 name: categoryData.name,
             });
 
-            // 2. Get jobs linked to this category via job_categories
             const { data: jobCategoryData, error: jobCategoryError } = await supabase
                 .from('job_categories')
                 .select('job_id')
@@ -403,7 +396,6 @@ export default function CategoryPage() {
                 return;
             }
 
-            // 3. Get job details with company info - ✅ FIXED: removed 'salary', added status/expires filters
             const { data: jobsData, error: jobsError } = await supabase
                 .from('jobs')
                 .select(`
@@ -446,7 +438,6 @@ export default function CategoryPage() {
 
             if (jobsError) throw jobsError;
 
-            // 4. Get categories for each job and combine with category array
             const jobsWithCategories = await Promise.all(
                 (jobsData || []).map(async (job: any) => {
                     const { data: catData } = await supabase
@@ -462,7 +453,6 @@ export default function CategoryPage() {
                     const categories = catData?.map((item: any) => item.categories?.name).filter(Boolean) || ['General'];
                     const categoryArray = job.category || [];
 
-                    // Calculate posted time
                     const postedDate = new Date(job.posted_at);
                     const now = new Date();
                     const diffMs = now.getTime() - postedDate.getTime();
@@ -479,7 +469,6 @@ export default function CategoryPage() {
                         postedTime = `${diffMins}m ago`;
                     }
 
-                    // Format salary using helper
                     const salaryDisplay = formatSalaryDisplay(
                         job.salary_min,
                         job.salary_max,
@@ -505,7 +494,6 @@ export default function CategoryPage() {
 
                     const experienceLevel = job.experience_level ? expMap[job.experience_level] : undefined;
 
-                    // Check if available in user's country
                     const isAvailableInCountry = countryCode ? 
                         (job.countries || []).some((c: string) => 
                             c.toLowerCase() === countryCode.toLowerCase() ||
@@ -550,7 +538,6 @@ export default function CategoryPage() {
 
             setJobs(jobsWithCategories);
 
-            // Calculate category stats
             const totalJobs = jobsWithCategories.length;
             const featuredJobs = jobsWithCategories.filter(j => j.isFeatured).length;
             const urgentJobs = jobsWithCategories.filter(j => j.isUrgent).length;
@@ -570,7 +557,6 @@ export default function CategoryPage() {
                 avgSalary,
             });
 
-            // Fetch related categories
             const { data: relatedCatData } = await supabase
                 .from('categories')
                 .select('id, name, slug, icon')
@@ -809,7 +795,6 @@ export default function CategoryPage() {
     const filteredAndSortedJobs = useMemo(() => {
         return jobs
             .filter(job => {
-                // Search
                 if (searchQuery) {
                     const query = searchQuery.toLowerCase();
                     const matchesSearch =
@@ -821,22 +806,18 @@ export default function CategoryPage() {
                     if (!matchesSearch) return false;
                 }
 
-                // Quick Toggles
                 if (isRemoteOnly && !job.isRemote) return false;
                 if (isUrgentOnly && !job.isUrgent) return false;
                 if (isFeaturedOnly && !job.isFeatured) return false;
 
-                // Types
                 if (selectedTypes.length > 0 && !selectedTypes.includes(job.type)) {
                     return false;
                 }
 
-                // Experience
                 if (selectedExperience.length > 0 && (!job.experienceLevel || !selectedExperience.includes(job.experienceLevel))) {
                     return false;
                 }
 
-                // Salary Range
                 if (job.salaryMax && (job.salaryMax < selectedSalaryRange[0] || job.salaryMax > selectedSalaryRange[1])) {
                     return false;
                 }
@@ -844,7 +825,6 @@ export default function CategoryPage() {
                 return true;
             })
             .sort((a, b) => {
-                // Country priority
                 if (countryCode) {
                     const aAvailable = a.isAvailableInCountry || false;
                     const bAvailable = b.isAvailableInCountry || false;
@@ -916,10 +896,6 @@ export default function CategoryPage() {
         { value: 'urgent', label: 'Urgent First' },
     ];
 
-    // ============================================
-    // TRANSFORM JOB FOR CARD
-    // ============================================
-
     const transformJobForCard = (job: Job) => {
         return {
             id: job.id,
@@ -962,29 +938,29 @@ export default function CategoryPage() {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen bg-background text-foreground">
-                <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-transparent border-b">
-                    <div className="container mx-auto px-4 py-10 md:py-14">
-                        <div className="max-w-4xl">
-                            <Skeleton className="h-10 w-48 mb-6" />
-                            <div className="flex items-start md:items-center gap-4">
-                                <Skeleton className="h-14 w-14 rounded-2xl" />
-                                <div className="space-y-2">
-                                    <Skeleton className="h-8 w-48" />
-                                    <Skeleton className="h-4 w-96" />
+            <div className="min-h-screen bg-background text-foreground transition-colors duration-300">
+                <section className="relative overflow-hidden bg-gradient-to-b from-primary/10 via-primary/[0.03] to-transparent border-b border-border/40 backdrop-blur-xl">
+                    <div className="container mx-auto px-4 py-12 md:py-16">
+                        <div className="max-w-4xl space-y-6">
+                            <Skeleton className="h-6 w-40 rounded-full animate-pulse" />
+                            <div className="flex items-start md:items-center gap-5">
+                                <Skeleton className="h-16 w-16 rounded-2xl animate-pulse shadow-sm" />
+                                <div className="space-y-3 flex-1">
+                                    <Skeleton className="h-9 w-64 rounded-lg animate-pulse" />
+                                    <Skeleton className="h-5 w-full max-w-xl rounded-md animate-pulse" />
                                 </div>
                             </div>
                         </div>
                     </div>
                 </section>
-                <section className="container mx-auto px-4 py-8">
-                    <div className="flex items-center justify-between mb-4">
-                        <Skeleton className="h-4 w-32" />
-                        <Skeleton className="h-4 w-24" />
+                <section className="container mx-auto px-4 py-10 max-w-6xl">
+                    <div className="flex items-center justify-between mb-6">
+                        <Skeleton className="h-5 w-36 rounded-md animate-pulse" />
+                        <Skeleton className="h-5 w-28 rounded-md animate-pulse" />
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {[...Array(4)].map((_, i) => (
-                            <Skeleton key={i} className="h-64 rounded-2xl" />
+                            <Skeleton key={i} className="h-72 rounded-2xl animate-pulse shadow-xs" />
                         ))}
                     </div>
                 </section>
@@ -992,51 +968,60 @@ export default function CategoryPage() {
         );
     }
 
-    // No jobs found
+    // ============================================
+    // EMPTY STATE (NO JOBS)
+    // ============================================
+
     if (jobs.length === 0) {
         return (
-            <div className="min-h-screen bg-background text-foreground">
-                <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-transparent border-b">
-                    <div className="container mx-auto px-4 py-10 md:py-14">
+            <div className="min-h-screen bg-background text-foreground transition-colors duration-300">
+                <section className="relative overflow-hidden bg-gradient-to-b from-primary/10 via-primary/[0.03] to-transparent border-b border-border/40 backdrop-blur-xl">
+                    <div className="container mx-auto px-4 py-12 md:py-16">
                         <div className="max-w-4xl">
                             <Link
                                 href="/jobs"
-                                className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-primary transition-colors mb-6 group"
+                                className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-primary transition-all duration-200 mb-6 group py-1.5 px-3 rounded-full bg-muted/50 border border-border/40 w-fit"
                             >
                                 <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
                                 Back to All Opportunities
                             </Link>
 
-                            <div className="flex items-start md:items-center gap-4">
-                                <div className="p-3.5 rounded-2xl bg-background border shadow-sm ring-1 ring-border/50">
-                                    {CATEGORY_INFO[slug]?.icon || <Hash className="h-6 w-6 text-primary" />}
+                            <div className="flex items-start md:items-center gap-5">
+                                <div className="p-4 rounded-2xl bg-card/80 border border-border/60 shadow-lg shadow-primary/5 ring-1 ring-border/50 backdrop-blur-md">
+                                    {CATEGORY_INFO[slug]?.icon || <Hash className="h-7 w-7 text-primary" />}
                                 </div>
-                                <div className="space-y-1">
-                                    <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
+                                <div className="space-y-2">
+                                    <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/80 bg-clip-text text-transparent">
                                         {getCategoryDisplayName(slug)} Jobs
                                     </h1>
                                     <p className="text-muted-foreground text-sm max-w-2xl leading-relaxed">
-                                        No active positions available in this category at the moment.
+                                        No active positions available in this category at the moment. Check back soon or explore other domains.
                                     </p>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </section>
-                <section className="container mx-auto px-4 py-12">
-                    <div className="text-center py-16 px-4 border border-dashed rounded-2xl bg-muted/10">
-                        <div className="w-12 h-12 mx-auto rounded-full bg-muted flex items-center justify-center mb-4 text-muted-foreground">
-                            <Briefcase className="h-6 w-6" />
+                <section className="container mx-auto px-4 py-16 max-w-2xl">
+                    <div className="text-center py-16 px-6 border border-border/60 rounded-3xl bg-card/40 backdrop-blur-xl shadow-xl shadow-black/[0.02]">
+                        <div className="w-16 h-16 mx-auto rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-5 text-primary shadow-inner">
+                            <Briefcase className="h-8 w-8" />
                         </div>
-                        <h3 className="text-base font-semibold mb-1">No roles available</h3>
-                        <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-6">
-                            There are currently no active opportunities in <span className="font-medium">{getCategoryDisplayName(slug)}</span>.
+                        <h3 className="text-lg font-semibold mb-2">No roles available</h3>
+                        <p className="text-sm text-muted-foreground max-w-md mx-auto mb-8 leading-relaxed">
+                            There are currently no active opportunities in <span className="font-semibold text-foreground">{getCategoryDisplayName(slug)}</span>. Create a job alert to be notified when new positions drop.
                         </p>
-                        <Link href="/jobs">
-                            <Button size="sm" className="gap-2 text-xs">
-                                Browse All Jobs
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                            <Button size="sm" onClick={() => setIsAlertDialogOpen(true)} className="gap-2 text-xs font-medium w-full sm:w-auto shadow-sm">
+                                <Bell className="h-4 w-4" />
+                                Create Job Alert
                             </Button>
-                        </Link>
+                            <Link href="/jobs" className="w-full sm:w-auto">
+                                <Button variant="outline" size="sm" className="gap-2 text-xs font-medium w-full shadow-xs">
+                                    Browse All Jobs
+                                </Button>
+                            </Link>
+                        </div>
                     </div>
                 </section>
             </div>
@@ -1052,86 +1037,92 @@ export default function CategoryPage() {
 
     return (
         <TooltipProvider>
-            <div className="min-h-screen bg-background text-foreground">
-                {/* Dynamic Ambient Header */}
-                <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-transparent border-b">
-                    <div className="container mx-auto px-4 py-10 md:py-14">
+            <div className="min-h-screen bg-background text-foreground transition-colors duration-300 selection:bg-primary/20 selection:text-primary">
+                {/* Enterprise Glassmorphism Header */}
+                <section className="relative overflow-hidden bg-gradient-to-b from-primary/10 via-primary/[0.03] to-transparent border-b border-border/40 backdrop-blur-2xl">
+                    {/* Decorative ambient background blur */}
+                    <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-blue-500/5 rounded-full blur-3xl pointer-events-none" />
+
+                    <div className="container mx-auto px-4 py-10 md:py-14 relative z-10 max-w-6xl">
                         <div className="max-w-4xl">
-                            {/* Breadcrumb back navigation */}
+                            {/* Breadcrumb Navigation */}
                             <Link
                                 href="/jobs"
-                                className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-primary transition-colors mb-6 group"
+                                className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-primary transition-all duration-200 mb-6 group py-1.5 px-3 rounded-full bg-card/60 border border-border/40 shadow-xs backdrop-blur-md"
                             >
                                 <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
                                 Back to All Opportunities
                             </Link>
 
-                            <div className="flex items-start md:items-center gap-4">
-                                <div className="p-3.5 rounded-2xl bg-background border shadow-sm ring-1 ring-border/50">
-                                    {info?.icon || <Hash className="h-6 w-6 text-primary" />}
-                                </div>
-                                <div className="space-y-1">
-                                    <div className="flex flex-wrap items-center gap-3">
-                                        <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-                                            {displayName} Jobs
-                                        </h1>
-                                        <Badge variant="secondary" className="px-2.5 py-0.5 font-semibold text-xs rounded-full">
-                                            {jobs.length} {jobs.length === 1 ? 'position' : 'positions'}
-                                        </Badge>
+                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                                <div className="flex items-start md:items-center gap-5">
+                                    <div className="p-4 rounded-2xl bg-card/90 border border-border/60 shadow-xl shadow-primary/5 ring-1 ring-border/50 backdrop-blur-xl shrink-0">
+                                        {info?.icon || <Hash className="h-7 w-7 text-primary" />}
                                     </div>
-                                    <p className="text-muted-foreground text-sm max-w-2xl leading-relaxed">
-                                        {info?.description || `Explore vetted remote AI training, evaluation, and domain expert roles in ${displayName}.`}
-                                    </p>
-
-                                    {/* Category Stats */}
-                                    {categoryStats && (
-                                        <div className="flex flex-wrap items-center gap-4 mt-3 pt-3 border-t border-border/40">
-                                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                <Building2 className="h-3.5 w-3.5 text-primary" />
-                                                <span className="font-medium">{categoryStats.companies}</span> companies
-                                            </div>
-                                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                <Star className="h-3.5 w-3.5 text-amber-500" />
-                                                <span className="font-medium">{categoryStats.featuredJobs}</span> featured
-                                            </div>
-                                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                <Flame className="h-3.5 w-3.5 text-rose-500" />
-                                                <span className="font-medium">{categoryStats.urgentJobs}</span> urgent
-                                            </div>
-                                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                <Globe className="h-3.5 w-3.5 text-emerald-500" />
-                                                <span className="font-medium">{categoryStats.remoteJobs}</span> remote
-                                            </div>
-                                            {categoryStats.avgSalary > 0 && (
-                                                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                    <DollarSign className="h-3.5 w-3.5 text-emerald-500" />
-                                                    <span className="font-medium">${categoryStats.avgSalary.toLocaleString()}</span> avg salary
-                                                </div>
-                                            )}
+                                    <div className="space-y-1.5">
+                                        <div className="flex flex-wrap items-center gap-3">
+                                            <h1 className="text-2xl md:text-4xl font-bold tracking-tight bg-gradient-to-r from-foreground via-foreground/90 to-foreground/70 bg-clip-text text-transparent">
+                                                {displayName} Jobs
+                                            </h1>
+                                            <Badge variant="secondary" className="px-3 py-1 font-semibold text-xs rounded-full bg-primary/10 text-primary border border-primary/20 shadow-xs">
+                                                {jobs.length} {jobs.length === 1 ? 'Position' : 'Positions'}
+                                            </Badge>
                                         </div>
-                                    )}
+                                        <p className="text-muted-foreground text-sm max-w-2xl leading-relaxed">
+                                            {info?.description || `Explore vetted remote AI training, evaluation, and domain expert roles in ${displayName}.`}
+                                        </p>
+
+                                        {/* Category Metrics Dashboard */}
+                                        {categoryStats && (
+                                            <div className="flex flex-wrap items-center gap-y-2 gap-x-5 mt-4 pt-4 border-t border-border/40 text-xs">
+                                                <div className="flex items-center gap-1.5 text-muted-foreground bg-card/50 px-2.5 py-1 rounded-lg border border-border/40">
+                                                    <Building2 className="h-3.5 w-3.5 text-primary" />
+                                                    <span className="font-semibold text-foreground">{categoryStats.companies}</span> Companies
+                                                </div>
+                                                <div className="flex items-center gap-1.5 text-muted-foreground bg-card/50 px-2.5 py-1 rounded-lg border border-border/40">
+                                                    <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500/20" />
+                                                    <span className="font-semibold text-foreground">{categoryStats.featuredJobs}</span> Featured
+                                                </div>
+                                                <div className="flex items-center gap-1.5 text-muted-foreground bg-card/50 px-2.5 py-1 rounded-lg border border-border/40">
+                                                    <Flame className="h-3.5 w-3.5 text-rose-500" />
+                                                    <span className="font-semibold text-foreground">{categoryStats.urgentJobs}</span> Urgent
+                                                </div>
+                                                <div className="flex items-center gap-1.5 text-muted-foreground bg-card/50 px-2.5 py-1 rounded-lg border border-border/40">
+                                                    <Globe className="h-3.5 w-3.5 text-emerald-500" />
+                                                    <span className="font-semibold text-foreground">{categoryStats.remoteJobs}</span> Remote
+                                                </div>
+                                                {categoryStats.avgSalary > 0 && (
+                                                    <div className="flex items-center gap-1.5 text-muted-foreground bg-card/50 px-2.5 py-1 rounded-lg border border-border/40">
+                                                        <DollarSign className="h-3.5 w-3.5 text-emerald-500" />
+                                                        <span className="font-semibold text-foreground">${categoryStats.avgSalary.toLocaleString()}</span> Avg Salary
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
 
-                            {/* Quick Actions */}
-                            <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-border/40">
+                            {/* Action Bar */}
+                            <div className="flex flex-wrap items-center gap-2.5 mt-6 pt-4 border-t border-border/40">
                                 <Button
                                     variant="outline"
                                     size="sm"
                                     onClick={() => setIsAlertDialogOpen(true)}
-                                    className="text-xs gap-1.5 h-8"
+                                    className="text-xs font-medium gap-2 h-9 rounded-xl bg-card/80 hover:bg-card border-border/60 shadow-xs transition-all hover:border-primary/40"
                                 >
-                                    <Bell className="h-3.5 w-3.5" />
-                                    Alert
+                                    <Bell className="h-3.5 w-3.5 text-primary" />
+                                    Set Job Alert
                                 </Button>
                                 <Button
                                     variant="outline"
                                     size="sm"
                                     onClick={handleShare}
-                                    className="text-xs gap-1.5 h-8"
+                                    className="text-xs font-medium gap-2 h-9 rounded-xl bg-card/80 hover:bg-card border-border/60 shadow-xs transition-all hover:border-primary/40"
                                 >
-                                    <Share2 className="h-3.5 w-3.5" />
-                                    Share
+                                    <Share2 className="h-3.5 w-3.5 text-blue-500" />
+                                    Share Category
                                 </Button>
                                 <Button
                                     variant="outline"
@@ -1139,67 +1130,80 @@ export default function CategoryPage() {
                                     onClick={() => {
                                         setIsRefreshing(true);
                                         fetchCategoryJobs();
-                                        addSuccess('Jobs refreshed');
+                                        addSuccess('Jobs refreshed successfully');
                                     }}
                                     disabled={isRefreshing}
-                                    className="text-xs gap-1.5 h-8"
+                                    className="text-xs font-medium gap-2 h-9 rounded-xl bg-card/80 hover:bg-card border-border/60 shadow-xs transition-all hover:border-primary/40"
                                 >
                                     {isRefreshing ? (
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
                                     ) : (
-                                        <RefreshCw className="h-3.5 w-3.5" />
+                                        <RefreshCw className="h-3.5 w-3.5 text-emerald-500" />
                                     )}
-                                    Refresh
+                                    Refresh Feed
                                 </Button>
                             </div>
                         </div>
                     </div>
                 </section>
 
-                {/* Country Detection Banner */}
+                {/* Country Geo-Targeting Badge Banner */}
                 {countryCode && (
                     <div className="container mx-auto px-4 pt-4 max-w-6xl">
-                        <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-2 rounded-lg border border-emerald-500/20">
-                            <Globe className="h-3.5 w-3.5" />
-                            <span>Showing jobs available in <strong>{countryCode}</strong></span>
+                        <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-4 py-3 rounded-2xl border border-emerald-500/20 backdrop-blur-md shadow-sm">
+                            <div className="flex items-center gap-2.5">
+                                <div className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+                                    <Globe className="h-4 w-4" />
+                                </div>
+                                <span>Prioritizing remote opportunities verified for applicants in <strong>{countryCode}</strong></span>
+                            </div>
+                            <Badge variant="outline" className="bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
+                                Geo-Matched
+                            </Badge>
                         </div>
                     </div>
                 )}
 
-                {/* Sticky Filter & Search Control Bar */}
-                <section className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b">
-                    <div className="container mx-auto px-4 py-3 max-w-6xl">
+                {/* Sticky Glassmorphism Filter & Search Control Bar */}
+                <section className="sticky top-0 z-30 bg-background/80 backdrop-blur-2xl border-b border-border/60 shadow-xs transition-all duration-200">
+                    <div className="container mx-auto px-4 py-3.5 max-w-6xl">
                         <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
-                            {/* Search Input */}
+                            {/* Search Input with Shortcut Badge */}
                             <div className="relative w-full sm:max-w-md">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                 <Input
                                     ref={searchInputRef}
                                     type="text"
-                                    placeholder={`Search ${displayName} roles or companies... (Ctrl+K)`}
+                                    placeholder={`Search ${displayName} roles or skills...`}
                                     value={searchQuery}
                                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-                                    className="pl-9 pr-8 h-9 text-sm bg-muted/30 focus:bg-background transition-colors"
+                                    className="pl-10 pr-16 h-10 text-sm rounded-xl bg-card/60 border-border/60 focus:bg-background transition-all shadow-xs focus:ring-2 focus:ring-primary/20"
                                 />
-                                {searchQuery && (
-                                    <button
-                                        onClick={() => setSearchQuery('')}
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                                    >
-                                        <X className="h-3.5 w-3.5" />
-                                    </button>
-                                )}
+                                <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                                    {searchQuery ? (
+                                        <button
+                                            onClick={() => setSearchQuery('')}
+                                            className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted/80 transition-colors"
+                                        >
+                                            <X className="h-3.5 w-3.5" />
+                                        </button>
+                                    ) : (
+                                        <kbd className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-medium text-muted-foreground bg-muted/80 border border-border/60 rounded-md">
+                                            ⌘K
+                                        </kbd>
+                                    )}
+                                </div>
                             </div>
 
-                            {/* Desktop & Mobile Actions */}
-                            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                                {/* Quick Toggles */}
-                                <div className="hidden lg:flex items-center gap-1 border-r border-border/60 pr-2">
+                            {/* Control Tools */}
+                            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                                {/* Quick Toggles (Desktop) */}
+                                <div className="hidden lg:flex items-center gap-1.5 border-r border-border/60 pr-3">
                                     <Button
                                         variant={isRemoteOnly ? 'default' : 'outline'}
                                         size="sm"
                                         onClick={() => setIsRemoteOnly(!isRemoteOnly)}
-                                        className="h-8 text-xs rounded-lg gap-1"
+                                        className={cn('h-9 text-xs rounded-xl gap-1.5 shadow-xs transition-all', !isRemoteOnly && 'bg-card/80 border-border/60')}
                                     >
                                         <Globe className="h-3.5 w-3.5" />
                                         Remote
@@ -1208,7 +1212,7 @@ export default function CategoryPage() {
                                         variant={isFeaturedOnly ? 'default' : 'outline'}
                                         size="sm"
                                         onClick={() => setIsFeaturedOnly(!isFeaturedOnly)}
-                                        className="h-8 text-xs rounded-lg gap-1"
+                                        className={cn('h-9 text-xs rounded-xl gap-1.5 shadow-xs transition-all', !isFeaturedOnly && 'bg-card/80 border-border/60')}
                                     >
                                         <Star className="h-3.5 w-3.5" />
                                         Featured
@@ -1217,24 +1221,27 @@ export default function CategoryPage() {
                                         variant={isUrgentOnly ? 'default' : 'outline'}
                                         size="sm"
                                         onClick={() => setIsUrgentOnly(!isUrgentOnly)}
-                                        className="h-8 text-xs rounded-lg gap-1"
+                                        className={cn('h-9 text-xs rounded-xl gap-1.5 shadow-xs transition-all', !isUrgentOnly && 'bg-card/80 border-border/60')}
                                     >
                                         <Flame className="h-3.5 w-3.5 text-amber-500" />
                                         Urgent
                                     </Button>
                                 </div>
 
-                                {/* Desktop Filter Toggle */}
+                                {/* Desktop Filter Toggle Button */}
                                 <Button
                                     variant={filterOpen || totalFilters > 0 ? "secondary" : "outline"}
                                     size="sm"
                                     onClick={() => setFilterOpen(!filterOpen)}
-                                    className="hidden md:flex gap-2 h-9 text-xs"
+                                    className={cn(
+                                        'hidden md:flex gap-2 h-9 text-xs rounded-xl shadow-xs transition-all',
+                                        !filterOpen && totalFilters === 0 && 'bg-card/80 border-border/60'
+                                    )}
                                 >
                                     <SlidersHorizontal className="h-3.5 w-3.5" />
                                     Filter
                                     {totalFilters > 0 && (
-                                        <Badge variant="default" className="h-4 px-1.5 text-[10px]">
+                                        <Badge variant="default" className="h-4 px-1.5 text-[10px] bg-primary text-primary-foreground">
                                             {totalFilters}
                                         </Badge>
                                     )}
@@ -1246,24 +1253,24 @@ export default function CategoryPage() {
                                     variant="outline"
                                     size="sm"
                                     onClick={() => setIsMobileFilterOpen(true)}
-                                    className="md:hidden gap-2 flex-1 sm:flex-initial h-9 text-xs"
+                                    className="md:hidden gap-2 flex-1 sm:flex-initial h-9 text-xs rounded-xl bg-card/80 border-border/60 shadow-xs"
                                 >
                                     <SlidersHorizontal className="h-3.5 w-3.5" />
                                     Filter
                                     {totalFilters > 0 && (
-                                        <Badge variant="default" className="h-4 px-1.5 text-[10px]">
+                                        <Badge variant="default" className="h-4 px-1.5 text-[10px] bg-primary text-primary-foreground">
                                             {totalFilters}
                                         </Badge>
                                     )}
                                 </Button>
 
-                                {/* Grid / List Switcher */}
-                                <div className="flex items-center p-0.5 bg-muted rounded-md border text-muted-foreground">
+                                {/* Grid / List Mode Switcher */}
+                                <div className="flex items-center p-1 bg-card/80 rounded-xl border border-border/60 text-muted-foreground shadow-xs">
                                     <button
                                         onClick={() => setViewMode('grid')}
                                         className={cn(
-                                            'p-1.5 rounded-sm transition-all',
-                                            viewMode === 'grid' ? 'bg-background text-foreground shadow-xs' : 'hover:text-foreground'
+                                            'p-1.5 rounded-lg transition-all duration-200',
+                                            viewMode === 'grid' ? 'bg-primary text-primary-foreground shadow-xs' : 'hover:text-foreground hover:bg-muted/60'
                                         )}
                                         title="Grid view"
                                     >
@@ -1272,8 +1279,8 @@ export default function CategoryPage() {
                                     <button
                                         onClick={() => setViewMode('list')}
                                         className={cn(
-                                            'p-1.5 rounded-sm transition-all',
-                                            viewMode === 'list' ? 'bg-background text-foreground shadow-xs' : 'hover:text-foreground'
+                                            'p-1.5 rounded-lg transition-all duration-200',
+                                            viewMode === 'list' ? 'bg-primary text-primary-foreground shadow-xs' : 'hover:text-foreground hover:bg-muted/60'
                                         )}
                                         title="List view"
                                     >
@@ -1283,12 +1290,12 @@ export default function CategoryPage() {
 
                                 {/* Sort Dropdown */}
                                 <Select value={sortBy} onValueChange={setSortBy}>
-                                    <SelectTrigger className="w-[130px] h-9 rounded-lg bg-muted/40 border-muted/20 text-xs">
+                                    <SelectTrigger className="w-[140px] h-9 rounded-xl bg-card/80 border-border/60 text-xs shadow-xs focus:ring-2 focus:ring-primary/20">
                                         <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent>
+                                    <SelectContent className="rounded-xl border-border/60 shadow-xl backdrop-blur-2xl">
                                         {sortOptions.map((option) => (
-                                            <SelectItem key={option.value} value={option.value}>
+                                            <SelectItem key={option.value} value={option.value} className="text-xs rounded-lg my-0.5">
                                                 {option.label}
                                             </SelectItem>
                                         ))}
@@ -1297,12 +1304,13 @@ export default function CategoryPage() {
                             </div>
                         </div>
 
-                        {/* Desktop Collapsible Filter Panel */}
+                        {/* Collapsible Advanced Filter Panel (Desktop) */}
                         {filterOpen && (
-                            <div className="mt-3 p-4 bg-muted/20 border rounded-xl animate-in slide-in-from-top-1 duration-150">
+                            <div className="mt-4 p-5 bg-card/90 border border-border/60 rounded-2xl shadow-xl shadow-black/[0.03] backdrop-blur-2xl animate-in slide-in-from-top-2 duration-200">
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                    <div>
-                                        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">
+                                    {/* Employment Type */}
+                                    <div className="space-y-2.5">
+                                        <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
                                             Employment Type
                                         </span>
                                         <div className="flex flex-wrap gap-1.5">
@@ -1311,10 +1319,10 @@ export default function CategoryPage() {
                                                     key={type.value}
                                                     onClick={() => toggleFilter('types', type.value)}
                                                     className={cn(
-                                                        'px-3 py-1 rounded-full text-xs font-medium border transition-all',
+                                                        'px-3.5 py-1.5 rounded-xl text-xs font-medium border transition-all duration-200 shadow-2xs',
                                                         selectedTypes.includes(type.value)
-                                                            ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                                                            : 'bg-background hover:bg-muted text-muted-foreground border-border'
+                                                            ? 'bg-primary text-primary-foreground border-primary shadow-xs ring-2 ring-primary/20'
+                                                            : 'bg-background/80 hover:bg-muted text-muted-foreground border-border/80 hover:border-border'
                                                     )}
                                                 >
                                                     {type.label}
@@ -1323,8 +1331,9 @@ export default function CategoryPage() {
                                         </div>
                                     </div>
 
-                                    <div>
-                                        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">
+                                    {/* Experience Level */}
+                                    <div className="space-y-2.5">
+                                        <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
                                             Experience Level
                                         </span>
                                         <div className="flex flex-wrap gap-1.5">
@@ -1333,10 +1342,10 @@ export default function CategoryPage() {
                                                     key={level.value}
                                                     onClick={() => toggleFilter('experience', level.value)}
                                                     className={cn(
-                                                        'px-3 py-1 rounded-full text-xs font-medium border transition-all',
+                                                        'px-3.5 py-1.5 rounded-xl text-xs font-medium border transition-all duration-200 shadow-2xs',
                                                         selectedExperience.includes(level.value)
-                                                            ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                                                            : 'bg-background hover:bg-muted text-muted-foreground border-border'
+                                                            ? 'bg-primary text-primary-foreground border-primary shadow-xs ring-2 ring-primary/20'
+                                                            : 'bg-background/80 hover:bg-muted text-muted-foreground border-border/80 hover:border-border'
                                                     )}
                                                 >
                                                     {level.label}
@@ -1345,9 +1354,10 @@ export default function CategoryPage() {
                                         </div>
                                     </div>
 
-                                    <div>
-                                        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">
-                                            Salary Range
+                                    {/* Salary Range */}
+                                    <div className="space-y-2.5">
+                                        <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
+                                            Salary Range (Max)
                                         </span>
                                         <div className="space-y-2">
                                             <div className="flex items-center gap-2">
@@ -1355,19 +1365,19 @@ export default function CategoryPage() {
                                                     type="number"
                                                     value={selectedSalaryRange[0]}
                                                     onChange={(e) => setSelectedSalaryRange([Number(e.target.value), selectedSalaryRange[1]])}
-                                                    className="h-8 text-xs rounded-md"
+                                                    className="h-9 text-xs rounded-xl bg-background/80 border-border/80"
                                                     placeholder="Min"
                                                 />
-                                                <span className="text-xs text-muted-foreground">to</span>
+                                                <span className="text-xs text-muted-foreground font-medium">to</span>
                                                 <Input
                                                     type="number"
                                                     value={selectedSalaryRange[1]}
                                                     onChange={(e) => setSelectedSalaryRange([selectedSalaryRange[0], Number(e.target.value)])}
-                                                    className="h-8 text-xs rounded-md"
+                                                    className="h-9 text-xs rounded-xl bg-background/80 border-border/80"
                                                     placeholder="Max"
                                                 />
                                             </div>
-                                            <div className="flex justify-between text-[10px] text-muted-foreground">
+                                            <div className="flex justify-between text-[11px] text-muted-foreground font-medium">
                                                 <span>${selectedSalaryRange[0].toLocaleString()}</span>
                                                 <span>${selectedSalaryRange[1].toLocaleString()}</span>
                                             </div>
@@ -1376,14 +1386,14 @@ export default function CategoryPage() {
                                 </div>
 
                                 {totalFilters > 0 && (
-                                    <div className="flex justify-end mt-3 pt-3 border-t">
+                                    <div className="flex justify-end mt-5 pt-4 border-t border-border/60">
                                         <Button
                                             variant="ghost"
                                             size="sm"
                                             onClick={clearFilters}
-                                            className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                                            className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1.5 rounded-lg"
                                         >
-                                            <X className="h-3 w-3 mr-1" />
+                                            <X className="h-3.5 w-3.5" />
                                             Reset all filters
                                         </Button>
                                     </div>
@@ -1393,34 +1403,34 @@ export default function CategoryPage() {
                     </div>
                 </section>
 
-                {/* Active Filter Pills */}
+                {/* Active Filter Pills Bar */}
                 {totalFilters > 0 && (
                     <div className="container mx-auto px-4 pt-4 max-w-6xl">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs text-muted-foreground mr-1">Active Filters:</span>
+                        <div className="flex flex-wrap items-center gap-2 p-3 bg-card/60 backdrop-blur-md rounded-2xl border border-border/60 shadow-xs">
+                            <span className="text-xs font-semibold text-muted-foreground mr-1">Active Filters:</span>
                             
                             {isRemoteOnly && (
-                                <Badge variant="secondary" className="gap-1 pr-1 text-xs">
+                                <Badge variant="secondary" className="gap-1.5 pl-3 pr-2 py-1 text-xs rounded-xl bg-primary/10 text-primary border border-primary/20">
                                     <Globe className="h-3 w-3" /> Remote
-                                    <button onClick={() => setIsRemoteOnly(false)} className="hover:text-destructive">
+                                    <button onClick={() => setIsRemoteOnly(false)} className="hover:text-destructive p-0.5 rounded-full hover:bg-background/80 transition-colors">
                                         <X className="h-3 w-3" />
                                     </button>
                                 </Badge>
                             )}
                             
                             {isFeaturedOnly && (
-                                <Badge variant="secondary" className="gap-1 pr-1 text-xs">
+                                <Badge variant="secondary" className="gap-1.5 pl-3 pr-2 py-1 text-xs rounded-xl bg-primary/10 text-primary border border-primary/20">
                                     <Star className="h-3 w-3" /> Featured
-                                    <button onClick={() => setIsFeaturedOnly(false)} className="hover:text-destructive">
+                                    <button onClick={() => setIsFeaturedOnly(false)} className="hover:text-destructive p-0.5 rounded-full hover:bg-background/80 transition-colors">
                                         <X className="h-3 w-3" />
                                     </button>
                                 </Badge>
                             )}
                             
                             {isUrgentOnly && (
-                                <Badge variant="secondary" className="gap-1 pr-1 text-xs">
-                                    <Flame className="h-3 w-3" /> Urgent
-                                    <button onClick={() => setIsUrgentOnly(false)} className="hover:text-destructive">
+                                <Badge variant="secondary" className="gap-1.5 pl-3 pr-2 py-1 text-xs rounded-xl bg-primary/10 text-primary border border-primary/20">
+                                    <Flame className="h-3 w-3 text-amber-500" /> Urgent
+                                    <button onClick={() => setIsUrgentOnly(false)} className="hover:text-destructive p-0.5 rounded-full hover:bg-background/80 transition-colors">
                                         <X className="h-3 w-3" />
                                     </button>
                                 </Badge>
@@ -1429,9 +1439,9 @@ export default function CategoryPage() {
                             {selectedTypes.map(type => {
                                 const label = jobTypes.find(t => t.value === type)?.label || type;
                                 return (
-                                    <Badge key={type} variant="secondary" className="gap-1 pr-1 text-xs">
+                                    <Badge key={type} variant="secondary" className="gap-1.5 pl-3 pr-2 py-1 text-xs rounded-xl bg-primary/10 text-primary border border-primary/20">
                                         {label}
-                                        <button onClick={() => toggleFilter('types', type)} className="hover:text-destructive">
+                                        <button onClick={() => toggleFilter('types', type)} className="hover:text-destructive p-0.5 rounded-full hover:bg-background/80 transition-colors">
                                             <X className="h-3 w-3" />
                                         </button>
                                     </Badge>
@@ -1441,16 +1451,16 @@ export default function CategoryPage() {
                             {selectedExperience.map(exp => {
                                 const label = experienceLevels.find(e => e.value === exp)?.label || exp;
                                 return (
-                                    <Badge key={exp} variant="secondary" className="gap-1 pr-1 text-xs">
+                                    <Badge key={exp} variant="secondary" className="gap-1.5 pl-3 pr-2 py-1 text-xs rounded-xl bg-primary/10 text-primary border border-primary/20">
                                         {label}
-                                        <button onClick={() => toggleFilter('experience', exp)} className="hover:text-destructive">
+                                        <button onClick={() => toggleFilter('experience', exp)} className="hover:text-destructive p-0.5 rounded-full hover:bg-background/80 transition-colors">
                                             <X className="h-3 w-3" />
                                         </button>
                                     </Badge>
                                 );
                             })}
 
-                            <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-6 px-2 text-muted-foreground hover:text-foreground">
+                            <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-7 px-2.5 ml-auto text-muted-foreground hover:text-foreground rounded-lg">
                                 Clear All
                             </Button>
                         </div>
@@ -1459,20 +1469,20 @@ export default function CategoryPage() {
 
                 {/* Main Content Area */}
                 <section className="container mx-auto px-4 py-8 max-w-6xl">
-                    <div className="flex items-center justify-between mb-4">
-                        <p className="text-xs text-muted-foreground">
-                            Showing <span className="font-semibold text-foreground">{filteredAndSortedJobs.length}</span> opportunities
+                    <div className="flex items-center justify-between mb-5">
+                        <p className="text-xs font-medium text-muted-foreground">
+                            Showing <span className="font-bold text-foreground">{filteredAndSortedJobs.length}</span> verified opportunities
                         </p>
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Clock className="h-3.5 w-3.5" />
-                            <span>Updated live</span>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-card/60 px-3 py-1.5 rounded-full border border-border/40 shadow-2xs">
+                            <Clock className="h-3.5 w-3.5 text-primary" />
+                            <span>Real-time updates active</span>
                         </div>
                     </div>
 
                     {/* Job Listings Grid / List */}
                     {filteredAndSortedJobs.length > 0 ? (
                         <div className={cn(
-                            'grid gap-4',
+                            'grid gap-5',
                             viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
                         )}>
                             {filteredAndSortedJobs.map((job) => (
@@ -1492,31 +1502,28 @@ export default function CategoryPage() {
                                         setIsPreviewOpen(true);
                                         trackView(job);
                                     }}
-                                    onAlert={() => {
-                                        // Create alert for this specific job
-                                        createJobAlert();
-                                    }}
+                                    onAlert={() => createJobAlert()}
                                 />
                             ))}
                         </div>
                     ) : (
                         /* Empty Search Result State */
-                        <div className="text-center py-16 px-4 border border-dashed rounded-2xl bg-muted/10">
-                            <div className="w-12 h-12 mx-auto rounded-full bg-muted flex items-center justify-center mb-4 text-muted-foreground">
-                                <Briefcase className="h-6 w-6" />
+                        <div className="text-center py-20 px-6 border border-dashed border-border/80 rounded-3xl bg-card/30 backdrop-blur-xl shadow-xl shadow-black/[0.01]">
+                            <div className="w-16 h-16 mx-auto rounded-2xl bg-muted border border-border/80 flex items-center justify-center mb-5 text-muted-foreground shadow-inner">
+                                <Briefcase className="h-8 w-8" />
                             </div>
-                            <h3 className="text-base font-semibold mb-1">No matching roles found</h3>
-                            <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-6">
-                                We couldn't find any opportunities in <span className="font-medium">{displayName}</span> matching your active search or filter criteria.
+                            <h3 className="text-lg font-semibold mb-2">No matching roles found</h3>
+                            <p className="text-sm text-muted-foreground max-w-md mx-auto mb-8 leading-relaxed">
+                                We couldn't find any opportunities in <span className="font-semibold text-foreground">{displayName}</span> matching your active search or filter criteria.
                             </p>
                             {(searchQuery || totalFilters > 0) && (
                                 <Button
                                     variant="outline"
                                     size="sm"
                                     onClick={clearFilters}
-                                    className="gap-2 text-xs"
+                                    className="gap-2 text-xs font-medium rounded-xl shadow-xs"
                                 >
-                                    <X className="h-3.5 w-3.5" />
+                                    <X className="h-4 w-4" />
                                     Clear Active Filters
                                 </Button>
                             )}
@@ -1524,47 +1531,47 @@ export default function CategoryPage() {
                     )}
                 </section>
 
-                {/* Related Categories */}
+                {/* Related Categories Grid */}
                 {relatedCategories.length > 0 && (
-                    <section className="container mx-auto px-4 py-8 max-w-6xl border-t">
-                        <h2 className="text-base font-bold mb-4">Explore Related Categories</h2>
-                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+                    <section className="container mx-auto px-4 py-12 max-w-6xl border-t border-border/60">
+                        <h2 className="text-lg font-bold mb-6 tracking-tight">Explore Related Categories</h2>
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                             {relatedCategories.map((cat) => (
                                 <Link
                                     key={cat.id}
                                     href={`/categories/${cat.slug}`}
-                                    className="p-4 rounded-xl bg-card border hover:border-primary/40 transition-all text-center group"
+                                    className="p-5 rounded-2xl bg-card/80 border border-border/60 hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5 transition-all duration-300 text-center group backdrop-blur-xl flex flex-col items-center justify-center"
                                 >
-                                    <div className="text-2xl mb-1.5 group-hover:scale-110 transition-transform">
-                                        {CATEGORY_INFO[cat.slug]?.icon || <Hash className="h-6 w-6 text-primary mx-auto" />}
+                                    <div className="p-3 rounded-xl bg-primary/10 text-primary mb-3 group-hover:scale-110 transition-transform duration-300 shadow-inner">
+                                        {CATEGORY_INFO[cat.slug]?.icon || <Hash className="h-6 w-6" />}
                                     </div>
-                                    <p className="text-xs font-medium truncate">{cat.name}</p>
+                                    <p className="text-xs font-semibold truncate w-full text-foreground group-hover:text-primary transition-colors">{cat.name}</p>
                                 </Link>
                             ))}
                         </div>
                     </section>
                 )}
 
-                {/* Mobile Drawer Overlay */}
+                {/* Mobile Filter Drawer */}
                 {isMobileFilterOpen && (
-                    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end flex-col">
-                        <div className="bg-background rounded-t-2xl border-t p-5 space-y-5 max-h-[80vh] overflow-y-auto animate-in slide-in-from-bottom duration-200">
-                            <div className="flex items-center justify-between border-b pb-3">
-                                <h3 className="font-semibold text-sm">Filter Opportunities</h3>
-                                <button onClick={() => setIsMobileFilterOpen(false)} className="text-muted-foreground hover:text-foreground">
+                    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex justify-end flex-col animate-in fade-in duration-200">
+                        <div className="bg-card border-t border-border/80 rounded-t-3xl p-6 space-y-6 max-h-[85vh] overflow-y-auto shadow-2xl animate-in slide-in-from-bottom duration-300">
+                            <div className="flex items-center justify-between border-b border-border/60 pb-4">
+                                <h3 className="font-bold text-base">Filter Opportunities</h3>
+                                <button onClick={() => setIsMobileFilterOpen(false)} className="text-muted-foreground hover:text-foreground p-1.5 rounded-full hover:bg-muted/80 transition-colors">
                                     <X className="h-5 w-5" />
                                 </button>
                             </div>
 
-                            <div className="space-y-4">
+                            <div className="space-y-5">
                                 <div>
-                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Quick Toggles</span>
+                                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-3">Quick Toggles</span>
                                     <div className="flex flex-wrap gap-2">
                                         <Button
                                             variant={isRemoteOnly ? 'default' : 'outline'}
                                             size="sm"
                                             onClick={() => setIsRemoteOnly(!isRemoteOnly)}
-                                            className="text-xs gap-1"
+                                            className="text-xs gap-1.5 rounded-xl"
                                         >
                                             <Globe className="h-3.5 w-3.5" /> Remote
                                         </Button>
@@ -1572,7 +1579,7 @@ export default function CategoryPage() {
                                             variant={isFeaturedOnly ? 'default' : 'outline'}
                                             size="sm"
                                             onClick={() => setIsFeaturedOnly(!isFeaturedOnly)}
-                                            className="text-xs gap-1"
+                                            className="text-xs gap-1.5 rounded-xl"
                                         >
                                             <Star className="h-3.5 w-3.5" /> Featured
                                         </Button>
@@ -1580,25 +1587,25 @@ export default function CategoryPage() {
                                             variant={isUrgentOnly ? 'default' : 'outline'}
                                             size="sm"
                                             onClick={() => setIsUrgentOnly(!isUrgentOnly)}
-                                            className="text-xs gap-1"
+                                            className="text-xs gap-1.5 rounded-xl"
                                         >
-                                            <Flame className="h-3.5 w-3.5" /> Urgent
+                                            <Flame className="h-3.5 w-3.5 text-amber-500" /> Urgent
                                         </Button>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Job Type</span>
+                                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-3">Job Type</span>
                                     <div className="flex flex-wrap gap-2">
                                         {jobTypes.map(type => (
                                             <button
                                                 key={type.value}
                                                 onClick={() => toggleFilter('types', type.value)}
                                                 className={cn(
-                                                    'px-3 py-1.5 rounded-full text-xs font-medium border',
+                                                    'px-3.5 py-2 rounded-xl text-xs font-medium border transition-all',
                                                     selectedTypes.includes(type.value)
-                                                        ? 'bg-primary text-primary-foreground border-primary'
-                                                        : 'bg-background text-muted-foreground border-border'
+                                                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                                                        : 'bg-background text-muted-foreground border-border/80'
                                                 )}
                                             >
                                                 {type.label}
@@ -1608,17 +1615,17 @@ export default function CategoryPage() {
                                 </div>
 
                                 <div>
-                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Experience</span>
+                                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-3">Experience</span>
                                     <div className="flex flex-wrap gap-2">
                                         {experienceLevels.map(level => (
                                             <button
                                                 key={level.value}
                                                 onClick={() => toggleFilter('experience', level.value)}
                                                 className={cn(
-                                                    'px-3 py-1.5 rounded-full text-xs font-medium border',
+                                                    'px-3.5 py-2 rounded-xl text-xs font-medium border transition-all',
                                                     selectedExperience.includes(level.value)
-                                                        ? 'bg-primary text-primary-foreground border-primary'
-                                                        : 'bg-background text-muted-foreground border-border'
+                                                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                                                        : 'bg-background text-muted-foreground border-border/80'
                                                 )}
                                             >
                                                 {level.label}
@@ -1628,13 +1635,13 @@ export default function CategoryPage() {
                                 </div>
 
                                 <div>
-                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Salary Range</span>
+                                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-3">Salary Range (Max)</span>
                                     <div className="flex items-center gap-2">
                                         <Input
                                             type="number"
                                             value={selectedSalaryRange[0]}
                                             onChange={(e) => setSelectedSalaryRange([Number(e.target.value), selectedSalaryRange[1]])}
-                                            className="h-8 text-xs rounded-md"
+                                            className="h-9 text-xs rounded-xl"
                                             placeholder="Min"
                                         />
                                         <span className="text-xs text-muted-foreground">to</span>
@@ -1642,19 +1649,19 @@ export default function CategoryPage() {
                                             type="number"
                                             value={selectedSalaryRange[1]}
                                             onChange={(e) => setSelectedSalaryRange([selectedSalaryRange[0], Number(e.target.value)])}
-                                            className="h-8 text-xs rounded-md"
+                                            className="h-9 text-xs rounded-xl"
                                             placeholder="Max"
                                         />
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="flex gap-2 pt-2 border-t">
-                                <Button variant="outline" size="sm" onClick={clearFilters} className="flex-1 text-xs">
-                                    Reset
+                            <div className="flex gap-3 pt-4 border-t border-border/60">
+                                <Button variant="outline" size="sm" onClick={clearFilters} className="flex-1 text-xs rounded-xl h-10">
+                                    Reset All
                                 </Button>
-                                <Button size="sm" onClick={() => setIsMobileFilterOpen(false)} className="flex-1 text-xs">
-                                    Apply Filters
+                                <Button size="sm" onClick={() => setIsMobileFilterOpen(false)} className="flex-1 text-xs rounded-xl h-10 shadow-md">
+                                    Apply Filters ({totalFilters})
                                 </Button>
                             </div>
                         </div>
@@ -1663,81 +1670,88 @@ export default function CategoryPage() {
 
                 {/* Job Preview Dialog */}
                 <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-                    <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+                    <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border-border/80 shadow-2xl backdrop-blur-2xl">
                         {previewJob && (
                             <>
-                                <DialogHeader>
-                                    <DialogTitle>{previewJob.title}</DialogTitle>
-                                    <DialogDescription>
-                                        <div className="flex items-center gap-2 mt-1">
-                                            <Building2 className="h-4 w-4" />
-                                            {previewJob.company}
+                                <DialogHeader className="space-y-2">
+                                    <DialogTitle className="text-xl font-bold">{previewJob.title}</DialogTitle>
+                                    <DialogDescription asChild>
+                                        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                                            <Building2 className="h-4 w-4 text-primary" />
+                                            <span>{previewJob.company}</span>
                                             {previewJob.companyVerified && (
-                                                <BadgeCheck className="h-4 w-4 text-blue-500" />
+                                                <BadgeCheck className="h-4 w-4 text-blue-500 fill-blue-500/10" />
                                             )}
                                         </div>
                                     </DialogDescription>
                                 </DialogHeader>
-                                <div className="space-y-4">
-                                    <div className="grid grid-cols-2 gap-4 text-sm">
+                                <div className="space-y-5 py-3">
+                                    <div className="grid grid-cols-2 gap-4 text-sm p-4 rounded-2xl bg-muted/40 border border-border/60">
                                         <div>
-                                            <p className="text-muted-foreground">Location</p>
-                                            <p>{previewJob.isRemote ? 'Remote' : previewJob.location || 'N/A'}</p>
+                                            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Location</p>
+                                            <p className="font-semibold text-foreground mt-0.5">{previewJob.isRemote ? 'Remote' : previewJob.location || 'N/A'}</p>
                                         </div>
                                         <div>
-                                            <p className="text-muted-foreground">Type</p>
-                                            <p className="capitalize">{previewJob.type}</p>
+                                            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Employment Type</p>
+                                            <p className="font-semibold text-foreground capitalize mt-0.5">{previewJob.type}</p>
                                         </div>
                                         <div>
-                                            <p className="text-muted-foreground">Salary</p>
-                                            <p className="font-medium text-emerald-600 dark:text-emerald-400">
+                                            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Salary Compensation</p>
+                                            <p className="font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
                                                 {previewJob.salary}
                                             </p>
                                         </div>
                                         <div>
-                                            <p className="text-muted-foreground">Posted</p>
-                                            <p>{previewJob.postedTime}</p>
+                                            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Posted Date</p>
+                                            <p className="font-semibold text-foreground mt-0.5">{previewJob.postedTime}</p>
                                         </div>
+
                                         {previewJob.countries && previewJob.countries.length > 0 && (
-                                            <div className="col-span-2">
-                                                <p className="text-muted-foreground">Available In</p>
-                                                <div className="flex flex-wrap gap-1 mt-1">
+                                            <div className="col-span-2 pt-2 border-t border-border/60">
+                                                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-2">Eligible Countries</p>
+                                                <div className="flex flex-wrap gap-1.5">
                                                     {previewJob.countries.map((country) => (
                                                         <Badge
                                                             key={country}
                                                             variant={countryCode && country.toLowerCase() === countryCode.toLowerCase() ? 'default' : 'outline'}
+                                                            className="rounded-xl px-2.5 py-0.5 text-xs font-medium"
                                                         >
                                                             {country}
                                                             {countryCode && country.toLowerCase() === countryCode.toLowerCase() && (
-                                                                <CheckCircle2 className="h-3 w-3 ml-1" />
+                                                                <CheckCircle2 className="h-3 w-3 ml-1 text-primary-foreground" />
                                                             )}
                                                         </Badge>
                                                     ))}
                                                 </div>
                                             </div>
                                         )}
+
                                         {previewJob.requiredSkills && previewJob.requiredSkills.length > 0 && (
-                                            <div className="col-span-2">
-                                                <p className="text-muted-foreground">Required Skills</p>
-                                                <div className="flex flex-wrap gap-1 mt-1">
+                                            <div className="col-span-2 pt-2 border-t border-border/60">
+                                                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-2">Required Skills</p>
+                                                <div className="flex flex-wrap gap-1.5">
                                                     {previewJob.requiredSkills.map((skill) => (
-                                                        <Badge key={skill} variant="secondary">{skill}</Badge>
+                                                        <Badge key={skill} variant="secondary" className="rounded-xl px-2.5 py-0.5 text-xs bg-card border border-border/60">
+                                                            {skill}
+                                                        </Badge>
                                                     ))}
                                                 </div>
                                             </div>
                                         )}
+
                                         {previewJob.referralUrl && (
-                                            <div className="col-span-2 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
-                                                <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
-                                                    <Gift className="h-4 w-4" />
+                                            <div className="col-span-2 p-3.5 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl">
+                                                <p className="text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2 font-medium">
+                                                    <Gift className="h-4 w-4 shrink-0 text-emerald-500" />
                                                     Applying through this link helps support our platform at no additional cost to you.
                                                 </p>
                                             </div>
                                         )}
                                     </div>
-                                    <div className="flex gap-2 pt-4 border-t">
+
+                                    <div className="flex items-center gap-3 pt-2">
                                         <Button
-                                            className="flex-1 gap-2"
+                                            className="flex-1 gap-2 rounded-xl shadow-md h-11 font-semibold"
                                             onClick={() => {
                                                 handleApply(previewJob);
                                                 setIsPreviewOpen(false);
@@ -1748,31 +1762,26 @@ export default function CategoryPage() {
                                         </Button>
                                         <Button
                                             variant="outline"
-                                            className="flex-1"
+                                            className="rounded-xl h-11 px-4 border-border/80"
                                             onClick={() => toggleSaveJob(previewJob.id)}
                                             disabled={isSaving}
                                         >
                                             {savedJobs.has(previewJob.id) ? (
-                                                <>
-                                                    <Bookmark className="h-4 w-4 fill-primary text-primary mr-2" />
-                                                    Saved
-                                                </>
+                                                <BookmarkCheck className="h-5 w-5 text-primary fill-primary/20" />
                                             ) : (
-                                                <>
-                                                    <Bookmark className="h-4 w-4 mr-2" />
-                                                    Save
-                                                </>
+                                                <Bookmark className="h-5 w-5" />
                                             )}
                                         </Button>
                                         <Button
                                             variant="outline"
+                                            className="rounded-xl h-11 px-4 border-border/80"
                                             onClick={() => {
                                                 const url = `${window.location.origin}/jobs/${previewJob.slug}`;
                                                 navigator.clipboard.writeText(url);
                                                 addSuccess('Job link copied to clipboard');
                                             }}
                                         >
-                                            <Copy className="h-4 w-4" />
+                                            <Copy className="h-5 w-5" />
                                         </Button>
                                     </div>
                                 </div>
@@ -1783,19 +1792,19 @@ export default function CategoryPage() {
 
                 {/* Share Dialog */}
                 <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
-                    <DialogContent>
+                    <DialogContent className="rounded-3xl border-border/80 shadow-2xl backdrop-blur-2xl">
                         <DialogHeader>
-                            <DialogTitle>Share this category</DialogTitle>
-                            <DialogDescription>
-                                Share {displayName} opportunities with your network
+                            <DialogTitle className="text-lg font-bold">Share this category</DialogTitle>
+                            <DialogDescription className="text-xs text-muted-foreground">
+                                Spread the word about {displayName} opportunities with your professional network.
                             </DialogDescription>
                         </DialogHeader>
-                        <div className="space-y-4">
+                        <div className="space-y-4 py-2">
                             <div className="flex gap-2">
                                 <Input
-                                    value={window.location.href}
+                                    value={typeof window !== 'undefined' ? window.location.href : ''}
                                     readOnly
-                                    className="flex-1"
+                                    className="flex-1 text-xs rounded-xl bg-muted/40"
                                 />
                                 <Button
                                     variant="outline"
@@ -1804,14 +1813,15 @@ export default function CategoryPage() {
                                         addSuccess('Link copied to clipboard');
                                         setIsShareDialogOpen(false);
                                     }}
+                                    className="rounded-xl px-4"
                                 >
                                     <Copy className="h-4 w-4" />
                                 </Button>
                             </div>
-                            <div className="flex gap-2">
+                            <div className="grid grid-cols-3 gap-2.5 pt-2">
                                 <Button
                                     variant="outline"
-                                    className="flex-1 gap-2"
+                                    className="gap-2 text-xs rounded-xl h-11 border-border/80 bg-card/60 hover:bg-card"
                                     onClick={() => {
                                         window.open(
                                             `https://twitter.com/intent/tweet?text=Explore ${displayName} AI training opportunities on AI Seeker&url=${encodeURIComponent(window.location.href)}`,
@@ -1820,12 +1830,12 @@ export default function CategoryPage() {
                                         setIsShareDialogOpen(false);
                                     }}
                                 >
-                                    <FaTwitter className="h-4 w-4" />
+                                    <FaTwitter className="h-4 w-4 text-sky-500" />
                                     Twitter
                                 </Button>
                                 <Button
                                     variant="outline"
-                                    className="flex-1 gap-2"
+                                    className="gap-2 text-xs rounded-xl h-11 border-border/80 bg-card/60 hover:bg-card"
                                     onClick={() => {
                                         window.open(
                                             `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`,
@@ -1834,12 +1844,12 @@ export default function CategoryPage() {
                                         setIsShareDialogOpen(false);
                                     }}
                                 >
-                                    <FaLinkedin className="h-4 w-4" />
+                                    <FaLinkedin className="h-4 w-4 text-blue-600" />
                                     LinkedIn
                                 </Button>
                                 <Button
                                     variant="outline"
-                                    className="flex-1 gap-2"
+                                    className="gap-2 text-xs rounded-xl h-11 border-border/80 bg-card/60 hover:bg-card"
                                     onClick={() => {
                                         window.open(
                                             `mailto:?subject=${displayName} Jobs on AI Seeker&body=Check out these ${displayName} opportunities: ${window.location.href}`,
@@ -1848,7 +1858,7 @@ export default function CategoryPage() {
                                         setIsShareDialogOpen(false);
                                     }}
                                 >
-                                    <Mail className="h-4 w-4" />
+                                    <Mail className="h-4 w-4 text-primary" />
                                     Email
                                 </Button>
                             </div>
@@ -1858,35 +1868,37 @@ export default function CategoryPage() {
 
                 {/* Job Alert Dialog */}
                 <Dialog open={isAlertDialogOpen} onOpenChange={setIsAlertDialogOpen}>
-                    <DialogContent>
+                    <DialogContent className="rounded-3xl border-border/80 shadow-2xl backdrop-blur-2xl">
                         <DialogHeader>
-                            <DialogTitle>Create Job Alert</DialogTitle>
-                            <DialogDescription>
-                                Get notified when new jobs are posted in <strong>{displayName}</strong>.
+                            <DialogTitle className="text-lg font-bold">Create Job Alert</DialogTitle>
+                            <DialogDescription className="text-xs text-muted-foreground">
+                                Get instant notifications when new roles are posted in <strong>{displayName}</strong>.
                             </DialogDescription>
                         </DialogHeader>
-                        <div className="space-y-4">
-                            <div className="p-4 bg-muted/30 rounded-lg border border-border/50">
-                                <div className="flex items-center gap-3">
-                                    <Bell className="h-5 w-5 text-primary" />
+                        <div className="space-y-4 py-2">
+                            <div className="p-4 bg-muted/40 rounded-2xl border border-border/60">
+                                <div className="flex items-center gap-3.5">
+                                    <div className="p-3 rounded-xl bg-primary/10 text-primary">
+                                        <Bell className="h-5 w-5" />
+                                    </div>
                                     <div>
-                                        <p className="font-medium">{displayName}</p>
-                                        <p className="text-sm text-muted-foreground">
-                                            {jobs.length} active opportunities
+                                        <p className="font-semibold text-sm text-foreground">{displayName}</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">
+                                            {jobs.length} currently active positions
                                         </p>
                                     </div>
                                 </div>
                             </div>
-                            <p className="text-sm text-muted-foreground">
-                                We'll send you an email when new jobs match these criteria.
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                                We will send you a daily or weekly digest whenever new verified training positions match this category.
                             </p>
                         </div>
-                        <DialogFooter>
-                            <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)}>
+                        <DialogFooter className="gap-2 pt-2">
+                            <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)} className="rounded-xl h-10 text-xs">
                                 Cancel
                             </Button>
-                            <Button onClick={createJobAlert}>
-                                Create Alert
+                            <Button onClick={createJobAlert} className="rounded-xl h-10 text-xs shadow-md">
+                                Confirm & Create Alert
                             </Button>
                         </DialogFooter>
                     </DialogContent>
