@@ -25,7 +25,6 @@ import {
   Rocket,
   Wand2,
   Sparkle,
-  ZapIcon,
   Settings,
   Bookmark,
   Tag,
@@ -43,19 +42,7 @@ import {
   TrendingDown,
   BarChart3,
   LineChart,
-  PieChart as PieChartIcon,
   Radar,
-  Activity as ActivityIcon,
-  Calendar as CalendarIcon,
-  Clock as ClockIcon,
-  Users as UsersIcon,
-  Briefcase as BriefcaseIcon,
-  Building2 as Building2Icon,
-  DollarSign as DollarSignIcon,
-  Globe as GlobeIcon,
-  Layers as LayersIcon,
-  Eye as EyeIcon,
-  Percent as PercentIcon,
   Filter,
   ArrowUpRight,
   CalendarDays,
@@ -68,28 +55,19 @@ import {
   FileText,
   ListChecks,
   Gift,
-  TrendingUp as TrendingUpIcon,
-  Eye as EyeIcon2,
-  Bookmark as BookmarkIcon,
-  Share2 as Share2Icon,
   Link2,
   Mail,
   Phone,
-  Award as AwardIcon,
-  Target as TargetIcon,
   UsersRound,
   BriefcaseBusiness,
   Coins,
-  CalendarDays as CalendarDaysIcon,
-  Hourglass as HourglassIcon,
-  Sparkle as SparkleIcon,
-  Crown as CrownIcon,
-  Flame as FlameIcon,
-  Award as AwardIcon2,
   Bell,
   BellOff,
   Share2,
   Eye,
+  Building2,
+  DollarSign,
+  Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -119,12 +97,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 
 // ✅ COMPONENT IMPORTS
 import { JobCard } from '@/components/jobs/job-card';
@@ -411,7 +383,6 @@ export default function JobsPage() {
     }
 
     try {
-      // ✅ FIXED: Removed overly restrictive filters (status, is_active, expires_at)
       let query = supabase
         .from('jobs')
         .select(`
@@ -454,10 +425,6 @@ export default function JobsPage() {
           )
         `, { count: 'exact' })
         .order('posted_at', { ascending: false });
-
-      // ✅ Optional: Only show jobs that haven't expired (soft filter)
-      // Uncomment if you want to hide expired jobs
-      // query = query.or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
       // Apply search
       if (searchQuery) {
@@ -526,7 +493,6 @@ export default function JobsPage() {
           query = query.order('posted_at', { ascending: false });
       }
 
-      // Apply pagination
       let from = 0;
       let to = ITEMS_PER_PAGE - 1;
       
@@ -538,8 +504,7 @@ export default function JobsPage() {
         to = from + ITEMS_PER_PAGE - 1;
       }
 
-      const { data: jobsData, error: jobsError, count } = await query
-        .range(from, to);
+      const { data: jobsData, error: jobsError } = await query.range(from, to);
 
       if (jobsError) {
         console.error('Jobs query error:', jobsError);
@@ -547,17 +512,14 @@ export default function JobsPage() {
       }
 
       if (!loadMore) {
-        // Get total count without filters for stats
         const { count: totalCount } = await supabase
           .from('jobs')
           .select('*', { count: 'exact', head: true });
         setTotalCount(totalCount || 0);
       }
 
-      // Process jobs with categories
       const jobsWithCategories = await Promise.all(
         (jobsData || []).map(async (job: any) => {
-          // Get categories
           const { data: categoryData, error: categoryError } = await supabase
             .from('job_categories')
             .select(`
@@ -575,39 +537,18 @@ export default function JobsPage() {
           const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
           const categoryArray = job.category || [];
 
-          // Get application count
-          const { count: appCount, error: appError } = await supabase
+          const { count: appCount } = await supabase
             .from('applications')
             .select('*', { count: 'exact', head: true })
             .eq('job_id', job.id);
 
-          if (appError) {
-            console.warn('App count error for job:', job.id, appError);
-          }
-
-          // Get view count
-          const { count: viewCount, error: viewError } = await supabase
+          const { count: viewCount } = await supabase
             .from('user_activity')
             .select('*', { count: 'exact', head: true })
             .eq('entity_id', job.id)
             .eq('entity_type', 'job')
             .eq('action_type', 'view');
 
-          if (viewError) {
-            console.warn('View count error for job:', job.id, viewError);
-          }
-
-          // Get referral count
-          const { count: referralCount, error: referralError } = await supabase
-            .from('referral_clicks')
-            .select('*', { count: 'exact', head: true })
-            .eq('job_id', job.id);
-
-          if (referralError) {
-            console.warn('Referral count error for job:', job.id, referralError);
-          }
-
-          // Safely handle company data
           const companyData = job.companies;
           const companyName = companyData?.name || 'Unknown Company';
 
@@ -655,7 +596,6 @@ export default function JobsPage() {
         })
       );
 
-      // Update jobs state
       if (loadMore) {
         setJobs(prev => [...prev, ...jobsWithCategories]);
         if (jobsWithCategories.length < ITEMS_PER_PAGE) {
@@ -666,7 +606,6 @@ export default function JobsPage() {
         setAllJobsLoaded(jobsWithCategories.length < ITEMS_PER_PAGE);
       }
 
-      // Calculate stats
       const total = jobsWithCategories.length;
       const featured = jobsWithCategories.filter(j => j.is_featured).length;
       const urgent = jobsWithCategories.filter(j => j.is_urgent).length;
@@ -1191,7 +1130,7 @@ export default function JobsPage() {
           <div className="flex justify-center items-center min-h-[400px]">
             <div className="flex flex-col items-center gap-3">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <p className="text-sm text-muted-foreground">Loading opportunities...</p>
+              <p className="text-sm text-muted-foreground animate-pulse">Loading opportunities...</p>
             </div>
           </div>
         </div>
@@ -1208,11 +1147,11 @@ export default function JobsPage() {
       <div className="min-h-screen bg-background text-foreground selection:bg-primary/20">
         {/* Visual Ambient Background Effects */}
         <div className="pointer-events-none fixed inset-0 flex justify-center overflow-hidden">
-          <div className="h-[400px] w-[600px] bg-gradient-to-tr from-primary/10 via-sky-500/10 to-purple-500/10 blur-[120px] rounded-full opacity-60 dark:opacity-30" />
+          <div className="h-[450px] w-[700px] bg-gradient-to-tr from-primary/10 via-sky-500/10 to-purple-500/10 blur-[140px] rounded-full opacity-70 dark:opacity-30" />
         </div>
 
         {/* Breadcrumb */}
-        <div className="container mx-auto px-4 pt-4">
+        <div className="container mx-auto px-4 pt-4 relative z-10">
           <Breadcrumb
             items={[
               { label: 'Home', href: '/' },
@@ -1223,19 +1162,19 @@ export default function JobsPage() {
         </div>
 
         {/* Hero Header Section */}
-        <section className="relative overflow-hidden border-b border-border/40 from-primary/5 via-transparent to-background pt-8 pb-12">
+        <section className="relative overflow-hidden border-b border-border/40 bg-gradient-to-b from-primary/5 via-transparent to-background pt-8 pb-12">
           <div className="container mx-auto px-4 relative z-10">
             <div className="max-w-3xl mx-auto text-center space-y-4">
-              <Badge variant="outline" className="px-3 py-1 rounded-full border-primary/30 bg-primary/10 text-primary text-xs font-medium inline-flex items-center gap-1.5 shadow-sm backdrop-blur-sm">
-                <span className="relative flex h-2 w-2">
+              <Badge variant="outline" className="px-3.5 py-1.5 rounded-full border-primary/30 bg-primary/10 text-primary text-xs font-semibold inline-flex items-center gap-2 shadow-xs backdrop-blur-md">
+                <span className="relative flex h-2.5 w-2.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
                 </span>
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
                 {totalCount > 0 ? `${totalCount}+ Active Opportunities` : 'Loading...'}
               </Badge>
 
-              <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight font-heading">
+              <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight font-heading">
                 Discover Next-Gen <span className="bg-gradient-to-r from-primary via-indigo-500 to-sky-500 bg-clip-text text-transparent">AI Roles</span>
               </h1>
 
@@ -1254,7 +1193,7 @@ export default function JobsPage() {
                       trackSearch(term);
                       setCurrentPage(1);
                     }}
-                    className="px-2.5 py-1 rounded-full bg-muted/60 hover:bg-muted border border-border/50 transition-colors"
+                    className="px-3 py-1 rounded-full bg-muted/60 hover:bg-muted/80 border border-border/60 transition-all shadow-2xs hover:shadow-xs"
                   >
                     {term}
                   </button>
@@ -1262,14 +1201,14 @@ export default function JobsPage() {
               </div>
 
               {/* Keyboard Shortcut Hint */}
-              <p className="text-xs text-muted-foreground/60 mt-2">
-                Press <kbd className="px-1.5 py-0.5 rounded bg-muted/60 text-[10px] font-mono border border-border/50">Ctrl+K</kbd> to search
+              <p className="text-xs text-muted-foreground/60 mt-1">
+                Press <kbd className="px-1.5 py-0.5 rounded bg-muted/80 text-[10px] font-mono border border-border/50 shadow-2xs">Ctrl+K</kbd> to search
               </p>
 
               {/* Country Detection */}
               {userCountry && (
-                <div className="flex items-center justify-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
-                  <Globe className="h-3.5 w-3.5" />
+                <div className="flex items-center justify-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium pt-1">
+                  <Globe className="h-3.5 w-3.5 animate-pulse" />
                   <span>Showing jobs available in <strong>{userCountry}</strong></span>
                 </div>
               )}
@@ -1279,57 +1218,57 @@ export default function JobsPage() {
 
         {/* Stats Bar */}
         {stats && showStats && (
-          <section className="border-b bg-muted/20">
+          <section className="border-b bg-muted/20 backdrop-blur-sm relative z-10">
             <div className="container mx-auto px-4 py-3">
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 divide-x-0 md:divide-x divide-border/60 text-center">
                 <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-foreground flex items-center justify-center gap-1">
-                    <BriefcaseIcon className="h-3.5 w-3.5 text-primary" />
+                  <div className="text-sm font-bold text-foreground flex items-center justify-center gap-1.5">
+                    <Briefcase className="h-3.5 w-3.5 text-primary" />
                     {stats.total}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Total Jobs</div>
+                  <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Total Jobs</div>
                 </div>
                 <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-amber-500 flex items-center justify-center gap-1">
+                  <div className="text-sm font-bold text-amber-500 flex items-center justify-center gap-1.5">
                     <Star className="h-3.5 w-3.5 fill-amber-500" />
                     {stats.featured}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Featured</div>
+                  <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Featured</div>
                 </div>
                 <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-rose-500 flex items-center justify-center gap-1">
+                  <div className="text-sm font-bold text-rose-500 flex items-center justify-center gap-1.5">
                     <Flame className="h-3.5 w-3.5" />
                     {stats.urgent}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Urgent</div>
+                  <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Urgent</div>
                 </div>
                 <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-emerald-500 flex items-center justify-center gap-1">
-                    <GlobeIcon className="h-3.5 w-3.5" />
+                  <div className="text-sm font-bold text-emerald-500 flex items-center justify-center gap-1.5">
+                    <Globe className="h-3.5 w-3.5" />
                     {stats.remote}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Remote</div>
+                  <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Remote</div>
                 </div>
                 <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-blue-500 flex items-center justify-center gap-1">
-                    <DollarSignIcon className="h-3.5 w-3.5" />
+                  <div className="text-sm font-bold text-blue-500 flex items-center justify-center gap-1.5">
+                    <DollarSign className="h-3.5 w-3.5" />
                     ${stats.avgSalary.toLocaleString()}+
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Avg Salary</div>
+                  <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Avg Salary</div>
                 </div>
                 <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-purple-500 flex items-center justify-center gap-1">
-                    <EyeIcon className="h-3.5 w-3.5" />
+                  <div className="text-sm font-bold text-purple-500 flex items-center justify-center gap-1.5">
+                    <Eye className="h-3.5 w-3.5" />
                     {stats.totalViews.toLocaleString()}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Total Views</div>
+                  <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Total Views</div>
                 </div>
                 <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-indigo-500 flex items-center justify-center gap-1">
-                    <UsersIcon className="h-3.5 w-3.5" />
+                  <div className="text-sm font-bold text-indigo-500 flex items-center justify-center gap-1.5">
+                    <Users className="h-3.5 w-3.5" />
                     {stats.totalApplications}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Applications</div>
+                  <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Applications</div>
                 </div>
               </div>
             </div>
@@ -1337,7 +1276,7 @@ export default function JobsPage() {
         )}
 
         {/* Sticky Search & Control Bar */}
-        <section className="sticky top-14 z-30 bg-background/80 backdrop-blur-xl border-b border-border/50 shadow-xs">
+        <section className="sticky top-14 z-30 bg-background/85 backdrop-blur-xl border-b border-border/50 shadow-xs">
           <div className="container mx-auto px-4 py-3">
             <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
               <div className="relative flex-1 w-full">
@@ -1352,14 +1291,14 @@ export default function JobsPage() {
                   }}
                   placeholder="Search by job title, company, or keyword... (Ctrl+K)"
                   variant="default"
-                  className="w-full"
+                  className="w-full shadow-inner"
                   value={searchQuery}
                 />
                 {searchQuery && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 hover:bg-muted"
                     onClick={() => {
                       setSearchQuery('');
                       searchInputRef.current?.focus();
@@ -1370,9 +1309,9 @@ export default function JobsPage() {
                 )}
               </div>
 
-              <div className="flex items-center gap-2 w-full md:w-auto justify-between md:justify-end flex-wrap">
+              <div className="flex items-center gap-2.5 w-full md:w-auto justify-between md:justify-end flex-wrap">
                 {/* Quick Filter Chips (Desktop) */}
-                <div className="hidden lg:flex items-center gap-1.5 border-r border-border/60 pr-2 mr-1">
+                <div className="hidden lg:flex items-center gap-1.5 border-r border-border/60 pr-3 mr-1">
                   <Button
                     variant={isRemoteOnly ? 'default' : 'outline'}
                     size="sm"
@@ -1380,9 +1319,9 @@ export default function JobsPage() {
                       setIsRemoteOnly(!isRemoteOnly);
                       setCurrentPage(1);
                     }}
-                    className="h-9 text-xs rounded-lg gap-1.5"
+                    className={cn('h-9 text-xs rounded-lg gap-1.5 transition-all', isRemoteOnly && 'shadow-xs')}
                   >
-                    <GlobeIcon className="h-3.5 w-3.5" />
+                    <Globe className="h-3.5 w-3.5" />
                     Remote
                   </Button>
                   <Button
@@ -1392,7 +1331,7 @@ export default function JobsPage() {
                       setIsUrgentOnly(!isUrgentOnly);
                       setCurrentPage(1);
                     }}
-                    className="h-9 text-xs rounded-lg gap-1.5"
+                    className={cn('h-9 text-xs rounded-lg gap-1.5 transition-all', isUrgentOnly && 'shadow-xs')}
                   >
                     <Flame className="h-3.5 w-3.5 text-amber-500" />
                     Urgent
@@ -1404,7 +1343,7 @@ export default function JobsPage() {
                       setIsFeaturedOnly(!isFeaturedOnly);
                       setCurrentPage(1);
                     }}
-                    className="h-9 text-xs rounded-lg gap-1.5"
+                    className={cn('h-9 text-xs rounded-lg gap-1.5 transition-all', isFeaturedOnly && 'shadow-xs')}
                   >
                     <Star className="h-3.5 w-3.5" />
                     Featured
@@ -1416,12 +1355,12 @@ export default function JobsPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => setFilterOpen(!filterOpen)}
-                  className={cn('hidden md:flex h-9 gap-2 text-xs font-medium rounded-lg', filterOpen && 'bg-muted border-primary/40')}
+                  className={cn('hidden md:flex h-9 gap-2 text-xs font-medium rounded-lg transition-all', filterOpen && 'bg-muted border-primary/40 shadow-xs')}
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
                   Filters
                   {totalFilters > 0 && (
-                    <Badge className="bg-primary text-primary-foreground h-4 w-4 p-0 flex items-center justify-center text-[10px] rounded-full">
+                    <Badge className="bg-primary text-primary-foreground h-4 w-4 p-0 flex items-center justify-center text-[10px] rounded-full shadow-2xs">
                       {totalFilters}
                     </Badge>
                   )}
@@ -1438,7 +1377,7 @@ export default function JobsPage() {
                   <Sliders className="h-3.5 w-3.5" />
                   Filters
                   {totalFilters > 0 && (
-                    <Badge className="bg-primary text-primary-foreground h-4 w-4 p-0 flex items-center justify-center text-[10px] rounded-full">
+                    <Badge className="bg-primary text-primary-foreground h-4 w-4 p-0 flex items-center justify-center text-[10px] rounded-full shadow-2xs">
                       {totalFilters}
                     </Badge>
                   )}
@@ -1453,7 +1392,7 @@ export default function JobsPage() {
                     addSuccess('Jobs refreshed');
                   }}
                   disabled={isRefreshing}
-                  className="h-9 rounded-lg gap-1"
+                  className="h-9 rounded-lg gap-1 hover:bg-muted"
                 >
                   {isRefreshing ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1463,12 +1402,12 @@ export default function JobsPage() {
                 </Button>
 
                 <Select value={sortBy} onValueChange={setSortBy}>
-                  <SelectTrigger className="w-[130px] h-9 rounded-lg bg-muted/40 border-muted-foreground/20 text-xs">
+                  <SelectTrigger className="w-[140px] h-9 rounded-lg bg-muted/40 border-muted-foreground/20 text-xs shadow-2xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {SORT_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
+                      <SelectItem key={option.value} value={option.value} className="text-xs">
                         {option.label}
                       </SelectItem>
                     ))}
@@ -1476,12 +1415,12 @@ export default function JobsPage() {
                 </Select>
 
                 {/* View Mode Toggle */}
-                <div className="flex items-center gap-0.5 bg-muted/50 p-0.5 rounded-lg border border-border/50">
+                <div className="flex items-center gap-0.5 bg-muted/60 p-0.5 rounded-lg border border-border/60 shadow-2xs">
                   <button
                     onClick={() => setViewMode('grid')}
                     className={cn(
                       'p-1.5 rounded-md text-muted-foreground transition-all',
-                      viewMode === 'grid' && 'bg-background text-foreground shadow-xs'
+                      viewMode === 'grid' && 'bg-background text-foreground shadow-xs font-semibold'
                     )}
                     title="Grid view"
                   >
@@ -1491,7 +1430,7 @@ export default function JobsPage() {
                     onClick={() => setViewMode('list')}
                     className={cn(
                       'p-1.5 rounded-md text-muted-foreground transition-all',
-                      viewMode === 'list' && 'bg-background text-foreground shadow-xs'
+                      viewMode === 'list' && 'bg-background text-foreground shadow-xs font-semibold'
                     )}
                     title="List view"
                   >
@@ -1503,11 +1442,11 @@ export default function JobsPage() {
 
             {/* Expanded Filter Panel (Desktop Drawer) */}
             {filterOpen && (
-              <div className="mt-3 pt-3 pb-2 border-t border-border/40 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="mt-4 pt-4 pb-3 border-t border-border/40 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200 bg-card/40 backdrop-blur-md rounded-xl p-4 shadow-sm border">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                   {/* Job Types */}
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Job Type</label>
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2.5">Job Type</label>
                     <div className="flex flex-wrap gap-1.5">
                       {JOB_TYPES.map((type) => {
                         const isSelected = selectedTypes.includes(type.value);
@@ -1516,10 +1455,10 @@ export default function JobsPage() {
                             key={type.value}
                             onClick={() => toggleFilter('types', type.value)}
                             className={cn(
-                              'px-2.5 py-1 rounded-md text-xs font-medium transition-all border',
+                              'px-3 py-1.5 rounded-lg text-xs font-medium transition-all border',
                               isSelected
-                                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                                : 'bg-background hover:bg-muted border-border/60 text-muted-foreground'
+                                ? 'bg-primary text-primary-foreground border-primary shadow-xs font-semibold'
+                                : 'bg-background hover:bg-muted border-border/60 text-muted-foreground hover:text-foreground'
                             )}
                           >
                             {type.icon} {type.label}
@@ -1531,8 +1470,8 @@ export default function JobsPage() {
 
                   {/* Categories */}
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Categories</label>
-                    <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2.5">Categories</label>
+                    <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1 custom-scrollbar">
                       {CATEGORIES.map((cat) => {
                         const isSelected = selectedCategories.includes(cat);
                         return (
@@ -1542,8 +1481,8 @@ export default function JobsPage() {
                             className={cn(
                               'px-2.5 py-1 rounded-md text-xs font-medium transition-all border',
                               isSelected
-                                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                                : 'bg-background hover:bg-muted border-border/60 text-muted-foreground'
+                                ? 'bg-primary text-primary-foreground border-primary shadow-xs font-semibold'
+                                : 'bg-background hover:bg-muted border-border/60 text-muted-foreground hover:text-foreground'
                             )}
                           >
                             {cat}
@@ -1555,7 +1494,7 @@ export default function JobsPage() {
 
                   {/* Experience Levels */}
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Experience Level</label>
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2.5">Experience Level</label>
                     <div className="flex flex-wrap gap-1.5">
                       {EXPERIENCE_LEVELS.map((level) => {
                         const isSelected = selectedExperience.includes(level.value);
@@ -1564,10 +1503,10 @@ export default function JobsPage() {
                             key={level.value}
                             onClick={() => toggleFilter('experience', level.value)}
                             className={cn(
-                              'px-2.5 py-1 rounded-md text-xs font-medium transition-all border',
+                              'px-3 py-1.5 rounded-lg text-xs font-medium transition-all border',
                               isSelected
-                                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                                : 'bg-background hover:bg-muted border-border/60 text-muted-foreground'
+                                ? 'bg-primary text-primary-foreground border-primary shadow-xs font-semibold'
+                                : 'bg-background hover:bg-muted border-border/60 text-muted-foreground hover:text-foreground'
                             )}
                           >
                             {level.icon} {level.label}
@@ -1579,26 +1518,26 @@ export default function JobsPage() {
 
                   {/* Salary Range */}
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2">Salary Range</label>
-                    <div className="space-y-2">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-2.5">Salary Range (Max)</label>
+                    <div className="space-y-2.5">
                       <div className="flex items-center gap-2">
                         <Input
                           type="number"
                           value={selectedSalaryRange[0]}
                           onChange={(e) => setSelectedSalaryRange([Number(e.target.value), selectedSalaryRange[1]])}
-                          className="h-8 text-xs rounded-md"
+                          className="h-9 text-xs rounded-lg shadow-2xs"
                           placeholder="Min"
                         />
-                        <span className="text-xs text-muted-foreground">to</span>
+                        <span className="text-xs text-muted-foreground font-medium">to</span>
                         <Input
                           type="number"
                           value={selectedSalaryRange[1]}
                           onChange={(e) => setSelectedSalaryRange([selectedSalaryRange[0], Number(e.target.value)])}
-                          className="h-8 text-xs rounded-md"
+                          className="h-9 text-xs rounded-lg shadow-2xs"
                           placeholder="Max"
                         />
                       </div>
-                      <div className="flex justify-between text-[10px] text-muted-foreground">
+                      <div className="flex justify-between text-[11px] text-muted-foreground font-medium px-1">
                         <span>${selectedSalaryRange[0].toLocaleString()}</span>
                         <span>${selectedSalaryRange[1].toLocaleString()}</span>
                       </div>
@@ -1606,22 +1545,22 @@ export default function JobsPage() {
                   </div>
                 </div>
 
-                {/* View Mode Toggle */}
-                <div className="flex items-center justify-between pt-2 border-t border-border/30">
+                {/* View Mode Toggle / Bottom panel actions */}
+                <div className="flex items-center justify-between pt-3 border-t border-border/40">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">View:</span>
+                    <span className="text-xs text-muted-foreground font-medium">Scroll Mode:</span>
                     <Button
                       variant={isInfiniteScroll ? 'default' : 'outline'}
                       size="sm"
                       onClick={() => setIsInfiniteScroll(!isInfiniteScroll)}
-                      className="h-7 text-xs"
+                      className="h-7 text-xs rounded-md"
                     >
                       {isInfiniteScroll ? 'Infinite Scroll' : 'Pagination'}
                     </Button>
                   </div>
                   {totalFilters > 0 && (
-                    <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-7 text-muted-foreground hover:text-foreground">
-                      <X className="h-3 w-3 mr-1" /> Clear all filters
+                    <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-7 text-muted-foreground hover:text-foreground gap-1">
+                      <X className="h-3 w-3" /> Clear all filters
                     </Button>
                   )}
                 </div>
@@ -1631,54 +1570,54 @@ export default function JobsPage() {
         </section>
 
         {/* Main Results Container */}
-        <main className="container mx-auto px-4 py-8">
+        <main className="container mx-auto px-4 py-8 relative z-10">
           {/* Active Filter Badges Bar */}
           {totalFilters > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 mb-6 pb-2 border-b border-border/40">
-              <span className="text-xs text-muted-foreground mr-1">Active filters:</span>
+            <div className="flex flex-wrap items-center gap-1.5 mb-6 pb-3 border-b border-border/40 animate-in fade-in duration-200">
+              <span className="text-xs text-muted-foreground font-medium mr-1">Active filters:</span>
               {isRemoteOnly && (
-                <Badge variant="secondary" className="gap-1 text-xs py-0.5 rounded-md">
-                  <GlobeIcon className="h-3 w-3" /> Remote
-                  <X className="h-3 w-3 cursor-pointer" onClick={() => { setIsRemoteOnly(false); setCurrentPage(1); }} />
+                <Badge variant="secondary" className="gap-1.5 text-xs py-1 px-2.5 rounded-lg shadow-2xs">
+                  <Globe className="h-3 w-3 text-emerald-500" /> Remote
+                  <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => { setIsRemoteOnly(false); setCurrentPage(1); }} />
                 </Badge>
               )}
               {isUrgentOnly && (
-                <Badge variant="secondary" className="gap-1 text-xs py-0.5 rounded-md">
-                  <Flame className="h-3 w-3" /> Urgent
-                  <X className="h-3 w-3 cursor-pointer" onClick={() => { setIsUrgentOnly(false); setCurrentPage(1); }} />
+                <Badge variant="secondary" className="gap-1.5 text-xs py-1 px-2.5 rounded-lg shadow-2xs">
+                  <Flame className="h-3 w-3 text-amber-500" /> Urgent
+                  <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => { setIsUrgentOnly(false); setCurrentPage(1); }} />
                 </Badge>
               )}
               {isFeaturedOnly && (
-                <Badge variant="secondary" className="gap-1 text-xs py-0.5 rounded-md">
-                  <Star className="h-3 w-3" /> Featured
-                  <X className="h-3 w-3 cursor-pointer" onClick={() => { setIsFeaturedOnly(false); setCurrentPage(1); }} />
+                <Badge variant="secondary" className="gap-1.5 text-xs py-1 px-2.5 rounded-lg shadow-2xs">
+                  <Star className="h-3 w-3 text-amber-400 fill-amber-400" /> Featured
+                  <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => { setIsFeaturedOnly(false); setCurrentPage(1); }} />
                 </Badge>
               )}
               {selectedTypes.map((t) => {
                 const label = JOB_TYPES.find((item) => item.value === t)?.label || t;
                 return (
-                  <Badge key={t} variant="secondary" className="gap-1 text-xs py-0.5 rounded-md">
+                  <Badge key={t} variant="secondary" className="gap-1.5 text-xs py-1 px-2.5 rounded-lg shadow-2xs">
                     {label}
-                    <X className="h-3 w-3 cursor-pointer" onClick={() => toggleFilter('types', t)} />
+                    <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => toggleFilter('types', t)} />
                   </Badge>
                 );
               })}
               {selectedCategories.map((c) => (
-                <Badge key={c} variant="secondary" className="gap-1 text-xs py-0.5 rounded-md">
+                <Badge key={c} variant="secondary" className="gap-1.5 text-xs py-1 px-2.5 rounded-lg shadow-2xs">
                   {c}
-                  <X className="h-3 w-3 cursor-pointer" onClick={() => toggleFilter('categories', c)} />
+                  <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => toggleFilter('categories', c)} />
                 </Badge>
               ))}
               {selectedExperience.map((e) => {
                 const label = EXPERIENCE_LEVELS.find((item) => item.value === e)?.label || e;
                 return (
-                  <Badge key={e} variant="secondary" className="gap-1 text-xs py-0.5 rounded-md">
+                  <Badge key={e} variant="secondary" className="gap-1.5 text-xs py-1 px-2.5 rounded-lg shadow-2xs">
                     {label}
-                    <X className="h-3 w-3 cursor-pointer" onClick={() => toggleFilter('experience', e)} />
+                    <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => toggleFilter('experience', e)} />
                   </Badge>
                 );
               })}
-              <button onClick={clearFilters} className="text-xs text-primary hover:underline ml-2 font-medium">
+              <button onClick={clearFilters} className="text-xs text-primary hover:underline ml-2 font-semibold">
                 Clear All
               </button>
             </div>
@@ -1686,12 +1625,12 @@ export default function JobsPage() {
 
           {/* Results Counter Header */}
           <div className="flex items-center justify-between mb-6">
-            <p className="text-sm text-muted-foreground">
-              Showing <span className="font-semibold text-foreground">{sortedJobs.length}</span> {sortedJobs.length === 1 ? 'position' : 'positions'} available
+            <p className="text-sm text-muted-foreground font-medium">
+              Showing <span className="font-bold text-foreground">{sortedJobs.length}</span> {sortedJobs.length === 1 ? 'position' : 'positions'} available
             </p>
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Clock className="h-3.5 w-3.5" />
-              <span>Updated hourly</span>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 px-3 py-1 rounded-full border border-border/40">
+              <Clock className="h-3.5 w-3.5 text-primary" />
+              <span>Real-time sync</span>
             </div>
           </div>
 
@@ -1699,7 +1638,7 @@ export default function JobsPage() {
           {paginatedJobs.length > 0 ? (
             <div
               className={cn(
-                'grid gap-4 transition-all duration-300',
+                'grid gap-5 transition-all duration-300',
                 viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2' : 'grid-cols-1'
               )}
             >
@@ -1727,7 +1666,7 @@ export default function JobsPage() {
             <EmptyState
               title="No matching jobs found"
               description="We couldn't find any positions matching your search criteria. Try removing some filters or searching for something else."
-              icon={<Briefcase className="h-12 w-12 text-muted-foreground" />}
+              icon={<Briefcase className="h-12 w-12 text-muted-foreground animate-bounce" />}
               action={{
                 label: "Reset All Filters",
                 onClick: clearFilters,
@@ -1738,22 +1677,22 @@ export default function JobsPage() {
 
           {/* Infinite Scroll Load More */}
           {isInfiniteScroll && !allJobsLoaded && sortedJobs.length > 0 && (
-            <div className="mt-8 flex justify-center">
+            <div className="mt-10 flex justify-center">
               <Button
                 variant="outline"
                 onClick={() => fetchJobs(true)}
                 disabled={loadingMore}
-                className="gap-2"
+                className="gap-2 shadow-sm rounded-xl px-6"
               >
                 {loadingMore ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading more...
+                    Loading more opportunities...
                   </>
                 ) : (
                   <>
                     <RefreshCw className="h-4 w-4" />
-                    Load More
+                    Load More Jobs
                   </>
                 )}
               </Button>
@@ -1762,7 +1701,7 @@ export default function JobsPage() {
 
           {/* Pagination */}
           {!isInfiniteScroll && totalPages > 1 && (
-            <div className="mt-8 flex justify-center">
+            <div className="mt-10 flex justify-center">
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
@@ -1774,34 +1713,34 @@ export default function JobsPage() {
 
         {/* Mobile Drawer Filter */}
         {isMobileFilterOpen && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end">
-            <div className="w-full max-w-xs bg-background h-full p-5 overflow-y-auto flex flex-col justify-between animate-in slide-in-from-right duration-200">
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
+            <div className="w-full max-w-sm bg-background h-full p-6 overflow-y-auto flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-300">
               <div>
-                <div className="flex items-center justify-between pb-4 border-b border-border/50 mb-4">
-                  <h3 className="font-bold text-lg">Filter Jobs</h3>
-                  <button onClick={() => setIsMobileFilterOpen(false)} className="p-1 rounded-md hover:bg-muted">
+                <div className="flex items-center justify-between pb-4 border-b border-border/50 mb-6">
+                  <h3 className="font-bold text-lg font-heading">Filter Opportunities</h3>
+                  <button onClick={() => setIsMobileFilterOpen(false)} className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground">
                     <X className="h-5 w-5" />
                   </button>
                 </div>
 
                 <div className="space-y-6">
                   {/* Toggles */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase">Quick Toggles</label>
+                  <div className="space-y-2.5">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Quick Toggles</label>
                     <div className="flex flex-col gap-2">
                       <Button
                         variant={isRemoteOnly ? 'default' : 'outline'}
                         size="sm"
                         onClick={() => { setIsRemoteOnly(!isRemoteOnly); setCurrentPage(1); }}
-                        className="justify-start gap-2"
+                        className="justify-start gap-2 h-10 rounded-xl text-xs font-medium"
                       >
-                        <GlobeIcon className="h-4 w-4" /> Remote Only
+                        <Globe className="h-4 w-4" /> Remote Only
                       </Button>
                       <Button
                         variant={isUrgentOnly ? 'default' : 'outline'}
                         size="sm"
                         onClick={() => { setIsUrgentOnly(!isUrgentOnly); setCurrentPage(1); }}
-                        className="justify-start gap-2"
+                        className="justify-start gap-2 h-10 rounded-xl text-xs font-medium"
                       >
                         <Flame className="h-4 w-4 text-amber-500" /> Urgent Only
                       </Button>
@@ -1809,24 +1748,24 @@ export default function JobsPage() {
                         variant={isFeaturedOnly ? 'default' : 'outline'}
                         size="sm"
                         onClick={() => { setIsFeaturedOnly(!isFeaturedOnly); setCurrentPage(1); }}
-                        className="justify-start gap-2"
+                        className="justify-start gap-2 h-10 rounded-xl text-xs font-medium"
                       >
-                        <Star className="h-4 w-4" /> Featured Only
+                        <Star className="h-4 w-4 text-amber-400 fill-amber-400" /> Featured Only
                       </Button>
                     </div>
                   </div>
 
                   {/* Job Types */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase">Job Type</label>
+                  <div className="space-y-2.5">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Job Type</label>
                     <div className="flex flex-wrap gap-1.5">
                       {JOB_TYPES.map((type) => (
                         <button
                           key={type.value}
                           onClick={() => toggleFilter('types', type.value)}
                           className={cn(
-                            'px-2.5 py-1 rounded-md text-xs font-medium border',
-                            selectedTypes.includes(type.value) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border/60'
+                            'px-3 py-1.5 rounded-lg text-xs font-medium border transition-all',
+                            selectedTypes.includes(type.value) ? 'bg-primary text-primary-foreground border-primary font-semibold shadow-xs' : 'bg-background border-border/60 text-muted-foreground'
                           )}
                         >
                           {type.icon} {type.label}
@@ -1836,16 +1775,16 @@ export default function JobsPage() {
                   </div>
 
                   {/* Categories */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase">Categories</label>
-                    <div className="flex flex-wrap gap-1.5">
+                  <div className="space-y-2.5">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Categories</label>
+                    <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto pr-1">
                       {CATEGORIES.map((cat) => (
                         <button
                           key={cat}
                           onClick={() => toggleFilter('categories', cat)}
                           className={cn(
-                            'px-2.5 py-1 rounded-md text-xs font-medium border',
-                            selectedCategories.includes(cat) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border/60'
+                            'px-2.5 py-1 rounded-md text-xs font-medium border transition-all',
+                            selectedCategories.includes(cat) ? 'bg-primary text-primary-foreground border-primary font-semibold shadow-xs' : 'bg-background border-border/60 text-muted-foreground'
                           )}
                         >
                           {cat}
@@ -1855,16 +1794,16 @@ export default function JobsPage() {
                   </div>
 
                   {/* Experience */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase">Experience</label>
+                  <div className="space-y-2.5">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Experience Level</label>
                     <div className="flex flex-wrap gap-1.5">
                       {EXPERIENCE_LEVELS.map((level) => (
                         <button
                           key={level.value}
                           onClick={() => toggleFilter('experience', level.value)}
                           className={cn(
-                            'px-2.5 py-1 rounded-md text-xs font-medium border',
-                            selectedExperience.includes(level.value) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border/60'
+                            'px-3 py-1.5 rounded-lg text-xs font-medium border transition-all',
+                            selectedExperience.includes(level.value) ? 'bg-primary text-primary-foreground border-primary font-semibold shadow-xs' : 'bg-background border-border/60 text-muted-foreground'
                           )}
                         >
                           {level.icon} {level.label}
@@ -1874,22 +1813,22 @@ export default function JobsPage() {
                   </div>
 
                   {/* Salary Range */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase">Salary Range</label>
+                  <div className="space-y-2.5">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Salary Range (Max)</label>
                     <div className="flex items-center gap-2">
                       <Input
                         type="number"
                         value={selectedSalaryRange[0]}
                         onChange={(e) => setSelectedSalaryRange([Number(e.target.value), selectedSalaryRange[1]])}
-                        className="h-8 text-xs rounded-md"
+                        className="h-9 text-xs rounded-lg"
                         placeholder="Min"
                       />
-                      <span className="text-xs text-muted-foreground">to</span>
+                      <span className="text-xs text-muted-foreground font-medium">to</span>
                       <Input
                         type="number"
                         value={selectedSalaryRange[1]}
                         onChange={(e) => setSelectedSalaryRange([selectedSalaryRange[0], Number(e.target.value)])}
-                        className="h-8 text-xs rounded-md"
+                        className="h-9 text-xs rounded-lg"
                         placeholder="Max"
                       />
                     </div>
@@ -1897,12 +1836,12 @@ export default function JobsPage() {
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-border/50 flex gap-2">
-                <Button variant="outline" size="sm" onClick={clearFilters} className="flex-1">
+              <div className="pt-4 border-t border-border/50 flex gap-3">
+                <Button variant="outline" size="sm" onClick={clearFilters} className="flex-1 rounded-xl">
                   Clear All
                 </Button>
-                <Button size="sm" onClick={() => setIsMobileFilterOpen(false)} className="flex-1">
-                  Apply
+                <Button size="sm" onClick={() => setIsMobileFilterOpen(false)} className="flex-1 rounded-xl shadow-md">
+                  Apply Filters
                 </Button>
               </div>
             </div>
@@ -1911,93 +1850,103 @@ export default function JobsPage() {
 
         {/* Job Preview Dialog */}
         <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl shadow-2xl">
             {previewJob && (
               <>
-                <DialogHeader>
-                  <DialogTitle>{previewJob.title}</DialogTitle>
+                <DialogHeader className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Badge variant="outline" className="text-xs font-semibold">
+                      {previewJob.employment_type}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">{getTimeAgo(previewJob.posted_at)}</span>
+                  </div>
+                  <DialogTitle className="text-2xl font-bold font-heading">{previewJob.title}</DialogTitle>
                   <DialogDescription>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Building2Icon className="h-4 w-4" />
+                    <div className="flex items-center gap-2 mt-1 text-sm font-medium text-foreground">
+                      <Building2 className="h-4 w-4 text-primary" />
                       {previewJob.company}
                       {previewJob.company_verified && (
-                        <BadgeCheck className="h-4 w-4 text-blue-500" />
+                        <BadgeCheck className="h-4 w-4 text-blue-500 fill-blue-500/10" />
                       )}
                     </div>
                   </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4 text-sm">
+
+                <div className="space-y-6 pt-2">
+                  <div className="grid grid-cols-2 gap-4 text-sm bg-muted/40 p-4 rounded-xl border border-border/40">
                     <div>
-                      <p className="text-muted-foreground">Location</p>
-                      <p>{previewJob.is_remote ? 'Remote' : previewJob.location || 'N/A'}</p>
+                      <p className="text-xs text-muted-foreground uppercase font-medium">Location</p>
+                      <p className="font-semibold mt-0.5">{previewJob.is_remote ? 'Remote' : previewJob.location || 'N/A'}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Type</p>
-                      <p>{previewJob.employment_type}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">Salary</p>
-                      <p className="font-medium text-emerald-600 dark:text-emerald-400">
+                      <p className="text-xs text-muted-foreground uppercase font-medium">Salary</p>
+                      <p className="font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
                         {formatSalaryDisplay(previewJob)}
                       </p>
                     </div>
-                    <div>
-                      <p className="text-muted-foreground">Posted</p>
-                      <p>{getTimeAgo(previewJob.posted_at)}</p>
-                    </div>
-                    {previewJob.description && (
-                      <div className="col-span-2">
-                        <p className="text-muted-foreground">Description</p>
-                        <p className="text-sm line-clamp-3">{previewJob.description}</p>
-                      </div>
-                    )}
-                    {previewJob.countries && previewJob.countries.length > 0 && (
-                      <div className="col-span-2">
-                        <p className="text-muted-foreground">Available In</p>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {previewJob.countries.map((country) => (
-                            <Badge
-                              key={country}
-                              variant={userCountry && country.toLowerCase() === userCountry.toLowerCase() ? 'default' : 'outline'}
-                            >
-                              {country}
-                              {userCountry && country.toLowerCase() === userCountry.toLowerCase() && (
-                                <CheckCircle2 className="h-3 w-3 ml-1" />
-                              )}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {previewJob.required_skills && previewJob.required_skills.length > 0 && (
-                      <div className="col-span-2">
-                        <p className="text-muted-foreground">Required Skills</p>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {previewJob.required_skills.map((skill) => (
-                            <Badge key={skill} variant="secondary">{skill}</Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {previewJob.estimated_application_time && (
-                      <div className="col-span-2">
-                        <p className="text-muted-foreground">Estimated Application Time</p>
-                        <p className="text-sm">~{previewJob.estimated_application_time} minutes</p>
-                      </div>
-                    )}
-                    {previewJob.referral_url && (
-                      <div className="col-span-2 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
-                        <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
-                          <Gift className="h-4 w-4" />
-                          Applying through this link helps support our platform at no additional cost to you.
-                        </p>
-                      </div>
-                    )}
                   </div>
-                  <div className="flex gap-2 pt-4 border-t">
+
+                  {previewJob.description && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Description</p>
+                      <div className="text-sm text-muted-foreground leading-relaxed bg-card p-4 rounded-xl border border-border/40 max-h-60 overflow-y-auto custom-scrollbar">
+                        {previewJob.description}
+                      </div>
+                    </div>
+                  )}
+
+                  {previewJob.countries && previewJob.countries.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Accepted Countries</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {previewJob.countries.map((country) => (
+                          <Badge
+                            key={country}
+                            variant={userCountry && country.toLowerCase() === userCountry.toLowerCase() ? 'default' : 'outline'}
+                            className="text-xs py-1 px-2.5 rounded-lg"
+                          >
+                            {country}
+                            {userCountry && country.toLowerCase() === userCountry.toLowerCase() && (
+                              <CheckCircle2 className="h-3 w-3 ml-1 text-emerald-400" />
+                            )}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {previewJob.required_skills && previewJob.required_skills.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Required Skills</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {previewJob.required_skills.map((skill) => (
+                          <Badge key={skill} variant="secondary" className="text-xs py-1 px-2.5 rounded-lg">
+                            {skill}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {previewJob.estimated_application_time && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground bg-amber-500/10 p-3 rounded-xl border border-amber-500/20 text-amber-700 dark:text-amber-300">
+                      <Clock className="h-4 w-4 shrink-0" />
+                      <span>Estimated application time: ~{previewJob.estimated_application_time} minutes</span>
+                    </div>
+                  )}
+
+                  {previewJob.referral_url && (
+                    <div className="p-3 bg-primary/10 border border-primary/20 rounded-xl">
+                      <p className="text-xs text-primary font-medium flex items-center gap-2">
+                        <Gift className="h-4 w-4 shrink-0" />
+                        Applying through our referral link helps support this platform at no additional cost to you.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-3 pt-4 border-t border-border/50">
                     <Button
-                      className="flex-1 gap-2"
+                      className="flex-1 gap-2 rounded-xl h-11 font-semibold shadow-md"
                       onClick={() => {
                         handleApply(previewJob);
                         setIsPreviewOpen(false);
@@ -2008,30 +1957,26 @@ export default function JobsPage() {
                     </Button>
                     <Button
                       variant="outline"
-                      className="flex-1"
+                      className="rounded-xl h-11 px-4"
                       onClick={() => toggleSaveJob(previewJob.id)}
                       disabled={isSaving}
                     >
                       {savedJobs.has(previewJob.id) ? (
-                        <>
-                          <BookmarkIcon className="h-4 w-4 fill-primary text-primary mr-2" />
-                          Saved
-                        </>
+                        <Bookmark className="h-4 w-4 fill-primary text-primary" />
                       ) : (
-                        <>
-                          <Bookmark className="h-4 w-4 mr-2" />
-                          Save
-                        </>
+                        <Bookmark className="h-4 w-4" />
                       )}
                     </Button>
                     <Button
                       variant="outline"
+                      className="rounded-xl h-11 px-4"
                       onClick={() => handleShare(previewJob)}
                     >
                       <Share2 className="h-4 w-4" />
                     </Button>
                     <Button
                       variant="outline"
+                      className="rounded-xl h-11 px-4"
                       onClick={() => {
                         setSelectedJobForAlert(previewJob);
                         setIsAlertDialogOpen(true);
@@ -2049,22 +1994,23 @@ export default function JobsPage() {
 
         {/* Share Dialog */}
         <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
-          <DialogContent>
+          <DialogContent className="rounded-2xl shadow-xl">
             <DialogHeader>
-              <DialogTitle>Share this job</DialogTitle>
+              <DialogTitle className="font-heading">Share this opportunity</DialogTitle>
               <DialogDescription>
-                Share {shareJob?.title} at {shareJob?.company} with your network
+                Share <span className="font-semibold text-foreground">{shareJob?.title}</span> at <span className="font-semibold text-foreground">{shareJob?.company}</span> with your network
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
+            <div className="space-y-4 pt-2">
               <div className="flex gap-2">
                 <Input
                   value={`${window.location.origin}/jobs/${shareJob?.slug}`}
                   readOnly
-                  className="flex-1"
+                  className="flex-1 rounded-xl text-xs bg-muted/40"
                 />
                 <Button
                   variant="outline"
+                  className="rounded-xl"
                   onClick={async () => {
                     await navigator.clipboard.writeText(`${window.location.origin}/jobs/${shareJob?.slug}`);
                     addSuccess('Link copied to clipboard');
@@ -2074,10 +2020,10 @@ export default function JobsPage() {
                   <Copy className="h-4 w-4" />
                 </Button>
               </div>
-              <div className="flex gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <Button
                   variant="outline"
-                  className="flex-1 gap-2"
+                  className="gap-2 rounded-xl text-xs"
                   onClick={() => {
                     window.open(
                       `https://twitter.com/intent/tweet?text=Check out ${shareJob?.title} at ${shareJob?.company}&url=${window.location.origin}/jobs/${shareJob?.slug}`,
@@ -2085,12 +2031,12 @@ export default function JobsPage() {
                     );
                   }}
                 >
-                  <Share2 className="h-4 w-4" />
+                  <Share2 className="h-3.5 w-3.5" />
                   Twitter
                 </Button>
                 <Button
                   variant="outline"
-                  className="flex-1 gap-2"
+                  className="gap-2 rounded-xl text-xs"
                   onClick={() => {
                     window.open(
                       `https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/jobs/${shareJob?.slug}`,
@@ -2098,12 +2044,12 @@ export default function JobsPage() {
                     );
                   }}
                 >
-                  <Share2 className="h-4 w-4" />
+                  <Share2 className="h-3.5 w-3.5" />
                   LinkedIn
                 </Button>
                 <Button
                   variant="outline"
-                  className="flex-1 gap-2"
+                  className="gap-2 rounded-xl text-xs"
                   onClick={() => {
                     window.open(
                       `mailto:?subject=${shareJob?.title} at ${shareJob?.company}&body=Check out this job: ${window.location.origin}/jobs/${shareJob?.slug}`,
@@ -2111,7 +2057,7 @@ export default function JobsPage() {
                     );
                   }}
                 >
-                  <Mail className="h-4 w-4" />
+                  <Mail className="h-3.5 w-3.5" />
                   Email
                 </Button>
               </div>
@@ -2121,41 +2067,44 @@ export default function JobsPage() {
 
         {/* Job Alert Dialog */}
         <Dialog open={isAlertDialogOpen} onOpenChange={setIsAlertDialogOpen}>
-          <DialogContent>
+          <DialogContent className="rounded-2xl shadow-xl">
             <DialogHeader>
-              <DialogTitle>Create Job Alert</DialogTitle>
+              <DialogTitle className="font-heading">Create Job Alert</DialogTitle>
               <DialogDescription>
-                Get notified when new jobs matching "{selectedJobForAlert?.title}" are posted.
+                Get notified instantly when new positions matching similar criteria are posted.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
-              <div className="p-4 bg-muted/30 rounded-lg border border-border/50">
+            <div className="space-y-4 pt-2">
+              <div className="p-4 bg-muted/40 rounded-xl border border-border/50">
                 <div className="flex items-center gap-3">
-                  <Bell className="h-5 w-5 text-primary" />
+                  <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                    <Bell className="h-5 w-5" />
+                  </div>
                   <div>
-                    <p className="font-medium">{selectedJobForAlert?.title}</p>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="font-bold text-sm">{selectedJobForAlert?.title}</p>
+                    <p className="text-xs text-muted-foreground font-medium">
                       {selectedJobForAlert?.company}
                     </p>
                   </div>
                 </div>
               </div>
-              <p className="text-sm text-muted-foreground">
-                We'll send you an email when new jobs match these criteria.
+              <p className="text-xs text-muted-foreground">
+                We'll send you daily digest notifications when new matching jobs become available.
               </p>
             </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)}>
+            <DialogFooter className="pt-2">
+              <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)} className="rounded-xl">
                 Cancel
               </Button>
               <Button
+                className="rounded-xl shadow-md"
                 onClick={() => {
                   if (selectedJobForAlert) {
                     createJobAlert(selectedJobForAlert);
                   }
                 }}
               >
-                Create Alert
+                Enable Alert
               </Button>
             </DialogFooter>
           </DialogContent>
