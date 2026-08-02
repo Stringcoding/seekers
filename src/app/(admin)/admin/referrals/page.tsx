@@ -466,7 +466,7 @@ export default function AdminReferralsPage() {
           query = query.order('profiles.full_name', { ascending: sortOrder === 'asc' });
           break;
         default:
-          query = query.order('created_at', { ascending: false });
+          query = query.order('clicked_at', { ascending: false });
       }
 
       // Apply pagination
@@ -1043,7 +1043,7 @@ export default function AdminReferralsPage() {
                       <AlertCircle className="h-3.5 w-3.5 mr-2" />
                       Mark as Expired
                     </DropdownMenuItem>
-                    <DropdownMenuItem 
+                    <DropdownMenuItem
                       onClick={() => handleBulkAction('delete')}
                       className="text-destructive focus:text-destructive"
                     >
@@ -1309,7 +1309,7 @@ export default function AdminReferralsPage() {
           {/* Display Content */}
           {filteredReferrals.length > 0 ? (
             <>
-              <div className={viewMode === 'grid' 
+              <div className={viewMode === 'grid'
                 ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5'
                 : 'rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl overflow-hidden'
               }>
