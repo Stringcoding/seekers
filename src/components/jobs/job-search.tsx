@@ -1,3 +1,4 @@
+// app/components/jobs/job-search.tsx
 'use client';
 
 import { useState, useEffect, useRef, useCallback, forwardRef } from 'react';
@@ -14,52 +15,10 @@ import {
   Hash,
   Zap,
   Building2,
-  Command,
   Star,
   Globe,
-  MapPin,
-  DollarSign,
-  Users,
-  Award,
-  Target,
-  Flame,
-  Crown,
   BadgeCheck,
-  Rocket,
-  Wand2,
-  Sparkle,
-  ZapIcon,
-  Settings,
-  Bookmark,
-  Tag,
-  AlertCircle,
-  HelpCircle,
-  Info,
-  PlusCircle,
-  MinusCircle,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  MoreVertical,
-  Copy,
   ArrowUp,
-  ArrowDown,
-  TrendingDown,
-  BarChart3,
-  LineChart,
-  PieChart as PieChartIcon,
-  Radar,
-  Activity as ActivityIcon,
-  Calendar as CalendarIcon,
-  Clock as ClockIcon,
-  Users as UsersIcon,
-  Briefcase as BriefcaseIcon,
-  Building2 as Building2Icon,
-  DollarSign as DollarSignIcon,
-  Globe as GlobeIcon,
-  Layers as LayersIcon,
-  Eye as EyeIcon,
-  Percent as PercentIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -97,11 +56,11 @@ interface JobSearchProps {
   showSkills?: boolean;
   showLocations?: boolean;
   maxSuggestions?: number;
-  value?: string; // ✅ Added for controlled component
+  value?: string;
 }
 
 // =============================================
-// COMPONENT - WITH forwardRef
+// COMPONENT - WITH forwardRef & Enterprise Glassmorphism
 // =============================================
 
 export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
@@ -126,10 +85,10 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
   showSkills = true,
   showLocations = true,
   maxSuggestions = 8,
-  value: externalValue = '', // ✅ Controlled value from parent
+  value: externalValue = '',
 }, ref) => {
   const router = useRouter();
-  const { addError, addSuccess } = useToast();
+  const { addError } = useToast();
   const supabase = createClient();
 
   const [query, setQuery] = useState(externalValue);
@@ -141,7 +100,6 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
   const [recentSearches, setRecentSearches] = useState<string[]>(initialRecent);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [showTrending, setShowTrending] = useState(true);
-  const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [isFocused, setIsFocused] = useState(false);
 
   // Internal ref for component logic
@@ -150,7 +108,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const debouncedQuery = useDebounce(query, 300);
 
-  // ✅ Combine refs - forward ref to parent
+  // Combine refs - forward ref to parent
   const setRefs = useCallback((element: HTMLInputElement | null) => {
     internalRef.current = element;
     if (typeof ref === 'function') {
@@ -160,7 +118,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
     }
   }, [ref]);
 
-  // ✅ Sync external value with internal state
+  // Sync external value with internal state
   useEffect(() => {
     if (externalValue !== undefined) {
       setQuery(externalValue);
@@ -209,7 +167,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
         const queryLower = debouncedQuery.toLowerCase();
         const newSuggestions: SearchSuggestion[] = [];
 
-        // 1. Search Jobs (prioritize exact matches)
+        // 1. Search Jobs
         const { data: jobsData, error: jobsError } = await supabase
           .from('jobs')
           .select('id, title, slug, company_id, companies(name, slug), is_featured, is_urgent')
@@ -224,7 +182,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
               id: `job-${job.id}`,
               type: 'job',
               label: job.title,
-              icon: job.is_featured ? <Star className="h-4 w-4 text-amber-500" /> : <Briefcase className="h-4 w-4" />,
+              icon: job.is_featured ? <Star className="h-4 w-4 text-amber-400 fill-amber-400" /> : <Briefcase className="h-4 w-4 text-primary" />,
               category: job.companies?.name || 'Unknown Company',
               slug: job.slug,
               description: job.is_urgent ? '🚀 Urgent' : undefined,
@@ -247,7 +205,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
                 id: `category-${cat.id}`,
                 type: 'category',
                 label: cat.name,
-                icon: cat.icon || <Hash className="h-4 w-4" />,
+                icon: cat.icon || <Hash className="h-4 w-4 text-purple-400" />,
                 category: 'Category',
                 slug: cat.slug,
               });
@@ -269,7 +227,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
                 id: `company-${comp.id}`,
                 type: 'company',
                 label: comp.name,
-                icon: comp.is_verified ? <BadgeCheck className="h-4 w-4 text-emerald-500" /> : <Building2 className="h-4 w-4" />,
+                icon: comp.is_verified ? <BadgeCheck className="h-4 w-4 text-emerald-400" /> : <Building2 className="h-4 w-4 text-blue-400" />,
                 category: comp.is_verified ? 'Verified Company' : 'Company',
                 slug: comp.slug,
               });
@@ -277,7 +235,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
           }
         }
 
-        // 4. Search Skills (from required_skills in jobs)
+        // 4. Search Skills
         if (showSkills) {
           const { data: skillsData, error: skillsError } = await supabase
             .from('jobs')
@@ -303,14 +261,14 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
                 id: `skill-${skill}`,
                 type: 'skill',
                 label: skill,
-                icon: <Zap className="h-4 w-4 text-amber-500" />,
+                icon: <Zap className="h-4 w-4 text-amber-400" />,
                 category: 'Skill',
               });
             });
           }
         }
 
-        // 5. Search Locations (from countries in jobs)
+        // 5. Search Locations
         if (showLocations) {
           const { data: locationsData, error: locationsError } = await supabase
             .from('jobs')
@@ -336,7 +294,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
                 id: `location-${location}`,
                 type: 'location',
                 label: location,
-                icon: <Globe className="h-4 w-4 text-emerald-500" />,
+                icon: <Globe className="h-4 w-4 text-emerald-400" />,
                 category: 'Location',
               });
             });
@@ -352,74 +310,37 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
           return true;
         });
 
-        // If no real results, fallback to smart suggestions
+        // Fallbacks if empty
         if (deduped.length === 0 && debouncedQuery.length > 1) {
-          // Try to find any matching jobs by skill
-          const { data: fallbackJobs } = await supabase
-            .from('jobs')
-            .select('id, title, slug, companies(name)')
-            .eq('is_active', true)
-            .limit(3);
-
-          if (fallbackJobs && fallbackJobs.length > 0) {
-            fallbackJobs.forEach((job: any) => {
-              deduped.push({
-                id: `fallback-${job.id}`,
-                type: 'job',
-                label: job.title,
-                icon: <Briefcase className="h-4 w-4" />,
-                category: job.companies?.name || 'Unknown Company',
-                slug: job.slug,
-              });
-            });
-          } else {
-            // Generic fallback
-            deduped.push({
-              id: 'fallback-1',
-              type: 'job',
-              label: `${debouncedQuery} Specialist`,
-              icon: <Briefcase className="h-4 w-4" />,
-              category: 'Suggested Role',
-            });
-            deduped.push({
-              id: 'fallback-2',
-              type: 'skill',
-              label: `${debouncedQuery} Skills`,
-              icon: <Zap className="h-4 w-4" />,
-              category: 'Skill Match',
-            });
-          }
+          deduped.push({
+            id: 'fallback-1',
+            type: 'job',
+            label: `${debouncedQuery} Specialist`,
+            icon: <Briefcase className="h-4 w-4 text-primary" />,
+            category: 'Suggested Role',
+          });
+          deduped.push({
+            id: 'fallback-2',
+            type: 'skill',
+            label: `${debouncedQuery} Skills`,
+            icon: <Zap className="h-4 w-4 text-amber-400" />,
+            category: 'Skill Match',
+          });
         }
 
         setSuggestions(deduped.slice(0, maxSuggestions));
 
       } catch (error: any) {
         console.error('Error fetching suggestions:', error);
-        // Fallback to mock suggestions
-        const mockSuggestions: SearchSuggestion[] = [
+        setSuggestions([
           {
             id: '1',
             type: 'job',
             label: `${debouncedQuery} AI Specialist`,
-            icon: <Briefcase className="h-4 w-4" />,
+            icon: <Briefcase className="h-4 w-4 text-primary" />,
             category: 'AI Training',
           },
-          {
-            id: '2',
-            type: 'category',
-            label: debouncedQuery,
-            icon: <Hash className="h-4 w-4" />,
-            category: 'Domain & Skill',
-          },
-          {
-            id: '3',
-            type: 'skill',
-            label: `${debouncedQuery} Engineering`,
-            icon: <Zap className="h-4 w-4" />,
-            category: 'Skill Match',
-          },
-        ];
-        setSuggestions(mockSuggestions);
+        ]);
       } finally {
         setIsLoading(false);
       }
@@ -441,7 +362,6 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Get display items for dropdown
   const getDisplayItems = () => {
     if (suggestions.length > 0) return suggestions;
     if (showTrending) return trendingSearches;
@@ -450,7 +370,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
 
   const displayItems = getDisplayItems();
 
-  // Handle keyboard navigation
+  // Keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const items = getDisplayItems();
     const maxIndex = items.length - 1;
@@ -485,7 +405,6 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
     }
   };
 
-  // Handle search submission
   const handleSearch = (searchTerm: string) => {
     const trimmed = searchTerm.trim();
     if (!trimmed) return;
@@ -502,14 +421,12 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
     }
   };
 
-  // Handle suggestion click
   const handleSuggestionClick = (suggestion: SearchSuggestion | string) => {
     if (typeof suggestion === 'string') {
       handleSearch(suggestion);
       return;
     }
 
-    // Handle different suggestion types
     if (suggestion.type === 'job' && suggestion.slug) {
       router.push(`/jobs/${suggestion.slug}`);
       setIsOpen(false);
@@ -534,18 +451,16 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
       return;
     }
 
-    // Default: search by label
     handleSearch(suggestion.label);
   };
 
-  // Handle voice search
   const handleVoiceSearch = () => {
     if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
       addError('Voice search is not supported in your browser');
       return;
     }
 
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     const recognition = new SpeechRecognition();
 
     recognition.lang = 'en-US';
@@ -571,19 +486,16 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
     recognition.start();
   };
 
-  // Clear search
   const clearSearch = () => {
     setQuery('');
     setSuggestions([]);
     setShowTrending(true);
     internalRef.current?.focus();
-    // Notify parent about cleared search
     if (onSearch) {
       onSearch('');
     }
   };
 
-  // Render suggestion item
   const renderSuggestion = (item: SearchSuggestion | string, index: number) => {
     const isSelected = selectedIndex === index;
 
@@ -592,17 +504,19 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
         <div
           key={`trending-${index}`}
           className={cn(
-            'flex items-center justify-between px-4 py-2.5 mx-1.5 rounded-xl cursor-pointer transition-all duration-150',
-            isSelected ? 'bg-primary/15 text-primary font-medium' : 'hover:bg-muted/60 text-foreground/80'
+            'flex items-center justify-between px-4 py-3 mx-2 rounded-2xl cursor-pointer transition-all duration-200',
+            isSelected ? 'bg-primary/20 text-primary font-semibold shadow-sm' : 'hover:bg-muted/70 text-foreground/80'
           )}
           onClick={() => handleSearch(item)}
           onMouseEnter={() => setSelectedIndex(index)}
         >
           <div className="flex items-center gap-3">
-            <TrendingUp className={cn('h-4 w-4', isSelected ? 'text-primary' : 'text-muted-foreground')} />
-            <span className="text-sm">{item}</span>
+            <div className={cn('p-2 rounded-xl transition-colors', isSelected ? 'bg-primary/30 text-primary' : 'bg-muted text-muted-foreground')}>
+              <TrendingUp className="h-4 w-4" />
+            </div>
+            <span className="text-sm font-medium">{item}</span>
           </div>
-          <Badge variant="outline" className="text-[10px] py-0 border-border/60 text-muted-foreground font-normal">
+          <Badge className="text-[10px] bg-amber-500/10 text-amber-500 border-amber-500/20 font-bold px-2 py-0.5">
             Trending
           </Badge>
         </div>
@@ -613,42 +527,42 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
       <div
         key={item.id}
         className={cn(
-          'flex items-center justify-between px-4 py-2.5 mx-1.5 rounded-xl cursor-pointer transition-all duration-150',
-          isSelected ? 'bg-primary/15 text-primary font-medium' : 'hover:bg-muted/60 text-foreground/80'
+          'flex items-center justify-between px-4 py-3 mx-2 rounded-2xl cursor-pointer transition-all duration-200',
+          isSelected ? 'bg-primary/20 text-primary font-semibold shadow-sm' : 'hover:bg-muted/70 text-foreground/80'
         )}
         onClick={() => handleSuggestionClick(item)}
         onMouseEnter={() => setSelectedIndex(index)}
       >
-        <div className="flex items-center gap-3 flex-1 min-w-0">
-          <span className={cn('shrink-0', isSelected ? 'text-primary' : 'text-muted-foreground')}>
+        <div className="flex items-center gap-3.5 flex-1 min-w-0">
+          <div className={cn('p-2 rounded-xl shrink-0 transition-colors', isSelected ? 'bg-primary/30 text-primary' : 'bg-muted/80 text-muted-foreground')}>
             {item.icon}
-          </span>
+          </div>
           <div className="flex-1 min-w-0">
-            <div className="text-sm truncate font-medium">{item.label}</div>
+            <div className="text-sm truncate font-bold text-foreground tracking-tight">{item.label}</div>
             {item.category && (
-              <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+              <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5 font-medium">
                 <span className="truncate">{item.category}</span>
                 {item.description && (
-                  <span className="text-[10px] text-amber-500 font-medium">{item.description}</span>
+                  <span className="text-[11px] text-amber-400 font-bold">{item.description}</span>
                 )}
               </div>
             )}
           </div>
           {item.count && (
-            <Badge variant="secondary" className="text-[10px] shrink-0 bg-primary/10 text-primary border-none">
+            <Badge className="text-[10px] shrink-0 bg-primary/10 text-primary border-primary/20 font-bold">
               {item.count} jobs
             </Badge>
           )}
           {item.type === 'company' && (
-            <Badge variant="outline" className="text-[10px] shrink-0 bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-              <BadgeCheck className="h-3 w-3 mr-0.5" />
+            <Badge className="text-[10px] shrink-0 bg-emerald-500/10 text-emerald-400 border-emerald-500/25 font-bold">
+              <BadgeCheck className="h-3 w-3 mr-1" />
               Verified
             </Badge>
           )}
           {item.type === 'job' && (
-            <Badge variant="outline" className="text-[10px] shrink-0 bg-primary/10 text-primary border-primary/20">
-              <ArrowUp className="h-3 w-3 mr-0.5" />
-              Apply
+            <Badge className="text-[10px] shrink-0 bg-primary/10 text-primary border-primary/25 font-bold">
+              <ArrowUp className="h-3 w-3 mr-1" />
+              View
             </Badge>
           )}
         </div>
@@ -656,7 +570,6 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
     );
   };
 
-  // Show recent searches when query is empty
   const showRecent = !query && recentSearches.length > 0 && !showTrending;
 
   return (
@@ -664,33 +577,33 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
       ref={searchContainerRef}
       className={cn(
         'relative w-full',
-        variant === 'hero' && 'max-w-3xl mx-auto',
+        variant === 'hero' && 'max-w-4xl mx-auto',
         variant === 'compact' && 'max-w-sm',
         className
       )}
     >
-      {/* Glassmorphic Search Input Wrapper */}
+      {/* Enterprise Glassmorphic Search Bar Wrapper */}
       <div
         className={cn(
-          'relative flex items-center w-full rounded-2xl transition-all duration-300 overflow-hidden',
-          'bg-card/70 border backdrop-blur-xl shadow-lg',
+          'relative flex items-center w-full rounded-3xl transition-all duration-300 overflow-hidden',
+          'bg-card/75 border border-border/70 backdrop-blur-2xl shadow-2xl shadow-primary/5',
           isOpen || isFocused
-            ? 'border-primary/80 ring-4 ring-primary/10 shadow-primary/10'
-            : 'border-border/70 hover:border-primary/40 hover:shadow-xl',
-          variant === 'hero' && 'p-1.5 sm:p-2'
+            ? 'border-primary/60 ring-4 ring-primary/15 shadow-primary/15 bg-card/95'
+            : 'hover:border-primary/40 hover:shadow-2xl',
+          variant === 'hero' && 'p-2 sm:p-2.5'
         )}
       >
         {/* Search Icon */}
-        <div className="shrink-0 pl-3 pr-1">
+        <div className="shrink-0 pl-4 pr-2">
           <Search
             className={cn(
-              'h-4 w-4 sm:h-5 sm:w-5 transition-colors duration-200',
+              'h-5 w-5 transition-colors duration-200',
               isOpen || isFocused ? 'text-primary' : 'text-muted-foreground'
             )}
           />
         </div>
 
-        {/* Input Field - with forwarded ref */}
+        {/* Input Field */}
         <input
           ref={setRefs}
           type="text"
@@ -709,9 +622,9 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
           onKeyDown={handleKeyDown}
           autoFocus={autoFocus}
           className={cn(
-            'flex-1 min-w-0 bg-transparent px-2 text-foreground outline-none border-none focus:ring-0',
-            'placeholder:text-muted-foreground/60 text-xs sm:text-base font-normal',
-            variant === 'hero' && 'py-2 sm:py-3'
+            'flex-1 min-w-0 bg-transparent px-3 text-foreground outline-none border-none focus:ring-0',
+            'placeholder:text-muted-foreground/50 text-sm sm:text-base font-medium tracking-tight',
+            variant === 'hero' && 'py-3 sm:py-3.5'
           )}
           aria-label="Search for AI jobs"
           aria-expanded={isOpen}
@@ -720,16 +633,16 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
         />
 
         {/* Action Controls Group */}
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 pr-1">
           {/* Voice Search Button */}
           <button
             type="button"
             onClick={handleVoiceSearch}
             className={cn(
-              'p-1.5 sm:p-2 rounded-xl transition-all duration-200',
+              'p-2 sm:p-2.5 rounded-2xl transition-all duration-200',
               isListening
-                ? 'text-primary bg-primary/20 animate-pulse'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
+                ? 'text-primary bg-primary/25 animate-pulse'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/80'
             )}
             aria-label="Voice search"
             disabled={isListening}
@@ -747,7 +660,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
             <button
               type="button"
               onClick={clearSearch}
-              className="p-1.5 sm:p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-all duration-200"
+              className="p-2 sm:p-2.5 rounded-2xl text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all duration-200"
               aria-label="Clear search"
             >
               <X className="h-4 w-4" />
@@ -758,31 +671,31 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
           <Button
             onClick={() => handleSearch(query)}
             className={cn(
-              'rounded-xl font-bold transition-all shadow-md shrink-0 bg-blue-600 text-white hover:bg-blue-700',
-              variant === 'hero' ? 'h-9 px-3 sm:h-11 sm:px-5 text-xs sm:text-sm' : 'h-8 px-2.5 text-xs'
+              'rounded-2xl font-bold transition-all shadow-xl shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground shadow-primary/25 hover:scale-105',
+              variant === 'hero' ? 'h-10 px-5 sm:h-12 sm:px-7 text-sm sm:text-base' : 'h-9 px-4 text-xs'
             )}
             aria-label="Submit search"
           >
-            <Search className="h-3.5 w-3.5 sm:h-4 sm:w-4 sm:mr-1.5 hidden sm:inline" />
+            <Search className="h-4 w-4 mr-1.5 hidden sm:inline" />
             <span>Search</span>
           </Button>
         </div>
       </div>
 
-      {/* Glassmorphic Dropdown Drawer */}
+      {/* Enterprise Glassmorphic Dropdown Drawer */}
       {isOpen && (
         <div
           ref={dropdownRef}
           className={cn(
-            'absolute top-full left-0 right-0 mt-2 bg-card/90 border border-border/80 backdrop-blur-2xl rounded-2xl shadow-2xl overflow-hidden z-50',
-            'animate-in fade-in-50 slide-in-from-top-2 duration-200'
+            'absolute top-full left-0 right-0 mt-3 bg-card/90 border border-border/80 backdrop-blur-3xl rounded-3xl shadow-2xl overflow-hidden z-50',
+            'animate-in fade-in-50 slide-in-from-top-3 duration-300'
           )}
         >
           {/* Recent Searches Header & Items */}
           {showRecent && (
-            <div className="border-b border-border/50 pb-1">
-              <div className="flex items-center justify-between px-4 pt-3 pb-1.5">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+            <div className="border-b border-border/50 pb-2">
+              <div className="flex items-center justify-between px-5 pt-4 pb-2">
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Recent Searches
                 </span>
                 <button
@@ -791,20 +704,22 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
                     setRecentSearches([]);
                     localStorage.removeItem('ai-seeker-recent-searches');
                   }}
-                  className="text-[11px] font-medium text-muted-foreground hover:text-primary transition-colors"
+                  className="text-xs font-semibold text-muted-foreground hover:text-primary transition-colors"
                 >
                   Clear all
                 </button>
               </div>
-              <div>
+              <div className="space-y-1">
                 {recentSearches.map((search, index) => (
                   <div
                     key={`recent-${index}`}
-                    className="flex items-center gap-3 px-4 py-2 mx-1.5 rounded-xl cursor-pointer hover:bg-muted/60 transition-all duration-150 text-foreground/80"
+                    className="flex items-center gap-3.5 px-4 py-2.5 mx-2 rounded-2xl cursor-pointer hover:bg-muted/70 transition-all duration-200 text-foreground/80 font-medium"
                     onClick={() => handleSearch(search)}
                     onMouseEnter={() => setSelectedIndex(index + displayItems.length)}
                   >
-                    <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                    <div className="p-2 rounded-xl bg-muted text-muted-foreground">
+                      <Clock className="h-4 w-4" />
+                    </div>
                     <span className="text-sm">{search}</span>
                   </div>
                 ))}
@@ -814,20 +729,16 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
 
           {/* Trending / Suggestion Results */}
           {displayItems.length > 0 && (
-            <div className="py-2">
+            <div className="py-3">
               {!query && showTrending && (
-                <div className="px-4 pb-2">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
-                    🔥 Trending Searches
+                <div className="px-5 pb-2">
+                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                    Trending AI & Tech Searches
                   </span>
                 </div>
               )}
-              {!query && showTrending && (
-                <div className="px-4 pb-2 text-[10px] text-muted-foreground">
-                  <span>Most popular searches from the AI community</span>
-                </div>
-              )}
-              <div className="max-h-[350px] overflow-y-auto space-y-0.5 scrollbar-thin">
+              <div className="max-h-[380px] overflow-y-auto space-y-1 scrollbar-thin">
                 {displayItems.map((item, index) => renderSuggestion(item, index))}
               </div>
             </div>
@@ -835,25 +746,25 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
 
           {/* Loading State */}
           {isLoading && (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-primary" />
-              <span className="ml-2.5 text-sm font-medium text-muted-foreground">Searching platform data...</span>
+            <div className="flex items-center justify-center py-10">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <span className="ml-3 text-sm font-bold text-muted-foreground tracking-tight">Searching enterprise platform data...</span>
             </div>
           )}
 
           {/* Empty State */}
           {!isLoading && query && displayItems.length === 0 && (
-            <div className="text-center py-8 px-4">
-              <div className="w-10 h-10 mx-auto rounded-full bg-muted/80 flex items-center justify-center mb-2.5">
-                <Search className="h-5 w-5 text-muted-foreground/60" />
+            <div className="text-center py-10 px-6">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-muted/90 flex items-center justify-center mb-3 shadow-inner">
+                <Search className="h-6 w-6 text-muted-foreground/60" />
               </div>
-              <p className="text-sm font-semibold text-foreground">
+              <p className="text-sm font-bold text-foreground">
                 No active roles found for "{query}"
               </p>
-              <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
-                Try searching for skills like <span className="text-primary font-medium">Python</span>, <span className="text-primary font-medium">STEM</span>, or <span className="text-primary font-medium">Alignerr</span>.
+              <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto font-medium">
+                Try searching for skills like <span className="text-primary font-bold">Python</span>, <span className="text-primary font-bold">STEM</span>, or <span className="text-primary font-bold">Alignerr</span>.
               </p>
-              <div className="flex flex-wrap justify-center gap-1.5 mt-3">
+              <div className="flex flex-wrap justify-center gap-2 mt-4">
                 {['Python', 'JavaScript', 'AI Training', 'Data Annotation'].map((s) => (
                   <button
                     key={s}
@@ -861,7 +772,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
                       setQuery(s);
                       handleSearch(s);
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-muted/50 hover:bg-primary/10 text-xs transition-colors"
+                    className="px-3 py-1.5 rounded-xl bg-muted/60 hover:bg-primary/20 text-xs font-semibold text-foreground transition-colors border border-border/50"
                   >
                     {s}
                   </button>
@@ -870,21 +781,21 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
             </div>
           )}
 
-          {/* Sleek Command Footer */}
-          <div className="border-t border-border/50 px-4 py-2 bg-muted/40 backdrop-blur-md flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span className="text-[11px] font-medium hidden sm:inline">AI Discovery Hub</span>
+          {/* Enterprise Command Footer */}
+          <div className="border-t border-border/50 px-5 py-3 bg-muted/50 backdrop-blur-2xl flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
+              <Sparkles className="h-4 w-4 text-primary shrink-0" />
+              <span className="text-xs font-bold text-foreground">Enterprise AI Hub</span>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-medium">
+            <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground font-semibold">
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 bg-background border border-border/80 rounded text-[10px] shadow-xs">↑↓</kbd> Navigate
+                <kbd className="px-2 py-1 bg-background/80 border border-border/80 rounded-lg text-[10px] shadow-sm font-mono">↑↓</kbd> Navigate
               </span>
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 bg-background border border-border/80 rounded text-[10px] shadow-xs">↵</kbd> Select
+                <kbd className="px-2 py-1 bg-background/80 border border-border/80 rounded-lg text-[10px] shadow-sm font-mono">↵</kbd> Select
               </span>
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 bg-background border border-border/80 rounded text-[10px] shadow-xs">Esc</kbd> Close
+                <kbd className="px-2 py-1 bg-background/80 border border-border/80 rounded-lg text-[10px] shadow-sm font-mono">Esc</kbd> Close
               </span>
             </div>
           </div>
