@@ -1,10 +1,14 @@
+// providers/theme-provider.tsx
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
-// ✅ FIXED: Export the ThemeMode type so it can be imported elsewhere
+// =============================================
+// 1. TYPES
+// =============================================
+
 export type ThemeMode = 'light' | 'dark' | 'system';
-type ThemeColor = 'blue' | 'purple' | 'green' | 'red' | 'orange' | 'pink';
+export type ThemeColor = 'blue' | 'purple' | 'green' | 'red' | 'orange' | 'pink';
 
 interface ThemeContextType {
   theme: ThemeMode;
@@ -18,6 +22,23 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+
+// =============================================
+// 2. COLOR PALETTE MAPS (HEX & RGB)
+// =============================================
+
+const COLOR_MAP: Record<ThemeColor, { hex: string; rgb: string }> = {
+  blue: { hex: '#0013f6', rgb: '0, 19, 246' },
+  purple: { hex: '#7c3aed', rgb: '124, 58, 237' },
+  green: { hex: '#059669', rgb: '5, 150, 105' },
+  red: { hex: '#dc2626', rgb: '220, 38, 38' },
+  orange: { hex: '#ea580c', rgb: '234, 88, 12' },
+  pink: { hex: '#db2777', rgb: '219, 39, 119' },
+};
+
+// =============================================
+// 3. PROVIDER COMPONENT
+// =============================================
 
 interface ThemeProviderProps {
   children: React.ReactNode;
@@ -69,46 +90,38 @@ export const ThemeProvider = ({
 
     if (mode === 'dark') {
       root.classList.add('dark');
-      document.documentElement.style.colorScheme = 'dark';
+      root.style.colorScheme = 'dark';
     } else {
       root.classList.remove('dark');
-      document.documentElement.style.colorScheme = 'light';
+      root.style.colorScheme = 'light';
     }
 
     setResolvedTheme(mode);
   }, [disableTransitionOnChange]);
 
-  const applyThemeColor = useCallback((color: ThemeColor) => {
+  const applyThemeColor = useCallback((selectedColor: ThemeColor, currentIsDark: boolean) => {
     const root = document.documentElement;
-    const colorMap = {
-      blue: '#0013f6',
-      purple: '#7c3aed',
-      green: '#059669',
-      red: '#dc2626',
-      orange: '#ea580c',
-      pink: '#db2777',
-    };
+    const colorData = COLOR_MAP[selectedColor] || COLOR_MAP.blue;
 
-    const primaryColor = colorMap[color];
+    // Set primary hex and RGB variables for dynamic Tailwind utilities
+    root.style.setProperty('--color-primary', colorData.hex);
+    root.style.setProperty('--primary-rgb', colorData.rgb);
+    root.style.setProperty('--color-primary-500', colorData.hex);
+    root.style.setProperty('--color-primary-50', `rgba(${colorData.rgb}, 0.1)`);
+    root.style.setProperty('--color-primary-100', `rgba(${colorData.rgb}, 0.2)`);
+    root.style.setProperty('--color-primary-200', `rgba(${colorData.rgb}, 0.4)`);
+    root.style.setProperty('--color-primary-300', `rgba(${colorData.rgb}, 0.6)`);
+    root.style.setProperty('--color-primary-400', `rgba(${colorData.rgb}, 0.8)`);
+    root.style.setProperty('--color-primary-600', colorData.hex);
+    root.style.setProperty('--color-primary-700', colorData.hex);
 
-    root.style.setProperty('--color-primary', primaryColor);
-    root.style.setProperty('--color-primary-500', primaryColor);
-    root.style.setProperty('--color-primary-50', `${primaryColor}1a`);
-    root.style.setProperty('--color-primary-100', `${primaryColor}33`);
-    root.style.setProperty('--color-primary-200', `${primaryColor}66`);
-    root.style.setProperty('--color-primary-300', `${primaryColor}99`);
-    root.style.setProperty('--color-primary-400', `${primaryColor}cc`);
-    root.style.setProperty('--color-primary-600', `${primaryColor}dd`);
-    root.style.setProperty('--color-primary-700', `${primaryColor}bb`);
-    root.style.setProperty('--color-primary-800', `${primaryColor}88`);
-    root.style.setProperty('--color-primary-900', `${primaryColor}55`);
-
+    // Update browser mobile meta theme-color
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
-      const colorToUse = isDark ? '#0a0a0a' : primaryColor;
+      const colorToUse = currentIsDark ? '#0a0a0a' : colorData.hex;
       metaThemeColor.setAttribute('content', colorToUse);
     }
-  }, [isDark]);
+  }, []);
 
   const setTheme = useCallback((newTheme: ThemeMode) => {
     setThemeState(newTheme);
@@ -116,13 +129,14 @@ export const ThemeProvider = ({
 
     const resolved = resolveTheme(newTheme);
     applyTheme(resolved);
-  }, [storageKey, resolveTheme, applyTheme]);
+    applyThemeColor(color, resolved === 'dark');
+  }, [storageKey, resolveTheme, applyTheme, applyThemeColor, color]);
 
   const setColor = useCallback((newColor: ThemeColor) => {
     setColorState(newColor);
     localStorage.setItem(colorStorageKey, newColor);
-    applyThemeColor(newColor);
-  }, [colorStorageKey, applyThemeColor]);
+    applyThemeColor(newColor, isDark);
+  }, [colorStorageKey, applyThemeColor, isDark]);
 
   const toggleTheme = useCallback(() => {
     if (theme === 'light') {
@@ -135,6 +149,7 @@ export const ThemeProvider = ({
     }
   }, [theme, resolvedTheme, setTheme]);
 
+  // Initialize theme and color from storage on mount
   useEffect(() => {
     const storedTheme = localStorage.getItem(storageKey) as ThemeMode | null;
     const storedColor = localStorage.getItem(colorStorageKey) as ThemeColor | null;
@@ -146,18 +161,19 @@ export const ThemeProvider = ({
       initialTheme = 'system';
     }
 
-    const initialColor = storedColor || defaultColor;
+    const initialColor = storedColor && COLOR_MAP[storedColor] ? storedColor : defaultColor;
 
     setThemeState(initialTheme);
     setColorState(initialColor);
 
     const resolved = resolveTheme(initialTheme);
     applyTheme(resolved);
-    applyThemeColor(initialColor);
+    applyThemeColor(initialColor, resolved === 'dark');
 
     setMounted(true);
   }, [storageKey, colorStorageKey, defaultTheme, defaultColor, enableSystem, resolveTheme, applyTheme, applyThemeColor]);
 
+  // Listen to system preference changes
   useEffect(() => {
     if (!enableSystem) return;
 
@@ -166,13 +182,15 @@ export const ThemeProvider = ({
       if (theme === 'system') {
         const resolved = getSystemTheme();
         applyTheme(resolved);
+        applyThemeColor(color, resolved === 'dark');
       }
     };
 
     mediaQuery.addEventListener('change', handleChange);
     return () => mediaQuery.removeEventListener('change', handleChange);
-  }, [theme, enableSystem, getSystemTheme, applyTheme]);
+  }, [theme, enableSystem, getSystemTheme, applyTheme, applyThemeColor, color]);
 
+  // Listen to cross-tab storage updates
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
       if (e.key === storageKey && e.newValue) {
@@ -181,20 +199,21 @@ export const ThemeProvider = ({
           setThemeState(newTheme);
           const resolved = resolveTheme(newTheme);
           applyTheme(resolved);
+          applyThemeColor(color, resolved === 'dark');
         }
       }
       if (e.key === colorStorageKey && e.newValue) {
         const newColor = e.newValue as ThemeColor;
-        if (['blue', 'purple', 'green', 'red', 'orange', 'pink'].includes(newColor)) {
+        if (COLOR_MAP[newColor]) {
           setColorState(newColor);
-          applyThemeColor(newColor);
+          applyThemeColor(newColor, isDark);
         }
       }
     };
 
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
-  }, [storageKey, colorStorageKey, resolveTheme, applyTheme, applyThemeColor]);
+  }, [storageKey, colorStorageKey, resolveTheme, applyTheme, applyThemeColor, color, isDark]);
 
   const value: ThemeContextType = {
     theme,
@@ -207,15 +226,21 @@ export const ThemeProvider = ({
     resolvedTheme,
   };
 
-  // ✅ ALWAYS wrap children with ThemeContext.Provider
   return (
     <ThemeContext.Provider value={value}>
-      <div style={{ visibility: mounted ? 'visible' : 'hidden' }}>
+      <div 
+        className="min-h-screen bg-background text-foreground transition-opacity duration-200"
+        style={{ opacity: mounted ? 1 : 0 }}
+      >
         {children}
       </div>
     </ThemeContext.Provider>
   );
 };
+
+// =============================================
+// 4. HOOKS
+// =============================================
 
 export const useTheme = (): ThemeContextType => {
   const context = useContext(ThemeContext);
