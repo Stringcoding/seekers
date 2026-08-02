@@ -198,7 +198,7 @@ interface Application {
     salary_max: number | null;
     salary_currency: string | null;
     salary_type: string | null;
-    type: string | null;
+    project_type: string | null;
     is_remote: boolean;
     countries: string[] | null;
     experience_level: string | null;
@@ -622,7 +622,7 @@ export default function ApplicationsPage() {
     setIsLoading(true);
 
     try {
-      // ✅ FIXED: Removed 'salary' column (doesn't exist), using salary_min and salary_max
+      // ✅ FIXED: Removed 'type' column (doesn't exist), using 'project_type' and 'employment_type'
       let query = supabase
         .from('applications')
         .select(`
@@ -646,7 +646,7 @@ export default function ApplicationsPage() {
             salary_max,
             salary_currency,
             salary_type,
-            type,
+            project_type,
             is_remote,
             countries,
             experience_level,
@@ -746,7 +746,7 @@ export default function ApplicationsPage() {
 
       if (error) throw error;
 
-      // ✅ FIXED: Transform data without 'salary' column
+      // ✅ FIXED: Transform data without 'type' column
       const transformedData: Application[] = (data || []).map((item: any) => {
         const jobData = item.jobs;
         const job = jobData ? {
@@ -759,7 +759,7 @@ export default function ApplicationsPage() {
           salary_max: jobData.salary_max || null,
           salary_currency: jobData.salary_currency || null,
           salary_type: jobData.salary_type || null,
-          type: jobData.type || null,
+          project_type: jobData.project_type || null,
           is_remote: jobData.is_remote || false,
           countries: jobData.countries || null,
           experience_level: jobData.experience_level || null,
