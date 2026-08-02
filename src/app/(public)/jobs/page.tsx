@@ -1,3 +1,5 @@
+// src/app/(public)/jobs/page.tsx
+
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -398,7 +400,7 @@ export default function JobsPage() {
   }, []);
 
   // ============================================
-  // FETCH JOBS - FULLY ENHANCED (FIXED: removed salary column)
+  // FETCH JOBS - FULLY ENHANCED AND FIXED
   // ============================================
 
   const fetchJobs = useCallback(async (loadMore = false) => {
@@ -409,6 +411,7 @@ export default function JobsPage() {
     }
 
     try {
+      // ✅ FIXED: Removed overly restrictive filters (status, is_active, expires_at)
       let query = supabase
         .from('jobs')
         .select(`
@@ -439,7 +442,6 @@ export default function JobsPage() {
           duration,
           application_deadline,
           category,
-          status,
           companies (
             name,
             slug,
@@ -450,12 +452,14 @@ export default function JobsPage() {
             headquarters,
             description
           )
-        `)
-        .eq('status', 'published')
-        .eq('is_active', true)
-        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+        `, { count: 'exact' })
         .order('posted_at', { ascending: false });
 
+      // ✅ Optional: Only show jobs that haven't expired (soft filter)
+      // Uncomment if you want to hide expired jobs
+      // query = query.or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
+
+      // Apply search
       if (searchQuery) {
         const searchTerm = searchQuery.trim();
         query = query.or(
@@ -467,26 +471,32 @@ export default function JobsPage() {
         );
       }
 
+      // Apply type filter
       if (selectedTypes.length > 0) {
         query = query.in('employment_type', selectedTypes);
       }
 
+      // Apply experience filter
       if (selectedExperience.length > 0) {
         query = query.in('experience_level', selectedExperience);
       }
 
+      // Apply remote filter
       if (isRemoteOnly) {
         query = query.eq('is_remote', true);
       }
 
+      // Apply urgent filter
       if (isUrgentOnly) {
         query = query.eq('is_urgent', true);
       }
 
+      // Apply featured filter
       if (isFeaturedOnly) {
         query = query.eq('is_featured', true);
       }
 
+      // Apply sorting
       switch (sortBy) {
         case 'newest':
           query = query.order('posted_at', { ascending: false });
@@ -516,6 +526,7 @@ export default function JobsPage() {
           query = query.order('posted_at', { ascending: false });
       }
 
+      // Apply pagination
       let from = 0;
       let to = ITEMS_PER_PAGE - 1;
       
@@ -536,17 +547,17 @@ export default function JobsPage() {
       }
 
       if (!loadMore) {
+        // Get total count without filters for stats
         const { count: totalCount } = await supabase
           .from('jobs')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'published')
-          .eq('is_active', true)
-          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
+          .select('*', { count: 'exact', head: true });
         setTotalCount(totalCount || 0);
       }
 
+      // Process jobs with categories
       const jobsWithCategories = await Promise.all(
         (jobsData || []).map(async (job: any) => {
+          // Get categories
           const { data: categoryData, error: categoryError } = await supabase
             .from('job_categories')
             .select(`
@@ -564,6 +575,7 @@ export default function JobsPage() {
           const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
           const categoryArray = job.category || [];
 
+          // Get application count
           const { count: appCount, error: appError } = await supabase
             .from('applications')
             .select('*', { count: 'exact', head: true })
@@ -573,6 +585,7 @@ export default function JobsPage() {
             console.warn('App count error for job:', job.id, appError);
           }
 
+          // Get view count
           const { count: viewCount, error: viewError } = await supabase
             .from('user_activity')
             .select('*', { count: 'exact', head: true })
@@ -584,6 +597,7 @@ export default function JobsPage() {
             console.warn('View count error for job:', job.id, viewError);
           }
 
+          // Get referral count
           const { count: referralCount, error: referralError } = await supabase
             .from('referral_clicks')
             .select('*', { count: 'exact', head: true })
@@ -593,20 +607,24 @@ export default function JobsPage() {
             console.warn('Referral count error for job:', job.id, referralError);
           }
 
+          // Safely handle company data
+          const companyData = job.companies;
+          const companyName = companyData?.name || 'Unknown Company';
+
           return {
             id: job.id,
             title: job.title,
             slug: job.slug,
             description: job.description || null,
-            company: job.companies?.name || 'Unknown Company',
+            company: companyName,
             company_id: job.company_id,
-            company_logo: job.companies?.logo_url || null,
-            company_slug: job.companies?.slug,
-            company_verified: job.companies?.is_verified || false,
-            company_countries_accepted: job.companies?.countries_accepted || [],
-            company_referral_program: job.companies?.referral_program || null,
-            company_headquarters: job.companies?.headquarters || null,
-            company_description: job.companies?.description || null,
+            company_logo: companyData?.logo_url || null,
+            company_slug: companyData?.slug,
+            company_verified: companyData?.is_verified || false,
+            company_countries_accepted: companyData?.countries_accepted || [],
+            company_referral_program: companyData?.referral_program || null,
+            company_headquarters: companyData?.headquarters || null,
+            company_description: companyData?.description || null,
             location: job.location || 'Remote',
             salary_min: job.salary_min || null,
             salary_max: job.salary_max || null,
@@ -637,6 +655,7 @@ export default function JobsPage() {
         })
       );
 
+      // Update jobs state
       if (loadMore) {
         setJobs(prev => [...prev, ...jobsWithCategories]);
         if (jobsWithCategories.length < ITEMS_PER_PAGE) {
@@ -647,6 +666,7 @@ export default function JobsPage() {
         setAllJobsLoaded(jobsWithCategories.length < ITEMS_PER_PAGE);
       }
 
+      // Calculate stats
       const total = jobsWithCategories.length;
       const featured = jobsWithCategories.filter(j => j.is_featured).length;
       const urgent = jobsWithCategories.filter(j => j.is_urgent).length;
@@ -1203,7 +1223,7 @@ export default function JobsPage() {
         </div>
 
         {/* Hero Header Section */}
-        <section className="relative overflow-hidden border-b border-border/40 bg-gradient-to-b from-primary/5 via-transparent to-background pt-8 pb-12">
+        <section className="relative overflow-hidden border-b border-border/40 from-primary/5 via-transparent to-background pt-8 pb-12">
           <div className="container mx-auto px-4 relative z-10">
             <div className="max-w-3xl mx-auto text-center space-y-4">
               <Badge variant="outline" className="px-3 py-1 rounded-full border-primary/30 bg-primary/10 text-primary text-xs font-medium inline-flex items-center gap-1.5 shadow-sm backdrop-blur-sm">
