@@ -1,39 +1,41 @@
-
 import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
     const requestUrl = new URL(request.url);
     const code = requestUrl.searchParams.get('code');
     const redirectTo = requestUrl.searchParams.get('redirect_to') || '/dashboard';
 
+    const supabase = await createClient();
+
     if (code) {
-        const supabase = await createClient();
-        await supabase.auth.exchangeCodeForSession(code);
+        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+        if (exchangeError) {
+            console.error('Error exchanging code for session:', exchangeError.message);
+            return NextResponse.redirect(
+                new URL(`/sign-in?error=${encodeURIComponent(exchangeError.message)}`, requestUrl.origin)
+            );
+        }
     }
 
-    // ✅ Check if user is admin and redirect accordingly
     try {
-        const supabase = await createClient();
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user }, error: userError } = await supabase.auth.getUser();
         
-        if (user) {
-            // Check if user has admin role from profiles table
+        if (user && !userError) {
             const { data: profile } = await supabase
                 .from('profiles')
                 .select('role')
                 .eq('id', user.id)
                 .single();
             
-            // If user is admin, redirect to admin dashboard
             if (profile?.role === 'admin' || profile?.role === 'super_admin') {
                 return NextResponse.redirect(new URL('/admin', requestUrl.origin));
             }
         }
     } catch (error) {
-        console.error('Error checking admin status:', error);
+        console.error('Error checking admin status during callback:', error);
     }
 
-    // URL to redirect to after sign in process completes
     return NextResponse.redirect(new URL(redirectTo, requestUrl.origin));
 }
