@@ -1673,18 +1673,15 @@ export default function CategoryPage() {
                     <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border-border/80 shadow-2xl backdrop-blur-2xl">
                         {previewJob && (
                             <>
-                                <DialogHeader className="space-y-2">
-                                    <DialogTitle className="text-xl font-bold">{previewJob.title}</DialogTitle>
-                                    <DialogDescription asChild>
-                                        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                                            <Building2 className="h-4 w-4 text-primary" />
-                                            <span>{previewJob.company}</span>
-                                            {previewJob.companyVerified && (
-                                                <BadgeCheck className="h-4 w-4 text-blue-500 fill-blue-500/10" />
-                                            )}
-                                        </div>
-                                    </DialogDescription>
-                                </DialogHeader>
+                               <DialogHeader className="space-y-2">
+  <DialogTitle className="text-xl font-bold">{previewJob.title}</DialogTitle>
+  
+  {/* Replace DialogDescription asChild with a standard div */}
+  <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+    <Building2 className="h-4 w-4 text-primary" />
+    <span>{previewJob.company}</span>
+  </div>
+</DialogHeader>
                                 <div className="space-y-5 py-3">
                                     <div className="grid grid-cols-2 gap-4 text-sm p-4 rounded-2xl bg-muted/40 border border-border/60">
                                         <div>
