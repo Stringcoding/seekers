@@ -235,14 +235,13 @@ export default function CompaniesPage() {
   }, [searchQuery]);
 
   // ============================================
-  // FETCH COMPANIES - FIXED (removed is_featured)
+  // FETCH COMPANIES
   // ============================================
 
   const fetchCompanies = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      // ✅ FIXED: Removed is_featured, using is_verified for sorting
       const { data: companiesData, error: companiesError } = await supabase
         .from('companies')
         .select('*')
@@ -251,10 +250,8 @@ export default function CompaniesPage() {
 
       if (companiesError) throw companiesError;
 
-      // Get job counts and other metrics for each company
       const companiesWithData = await Promise.all(
         (companiesData || []).map(async (company: any) => {
-          // Get job count with status and expires_at filters
           const { count, error: countError } = await supabase
             .from('jobs')
             .select('*', { count: 'exact', head: true })
@@ -265,7 +262,6 @@ export default function CompaniesPage() {
 
           if (countError) throw countError;
 
-          // Get applications and views from jobs
           const { data: jobsData } = await supabase
             .from('jobs')
             .select('applications_count, views_count, employment_type')
@@ -285,7 +281,6 @@ export default function CompaniesPage() {
             });
           }
 
-          // Get pay range from jobs
           const { data: salaryData } = await supabase
             .from('jobs')
             .select('salary_min, salary_max, salary_currency')
@@ -306,7 +301,6 @@ export default function CompaniesPage() {
             }
           }
 
-          // Get categories from jobs
           const { data: jobIds } = await supabase
             .from('jobs')
             .select('id')
@@ -337,7 +331,6 @@ export default function CompaniesPage() {
             }
           }
 
-          // Get last active from jobs
           const { data: lastJob } = await supabase
             .from('jobs')
             .select('posted_at')
@@ -350,7 +343,6 @@ export default function CompaniesPage() {
 
           const lastActive = lastJob && lastJob.length > 0 ? lastJob[0].posted_at : company.created_at;
 
-          // Check if available in user's country
           const isAvailableInCountry = countryCode ? 
             (company.countries_accepted || []).some((c: string) => 
               c.toLowerCase() === countryCode.toLowerCase() ||
@@ -377,7 +369,6 @@ export default function CompaniesPage() {
 
       setCompanies(companiesWithData);
 
-      // Calculate stats
       const total = companiesWithData.length;
       const verified = companiesWithData.filter(c => c.is_verified).length;
       const hiring = companiesWithData.filter(c => c.jobsCount > 0).length;
@@ -387,7 +378,6 @@ export default function CompaniesPage() {
 
       setStats({ total, verified, hiring, totalJobs, totalApps, totalViews });
 
-      // Extract unique categories
       const allCategories = new Set<string>(['All']);
       companiesWithData.forEach(company => {
         company.categories?.forEach((cat: string) => allCategories.add(cat));
@@ -612,12 +602,11 @@ export default function CompaniesPage() {
   }, [companies, selectedIndustry, selectedSize, searchQuery]);
 
   // ============================================
-  // SORT LOGIC - FIXED (removed is_featured)
+  // SORT LOGIC
   // ============================================
 
   const sortedCompanies = useMemo(() => {
     return [...filteredCompanies].sort((a, b) => {
-      // Country priority
       if (countryCode) {
         const aAvailable = a.isAvailableInCountry || false;
         const bAvailable = b.isAvailableInCountry || false;
@@ -676,25 +665,25 @@ export default function CompaniesPage() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background text-foreground">
-        <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background border-b pt-12 pb-12 md:pt-16 md:pb-16">
-          <div className="container mx-auto px-4">
-            <div className="max-w-3xl mx-auto text-center space-y-3">
-              <Skeleton className="h-6 w-48 mx-auto" />
-              <Skeleton className="h-10 w-96 mx-auto" />
-              <Skeleton className="h-4 w-72 mx-auto" />
+        <section className="relative overflow-hidden bg-gradient-to-b from-primary/10 via-primary/[0.03] to-background border-b border-border/40 pt-16 pb-16 md:pt-24 md:pb-20">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="max-w-3xl mx-auto text-center space-y-4">
+              <Skeleton className="h-7 w-56 mx-auto rounded-full" />
+              <Skeleton className="h-12 w-4/5 mx-auto rounded-xl" />
+              <Skeleton className="h-5 w-2/3 mx-auto rounded-lg" />
             </div>
           </div>
         </section>
-        <section className="py-8">
+        <section className="py-10">
           <div className="container mx-auto px-4 max-w-6xl">
-            <div className="grid md:grid-cols-3 gap-4">
-              {[...Array(3)].map((_, i) => (
-                <Skeleton key={i} className="h-32 rounded-xl" />
+            <div className="grid md:grid-cols-4 gap-4 mb-8">
+              {[...Array(4)].map((_, i) => (
+                <Skeleton key={i} className="h-28 rounded-2xl" />
               ))}
             </div>
-            <div className="grid md:grid-cols-3 gap-4 mt-6">
+            <div className="grid md:grid-cols-3 gap-6">
               {[...Array(6)].map((_, i) => (
-                <Skeleton key={i} className="h-64 rounded-xl" />
+                <Skeleton key={i} className="h-72 rounded-2xl" />
               ))}
             </div>
           </div>
@@ -709,28 +698,23 @@ export default function CompaniesPage() {
 
   return (
     <TooltipProvider>
-      <div className="min-h-screen bg-background text-foreground">
+      <div className="min-h-screen bg-background text-foreground relative selection:bg-primary/20">
 
-        {/* Background Ambient Glow */}
+        {/* Ambient Glass Glow Backdrops */}
         <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-          <div className="absolute top-20 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 rounded-full blur-[120px]" />
-          <div className="absolute top-60 -right-20 w-80 h-80 bg-blue-500/5 rounded-full blur-[100px]" />
-          <div className="absolute bottom-20 -left-20 w-80 h-80 bg-purple-500/5 rounded-full blur-[100px]" />
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[400px] bg-gradient-to-b from-primary/10 via-purple-500/5 to-transparent rounded-full blur-[140px]" />
+          <div className="absolute top-1/3 -right-32 w-96 h-96 bg-blue-500/10 rounded-full blur-[120px]" />
+          <div className="absolute bottom-1/4 -left-32 w-96 h-96 bg-primary/10 rounded-full blur-[120px]" />
         </div>
 
         {/* Hero Header */}
-        <section className="relative overflow-hidden bg-gradient-to-b from-primary/5 via-primary/[0.02] to-background border-b pt-12 pb-12 md:pt-16 md:pb-16">
-          <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            <div className="absolute -top-32 -right-32 w-80 h-80 bg-primary/10 rounded-full blur-3xl" />
-            <div className="absolute -bottom-32 -left-32 w-80 h-80 bg-primary/5 rounded-full blur-3xl" />
-          </div>
-
+        <section className="relative overflow-hidden bg-gradient-to-b from-primary/10 via-primary/[0.03] to-background border-b border-border/40 pt-14 pb-14 md:pt-20 md:pb-16">
           <div className="container mx-auto px-4 relative">
-            <div className="max-w-3xl mx-auto text-center space-y-3">
-              <Badge variant="outline" className="px-3 py-1 bg-background/80 backdrop-blur-xs border-primary/20 text-primary rounded-full text-xs font-semibold">
-                <Building2 className="h-3.5 w-3.5 mr-1.5" />
+            <div className="max-w-3xl mx-auto text-center space-y-4">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-background/80 backdrop-blur-md border border-primary/20 text-primary shadow-xs text-xs font-semibold">
+                <Building2 className="h-4 w-4" />
                 Verified AI Platforms & Research Labs
-              </Badge>
+              </div>
 
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
                 Where Frontier AI Models <br />
@@ -739,13 +723,13 @@ export default function CompaniesPage() {
                 </span>
               </h1>
 
-              <p className="text-muted-foreground text-xs sm:text-sm md:text-base leading-relaxed max-w-xl mx-auto">
-                Compare pay rates, payout reliability, active open projects, and qualification standards across top AI platforms.
+              <p className="text-muted-foreground text-sm sm:text-base leading-relaxed max-w-2xl mx-auto font-normal">
+                Compare pay rates, payout reliability, active open projects, and qualification standards across top global AI platforms.
               </p>
 
               {/* Popular Search Pills */}
-              <div className="flex flex-wrap items-center justify-center gap-2 mt-4 text-xs text-muted-foreground">
-                <span className="font-medium">Quick search:</span>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">Popular:</span>
                 {POPULAR_SEARCHES.map((term) => (
                   <button
                     key={term}
@@ -753,7 +737,7 @@ export default function CompaniesPage() {
                       setSearchQuery(term);
                       setCurrentPage(1);
                     }}
-                    className="px-2.5 py-1 rounded-full bg-muted/60 hover:bg-muted border border-border/50 transition-colors"
+                    className="px-3 py-1 rounded-full bg-card/80 hover:bg-card border border-border/60 backdrop-blur-xs transition-all hover:border-primary/40 shadow-2xs"
                   >
                     {term}
                   </button>
@@ -761,52 +745,52 @@ export default function CompaniesPage() {
               </div>
 
               {/* Keyboard Shortcut Hint */}
-              <p className="text-xs text-muted-foreground/60 mt-1">
-                Press <kbd className="px-1.5 py-0.5 rounded bg-muted/60 text-[10px] font-mono border border-border/50">Ctrl+K</kbd> to search
+              <p className="text-xs text-muted-foreground/70 pt-1">
+                Press <kbd className="px-2 py-0.5 rounded-md bg-card border border-border/80 text-[10px] font-mono shadow-2xs">Ctrl + K</kbd> to search anywhere
               </p>
             </div>
           </div>
         </section>
 
-        {/* Stats Bar */}
+        {/* Glass Bento Stats Bar */}
         {stats && showStats && (
-          <section className="border-b bg-muted/20">
-            <div className="container mx-auto px-4 py-3 max-w-6xl">
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 divide-x-0 md:divide-x divide-border/60 text-center">
-                <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-foreground flex items-center justify-center gap-1">
-                    <Building2Icon className="h-3.5 w-3.5 text-primary" />
+          <section className="border-b border-border/40 bg-card/30 backdrop-blur-md">
+            <div className="container mx-auto px-4 py-4 max-w-6xl">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <div className="p-3 rounded-xl bg-card/60 backdrop-blur-md border border-border/50 text-center hover:border-primary/30 transition-all shadow-xs">
+                  <div className="text-base font-extrabold text-foreground flex items-center justify-center gap-1.5">
+                    <Building2Icon className="h-4 w-4 text-primary" />
                     {stats.total}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Total Companies</div>
+                  <div className="text-[11px] text-muted-foreground font-medium mt-0.5">Total Companies</div>
                 </div>
-                <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-emerald-500 flex items-center justify-center gap-1">
-                    <ShieldCheck className="h-3.5 w-3.5" />
+                <div className="p-3 rounded-xl bg-card/60 backdrop-blur-md border border-border/50 text-center hover:border-emerald-500/30 transition-all shadow-xs">
+                  <div className="text-base font-extrabold text-emerald-500 flex items-center justify-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4" />
                     {stats.verified}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Verified</div>
+                  <div className="text-[11px] text-muted-foreground font-medium mt-0.5">Verified Labs</div>
                 </div>
-                <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-sky-500 flex items-center justify-center gap-1">
-                    <BriefcaseIcon className="h-3.5 w-3.5" />
+                <div className="p-3 rounded-xl bg-card/60 backdrop-blur-md border border-border/50 text-center hover:border-sky-500/30 transition-all shadow-xs">
+                  <div className="text-base font-extrabold text-sky-500 flex items-center justify-center gap-1.5">
+                    <BriefcaseIcon className="h-4 w-4" />
                     {stats.hiring}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Actively Hiring</div>
+                  <div className="text-[11px] text-muted-foreground font-medium mt-0.5">Actively Hiring</div>
                 </div>
-                <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-indigo-500 flex items-center justify-center gap-1">
-                    <UsersIcon className="h-3.5 w-3.5" />
+                <div className="p-3 rounded-xl bg-card/60 backdrop-blur-md border border-border/50 text-center hover:border-indigo-500/30 transition-all shadow-xs">
+                  <div className="text-base font-extrabold text-indigo-500 flex items-center justify-center gap-1.5">
+                    <UsersIcon className="h-4 w-4" />
                     {stats.totalJobs}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Open Roles</div>
+                  <div className="text-[11px] text-muted-foreground font-medium mt-0.5">Open Roles</div>
                 </div>
-                <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-purple-500 flex items-center justify-center gap-1">
-                    <EyeIcon className="h-3.5 w-3.5" />
+                <div className="col-span-2 md:col-span-1 p-3 rounded-xl bg-card/60 backdrop-blur-md border border-border/50 text-center hover:border-purple-500/30 transition-all shadow-xs">
+                  <div className="text-base font-extrabold text-purple-500 flex items-center justify-center gap-1.5">
+                    <EyeIcon className="h-4 w-4" />
                     {stats.totalViews.toLocaleString()}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">Total Views</div>
+                  <div className="text-[11px] text-muted-foreground font-medium mt-0.5">Total Views</div>
                 </div>
               </div>
             </div>
@@ -816,391 +800,30 @@ export default function CompaniesPage() {
         {/* Country Detection Banner */}
         {countryCode && (
           <div className="container mx-auto px-4 pt-4 max-w-6xl">
-            <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-2 rounded-lg border border-emerald-500/20">
-              <Globe className="h-3.5 w-3.5" />
-              <span>Showing companies that accept applicants from <strong>{countryCode}</strong></span>
+            <div className="flex items-center gap-2.5 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-4 py-3 rounded-xl border border-emerald-500/20 shadow-2xs backdrop-blur-md">
+              <Globe className="h-4 w-4 shrink-0" />
+              <span>Showing companies that accept remote talent and applicants from <strong>{countryCode}</strong></span>
             </div>
           </div>
         )}
 
-        {/* Featured/Verified Employers Spotlight - FIXED (removed is_featured) */}
+        {/* Verified Spotlight Section */}
         {verifiedCompanies.length > 0 && (
-          <section className="border-b py-8 bg-muted/20">
+          <section className="border-b border-border/40 py-8 bg-card/20">
             <div className="container mx-auto px-4 max-w-6xl">
               <div className="flex items-center gap-2 mb-4">
                 <ShieldCheck className="h-4 w-4 text-emerald-500" />
-                <h2 className="text-base font-bold tracking-tight">Verified Industry Employers</h2>
-                <Badge variant="secondary" className="text-[10px] bg-emerald-500/10 text-emerald-500">Verified Partners</Badge>
+                <h2 className="text-sm font-bold tracking-tight uppercase tracking-wider text-muted-foreground">Verified Industry Partners</h2>
               </div>
 
-              <div className="grid md:grid-cols-3 gap-4">
+              <div className="grid md:grid-cols-3 gap-5">
                 {verifiedCompanies.slice(0, 3).map((company) => (
                   <Link key={company.id} href={`/companies/${company.slug}`} className="group block">
-                    <div className="p-4 rounded-xl bg-background border hover:border-primary/40 hover:shadow-md transition-all duration-200 h-full flex flex-col justify-between">
-                      <div className="space-y-3">
+                    <div className="p-5 rounded-2xl bg-card/70 backdrop-blur-xl border border-border/60 hover:border-primary/40 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 h-full flex flex-col justify-between">
+                      <div className="space-y-3.5">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center font-extrabold text-base text-primary">
-                              {company.logo_url ? (
-                                <img src={company.logo_url} alt={company.name} className="w-6 h-6 object-contain" />
-                              ) : (
-                                company.name.charAt(0)
-                              )}
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <h3 className="font-bold text-sm group-hover:text-primary transition-colors">
-                                  {company.name}
-                                </h3>
-                                {company.is_verified && (
-                                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                                )}
-                                {company.isAvailableInCountry && (
-                                  <Badge variant="outline" className="text-[8px] border-emerald-500/30 text-emerald-500 py-0 px-1.5">
-                                    Available
-                                  </Badge>
-                                )}
-                              </div>
-                              <span className="text-[11px] text-muted-foreground">{company.industry || 'AI Platform'}</span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                setPreviewCompany(company);
-                                setIsPreviewOpen(true);
-                                trackCompanyView(company);
-                              }}
-                              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
-                              title="Quick preview"
-                            >
-                              <EyeIcon className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              onClick={(e) => toggleSaveCompany(company.id, e)}
-                              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
-                              title="Bookmark company"
-                            >
-                              <Bookmark className={cn("h-3.5 w-3.5", savedCompanies.has(company.id) && "fill-primary text-primary")} />
-                            </button>
-                          </div>
-                        </div>
-
-                        <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                          {company.description || `${company.name} is a leading AI platform.`}
-                        </p>
-                      </div>
-
-                      <div className="pt-3 mt-3 border-t flex items-center justify-between text-xs">
-                        <span className="font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                          <DollarSign className="h-3.5 w-3.5" /> {company.payRange || 'Competitive'}
-                        </span>
-                        <span className="text-muted-foreground flex items-center gap-1">
-                          <Briefcase className="h-3 w-3" /> {company.jobsCount} open roles
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* Toolbar: Search, Filters & View Mode */}
-        <section className="sticky top-16 z-30 bg-background/95 backdrop-blur-md border-b">
-          <div className="container mx-auto px-4 py-3 max-w-6xl">
-            <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
-
-              {/* Search Bar */}
-              <div className="relative w-full md:w-80">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                <Input
-                  ref={searchInputRef}
-                  type="text"
-                  placeholder="Search companies... (Ctrl+K)"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 pr-3 py-1.5 h-9 text-xs bg-muted/40 border-muted rounded-lg focus-visible:ring-1 focus-visible:ring-primary"
-                />
-                {searchQuery && (
-                  <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {/* Category Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto no-scrollbar py-0.5">
-                {categories.slice(0, 8).map((category) => (
-                  <button
-                    key={category}
-                    onClick={() => setSelectedIndustry(category)}
-                    className={cn(
-                      'px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all border',
-                      selectedIndustry === category
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-background hover:bg-muted border-border text-muted-foreground hover:text-foreground'
-                    )}
-                  >
-                    {category}
-                  </button>
-                ))}
-                {categories.length > 8 && (
-                  <span className="text-xs text-muted-foreground">+{categories.length - 8} more</span>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleRefresh}
-                  disabled={isRefreshing}
-                  className="h-9 text-xs gap-1 border-muted"
-                >
-                  {isRefreshing ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  )}
-                </Button>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowFilters(!showFilters)}
-                  className="h-9 text-xs gap-1.5 border-muted"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                  Filter
-                  {totalFilters > 0 && (
-                    <Badge variant="default" className="ml-1 h-4 px-1.5 text-[10px] rounded-full">
-                      {totalFilters}
-                    </Badge>
-                  )}
-                  <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', showFilters && 'rotate-180')} />
-                </Button>
-
-                <div className="flex items-center border rounded-lg p-0.5 bg-muted/20">
-                  <button
-                    onClick={() => setViewMode('grid')}
-                    className={cn('p-1.5 rounded-md text-xs transition-colors', viewMode === 'grid' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground')}
-                    aria-label="Grid View"
-                  >
-                    <LayoutGrid className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    onClick={() => setViewMode('list')}
-                    className={cn('p-1.5 rounded-md text-xs transition-colors', viewMode === 'list' ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground')}
-                    aria-label="List View"
-                  >
-                    <List className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <Select value={sortBy} onValueChange={setSortBy}>
-                  <SelectTrigger className="w-[140px] h-9 rounded-lg bg-muted/40 border-muted/20 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SORT_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Expanded Filter Panel */}
-            {showFilters && (
-              <div className="mt-3 p-4 bg-card/90 rounded-xl border border-border/60 shadow-lg animate-in slide-in-from-top-2 duration-200">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {/* Industry Filter */}
-                  <div>
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Industry</h4>
-                    <div className="flex flex-wrap gap-1.5">
-                      {INDUSTRIES.slice(0, 6).map((industry) => (
-                        <button
-                          key={industry}
-                          onClick={() => setSelectedIndustry(industry)}
-                          className={cn(
-                            'px-2.5 py-1 rounded-md text-xs font-medium border transition-all',
-                            selectedIndustry === industry
-                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                              : 'bg-background hover:bg-muted text-muted-foreground border-border/60'
-                          )}
-                        >
-                          {industry}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Company Size Filter */}
-                  <div>
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Company Size</h4>
-                    <div className="flex flex-wrap gap-1.5">
-                      {COMPANY_SIZES.map((size) => (
-                        <button
-                          key={size}
-                          onClick={() => setSelectedSize(size)}
-                          className={cn(
-                            'px-2.5 py-1 rounded-md text-xs font-medium border transition-all',
-                            selectedSize === size
-                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                              : 'bg-background hover:bg-muted text-muted-foreground border-border/60'
-                          )}
-                        >
-                          {size === 'All' ? 'All' : `${size} employees`}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Quick Stats */}
-                  <div>
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Quick Filters</h4>
-                    <div className="space-y-1.5">
-                      <button
-                        onClick={() => setSelectedIndustry('AI Training')}
-                        className="w-full text-left px-3 py-1.5 rounded-md text-xs hover:bg-muted transition-colors flex items-center gap-2"
-                      >
-                        <Brain className="h-3.5 w-3.5 text-primary" />
-                        AI Training Companies
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSelectedIndustry('Data Annotation');
-                          setSearchQuery('');
-                        }}
-                        className="w-full text-left px-3 py-1.5 rounded-md text-xs hover:bg-muted transition-colors flex items-center gap-2"
-                      >
-                        <Target className="h-3.5 w-3.5 text-primary" />
-                        Data Annotation Leaders
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSelectedSize('1000+');
-                          setSearchQuery('');
-                        }}
-                        className="w-full text-left px-3 py-1.5 rounded-md text-xs hover:bg-muted transition-colors flex items-center gap-2"
-                      >
-                        <Building2Icon className="h-3.5 w-3.5 text-primary" />
-                        Enterprise Companies
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Reset Actions */}
-                {totalFilters > 0 && (
-                  <div className="flex justify-end items-center mt-3 pt-3 border-t border-border/40">
-                    <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs text-muted-foreground hover:text-destructive gap-1.5 h-8">
-                      <RotateCcw className="h-3 w-3" />
-                      Reset all filters
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Active Filter Pills Bar */}
-        {totalFilters > 0 && (
-          <div className="container mx-auto px-4 pt-4 max-w-6xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted-foreground mr-1">Active Filters:</span>
-
-              {selectedIndustry !== 'All' && (
-                <Badge variant="secondary" className="gap-1 pr-1 text-xs">
-                  {selectedIndustry}
-                  <button onClick={() => setSelectedIndustry('All')} className="hover:text-destructive">
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              )}
-
-              {selectedSize !== 'All' && (
-                <Badge variant="secondary" className="gap-1 pr-1 text-xs">
-                  {selectedSize === 'All' ? 'All Sizes' : `${selectedSize} employees`}
-                  <button onClick={() => setSelectedSize('All')} className="hover:text-destructive">
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              )}
-
-              {searchQuery && (
-                <Badge variant="secondary" className="gap-1 pr-1 text-xs">
-                  &quot;{searchQuery}&quot;
-                  <button onClick={() => setSearchQuery('')} className="hover:text-destructive">
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              )}
-
-              <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-6 px-2 text-muted-foreground hover:text-foreground">
-                Clear All
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Main Directory Listing */}
-        <section className="py-8">
-          <div className="container mx-auto px-4 max-w-6xl">
-            <div className="flex items-center justify-between mb-5">
-              <p className="text-xs text-muted-foreground">
-                Showing <span className="font-semibold text-foreground">{sortedCompanies.length}</span> platforms
-                {countryCode && (
-                  <span className="ml-1 text-emerald-500">
-                    • {sortedCompanies.filter(c => c.isAvailableInCountry).length} available in your country
-                  </span>
-                )}
-              </p>
-              <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <TrendingUp className="h-3.5 w-3.5 text-primary" /> Pay rates updated weekly
-              </span>
-            </div>
-
-            {paginatedCompanies.length > 0 ? (
-              <div className={cn(
-                'gap-4',
-                viewMode === 'grid' ? 'grid md:grid-cols-2 lg:grid-cols-3' : 'space-y-3'
-              )}>
-                {paginatedCompanies.map((company) => (
-                  <Link key={company.id} href={`/companies/${company.slug}`} className="group block">
-                    <div className={cn(
-                      'p-5 rounded-xl bg-background border hover:border-primary/30 hover:shadow-md transition-all duration-200 flex flex-col justify-between h-full relative',
-                      viewMode === 'list' && 'sm:flex-row sm:items-center sm:gap-6'
-                    )}>
-                      {/* Available in Country Badge */}
-                      {company.isAvailableInCountry && (
-                        <div className="absolute top-3 right-3">
-                          <Badge variant="outline" className="text-[8px] border-emerald-500/30 text-emerald-500 py-0 px-1.5">
-                            Available
-                          </Badge>
-                        </div>
-                      )}
-
-                      {/* Selection indicator for saved */}
-                      {savedCompanies.has(company.id) && (
-                        <div className="absolute top-3 right-3">
-                          <BadgeCheck className="h-4 w-4 text-primary" />
-                        </div>
-                      )}
-
-                      <div className="space-y-3 flex-1">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-muted border flex items-center justify-center font-bold text-sm text-foreground">
+                            <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center font-extrabold text-base text-primary shadow-inner">
                               {company.logo_url ? (
                                 <img src={company.logo_url} alt={company.name} className="w-6 h-6 object-contain" />
                               ) : (
@@ -1212,14 +835,14 @@ export default function CompaniesPage() {
                                 <h3 className="font-bold text-sm group-hover:text-primary transition-colors">
                                   {company.name}
                                 </h3>
-                                {company.is_verified && (
-                                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                                {company.isAvailableInCountry && (
+                                  <Badge variant="outline" className="text-[9px] border-emerald-500/40 text-emerald-500 py-0.5 px-2 bg-emerald-500/5">
+                                    Available
+                                  </Badge>
                                 )}
                               </div>
-                              <span className="text-[11px] text-muted-foreground">
-                                {company.industry || 'AI Platform'}
-                                {company.headquarters && ` • ${company.headquarters}`}
-                              </span>
+                              <span className="text-xs text-muted-foreground font-medium">{company.industry || 'AI Platform'}</span>
                             </div>
                           </div>
 
@@ -1232,17 +855,387 @@ export default function CompaniesPage() {
                                 setIsPreviewOpen(true);
                                 trackCompanyView(company);
                               }}
-                              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+                              className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                               title="Quick preview"
                             >
-                              <EyeIcon className="h-3.5 w-3.5" />
+                              <EyeIcon className="h-4 w-4" />
                             </button>
                             <button
                               onClick={(e) => toggleSaveCompany(company.id, e)}
-                              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+                              className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                               title="Bookmark company"
                             >
-                              <Bookmark className={cn("h-3.5 w-3.5", savedCompanies.has(company.id) && "fill-primary text-primary")} />
+                              <Bookmark className={cn("h-4 w-4", savedCompanies.has(company.id) && "fill-primary text-primary")} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                          {company.description || `${company.name} is a leading AI platform.`}
+                        </p>
+                      </div>
+
+                      <div className="pt-4 mt-4 border-t border-border/40 flex items-center justify-between text-xs">
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                          <DollarSign className="h-3.5 w-3.5" /> {company.payRange || 'Competitive'}
+                        </span>
+                        <span className="text-muted-foreground font-medium flex items-center gap-1">
+                          <Briefcase className="h-3.5 w-3.5 text-primary" /> {company.jobsCount} open roles
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Sticky Toolbar: Search, Filters & View Mode */}
+        <section className="sticky top-16 z-30 bg-background/80 backdrop-blur-xl border-b border-border/50 shadow-xs">
+          <div className="container mx-auto px-4 py-3.5 max-w-6xl">
+            <div className="flex flex-col md:flex-row gap-3.5 items-center justify-between">
+
+              {/* Search Bar */}
+              <div className="relative w-full md:w-80">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  ref={searchInputRef}
+                  type="text"
+                  placeholder="Search companies... (Ctrl+K)"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 pr-8 py-2 h-10 text-xs bg-card/60 backdrop-blur-md border-border/80 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/50 shadow-2xs"
+                />
+                {searchQuery && (
+                  <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              {/* Category Pills */}
+              <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto no-scrollbar py-1">
+                {categories.slice(0, 8).map((category) => (
+                  <button
+                    key={category}
+                    onClick={() => setSelectedIndustry(category)}
+                    className={cn(
+                      'px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border shadow-2xs',
+                      selectedIndustry === category
+                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                        : 'bg-card/60 hover:bg-card border-border/80 text-muted-foreground hover:text-foreground backdrop-blur-md'
+                    )}
+                  >
+                    {category}
+                  </button>
+                ))}
+                {categories.length > 8 && (
+                  <span className="text-xs text-muted-foreground font-medium px-1">+{categories.length - 8}</span>
+                )}
+              </div>
+
+              {/* Action Buttons & Sorting */}
+              <div className="flex items-center gap-2.5 self-end md:self-auto shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRefresh}
+                  disabled={isRefreshing}
+                  className="h-10 text-xs gap-1.5 border-border/80 bg-card/60 backdrop-blur-md rounded-xl"
+                >
+                  {isRefreshing ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4" />
+                  )}
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowFilters(!showFilters)}
+                  className="h-10 text-xs gap-2 border-border/80 bg-card/60 backdrop-blur-md rounded-xl"
+                >
+                  <SlidersHorizontal className="h-4 w-4 text-primary" />
+                  Filter
+                  {totalFilters > 0 && (
+                    <Badge variant="default" className="ml-0.5 h-5 px-1.5 text-[10px] rounded-full">
+                      {totalFilters}
+                    </Badge>
+                  )}
+                  <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', showFilters && 'rotate-180')} />
+                </Button>
+
+                <div className="flex items-center border border-border/80 rounded-xl p-1 bg-card/60 backdrop-blur-md shadow-2xs">
+                  <button
+                    onClick={() => setViewMode('grid')}
+                    className={cn('p-1.5 rounded-lg text-xs transition-all', viewMode === 'grid' ? 'bg-primary text-primary-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+                    aria-label="Grid View"
+                  >
+                    <LayoutGrid className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => setViewMode('list')}
+                    className={cn('p-1.5 rounded-lg text-xs transition-all', viewMode === 'list' ? 'bg-primary text-primary-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+                    aria-label="List View"
+                  >
+                    <List className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger className="w-[150px] h-10 rounded-xl bg-card/60 backdrop-blur-md border-border/80 text-xs font-semibold shadow-2xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="backdrop-blur-xl bg-card/95 border-border/80">
+                    {SORT_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value} className="text-xs font-medium">
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Expanded Filter Panel */}
+            {showFilters && (
+              <div className="mt-3.5 p-5 bg-card/90 backdrop-blur-2xl rounded-2xl border border-border/80 shadow-2xl animate-in slide-in-from-top-2 duration-300">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {/* Industry Filter */}
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
+                      <Tag className="h-3.5 w-3.5 text-primary" /> Industry Sector
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {INDUSTRIES.slice(0, 6).map((industry) => (
+                        <button
+                          key={industry}
+                          onClick={() => setSelectedIndustry(industry)}
+                          className={cn(
+                            'px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-2xs',
+                            selectedIndustry === industry
+                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                              : 'bg-background/80 hover:bg-muted text-muted-foreground border-border/60'
+                          )}
+                        >
+                          {industry}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Company Size Filter */}
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 text-primary" /> Team Size
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {COMPANY_SIZES.map((size) => (
+                        <button
+                          key={size}
+                          onClick={() => setSelectedSize(size)}
+                          className={cn(
+                            'px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shadow-2xs',
+                            selectedSize === size
+                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                              : 'bg-background/80 hover:bg-muted text-muted-foreground border-border/60'
+                          )}
+                        >
+                          {size === 'All' ? 'All Sizes' : `${size} employees`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Quick Filters */}
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-primary" /> Quick Presets
+                    </h4>
+                    <div className="space-y-2">
+                      <button
+                        onClick={() => setSelectedIndustry('AI Training')}
+                        className="w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold bg-background/50 hover:bg-primary/10 hover:text-primary transition-all border border-border/40 flex items-center gap-2.5"
+                      >
+                        <Brain className="h-4 w-4 text-primary" />
+                        AI Training Companies
+                      </button>
+                      <button
+                        onClick={() => {
+                          setSelectedIndustry('Data Annotation');
+                          setSearchQuery('');
+                        }}
+                        className="w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold bg-background/50 hover:bg-primary/10 hover:text-primary transition-all border border-border/40 flex items-center gap-2.5"
+                      >
+                        <Target className="h-4 w-4 text-primary" />
+                        Data Annotation Leaders
+                      </button>
+                      <button
+                        onClick={() => {
+                          setSelectedSize('1000+');
+                          setSearchQuery('');
+                        }}
+                        className="w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold bg-background/50 hover:bg-primary/10 hover:text-primary transition-all border border-border/40 flex items-center gap-2.5"
+                      >
+                        <Building2Icon className="h-4 w-4 text-primary" />
+                        Enterprise Scale Companies
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Reset Actions */}
+                {totalFilters > 0 && (
+                  <div className="flex justify-between items-center mt-5 pt-4 border-t border-border/60">
+                    <span className="text-xs text-muted-foreground font-medium">
+                      Active filters applied to company directory
+                    </span>
+                    <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs text-destructive hover:bg-destructive/10 gap-1.5 h-8">
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset all filters
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Active Filter Pills Bar */}
+        {totalFilters > 0 && (
+          <div className="container mx-auto px-4 pt-5 max-w-6xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider mr-1">Filters:</span>
+
+              {selectedIndustry !== 'All' && (
+                <Badge variant="secondary" className="gap-1.5 pl-3 pr-2 py-1 text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
+                  {selectedIndustry}
+                  <button onClick={() => setSelectedIndustry('All')} className="hover:text-destructive">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </Badge>
+              )}
+
+              {selectedSize !== 'All' && (
+                <Badge variant="secondary" className="gap-1.5 pl-3 pr-2 py-1 text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
+                  {selectedSize === 'All' ? 'All Sizes' : `${selectedSize} employees`}
+                  <button onClick={() => setSelectedSize('All')} className="hover:text-destructive">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </Badge>
+              )}
+
+              {searchQuery && (
+                <Badge variant="secondary" className="gap-1.5 pl-3 pr-2 py-1 text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
+                  &quot;{searchQuery}&quot;
+                  <button onClick={() => setSearchQuery('')} className="hover:text-destructive">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </Badge>
+              )}
+
+              <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-7 px-2.5 text-muted-foreground hover:text-foreground font-medium">
+                Clear All
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Main Directory Listing */}
+        <section className="py-10">
+          <div className="container mx-auto px-4 max-w-6xl">
+            <div className="flex items-center justify-between mb-6">
+              <p className="text-xs font-medium text-muted-foreground">
+                Showing <span className="font-bold text-foreground text-sm">{sortedCompanies.length}</span> verified platforms
+                {countryCode && (
+                  <span className="ml-1.5 text-emerald-500 font-semibold">
+                    • {sortedCompanies.filter(c => c.isAvailableInCountry).length} available in {countryCode}
+                  </span>
+                )}
+              </p>
+              <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5 bg-card/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-border/50">
+                <TrendingUp className="h-3.5 w-3.5 text-primary" /> Pay rates verified weekly
+              </span>
+            </div>
+
+            {paginatedCompanies.length > 0 ? (
+              <div className={cn(
+                'gap-5',
+                viewMode === 'grid' ? 'grid md:grid-cols-2 lg:grid-cols-3' : 'space-y-4'
+              )}>
+                {paginatedCompanies.map((company) => (
+                  <Link key={company.id} href={`/companies/${company.slug}`} className="group block">
+                    <div className={cn(
+                      'p-6 rounded-2xl bg-card/70 backdrop-blur-xl border border-border/60 hover:border-primary/40 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between h-full relative overflow-hidden',
+                      viewMode === 'list' && 'sm:flex-row sm:items-center sm:gap-6'
+                    )}>
+                      {/* Ambient card glow on hover */}
+                      <div className="absolute -right-20 -top-20 w-40 h-40 bg-primary/5 rounded-full blur-2xl group-hover:bg-primary/10 transition-all pointer-events-none" />
+
+                      {/* Available in Country Badge */}
+                      {company.isAvailableInCountry && (
+                        <div className="absolute top-4 right-4 z-10">
+                          <Badge variant="outline" className="text-[9px] border-emerald-500/40 text-emerald-500 py-0.5 px-2 bg-emerald-500/5 font-bold shadow-2xs">
+                            Available
+                          </Badge>
+                        </div>
+                      )}
+
+                      {/* Saved indicator */}
+                      {savedCompanies.has(company.id) && !company.isAvailableInCountry && (
+                        <div className="absolute top-4 right-4 z-10">
+                          <BadgeCheck className="h-4 w-4 text-primary" />
+                        </div>
+                      )}
+
+                      <div className="space-y-4 flex-1 relative z-10">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-3.5">
+                            <div className="w-12 h-12 rounded-xl bg-card/90 border border-border/80 flex items-center justify-center font-extrabold text-base text-foreground shadow-sm">
+                              {company.logo_url ? (
+                                <img src={company.logo_url} alt={company.name} className="w-7 h-7 object-contain" />
+                              ) : (
+                                company.name.charAt(0)
+                              )}
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <h3 className="font-bold text-sm sm:text-base group-hover:text-primary transition-colors">
+                                  {company.name}
+                                </h3>
+                                {company.is_verified && (
+                                  <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+                                )}
+                              </div>
+                              <span className="text-xs text-muted-foreground font-medium">
+                                {company.industry || 'AI Platform'}
+                                {company.headquarters && ` • ${company.headquarters}`}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setPreviewCompany(company);
+                                setIsPreviewOpen(true);
+                                trackCompanyView(company);
+                              }}
+                              className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                              title="Quick preview"
+                            >
+                              <EyeIcon className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={(e) => toggleSaveCompany(company.id, e)}
+                              className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                              title="Bookmark company"
+                            >
+                              <Bookmark className={cn("h-4 w-4", savedCompanies.has(company.id) && "fill-primary text-primary")} />
                             </button>
                             <button
                               onClick={(e) => {
@@ -1250,10 +1243,10 @@ export default function CompaniesPage() {
                                 e.stopPropagation();
                                 handleShare(company);
                               }}
-                              className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+                              className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                               title="Share company"
                             >
-                              <Share2 className="h-3.5 w-3.5" />
+                              <Share2 className="h-4 w-4" />
                             </button>
                           </div>
                         </div>
@@ -1262,65 +1255,58 @@ export default function CompaniesPage() {
                           {company.description || `${company.name} is a leading AI platform.`}
                         </p>
 
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap gap-1.5">
                           {company.domains?.slice(0, 3).map(domain => (
-                            <span key={domain} className="text-[10px] bg-muted/60 text-muted-foreground px-2 py-0.5 rounded-md font-medium">
+                            <span key={domain} className="text-[10px] bg-card/90 border border-border/50 text-muted-foreground px-2.5 py-1 rounded-lg font-medium shadow-2xs">
                               {domain}
                             </span>
                           ))}
                         </div>
 
-                        {/* ✅ Display countries accepted */}
+                        {/* Countries accepted */}
                         {company.countries_accepted && company.countries_accepted.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
-                              <GlobeIcon className="h-3 w-3" />
+                          <div className="flex flex-wrap gap-1 items-center">
+                            <span className="text-[11px] text-muted-foreground flex items-center gap-1 mr-1 font-medium">
+                              <GlobeIcon className="h-3.5 w-3.5 text-primary" /> Accepts:
                             </span>
                             {company.countries_accepted.slice(0, 3).map((country: string) => (
-                              <span key={country} className="text-[9px] bg-muted/40 px-1.5 py-0.5 rounded">
+                              <span key={country} className="text-[10px] bg-card/60 border border-border/40 px-2 py-0.5 rounded-md font-medium">
                                 {country}
                               </span>
                             ))}
                             {company.countries_accepted.length > 3 && (
-                              <span className="text-[9px] text-muted-foreground">
-                                +{company.countries_accepted.length - 3} more
+                              <span className="text-[10px] text-muted-foreground font-medium">
+                                +{company.countries_accepted.length - 3}
                               </span>
                             )}
                           </div>
                         )}
 
-                        {/* ✅ Display referral program if available */}
+                        {/* Referral program */}
                         {company.referral_program && (
-                          <div className="flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">
-                            <Gift className="h-3 w-3" />
-                            <span>{company.referral_program}</span>
-                          </div>
-                        )}
-
-                        {company.company_size && (
-                          <div className="text-[10px] text-muted-foreground">
-                            <Users className="h-3 w-3 inline mr-1" />
-                            {company.company_size} employees
+                          <div className="flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1.5 rounded-xl font-medium">
+                            <Gift className="h-3.5 w-3.5 shrink-0" />
+                            <span className="line-clamp-1">{company.referral_program}</span>
                           </div>
                         )}
                       </div>
 
                       <div className={cn(
-                        'flex items-center justify-between pt-3 mt-3 border-t text-[11px] text-muted-foreground',
-                        viewMode === 'list' && 'sm:border-t-0 sm:pt-0 sm:mt-0 sm:w-56 sm:flex-col sm:items-end sm:justify-center sm:gap-1.5'
+                        'flex items-center justify-between pt-4 mt-4 border-t border-border/40 text-xs text-muted-foreground relative z-10',
+                        viewMode === 'list' && 'sm:border-t-0 sm:pt-0 sm:mt-0 sm:w-60 sm:flex-col sm:items-end sm:justify-center sm:gap-2'
                       )}>
-                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">
                           {company.payRange || 'Competitive'}
                         </span>
                         <div className="flex items-center gap-3">
-                          <span className="flex items-center gap-1">
-                            <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                            <span className="font-medium text-foreground">{company.rating?.toFixed(1) || '4.5'}</span>
+                          <span className="flex items-center gap-1 font-semibold">
+                            <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                            <span className="text-foreground">{company.rating?.toFixed(1) || '4.5'}</span>
                           </span>
-                          <span>•</span>
-                          <span className="flex items-center gap-1">
-                            <Briefcase className="h-3 w-3 text-muted-foreground" />
-                            <span className="font-medium text-foreground">{company.jobsCount}</span> open roles
+                          <span className="text-border">•</span>
+                          <span className="flex items-center gap-1 font-medium">
+                            <Briefcase className="h-3.5 w-3.5 text-primary" />
+                            <span className="font-bold text-foreground">{company.jobsCount}</span> open roles
                           </span>
                         </div>
                       </div>
@@ -1330,29 +1316,32 @@ export default function CompaniesPage() {
               </div>
             ) : (
               /* Empty State */
-              <div className="text-center py-16 border rounded-xl bg-muted/10 space-y-3">
-                <div className="w-12 h-12 mx-auto rounded-full bg-muted flex items-center justify-center text-muted-foreground">
-                  <Building2 className="h-6 w-6" />
+              <div className="text-center py-20 border border-border/60 rounded-2xl bg-card/40 backdrop-blur-xl space-y-4">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-inner">
+                  <Building2 className="h-7 w-7" />
                 </div>
-                <h3 className="text-base font-bold">No companies found</h3>
-                <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-                  Try searching for different keywords or reset your filters.
-                </p>
-                <Button variant="outline" size="sm" onClick={clearFilters} className="text-xs gap-1.5">
-                  <X className="h-3.5 w-3.5" /> Reset Filters
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold">No companies found</h3>
+                  <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                    We couldn't find any companies matching your filter criteria. Try clearing filters or searching for alternative terms.
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" onClick={clearFilters} className="text-xs gap-2 mt-2 h-9">
+                  <X className="h-4 w-4" /> Reset All Filters
                 </Button>
               </div>
             )}
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="mt-8 flex justify-center">
-                <div className="flex items-center gap-2">
+              <div className="mt-10 flex justify-center">
+                <div className="flex items-center gap-2 p-1.5 bg-card/60 backdrop-blur-md rounded-2xl border border-border/60 shadow-xs">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                     disabled={currentPage === 1}
+                    className="h-9 text-xs rounded-xl"
                   >
                     Previous
                   </Button>
@@ -1371,12 +1360,12 @@ export default function CompaniesPage() {
                       return (
                         <Button
                           key={pageNum}
-                          variant={currentPage === pageNum ? 'default' : 'outline'}
+                          variant={currentPage === pageNum ? 'default' : 'ghost'}
                           size="sm"
                           onClick={() => setCurrentPage(pageNum)}
                           className={cn(
-                            'w-9 h-9',
-                            currentPage === pageNum && 'bg-primary text-primary-foreground'
+                            'w-9 h-9 rounded-xl text-xs font-bold',
+                            currentPage === pageNum && 'bg-primary text-primary-foreground shadow-xs'
                           )}
                         >
                           {pageNum}
@@ -1389,6 +1378,7 @@ export default function CompaniesPage() {
                     size="sm"
                     onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                     disabled={currentPage === totalPages}
+                    className="h-9 text-xs rounded-xl"
                   >
                     Next
                   </Button>
@@ -1399,39 +1389,39 @@ export default function CompaniesPage() {
         </section>
 
         {/* Bento Quick-Stats Summary */}
-        <section className="py-8 border-t bg-muted/10">
+        <section className="py-12 border-t border-border/40 bg-card/20">
           <div className="container mx-auto px-4 max-w-6xl">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="p-5 rounded-xl bg-card border border-border/50 text-center hover:border-primary/30 transition-all">
-                <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center mx-auto mb-2">
-                  <Building2Icon className="h-4 w-4" />
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
+              <div className="p-6 rounded-2xl bg-card/70 backdrop-blur-xl border border-border/60 text-center hover:border-primary/40 hover:shadow-xl transition-all">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center mx-auto mb-3 shadow-inner">
+                  <Building2Icon className="h-5 w-5" />
                 </div>
-                <div className="text-2xl font-bold tracking-tight">{stats?.total || 0}</div>
-                <div className="text-xs text-muted-foreground mt-0.5">Total Platforms</div>
+                <div className="text-3xl font-extrabold tracking-tight">{stats?.total || 0}</div>
+                <div className="text-xs font-semibold text-muted-foreground mt-1">Total Platforms</div>
               </div>
 
-              <div className="p-5 rounded-xl bg-card border border-border/50 text-center hover:border-emerald-500/30 transition-all">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto mb-2">
-                  <ShieldCheck className="h-4 w-4" />
+              <div className="p-6 rounded-2xl bg-card/70 backdrop-blur-xl border border-border/60 text-center hover:border-emerald-500/40 hover:shadow-xl transition-all">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center mx-auto mb-3 shadow-inner">
+                  <ShieldCheck className="h-5 w-5" />
                 </div>
-                <div className="text-2xl font-bold tracking-tight">{stats?.verified || 0}</div>
-                <div className="text-xs text-muted-foreground mt-0.5">Verified Companies</div>
+                <div className="text-3xl font-extrabold tracking-tight">{stats?.verified || 0}</div>
+                <div className="text-xs font-semibold text-muted-foreground mt-1">Verified Labs</div>
               </div>
 
-              <div className="p-5 rounded-xl bg-card border border-border/50 text-center hover:border-amber-500/30 transition-all">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto mb-2">
-                  <BriefcaseIcon className="h-4 w-4" />
+              <div className="p-6 rounded-2xl bg-card/70 backdrop-blur-xl border border-border/60 text-center hover:border-amber-500/40 hover:shadow-xl transition-all">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center mx-auto mb-3 shadow-inner">
+                  <BriefcaseIcon className="h-5 w-5" />
                 </div>
-                <div className="text-2xl font-bold tracking-tight">{stats?.totalJobs || 0}</div>
-                <div className="text-xs text-muted-foreground mt-0.5">Active Jobs</div>
+                <div className="text-3xl font-extrabold tracking-tight">{stats?.totalJobs || 0}</div>
+                <div className="text-xs font-semibold text-muted-foreground mt-1">Active Job Openings</div>
               </div>
 
-              <div className="p-5 rounded-xl bg-card border border-border/50 text-center hover:border-sky-500/30 transition-all">
-                <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-500 flex items-center justify-center mx-auto mb-2">
-                  <TrendingUp className="h-4 w-4" />
+              <div className="p-6 rounded-2xl bg-card/70 backdrop-blur-xl border border-border/60 text-center hover:border-sky-500/40 hover:shadow-xl transition-all">
+                <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-500 flex items-center justify-center mx-auto mb-3 shadow-inner">
+                  <TrendingUp className="h-5 w-5" />
                 </div>
-                <div className="text-2xl font-bold tracking-tight">{stats?.hiring || 0}</div>
-                <div className="text-xs text-muted-foreground mt-0.5">Actively Hiring</div>
+                <div className="text-3xl font-extrabold tracking-tight">{stats?.hiring || 0}</div>
+                <div className="text-xs font-semibold text-muted-foreground mt-1">Actively Recruiting</div>
               </div>
             </div>
           </div>
@@ -1439,116 +1429,107 @@ export default function CompaniesPage() {
 
         {/* Company Preview Dialog */}
         <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-card/95 backdrop-blur-2xl border-border/80 shadow-2xl rounded-3xl">
             {previewCompany && (
               <>
-                <DialogHeader>
-                  <DialogTitle className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center font-extrabold text-base text-primary">
+                <DialogHeader className="space-y-3 pb-4 border-b border-border/60">
+                  <DialogTitle className="flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center font-extrabold text-lg text-primary shadow-inner">
                       {previewCompany.logo_url ? (
-                        <img src={previewCompany.logo_url} alt={previewCompany.name} className="w-6 h-6 object-contain" />
+                        <img src={previewCompany.logo_url} alt={previewCompany.name} className="w-7 h-7 object-contain" />
                       ) : (
                         previewCompany.name.charAt(0)
                       )}
                     </div>
                     <div>
-                      {previewCompany.name}
-                      <DialogDescription className="flex items-center gap-2 mt-0.5">
+                      <span className="text-lg font-bold">{previewCompany.name}</span>
+                      <DialogDescription className="flex items-center gap-2 mt-0.5 text-xs font-medium">
                         {previewCompany.industry || 'AI Platform'}
                         {previewCompany.is_verified && (
                           <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
                         )}
                         {previewCompany.isAvailableInCountry && (
-                          <Badge variant="outline" className="text-[8px] border-emerald-500/30 text-emerald-500 py-0 px-1.5">
-                            Available in your country
+                          <Badge variant="outline" className="text-[9px] border-emerald-500/40 text-emerald-500 py-0 px-2 bg-emerald-500/5 font-bold">
+                            Available in {countryCode}
                           </Badge>
                         )}
                       </DialogDescription>
                     </div>
                   </DialogTitle>
                 </DialogHeader>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4 text-sm">
+
+                <div className="space-y-5 py-4">
+                  <div className="grid grid-cols-2 gap-4 text-xs bg-background/50 p-4 rounded-2xl border border-border/50">
                     <div>
-                      <p className="text-muted-foreground">Headquarters</p>
-                      <p>{previewCompany.headquarters || 'Not specified'}</p>
+                      <span className="text-muted-foreground font-medium uppercase tracking-wider text-[10px]">Headquarters</span>
+                      <p className="font-semibold text-foreground text-sm mt-0.5">{previewCompany.headquarters || 'Remote / Global'}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Company Size</p>
-                      <p>{previewCompany.company_size || 'Not specified'}</p>
+                      <span className="text-muted-foreground font-medium uppercase tracking-wider text-[10px]">Team Size</span>
+                      <p className="font-semibold text-foreground text-sm mt-0.5">{previewCompany.company_size || 'Not specified'}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Founded</p>
-                      <p>{previewCompany.founded_year || 'Not specified'}</p>
+                      <span className="text-muted-foreground font-medium uppercase tracking-wider text-[10px]">Founded Year</span>
+                      <p className="font-semibold text-foreground text-sm mt-0.5">{previewCompany.founded_year || 'Not specified'}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Open Roles</p>
-                      <p className="font-semibold">{previewCompany.jobsCount}</p>
+                      <span className="text-muted-foreground font-medium uppercase tracking-wider text-[10px]">Active Roles</span>
+                      <p className="font-bold text-primary text-sm mt-0.5">{previewCompany.jobsCount} open positions</p>
                     </div>
-                    <div className="col-span-2">
-                      <p className="text-muted-foreground">Pay Range</p>
-                      <p className="font-semibold text-emerald-600 dark:text-emerald-400">{previewCompany.payRange}</p>
+                    <div className="col-span-2 pt-2 border-t border-border/40">
+                      <span className="text-muted-foreground font-medium uppercase tracking-wider text-[10px]">Compensation Range</span>
+                      <p className="font-extrabold text-emerald-600 dark:text-emerald-400 text-base mt-0.5">{previewCompany.payRange}</p>
                     </div>
                     {previewCompany.description && (
-                      <div className="col-span-2">
-                        <p className="text-muted-foreground">About</p>
-                        <p className="text-sm">{previewCompany.description}</p>
+                      <div className="col-span-2 pt-2 border-t border-border/40">
+                        <span className="text-muted-foreground font-medium uppercase tracking-wider text-[10px]">About Company</span>
+                        <p className="text-xs text-foreground/90 leading-relaxed mt-1">{previewCompany.description}</p>
                       </div>
                     )}
                     {previewCompany.countries_accepted && previewCompany.countries_accepted.length > 0 && (
-                      <div className="col-span-2">
-                        <p className="text-muted-foreground">Countries Accepted</p>
-                        <div className="flex flex-wrap gap-1 mt-1">
+                      <div className="col-span-2 pt-2 border-t border-border/40">
+                        <span className="text-muted-foreground font-medium uppercase tracking-wider text-[10px]">Accepted Countries</span>
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
                           {previewCompany.countries_accepted.map((country: string) => (
-                            <Badge key={country} variant="outline" className="text-[10px]">
+                            <Badge key={country} variant="outline" className="text-[10px] font-medium bg-card/80">
                               {country}
                             </Badge>
                           ))}
                         </div>
                       </div>
                     )}
-                    {previewCompany.categories && previewCompany.categories.length > 0 && (
-                      <div className="col-span-2">
-                        <p className="text-muted-foreground">Categories</p>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {previewCompany.categories.map((cat: string) => (
-                            <Badge key={cat} variant="secondary" className="text-[10px]">
-                              {cat}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
                     {previewCompany.referral_program && (
-                      <div className="col-span-2 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
-                        <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
-                          <Gift className="h-4 w-4" />
+                      <div className="col-span-2 p-3.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
+                        <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-2">
+                          <Gift className="h-4 w-4 shrink-0" />
                           {previewCompany.referral_program}
                         </p>
                       </div>
                     )}
                   </div>
-                  <div className="flex gap-2 pt-4 border-t">
+
+                  <div className="flex items-center gap-3 pt-2">
                     <Link href={`/companies/${previewCompany.slug}`} className="flex-1">
-                      <Button className="w-full gap-2">
+                      <Button className="w-full gap-2 rounded-xl h-11 text-xs font-bold shadow-md">
                         <Building2Icon className="h-4 w-4" />
-                        View Company
+                        View Full Profile & Jobs
                       </Button>
                     </Link>
                     <Button
                       variant="outline"
-                      className="flex-1"
+                      className="rounded-xl h-11 px-4 text-xs font-semibold border-border/80"
                       onClick={() => {
                         setSelectedCompanyForAlert(previewCompany);
                         setIsAlertDialogOpen(true);
                         setIsPreviewOpen(false);
                       }}
                     >
-                      <Bell className="h-4 w-4 mr-2" />
-                      Alert
+                      <Bell className="h-4 w-4 mr-2 text-primary" />
+                      Alerts
                     </Button>
                     <Button
                       variant="outline"
+                      className="rounded-xl h-11 px-4 border-border/80"
                       onClick={() => handleShare(previewCompany)}
                     >
                       <Share2 className="h-4 w-4" />
@@ -1562,22 +1543,23 @@ export default function CompaniesPage() {
 
         {/* Share Dialog */}
         <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
-          <DialogContent>
+          <DialogContent className="bg-card/95 backdrop-blur-2xl border-border/80 shadow-2xl rounded-3xl">
             <DialogHeader>
-              <DialogTitle>Share this company</DialogTitle>
-              <DialogDescription>
-                Share {shareCompany?.name} with your network
+              <DialogTitle className="text-base font-bold">Share Company</DialogTitle>
+              <DialogDescription className="text-xs">
+                Share {shareCompany?.name} with your professional network or fellow AI engineers.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
+            <div className="space-y-4 py-2">
               <div className="flex gap-2">
                 <Input
                   value={`${window.location.origin}/companies/${shareCompany?.slug}`}
                   readOnly
-                  className="flex-1"
+                  className="flex-1 text-xs bg-background/60 rounded-xl h-10 border-border/80"
                 />
                 <Button
                   variant="outline"
+                  className="rounded-xl h-10 px-4"
                   onClick={async () => {
                     await navigator.clipboard.writeText(`${window.location.origin}/companies/${shareCompany?.slug}`);
                     addSuccess('Link copied to clipboard');
@@ -1587,10 +1569,10 @@ export default function CompaniesPage() {
                   <Copy className="h-4 w-4" />
                 </Button>
               </div>
-              <div className="flex gap-2">
+              <div className="grid grid-cols-3 gap-2.5 pt-2">
                 <Button
                   variant="outline"
-                  className="flex-1 gap-2"
+                  className="gap-2 rounded-xl h-10 text-xs font-semibold border-border/80"
                   onClick={() => {
                     window.open(
                       `https://twitter.com/intent/tweet?text=Check out ${shareCompany?.name} - a leading AI platform with ${shareCompany?.jobsCount} open roles&url=${window.location.origin}/companies/${shareCompany?.slug}`,
@@ -1598,12 +1580,12 @@ export default function CompaniesPage() {
                     );
                   }}
                 >
-                  <FaTwitter className="h-4 w-4" />
+                  <FaTwitter className="h-3.5 w-3.5 text-sky-500" />
                   Twitter
                 </Button>
                 <Button
                   variant="outline"
-                  className="flex-1 gap-2"
+                  className="gap-2 rounded-xl h-10 text-xs font-semibold border-border/80"
                   onClick={() => {
                     window.open(
                       `https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/companies/${shareCompany?.slug}`,
@@ -1611,12 +1593,12 @@ export default function CompaniesPage() {
                     );
                   }}
                 >
-                  <FaLinkedin className="h-4 w-4" />
+                  <FaLinkedin className="h-3.5 w-3.5 text-blue-600" />
                   LinkedIn
                 </Button>
                 <Button
                   variant="outline"
-                  className="flex-1 gap-2"
+                  className="gap-2 rounded-xl h-10 text-xs font-semibold border-border/80"
                   onClick={() => {
                     window.open(
                       `mailto:?subject=${shareCompany?.name} - AI Platform&body=Check out ${shareCompany?.name}: ${window.location.origin}/companies/${shareCompany?.slug}`,
@@ -1624,7 +1606,7 @@ export default function CompaniesPage() {
                     );
                   }}
                 >
-                  <Mail className="h-4 w-4" />
+                  <Mail className="h-3.5 w-3.5 text-primary" />
                   Email
                 </Button>
               </div>
@@ -1634,31 +1616,31 @@ export default function CompaniesPage() {
 
         {/* Job Alert Dialog */}
         <Dialog open={isAlertDialogOpen} onOpenChange={setIsAlertDialogOpen}>
-          <DialogContent>
+          <DialogContent className="bg-card/95 backdrop-blur-2xl border-border/80 shadow-2xl rounded-3xl">
             <DialogHeader>
-              <DialogTitle>Create Job Alert</DialogTitle>
-              <DialogDescription>
-                Get notified when new jobs at "{selectedCompanyForAlert?.name}" are posted.
+              <DialogTitle className="text-base font-bold">Create Job Alert</DialogTitle>
+              <DialogDescription className="text-xs">
+                Get notified instantly when new roles at "{selectedCompanyForAlert?.name}" are published.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
-              <div className="p-4 bg-muted/30 rounded-lg border border-border/50">
-                <div className="flex items-center gap-3">
-                  <Building2Icon className="h-5 w-5 text-primary" />
-                  <div>
-                    <p className="font-medium">{selectedCompanyForAlert?.name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {selectedCompanyForAlert?.industry || 'AI Platform'} • {selectedCompanyForAlert?.jobsCount} open roles
-                    </p>
-                  </div>
+            <div className="space-y-4 py-2">
+              <div className="p-4 bg-background/60 rounded-2xl border border-border/80 flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold">
+                  <Building2Icon className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="font-bold text-sm">{selectedCompanyForAlert?.name}</p>
+                  <p className="text-xs text-muted-foreground font-medium">
+                    {selectedCompanyForAlert?.industry || 'AI Platform'} • {selectedCompanyForAlert?.jobsCount} active openings
+                  </p>
                 </div>
               </div>
-              <p className="text-sm text-muted-foreground">
-                We'll send you an email when new jobs match these criteria.
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                We will send automated notifications when matching remote positions or evaluation tasks open up.
               </p>
             </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)}>
+            <DialogFooter className="gap-2 pt-2">
+              <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)} className="rounded-xl h-10 text-xs">
                 Cancel
               </Button>
               <Button
@@ -1667,77 +1649,14 @@ export default function CompaniesPage() {
                     createCompanyAlert(selectedCompanyForAlert);
                   }
                 }}
+                className="rounded-xl h-10 text-xs font-bold shadow-md"
               >
-                Create Alert
+                Create Job Alert
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* Mobile Filter Drawer */}
-        {isMobileFilterOpen && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity" onClick={() => setIsMobileFilterOpen(false)}>
-            <div className="fixed bottom-0 left-0 right-0 max-h-[85vh] bg-background rounded-t-2xl border-t border-border shadow-2xl p-5 overflow-y-auto">
-              <div className="flex items-center justify-between pb-4 mb-4 border-b border-border/50">
-                <h3 className="font-semibold text-base">Filter Companies</h3>
-                <button onClick={() => setIsMobileFilterOpen(false)} className="p-1 rounded-md text-muted-foreground hover:text-foreground">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <div className="space-y-6">
-                <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Industry</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {INDUSTRIES.slice(0, 6).map((industry) => (
-                      <button
-                        key={industry}
-                        onClick={() => setSelectedIndustry(industry)}
-                        className={cn(
-                          'px-3 py-1.5 rounded-md text-xs font-medium border',
-                          selectedIndustry === industry
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-muted/40 border-border/60'
-                        )}
-                      >
-                        {industry}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Company Size</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {COMPANY_SIZES.map((size) => (
-                      <button
-                        key={size}
-                        onClick={() => setSelectedSize(size)}
-                        className={cn(
-                          'px-3 py-1.5 rounded-md text-xs font-medium border',
-                          selectedSize === size
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-muted/40 border-border/60'
-                        )}
-                      >
-                        {size === 'All' ? 'All' : size}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 pt-4 border-t border-border/50">
-                  <Button variant="outline" onClick={clearFilters} className="flex-1">
-                    Reset
-                  </Button>
-                  <Button onClick={() => setIsMobileFilterOpen(false)} className="flex-1">
-                    Show Results
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </TooltipProvider>
   );
