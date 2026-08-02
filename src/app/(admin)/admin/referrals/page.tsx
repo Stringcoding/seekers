@@ -1157,7 +1157,7 @@ export default function AdminReferralsPage() {
                   </label>
                   <Select
                     value={formData.commission_type}
-                    onValueChange={(value: 'percentage' | 'fixed') => setFormData(prev => ({ ...prev, commission_type: value }))}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, commission_type: value as 'percentage' | 'fixed' }))}
                   >
                     <SelectTrigger className="mt-1.5 rounded-xl bg-background/50">
                       <SelectValue />
