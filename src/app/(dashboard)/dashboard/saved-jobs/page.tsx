@@ -140,7 +140,30 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
-import { formatDistanceToNow, format } from '@/lib/utils';
+
+// ============================================
+// UTILITY FUNCTIONS
+// ============================================
+
+function formatDistanceToNow(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
+  if (!date) return 'Unknown';
+  try {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    if (isNaN(d.getTime())) return 'Unknown';
+    
+    const now = new Date();
+    const diff = Math.floor((now.getTime() - d.getTime()) / 1000);
+    
+    if (diff < 60) return options?.addSuffix ? 'just now' : 'just now';
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+    if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  } catch {
+    return 'Unknown';
+  }
+}
 
 // ============================================
 // TYPES
@@ -158,12 +181,11 @@ interface SavedJob {
     slug: string;
     company_id: string;
     location: string | null;
-    salary: string | null;
     salary_min: number | null;
     salary_max: number | null;
     salary_currency: string | null;
     salary_type: string | null;
-    type: string | null;
+    project_type: string | null;
     is_remote: boolean;
     is_featured: boolean;
     is_urgent: boolean;
@@ -213,7 +235,7 @@ const EXPERIENCE_LEVELS: Record<string, string> = {
   'director': 'Director',
 };
 
-const TYPE_STYLES: Record<string, string> = {
+const PROJECT_TYPE_STYLES: Record<string, string> = {
   'contract': 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
   'full-time': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
   'one-time-gig': 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
@@ -314,7 +336,7 @@ export default function SavedJobsPage() {
   const [isRemoveAllDialogOpen, setIsRemoveAllDialogOpen] = useState(false);
 
   // ============================================
-  // FETCH SAVED JOBS
+  // FETCH SAVED JOBS - FIXED
   // ============================================
 
   const fetchSavedJobs = useCallback(async () => {
@@ -323,6 +345,7 @@ export default function SavedJobsPage() {
     setIsLoading(true);
 
     try {
+      // ✅ FIXED: Removed 'salary' and 'type' columns, using salary_min, salary_max, and project_type
       const { data, error } = await supabase
         .from('saved_jobs')
         .select(`
@@ -337,12 +360,11 @@ export default function SavedJobsPage() {
             slug,
             company_id,
             location,
-            salary,
             salary_min,
             salary_max,
             salary_currency,
             salary_type,
-            type,
+            project_type,
             is_remote,
             is_featured,
             is_urgent,
@@ -381,12 +403,11 @@ export default function SavedJobsPage() {
             slug: jobData.slug || '',
             company_id: jobData.company_id || '',
             location: jobData.location || null,
-            salary: jobData.salary || null,
             salary_min: jobData.salary_min || null,
             salary_max: jobData.salary_max || null,
             salary_currency: jobData.salary_currency || null,
             salary_type: jobData.salary_type || null,
-            type: jobData.type || null,
+            project_type: jobData.project_type || null,
             is_remote: jobData.is_remote || false,
             is_featured: jobData.is_featured || false,
             is_urgent: jobData.is_urgent || false,
@@ -547,8 +568,10 @@ export default function SavedJobsPage() {
         item.jobs?.title || 'Unknown',
         item.jobs?.companies?.name || 'Unknown',
         item.jobs?.location || 'N/A',
-        item.jobs?.salary || 'Competitive',
-        item.jobs?.type || 'N/A',
+        item.jobs?.salary_min && item.jobs?.salary_max 
+          ? `${item.jobs.salary_currency || '$'}${item.jobs.salary_min} - ${item.jobs.salary_currency || '$'}${item.jobs.salary_max}`
+          : 'Competitive',
+        item.jobs?.project_type || 'N/A',
         item.jobs?.is_remote ? 'Yes' : 'No',
         new Date(item.created_at).toLocaleDateString(),
       ]);
@@ -589,26 +612,23 @@ export default function SavedJobsPage() {
   const formatSalaryDisplay = (job: any): string => {
     if (!job) return 'N/A';
     
-    let salaryDisplay = 'N/A';
-    if (job.salary) {
-      salaryDisplay = job.salary;
-    } else if (job.salary_min && job.salary_max) {
+    if (job.salary_min && job.salary_max) {
       const currency = job.salary_currency || '$';
-      salaryDisplay = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+      let display = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
+      const suffix = getSalaryTypeLabel(job.salary_type);
+      return suffix ? `${display}${suffix}` : display;
     } else if (job.salary_min) {
       const currency = job.salary_currency || '$';
-      salaryDisplay = `${currency}${job.salary_min.toLocaleString()}+`;
-    } else {
-      return 'Competitive';
+      let display = `${currency}${job.salary_min.toLocaleString()}+`;
+      const suffix = getSalaryTypeLabel(job.salary_type);
+      return suffix ? `${display}${suffix}` : display;
     }
-    
-    const suffix = getSalaryTypeLabel(job.salary_type);
-    return suffix ? `${salaryDisplay}${suffix}` : salaryDisplay;
+    return 'Competitive';
   };
 
   const getTimeAgo = (date: string) => {
     try {
-      return formatDistanceToNow(new Date(date), { addSuffix: true });
+      return formatDistanceToNow(date, { addSuffix: true });
     } catch {
       return 'Unknown';
     }
@@ -957,9 +977,9 @@ export default function SavedJobsPage() {
                         Urgent
                       </Badge>
                     )}
-                    {job?.type && (
-                      <Badge variant="outline" className={cn('capitalize py-0.5', TYPE_STYLES[job.type] || 'bg-muted/40')}>
-                        {job.type.replace('-', ' ')}
+                    {job?.project_type && (
+                      <Badge variant="outline" className={cn('capitalize py-0.5', PROJECT_TYPE_STYLES[job.project_type] || 'bg-muted/40')}>
+                        {job.project_type.replace('-', ' ')}
                       </Badge>
                     )}
                     {job?.is_remote && (
