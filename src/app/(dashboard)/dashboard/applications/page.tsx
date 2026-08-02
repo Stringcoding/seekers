@@ -211,8 +211,6 @@ interface Application {
       logo_url: string | null;
       is_verified: boolean;
       headquarters: string | null;
-      website: string | null;
-      description: string | null;
     } | null;
   } | null;
 }
@@ -617,7 +615,7 @@ export default function ApplicationsPage() {
   const [totalCount, setTotalCount] = useState(0);
 
   // ============================================
-  // FETCH APPLICATIONS
+  // FETCH APPLICATIONS - FIXED
   // ============================================
 
   const fetchApplications = useCallback(async () => {
@@ -626,7 +624,7 @@ export default function ApplicationsPage() {
     setIsLoading(true);
 
     try {
-      // Build query
+      // ✅ FIXED: Removed 'website' and 'description' from companies select
       let query = supabase
         .from('applications')
         .select(`
@@ -662,9 +660,7 @@ export default function ApplicationsPage() {
               slug,
               logo_url,
               is_verified,
-              headquarters,
-              website,
-              description
+              headquarters
             )
           )
         `, { count: 'exact' })
@@ -753,7 +749,7 @@ export default function ApplicationsPage() {
 
       if (error) throw error;
 
-      // Transform data
+      // ✅ FIXED: Transform data without website and description
       const transformedData: Application[] = (data || []).map((item: any) => {
         const jobData = item.jobs;
         const job = jobData ? {
@@ -779,8 +775,6 @@ export default function ApplicationsPage() {
             logo_url: jobData.companies.logo_url || null,
             is_verified: jobData.companies.is_verified || false,
             headquarters: jobData.companies.headquarters || null,
-            website: jobData.companies.website || null,
-            description: jobData.companies.description || null,
           } : null,
         } : null;
 
@@ -856,7 +850,6 @@ export default function ApplicationsPage() {
     if (!applicationToWithdraw) return;
 
     try {
-      // ✅ Find the application object first
       const applicationToUpdate = applications.find(app => app.id === applicationToWithdraw);
       
       const { error } = await supabase
@@ -875,7 +868,6 @@ export default function ApplicationsPage() {
         )
       );
 
-      // ✅ Update stats using the found application
       if (stats && applicationToUpdate) {
         setStats({
           ...stats,
@@ -1221,7 +1213,6 @@ export default function ApplicationsPage() {
           </div>
 
           <div className="flex items-center gap-2 w-full md:w-auto justify-end flex-wrap">
-            {/* Status Filter */}
             <Select value={filters.status} onValueChange={(value) => handleFilterChange('status', value)}>
               <SelectTrigger className="h-10 w-[130px] rounded-xl border-border/40 bg-background/50 backdrop-blur-md">
                 <SelectValue placeholder="Status" />
@@ -1235,7 +1226,6 @@ export default function ApplicationsPage() {
               </SelectContent>
             </Select>
 
-            {/* Sort */}
             <Select value={sortBy} onValueChange={setSortBy}>
               <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/40 bg-background/50 backdrop-blur-md">
                 <SelectValue placeholder="Sort by" />
@@ -1249,7 +1239,6 @@ export default function ApplicationsPage() {
               </SelectContent>
             </Select>
 
-            {/* Advanced Filters Toggle */}
             <Button
               variant="outline"
               size="icon"
@@ -1262,7 +1251,6 @@ export default function ApplicationsPage() {
               <Filter className="h-4 w-4" />
             </Button>
 
-            {/* View Toggle */}
             <div className="flex items-center gap-1 p-1 bg-background/50 border border-border/40 rounded-xl backdrop-blur-md">
               <button
                 onClick={() => setViewMode('grid')}
@@ -1288,7 +1276,6 @@ export default function ApplicationsPage() {
               </button>
             </div>
 
-            {/* Clear Filters */}
             {hasActiveFilters() && (
               <Button
                 variant="ghost"
@@ -1303,7 +1290,6 @@ export default function ApplicationsPage() {
           </div>
         </div>
 
-        {/* Advanced Filters */}
         {showAdvancedFilters && (
           <div className="flex flex-wrap gap-3 pt-3 mt-3 border-t border-border/30">
             <Select value={filters.type} onValueChange={(value) => handleFilterChange('type', value)}>
@@ -1392,7 +1378,6 @@ export default function ApplicationsPage() {
             ))}
           </div>
 
-          {/* Pagination */}
           {totalCount > pageSize && (
             <div className="flex items-center justify-between pt-4 mt-4 border-t border-border/30">
               <p className="text-sm text-muted-foreground">
@@ -1420,7 +1405,6 @@ export default function ApplicationsPage() {
           )}
         </>
       ) : (
-        /* Empty State */
         <div className="p-12 text-center rounded-3xl bg-card/30 backdrop-blur-2xl border border-border/40 shadow-xl max-w-lg mx-auto my-12">
           <div className="w-16 h-16 mx-auto rounded-2xl bg-primary/10 border border-primary/20 backdrop-blur-md flex items-center justify-center mb-4 text-primary">
             <Briefcase className="h-8 w-8" />
@@ -1470,7 +1454,6 @@ export default function ApplicationsPage() {
               </DialogHeader>
 
               <div className="space-y-6 py-4">
-                {/* Job & Company */}
                 <div className="flex items-start gap-4">
                   <div className="h-14 w-14 rounded-xl border border-border/50 bg-background/60 flex items-center justify-center shrink-0 overflow-hidden">
                     {selectedApplication.jobs?.companies?.logo_url ? (
@@ -1502,7 +1485,6 @@ export default function ApplicationsPage() {
 
                 <Separator />
 
-                {/* Status & Dates */}
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <p className="text-xs text-muted-foreground">Status</p>
@@ -1542,7 +1524,6 @@ export default function ApplicationsPage() {
                   </div>
                 </div>
 
-                {/* Job Details */}
                 <Separator />
                 <div>
                   <h4 className="font-semibold text-sm mb-2">Job Details</h4>
@@ -1578,7 +1559,6 @@ export default function ApplicationsPage() {
                   </div>
                 </div>
 
-                {/* Notes & Cover Letter */}
                 {(selectedApplication.notes || selectedApplication.cover_letter) && (
                   <>
                     <Separator />
