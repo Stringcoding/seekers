@@ -131,7 +131,6 @@ interface Company {
   referral_program: string | null;
   application_process: string | null;
   is_verified: boolean;
-  is_featured: boolean;
   created_at: string;
   updated_at: string;
   countries_accepted: string[];
@@ -165,7 +164,7 @@ const COMPANY_SIZES = [
 ];
 
 const SORT_OPTIONS = [
-  { value: 'featured', label: 'Featured First' },
+  { value: 'verified', label: 'Verified First' },
   { value: 'jobs', label: 'Most Open Roles' },
   { value: 'rating', label: 'Highest Rated' },
   { value: 'pay', label: 'Highest Pay' },
@@ -192,7 +191,7 @@ export default function CompaniesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [sortBy, setSortBy] = useState('featured');
+  const [sortBy, setSortBy] = useState('verified');
   const [selectedIndustry, setSelectedIndustry] = useState('All');
   const [selectedSize, setSelectedSize] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -236,18 +235,18 @@ export default function CompaniesPage() {
   }, [searchQuery]);
 
   // ============================================
-  // FETCH COMPANIES - FULLY ENHANCED
+  // FETCH COMPANIES - FIXED (removed is_featured)
   // ============================================
 
   const fetchCompanies = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      // Fetch companies with all fields from schema
+      // ✅ FIXED: Removed is_featured, using is_verified for sorting
       const { data: companiesData, error: companiesError } = await supabase
         .from('companies')
         .select('*')
-        .order('is_featured', { ascending: false })
+        .order('is_verified', { ascending: false })
         .order('name', { ascending: true });
 
       if (companiesError) throw companiesError;
@@ -255,7 +254,7 @@ export default function CompaniesPage() {
       // Get job counts and other metrics for each company
       const companiesWithData = await Promise.all(
         (companiesData || []).map(async (company: any) => {
-          // ✅ FIX: Get job count with status and expires_at filters
+          // Get job count with status and expires_at filters
           const { count, error: countError } = await supabase
             .from('jobs')
             .select('*', { count: 'exact', head: true })
@@ -381,13 +380,12 @@ export default function CompaniesPage() {
       // Calculate stats
       const total = companiesWithData.length;
       const verified = companiesWithData.filter(c => c.is_verified).length;
-      const featured = companiesWithData.filter(c => c.is_featured).length;
       const hiring = companiesWithData.filter(c => c.jobsCount > 0).length;
       const totalJobs = companiesWithData.reduce((sum, c) => sum + c.jobsCount, 0);
       const totalApps = companiesWithData.reduce((sum, c) => sum + c.total_applications, 0);
       const totalViews = companiesWithData.reduce((sum, c) => sum + c.total_views, 0);
 
-      setStats({ total, verified, featured, hiring, totalJobs, totalApps, totalViews });
+      setStats({ total, verified, hiring, totalJobs, totalApps, totalViews });
 
       // Extract unique categories
       const allCategories = new Set<string>(['All']);
@@ -614,7 +612,7 @@ export default function CompaniesPage() {
   }, [companies, selectedIndustry, selectedSize, searchQuery]);
 
   // ============================================
-  // SORT LOGIC
+  // SORT LOGIC - FIXED (removed is_featured)
   // ============================================
 
   const sortedCompanies = useMemo(() => {
@@ -628,8 +626,8 @@ export default function CompaniesPage() {
       }
 
       switch (sortBy) {
-        case 'featured':
-          return (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0) || (b.rating || 0) - (a.rating || 0);
+        case 'verified':
+          return (b.is_verified ? 1 : 0) - (a.is_verified ? 1 : 0) || (b.rating || 0) - (a.rating || 0);
         case 'jobs':
           return b.jobsCount - a.jobsCount;
         case 'rating':
@@ -658,7 +656,7 @@ export default function CompaniesPage() {
 
   const totalPages = Math.ceil(sortedCompanies.length / ITEMS_PER_PAGE);
 
-  const featuredCompanies = companies.filter(c => c.is_featured);
+  const verifiedCompanies = companies.filter(c => c.is_verified);
 
   const clearFilters = () => {
     setSelectedIndustry('All');
@@ -774,7 +772,7 @@ export default function CompaniesPage() {
         {stats && showStats && (
           <section className="border-b bg-muted/20">
             <div className="container mx-auto px-4 py-3 max-w-6xl">
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 divide-x-0 md:divide-x divide-border/60 text-center">
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 divide-x-0 md:divide-x divide-border/60 text-center">
                 <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
                   <div className="text-sm font-bold text-foreground flex items-center justify-center gap-1">
                     <Building2Icon className="h-3.5 w-3.5 text-primary" />
@@ -788,13 +786,6 @@ export default function CompaniesPage() {
                     {stats.verified}
                   </div>
                   <div className="text-[10px] text-muted-foreground">Verified</div>
-                </div>
-                <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
-                  <div className="text-sm font-bold text-amber-500 flex items-center justify-center gap-1">
-                    <Star className="h-3.5 w-3.5 fill-amber-500" />
-                    {stats.featured}
-                  </div>
-                  <div className="text-[10px] text-muted-foreground">Featured</div>
                 </div>
                 <div className="p-1.5 hover:bg-muted/50 rounded-lg transition-colors">
                   <div className="text-sm font-bold text-sky-500 flex items-center justify-center gap-1">
@@ -832,18 +823,18 @@ export default function CompaniesPage() {
           </div>
         )}
 
-        {/* Featured Employers Spotlight */}
-        {featuredCompanies.length > 0 && (
+        {/* Featured/Verified Employers Spotlight - FIXED (removed is_featured) */}
+        {verifiedCompanies.length > 0 && (
           <section className="border-b py-8 bg-muted/20">
             <div className="container mx-auto px-4 max-w-6xl">
               <div className="flex items-center gap-2 mb-4">
-                <Sparkles className="h-4 w-4 text-primary" />
-                <h2 className="text-base font-bold tracking-tight">Top Industry Employers</h2>
-                <Badge variant="secondary" className="text-[10px] bg-primary/10 text-primary">Verified Partners</Badge>
+                <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                <h2 className="text-base font-bold tracking-tight">Verified Industry Employers</h2>
+                <Badge variant="secondary" className="text-[10px] bg-emerald-500/10 text-emerald-500">Verified Partners</Badge>
               </div>
 
               <div className="grid md:grid-cols-3 gap-4">
-                {featuredCompanies.slice(0, 3).map((company) => (
+                {verifiedCompanies.slice(0, 3).map((company) => (
                   <Link key={company.id} href={`/companies/${company.slug}`} className="group block">
                     <div className="p-4 rounded-xl bg-background border hover:border-primary/40 hover:shadow-md transition-all duration-200 h-full flex flex-col justify-between">
                       <div className="space-y-3">
@@ -862,7 +853,7 @@ export default function CompaniesPage() {
                                   {company.name}
                                 </h3>
                                 {company.is_verified && (
-                                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
                                 )}
                                 {company.isAvailableInCountry && (
                                   <Badge variant="outline" className="text-[8px] border-emerald-500/30 text-emerald-500 py-0 px-1.5">
@@ -1222,10 +1213,7 @@ export default function CompaniesPage() {
                                   {company.name}
                                 </h3>
                                 {company.is_verified && (
-                                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                                )}
-                                {company.is_featured && (
-                                  <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
                                 )}
                               </div>
                               <span className="text-[11px] text-muted-foreground">
@@ -1468,7 +1456,7 @@ export default function CompaniesPage() {
                       <DialogDescription className="flex items-center gap-2 mt-0.5">
                         {previewCompany.industry || 'AI Platform'}
                         {previewCompany.is_verified && (
-                          <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
                         )}
                         {previewCompany.isAvailableInCountry && (
                           <Badge variant="outline" className="text-[8px] border-emerald-500/30 text-emerald-500 py-0 px-1.5">
