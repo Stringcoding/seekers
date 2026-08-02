@@ -1,11 +1,17 @@
+// providers/auth-provider.tsx
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, Session, AuthError, UserMetadata } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils/cn';
+import { Loader2, ShieldCheck } from 'lucide-react';
 
-// Types
+// =============================================
+// 1. TYPES
+// =============================================
+
 export interface AuthUser extends User {
   user_metadata: UserMetadata & {
     full_name?: string;
@@ -38,6 +44,10 @@ interface AuthProviderProps {
   onAuthStateChange?: (user: AuthUser | null) => void;
 }
 
+// =============================================
+// 2. PROVIDER COMPONENT
+// =============================================
+
 export const AuthProvider = ({
   children,
   redirectTo = '/dashboard',
@@ -55,10 +65,8 @@ export const AuthProvider = ({
   const checkAdminStatus = useCallback(async (user: AuthUser | null): Promise<boolean> => {
     if (!user) return false;
     
-    // First check user_metadata
     let role = user.user_metadata?.role || user.app_metadata?.role;
     
-    // If not found in metadata, check profiles table
     if (!role) {
       try {
         const { data: profile, error } = await supabase
@@ -84,7 +92,6 @@ export const AuthProvider = ({
     
     let role = user.user_metadata?.role || user.app_metadata?.role;
     
-    // If no role in metadata, check profiles
     if (!role) {
       try {
         const { data: profile, error } = await supabase
@@ -143,7 +150,6 @@ export const AuthProvider = ({
   useEffect(() => {
     refreshSession();
 
-    // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, newSession) => {
         setLoading(true);
@@ -157,19 +163,15 @@ export const AuthProvider = ({
             setIsAdmin(adminStatus);
             onAuthStateChange?.(authUser);
 
-            // ✅ FIXED: Check for redirect parameter first
             if (typeof window !== 'undefined') {
               const urlParams = new URLSearchParams(window.location.search);
               const redirectToParam = urlParams.get('redirect');
               
               if (redirectToParam) {
-                // If redirect parameter exists, use it
                 router.push(redirectToParam);
               } else if (adminStatus) {
-                // If admin, go to admin dashboard
                 router.push('/admin');
               } else {
-                // Otherwise go to user dashboard
                 router.push(redirectTo);
               }
             }
@@ -205,7 +207,6 @@ export const AuthProvider = ({
       }
     );
 
-    // Cleanup subscription
     return () => {
       subscription.unsubscribe();
     };
@@ -228,19 +229,15 @@ export const AuthProvider = ({
       setIsAdmin(adminStatus);
       onAuthStateChange?.(authUser);
 
-      // ✅ FIXED: Check for redirect parameter
       if (typeof window !== 'undefined') {
         const urlParams = new URLSearchParams(window.location.search);
         const redirectToParam = urlParams.get('redirect');
         
         if (redirectToParam) {
-          // If redirect parameter exists, use it
           router.push(redirectToParam);
         } else if (adminStatus) {
-          // If admin, go to admin dashboard
           router.push('/admin');
         } else {
-          // Otherwise go to user dashboard
           router.push(redirectTo);
         }
       }
@@ -272,7 +269,6 @@ export const AuthProvider = ({
 
       if (error) return { error, user: null };
 
-      // If email confirmation is required, user might be null
       if (data.user) {
         const authUser = await toAuthUser(data.user);
         setUser(authUser);
@@ -334,34 +330,18 @@ export const AuthProvider = ({
   // Update user profile
   const updateProfile = useCallback(async (data: Partial<AuthUser> & { password?: string }) => {
     try {
-      // Extract the password if provided
       const { password, ...profileData } = data;
-
-      // Prepare update data
       const updateData: any = {
         data: profileData.user_metadata || {},
       };
 
-      // Only include email if provided
-      if (profileData.email) {
-        updateData.email = profileData.email;
-      }
-
-      // Only include phone if provided
-      if (profileData.phone) {
-        updateData.phone = profileData.phone;
-      }
-
-      // Only include password if provided and not empty
-      if (password && password.trim() !== '') {
-        updateData.password = password;
-      }
+      if (profileData.email) updateData.email = profileData.email;
+      if (profileData.phone) updateData.phone = profileData.phone;
+      if (password && password.trim() !== '') updateData.password = password;
 
       const { error } = await supabase.auth.updateUser(updateData);
-
       if (error) return { error };
 
-      // Refresh user data
       await refreshSession();
       return { error: null };
     } catch (error) {
@@ -391,7 +371,10 @@ export const AuthProvider = ({
   );
 };
 
-// Custom hook to use auth context
+// =============================================
+// 3. HOOKS & HOCS
+// =============================================
+
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
   if (context === undefined) {
@@ -399,6 +382,29 @@ export const useAuth = (): AuthContextType => {
   }
   return context;
 };
+
+// Enhanced Enterprise Glassmorphic Loading Fallback
+export const AuthLoadingScreen = () => (
+  <div className="relative min-h-screen flex items-center justify-center overflow-hidden bg-background">
+    {/* Ambient background glowing orbs */}
+    <div className="absolute -top-40 -left-40 w-96 h-96 bg-primary/20 rounded-full blur-3xl pointer-events-none" />
+    <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-purple-500/15 rounded-full blur-3xl pointer-events-none" />
+
+    {/* Glassmorphism Card */}
+    <div className="relative z-10 p-8 rounded-3xl border border-white/20 dark:border-white/10 bg-card/75 dark:bg-slate-900/80 backdrop-blur-2xl shadow-2xl shadow-black/20 text-center space-y-4 max-w-xs w-full mx-4 animate-in fade-in-0 zoom-in-95 duration-300">
+      <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-transparent rounded-3xl pointer-events-none" />
+      
+      <div className="relative w-14 h-14 mx-auto flex items-center justify-center rounded-2xl bg-primary/15 border border-primary/30 shadow-[0_0_20px_rgba(var(--primary-rgb),0.3)]">
+        <Loader2 className="h-6 w-6 text-primary animate-spin" />
+      </div>
+
+      <div className="space-y-1 relative z-10">
+        <h3 className="font-semibold text-base text-foreground tracking-tight">Verifying Session</h3>
+        <p className="text-xs text-muted-foreground font-medium">Securing your workspace...</p>
+      </div>
+    </div>
+  </div>
+);
 
 // Higher-order component to protect routes
 export const withAuth = <P extends object>(
@@ -412,13 +418,11 @@ export const withAuth = <P extends object>(
 
     useEffect(() => {
       if (!loading) {
-        // Check if user is not authenticated
         if (!isAuthenticated) {
           router.push(redirectTo);
           return;
         }
 
-        // Check if admin is required
         if (options?.requireAdmin && !isAdmin) {
           router.push('/');
           return;
@@ -426,19 +430,10 @@ export const withAuth = <P extends object>(
       }
     }, [loading, isAuthenticated, isAdmin, router, redirectTo]);
 
-    // Show loading state while checking auth
     if (loading) {
-      return (
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="text-center space-y-4">
-            <div className="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto" />
-            <p className="text-muted-foreground">Authenticating...</p>
-          </div>
-        </div>
-      );
+      return <AuthLoadingScreen />;
     }
 
-    // If not authenticated or not admin, don't render
     if (!isAuthenticated || (options?.requireAdmin && !isAdmin)) {
       return null;
     }
