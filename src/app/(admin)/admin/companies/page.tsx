@@ -1,512 +1,122 @@
-'use client';
+import { Metadata } from 'next';
+import { Suspense } from 'react';
+import AdminCompaniesPage from '@/components/admin/companies/company-management';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import {
-  Building2,
-  Plus,
-  Search,
-  Edit,
-  Trash2,
-  RefreshCw,
-  ShieldCheck,
-  Star,
-  Upload,
-  Image as ImageIcon,
-  Loader2
-} from 'lucide-react';
+// ============================================
+// METADATA - For SEO
+// ============================================
 
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { useAuth } from '@/providers/auth-provider';
-import { useToast } from '@/providers/toast-provider';
-import { createClient } from '@/lib/supabase/client';
+export const metadata: Metadata = {
+  title: 'Company Management | Admin Dashboard',
+  description: 'Manage AI companies, verification badges, and platform listings',
+};
 
-export interface Company {
-  id: string;
-  slug: string;
-  name: string;
-  description?: string | null;
-  logo_url?: string | null;
-  website_url?: string | null;
-  referral_program?: string | null;
-  is_verified?: boolean;
-  is_featured?: boolean;
-  founded_year?: number | null;
-  headquarters?: string | null;
-  company_size?: string | null;
-  industry?: string | null;
-  created_at?: string;
-  updated_at?: string;
-  job_count?: number;
-  total_applications?: number;
-  total_views?: number;
-}
+// ============================================
+// LOADING COMPONENT
+// ============================================
 
-interface Stats {
-  total: number;
-  verified: number;
-  featured: number;
-  with_jobs: number;
-  total_jobs: number;
-  total_applications: number;
-  total_views: number;
-  new_this_week: number;
-}
-
-const INDUSTRY_OPTIONS = [
-  { value: 'ai-ml', label: 'AI & Machine Learning' },
-  { value: 'data-science', label: 'Data Science & Analytics' },
-  { value: 'software', label: 'Software Development' },
-  { value: 'cloud', label: 'Cloud Computing' },
-  { value: 'cybersecurity', label: 'Cybersecurity' },
-  { value: 'robotics', label: 'Robotics' },
-  { value: 'computer-vision', label: 'Computer Vision' },
-  { value: 'nlp', label: 'Natural Language Processing' },
-  { value: 'automation', label: 'Automation' },
-  { value: 'other', label: 'Other' },
-];
-
-export default function AdminCompaniesPage() {
-  const router = useRouter();
-  const { loading: authLoading, isAdmin } = useAuth();
-  const { addError, addSuccess } = useToast();
-  const supabase = createClient();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const [companies, setCompanies] = useState<Company[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  
-  // Independent filter states to prevent object reference trigger loops
-  const [verifiedFilter, setVerifiedFilter] = useState<'all' | 'verified' | 'unverified'>('all');
-  const [featuredFilter, setFeaturedFilter] = useState<'all' | 'featured' | 'unfeatured'>('all');
-  const [industryFilter, setIndustryFilter] = useState('all');
-
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage] = useState(12);
-  
-  const [editingCompany, setEditingCompany] = useState<Company | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
-
-  const [formData, setFormData] = useState<Partial<Company>>({
-    name: '',
-    slug: '',
-    description: '',
-    logo_url: '',
-    website_url: '',
-    referral_program: '',
-    is_verified: false,
-    is_featured: false,
-    founded_year: null,
-    headquarters: '',
-    company_size: '',
-    industry: '',
-  });
-
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
-  useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push('/');
-      addError('Access denied. Admin privileges required.');
-    }
-  }, [authLoading, isAdmin, router, addError]);
-
-  const fetchData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      let query = supabase.from('companies').select('*');
-
-      if (debouncedSearch) {
-        query = query.or(
-          `name.ilike.%${debouncedSearch}%,slug.ilike.%${debouncedSearch}%,description.ilike.%${debouncedSearch}%,headquarters.ilike.%${debouncedSearch}%`
-        );
-      }
-
-      if (verifiedFilter === 'verified') query = query.eq('is_verified', true);
-      else if (verifiedFilter === 'unverified') query = query.eq('is_verified', false);
-
-      if (featuredFilter === 'featured') query = query.eq('is_featured', true);
-      else if (featuredFilter === 'unfeatured') query = query.eq('is_featured', false);
-
-      if (industryFilter !== 'all') query = query.eq('industry', industryFilter);
-
-      const { data: companiesData, error: compError } = await query;
-      if (compError) throw compError;
-
-      const { data: jobsData, error: jobsError } = await supabase
-        .from('jobs')
-        .select('company_id, applications_count, views_count');
-
-      if (jobsError) throw jobsError;
-
-      const jobMetricsMap = new Map<string, { count: number; applications: number; views: number }>();
-      for (const job of jobsData || []) {
-        if (!job.company_id) continue;
-        const current = jobMetricsMap.get(job.company_id) || { count: 0, applications: 0, views: 0 };
-        jobMetricsMap.set(job.company_id, {
-          count: current.count + 1,
-          applications: current.applications + (job.applications_count || 0),
-          views: current.views + (job.views_count || 0),
-        });
-      }
-
-      const processedCompanies = (companiesData || []).map((company: Company) => {
-        const metrics = jobMetricsMap.get(company.id) || { count: 0, applications: 0, views: 0 };
-        return {
-          ...company,
-          job_count: metrics.count,
-          total_applications: metrics.applications,
-          total_views: metrics.views,
-        };
-      });
-
-      setCompanies(processedCompanies);
-
-      const now = new Date();
-      const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-
-      setStats({
-        total: companiesData?.length || 0,
-        verified: companiesData?.filter((c: any) => c.is_verified).length || 0,
-        featured: companiesData?.filter((c: any) => c.is_featured).length || 0,
-        with_jobs: Array.from(jobMetricsMap.values()).filter(m => m.count > 0).length,
-        total_jobs: jobsData?.length || 0,
-        total_applications: jobsData?.reduce((s, j) => s + (j.applications_count || 0), 0) || 0,
-        total_views: jobsData?.reduce((s, j) => s + (j.views_count || 0), 0) || 0,
-        new_this_week: companiesData?.filter((c: any) => new Date(c.created_at) >= weekAgo).length || 0,
-      });
-
-    } catch (error: any) {
-      console.error('Fetch error:', error);
-      addError('Failed to load companies data.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [debouncedSearch, verifiedFilter, featuredFilter, industryFilter, addError, supabase]);
-
-  useEffect(() => {
-    if (isAdmin) fetchData();
-  }, [isAdmin, fetchData]);
-
-  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsUploadingLogo(true);
-    try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `logo_${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
-      const filePath = `${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('company-logos')
-        .upload(filePath, file, { upsert: true });
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('company-logos')
-        .getPublicUrl(filePath);
-
-      setFormData(prev => ({ ...prev, logo_url: publicUrl }));
-      addSuccess('Company logo uploaded successfully');
-    } catch (error: any) {
-      console.error('Upload error:', error);
-      addError(error.message || 'Failed to upload logo.');
-    } finally {
-      setIsUploadingLogo(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
-  const generateSlug = (name: string) => {
-    return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  };
-
-  const handleFormChange = (field: string, value: any) => {
-    setFormData(prev => {
-      const updated = { ...prev, [field]: value };
-      if (field === 'name' && !editingCompany) {
-        updated.slug = generateSlug(value);
-      }
-      return updated;
-    });
-    if (formErrors[field]) setFormErrors(prev => ({ ...prev, [field]: '' }));
-  };
-
-  const validateForm = () => {
-    const errors: Record<string, string> = {};
-    if (!formData.name?.trim()) errors.name = 'Company name is required';
-    if (!formData.slug?.trim()) errors.slug = 'Slug is required';
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  const handleSave = async () => {
-    if (!validateForm()) return;
-    setIsSubmitting(true);
-    try {
-      const payload = {
-        name: formData.name,
-        slug: formData.slug,
-        description: formData.description || null,
-        logo_url: formData.logo_url || null,
-        website_url: formData.website_url || null,
-        referral_program: formData.referral_program || null,
-        is_verified: formData.is_verified || false,
-        is_featured: formData.is_featured || false,
-        founded_year: formData.founded_year ? Number(formData.founded_year) : null,
-        headquarters: formData.headquarters || null,
-        company_size: formData.company_size || null,
-        industry: formData.industry || null,
-        updated_at: new Date().toISOString(),
-      };
-
-      if (editingCompany) {
-        const { error } = await supabase.from('companies').update(payload).eq('id', editingCompany.id);
-        if (error) throw error;
-        addSuccess('Company updated successfully');
-      } else {
-        const { error } = await supabase.from('companies').insert(payload);
-        if (error) throw error;
-        addSuccess('Company created successfully');
-      }
-
-      setIsModalOpen(false);
-      await fetchData();
-    } catch (error: any) {
-      addError(error.message || 'Failed to save company record');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this company?')) return;
-    try {
-      const { error } = await supabase.from('companies').delete().eq('id', id);
-      if (error) throw error;
-      addSuccess('Company deleted successfully');
-      await fetchData();
-    } catch (error) {
-      addError('Failed to delete company.');
-    }
-  };
-
-  const openCreateModal = () => {
-    setEditingCompany(null);
-    setFormData({
-      name: '', slug: '', description: '', logo_url: '', website_url: '',
-      referral_program: '', is_verified: false, is_featured: false,
-      founded_year: null, headquarters: '', company_size: '', industry: ''
-    });
-    setFormErrors({});
-    setIsModalOpen(true);
-  };
-
-  const openEditModal = (company: Company) => {
-    setEditingCompany(company);
-    setFormData({ ...company });
-    setFormErrors({});
-    setIsModalOpen(true);
-  };
-
-  const paginatedCompanies = companies.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-
-  if (isLoading || authLoading) {
-    return (
-      <div className="min-h-screen p-6 md:p-10 space-y-8 max-w-7xl mx-auto">
-        <Skeleton className="h-16 w-full rounded-2xl" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
+function CompaniesLoading() {
+  return (
+    <div className="min-h-screen p-6 md:p-10 space-y-8 max-w-7xl mx-auto">
+      {/* Header Skeleton */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 rounded-3xl bg-card/40 backdrop-blur-xl border border-border/40 shadow-xl">
+        <div className="flex items-center gap-4">
+          <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 w-16 h-16 animate-pulse" />
+          <div>
+            <div className="h-8 w-48 bg-muted rounded-lg animate-pulse" />
+            <div className="h-4 w-64 bg-muted rounded-lg mt-1 animate-pulse" />
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-24 bg-muted rounded-xl animate-pulse" />
+          <div className="h-10 w-24 bg-muted rounded-xl animate-pulse" />
+          <div className="h-10 w-32 bg-muted rounded-xl animate-pulse" />
         </div>
       </div>
-    );
-  }
 
-  return (
-    <div className="min-h-screen text-foreground p-4 sm:p-6 md:p-10 space-y-8 max-w-7xl mx-auto">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 rounded-3xl bg-card/40 backdrop-blur-xl border border-border/40 shadow-xl">
-        <div className="flex items-center gap-4">
-          <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-            <Building2 className="h-8 w-8" />
+      {/* Stats Skeleton */}
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
+        {[...Array(8)].map((_, i) => (
+          <div key={i} className="p-4 rounded-2xl bg-card/30 border-border/40">
+            <div className="h-3 w-12 bg-muted rounded animate-pulse" />
+            <div className="h-8 w-12 bg-muted rounded mt-1 animate-pulse" />
           </div>
-          <div>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Company Hub</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Manage AI platform listings and verification badges</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Button variant="outline" onClick={() => fetchData()} className="rounded-xl gap-2">
-            <RefreshCw className="h-4 w-4" /> Refresh
-          </Button>
-          <Button onClick={openCreateModal} className="rounded-xl gap-2">
-            <Plus className="h-4 w-4" /> Add Company
-          </Button>
-        </div>
-      </header>
-
-      {/* Grid of Companies */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {paginatedCompanies.map(company => (
-          <Card key={company.id} className="p-6 bg-card/30 border-border/40 flex flex-col justify-between">
-            <div className="space-y-4">
-              <div className="flex justify-between items-start">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold overflow-hidden border border-border/40">
-                    {company.logo_url ? (
-                      <img src={company.logo_url} alt={company.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <span>{company.name?.[0]}</span>
-                    )}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <h3 className="font-bold">{company.name}</h3>
-                      {company.is_verified && <ShieldCheck className="h-4 w-4 text-emerald-500" />}
-                      {company.is_featured && <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />}
-                    </div>
-                    <p className="text-xs font-mono text-muted-foreground">/{company.slug}</p>
-                  </div>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground line-clamp-2">{company.description || 'No description provided.'}</p>
-            </div>
-
-            <div className="flex justify-between items-center pt-4 mt-6 border-t border-border/30 text-xs">
-              <span className="font-semibold">{company.job_count || 0} active jobs</span>
-              <div className="flex gap-1">
-                <Button size="icon" variant="ghost" onClick={() => openEditModal(company)} className="rounded-xl">
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <Button size="icon" variant="ghost" onClick={() => handleDelete(company.id)} className="rounded-xl">
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </div>
-            </div>
-          </Card>
         ))}
       </div>
 
-      {/* Modal */}
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingCompany ? 'Edit Company Profile' : 'Add New Company'}</DialogTitle>
-            <DialogDescription>Configure details, upload brand logos, and grant verification badges.</DialogDescription>
-          </DialogHeader>
+      {/* Search & Filters Skeleton */}
+      <div className="p-4 rounded-2xl bg-card/40 backdrop-blur-xl border-border/40">
+        <div className="flex flex-col lg:flex-row items-center gap-4">
+          <div className="h-10 w-full lg:w-96 bg-muted rounded-xl animate-pulse" />
+          <div className="h-10 w-24 bg-muted rounded-xl animate-pulse" />
+          <div className="h-10 w-24 bg-muted rounded-xl animate-pulse" />
+          <div className="h-10 w-40 bg-muted rounded-xl animate-pulse" />
+        </div>
+      </div>
 
-          <div className="space-y-6 py-4">
-            <div className="space-y-3">
-              <label className="text-xs font-semibold uppercase text-muted-foreground">Company Logo</label>
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-secondary/30 border border-border/60 flex items-center justify-center overflow-hidden shrink-0">
-                  {formData.logo_url ? (
-                    <img src={formData.logo_url} alt="Logo" className="w-full h-full object-cover" />
-                  ) : (
-                    <ImageIcon className="h-6 w-6 text-muted-foreground" />
-                  )}
-                </div>
-                <div className="flex-1 space-y-2">
-                  <input ref={fileInputRef} type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isUploadingLogo}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="rounded-xl"
-                  >
-                    {isUploadingLogo ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
-                    Upload Logo File
-                  </Button>
-                  <Input
-                    placeholder="Or paste image URL"
-                    value={formData.logo_url || ''}
-                    onChange={(e) => handleFormChange('logo_url', e.target.value)}
-                    className="rounded-xl text-xs"
-                  />
-                </div>
+      {/* Cards Grid Skeleton */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {[...Array(6)].map((_, i) => (
+          <div key={i} className="p-6 rounded-2xl bg-card/30 border-border/40">
+            <div className="flex items-start justify-between mb-4">
+              <div className="h-4 w-4 bg-muted rounded animate-pulse" />
+              <div className="h-8 w-8 bg-muted rounded-full animate-pulse" />
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="h-16 w-16 bg-muted rounded-2xl animate-pulse" />
+              <div className="flex-1">
+                <div className="h-5 w-32 bg-muted rounded animate-pulse" />
+                <div className="h-3 w-24 bg-muted rounded mt-1 animate-pulse" />
               </div>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-semibold uppercase text-muted-foreground">Company Name *</label>
-                <Input value={formData.name || ''} onChange={(e) => handleFormChange('name', e.target.value)} className="mt-1.5 rounded-xl" />
-                {formErrors.name && <p className="text-xs text-destructive mt-1">{formErrors.name}</p>}
-              </div>
-              <div>
-                <label className="text-xs font-semibold uppercase text-muted-foreground">Slug *</label>
-                <Input value={formData.slug || ''} onChange={(e) => handleFormChange('slug', e.target.value)} className="mt-1.5 rounded-xl" />
-                {formErrors.slug && <p className="text-xs text-destructive mt-1">{formErrors.slug}</p>}
-              </div>
+            <div className="h-8 w-full bg-muted rounded mt-3 animate-pulse" />
+            <div className="flex gap-2 mt-3">
+              <div className="h-6 w-16 bg-muted rounded-full animate-pulse" />
+              <div className="h-6 w-16 bg-muted rounded-full animate-pulse" />
             </div>
-
-            <div>
-              <label className="text-xs font-semibold uppercase text-muted-foreground">Description</label>
-              <Textarea value={formData.description || ''} onChange={(e) => handleFormChange('description', e.target.value)} className="mt-1.5 rounded-xl" rows={3} />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-semibold uppercase text-muted-foreground">Website URL</label>
-                <Input value={formData.website_url || ''} onChange={(e) => handleFormChange('website_url', e.target.value)} placeholder="https://..." className="mt-1.5 rounded-xl" />
+            <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-border/30">
+              <div className="text-center">
+                <div className="h-6 w-8 mx-auto bg-muted rounded animate-pulse" />
+                <div className="h-3 w-12 mx-auto bg-muted rounded mt-1 animate-pulse" />
               </div>
-              <div>
-                <label className="text-xs font-semibold uppercase text-muted-foreground">Industry</label>
-                <select value={formData.industry || ''} onChange={(e) => handleFormChange('industry', e.target.value)} className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2 text-sm">
-                  <option value="">Select Industry</option>
-                  {INDUSTRY_OPTIONS.map(i => <option key={i.value} value={i.value}>{i.label}</option>)}
-                </select>
+              <div className="text-center">
+                <div className="h-6 w-8 mx-auto bg-muted rounded animate-pulse" />
+                <div className="h-3 w-12 mx-auto bg-muted rounded mt-1 animate-pulse" />
               </div>
-            </div>
-
-            <div className="flex items-center gap-6 pt-2">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={formData.is_verified || false} onChange={(e) => handleFormChange('is_verified', e.target.checked)} className="rounded border-border text-primary h-4 w-4" />
-                <span className="text-sm font-medium">Verified Badge</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={formData.is_featured || false} onChange={(e) => handleFormChange('is_featured', e.target.checked)} className="rounded border-border text-primary h-4 w-4" />
-                <span className="text-sm font-medium">Featured Company</span>
-              </label>
+              <div className="text-center">
+                <div className="h-6 w-8 mx-auto bg-muted rounded animate-pulse" />
+                <div className="h-3 w-12 mx-auto bg-muted rounded mt-1 animate-pulse" />
+              </div>
             </div>
           </div>
-
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setIsModalOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleSave} disabled={isSubmitting} className="rounded-xl">
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              {editingCompany ? 'Save Changes' : 'Create Company'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        ))}
+      </div>
     </div>
+  );
+}
+
+// ============================================
+// MAIN PAGE COMPONENT
+// ============================================
+
+/**
+ * Admin Companies Management Page
+ * 
+ * Features:
+ * - Full CRUD operations for companies
+ * - Logo upload to Supabase Storage
+ * - Verification badge toggle
+ * - Featured status toggle
+ * - Bulk actions (verify, feature, delete)
+ * - Export to CSV
+ * - Search and filters
+ * - Grid/List view modes
+ * - Real-time stats
+ */
+export default function CompaniesPage() {
+  return (
+    <Suspense fallback={<CompaniesLoading />}>
+      <AdminCompaniesPage />
+    </Suspense>
   );
 }
