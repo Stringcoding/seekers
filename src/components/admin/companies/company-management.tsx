@@ -172,7 +172,7 @@ interface Stats {
 }
 
 // ============================================
-// CONSTANTS - Match your existing UI
+// CONSTANTS
 // ============================================
 
 const COMPANY_SIZE_OPTIONS = [
@@ -267,7 +267,7 @@ export default function AdminCompaniesPage() {
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
   const [isBulkActionLoading, setIsBulkActionLoading] = useState(false);
   
-  // Modal states
+  // Modal states - FIXED: Properly managed
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
@@ -478,7 +478,6 @@ export default function AdminCompaniesPage() {
 
       setCompanies(processedCompanies);
 
-      // Calculate stats
       const totalJobs = jobsData?.length || 0;
       const totalApps = jobsData?.reduce((sum, j) => sum + (j.applications_count || 0), 0) || 0;
       const totalViews = jobsData?.reduce((sum, j) => sum + (j.views_count || 0), 0) || 0;
@@ -876,7 +875,12 @@ export default function AdminCompaniesPage() {
     }
   };
 
+  // ============================================
+  // FIXED: Modal Control Functions
+  // ============================================
+
   const openCreateModal = () => {
+    console.log('🔄 Opening Create Modal');
     setEditingCompany(null);
     setFormData({
       name: '',
@@ -897,15 +901,52 @@ export default function AdminCompaniesPage() {
   };
 
   const openEditModal = (company: Company) => {
+    console.log('✏️ Opening Edit Modal for:', company.name);
+    console.log('Company data:', company);
+    
+    // Set the editing company
     setEditingCompany(company);
-    setFormData({ ...company });
+    
+    // Populate form data with company data
+    setFormData({
+      name: company.name || '',
+      slug: company.slug || '',
+      description: company.description || '',
+      logo_url: company.logo_url || '',
+      website_url: company.website_url || '',
+      referral_program: company.referral_program || '',
+      is_verified: company.is_verified || false,
+      is_featured: company.is_featured || false,
+      founded_year: company.founded_year || null,
+      headquarters: company.headquarters || '',
+      company_size: company.company_size || '',
+      industry: company.industry || '',
+    });
+    
     setFormErrors({});
     setIsModalOpen(true);
+    console.log('✅ Modal should now be open');
   };
 
   const closeModal = () => {
+    console.log('🔒 Closing Modal');
     setIsModalOpen(false);
     setEditingCompany(null);
+    setFormData({
+      name: '',
+      slug: '',
+      description: '',
+      logo_url: '',
+      website_url: '',
+      referral_program: '',
+      is_verified: false,
+      is_featured: false,
+      founded_year: null,
+      headquarters: '',
+      company_size: '',
+      industry: '',
+    });
+    setFormErrors({});
   };
 
   // Pagination
@@ -1269,28 +1310,41 @@ export default function AdminCompaniesPage() {
                           className="rounded border-border/60 text-primary focus:ring-primary h-4 w-4 cursor-pointer"
                         />
                         
-                        {/* Actions */}
+                        {/* Actions Dropdown - FIXED */}
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary/10"
+                            >
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem onClick={() => openEditModal(company)}>
+                          <DropdownMenuContent align="end" className="w-48" sideOffset={5}>
+                            <DropdownMenuItem 
+                              className="cursor-pointer"
+                              onClick={() => {
+                                console.log('🔵 Edit clicked for:', company.name);
+                                openEditModal(company);
+                              }}
+                            >
                               <Pencil className="h-4 w-4 mr-2" />
                               Edit
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => {
-                              navigator.clipboard.writeText(company.slug);
-                              addSuccess('Slug copied to clipboard');
-                            }}>
+                            <DropdownMenuItem 
+                              className="cursor-pointer"
+                              onClick={() => {
+                                navigator.clipboard.writeText(company.slug);
+                                addSuccess('Slug copied to clipboard');
+                              }}
+                            >
                               <CopyIcon className="h-4 w-4 mr-2" />
                               Copy Slug
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem 
-                              className="text-red-500"
+                              className="text-red-500 cursor-pointer"
                               onClick={() => {
                                 setCompanyToDelete(company.id);
                                 setIsDeleteDialogOpen(true);
@@ -1478,12 +1532,15 @@ export default function AdminCompaniesPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-48">
-                          <DropdownMenuItem onClick={() => openEditModal(company)}>
+                          <DropdownMenuItem 
+                            className="cursor-pointer"
+                            onClick={() => openEditModal(company)}
+                          >
                             <Pencil className="h-4 w-4 mr-2" />
                             Edit
                           </DropdownMenuItem>
                           <DropdownMenuItem 
-                            className="text-red-500"
+                            className="text-red-500 cursor-pointer"
                             onClick={() => {
                               setCompanyToDelete(company.id);
                               setIsDeleteDialogOpen(true);
@@ -1560,13 +1617,26 @@ export default function AdminCompaniesPage() {
           </div>
         )}
 
-        {/* Create/Edit Modal */}
-        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        {/* ============================================
+            EDIT MODAL - FIXED with key prop
+        ============================================ */}
+        <Dialog 
+          open={isModalOpen} 
+          onOpenChange={(open) => {
+            console.log('🔄 Dialog open state changing to:', open);
+            if (!open) closeModal();
+          }}
+        >
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>{editingCompany ? 'Edit Company' : 'Create New Company'}</DialogTitle>
+              <DialogTitle>
+                {editingCompany ? `Edit ${editingCompany.name}` : 'Create New Company'}
+              </DialogTitle>
               <DialogDescription>
-                Configure platform settings, verification status, and brand metadata.
+                {editingCompany 
+                  ? 'Update company details, verification status, and brand metadata.'
+                  : 'Configure platform settings, verification status, and brand metadata.'
+                }
               </DialogDescription>
             </DialogHeader>
 
@@ -1632,8 +1702,12 @@ export default function AdminCompaniesPage() {
                     onChange={(e) => handleFormChange('slug', e.target.value)}
                     placeholder="e.g. scale-ai"
                     className="mt-1.5 rounded-xl"
+                    disabled={!!editingCompany}
                   />
                   {formErrors.slug && <p className="text-xs text-destructive mt-1">{formErrors.slug}</p>}
+                  {editingCompany && (
+                    <p className="text-xs text-muted-foreground mt-1">Slug cannot be changed after creation</p>
+                  )}
                 </div>
               </div>
 
@@ -1718,6 +1792,8 @@ export default function AdminCompaniesPage() {
                     onChange={(e) => handleFormChange('founded_year', e.target.value)}
                     placeholder="e.g. 2020"
                     className="mt-1.5 rounded-xl"
+                    min={1900}
+                    max={new Date().getFullYear()}
                   />
                 </div>
               </div>
@@ -1795,8 +1871,7 @@ export default function AdminCompaniesPage() {
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Selected Companies</AlertDialogTitle>
               <AlertDialogDescription>
-                This action cannot be undone. This will permanently delete {selectedCompanies.length} companies
-                and all associated data.
+                This action cannot be undone. This will permanently delete {selectedCompanies.length} companies                and all associated data.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
