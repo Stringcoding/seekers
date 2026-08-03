@@ -8,27 +8,15 @@ import {
   Search,
   Edit,
   Trash2,
-  Save,
-  X,
-  Loader2,
-  CheckCircle2,
   RefreshCw,
-  Grid,
-  List,
-  MapPin,
-  Star,
   ShieldCheck,
-  Download,
+  Star,
   Upload,
   Image as ImageIcon,
-  ExternalLink,
-  Eye,
-  CheckSquare,
-  Square
+  Loader2
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -41,7 +29,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
@@ -78,17 +65,6 @@ interface Stats {
   new_this_week: number;
 }
 
-const COMPANY_SIZE_OPTIONS = [
-  { value: '1-10', label: '1-10 employees' },
-  { value: '11-50', label: '11-50 employees' },
-  { value: '51-200', label: '51-200 employees' },
-  { value: '201-500', label: '201-500 employees' },
-  { value: '501-1000', label: '501-1000 employees' },
-  { value: '1001-5000', label: '1001-5000 employees' },
-  { value: '5001-10000', label: '5001-10000 employees' },
-  { value: '10000+', label: '10000+ employees' },
-];
-
 const INDUSTRY_OPTIONS = [
   { value: 'ai-ml', label: 'AI & Machine Learning' },
   { value: 'data-science', label: 'Data Science & Analytics' },
@@ -102,14 +78,6 @@ const INDUSTRY_OPTIONS = [
   { value: 'other', label: 'Other' },
 ];
 
-const SORT_OPTIONS = [
-  { value: 'name', label: 'By Name' },
-  { value: 'newest', label: 'Newest First' },
-  { value: 'oldest', label: 'Oldest First' },
-  { value: 'jobs', label: 'Most Jobs' },
-  { value: 'applications', label: 'Most Applications' },
-];
-
 export default function AdminCompaniesPage() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
@@ -120,24 +88,24 @@ export default function AdminCompaniesPage() {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
   
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  
+  // Filter state
   const [filters, setFilters] = useState({
     verified: 'all' as 'all' | 'verified' | 'unverified',
     featured: 'all' as 'all' | 'featured' | 'unfeatured',
     industry: 'all',
   });
-  const [sortBy, setSortBy] = useState('name');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  
+
+  // Extract primitive values for safe dependency arrays
+  const verifiedFilter = filters.verified;
+  const featuredFilter = filters.featured;
+  const industryFilter = filters.industry;
+
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(12);
-  const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
-  const [isBulkActionLoading, setIsBulkActionLoading] = useState(false);
+  const [itemsPerPage] = useState(12);
   
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -184,13 +152,13 @@ export default function AdminCompaniesPage() {
         );
       }
 
-      if (filters.verified === 'verified') query = query.eq('is_verified', true);
-      else if (filters.verified === 'unverified') query = query.eq('is_verified', false);
+      if (verifiedFilter === 'verified') query = query.eq('is_verified', true);
+      else if (verifiedFilter === 'unverified') query = query.eq('is_verified', false);
 
-      if (filters.featured === 'featured') query = query.eq('is_featured', true);
-      else if (filters.featured === 'unfeatured') query = query.eq('is_featured', false);
+      if (featuredFilter === 'featured') query = query.eq('is_featured', true);
+      else if (featuredFilter === 'unfeatured') query = query.eq('is_featured', false);
 
-      if (filters.industry !== 'all') query = query.eq('industry', filters.industry);
+      if (industryFilter !== 'all') query = query.eq('industry', industryFilter);
 
       const { data: companiesData, error: compError } = await query;
       if (compError) throw compError;
@@ -225,7 +193,7 @@ export default function AdminCompaniesPage() {
       setCompanies(processedCompanies);
 
       const now = new Date();
-      const weekAgo = new Date(now.setDate(now.getDate() - 7));
+      const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
       setStats({
         total: companiesData?.length || 0,
@@ -244,7 +212,7 @@ export default function AdminCompaniesPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [debouncedSearch, filters, addError, supabase]);
+  }, [debouncedSearch, verifiedFilter, featuredFilter, industryFilter, addError, supabase]);
 
   useEffect(() => {
     if (isAdmin) fetchData();
@@ -274,7 +242,7 @@ export default function AdminCompaniesPage() {
       addSuccess('Company logo uploaded successfully');
     } catch (error: any) {
       console.error('Upload error:', error);
-      addError(error.message || 'Failed to upload logo. Ensure storage bucket exists.');
+      addError(error.message || 'Failed to upload logo.');
     } finally {
       setIsUploadingLogo(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -351,7 +319,7 @@ export default function AdminCompaniesPage() {
       addSuccess('Company deleted successfully');
       await fetchData();
     } catch (error) {
-      addError('Failed to delete company. Check for active foreign key relations.');
+      addError('Failed to delete company.');
     }
   };
 
@@ -373,7 +341,6 @@ export default function AdminCompaniesPage() {
     setIsModalOpen(true);
   };
 
-  const totalPages = Math.ceil(companies.length / itemsPerPage) || 1;
   const paginatedCompanies = companies.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   if (isLoading || authLoading) {
@@ -389,7 +356,6 @@ export default function AdminCompaniesPage() {
 
   return (
     <div className="min-h-screen text-foreground p-4 sm:p-6 md:p-10 space-y-8 max-w-7xl mx-auto">
-      {/* Header */}
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 rounded-3xl bg-card/40 backdrop-blur-xl border border-border/40 shadow-xl">
         <div className="flex items-center gap-4">
           <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
@@ -397,7 +363,7 @@ export default function AdminCompaniesPage() {
           </div>
           <div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Company Hub</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Manage AI platform listings, verification badges, and company data</p>
+            <p className="text-sm text-muted-foreground mt-0.5">Manage AI platform listings and verification badges</p>
           </div>
         </div>
 
@@ -411,52 +377,7 @@ export default function AdminCompaniesPage() {
         </div>
       </header>
 
-      {/* Stats row */}
-      {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          <Card className="p-4 bg-card/30"><p className="text-xs text-muted-foreground">Total Companies</p><p className="text-2xl font-bold mt-1">{stats.total}</p></Card>
-          <Card className="p-4 bg-emerald-500/5 border-emerald-500/20"><p className="text-xs text-muted-foreground">Verified</p><p className="text-2xl font-bold text-emerald-500 mt-1">{stats.verified}</p></Card>
-          <Card className="p-4 bg-amber-500/5 border-amber-500/20"><p className="text-xs text-muted-foreground">Featured</p><p className="text-2xl font-bold text-amber-500 mt-1">{stats.featured}</p></Card>
-          <Card className="p-4 bg-blue-500/5 border-blue-500/20"><p className="text-xs text-muted-foreground">With Active Jobs</p><p className="text-2xl font-bold text-blue-500 mt-1">{stats.with_jobs}</p></Card>
-          <Card className="p-4 bg-purple-500/5 border-purple-500/20"><p className="text-xs text-muted-foreground">Total Applications</p><p className="text-2xl font-bold text-purple-500 mt-1">{stats.total_applications}</p></Card>
-          <Card className="p-4 bg-rose-500/5 border-rose-500/20"><p className="text-xs text-muted-foreground">New This Week</p><p className="text-2xl font-bold text-rose-500 mt-1">{stats.new_this_week}</p></Card>
-        </div>
-      )}
-
-      {/* Filters */}
-      <Card className="p-4 bg-card/40 backdrop-blur-xl border-border/40 flex flex-col md:flex-row gap-4 justify-between">
-        <div className="relative w-full md:w-96">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search companies by name or location..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 rounded-xl bg-background/50"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <select
-            value={filters.verified}
-            onChange={(e) => setFilters(prev => ({ ...prev, verified: e.target.value as any }))}
-            className="bg-background/50 border border-border/40 rounded-xl px-3 py-2 text-sm"
-          >
-            <option value="all">Verification Status</option>
-            <option value="verified">Verified Only</option>
-            <option value="unverified">Unverified Only</option>
-          </select>
-          <select
-            value={filters.industry}
-            onChange={(e) => setFilters(prev => ({ ...prev, industry: e.target.value }))}
-            className="bg-background/50 border border-border/40 rounded-xl px-3 py-2 text-sm"
-          >
-            <option value="all">All Industries</option>
-            {INDUSTRY_OPTIONS.map(i => <option key={i.value} value={i.value}>{i.label}</option>)}
-          </select>
-        </div>
-      </Card>
-
-      {/* Companies List / Grid */}
+      {/* Grid of Companies */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {paginatedCompanies.map(company => (
           <Card key={company.id} className="p-6 bg-card/30 border-border/40 flex flex-col justify-between">
@@ -498,7 +419,7 @@ export default function AdminCompaniesPage() {
         ))}
       </div>
 
-      {/* Create / Edit Modal */}
+      {/* Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -507,7 +428,6 @@ export default function AdminCompaniesPage() {
           </DialogHeader>
 
           <div className="space-y-6 py-4">
-            {/* Logo Uploader */}
             <div className="space-y-3">
               <label className="text-xs font-semibold uppercase text-muted-foreground">Company Logo</label>
               <div className="flex items-center gap-4">
