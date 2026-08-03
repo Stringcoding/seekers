@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils/cn';
 interface ChoicesSelectProps {
   value?: string;
   onChange?: (value: string) => void;
-  options: { value: string; label: string; [key: string]: any }[];
+  options: { value: string; label: string;[key: string]: any }[];
   placeholder?: string;
   className?: string;
   disabled?: boolean;
@@ -39,7 +39,7 @@ export function ChoicesSelect({
       choicesInstance.current = null;
     }
 
-    // Create new Choices instance
+    // Create new Choices instance with FULL classNames
     const choices = new Choices(selectRef.current, {
       searchEnabled: searchable,
       shouldSort: false,
@@ -77,6 +77,11 @@ export function ChoicesSelect({
         loadingState: 'is-loading',
         noResults: 'has-no-results',
         noChoices: 'has-no-choices',
+        // ✅ ADD MISSING PROPERTIES
+        description: 'choices__description',
+        invalidState: 'is-invalid',
+        notice: 'choices__notice',
+        addChoice: 'choices__add-choice',
       },
     });
 
