@@ -267,7 +267,7 @@ export default function AdminCompaniesPage() {
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
   const [isBulkActionLoading, setIsBulkActionLoading] = useState(false);
   
-  // Modal states - FIXED: Properly managed
+  // Modal states
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
@@ -875,12 +875,7 @@ export default function AdminCompaniesPage() {
     }
   };
 
-  // ============================================
-  // FIXED: Modal Control Functions
-  // ============================================
-
   const openCreateModal = () => {
-    console.log('🔄 Opening Create Modal');
     setEditingCompany(null);
     setFormData({
       name: '',
@@ -901,13 +896,7 @@ export default function AdminCompaniesPage() {
   };
 
   const openEditModal = (company: Company) => {
-    console.log('✏️ Opening Edit Modal for:', company.name);
-    console.log('Company data:', company);
-    
-    // Set the editing company
     setEditingCompany(company);
-    
-    // Populate form data with company data
     setFormData({
       name: company.name || '',
       slug: company.slug || '',
@@ -922,14 +911,11 @@ export default function AdminCompaniesPage() {
       company_size: company.company_size || '',
       industry: company.industry || '',
     });
-    
     setFormErrors({});
     setIsModalOpen(true);
-    console.log('✅ Modal should now be open');
   };
 
   const closeModal = () => {
-    console.log('🔒 Closing Modal');
     setIsModalOpen(false);
     setEditingCompany(null);
     setFormData({
@@ -1193,73 +1179,57 @@ export default function AdminCompaniesPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4 pt-4 border-t border-border/30 animate-in slide-in-from-top-2">
               <div>
                 <Label className="text-xs font-medium text-muted-foreground">Verification</Label>
-                <Select
+                <select
                   value={filters.verified}
-                  onValueChange={(value: any) => setFilters(prev => ({ ...prev, verified: value }))}
+                  onChange={(e) => setFilters(prev => ({ ...prev, verified: e.target.value as any }))}
+                  className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none"
                 >
-                  <SelectTrigger className="mt-1.5 rounded-xl">
-                    <SelectValue placeholder="All" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All</SelectItem>
-                    <SelectItem value="verified">Verified Only</SelectItem>
-                    <SelectItem value="unverified">Unverified Only</SelectItem>
-                  </SelectContent>
-                </Select>
+                  <option value="all">All</option>
+                  <option value="verified">Verified Only</option>
+                  <option value="unverified">Unverified Only</option>
+                </select>
               </div>
 
               <div>
                 <Label className="text-xs font-medium text-muted-foreground">Featured</Label>
-                <Select
+                <select
                   value={filters.featured}
-                  onValueChange={(value: any) => setFilters(prev => ({ ...prev, featured: value }))}
+                  onChange={(e) => setFilters(prev => ({ ...prev, featured: e.target.value as any }))}
+                  className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none"
                 >
-                  <SelectTrigger className="mt-1.5 rounded-xl">
-                    <SelectValue placeholder="All" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All</SelectItem>
-                    <SelectItem value="featured">Featured Only</SelectItem>
-                    <SelectItem value="unfeatured">Unfeatured Only</SelectItem>
-                  </SelectContent>
-                </Select>
+                  <option value="all">All</option>
+                  <option value="featured">Featured Only</option>
+                  <option value="unfeatured">Unfeatured Only</option>
+                </select>
               </div>
 
               <div>
                 <Label className="text-xs font-medium text-muted-foreground">Jobs</Label>
-                <Select
+                <select
                   value={filters.hasJobs}
-                  onValueChange={(value: any) => setFilters(prev => ({ ...prev, hasJobs: value }))}
+                  onChange={(e) => setFilters(prev => ({ ...prev, hasJobs: e.target.value as any }))}
+                  className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none"
                 >
-                  <SelectTrigger className="mt-1.5 rounded-xl">
-                    <SelectValue placeholder="All" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All</SelectItem>
-                    <SelectItem value="has-jobs">Has Jobs</SelectItem>
-                    <SelectItem value="no-jobs">No Jobs</SelectItem>
-                  </SelectContent>
-                </Select>
+                  <option value="all">All</option>
+                  <option value="has-jobs">Has Jobs</option>
+                  <option value="no-jobs">No Jobs</option>
+                </select>
               </div>
 
               <div>
                 <Label className="text-xs font-medium text-muted-foreground">Industry</Label>
-                <Select
+                <select
                   value={filters.industry}
-                  onValueChange={(value) => setFilters(prev => ({ ...prev, industry: value }))}
+                  onChange={(e) => setFilters(prev => ({ ...prev, industry: e.target.value }))}
+                  className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none"
                 >
-                  <SelectTrigger className="mt-1.5 rounded-xl">
-                    <SelectValue placeholder="All Industries" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Industries</SelectItem>
-                    {INDUSTRY_OPTIONS.map(industry => (
-                      <SelectItem key={industry.value} value={industry.value}>
-                        {industry.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <option value="all">All Industries</option>
+                  {INDUSTRY_OPTIONS.map(industry => (
+                    <option key={industry.value} value={industry.value}>
+                      {industry.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           )}
@@ -1310,7 +1280,7 @@ export default function AdminCompaniesPage() {
                           className="rounded border-border/60 text-primary focus:ring-primary h-4 w-4 cursor-pointer"
                         />
                         
-                        {/* Actions Dropdown - FIXED */}
+                        {/* Actions Dropdown */}
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button 
@@ -1321,13 +1291,10 @@ export default function AdminCompaniesPage() {
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48" sideOffset={5}>
+                          <DropdownMenuContent align="end" className="w-48">
                             <DropdownMenuItem 
                               className="cursor-pointer"
-                              onClick={() => {
-                                console.log('🔵 Edit clicked for:', company.name);
-                                openEditModal(company);
-                              }}
+                              onClick={() => openEditModal(company)}
                             >
                               <Pencil className="h-4 w-4 mr-2" />
                               Edit
@@ -1571,22 +1538,18 @@ export default function AdminCompaniesPage() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-card/30 border border-border/40">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>Rows per page:</span>
-              <Select
+              <select
                 value={String(itemsPerPage)}
-                onValueChange={(value) => {
-                  setItemsPerPage(Number(value));
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
                   setCurrentPage(1);
                 }}
+                className="bg-background/50 border border-border/40 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
-                <SelectTrigger className="w-[70px] rounded-lg h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ITEMS_PER_PAGE_OPTIONS.map(opt => (
-                    <SelectItem key={opt} value={String(opt)}>{opt}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                {ITEMS_PER_PAGE_OPTIONS.map(opt => (
+                  <option key={opt} value={String(opt)}>{opt}</option>
+                ))}
+              </select>
             </div>
 
             <div className="flex items-center gap-2">
@@ -1618,15 +1581,9 @@ export default function AdminCompaniesPage() {
         )}
 
         {/* ============================================
-            EDIT MODAL - FIXED with key prop
+            CREATE/EDIT MODAL WITH NATIVE SELECTS
         ============================================ */}
-        <Dialog 
-          open={isModalOpen} 
-          onOpenChange={(open) => {
-            console.log('🔄 Dialog open state changing to:', open);
-            if (!open) closeModal();
-          }}
-        >
+        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
@@ -1683,6 +1640,7 @@ export default function AdminCompaniesPage() {
                 </div>
               </div>
 
+              {/* Name & Slug */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <Label className="text-xs font-semibold uppercase text-muted-foreground">Company Name *</Label>
@@ -1711,6 +1669,7 @@ export default function AdminCompaniesPage() {
                 </div>
               </div>
 
+              {/* Description */}
               <div>
                 <Label className="text-xs font-semibold uppercase text-muted-foreground">Description</Label>
                 <Textarea
@@ -1722,6 +1681,7 @@ export default function AdminCompaniesPage() {
                 />
               </div>
 
+              {/* Website & Industry - USING NATIVE SELECT */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <Label className="text-xs font-semibold uppercase text-muted-foreground">Website URL</Label>
@@ -1734,44 +1694,49 @@ export default function AdminCompaniesPage() {
                   {formErrors.website_url && <p className="text-xs text-destructive mt-1">{formErrors.website_url}</p>}
                 </div>
 
+                {/* ✅ INDUSTRY - NATIVE SELECT */}
                 <div>
                   <Label className="text-xs font-semibold uppercase text-muted-foreground">Industry</Label>
-                  <Select
+                  <select
                     value={formData.industry || ''}
-                    onValueChange={(value) => handleFormChange('industry', value)}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      console.log('🔄 Industry selected:', value);
+                      handleFormChange('industry', value);
+                    }}
+                    className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all appearance-none cursor-pointer"
                   >
-                    <SelectTrigger className="mt-1.5 rounded-xl">
-                      <SelectValue placeholder="Select Industry" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {INDUSTRY_OPTIONS.map(industry => (
-                        <SelectItem key={industry.value} value={industry.value}>
-                          {industry.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <option value="">Select Industry</option>
+                    {INDUSTRY_OPTIONS.map((industry) => (
+                      <option key={industry.value} value={industry.value}>
+                        {industry.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
+              {/* Company Size, Headquarters, Founded Year */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* ✅ COMPANY SIZE - NATIVE SELECT */}
                 <div>
                   <Label className="text-xs font-semibold uppercase text-muted-foreground">Company Size</Label>
-                  <Select
+                  <select
                     value={formData.company_size || ''}
-                    onValueChange={(value) => handleFormChange('company_size', value)}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      console.log('🔄 Company size selected:', value);
+                      handleFormChange('company_size', value);
+                    }}
+                    className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all appearance-none cursor-pointer"
                   >
-                    <SelectTrigger className="mt-1.5 rounded-xl">
-                      <SelectValue placeholder="Select Size" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {COMPANY_SIZE_OPTIONS.map(size => (
-                        <SelectItem key={size.value} value={size.value}>
-                          {size.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <option value="">Select Size</option>
+                    {COMPANY_SIZE_OPTIONS.map((size) => (
+                      <option key={size.value} value={size.value}>
+                        {size.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
@@ -1798,6 +1763,7 @@ export default function AdminCompaniesPage() {
                 </div>
               </div>
 
+              {/* Referral Program */}
               <div>
                 <Label className="text-xs font-semibold uppercase text-muted-foreground">Referral Program</Label>
                 <Input
@@ -1808,6 +1774,7 @@ export default function AdminCompaniesPage() {
                 />
               </div>
 
+              {/* Verification & Featured Toggles */}
               <div className="flex items-center gap-6 pt-2">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Switch
@@ -1871,7 +1838,8 @@ export default function AdminCompaniesPage() {
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Selected Companies</AlertDialogTitle>
               <AlertDialogDescription>
-                This action cannot be undone. This will permanently delete {selectedCompanies.length} companies                and all associated data.
+                This action cannot be undone. This will permanently delete {selectedCompanies.length} companies
+                and all associated data.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
