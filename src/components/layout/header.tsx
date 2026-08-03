@@ -17,9 +17,8 @@ import {
   UserPlus,
   ChevronRight,
   LayoutDashboard,
-  User,
   LogOut,
-  ChevronDown
+  Zap
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
@@ -116,19 +115,6 @@ export const Header = () => {
     await signOut();
   };
 
-  // Get user's display name or fallback
-  const getUserDisplayName = () => {
-    if (!user) return null;
-    return user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
-  };
-
-  // Get user's avatar initial
-  const getUserInitial = () => {
-    if (!user) return 'U';
-    const name = getUserDisplayName();
-    return name?.charAt(0).toUpperCase() || 'U';
-  };
-
   if (!mounted) return null;
 
   return (
@@ -137,36 +123,36 @@ export const Header = () => {
         className={cn(
           'fixed top-0 left-0 right-0 z-50 transition-all duration-300',
           scrolled
-            ? 'bg-background/85 backdrop-blur-md border-b shadow-xs py-1.5'
-            : 'bg-background/40 backdrop-blur-xs py-3'
+            ? 'bg-background/80 backdrop-blur-2xl border-b border-white/10 dark:border-white/5 shadow-lg shadow-black/5 py-2 md:py-2.5'
+            : 'bg-background/40 backdrop-blur-md border-b border-transparent py-3.5 md:py-4'
         )}
       >
         <div className="container mx-auto px-4 max-w-7xl">
-          <div className="flex items-center justify-between h-12 md:h-16">
+          <div className="flex items-center justify-between h-12 md:h-14">
 
             {/* Brand Logo */}
             <Link
               href="/"
-              className="flex items-center gap-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg p-1"
+              className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
             >
               <div className="relative flex items-center justify-center">
-                <div className="w-7 h-7 md:w-9 md:h-9 rounded-xl bg-gradient-to-tr from-primary to-blue-600 flex items-center justify-center shadow-md shadow-primary/20 group-hover:shadow-primary/40 transition-all group-hover:scale-105">
-                  <Sparkles className="h-3.5 w-3.5 md:h-4 md:w-4 text-primary-foreground" />
+                <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-gradient-to-tr from-primary via-primary/90 to-blue-600 flex items-center justify-center shadow-lg shadow-primary/25 group-hover:scale-105 transition-transform">
+                  <Sparkles className="h-4 w-4 text-primary-foreground" />
                 </div>
                 <div className="absolute inset-0 rounded-xl bg-primary/20 animate-ping pointer-events-none opacity-20" />
               </div>
               <div className="flex flex-col">
-                <span className="text-base md:text-xl font-black tracking-tight text-foreground leading-none">
+                <span className="text-base md:text-lg font-extrabold tracking-tight text-foreground leading-none font-heading">
                   AI<span className="text-primary">Seeker</span>
                 </span>
-                <span className="text-[8px] md:text-[10px] font-semibold text-muted-foreground tracking-widest uppercase mt-0.5">
+                <span className="text-[9px] md:text-[10px] font-semibold text-muted-foreground tracking-widest uppercase mt-0.5">
                   Job Portal
                 </span>
               </div>
             </Link>
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden lg:flex items-center gap-1 bg-muted/30 border border-border/50 p-1 rounded-full backdrop-blur-md">
+            <nav className="hidden lg:flex items-center gap-1 bg-muted/40 border border-white/10 dark:border-white/5 p-1.5 rounded-full backdrop-blur-xl shadow-inner" aria-label="Main navigation">
               {navItems.map((item) => {
                 const active = isActive(item.href);
                 return (
@@ -174,10 +160,10 @@ export const Header = () => {
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      'relative px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200 group flex items-center gap-1.5',
+                      'relative px-4 py-1.5 rounded-full text-xs font-medium transition-all duration-200 group flex items-center gap-2',
                       active
-                        ? 'text-primary bg-background shadow-xs font-semibold'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
+                        ? 'text-primary bg-background shadow-md shadow-primary/10 font-semibold border border-primary/20'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
                     )}
                   >
                     <span className={cn('transition-colors', active ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')}>
@@ -186,18 +172,18 @@ export const Header = () => {
                     <span>{item.label}</span>
 
                     {item.badge && (
-                      <Badge className="text-[9px] px-1.5 py-0 bg-primary/10 text-primary border-primary/20 font-medium h-4">
+                      <Badge className="text-[9px] px-1.5 py-0.2 bg-primary/15 text-primary border border-primary/20 font-semibold h-4">
                         {item.badge}
                       </Badge>
                     )}
 
                     {/* Active Bottom Dot */}
                     {active && (
-                      <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
+                      <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-primary rounded-full animate-pulse shadow-sm shadow-primary" />
                     )}
 
                     {/* Tooltip on Hover */}
-                    <span className="absolute top-full left-1/2 -translate-x-1/2 mt-2 opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none text-[11px] text-foreground bg-popover border border-border px-2.5 py-1 rounded-md shadow-md whitespace-nowrap z-50 translate-y-1 group-hover:translate-y-0">
+                    <span className="absolute top-full left-1/2 -translate-x-1/2 mt-2.5 opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none text-[11px] font-medium text-foreground bg-popover/90 backdrop-blur-xl border border-white/10 px-3 py-1.5 rounded-xl shadow-xl whitespace-nowrap z-50 translate-y-1 group-hover:translate-y-0">
                       {item.description}
                     </span>
                   </Link>
@@ -206,15 +192,15 @@ export const Header = () => {
             </nav>
 
             {/* Desktop Actions */}
-            <div className="flex items-center gap-2 md:gap-3">
+            <div className="flex items-center gap-2.5 md:gap-3">
               <ThemeToggle />
 
-              <div className="hidden md:flex items-center gap-2 pl-2 border-l border-border/60">
+              <div className="hidden md:flex items-center gap-2.5 pl-3 border-l border-white/10 dark:border-white/5">
                 {loading ? (
-                  <div className="h-9 w-24 animate-pulse bg-muted/50 rounded-xl" />
+                  <div className="h-9 w-24 animate-pulse bg-muted/60 rounded-xl" />
                 ) : user ? (
                   <>
-                    <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-sm shadow-primary/20 h-9 font-medium gap-1.5">
+                    <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-md shadow-primary/25 h-9 font-semibold gap-1.5 transition-all">
                       <Link href="/dashboard">
                         <LayoutDashboard className="h-3.5 w-3.5" />
                         Dashboard
@@ -224,7 +210,7 @@ export const Header = () => {
                       variant="outline"
                       size="sm"
                       onClick={handleSignOut}
-                      className="text-xs h-9 border-border/60 text-muted-foreground hover:text-destructive hover:border-destructive/30 gap-1.5"
+                      className="text-xs h-9 border-border/80 text-muted-foreground hover:text-destructive hover:border-destructive/30 hover:bg-destructive/10 gap-1.5 transition-colors"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       Sign Out
@@ -232,13 +218,13 @@ export const Header = () => {
                   </>
                 ) : (
                   <>
-                    <Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground hover:text-foreground h-9 gap-1.5">
+                    <Button variant="ghost" size="sm" asChild className="text-xs text-muted-foreground hover:text-foreground h-9 gap-1.5 hover:bg-muted/60">
                       <Link href="/sign-in">
                         <LogIn className="h-3.5 w-3.5" />
                         Sign In
                       </Link>
                     </Button>
-                    <Button size="sm" asChild className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-sm shadow-primary/20 h-9 font-medium gap-1.5">
+                    <Button size="sm" asChild className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-md shadow-primary/25 h-9 font-semibold gap-1.5 transition-all">
                       <Link href="/sign-up">
                         <UserPlus className="h-3.5 w-3.5" />
                         Get Started
@@ -251,7 +237,7 @@ export const Header = () => {
               {/* Hamburger Button for Mobile */}
               <button
                 type="button"
-                className="lg:hidden p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary"
+                className="lg:hidden p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary transition-colors"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 aria-expanded={mobileMenuOpen}
                 aria-label={mobileMenuOpen ? 'Close main menu' : 'Open main menu'}
@@ -282,23 +268,27 @@ export const Header = () => {
         </div>
       </header>
 
-      {/* Mobile Drawer Overlay */}
+      {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-background/60 backdrop-blur-xs z-40 lg:hidden"
+          className="fixed inset-0 bg-background/80 backdrop-blur-md z-40 lg:hidden transition-opacity duration-300"
           onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
         />
       )}
 
-      {/* Mobile Drawer Content */}
+      {/* Mobile Drawer Content Panel */}
       <div
         className={cn(
-          'fixed top-[56px] md:top-[64px] left-0 right-0 z-40 bg-background border-b shadow-xl lg:hidden transition-all duration-300 ease-in-out overflow-hidden',
-          mobileMenuOpen ? 'max-h-[85vh] opacity-100 py-4' : 'max-h-0 opacity-0 py-0 border-none'
+          'fixed top-[60px] md:top-[68px] left-0 right-0 z-40 bg-background/95 backdrop-blur-2xl border-b border-white/10 dark:border-white/5 shadow-2xl lg:hidden transition-all duration-300 ease-in-out overflow-hidden rounded-b-3xl',
+          mobileMenuOpen ? 'max-h-[85vh] opacity-100 py-5' : 'max-h-0 opacity-0 py-0 border-none'
         )}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mobile navigation menu"
       >
-        <div className="container mx-auto px-4 space-y-4 max-h-[75vh] overflow-y-auto">
-          <div className="grid gap-1">
+        <div className="container mx-auto px-4 space-y-4 max-h-[75vh] overflow-y-auto scrollbar-thin scrollbar-thumb-muted">
+          <div className="grid gap-1.5">
             {navItems.map((item) => {
               const active = isActive(item.href);
               return (
@@ -306,57 +296,59 @@ export const Header = () => {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    'flex items-center justify-between p-3 rounded-xl transition-colors text-sm font-medium',
+                    'flex items-center justify-between p-3 rounded-2xl transition-all duration-200 text-xs font-medium group',
                     active
-                      ? 'bg-primary/10 text-primary'
+                      ? 'bg-primary/12 text-primary font-semibold shadow-sm shadow-primary/5'
                       : 'text-foreground hover:bg-muted/60'
                   )}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={cn(
-                        'p-2 rounded-lg',
-                        active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                        'p-2 rounded-xl transition-all duration-200 flex-shrink-0',
+                        active 
+                          ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105' 
+                          : 'bg-muted/60 text-muted-foreground group-hover:text-foreground group-hover:bg-muted'
                       )}
                     >
                       {item.icon}
                     </div>
-                    <div>
+                    <div className="truncate">
                       <div className="flex items-center gap-2 font-semibold">
-                        <span>{item.label}</span>
+                        <span className="truncate">{item.label}</span>
                         {item.badge && (
-                          <Badge className="text-[9px] px-1.5 py-0 bg-primary/20 text-primary border-none">
+                          <Badge className="text-[9px] px-1.5 py-0.5 bg-primary/15 text-primary border border-primary/20 font-semibold h-4">
                             {item.badge}
                           </Badge>
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground font-normal">
+                      <p className="text-[11px] text-muted-foreground font-medium truncate mt-0.5">
                         {item.description}
                       </p>
                     </div>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground/60" />
+                  <ChevronRight className={cn('h-4 w-4 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5', active && 'text-primary')} />
                 </Link>
               );
             })}
           </div>
 
           {/* Mobile Auth Actions */}
-          <div className="pt-3 border-t space-y-2">
+          <div className="pt-3 border-t border-white/10 dark:border-white/5 space-y-2.5">
             {loading ? (
-              <div className="h-10 w-full animate-pulse bg-muted/50 rounded-xl" />
+              <div className="h-10 w-full animate-pulse bg-muted/60 rounded-xl" />
             ) : user ? (
               <>
-                <Button asChild className="w-full justify-center h-10 bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
+                <Button asChild className="w-full justify-center h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs gap-2 shadow-md shadow-primary/25">
                   <Link href="/dashboard">
                     <LayoutDashboard className="h-4 w-4" />
-                    Dashboard
+                    Dashboard Workspace
                   </Link>
                 </Button>
                 <Button
                   variant="outline"
                   onClick={handleSignOut}
-                  className="w-full justify-center h-10 border-border text-muted-foreground hover:text-destructive hover:border-destructive/30 gap-2"
+                  className="w-full justify-center h-10 border-border text-xs text-muted-foreground hover:text-destructive hover:border-destructive/30 hover:bg-destructive/10 gap-2 transition-colors"
                 >
                   <LogOut className="h-4 w-4" />
                   Sign Out
@@ -364,13 +356,13 @@ export const Header = () => {
               </>
             ) : (
               <>
-                <Button variant="outline" asChild className="w-full justify-center h-10 border-border gap-2">
+                <Button variant="outline" asChild className="w-full justify-center h-10 border-border font-medium text-xs gap-2 hover:bg-muted/60 transition-colors">
                   <Link href="/sign-in">
                     <LogIn className="h-4 w-4" />
                     Sign In
                   </Link>
                 </Button>
-                <Button asChild className="w-full justify-center h-10 bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
+                <Button asChild className="w-full justify-center h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs gap-2 shadow-md shadow-primary/25">
                   <Link href="/sign-up">
                     <UserPlus className="h-4 w-4" />
                     Get Started Free
