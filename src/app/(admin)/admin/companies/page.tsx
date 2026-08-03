@@ -80,7 +80,7 @@ const INDUSTRY_OPTIONS = [
 
 export default function AdminCompaniesPage() {
   const router = useRouter();
-  const { user, loading: authLoading, isAdmin } = useAuth();
+  const { loading: authLoading, isAdmin } = useAuth();
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -92,17 +92,10 @@ export default function AdminCompaniesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   
-  // Filter state
-  const [filters, setFilters] = useState({
-    verified: 'all' as 'all' | 'verified' | 'unverified',
-    featured: 'all' as 'all' | 'featured' | 'unfeatured',
-    industry: 'all',
-  });
-
-  // Extract primitive values for safe dependency arrays
-  const verifiedFilter = filters.verified;
-  const featuredFilter = filters.featured;
-  const industryFilter = filters.industry;
+  // Independent filter states to prevent object reference trigger loops
+  const [verifiedFilter, setVerifiedFilter] = useState<'all' | 'verified' | 'unverified'>('all');
+  const [featuredFilter, setFeaturedFilter] = useState<'all' | 'featured' | 'unfeatured'>('all');
+  const [industryFilter, setIndustryFilter] = useState('all');
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(12);
