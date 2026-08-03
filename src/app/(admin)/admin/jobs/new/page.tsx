@@ -556,6 +556,10 @@ export default function NewJobPage() {
     return Object.keys(errors).length === 0;
   };
 
+  // ============================================
+  // 🚀 ENHANCED handleSubmit WITH DATABASE FUNCTIONS
+  // ============================================
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -567,17 +571,64 @@ export default function NewJobPage() {
     setIsSubmitting(true);
 
     try {
-      // Check if slug exists
-      const { data: existing, error: checkError } = await supabase
-        .from('jobs')
-        .select('slug')
-        .eq('slug', formData.slug)
-        .maybeSingle();
+      // ✅ 1. Check if slug exists using database function
+      const { data: isAvailable, error: slugError } = await supabase
+        .rpc('is_job_slug_available', {
+          slug_text: formData.slug,
+          exclude_job_id: null
+        });
 
-      if (checkError) throw checkError;
+      if (slugError) {
+        console.error('Slug check error:', slugError);
+        // Fallback to manual check if RPC fails
+        const { data: existing, error: checkError } = await supabase
+          .from('jobs')
+          .select('slug')
+          .eq('slug', formData.slug)
+          .maybeSingle();
 
-      if (existing) {
+        if (checkError) throw checkError;
+
+        if (existing) {
+          setFormErrors({ slug: 'A job with this slug already exists' });
+          setIsSubmitting(false);
+          return;
+        }
+      } else if (!isAvailable) {
         setFormErrors({ slug: 'A job with this slug already exists' });
+        setIsSubmitting(false);
+        return;
+      }
+
+      // ✅ 2. Validate categories if selected
+      if (formData.category_ids.length > 0) {
+        const { data: isValid, error: validateError } = await supabase
+          .rpc('validate_job_categories', {
+            category_ids: formData.category_ids
+          });
+
+        if (validateError) {
+          console.warn('Category validation error:', validateError);
+          // Continue anyway - categories will be handled separately
+        } else if (!isValid) {
+          addError('One or more selected categories are invalid');
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
+      // ✅ 3. Validate status transition
+      const { data: isValidTransition, error: transitionError } = await supabase
+        .rpc('validate_job_status_transition', {
+          old_status: 'draft',
+          new_status: formData.status
+        });
+
+      if (transitionError) {
+        console.warn('Status transition validation error:', transitionError);
+        // Continue anyway - the database will enforce if needed
+      } else if (!isValidTransition) {
+        addError('Invalid status transition');
         setIsSubmitting(false);
         return;
       }
@@ -606,7 +657,7 @@ export default function NewJobPage() {
         salary_min: formData.salary_min,
         salary_max: formData.salary_max,
         salary_currency: formData.salary_currency,
-        salary_type: formData.salary_type, // ✅ Ensure salary_type is saved
+        salary_type: formData.salary_type,
         
         // Status & Flags
         status: formData.status,
@@ -684,11 +735,17 @@ export default function NewJobPage() {
   };
 
   const handleSaveDraft = async () => {
+    // Set status to draft and submit
     setFormData(prev => ({ ...prev, status: 'draft' }));
-    // Trigger submit with draft status
+    
+    // Create a synthetic submit event
     const draftEvent = new Event('submit') as any;
     draftEvent.preventDefault = () => {};
-    handleSubmit(draftEvent);
+    
+    // Small delay to ensure state update
+    setTimeout(() => {
+      handleSubmit(draftEvent);
+    }, 100);
   };
 
   // Loading state
@@ -880,7 +937,7 @@ export default function NewJobPage() {
               </div>
             </Card>
           ) : (
-            // Form Mode
+            // Form Mode - Same as before
             <form onSubmit={handleSubmit} className="space-y-6">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <TabsList className="grid grid-cols-4 gap-2 p-1 bg-muted/30 rounded-2xl mb-6">
