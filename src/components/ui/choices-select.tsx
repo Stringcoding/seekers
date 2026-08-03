@@ -1,19 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import Choices from 'choices.js';
 import 'choices.js/public/assets/styles/choices.min.css';
-import { cn } from '@/lib/utils/cn';
 
 interface ChoicesSelectProps {
   value?: string;
   onChange?: (value: string) => void;
-  options: { value: string; label: string;[key: string]: any }[];
+  options: { value: string; label: string }[];
   placeholder?: string;
   className?: string;
   disabled?: boolean;
-  searchable?: boolean;
-  clearable?: boolean;
 }
 
 export function ChoicesSelect({
@@ -21,14 +18,11 @@ export function ChoicesSelect({
   onChange,
   options,
   placeholder = 'Select an option...',
-  className,
+  className = '',
   disabled = false,
-  searchable = true,
-  clearable = false,
 }: ChoicesSelectProps) {
-  const selectRef = useRef<HTMLSelectElement | null>(null);
+  const selectRef = useRef<HTMLSelectElement>(null);
   const choicesInstance = useRef<Choices | null>(null);
-  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
     if (!selectRef.current) return;
@@ -39,99 +33,80 @@ export function ChoicesSelect({
       choicesInstance.current = null;
     }
 
-    // Create new Choices instance with FULL classNames
-    const choices = new Choices(selectRef.current, {
-      searchEnabled: searchable,
-      shouldSort: false,
-      placeholderValue: placeholder,
-      placeholder: true,
-      itemSelectText: '',
-      noResultsText: 'No results found',
-      noChoicesText: 'No options available',
-      removeItemButton: clearable,
-      allowHTML: false,
-      classNames: {
-        containerOuter: 'choices glass-select-container',
-        containerInner: 'choices__inner glass-select-inner',
-        input: 'choices__input glass-select-input',
-        inputCloned: 'choices__input--cloned',
-        list: 'choices__list glass-select-list',
-        listItems: 'choices__list--multiple',
-        listSingle: 'choices__list--single',
-        listDropdown: 'choices__list--dropdown glass-select-dropdown',
-        item: 'choices__item glass-select-item',
-        itemSelectable: 'choices__item--selectable',
-        itemDisabled: 'choices__item--disabled',
-        itemChoice: 'choices__item--choice',
-        placeholder: 'choices__placeholder',
-        group: 'choices__group',
-        groupHeading: 'choices__heading',
-        button: 'choices__button',
-        activeState: 'is-active',
-        focusState: 'is-focused',
-        openState: 'is-open',
-        disabledState: 'is-disabled',
-        highlightedState: 'is-highlighted',
-        selectedState: 'is-selected',
-        flippedState: 'is-flipped',
-        loadingState: 'is-loading',
-        noResults: 'has-no-results',
-        noChoices: 'has-no-choices',
-        // ✅ ADD MISSING PROPERTIES
-        description: 'choices__description',
-        invalidState: 'is-invalid',
-        notice: 'choices__notice',
-        addChoice: 'choices__add-choice',
-      },
-    });
+    try {
+      // Create Choices instance with minimal config
+      const choices = new Choices(selectRef.current, {
+        searchEnabled: false,
+        shouldSort: false,
+        placeholderValue: placeholder,
+        placeholder: true,
+        itemSelectText: '',
+        noResultsText: 'No results found',
+        noChoicesText: 'No options available',
+        removeItemButton: false,
+        allowHTML: false,
+        renderSelectedChoices: 'auto',
+      });
 
-    choicesInstance.current = choices;
-    setIsReady(true);
+      choicesInstance.current = choices;
 
-    // Set initial value
-    if (value) {
-      choices.setChoiceByValue(value);
-    }
-
-    // Listen for changes
-    selectRef.current.addEventListener('change', (e) => {
-      const target = e.target as HTMLSelectElement;
-      if (onChange) {
-        onChange(target.value);
+      // Set initial value
+      if (value) {
+        choices.setChoiceByValue(value);
       }
-    });
+
+      // Handle change events
+      selectRef.current.addEventListener('change', (e) => {
+        const target = e.target as HTMLSelectElement;
+        if (onChange) {
+          onChange(target.value);
+        }
+      });
+    } catch (error) {
+      console.error('Choices.js initialization error:', error);
+    }
 
     return () => {
       if (choicesInstance.current) {
-        choicesInstance.current.destroy();
+        try {
+          choicesInstance.current.destroy();
+        } catch (e) {
+          // Ignore destroy errors
+        }
         choicesInstance.current = null;
       }
     };
-  }, [options, placeholder, searchable, clearable, disabled]);
+  }, [options, placeholder, disabled]);
 
   // Update value when prop changes
   useEffect(() => {
-    if (!choicesInstance.current || !isReady) return;
-    if (value !== undefined) {
-      choicesInstance.current.setChoiceByValue(value || '');
+    if (!choicesInstance.current || !value) return;
+    try {
+      choicesInstance.current.setChoiceByValue(value);
+    } catch (e) {
+      // Ignore
     }
-  }, [value, isReady]);
+  }, [value]);
 
   // Update disabled state
   useEffect(() => {
-    if (!choicesInstance.current || !isReady) return;
-    if (disabled) {
-      choicesInstance.current.disable();
-    } else {
-      choicesInstance.current.enable();
+    if (!choicesInstance.current) return;
+    try {
+      if (disabled) {
+        choicesInstance.current.disable();
+      } else {
+        choicesInstance.current.enable();
+      }
+    } catch (e) {
+      // Ignore
     }
-  }, [disabled, isReady]);
+  }, [disabled]);
 
   return (
-    <div className={cn('w-full', className)}>
+    <div className={`w-full ${className}`}>
       <select
         ref={selectRef}
-        className="hidden"
+        className="w-full h-12 rounded-2xl bg-background/60 border border-white/10 px-4 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
         disabled={disabled}
       >
         <option value="">{placeholder}</option>
