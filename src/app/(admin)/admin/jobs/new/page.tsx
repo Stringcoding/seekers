@@ -73,11 +73,8 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
-// Add this import
+// ✅ Use ChoicesSelect instead of shadcn Select
 import { ChoicesSelect } from '@/components/ui/choices-select';
-
-// Remove the shadcn Select imports
-// Remove: Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 import {
   Tabs,
   TabsContent,
@@ -1167,7 +1164,7 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Listing Status
                             </label>
-                            {/* REPLACE the Status Select with: */}
+                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
                               value={formData.status}
                               onChange={(value) => handleFormChange('status', value)}
@@ -1250,7 +1247,7 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Employment Type <span className="text-destructive">*</span>
                             </label>
-                            {/* REPLACE the Employment Type Select with: */}
+                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
                               value={formData.employment_type}
                               onChange={(value) => handleFormChange('employment_type', value)}
@@ -1270,15 +1267,15 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Experience Level
                             </label>
-                            {/* REPLACE the Employment Type Select with: */}
+                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
-                              value={formData.employment_type}
-                              onChange={(value) => handleFormChange('employment_type', value)}
-                              options={EMPLOYMENT_TYPES.map((t) => ({
-                                value: t.value,
-                                label: `${t.icon} ${t.label}`,
+                              value={formData.experience_level}
+                              onChange={(value) => handleFormChange('experience_level', value)}
+                              options={EXPERIENCE_LEVELS.map((l) => ({
+                                value: l.value,
+                                label: `${l.icon} ${l.label}`,
                               }))}
-                              placeholder="Select employment type..."
+                              placeholder="Select experience level..."
                               className="h-12 w-full"
                             />
                           </div>
@@ -1510,7 +1507,7 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Payment Type
                             </label>
-                            {/* REPLACE the Payment Type Select with: */}
+                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
                               value={formData.payment_type}
                               onChange={(value) => handleFormChange('payment_type', value)}
@@ -1527,7 +1524,7 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Project Type
                             </label>
-                            {/* REPLACE the Project Type Select with: */}
+                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
                               value={formData.project_type}
                               onChange={(value) => handleFormChange('project_type', value)}
@@ -1544,7 +1541,7 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Estimated Duration
                             </label>
-                            {/* REPLACE the Duration Select with: */}
+                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
                               value={formData.duration}
                               onChange={(value) => handleFormChange('duration', value)}
@@ -1597,7 +1594,7 @@ export default function NewJobPage() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Currency
                           </label>
-                          {/* REPLACE the Currency Select with: */}
+                          {/* ✅ REPLACED with ChoicesSelect */}
                           <ChoicesSelect
                             value={formData.salary_currency}
                             onChange={(value) => handleFormChange('salary_currency', value)}
@@ -1654,15 +1651,15 @@ export default function NewJobPage() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Pay Period / Type
                           </label>
-                          {/* REPLACE the Payment Type Select with: */}
+                          {/* ✅ REPLACED with ChoicesSelect */}
                           <ChoicesSelect
-                            value={formData.payment_type}
-                            onChange={(value) => handleFormChange('payment_type', value)}
-                            options={PAYMENT_TYPES.map((t) => ({
+                            value={formData.salary_type}
+                            onChange={(value) => handleFormChange('salary_type', value)}
+                            options={SALARY_TYPES.map((t) => ({
                               value: t.value,
-                              label: `${t.icon} ${t.label}`,
+                              label: `${t.icon} ${t.label} (${t.suffix})`,
                             }))}
-                            placeholder="Select payment type..."
+                            placeholder="Select salary type..."
                             className="h-12 w-full"
                           />
                           <p className="text-xs text-muted-foreground mt-2 font-medium">
@@ -1689,7 +1686,7 @@ export default function NewJobPage() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Minimum Education Level
                           </label>
-                          {/* REPLACE the Education Level Select with: */}
+                          {/* ✅ REPLACED with ChoicesSelect */}
                           <ChoicesSelect
                             value={formData.min_education}
                             onChange={(value) => handleFormChange('min_education', value)}
@@ -1706,7 +1703,7 @@ export default function NewJobPage() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Team Size
                           </label>
-                          {/* REPLACE the Team Size Select with: */}
+                          {/* ✅ REPLACED with ChoicesSelect */}
                           <ChoicesSelect
                             value={formData.team_size}
                             onChange={(value) => handleFormChange('team_size', value)}
