@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -43,7 +43,7 @@ import {
   Copy,
   Link2,
   Upload,
-  Image,
+  Image as ImageIcon,
   Trash2,
   Plus,
   Minus,
@@ -59,8 +59,7 @@ import {
   Flame,
   Star,
   Wand2,
-  Sparkle,
-  ZapIcon
+  Sparkle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -260,12 +259,6 @@ const ALERT_FREQUENCY_OPTIONS = [
   { value: 'weekly', label: 'Weekly Overview' },
 ];
 
-const BACKUP_FREQUENCY_OPTIONS = [
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-];
-
 // ============================================
 // COMPONENT
 // ============================================
@@ -378,14 +371,14 @@ export default function AdminSettingsPage() {
     }
   }, [user, authLoading, isAdmin, router, addError]);
 
-  // Load settings
+  // Load settings & audit logs
   useEffect(() => {
     if (!isAdmin) return;
     fetchSettings();
     fetchAuditLogs();
   }, [isAdmin]);
 
-  // Calculate form progress
+  // Calculate form completion progress
   useEffect(() => {
     const requiredFields = [
       settings.site_name,
@@ -448,13 +441,14 @@ export default function AdminSettingsPage() {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      // Log audit trail
-      await supabase.from('admin_audit_logs').insert({
-        admin_id: user?.id,
-        action: 'settings_updated',
-        details: { sections: [activeSection] },
-        ip_address: 'N/A',
-      });
+      if (settings.audit_log_enabled) {
+        await supabase.from('admin_audit_logs').insert({
+          admin_id: user?.id,
+          action: 'settings_updated',
+          details: { sections: [activeSection] },
+          ip_address: 'N/A',
+        });
+      }
 
       const { error } = await supabase
         .from('platform_settings')
@@ -462,7 +456,8 @@ export default function AdminSettingsPage() {
 
       if (error) throw error;
 
-      addSuccess('✅ Settings saved successfully!');
+      addSuccess('Settings saved successfully!');
+      fetchAuditLogs();
     } catch (error: any) {
       console.error('Error saving settings:', error);
       addError(error.message || 'Failed to save settings');
@@ -474,7 +469,6 @@ export default function AdminSettingsPage() {
   const handleTestEmail = async () => {
     setIsTestingEmail(true);
     try {
-      // Log audit trail
       await supabase.from('admin_audit_logs').insert({
         admin_id: user?.id,
         action: 'email_test_sent',
@@ -483,7 +477,7 @@ export default function AdminSettingsPage() {
       });
 
       await new Promise((resolve) => setTimeout(resolve, 1000));
-      addSuccess('✅ Test notification sent successfully!');
+      addSuccess('Test notification sent successfully!');
     } catch (error: any) {
       addError('Failed to send test email');
     } finally {
@@ -504,7 +498,7 @@ export default function AdminSettingsPage() {
       });
 
       await new Promise((resolve) => setTimeout(resolve, 1200));
-      addSuccess('✅ System cache purged successfully!');
+      addSuccess('System cache purged successfully!');
     } catch (error: any) {
       addError('Failed to clear system cache');
     } finally {
@@ -565,7 +559,6 @@ export default function AdminSettingsPage() {
     setSettings((prev) => ({ ...prev, [field]: value }));
   };
 
-  // Section items configuration
   const sections = [
     { id: 'general', label: 'General', icon: <Globe className="h-4 w-4" /> },
     { id: 'features', label: 'Feature Flags', icon: <Rocket className="h-4 w-4" /> },
@@ -579,7 +572,6 @@ export default function AdminSettingsPage() {
     { id: 'audit', label: 'Audit Logs', icon: <Server className="h-4 w-4" /> },
   ];
 
-  // Toggle Switch Component
   const ToggleSwitch = ({
     checked,
     onChange,
@@ -622,7 +614,6 @@ export default function AdminSettingsPage() {
     </div>
   );
 
-  // Loading Skeleton
   if (isLoading || authLoading) {
     return (
       <div className="container max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
@@ -638,7 +629,6 @@ export default function AdminSettingsPage() {
     );
   }
 
-  // Not Admin View
   if (!isAdmin) {
     return (
       <div className="container max-w-md mx-auto px-4 py-20 text-center">
@@ -661,7 +651,6 @@ export default function AdminSettingsPage() {
   return (
     <TooltipProvider>
       <div className="min-h-screen relative overflow-hidden bg-background/50">
-        {/* Background Ambient Glows */}
         <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
           <div className="absolute top-10 left-10 w-96 h-96 bg-primary/10 rounded-full blur-[120px]" />
           <div className="absolute bottom-10 right-10 w-96 h-96 bg-purple-600/10 rounded-full blur-[120px]" />
@@ -669,7 +658,6 @@ export default function AdminSettingsPage() {
         </div>
 
         <div className="container max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-          {/* Header Bar */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-card/40 backdrop-blur-xl border border-border/50 shadow-xl">
             <div className="space-y-1">
               <div className="flex items-center gap-2.5">
@@ -734,7 +722,6 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          {/* Mobile Navigation */}
           <div className="lg:hidden flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
             {sections.map((section) => (
               <button
@@ -753,9 +740,7 @@ export default function AdminSettingsPage() {
             ))}
           </div>
 
-          {/* Main Grid */}
           <div className="grid lg:grid-cols-4 gap-6 items-start">
-            {/* Sidebar */}
             <div className="hidden lg:block lg:col-span-1">
               <Card className="p-3 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl sticky top-24 space-y-1">
                 <div className="px-3 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground/80">
@@ -791,9 +776,7 @@ export default function AdminSettingsPage() {
               </Card>
             </div>
 
-            {/* Content Area */}
             <div className="lg:col-span-3 space-y-6">
-              {/* General Settings */}
               {activeSection === 'general' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
                   <div className="flex items-center gap-3 border-b border-border/40 pb-4">
@@ -899,7 +882,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* Feature Flags */}
               {activeSection === 'features' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
                   <div className="flex items-center gap-3 border-b border-border/40 pb-4">
@@ -966,7 +948,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* Job Settings */}
               {activeSection === 'jobs' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
                   <div className="flex items-center gap-3 border-b border-border/40 pb-4">
@@ -1075,7 +1056,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* Notification Settings */}
               {activeSection === 'notifications' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
                   <div className="flex items-center gap-3 border-b border-border/40 pb-4">
@@ -1153,7 +1133,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* Security Settings */}
               {activeSection === 'security' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
                   <div className="flex items-center gap-3 border-b border-border/40 pb-4">
@@ -1276,7 +1255,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* Branding Settings */}
               {activeSection === 'branding' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
                   <div className="flex items-center gap-3 border-b border-border/40 pb-4">
@@ -1388,7 +1366,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* Maintenance Settings */}
               {activeSection === 'maintenance' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
                   <div className="flex items-center gap-3 border-b border-border/40 pb-4">
@@ -1453,7 +1430,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* Integrations Settings */}
               {activeSection === 'integrations' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
                   <div className="flex items-center gap-3 border-b border-border/40 pb-4">
@@ -1552,7 +1528,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* SEO Settings */}
               {activeSection === 'seo' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
                   <div className="flex items-center gap-3 border-b border-border/40 pb-4">
@@ -1619,7 +1594,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* Audit Logs */}
               {activeSection === 'audit' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
                   <div className="flex items-center gap-3 border-b border-border/40 pb-4">
@@ -1706,7 +1680,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* Save Button */}
               <div className="flex justify-end pt-2">
                 <Button
                   onClick={handleSave}
@@ -1731,7 +1704,6 @@ export default function AdminSettingsPage() {
         </div>
       </div>
 
-      {/* Audit Log Dialog */}
       <Dialog open={showAuditDialog} onOpenChange={setShowAuditDialog}>
         <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
