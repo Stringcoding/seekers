@@ -61,7 +61,6 @@ import {
   Check
 } from 'lucide-react';
 
-// ✅ NO Select imports - all native selects
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -196,18 +195,17 @@ const SORT_OPTIONS = [
 
 const ITEMS_PER_PAGE_OPTIONS = [12, 24, 48];
 
-// Industry colors for badges
 const INDUSTRY_COLORS: Record<string, string> = {
-  'ai-ml': 'bg-purple-500/10 text-purple-500 border-purple-500/20',
-  'data-science': 'bg-blue-500/10 text-blue-500 border-blue-500/20',
-  'software': 'bg-green-500/10 text-green-500 border-green-500/20',
-  'cloud': 'bg-sky-500/10 text-sky-500 border-sky-500/20',
-  'cybersecurity': 'bg-red-500/10 text-red-500 border-red-500/20',
-  'robotics': 'bg-orange-500/10 text-orange-500 border-orange-500/20',
-  'computer-vision': 'bg-indigo-500/10 text-indigo-500 border-indigo-500/20',
-  'nlp': 'bg-pink-500/10 text-pink-500 border-pink-500/20',
-  'automation': 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-  'other': 'bg-gray-500/10 text-gray-500 border-gray-500/20',
+  'ai-ml': 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+  'data-science': 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
+  'software': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+  'cloud': 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
+  'cybersecurity': 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
+  'robotics': 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+  'computer-vision': 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20',
+  'nlp': 'bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-500/20',
+  'automation': 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20',
+  'other': 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
 };
 
 // ============================================
@@ -220,10 +218,8 @@ export default function AdminCompaniesPage() {
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
-  // Refs
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // State
   const [companies, setCompanies] = useState<Company[]>([]);
   const [filteredCompanies, setFilteredCompanies] = useState<Company[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -231,7 +227,6 @@ export default function AdminCompaniesPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   
-  // Search & Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -245,13 +240,11 @@ export default function AdminCompaniesPage() {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [showFilters, setShowFilters] = useState(false);
   
-  // Pagination & Selection
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(12);
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
   const [isBulkActionLoading, setIsBulkActionLoading] = useState(false);
   
-  // Modal states
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
@@ -259,7 +252,6 @@ export default function AdminCompaniesPage() {
   const [companyToDelete, setCompanyToDelete] = useState<string | null>(null);
   const [isBulkDeleteDialogOpen, setIsBulkDeleteDialogOpen] = useState(false);
 
-  // Form state
   const [formData, setFormData] = useState<Partial<Company>>({
     name: '',
     slug: '',
@@ -278,7 +270,6 @@ export default function AdminCompaniesPage() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Debounce Search
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchQuery);
@@ -286,7 +277,6 @@ export default function AdminCompaniesPage() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Auth Guard
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
@@ -294,18 +284,15 @@ export default function AdminCompaniesPage() {
     }
   }, [user, authLoading, isAdmin, router, addError]);
 
-  // Fetch data
   useEffect(() => {
     if (!isAdmin) return;
     fetchData();
   }, [isAdmin, debouncedSearch, filters, sortBy, sortOrder]);
 
-  // Reset page on filter change
   useEffect(() => {
     setCurrentPage(1);
   }, [debouncedSearch, filters, sortBy, sortOrder]);
 
-  // Filter and sort companies locally
   useEffect(() => {
     let result = [...companies];
 
@@ -718,7 +705,6 @@ export default function AdminCompaniesPage() {
     }
   };
 
-  // Bulk Operations
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
       setSelectedCompanies(paginatedCompanies.map(c => c.id));
@@ -919,14 +905,12 @@ export default function AdminCompaniesPage() {
     setFormErrors({});
   };
 
-  // Pagination
   const totalPages = Math.ceil(filteredCompanies.length / itemsPerPage) || 1;
   const paginatedCompanies = filteredCompanies.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
 
-  // Render helpers
   const getIndustryColor = (industry: string) => {
     return INDUSTRY_COLORS[industry] || INDUSTRY_COLORS['other'];
   };
@@ -938,116 +922,118 @@ export default function AdminCompaniesPage() {
 
   if (isLoading || authLoading) {
     return (
-      <div className="min-h-screen p-6 md:p-10 space-y-8 max-w-7xl mx-auto">
-        <Skeleton className="h-16 w-full rounded-2xl" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[...Array(8)].map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
+      <div className="min-h-screen p-4 sm:p-6 md:p-10 space-y-6 max-w-7xl mx-auto">
+        <Skeleton className="h-24 w-full rounded-3xl" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          {[...Array(8)].map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
         </div>
-        <Skeleton className="h-64 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-3xl" />
       </div>
     );
   }
 
   return (
     <TooltipProvider>
-      <div className="min-h-screen p-4 sm:p-6 md:p-10 space-y-8 max-w-7xl mx-auto">
+      <div className="min-h-screen p-4 sm:p-6 md:p-10 space-y-8 max-w-7xl mx-auto bg-gradient-to-b from-background via-background/95 to-muted/20">
         
         {/* Header */}
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 rounded-3xl bg-card/40 backdrop-blur-xl border border-border/40 shadow-xl">
-          <div className="flex items-center gap-4">
-            <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-              <Building2 className="h-8 w-8" />
+        <header className="relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-2xl border border-border/50 shadow-2xl shadow-primary/5">
+          <div className="absolute -right-20 -top-20 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="flex items-center gap-5 relative z-10">
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 text-primary shadow-inner">
+              <Building2 className="h-8 w-8 sm:h-9 sm:w-9" />
             </div>
             <div>
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Company Hub</h1>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                Manage AI companies, badges, and platform listings
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">Company Hub</h1>
+              <p className="text-sm text-muted-foreground mt-1">
+                Manage AI companies, verification badges, and platform listings
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap relative z-10">
             <Button 
               variant="outline" 
               onClick={handleExportCSV} 
               disabled={isExporting || filteredCompanies.length === 0} 
-              className="rounded-xl gap-2"
+              className="rounded-xl gap-2 h-11 px-4 bg-background/50 backdrop-blur-md border-border/60 hover:bg-muted/60 transition-all shadow-sm"
             >
-              {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              Export
+              {isExporting ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Download className="h-4 w-4 text-muted-foreground" />}
+              <span className="font-medium text-xs sm:text-sm">Export</span>
             </Button>
             <Button 
               variant="outline" 
               onClick={handleRefresh} 
               disabled={isRefreshing} 
-              className="rounded-xl gap-2"
+              className="rounded-xl gap-2 h-11 px-4 bg-background/50 backdrop-blur-md border-border/60 hover:bg-muted/60 transition-all shadow-sm"
             >
-              <RefreshCw className={cn('h-4 w-4', isRefreshing && 'animate-spin')} />
-              Refresh
+              <RefreshCw className={cn('h-4 w-4 text-muted-foreground', isRefreshing && 'animate-spin')} />
+              <span className="font-medium text-xs sm:text-sm">Refresh</span>
             </Button>
             <Button 
               onClick={openCreateModal} 
-              className="rounded-xl gap-2"
+              className="rounded-xl gap-2 h-11 px-5 shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all font-semibold"
             >
               <Plus className="h-4 w-4" />
-              Add Company
+              <span className="text-xs sm:text-sm">Add Company</span>
             </Button>
           </div>
         </header>
 
         {/* Stats */}
         {stats && (
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
-            <Card className="p-4 bg-card/30 backdrop-blur-md border-border/40">
-              <p className="text-xs text-muted-foreground">Total</p>
-              <p className="text-2xl font-bold mt-1">{stats.total}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4">
+            <Card className="p-4 bg-card/40 backdrop-blur-xl border-border/50 shadow-sm hover:shadow-md transition-all rounded-2xl flex flex-col justify-between">
+              <p className="text-xs font-medium text-muted-foreground">Total</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight mt-2">{stats.total}</p>
             </Card>
-            <Card className="p-4 bg-emerald-500/5 border-emerald-500/20">
-              <p className="text-xs text-muted-foreground">Verified</p>
-              <p className="text-2xl font-bold text-emerald-500 mt-1">{stats.verified}</p>
+            <Card className="p-4 bg-emerald-500/5 backdrop-blur-xl border-emerald-500/20 shadow-sm hover:shadow-md transition-all rounded-2xl flex flex-col justify-between">
+              <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">Verified</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 mt-2">{stats.verified}</p>
             </Card>
-            <Card className="p-4 bg-amber-500/5 border-amber-500/20">
-              <p className="text-xs text-muted-foreground">Featured</p>
-              <p className="text-2xl font-bold text-amber-500 mt-1">{stats.featured}</p>
+            <Card className="p-4 bg-amber-500/5 backdrop-blur-xl border-amber-500/20 shadow-sm hover:shadow-md transition-all rounded-2xl flex flex-col justify-between">
+              <p className="text-xs font-medium text-amber-600 dark:text-amber-400">Featured</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400 mt-2">{stats.featured}</p>
             </Card>
-            <Card className="p-4 bg-blue-500/5 border-blue-500/20">
-              <p className="text-xs text-muted-foreground">With Jobs</p>
-              <p className="text-2xl font-bold text-blue-500 mt-1">{stats.with_jobs}</p>
+            <Card className="p-4 bg-blue-500/5 backdrop-blur-xl border-blue-500/20 shadow-sm hover:shadow-md transition-all rounded-2xl flex flex-col justify-between">
+              <p className="text-xs font-medium text-blue-600 dark:text-blue-400">With Jobs</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-blue-600 dark:text-blue-400 mt-2">{stats.with_jobs}</p>
             </Card>
-            <Card className="p-4 bg-purple-500/5 border-purple-500/20">
-              <p className="text-xs text-muted-foreground">Total Jobs</p>
-              <p className="text-2xl font-bold text-purple-500 mt-1">{stats.total_jobs}</p>
+            <Card className="p-4 bg-purple-500/5 backdrop-blur-xl border-purple-500/20 shadow-sm hover:shadow-md transition-all rounded-2xl flex flex-col justify-between">
+              <p className="text-xs font-medium text-purple-600 dark:text-purple-400">Total Jobs</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-purple-600 dark:text-purple-400 mt-2">{stats.total_jobs}</p>
             </Card>
-            <Card className="p-4 bg-indigo-500/5 border-indigo-500/20">
-              <p className="text-xs text-muted-foreground">Applications</p>
-              <p className="text-2xl font-bold text-indigo-500 mt-1">{stats.total_applications}</p>
+            <Card className="p-4 bg-indigo-500/5 backdrop-blur-xl border-indigo-500/20 shadow-sm hover:shadow-md transition-all rounded-2xl flex flex-col justify-between">
+              <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">Applications</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-indigo-600 dark:text-indigo-400 mt-2">{stats.total_applications}</p>
             </Card>
-            <Card className="p-4 bg-sky-500/5 border-sky-500/20">
-              <p className="text-xs text-muted-foreground">Views</p>
-              <p className="text-2xl font-bold text-sky-500 mt-1">{stats.total_views}</p>
+            <Card className="p-4 bg-sky-500/5 backdrop-blur-xl border-sky-500/20 shadow-sm hover:shadow-md transition-all rounded-2xl flex flex-col justify-between">
+              <p className="text-xs font-medium text-sky-600 dark:text-sky-400">Views</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-sky-600 dark:text-sky-400 mt-2">{stats.total_views}</p>
             </Card>
-            <Card className="p-4 bg-rose-500/5 border-rose-500/20">
-              <p className="text-xs text-muted-foreground">This Week</p>
-              <p className="text-2xl font-bold text-rose-500 mt-1">{stats.new_this_week}</p>
+            <Card className="p-4 bg-rose-500/5 backdrop-blur-xl border-rose-500/20 shadow-sm hover:shadow-md transition-all rounded-2xl flex flex-col justify-between">
+              <p className="text-xs font-medium text-rose-600 dark:text-rose-400">This Week</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400 mt-2">{stats.new_this_week}</p>
             </Card>
           </div>
         )}
 
         {/* Bulk Actions */}
         {selectedCompanies.length > 0 && (
-          <div className="flex items-center justify-between p-4 rounded-2xl bg-primary/10 border border-primary/20 animate-in fade-in-50">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-primary/10 backdrop-blur-xl border border-primary/20 shadow-lg animate-in fade-in-50 slide-in-from-top-2">
             <div className="flex items-center gap-3">
-              <Badge variant="secondary" className="rounded-lg px-3 py-1.5 text-sm font-semibold">
+              <Badge variant="secondary" className="rounded-xl px-3.5 py-1.5 text-sm font-semibold bg-primary text-primary-foreground shadow-sm">
                 {selectedCompanies.length} selected
               </Badge>
+              <span className="text-xs text-muted-foreground hidden sm:inline">Perform bulk operations on selected companies</span>
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
               <Button
                 variant="outline"
                 size="sm"
                 disabled={isBulkActionLoading}
                 onClick={() => handleBulkVerify(true)}
-                className="rounded-xl gap-1 text-xs"
+                className="rounded-xl gap-1.5 text-xs bg-background/80 hover:bg-emerald-500/10 hover:text-emerald-600 hover:border-emerald-500/30 transition-all"
               >
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                 Verify
@@ -1057,7 +1043,7 @@ export default function AdminCompaniesPage() {
                 size="sm"
                 disabled={isBulkActionLoading}
                 onClick={() => handleBulkVerify(false)}
-                className="rounded-xl gap-1 text-xs"
+                className="rounded-xl gap-1.5 text-xs bg-background/80 hover:bg-amber-500/10 hover:text-amber-600 hover:border-amber-500/30 transition-all"
               >
                 <X className="h-3.5 w-3.5 text-amber-500" />
                 Unverify
@@ -1067,7 +1053,7 @@ export default function AdminCompaniesPage() {
                 size="sm"
                 disabled={isBulkActionLoading}
                 onClick={() => handleBulkFeature(true)}
-                className="rounded-xl gap-1 text-xs"
+                className="rounded-xl gap-1.5 text-xs bg-background/80 hover:bg-amber-500/10 hover:text-amber-600 hover:border-amber-500/30 transition-all"
               >
                 <Star className="h-3.5 w-3.5 text-amber-500" />
                 Feature
@@ -1077,7 +1063,7 @@ export default function AdminCompaniesPage() {
                 size="sm"
                 disabled={isBulkActionLoading}
                 onClick={() => setIsBulkDeleteDialogOpen(true)}
-                className="rounded-xl gap-1 text-xs"
+                className="rounded-xl gap-1.5 text-xs shadow-sm"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Delete All
@@ -1087,122 +1073,131 @@ export default function AdminCompaniesPage() {
         )}
 
         {/* Filters & Search */}
-        <Card className="p-4 bg-card/40 backdrop-blur-xl border-border/40">
+        <Card className="p-4 sm:p-6 bg-card/50 backdrop-blur-2xl border-border/50 shadow-xl rounded-3xl space-y-4">
           <div className="flex flex-col lg:flex-row items-center gap-4">
-            <div className="relative w-full lg:w-96">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <div className="relative w-full lg:w-[420px]">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search companies, slugs, or locations..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 rounded-xl bg-background/50"
+                className="pl-11 h-12 rounded-2xl bg-background/60 border-border/60 focus-visible:ring-2 focus-visible:ring-primary/30 transition-all text-sm shadow-sm"
               />
             </div>
 
-            <Button
-              variant="outline"
-              onClick={() => setShowFilters(!showFilters)}
-              className="rounded-xl gap-2 shrink-0"
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-              Filters
-              <Badge variant="secondary" className="ml-1 rounded-full px-2 py-0 text-[10px]">
-                {Object.values(filters).filter(v => v !== 'all').length}
-              </Badge>
-            </Button>
+            <div className="flex items-center gap-3 w-full lg:w-auto lg:ml-auto flex-wrap sm:flex-nowrap justify-between sm:justify-end">
+              <Button
+                variant="outline"
+                onClick={() => setShowFilters(!showFilters)}
+                className={cn(
+                  'rounded-2xl gap-2 h-12 px-4 bg-background/60 border-border/60 transition-all shadow-sm',
+                  showFilters && 'border-primary/50 bg-primary/5 text-primary'
+                )}
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+                <span className="text-sm font-medium">Filters</span>
+                <Badge variant="secondary" className="ml-1 rounded-full px-2 py-0 text-[11px] bg-primary/10 text-primary">
+                  {Object.values(filters).filter(v => v !== 'all').length}
+                </Badge>
+              </Button>
 
-            <div className="flex bg-background/40 border border-border/40 rounded-xl p-1 shrink-0">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={cn(
-                  'p-2 rounded-lg transition-all',
-                  viewMode === 'grid' && 'bg-primary text-primary-foreground'
-                )}
+              <div className="flex bg-background/60 border border-border/60 rounded-2xl p-1 shadow-sm shrink-0">
+                <button
+                  onClick={() => setViewMode('grid')}
+                  className={cn(
+                    'p-2.5 rounded-xl transition-all duration-200',
+                    viewMode === 'grid' && 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
+                  )}
+                  title="Grid view"
+                >
+                  <Grid className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setViewMode('list')}
+                  className={cn(
+                    'p-2.5 rounded-xl transition-all duration-200',
+                    viewMode === 'list' && 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
+                  )}
+                  title="List view"
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="relative w-full sm:w-auto">
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="w-full sm:w-auto h-12 bg-background/60 border border-border/60 rounded-2xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all appearance-none cursor-pointer pr-10 shadow-sm font-medium"
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      Sort: {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
+                className="rounded-2xl h-12 w-12 bg-background/60 border-border/60 shrink-0 shadow-sm hover:bg-muted/60 transition-all font-semibold"
+                title="Toggle sort order"
               >
-                <Grid className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={cn(
-                  'p-2 rounded-lg transition-all',
-                  viewMode === 'list' && 'bg-primary text-primary-foreground'
-                )}
-              >
-                <List className="h-4 w-4" />
-              </button>
+                {sortOrder === 'asc' ? '↑' : '↓'}
+              </Button>
             </div>
-
-            {/* ✅ SORT BY - NATIVE SELECT */}
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="bg-background/50 border border-border/40 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 shrink-0"
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
-              className="rounded-xl shrink-0"
-            >
-              {sortOrder === 'asc' ? '↑' : '↓'}
-            </Button>
           </div>
 
-          {/* Expanded Filters - ALL NATIVE SELECTS */}
+          {/* Expanded Filters */}
           {showFilters && (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4 pt-4 border-t border-border/30 animate-in slide-in-from-top-2">
-              <div>
-                <Label className="text-xs font-medium text-muted-foreground">Verification</Label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-border/40 animate-in slide-in-from-top-2 duration-300">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Verification</Label>
                 <select
                   value={filters.verified}
                   onChange={(e) => setFilters(prev => ({ ...prev, verified: e.target.value as any }))}
-                  className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none"
+                  className="w-full bg-background/60 border border-border/60 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all appearance-none cursor-pointer shadow-sm"
                 >
-                  <option value="all">All</option>
+                  <option value="all">All Statuses</option>
                   <option value="verified">Verified Only</option>
                   <option value="unverified">Unverified Only</option>
                 </select>
               </div>
 
-              <div>
-                <Label className="text-xs font-medium text-muted-foreground">Featured</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Featured</Label>
                 <select
                   value={filters.featured}
                   onChange={(e) => setFilters(prev => ({ ...prev, featured: e.target.value as any }))}
-                  className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none"
+                  className="w-full bg-background/60 border border-border/60 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all appearance-none cursor-pointer shadow-sm"
                 >
-                  <option value="all">All</option>
+                  <option value="all">All Listings</option>
                   <option value="featured">Featured Only</option>
                   <option value="unfeatured">Unfeatured Only</option>
                 </select>
               </div>
 
-              <div>
-                <Label className="text-xs font-medium text-muted-foreground">Jobs</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Active Jobs</Label>
                 <select
                   value={filters.hasJobs}
                   onChange={(e) => setFilters(prev => ({ ...prev, hasJobs: e.target.value as any }))}
-                  className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none"
+                  className="w-full bg-background/60 border border-border/60 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all appearance-none cursor-pointer shadow-sm"
                 >
-                  <option value="all">All</option>
-                  <option value="has-jobs">Has Jobs</option>
-                  <option value="no-jobs">No Jobs</option>
+                  <option value="all">All Companies</option>
+                  <option value="has-jobs">Has Active Jobs</option>
+                  <option value="no-jobs">No Active Jobs</option>
                 </select>
               </div>
 
-              <div>
-                <Label className="text-xs font-medium text-muted-foreground">Industry</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Industry</Label>
                 <select
                   value={filters.industry}
                   onChange={(e) => setFilters(prev => ({ ...prev, industry: e.target.value }))}
-                  className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none"
+                  className="w-full bg-background/60 border border-border/60 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all appearance-none cursor-pointer shadow-sm"
                 >
                   <option value="all">All Industries</option>
                   {INDUSTRY_OPTIONS.map(industry => (
@@ -1216,28 +1211,28 @@ export default function AdminCompaniesPage() {
           )}
         </Card>
 
-        {/* Select All */}
+        {/* Select All Bar */}
         {paginatedCompanies.length > 0 && (
-          <div className="flex items-center justify-between px-2 text-xs text-muted-foreground">
-            <label className="flex items-center gap-2 cursor-pointer select-none">
+          <div className="flex items-center justify-between px-3 text-xs font-medium text-muted-foreground">
+            <label className="flex items-center gap-2.5 cursor-pointer select-none hover:text-foreground transition-colors">
               <input
                 type="checkbox"
                 checked={selectedCompanies.length === paginatedCompanies.length && paginatedCompanies.length > 0}
                 onChange={(e) => handleSelectAll(e.target.checked)}
-                className="rounded border-border text-primary focus:ring-primary h-4 w-4"
+                className="rounded border-border text-primary focus:ring-primary h-4 w-4 cursor-pointer"
               />
               <span>Select all on this page ({paginatedCompanies.length})</span>
             </label>
-            <span>
-              Showing {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, filteredCompanies.length)} of {filteredCompanies.length}
+            <span className="bg-card/50 px-3 py-1 rounded-full border border-border/40 shadow-xs">
+              Showing <span className="font-semibold text-foreground">{(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, filteredCompanies.length)}</span> of <span className="font-semibold text-foreground">{filteredCompanies.length}</span>
             </span>
           </div>
         )}
 
-        {/* Company Grid/List */}
+        {/* Company Grid/List View */}
         {paginatedCompanies.length > 0 ? (
           viewMode === 'grid' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {paginatedCompanies.map(company => {
                 const isSelected = selectedCompanies.includes(company.id);
                 const industryColor = company.industry ? getIndustryColor(company.industry) : '';
@@ -1246,60 +1241,59 @@ export default function AdminCompaniesPage() {
                   <Card
                     key={company.id}
                     className={cn(
-                      'group overflow-hidden transition-all duration-300 hover:shadow-xl',
-                      'bg-card/30 backdrop-blur-xl border-border/40',
-                      isSelected && 'border-primary/50 bg-primary/5 shadow-lg'
+                      'group relative overflow-hidden transition-all duration-300 hover:shadow-2xl hover:-translate-y-1',
+                      'bg-card/40 backdrop-blur-xl border-border/50 rounded-3xl p-6 flex flex-col justify-between',
+                      isSelected && 'border-primary/60 bg-primary/5 shadow-xl ring-2 ring-primary/20'
                     )}
                   >
-                    <div className="p-6">
-                      {/* Selection Checkbox */}
-                      <div className="flex items-start justify-between mb-4">
+                    <div className="space-y-4">
+                      {/* Top Bar inside Card */}
+                      <div className="flex items-start justify-between">
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleSelectCompany(company.id)}
-                          className="rounded border-border/60 text-primary focus:ring-primary h-4 w-4 cursor-pointer"
+                          className="rounded border-border/60 text-primary focus:ring-primary h-4 w-4 cursor-pointer mt-1"
                         />
                         
-                        {/* Actions Dropdown */}
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button 
                               variant="ghost" 
                               size="icon" 
-                              className="h-8 w-8 rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary/10"
+                              className="h-8 w-8 rounded-xl opacity-60 group-hover:opacity-100 transition-opacity hover:bg-muted/80"
                             >
-                              <MoreHorizontal className="h-4 w-4" />
+                              <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuContent align="end" className="w-48 rounded-2xl p-1.5 shadow-xl border-border/60">
                             <DropdownMenuItem 
-                              className="cursor-pointer"
+                              className="cursor-pointer rounded-xl py-2 px-3 text-sm font-medium"
                               onClick={() => openEditModal(company)}
                             >
-                              <Pencil className="h-4 w-4 mr-2" />
-                              Edit
+                              <Pencil className="h-4 w-4 mr-2.5 text-primary" />
+                              Edit details
                             </DropdownMenuItem>
                             <DropdownMenuItem 
-                              className="cursor-pointer"
+                              className="cursor-pointer rounded-xl py-2 px-3 text-sm font-medium"
                               onClick={() => {
                                 navigator.clipboard.writeText(company.slug);
                                 addSuccess('Slug copied to clipboard');
                               }}
                             >
-                              <CopyIcon className="h-4 w-4 mr-2" />
-                              Copy Slug
+                              <CopyIcon className="h-4 w-4 mr-2.5 text-muted-foreground" />
+                              Copy slug
                             </DropdownMenuItem>
-                            <DropdownMenuSeparator />
+                            <DropdownMenuSeparator className="my-1 border-border/50" />
                             <DropdownMenuItem 
-                              className="text-red-500 cursor-pointer"
+                              className="text-destructive focus:text-destructive cursor-pointer rounded-xl py-2 px-3 text-sm font-medium"
                               onClick={() => {
                                 setCompanyToDelete(company.id);
                                 setIsDeleteDialogOpen(true);
                               }}
                             >
-                              <Trash className="h-4 w-4 mr-2" />
-                              Delete
+                              <Trash className="h-4 w-4 mr-2.5 text-destructive" />
+                              Delete company
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -1307,7 +1301,7 @@ export default function AdminCompaniesPage() {
 
                       {/* Logo & Name */}
                       <div className="flex items-center gap-4">
-                        <div className="w-16 h-16 rounded-2xl bg-secondary/30 flex items-center justify-center overflow-hidden border border-border/40 shrink-0">
+                        <div className="w-16 h-16 rounded-2xl bg-secondary/40 flex items-center justify-center overflow-hidden border border-border/50 shadow-inner shrink-0 group-hover:scale-105 transition-transform duration-300">
                           {company.logo_url ? (
                             <img 
                               src={company.logo_url} 
@@ -1318,75 +1312,75 @@ export default function AdminCompaniesPage() {
                               }}
                             />
                           ) : (
-                            <span className="text-2xl font-bold text-primary/60">
+                            <span className="text-2xl font-black text-primary/70">
                               {company.name?.[0]?.toUpperCase()}
                             </span>
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="font-bold text-lg truncate">{company.name}</h3>
+                            <h3 className="font-bold text-base sm:text-lg tracking-tight truncate group-hover:text-primary transition-colors">{company.name}</h3>
                             {company.is_verified && (
                               <Tooltip>
                                 <TooltipTrigger>
                                   <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
                                 </TooltipTrigger>
-                                <TooltipContent>Verified Company</TooltipContent>
+                                <TooltipContent className="rounded-xl">Verified Company</TooltipContent>
                               </Tooltip>
                             )}
                             {company.is_featured && (
                               <Tooltip>
                                 <TooltipTrigger>
-                                  <Star className="h-4 w-4 text-amber-500 fill-amber-500 shrink-0" />
+                                  <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500 shrink-0" />
                                 </TooltipTrigger>
-                                <TooltipContent>Featured Company</TooltipContent>
+                                <TooltipContent className="rounded-xl">Featured Company</TooltipContent>
                               </Tooltip>
                             )}
                           </div>
-                          <p className="text-xs font-mono text-muted-foreground">/{company.slug}</p>
+                          <p className="text-xs font-mono text-muted-foreground mt-0.5">/{company.slug}</p>
                         </div>
                       </div>
 
                       {/* Description */}
-                      <p className="text-sm text-muted-foreground mt-3 line-clamp-2">
+                      <p className="text-xs sm:text-sm text-muted-foreground line-clamp-2 leading-relaxed pt-1">
                         {company.description || 'No description provided.'}
                       </p>
 
                       {/* Tags */}
-                      <div className="flex flex-wrap gap-2 mt-3">
+                      <div className="flex flex-wrap gap-1.5 pt-1">
                         {company.industry && (
-                          <Badge className={cn('rounded-full px-3 py-1 text-xs', industryColor)}>
+                          <Badge className={cn('rounded-xl px-3 py-1 text-xs font-semibold border shadow-xs', industryColor)}>
                             {getIndustryLabel(company.industry)}
                           </Badge>
                         )}
                         {company.headquarters && (
-                          <Badge variant="outline" className="gap-1 rounded-full px-3 py-1 text-xs">
-                            <MapPin className="h-3 w-3" />
+                          <Badge variant="outline" className="gap-1 rounded-xl px-2.5 py-1 text-xs font-medium bg-background/40 border-border/60">
+                            <MapPin className="h-3 w-3 text-muted-foreground" />
                             {company.headquarters}
                           </Badge>
                         )}
                         {company.referral_program && (
-                          <Badge variant="outline" className="gap-1 rounded-full px-3 py-1 text-xs text-emerald-500 border-emerald-500/30">
+                          <Badge variant="outline" className="gap-1 rounded-xl px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/5">
                             <Sparkles className="h-3 w-3" />
                             Referral
                           </Badge>
                         )}
                       </div>
+                    </div>
 
-                      {/* Stats */}
-                      <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-border/30">
-                        <div className="text-center">
-                          <p className="text-lg font-bold">{company.job_count}</p>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Jobs</p>
-                        </div>
-                        <div className="text-center">
-                          <p className="text-lg font-bold">{company.total_applications}</p>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Apps</p>
-                        </div>
-                        <div className="text-center">
-                          <p className="text-lg font-bold">{company.total_views}</p>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Views</p>
-                        </div>
+                    {/* Stats Footer */}
+                    <div className="grid grid-cols-3 gap-2 mt-6 pt-4 border-t border-border/40 bg-muted/20 -mx-6 -mb-6 p-4 rounded-b-3xl">
+                      <div className="text-center">
+                        <p className="text-base sm:text-lg font-extrabold">{company.job_count}</p>
+                        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mt-0.5">Jobs</p>
+                      </div>
+                      <div className="text-center border-x border-border/40">
+                        <p className="text-base sm:text-lg font-extrabold">{company.total_applications}</p>
+                        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mt-0.5">Apps</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-base sm:text-lg font-extrabold">{company.total_views}</p>
+                        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mt-0.5">Views</p>
                       </div>
                     </div>
                   </Card>
@@ -1394,7 +1388,7 @@ export default function AdminCompaniesPage() {
               })}
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {paginatedCompanies.map(company => {
                 const isSelected = selectedCompanies.includes(company.id);
                 const industryColor = company.industry ? getIndustryColor(company.industry) : '';
@@ -1403,102 +1397,106 @@ export default function AdminCompaniesPage() {
                   <Card
                     key={company.id}
                     className={cn(
-                      'p-4 bg-card/30 backdrop-blur-xl border-border/40 transition-all hover:shadow-lg',
-                      isSelected && 'border-primary/50 bg-primary/5'
+                      'p-4 sm:p-5 bg-card/40 backdrop-blur-xl border-border/50 rounded-2xl transition-all duration-200 hover:shadow-lg',
+                      isSelected && 'border-primary/60 bg-primary/5 shadow-md'
                     )}
                   >
-                    <div className="flex items-center gap-4">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => handleSelectCompany(company.id)}
-                        className="rounded border-border/60 text-primary focus:ring-primary h-4 w-4 cursor-pointer shrink-0"
-                      />
-                      
-                      <div className="w-12 h-12 rounded-xl bg-secondary/30 flex items-center justify-center overflow-hidden border border-border/40 shrink-0">
-                        {company.logo_url ? (
-                          <img 
-                            src={company.logo_url} 
-                            alt={company.name} 
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).style.display = 'none';
-                            }}
-                          />
-                        ) : (
-                          <span className="text-xl font-bold text-primary/60">
-                            {company.name?.[0]?.toUpperCase()}
-                          </span>
-                        )}
-                      </div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-center gap-4 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => handleSelectCompany(company.id)}
+                          className="rounded border-border/60 text-primary focus:ring-primary h-4 w-4 cursor-pointer shrink-0"
+                        />
+                        
+                        <div className="w-14 h-14 rounded-2xl bg-secondary/40 flex items-center justify-center overflow-hidden border border-border/50 shrink-0 shadow-inner">
+                          {company.logo_url ? (
+                            <img 
+                              src={company.logo_url} 
+                              alt={company.name} 
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display = 'none';
+                              }}
+                            />
+                          ) : (
+                            <span className="text-xl font-black text-primary/70">
+                              {company.name?.[0]?.toUpperCase()}
+                            </span>
+                          )}
+                        </div>
 
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="font-bold">{company.name}</h3>
-                          {company.is_verified && (
-                            <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
-                          )}
-                          {company.is_featured && (
-                            <Star className="h-4 w-4 text-amber-500 fill-amber-500 shrink-0" />
-                          )}
-                          {company.industry && (
-                            <Badge className={cn('rounded-full px-2 py-0 text-[10px]', industryColor)}>
-                              {getIndustryLabel(company.industry)}
-                            </Badge>
-                          )}
-                          {company.headquarters && (
-                            <Badge variant="outline" className="gap-1 rounded-full px-2 py-0 text-[10px]">
-                              <MapPin className="h-2.5 w-2.5" />
-                              {company.headquarters}
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="text-xs text-muted-foreground line-clamp-1">
-                          {company.description || 'No description provided.'}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-6 shrink-0">
-                        <div className="text-center">
-                          <p className="text-sm font-bold">{company.job_count}</p>
-                          <p className="text-[10px] text-muted-foreground">Jobs</p>
-                        </div>
-                        <div className="text-center">
-                          <p className="text-sm font-bold">{company.total_applications}</p>
-                          <p className="text-[10px] text-muted-foreground">Apps</p>
-                        </div>
-                        <div className="text-center">
-                          <p className="text-sm font-bold">{company.total_views}</p>
-                          <p className="text-[10px] text-muted-foreground">Views</p>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="font-bold text-base truncate">{company.name}</h3>
+                            {company.is_verified && (
+                              <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+                            )}
+                            {company.is_featured && (
+                              <Star className="h-4 w-4 text-amber-500 fill-amber-500 shrink-0" />
+                            )}
+                            {company.industry && (
+                              <Badge className={cn('rounded-xl px-2.5 py-0.5 text-[11px] font-semibold border', industryColor)}>
+                                {getIndustryLabel(company.industry)}
+                              </Badge>
+                            )}
+                            {company.headquarters && (
+                              <Badge variant="outline" className="gap-1 rounded-xl px-2.5 py-0.5 text-[11px] bg-background/40">
+                                <MapPin className="h-2.5 w-2.5 text-muted-foreground" />
+                                {company.headquarters}
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground line-clamp-1 mt-1">
+                            {company.description || 'No description provided.'}
+                          </p>
                         </div>
                       </div>
 
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full shrink-0">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48">
-                          <DropdownMenuItem 
-                            className="cursor-pointer"
-                            onClick={() => openEditModal(company)}
-                          >
-                            <Pencil className="h-4 w-4 mr-2" />
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem 
-                            className="text-red-500 cursor-pointer"
-                            onClick={() => {
-                              setCompanyToDelete(company.id);
-                              setIsDeleteDialogOpen(true);
-                            }}
-                          >
-                            <Trash className="h-4 w-4 mr-2" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <div className="flex items-center justify-between sm:justify-end gap-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-border/40 shrink-0">
+                        <div className="flex items-center gap-6">
+                          <div className="text-center">
+                            <p className="text-sm font-bold">{company.job_count}</p>
+                            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Jobs</p>
+                          </div>
+                          <div className="text-center">
+                            <p className="text-sm font-bold">{company.total_applications}</p>
+                            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Apps</p>
+                          </div>
+                          <div className="text-center">
+                            <p className="text-sm font-bold">{company.total_views}</p>
+                            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Views</p>
+                          </div>
+                        </div>
+
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl hover:bg-muted/80">
+                              <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48 rounded-2xl p-1.5 shadow-xl border-border/60">
+                            <DropdownMenuItem 
+                              className="cursor-pointer rounded-xl py-2 px-3 text-sm font-medium"
+                              onClick={() => openEditModal(company)}
+                            >
+                              <Pencil className="h-4 w-4 mr-2.5 text-primary" />
+                              Edit details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem 
+                              className="text-destructive focus:text-destructive cursor-pointer rounded-xl py-2 px-3 text-sm font-medium"
+                              onClick={() => {
+                                setCompanyToDelete(company.id);
+                                setIsDeleteDialogOpen(true);
+                              }}
+                            >
+                              <Trash className="h-4 w-4 mr-2.5 text-destructive" />
+                              Delete company
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </div>
                   </Card>
                 );
@@ -1506,18 +1504,24 @@ export default function AdminCompaniesPage() {
             </div>
           )
         ) : (
-          <div className="text-center py-20 rounded-3xl bg-card/20 backdrop-blur-xl border-border/40 space-y-4">
-            <Building2 className="h-12 w-12 mx-auto text-muted-foreground" />
-            <h3 className="text-lg font-bold">No companies found</h3>
-            <p className="text-sm text-muted-foreground">Try adjusting your filters or search terms.</p>
-            <Button onClick={openCreateModal}>Add Company</Button>
+          <div className="text-center py-20 px-4 rounded-3xl bg-card/30 backdrop-blur-xl border border-border/50 space-y-4 shadow-xl">
+            <div className="w-16 h-16 rounded-3xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto text-primary">
+              <Building2 className="h-8 w-8" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-lg font-bold">No companies found</h3>
+              <p className="text-sm text-muted-foreground max-w-sm mx-auto">Try adjusting your search query or filters to find what you're looking for.</p>
+            </div>
+            <Button onClick={openCreateModal} className="rounded-2xl gap-2 px-6 h-11 font-semibold shadow-lg shadow-primary/25">
+              <Plus className="h-4 w-4" /> Add Company
+            </Button>
           </div>
         )}
 
-        {/* Pagination - NATIVE SELECT */}
+        {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-card/30 border border-border/40">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 sm:p-5 rounded-3xl bg-card/40 backdrop-blur-xl border border-border/50 shadow-lg">
+            <div className="flex items-center gap-2.5 text-xs font-medium text-muted-foreground">
               <span>Rows per page:</span>
               <select
                 value={String(itemsPerPage)}
@@ -1525,7 +1529,7 @@ export default function AdminCompaniesPage() {
                   setItemsPerPage(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="bg-background/50 border border-border/40 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="bg-background/60 border border-border/60 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer font-semibold"
               >
                 {ITEMS_PER_PAGE_OPTIONS.map(opt => (
                   <option key={opt} value={String(opt)}>{opt}</option>
@@ -1533,18 +1537,18 @@ export default function AdminCompaniesPage() {
               </select>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               <Button
                 variant="outline"
                 size="sm"
                 disabled={currentPage === 1}
                 onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                className="rounded-xl gap-1"
+                className="rounded-xl gap-1.5 h-10 px-4 bg-background/60 border-border/60 shadow-xs"
               >
                 <ChevronLeft className="h-4 w-4" />
                 Previous
               </Button>
-              <span className="text-xs font-medium px-3">
+              <span className="text-xs font-semibold px-2">
                 Page {currentPage} of {totalPages}
               </span>
               <Button
@@ -1552,7 +1556,7 @@ export default function AdminCompaniesPage() {
                 size="sm"
                 disabled={currentPage === totalPages}
                 onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                className="rounded-xl gap-1"
+                className="rounded-xl gap-1.5 h-10 px-4 bg-background/60 border-border/60 shadow-xs"
               >
                 Next
                 <ChevronRight className="h-4 w-4" />
@@ -1561,16 +1565,14 @@ export default function AdminCompaniesPage() {
           </div>
         )}
 
-        {/* ============================================
-            CREATE/EDIT MODAL WITH NATIVE SELECTS
-        ============================================ */}
+        {/* Create/Edit Modal */}
         <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 border-border/60 shadow-2xl backdrop-blur-2xl bg-card/95">
+            <DialogHeader className="space-y-2">
+              <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight">
                 {editingCompany ? `Edit ${editingCompany.name}` : 'Create New Company'}
               </DialogTitle>
-              <DialogDescription>
+              <DialogDescription className="text-sm text-muted-foreground">
                 {editingCompany 
                   ? 'Update company details, verification status, and brand metadata.'
                   : 'Configure platform settings, verification status, and brand metadata.'
@@ -1581,16 +1583,16 @@ export default function AdminCompaniesPage() {
             <div className="space-y-6 py-4">
               {/* Logo Upload */}
               <div className="space-y-3">
-                <Label className="text-xs font-semibold uppercase text-muted-foreground">Company Logo</Label>
-                <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-2xl bg-secondary/30 border border-border/60 flex items-center justify-center overflow-hidden shrink-0">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Company Logo</Label>
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-2xl bg-muted/30 border border-border/40">
+                  <div className="w-16 h-16 rounded-2xl bg-background border border-border/60 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
                     {formData.logo_url ? (
                       <img src={formData.logo_url} alt="Logo preview" className="w-full h-full object-cover" />
                     ) : (
                       <ImageIcon className="h-6 w-6 text-muted-foreground" />
                     )}
                   </div>
-                  <div className="flex-1 space-y-2">
+                  <div className="flex-1 space-y-2.5 w-full">
                     <div className="flex items-center gap-2">
                       <input
                         ref={fileInputRef}
@@ -1605,87 +1607,82 @@ export default function AdminCompaniesPage() {
                         size="sm"
                         disabled={isUploadingLogo}
                         onClick={() => fileInputRef.current?.click()}
-                        className="rounded-xl"
+                        className="rounded-xl h-10 px-4 bg-background border-border/60 shadow-xs font-medium"
                       >
-                        {isUploadingLogo ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
-                        Upload
+                        {isUploadingLogo ? <Loader2 className="h-4 w-4 animate-spin mr-2 text-primary" /> : <Upload className="h-4 w-4 mr-2 text-muted-foreground" />}
+                        Upload Logo File
                       </Button>
                     </div>
                     <Input
-                      placeholder="Or paste image URL"
+                      placeholder="Or paste direct image URL (https://...)"
                       value={formData.logo_url || ''}
                       onChange={(e) => handleFormChange('logo_url', e.target.value)}
-                      className="rounded-xl text-sm"
+                      className="rounded-xl h-11 text-xs bg-background border-border/60 shadow-xs"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Name & Slug */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-xs font-semibold uppercase text-muted-foreground">Company Name *</Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Company Name *</Label>
                   <Input
                     value={formData.name || ''}
                     onChange={(e) => handleFormChange('name', e.target.value)}
                     placeholder="e.g. Scale AI"
-                    className="mt-1.5 rounded-xl"
+                    className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
                   />
-                  {formErrors.name && <p className="text-xs text-destructive mt-1">{formErrors.name}</p>}
+                  {formErrors.name && <p className="text-xs text-destructive font-medium mt-1">{formErrors.name}</p>}
                 </div>
 
-                <div>
-                  <Label className="text-xs font-semibold uppercase text-muted-foreground">Slug *</Label>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Slug *</Label>
                   <Input
                     value={formData.slug || ''}
                     onChange={(e) => handleFormChange('slug', e.target.value)}
                     placeholder="e.g. scale-ai"
-                    className="mt-1.5 rounded-xl"
+                    className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
                     disabled={!!editingCompany}
                   />
-                  {formErrors.slug && <p className="text-xs text-destructive mt-1">{formErrors.slug}</p>}
+                  {formErrors.slug && <p className="text-xs text-destructive font-medium mt-1">{formErrors.slug}</p>}
                   {editingCompany && (
-                    <p className="text-xs text-muted-foreground mt-1">Slug cannot be changed after creation</p>
+                    <p className="text-[11px] text-muted-foreground mt-1">Slug cannot be changed after creation</p>
                   )}
                 </div>
               </div>
 
               {/* Description */}
-              <div>
-                <Label className="text-xs font-semibold uppercase text-muted-foreground">Description</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</Label>
                 <Textarea
                   value={formData.description || ''}
                   onChange={(e) => handleFormChange('description', e.target.value)}
-                  placeholder="Brief overview of the company..."
-                  className="mt-1.5 rounded-xl"
+                  placeholder="Brief overview of the company mission and focus..."
+                  className="rounded-2xl bg-background border-border/60 shadow-xs text-sm resize-none"
                   rows={3}
                 />
               </div>
 
-              {/* Website & Industry - USING NATIVE SELECT */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-xs font-semibold uppercase text-muted-foreground">Website URL</Label>
+              {/* Website & Industry */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Website URL</Label>
                   <Input
                     value={formData.website_url || ''}
                     onChange={(e) => handleFormChange('website_url', e.target.value)}
                     placeholder="https://company.com"
-                    className="mt-1.5 rounded-xl"
+                    className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
                   />
-                  {formErrors.website_url && <p className="text-xs text-destructive mt-1">{formErrors.website_url}</p>}
+                  {formErrors.website_url && <p className="text-xs text-destructive font-medium mt-1">{formErrors.website_url}</p>}
                 </div>
 
-                {/* ✅ INDUSTRY - NATIVE SELECT */}
-                <div>
-                  <Label className="text-xs font-semibold uppercase text-muted-foreground">Industry</Label>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Industry</Label>
                   <select
                     value={formData.industry || ''}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      console.log('🔄 Industry selected:', value);
-                      handleFormChange('industry', value);
-                    }}
-                    className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all appearance-none cursor-pointer"
+                    onChange={(e) => handleFormChange('industry', e.target.value)}
+                    className="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all appearance-none cursor-pointer shadow-xs font-medium"
                   >
                     <option value="">Select Industry</option>
                     {INDUSTRY_OPTIONS.map((industry) => (
@@ -1698,18 +1695,13 @@ export default function AdminCompaniesPage() {
               </div>
 
               {/* Company Size, Headquarters, Founded Year */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* ✅ COMPANY SIZE - NATIVE SELECT */}
-                <div>
-                  <Label className="text-xs font-semibold uppercase text-muted-foreground">Company Size</Label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Company Size</Label>
                   <select
                     value={formData.company_size || ''}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      console.log('🔄 Company size selected:', value);
-                      handleFormChange('company_size', value);
-                    }}
-                    className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all appearance-none cursor-pointer"
+                    onChange={(e) => handleFormChange('company_size', e.target.value)}
+                    className="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all appearance-none cursor-pointer shadow-xs font-medium"
                   >
                     <option value="">Select Size</option>
                     {COMPANY_SIZE_OPTIONS.map((size) => (
@@ -1720,24 +1712,24 @@ export default function AdminCompaniesPage() {
                   </select>
                 </div>
 
-                <div>
-                  <Label className="text-xs font-semibold uppercase text-muted-foreground">Headquarters</Label>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Headquarters</Label>
                   <Input
                     value={formData.headquarters || ''}
                     onChange={(e) => handleFormChange('headquarters', e.target.value)}
                     placeholder="e.g. San Francisco, CA"
-                    className="mt-1.5 rounded-xl"
+                    className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
                   />
                 </div>
 
-                <div>
-                  <Label className="text-xs font-semibold uppercase text-muted-foreground">Founded Year</Label>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Founded Year</Label>
                   <Input
                     type="number"
                     value={formData.founded_year || ''}
                     onChange={(e) => handleFormChange('founded_year', e.target.value)}
                     placeholder="e.g. 2020"
-                    className="mt-1.5 rounded-xl"
+                    className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
                     min={1900}
                     max={new Date().getFullYear()}
                   />
@@ -1745,39 +1737,45 @@ export default function AdminCompaniesPage() {
               </div>
 
               {/* Referral Program */}
-              <div>
-                <Label className="text-xs font-semibold uppercase text-muted-foreground">Referral Program</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Referral Program</Label>
                 <Input
                   value={formData.referral_program || ''}
                   onChange={(e) => handleFormChange('referral_program', e.target.value)}
-                  placeholder="e.g. $500 referral bonus"
-                  className="mt-1.5 rounded-xl"
+                  placeholder="e.g. $500 referral bonus for successful hires"
+                  className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
                 />
               </div>
 
               {/* Verification & Featured Toggles */}
-              <div className="flex items-center gap-6 pt-2">
-                <label className="flex items-center gap-2 cursor-pointer">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 p-4 rounded-2xl bg-muted/30 border border-border/40 pt-2">
+                <label className="flex items-center gap-3 cursor-pointer select-none">
                   <Switch
                     checked={formData.is_verified || false}
                     onCheckedChange={(checked) => handleFormChange('is_verified', checked)}
                   />
-                  <span className="text-sm font-medium">Verified Company</span>
+                  <div>
+                    <span className="text-sm font-semibold block">Verified Company</span>
+                    <span className="text-xs text-muted-foreground">Display verified checkmark badge</span>
+                  </div>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer">
+                <label className="flex items-center gap-3 cursor-pointer select-none">
                   <Switch
                     checked={formData.is_featured || false}
                     onCheckedChange={(checked) => handleFormChange('is_featured', checked)}
                   />
-                  <span className="text-sm font-medium">Featured Company</span>
+                  <div>
+                    <span className="text-sm font-semibold block">Featured Company</span>
+                    <span className="text-xs text-muted-foreground">Highlight in directory and featured lists</span>
+                  </div>
                 </label>
               </div>
             </div>
 
-            <DialogFooter>
-              <Button variant="ghost" onClick={closeModal} className="rounded-xl">Cancel</Button>
-              <Button onClick={handleSave} disabled={isSubmitting} className="rounded-xl">
+            <DialogFooter className="gap-3 sm:gap-0 pt-2 border-t border-border/40">
+              <Button variant="ghost" onClick={closeModal} className="rounded-xl h-11 px-5 font-semibold">Cancel</Button>
+              <Button onClick={handleSave} disabled={isSubmitting} className="rounded-xl h-11 px-6 shadow-lg shadow-primary/25 font-semibold">
                 {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                 {editingCompany ? 'Save Changes' : 'Create Company'}
               </Button>
@@ -1787,18 +1785,18 @@ export default function AdminCompaniesPage() {
 
         {/* Delete Confirmation Dialog */}
         <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete Company</AlertDialogTitle>
-              <AlertDialogDescription>
-                This action cannot be undone. This will permanently delete the company
-                and all associated data.
+          <AlertDialogContent className="rounded-3xl p-6 sm:p-8 backdrop-blur-2xl bg-card/95 border-border/60 shadow-2xl">
+            <AlertDialogHeader className="space-y-3">
+              <AlertDialogTitle className="text-xl font-bold">Delete Company Record</AlertDialogTitle>
+              <AlertDialogDescription className="text-sm text-muted-foreground leading-relaxed">
+                This action cannot be undone. This will permanently delete the company record
+                and remove it from our platform database.
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogFooter className="gap-3 sm:gap-0 mt-4">
+              <AlertDialogCancel className="rounded-xl h-11 px-5">Cancel</AlertDialogCancel>
               <AlertDialogAction 
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                className="rounded-xl h-11 px-6 bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-lg shadow-destructive/25 font-semibold"
                 onClick={() => {
                   if (companyToDelete) {
                     handleDelete(companyToDelete);
@@ -1807,7 +1805,7 @@ export default function AdminCompaniesPage() {
                   setIsDeleteDialogOpen(false);
                 }}
               >
-                Delete
+                Delete Company
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -1815,25 +1813,26 @@ export default function AdminCompaniesPage() {
 
         {/* Bulk Delete Confirmation */}
         <AlertDialog open={isBulkDeleteDialogOpen} onOpenChange={setIsBulkDeleteDialogOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete Selected Companies</AlertDialogTitle>
-              <AlertDialogDescription>
-                This action cannot be undone. This will permanently delete {selectedCompanies.length} companies
-                and all associated data.
+          <AlertDialogContent className="rounded-3xl p-6 sm:p-8 backdrop-blur-2xl bg-card/95 border-border/60 shadow-2xl">
+            <AlertDialogHeader className="space-y-3">
+              <AlertDialogTitle className="text-xl font-bold">Delete Selected Companies</AlertDialogTitle>
+              <AlertDialogDescription className="text-sm text-muted-foreground leading-relaxed">
+                This action cannot be undone. This will permanently delete <span className="font-semibold text-foreground">{selectedCompanies.length} selected companies</span>
+                and all associated platform records.
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogFooter className="gap-3 sm:gap-0 mt-4">
+              <AlertDialogCancel className="rounded-xl h-11 px-5">Cancel</AlertDialogCancel>
               <AlertDialogAction 
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                className="rounded-xl h-11 px-6 bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-lg shadow-destructive/25 font-semibold"
                 onClick={handleBulkDelete}
               >
-                Delete All
+                Delete All ({selectedCompanies.length})
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
       </div>
     </TooltipProvider>
   );
