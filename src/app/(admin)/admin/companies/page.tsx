@@ -2,18 +2,10 @@ import { Metadata } from 'next';
 import { Suspense } from 'react';
 import AdminCompaniesPage from '@/components/admin/companies/company-management';
 
-// ============================================
-// METADATA - For SEO
-// ============================================
-
 export const metadata: Metadata = {
   title: 'Company Management | Admin Dashboard',
   description: 'Manage AI companies, verification badges, and platform listings',
 };
-
-// ============================================
-// LOADING COMPONENT
-// ============================================
 
 function CompaniesLoading() {
   return (
@@ -95,24 +87,6 @@ function CompaniesLoading() {
   );
 }
 
-// ============================================
-// MAIN PAGE COMPONENT
-// ============================================
-
-/**
- * Admin Companies Management Page
- * 
- * Features:
- * - Full CRUD operations for companies
- * - Logo upload to Supabase Storage
- * - Verification badge toggle
- * - Featured status toggle
- * - Bulk actions (verify, feature, delete)
- * - Export to CSV
- * - Search and filters
- * - Grid/List view modes
- * - Real-time stats
- */
 export default function CompaniesPage() {
   return (
     <Suspense fallback={<CompaniesLoading />}>
