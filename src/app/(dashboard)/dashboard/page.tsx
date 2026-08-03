@@ -187,6 +187,10 @@ interface Profile {
   employer: string | null;
   opt_in_talent_pool: boolean;
   is_verified: boolean;
+  bio?: string | null;
+  linkedin_url?: string | null;
+  github_url?: string | null;
+  website_url?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -296,31 +300,31 @@ function StatsCard({ label, value, icon, color, onClick, subValue, trend }: Stat
   return (
     <Card
       className={cn(
-        "p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm relative overflow-hidden group",
+        "p-4 sm:p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm relative overflow-hidden group active:scale-[0.98]",
         onClick && "cursor-pointer"
       )}
       onClick={onClick}
     >
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
+        <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground truncate">{label}</span>
         <div className={cn(
-          "p-2 rounded-xl border group-hover:scale-110 transition-transform",
+          "p-2 rounded-xl border group-hover:scale-110 transition-transform shrink-0",
           color
         )}>
           {icon}
         </div>
       </div>
-      <div className="text-3xl font-bold tracking-tight mt-3">{value}</div>
+      <div className="text-2xl sm:text-3xl font-bold tracking-tight mt-2 sm:mt-3">{value}</div>
       {subValue && (
-        <span className="text-xs text-muted-foreground mt-2 block">{subValue}</span>
+        <span className="text-[11px] sm:text-xs text-muted-foreground mt-1 sm:mt-2 block truncate">{subValue}</span>
       )}
       {trend !== undefined && (
         <div className={cn(
           "flex items-center gap-0.5 text-xs mt-1",
           trend > 0 ? "text-emerald-500" : "text-rose-500"
         )}>
-          {trend > 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
-          <span>{Math.abs(trend)}% from last month</span>
+          {trend > 0 ? <ArrowUpRight className="h-3 w-3 shrink-0" /> : <ArrowDownRight className="h-3 w-3 shrink-0" />}
+          <span className="truncate">{Math.abs(trend)}% from last month</span>
         </div>
       )}
     </Card>
@@ -360,7 +364,7 @@ export default function DashboardPage() {
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
 
   // ============================================
-  // FETCH DASHBOARD DATA - FIXED
+  // FETCH DASHBOARD DATA
   // ============================================
 
   const fetchDashboardData = useCallback(async () => {
@@ -379,7 +383,7 @@ export default function DashboardPage() {
       if (profileError) throw profileError;
       setProfile(profileData);
 
-      // 2. Fetch stats - Fixed: removed 'offered' from status list
+      // 2. Fetch stats
       const [
         savedCount,
         appCount,
@@ -407,7 +411,7 @@ export default function DashboardPage() {
         profileData?.current_occupation,
         profileData?.linkedin_url || profileData?.github_url || profileData?.website_url,
       ];
-      const filled = fields.filter(f => f && f.length > 0).length;
+      const filled = fields.filter(f => f && String(f).length > 0).length;
       const completion = Math.round((filled / fields.length) * 100);
 
       setStats({
@@ -420,7 +424,7 @@ export default function DashboardPage() {
         profileCompletion: completion,
       });
 
-      // 3. Fetch saved jobs - FIXED: Removed 'salary' column, using salary_min and salary_max
+      // 3. Fetch saved jobs
       const { data: savedJobsData, error: savedJobsError } = await supabase
         .from('saved_jobs')
         .select(`
@@ -451,7 +455,6 @@ export default function DashboardPage() {
 
       if (savedJobsError) throw savedJobsError;
 
-      // Transform saved jobs data
       const transformedSavedJobs: SavedJob[] = (savedJobsData || []).map((item: any) => {
         const jobData = item.jobs;
         return {
@@ -479,7 +482,7 @@ export default function DashboardPage() {
       });
       setSavedJobs(transformedSavedJobs);
 
-      // 4. Fetch recent applications - FIXED: Removed 'salary' column
+      // 4. Fetch recent applications
       const { data: applicationsData, error: applicationsError } = await supabase
         .from('applications')
         .select(`
@@ -511,7 +514,6 @@ export default function DashboardPage() {
 
       if (applicationsError) throw applicationsError;
 
-      // Transform applications data
       const transformedApplications: Application[] = (applicationsData || []).map((item: any) => {
         const jobData = item.jobs;
         return {
@@ -563,7 +565,7 @@ export default function DashboardPage() {
       if (activityError) throw activityError;
       setRecentActivity(activityData || []);
 
-      // 7. Fetch recommended jobs (mock - would use AI matching in production)
+      // 7. Fetch recommended jobs (mock fallback)
       setRecommendedJobs([
         {
           id: '1',
@@ -757,32 +759,32 @@ export default function DashboardPage() {
 
   if (isLoading || authLoading) {
     return (
-      <div className="container mx-auto px-4 py-8 max-w-6xl space-y-6">
-        <div className="flex flex-col md:flex-row justify-between gap-4">
+      <div className="container mx-auto px-4 py-6 sm:py-8 max-w-6xl space-y-6">
+        <div className="flex flex-col sm:flex-row justify-between gap-4">
           <div className="space-y-2">
-            <Skeleton className="h-8 w-64 bg-muted/40 rounded-xl" />
-            <Skeleton className="h-4 w-80 bg-muted/40 rounded-xl" />
+            <Skeleton className="h-8 w-48 sm:w-64 bg-muted/40 rounded-xl" />
+            <Skeleton className="h-4 w-64 sm:w-80 bg-muted/40 rounded-xl" />
           </div>
           <div className="flex gap-2">
-            <Skeleton className="h-10 w-28 bg-muted/40 rounded-xl" />
-            <Skeleton className="h-10 w-28 bg-muted/40 rounded-xl" />
+            <Skeleton className="h-10 w-24 sm:w-28 bg-muted/40 rounded-xl" />
+            <Skeleton className="h-10 w-24 sm:w-28 bg-muted/40 rounded-xl" />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-32 w-full bg-muted/40 rounded-2xl" />
+            <Skeleton key={i} className="h-28 sm:h-32 w-full bg-muted/40 rounded-2xl" />
           ))}
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
-            <Skeleton className="h-80 w-full bg-muted/40 rounded-2xl" />
-            <Skeleton className="h-80 w-full bg-muted/40 rounded-2xl" />
+            <Skeleton className="h-72 sm:h-80 w-full bg-muted/40 rounded-2xl" />
+            <Skeleton className="h-72 sm:h-80 w-full bg-muted/40 rounded-2xl" />
           </div>
           <div className="space-y-6">
-            <Skeleton className="h-64 w-full bg-muted/40 rounded-2xl" />
-            <Skeleton className="h-64 w-full bg-muted/40 rounded-2xl" />
+            <Skeleton className="h-60 sm:h-64 w-full bg-muted/40 rounded-2xl" />
+            <Skeleton className="h-60 sm:h-64 w-full bg-muted/40 rounded-2xl" />
           </div>
         </div>
       </div>
@@ -794,29 +796,29 @@ export default function DashboardPage() {
   // ============================================
 
   return (
-    <div className="relative min-h-screen pb-16">
+    <div className="relative min-h-screen pb-16 overflow-hidden">
       {/* Ambient Background Glows */}
       <div className="absolute top-10 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-gradient-to-tr from-primary/15 via-indigo-500/10 to-purple-500/15 blur-[120px] pointer-events-none -z-10 rounded-full" />
       <div className="absolute bottom-10 right-1/4 w-64 h-64 bg-emerald-500/10 blur-[100px] pointer-events-none -z-10 rounded-full" />
 
-      <div className="container mx-auto px-4 py-8 max-w-6xl space-y-8">
+      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-6xl space-y-6 sm:space-y-8">
 
         {/* Welcome Section */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border/40">
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-medium text-primary mb-2">
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
               <span>AI Engineering Hub</span>
             </div>
-            <h1 className="text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-foreground via-foreground/90 to-foreground/70">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-foreground via-foreground/90 to-foreground/70 truncate">
               Welcome back, {profile?.full_name || 'User'}! 👋
             </h1>
-            <p className="text-muted-foreground text-sm mt-1">
+            <p className="text-muted-foreground text-xs sm:text-sm mt-1">
               Here is what is happening with your AI training opportunities and application metrics.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap shrink-0">
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -829,48 +831,48 @@ export default function DashboardPage() {
                       addSuccess('Dashboard refreshed');
                     }}
                     disabled={isRefreshing}
-                    className="gap-2"
+                    className="gap-2 h-9 sm:h-10 text-xs sm:text-sm"
                   >
                     {isRefreshing ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <RefreshCw className="h-4 w-4" />
                     )}
-                    Refresh
+                    <span>Refresh</span>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Refresh dashboard data</TooltipContent>
               </Tooltip>
             </TooltipProvider>
 
-            <Link href="/jobs">
-              <Button className="rounded-xl shadow-md shadow-primary/20 gap-2 font-medium">
+            <Link href="/jobs" className="flex-1 sm:flex-none">
+              <Button className="w-full sm:w-auto rounded-xl shadow-md shadow-primary/20 gap-2 font-medium h-9 sm:h-10 text-xs sm:text-sm">
                 <Search className="h-4 w-4" />
-                Find Opportunities
+                <span>Find Opportunities</span>
               </Button>
             </Link>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
+                <Button variant="outline" size="icon" className="rounded-xl h-9 w-9 sm:h-10 sm:w-10 shrink-0">
                   <MoreVertical className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuLabel>Account</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/profile')}>
+                <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => router.push('/dashboard/profile')}>
                   <User className="h-4 w-4" />
                   Profile
                 </DropdownMenuItem>
-                <DropdownMenuItem className="gap-2" onClick={() => router.push('/dashboard/settings')}>
+                <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => router.push('/dashboard/settings')}>
                   <Settings className="h-4 w-4" />
                   Settings
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={() => setShowLogoutDialog(true)}
-                  className="gap-2 text-rose-500 focus:text-rose-500"
+                  className="gap-2 text-rose-500 focus:text-rose-500 cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" />
                   Logout
@@ -881,7 +883,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatsCard
             label="Saved Jobs"
             value={stats.savedJobsCount}
@@ -914,9 +916,9 @@ export default function DashboardPage() {
 
         {/* Profile Completion */}
         <Card className="p-4 bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 border-primary/20">
-          <div className="flex flex-col md:flex-row md:items-center gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                 <Target className="h-5 w-5 text-primary" />
               </div>
               <div>
@@ -924,20 +926,22 @@ export default function DashboardPage() {
                 <p className="text-xs text-muted-foreground">{stats.profileCompletion}% complete</p>
               </div>
             </div>
-            <div className="flex-1">
+            <div className="flex-1 max-w-md hidden sm:block">
               <Progress value={stats.profileCompletion} className="h-2" />
             </div>
-            <div className="text-sm font-semibold text-primary">
-              {stats.profileCompletion < 50 ? '📝 Complete your profile' :
-                stats.profileCompletion < 80 ? '💪 Almost there!' :
-                  '🎉 Great profile!'}
+            <div className="flex items-center justify-between sm:justify-end gap-4">
+              <span className="text-xs sm:text-sm font-semibold text-primary">
+                {stats.profileCompletion < 50 ? '📝 Complete your profile' :
+                  stats.profileCompletion < 80 ? '💪 Almost there!' :
+                    '🎉 Great profile!'}
+              </span>
+              <Link href="/dashboard/profile/edit">
+                <Button size="sm" variant="outline" className="gap-2 h-9 text-xs">
+                  <Edit className="h-3.5 w-3.5" />
+                  <span>Update</span>
+                </Button>
+              </Link>
             </div>
-            <Link href="/dashboard/profile/edit">
-              <Button size="sm" variant="outline" className="gap-2">
-                <Edit className="h-3.5 w-3.5" />
-                Update
-              </Button>
-            </Link>
           </div>
         </Card>
 
@@ -947,14 +951,14 @@ export default function DashboardPage() {
           {/* Left Column */}
           <div className="lg:col-span-2 space-y-6">
 
-            {/* Tabs */}
-            <div className="flex p-1.5 bg-muted/40 backdrop-blur-md rounded-2xl border border-border/50 w-fit">
+            {/* Tabs - Scrollable on mobile */}
+            <div className="flex p-1.5 bg-muted/40 backdrop-blur-md rounded-2xl border border-border/50 w-full sm:w-fit overflow-x-auto">
               {(['overview', 'saved', 'applications'] as const).map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
                   className={cn(
-                    'px-4 py-2 rounded-xl text-xs font-semibold tracking-wide uppercase transition-all duration-200',
+                    'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-semibold tracking-wide uppercase transition-all duration-200 whitespace-nowrap text-center',
                     activeTab === tab
                       ? 'bg-background text-foreground shadow-sm border border-border/60'
                       : 'hover:text-foreground text-muted-foreground'
@@ -970,7 +974,7 @@ export default function DashboardPage() {
               <div className="space-y-6 animate-in fade-in-50 duration-300">
 
                 {/* Recent Activity */}
-                <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl">
+                <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl">
                   <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
                     <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
                       <ActivityIcon className="h-4 w-4 text-primary" />
@@ -986,8 +990,8 @@ export default function DashboardPage() {
                           <div className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 mt-0.5">
                             {getActionIcon(activity.action_type)}
                           </div>
-                          <div className="flex-1">
-                            <p className="text-sm font-medium">{getActionLabel(activity.action_type)}</p>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{getActionLabel(activity.action_type)}</p>
                             <span className="text-[11px] text-muted-foreground">
                               {getTimeAgo(activity.created_at)}
                             </span>
@@ -1007,7 +1011,7 @@ export default function DashboardPage() {
                 </Card>
 
                 {/* Recommended Jobs */}
-                <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl">
+                <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl">
                   <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
                     <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
                       <Sparkles className="h-4 w-4 text-purple-400" />
@@ -1021,13 +1025,13 @@ export default function DashboardPage() {
                   <div className="space-y-4">
                     {recommendedJobs.map((job) => (
                       <div key={job.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <h4 className="font-semibold text-sm">{job.title}</h4>
-                            <p className="text-xs text-muted-foreground mt-0.5">
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <h4 className="font-semibold text-sm truncate">{job.title}</h4>
+                            <p className="text-xs text-muted-foreground mt-0.5 truncate">
                               {job.company} • {job.is_remote ? 'Remote' : job.location || 'On-site'}
                             </p>
-                            <div className="flex items-center gap-2 mt-1.5">
+                            <div className="flex items-center gap-2 mt-2 flex-wrap">
                               <p className="text-xs font-semibold text-primary">{job.salary}</p>
                               <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[10px]">
                                 {job.match_score}% Match
@@ -1041,12 +1045,12 @@ export default function DashboardPage() {
                           </div>
                         </div>
                         <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
-                          <Link href={`/jobs/${job.slug}`}>
-                            <Button size="sm" className="rounded-xl h-8 text-xs gap-1">
+                          <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
+                            <Button size="sm" className="w-full sm:w-auto rounded-xl h-8 text-xs gap-1">
                               <Eye className="h-3.5 w-3.5" /> View
                             </Button>
                           </Link>
-                          <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs gap-1 border-border/60">
+                          <Button size="sm" variant="outline" className="flex-1 sm:flex-none rounded-xl h-8 text-xs gap-1 border-border/60">
                             <Bookmark className="h-3.5 w-3.5" /> Save
                           </Button>
                         </div>
@@ -1059,7 +1063,7 @@ export default function DashboardPage() {
 
             {/* Saved Jobs Tab */}
             {activeTab === 'saved' && (
-              <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl animate-in fade-in-50 duration-300">
+              <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl animate-in fade-in-50 duration-300">
                 <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
                   <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
                     <Bookmark className="h-4 w-4 text-primary" />
@@ -1077,10 +1081,10 @@ export default function DashboardPage() {
                       const company = job?.companies;
                       return (
                         <div key={savedJob.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
-                          <div className="flex items-start justify-between">
-                            <div>
-                              <h4 className="font-semibold text-sm">{job?.title || 'Untitled Role'}</h4>
-                              <p className="text-xs text-muted-foreground mt-0.5">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <h4 className="font-semibold text-sm truncate">{job?.title || 'Untitled Role'}</h4>
+                              <p className="text-xs text-muted-foreground mt-0.5 truncate">
                                 {company?.name || 'Company'} • {job?.is_remote ? 'Remote' : job?.location || 'On-site'}
                               </p>
                               <p className="text-xs text-primary font-medium mt-1.5">
@@ -1093,20 +1097,20 @@ export default function DashboardPage() {
                               size="sm"
                               variant="ghost"
                               onClick={() => handleRemoveSavedJob(savedJob.id)}
-                              className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-xl"
+                              className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-xl shrink-0"
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
                           <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
                             {job?.slug && (
-                              <Link href={`/jobs/${job.slug}`}>
-                                <Button size="sm" className="rounded-xl h-8 text-xs gap-1">
+                              <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
+                                <Button size="sm" className="w-full sm:w-auto rounded-xl h-8 text-xs gap-1">
                                   <Eye className="h-3.5 w-3.5" /> View Role
                                 </Button>
                               </Link>
                             )}
-                            <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs gap-1 border-border/60">
+                            <Button size="sm" variant="outline" className="flex-1 sm:flex-none rounded-xl h-8 text-xs gap-1 border-border/60">
                               <Briefcase className="h-3.5 w-3.5" /> Apply
                             </Button>
                           </div>
@@ -1133,7 +1137,7 @@ export default function DashboardPage() {
 
             {/* Applications Tab */}
             {activeTab === 'applications' && (
-              <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl animate-in fade-in-50 duration-300">
+              <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl animate-in fade-in-50 duration-300">
                 <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
                   <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
                     <Briefcase className="h-4 w-4 text-purple-400" />
@@ -1150,14 +1154,14 @@ export default function DashboardPage() {
                       const status = app.status || 'pending';
                       return (
                         <div key={app.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
-                          <div className="flex items-start justify-between">
-                            <div>
-                              <h4 className="font-semibold text-sm">{job?.title || 'Position'}</h4>
-                              <p className="text-xs text-muted-foreground mt-0.5">
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <h4 className="font-semibold text-sm truncate">{job?.title || 'Position'}</h4>
+                              <p className="text-xs text-muted-foreground mt-0.5 truncate">
                                 {company?.name || 'Company'} • {job?.is_remote ? 'Remote' : job?.location || 'On-site'}
                               </p>
 
-                              <div className="flex items-center gap-2.5 mt-2.5">
+                              <div className="flex items-center gap-2.5 mt-2.5 flex-wrap">
                                 <Badge className={cn('text-[10px] px-2.5 py-0.5 font-semibold rounded-lg', getStatusColor(status))}>
                                   {status.toUpperCase()}
                                 </Badge>
@@ -1168,8 +1172,8 @@ export default function DashboardPage() {
                             </div>
 
                             {job?.slug && (
-                              <Link href={`/jobs/${job.slug}`}>
-                                <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs border-border/60 gap-1">
+                              <Link href={`/jobs/${job.slug}`} className="w-full sm:w-auto">
+                                <Button size="sm" variant="outline" className="w-full sm:w-auto rounded-xl h-8 text-xs border-border/60 gap-1">
                                   <Eye className="h-3.5 w-3.5" /> View Posting
                                 </Button>
                               </Link>
@@ -1198,7 +1202,7 @@ export default function DashboardPage() {
           <div className="space-y-6">
 
             {/* Profile Card */}
-            <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl text-center relative overflow-hidden">
+            <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl text-center relative overflow-hidden">
               <div className="relative inline-block mb-2">
                 <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-primary/30 to-purple-500/30 border border-primary/30 flex items-center justify-center text-2xl font-bold text-primary mx-auto shadow-inner">
                   {getInitials(profile?.full_name || 'U')}
@@ -1210,8 +1214,8 @@ export default function DashboardPage() {
                 )}
               </div>
 
-              <h3 className="font-bold text-base">{profile?.full_name || 'User Profile'}</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">@{profile?.username || 'user'}</p>
+              <h3 className="font-bold text-base truncate">{profile?.full_name || 'User Profile'}</h3>
+              <p className="text-xs text-muted-foreground mt-0.5 truncate">@{profile?.username || 'user'}</p>
 
               <div className="flex items-center justify-center gap-1.5 mt-3 flex-wrap">
                 <Badge variant="outline" className="text-[10px] bg-muted/30 border-border/50">
@@ -1237,34 +1241,34 @@ export default function DashboardPage() {
             </Card>
 
             {/* Quick Actions */}
-            <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-3">
+            <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-3">
               <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">Quick Shortcuts</h4>
               <div className="grid grid-cols-2 gap-2">
-                <Link href="/jobs">
+                <Link href="/jobs" className="block">
                   <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
-                    <Search className="h-3.5 w-3.5 text-primary" /> Search
+                    <Search className="h-3.5 w-3.5 text-primary shrink-0" /> <span className="truncate">Search</span>
                   </Button>
                 </Link>
-                <button onClick={() => setActiveTab('saved')} className="w-full">
+                <button onClick={() => setActiveTab('saved')} className="w-full text-left">
                   <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
-                    <Bookmark className="h-3.5 w-3.5 text-amber-400" /> Saved
+                    <Bookmark className="h-3.5 w-3.5 text-amber-400 shrink-0" /> <span className="truncate">Saved</span>
                   </Button>
                 </button>
-                <button onClick={() => setActiveTab('applications')} className="w-full">
+                <button onClick={() => setActiveTab('applications')} className="w-full text-left">
                   <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
-                    <Briefcase className="h-3.5 w-3.5 text-purple-400" /> Applications
+                    <Briefcase className="h-3.5 w-3.5 text-purple-400 shrink-0" /> <span className="truncate">Applications</span>
                   </Button>
                 </button>
-                <Link href="/dashboard/talent-pool">
+                <Link href="/dashboard/talent-pool" className="block">
                   <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
-                    <Users className="h-3.5 w-3.5 text-emerald-400" /> Talent Pool
+                    <Users className="h-3.5 w-3.5 text-emerald-400 shrink-0" /> <span className="truncate">Talent Pool</span>
                   </Button>
                 </Link>
               </div>
             </Card>
 
             {/* Notifications */}
-            <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-4">
+            <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-border/30">
                 <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <Bell className="h-3.5 w-3.5 text-rose-400" /> Notifications
@@ -1284,15 +1288,15 @@ export default function DashboardPage() {
                   {notifications.slice(0, 5).map((n) => (
                     <div key={n.id} className="p-3 rounded-xl bg-muted/30 border border-border/30 text-xs space-y-1 relative group">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="font-semibold text-foreground leading-snug">{n.title}</p>
+                        <p className="font-semibold text-foreground leading-snug truncate">{n.title}</p>
                         <button
                           onClick={() => handleMarkNotificationRead(n.id)}
-                          className="text-muted-foreground hover:text-foreground shrink-0"
+                          className="text-muted-foreground hover:text-foreground shrink-0 p-1"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <p className="text-muted-foreground text-[11px]">{n.message}</p>
+                      <p className="text-muted-foreground text-[11px] line-clamp-2">{n.message}</p>
                     </div>
                   ))}
                 </div>
@@ -1322,7 +1326,7 @@ export default function DashboardPage() {
 
               <Link href="/dashboard/talent-pool" className="block mt-4">
                 <Button size="sm" className="w-full rounded-xl text-xs gap-1 font-semibold">
-                  {profile?.opt_in_talent_pool ? 'Manage Settings' : 'Opt In Now'}
+                  <span>{profile?.opt_in_talent_pool ? 'Manage Settings' : 'Opt In Now'}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
               </Link>
@@ -1334,9 +1338,9 @@ export default function DashboardPage() {
         {/* Bottom Stats */}
         {stats.successfulApplications > 0 && (
           <Card className="p-4 bg-gradient-to-r from-emerald-500/5 via-emerald-500/10 to-emerald-500/5 border-emerald-500/20">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-full bg-emerald-500/10 flex items-center justify-center">
+                <div className="h-10 w-10 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
                   <Award className="h-5 w-5 text-emerald-500" />
                 </div>
                 <div>
@@ -1348,7 +1352,7 @@ export default function DashboardPage() {
                   </p>
                 </div>
               </div>
-              <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30">
+              <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 w-fit">
                 {stats.successfulApplications} successful
               </Badge>
             </div>
@@ -1358,7 +1362,7 @@ export default function DashboardPage() {
 
       {/* Logout Confirmation Dialog */}
       <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
-        <AlertDialogContent>
+        <AlertDialogContent className="w-[95vw] max-w-lg rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <LogOut className="h-5 w-5 text-amber-500" />
@@ -1372,11 +1376,11 @@ export default function DashboardPage() {
               </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <AlertDialogCancel className="w-full sm:w-auto rounded-xl">Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleLogout}
-              className="bg-amber-500 text-white hover:bg-amber-600"
+              className="w-full sm:w-auto bg-amber-500 text-white hover:bg-amber-600 rounded-xl"
             >
               Logout
             </AlertDialogAction>
