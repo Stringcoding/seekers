@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -170,6 +170,9 @@ export default function AdminCompaniesPage() {
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
+
+  // Ref for file input upload
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // State
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -428,7 +431,6 @@ export default function AdminCompaniesPage() {
         .upload(filePath, file);
 
       if (uploadError) {
-        // Fallback to public bucket if company-logos bucket doesn't exist
         const { error: fallbackError } = await supabase.storage
           .from('public')
           .upload(filePath, file);
@@ -454,6 +456,9 @@ export default function AdminCompaniesPage() {
       addError(error.message || 'Failed to upload logo. You can also paste an image URL directly.');
     } finally {
       setIsUploadingLogo(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
@@ -774,21 +779,23 @@ export default function AdminCompaniesPage() {
                   </div>
                   <div className="flex-1 space-y-2">
                     <div className="flex items-center gap-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleLogoUpload}
+                        className="hidden"
+                      />
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         disabled={isUploadingLogo}
-                        className="relative rounded-xl overflow-hidden"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="rounded-xl"
                       >
                         {isUploadingLogo ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
                         Upload Logo File
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleLogoUpload}
-                          className="absolute inset-0 opacity-0 cursor-pointer"
-                        />
                       </Button>
                     </div>
                     <Input
