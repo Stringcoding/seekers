@@ -1,5 +1,3 @@
-// src/app/(admin)/admin/layout.tsx
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -19,43 +17,19 @@ import {
   X,
   Home,
   Bell,
-  User,
-  HelpCircle,
-  LifeBuoy,
-  Gift,
-  Sparkles,
-  Shield,
-  Zap,
   GraduationCap,
   BookOpen,
   Award,
   Plus,
   FileText,
-  ClipboardCheck,
-  Calendar,
-  TrendingUp,
-  Star,
-  Crown,
   Layers,
   Globe,
-  Mail,
-  Phone,
-  MessageCircle,
-  Rocket,
-  Target,
-  Brain,
-  Medal,
-  Trophy,
-  Diamond,
-  Gem,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Progress } from '@/components/ui/progress';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -194,6 +168,8 @@ interface SidebarProps {
   pathname: string;
   isMobileMenuOpen: boolean;
   onMobileMenuClose: () => void;
+  onLogout: () => void;
+  userEmail?: string;
 }
 
 function Sidebar({
@@ -202,6 +178,8 @@ function Sidebar({
   pathname,
   isMobileMenuOpen,
   onMobileMenuClose,
+  onLogout,
+  userEmail,
 }: SidebarProps) {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
 
@@ -243,27 +221,27 @@ function Sidebar({
   return (
     <aside
       className={cn(
-        "flex flex-col h-full bg-background border-r border-border/50 transition-all duration-300",
+        "flex flex-col h-full bg-card/60 backdrop-blur-2xl border-r border-border/40 transition-all duration-300 shadow-2xl lg:shadow-none",
         isCollapsed ? "w-16" : "w-64"
       )}
     >
       {/* Logo Section */}
-      <div className="p-4 border-b border-border/50 flex items-center justify-between">
-        <div className="flex items-center gap-2 overflow-hidden">
-          <div className="flex-shrink-0 h-8 w-8 rounded-lg bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center">
+      <div className="p-4 border-b border-border/40 flex items-center justify-between">
+        <div className="flex items-center gap-2.5 overflow-hidden">
+          <div className="flex-shrink-0 h-9 w-9 rounded-xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/20">
             <LayoutDashboard className="h-4 w-4 text-white" />
           </div>
           {!isCollapsed && (
             <div className="flex flex-col">
-              <h1 className="font-bold text-sm leading-none">Admin Panel</h1>
-              <p className="text-[10px] text-muted-foreground">Control Center</p>
+              <span className="font-extrabold text-sm tracking-tight">Admin Panel</span>
+              <span className="text-[10px] text-muted-foreground font-medium">Control Center</span>
             </div>
           )}
         </div>
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 flex-shrink-0 hidden sm:flex"
+          className="h-8 w-8 flex-shrink-0 hidden lg:flex rounded-xl hover:bg-primary/10 hover:text-primary transition-colors"
           onClick={onToggle}
         >
           <ChevronDown className={cn(
@@ -275,7 +253,7 @@ function Sidebar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 flex-shrink-0 lg:hidden"
+            className="h-8 w-8 flex-shrink-0 lg:hidden rounded-xl hover:bg-destructive/10 hover:text-destructive"
             onClick={onMobileMenuClose}
           >
             <X className="h-4 w-4" />
@@ -284,8 +262,8 @@ function Sidebar({
       </div>
 
       {/* Navigation */}
-      <ScrollArea className="flex-1 px-3 py-3">
-        <div className="space-y-1">
+      <ScrollArea className="flex-1 px-3 py-4">
+        <div className="space-y-1.5">
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
             const hasChildren = item.children && item.children.length > 0;
@@ -298,13 +276,12 @@ function Sidebar({
                     <button
                       onClick={() => {
                         toggleExpand(item.label);
-                        handleNavClick();
                       }}
                       className={cn(
-                        "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all group",
+                        "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all group font-medium",
                         active
-                          ? "bg-primary/10 text-primary"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                          ? "bg-primary/10 text-primary border border-primary/20"
+                          : "text-muted-foreground hover:bg-card hover:text-foreground border border-transparent",
                         isCollapsed && "justify-center px-2"
                       )}
                     >
@@ -314,31 +291,31 @@ function Sidebar({
                           <span className="flex-1 text-left">{item.label}</span>
                           {item.badge && (
                             <Badge className={cn(
-                              "text-[10px] px-1.5 py-0 border",
+                              "text-[10px] px-1.5 py-0 border font-semibold",
                               getBadgeVariant(item.badgeColor)
                             )}>
                               {item.badge}
                             </Badge>
                           )}
                           <ChevronDown className={cn(
-                            "h-3.5 w-3.5 transition-transform duration-200",
+                            "h-3.5 w-3.5 transition-transform duration-200 text-muted-foreground group-hover:text-foreground",
                             isExpanded && "rotate-180"
                           )} />
                         </>
                       )}
                     </button>
                     {!isCollapsed && isExpanded && hasChildren && item.children && (
-                      <div className="ml-6 mt-1 space-y-1">
+                      <div className="ml-4 pl-3 mt-1.5 space-y-1 border-l border-border/40">
                         {item.children.map((child) => (
                           <Link
                             key={child.href}
                             href={child.href}
                             onClick={handleNavClick}
                             className={cn(
-                              "flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-all",
+                              "flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all font-medium",
                               isActive(child.href)
-                                ? "bg-primary/5 text-primary font-medium"
-                                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                ? "bg-primary/10 text-primary font-semibold border border-primary/20 shadow-sm"
+                                : "text-muted-foreground hover:bg-card hover:text-foreground"
                             )}
                           >
                             {child.icon}
@@ -353,10 +330,10 @@ function Sidebar({
                     href={item.href}
                     onClick={handleNavClick}
                     className={cn(
-                      "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all group",
+                      "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all group font-medium",
                       active
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25 font-semibold"
+                        : "text-muted-foreground hover:bg-card hover:text-foreground border border-transparent",
                       isCollapsed && "justify-center px-2"
                     )}
                   >
@@ -366,7 +343,7 @@ function Sidebar({
                         <span className="flex-1">{item.label}</span>
                         {item.badge && (
                           <Badge className={cn(
-                            "text-[10px] px-1.5 py-0 border",
+                            "text-[10px] px-1.5 py-0 border font-semibold",
                             active
                               ? "bg-white/20 text-white border-white/20"
                               : getBadgeVariant(item.badgeColor)
@@ -376,9 +353,6 @@ function Sidebar({
                         )}
                       </>
                     )}
-                    {isCollapsed && item.badge && (
-                      <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-emerald-500" />
-                    )}
                   </Link>
                 )}
               </div>
@@ -387,22 +361,27 @@ function Sidebar({
         </div>
       </ScrollArea>
 
-      {/* Bottom Section */}
-      <div className="p-3 border-t border-border/50 bg-background/80 backdrop-blur-sm">
-        <div className="flex items-center gap-2">
-          <Avatar className="h-8 w-8">
-            <AvatarFallback className="bg-primary/10 text-primary text-xs">
-              A
+      {/* Bottom User Section */}
+      <div className="p-3 border-t border-border/40 bg-card/40 backdrop-blur-xl">
+        <div className="flex items-center gap-3 p-2 rounded-xl bg-background/50 border border-border/40">
+          <Avatar className="h-9 w-9 rounded-xl border border-primary/20">
+            <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold rounded-xl">
+              {userEmail?.[0]?.toUpperCase() || 'A'}
             </AvatarFallback>
           </Avatar>
           {!isCollapsed && (
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium truncate">Admin User</p>
-              <p className="text-[10px] text-muted-foreground truncate">admin@aiseeker.com</p>
+              <p className="text-xs font-bold truncate">Admin User</p>
+              <p className="text-[10px] text-muted-foreground truncate">{userEmail || 'admin@aiseeker.com'}</p>
             </div>
           )}
-          <Button variant="ghost" size="icon" className="h-8 w-8">
-            <LogOut className="h-4 w-4 text-muted-foreground" />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onLogout}
+            className="h-8 w-8 rounded-lg hover:bg-destructive/10 hover:text-destructive transition-colors flex-shrink-0"
+          >
+            <LogOut className="h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -423,32 +402,29 @@ export default function AdminLayout({
   const pathname = usePathname();
   const { user, loading: authLoading, isAdmin, signOut } = useAuth();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // ✅ FIXED: Check auth and redirect to sign-in if not authenticated
+  // ✅ ROBUST AUTH & REFRESH FIX: Wait for authLoading to finish before deciding redirects.
+  // This completely eliminates the false "Logout and login immediately" error on F5 page refreshes.
   useEffect(() => {
-    // If auth is still loading, wait
     if (authLoading) return;
 
-    // If user is not logged in, redirect to sign-in
     if (!user) {
       addError('Please sign in to access the admin panel');
       router.push('/sign-in');
       return;
     }
 
-    // If user is logged in but not admin, redirect to home
-    if (user && !isAdmin) {
+    if (!isAdmin) {
       addError('Access denied. Admin privileges required.');
       router.push('/');
       return;
     }
   }, [user, authLoading, isAdmin, router, addError]);
 
-  // Close mobile menu on route change
+  // Close mobile drawer on route change
   useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [pathname]);
@@ -458,29 +434,27 @@ export default function AdminLayout({
     try {
       await signOut();
       addSuccess('Logged out successfully');
-      router.push('/');
+      router.push('/sign-in');
     } catch (error) {
       addError('Failed to logout');
     }
   };
 
-  // ✅ Show loading state while checking auth
+  // ✅ Elegant loading spinner during session rehydration
   if (authLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="relative">
-            <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center">
-              <LayoutDashboard className="h-8 w-8 text-primary animate-pulse" />
-            </div>
+        <div className="flex flex-col items-center gap-4 p-8 rounded-3xl bg-card/40 backdrop-blur-2xl border border-border/40 shadow-2xl">
+          <div className="h-16 w-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center animate-pulse shadow-lg shadow-primary/20">
+            <LayoutDashboard className="h-8 w-8 text-primary" />
           </div>
-          <p className="text-sm font-medium">Loading Admin Panel...</p>
+          <p className="text-sm font-semibold tracking-wide">Initializing Admin Portal...</p>
         </div>
       </div>
     );
   }
 
-  // ✅ Don't render anything if not logged in or not admin (will redirect in useEffect)
+  // Prevent flash before redirect
   if (!user || !isAdmin) {
     return null;
   }
@@ -494,20 +468,20 @@ export default function AdminLayout({
   });
 
   return (
-    <div className="flex min-h-screen bg-background">
-      {/* Mobile Menu Overlay */}
+    <div className="flex min-h-screen bg-background relative overflow-x-hidden">
+      {/* Mobile Menu Backdrop Overlay */}
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden transition-opacity"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
 
-      {/* Sidebar - Mobile responsive */}
+      {/* Sidebar - Fully Responsive */}
       <div
         className={cn(
-          "fixed lg:sticky top-0 z-50 h-screen transition-transform duration-300",
-          isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          "fixed inset-y-0 left-0 z-50 h-full transition-transform duration-300 ease-in-out lg:translate-x-0",
+          isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
         <Sidebar
@@ -516,38 +490,40 @@ export default function AdminLayout({
           pathname={pathname || ''}
           isMobileMenuOpen={isMobileMenuOpen}
           onMobileMenuClose={() => setIsMobileMenuOpen(false)}
+          onLogout={handleLogout}
+          userEmail={user?.email}
         />
       </div>
 
-      {/* Main Content */}
+      {/* Main Content Wrapper */}
       <div className={cn(
-        "flex-1 transition-all duration-300",
+        "flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out",
         isCollapsed ? "lg:ml-16" : "lg:ml-64"
       )}>
         {/* Header */}
-        <header className="sticky top-0 z-30 border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-          <div className="flex h-16 items-center justify-between px-4">
+        <header className="sticky top-0 z-30 border-b border-border/40 bg-background/80 backdrop-blur-xl">
+          <div className="flex h-16 items-center justify-between px-4 sm:px-6">
             <div className="flex items-center gap-3">
-              {/* Mobile Menu Toggle */}
+              {/* Mobile Menu Toggle Button */}
               <Button
                 variant="ghost"
                 size="icon"
-                className="lg:hidden h-9 w-9"
+                className="lg:hidden h-9 w-9 rounded-xl hover:bg-primary/10 hover:text-primary transition-colors"
                 onClick={() => setIsMobileMenuOpen(true)}
               >
                 <Menu className="h-5 w-5" />
               </Button>
 
-              {/* Breadcrumb */}
-              <div className="hidden sm:flex items-center gap-2 text-sm text-muted-foreground">
+              {/* Breadcrumb Navigation */}
+              <div className="hidden sm:flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <Link href="/admin" className="hover:text-primary transition-colors">
                   Admin
                 </Link>
                 {breadcrumbs.map((crumb, index) => (
                   <div key={crumb.href} className="flex items-center gap-2">
-                    <ChevronRight className="h-4 w-4" />
+                    <ChevronRight className="h-4 w-4 text-muted-foreground/60" />
                     {index === breadcrumbs.length - 1 ? (
-                      <span className="text-foreground font-medium">
+                      <span className="text-foreground font-semibold">
                         {crumb.label}
                       </span>
                     ) : (
@@ -563,64 +539,62 @@ export default function AdminLayout({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               {/* Notifications */}
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-9 w-9 relative">
-                      <Bell className="h-5 w-5" />
-                      <span className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full bg-destructive text-[10px] text-white flex items-center justify-center">
-                        3
-                      </span>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 relative rounded-xl hover:bg-primary/10 hover:text-primary transition-colors">
+                      <Bell className="h-4 w-4" />
+                      <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-destructive animate-pulse" />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>Notifications</TooltipContent>
                 </Tooltip>
               </TooltipProvider>
 
-              <Separator orientation="vertical" className="h-6" />
+              <Separator orientation="vertical" className="h-6 bg-border/40" />
 
-              {/* User Menu */}
+              {/* User Dropdown Menu */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="flex items-center gap-2 h-9 px-2">
-                    <Avatar className="h-8 w-8">
+                  <Button variant="ghost" className="flex items-center gap-2.5 h-10 px-2.5 rounded-xl hover:bg-card/60 transition-all border border-border/40">
+                    <Avatar className="h-7 w-7 rounded-lg border border-primary/20">
                       <AvatarImage src={user?.user_metadata?.avatar_url} />
-                      <AvatarFallback className="bg-primary/10 text-primary text-xs">
+                      <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold rounded-lg">
                         {user?.email?.[0]?.toUpperCase() || 'A'}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="hidden sm:inline text-sm font-medium">
+                    <span className="hidden md:inline text-xs font-bold">
                       {user?.email?.split('@')[0] || 'Admin'}
                     </span>
                     <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>
+                <DropdownMenuContent align="end" className="w-56 p-2 rounded-2xl bg-card/90 backdrop-blur-2xl border-border/40 shadow-xl">
+                  <DropdownMenuLabel className="px-3 py-2">
                     <div className="flex flex-col space-y-1">
-                      <p className="text-sm font-medium leading-none">
+                      <p className="text-xs font-bold leading-none">
                         {user?.email || 'Admin'}
                       </p>
-                      <p className="text-xs leading-none text-muted-foreground">
-                        Administrator
+                      <p className="text-[10px] leading-none text-muted-foreground font-medium">
+                        Administrator Access
                       </p>
                     </div>
                   </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => router.push('/admin/settings')} className="gap-2">
-                    <Settings className="h-4 w-4" />
+                  <DropdownMenuSeparator className="bg-border/40" />
+                  <DropdownMenuItem onClick={() => router.push('/admin/settings')} className="rounded-xl gap-2.5 text-xs font-medium cursor-pointer">
+                    <Settings className="h-4 w-4 text-muted-foreground" />
                     Settings
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => router.push('/')} className="gap-2">
-                    <Home className="h-4 w-4" />
-                    View Site
+                  <DropdownMenuItem onClick={() => router.push('/')} className="rounded-xl gap-2.5 text-xs font-medium cursor-pointer">
+                    <Home className="h-4 w-4 text-muted-foreground" />
+                    View Live Site
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
+                  <DropdownMenuSeparator className="bg-border/40" />
                   <DropdownMenuItem
                     onClick={handleLogout}
-                    className="gap-2 text-destructive focus:text-destructive"
+                    className="rounded-xl gap-2.5 text-xs font-semibold text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer"
                   >
                     <LogOut className="h-4 w-4" />
                     Logout
@@ -631,9 +605,9 @@ export default function AdminLayout({
           </div>
         </header>
 
-        {/* Page Content */}
-        <main className="flex-1 overflow-y-auto bg-background/50">
-          <div className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-6 w-full">
+        {/* Dynamic Page Content */}
+        <main className="flex-1 bg-background/40">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 w-full animate-in fade-in-50 duration-300">
             {children}
           </div>
         </main>
