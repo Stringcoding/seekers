@@ -73,13 +73,11 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+// Add this import
+import { ChoicesSelect } from '@/components/ui/choices-select';
+
+// Remove the shadcn Select imports
+// Remove: Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 import {
   Tabs,
   TabsContent,
@@ -132,32 +130,32 @@ interface JobFormData {
   requirements: string;
   responsibilities: string;
   benefits: string;
-  
+
   // Company & Location
   company_id: string;
   location: string;
   is_remote: boolean;
   countries: string[];
-  
+
   // Employment
   employment_type: string;
   experience_level: string;
-  
+
   // Salary
   salary_min: number | null;
   salary_max: number | null;
   salary_currency: string;
   salary_type: string;
-  
+
   // Status & Flags
   status: string;
   is_featured: boolean;
   is_urgent: boolean;
-  
+
   // Dates
   expires_at: string | null;
   application_deadline: string | null;
-  
+
   // Additional
   application_url: string;
   referral_url: string;
@@ -168,10 +166,10 @@ interface JobFormData {
   duration: string;
   required_skills: string[];
   category: string[];
-  
+
   // Tracking
   category_ids: string[];
-  
+
   // New premium fields
   job_type: string;
   min_education: string;
@@ -311,7 +309,7 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
   } else if (max) {
     display = `Up to ${currency}${max.toLocaleString()}`;
   }
-  
+
   const suffix = getSalaryTypeSuffix(type);
   return suffix ? `${display} ${suffix}` : display;
 };
@@ -698,14 +696,14 @@ export default function NewJobPage() {
 
     } catch (error: any) {
       console.error('Error creating job:', error);
-      
+
       let errorMessage = 'Failed to create job';
       if (error.code === '23505') {
         errorMessage = 'A job with this slug already exists. Please change the title.';
       } else if (error.message) {
         errorMessage = error.message;
       }
-      
+
       addError(errorMessage);
     } finally {
       setIsSubmitting(false);
@@ -715,7 +713,7 @@ export default function NewJobPage() {
   const handleSaveDraft = async () => {
     setFormData(prev => ({ ...prev, status: 'draft' }));
     const draftEvent = new Event('submit') as any;
-    draftEvent.preventDefault = () => {};
+    draftEvent.preventDefault = () => { };
     setTimeout(() => {
       handleSubmit(draftEvent);
     }, 100);
@@ -837,7 +835,7 @@ export default function NewJobPage() {
 
           {/* Progress Bar */}
           <div className="w-full h-2 bg-muted/40 rounded-full overflow-hidden p-0.5 border border-white/5">
-            <div 
+            <div
               className="h-full bg-gradient-to-r from-primary via-sky-500 to-primary/80 transition-all duration-500 rounded-full shadow-sm"
               style={{ width: `${formProgress}%` }}
             />
@@ -854,8 +852,8 @@ export default function NewJobPage() {
                 <Badge className={cn(
                   "text-xs px-4 py-1.5 rounded-full font-semibold",
                   formData.status === 'published' ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" :
-                  formData.status === 'pending' ? "bg-amber-500/20 text-amber-400 border border-amber-500/30" :
-                  "bg-muted text-muted-foreground"
+                    formData.status === 'pending' ? "bg-amber-500/20 text-amber-400 border border-amber-500/30" :
+                      "bg-muted text-muted-foreground"
                 )}>
                   {JOB_STATUSES.find(s => s.value === formData.status)?.label || 'Draft'}
                 </Badge>
@@ -1169,24 +1167,17 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Listing Status
                             </label>
-                            <Select
+                            {/* REPLACE the Status Select with: */}
+                            <ChoicesSelect
                               value={formData.status}
-                              onValueChange={(value) => handleFormChange('status', value)}
-                            >
-                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
-                                {JOB_STATUSES.map((status) => (
-                                  <SelectItem key={status.value} value={status.value} className="rounded-xl my-1 cursor-pointer">
-                                    <span className="flex items-center gap-2 font-medium">
-                                      <span>{status.icon}</span>
-                                      {status.label}
-                                    </span>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              onChange={(value) => handleFormChange('status', value)}
+                              options={JOB_STATUSES.map((s) => ({
+                                value: s.value,
+                                label: `${s.icon} ${s.label}`,
+                              }))}
+                              placeholder="Select status..."
+                              className="h-12 w-full"
+                            />
                           </div>
 
                           <div>
@@ -1259,24 +1250,17 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Employment Type <span className="text-destructive">*</span>
                             </label>
-                            <Select
+                            {/* REPLACE the Employment Type Select with: */}
+                            <ChoicesSelect
                               value={formData.employment_type}
-                              onValueChange={(value) => handleFormChange('employment_type', value)}
-                            >
-                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
-                                {EMPLOYMENT_TYPES.map((type) => (
-                                  <SelectItem key={type.value} value={type.value} className="rounded-xl my-1 cursor-pointer">
-                                    <span className="flex items-center gap-2 font-medium">
-                                      <span>{type.icon}</span>
-                                      {type.label}
-                                    </span>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              onChange={(value) => handleFormChange('employment_type', value)}
+                              options={EMPLOYMENT_TYPES.map((t) => ({
+                                value: t.value,
+                                label: `${t.icon} ${t.label}`,
+                              }))}
+                              placeholder="Select employment type..."
+                              className="h-12 w-full"
+                            />
                             {formErrors.employment_type && (
                               <p className="text-xs text-destructive mt-1 font-medium">{formErrors.employment_type}</p>
                             )}
@@ -1286,24 +1270,17 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Experience Level
                             </label>
-                            <Select
-                              value={formData.experience_level}
-                              onValueChange={(value) => handleFormChange('experience_level', value)}
-                            >
-                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
-                                <SelectValue placeholder="Select level..." />
-                              </SelectTrigger>
-                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
-                                {EXPERIENCE_LEVELS.map((level) => (
-                                  <SelectItem key={level.value} value={level.value} className="rounded-xl my-1 cursor-pointer">
-                                    <span className="flex items-center gap-2 font-medium">
-                                      <span>{level.icon}</span>
-                                      {level.label}
-                                    </span>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                            {/* REPLACE the Employment Type Select with: */}
+                            <ChoicesSelect
+                              value={formData.employment_type}
+                              onChange={(value) => handleFormChange('employment_type', value)}
+                              options={EMPLOYMENT_TYPES.map((t) => ({
+                                value: t.value,
+                                label: `${t.icon} ${t.label}`,
+                              }))}
+                              placeholder="Select employment type..."
+                              className="h-12 w-full"
+                            />
                           </div>
 
                           <div>
@@ -1400,7 +1377,7 @@ export default function NewJobPage() {
                                 Add Skill
                               </Button>
                             </div>
-                            
+
                             {/* Suggested Skills Toggle */}
                             <div className="mt-3">
                               <button
@@ -1533,63 +1510,51 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Payment Type
                             </label>
-                            <Select
+                            {/* REPLACE the Payment Type Select with: */}
+                            <ChoicesSelect
                               value={formData.payment_type}
-                              onValueChange={(value) => handleFormChange('payment_type', value)}
-                            >
-                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
-                                {PAYMENT_TYPES.map((type) => (
-                                  <SelectItem key={type.value} value={type.value} className="rounded-xl my-1 cursor-pointer font-medium">
-                                    {type.icon} {type.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              onChange={(value) => handleFormChange('payment_type', value)}
+                              options={PAYMENT_TYPES.map((t) => ({
+                                value: t.value,
+                                label: `${t.icon} ${t.label}`,
+                              }))}
+                              placeholder="Select payment type..."
+                              className="h-12 w-full"
+                            />
                           </div>
 
                           <div>
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Project Type
                             </label>
-                            <Select
+                            {/* REPLACE the Project Type Select with: */}
+                            <ChoicesSelect
                               value={formData.project_type}
-                              onValueChange={(value) => handleFormChange('project_type', value)}
-                            >
-                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
-                                {PROJECT_TYPES.map((type) => (
-                                  <SelectItem key={type.value} value={type.value} className="rounded-xl my-1 cursor-pointer font-medium">
-                                    {type.icon} {type.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              onChange={(value) => handleFormChange('project_type', value)}
+                              options={PROJECT_TYPES.map((t) => ({
+                                value: t.value,
+                                label: `${t.icon} ${t.label}`,
+                              }))}
+                              placeholder="Select project type..."
+                              className="h-12 w-full"
+                            />
                           </div>
 
                           <div>
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Estimated Duration
                             </label>
-                            <Select
+                            {/* REPLACE the Duration Select with: */}
+                            <ChoicesSelect
                               value={formData.duration}
-                              onValueChange={(value) => handleFormChange('duration', value)}
-                            >
-                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
-                                <SelectValue placeholder="Select duration..." />
-                              </SelectTrigger>
-                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
-                                {DURATION_OPTIONS.map((option) => (
-                                  <SelectItem key={option.value} value={option.value} className="rounded-xl my-1 cursor-pointer font-medium">
-                                    {option.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              onChange={(value) => handleFormChange('duration', value)}
+                              options={DURATION_OPTIONS.map((d) => ({
+                                value: d.value,
+                                label: d.label,
+                              }))}
+                              placeholder="Select duration..."
+                              className="h-12 w-full"
+                            />
                           </div>
 
                           <div>
@@ -1632,21 +1597,17 @@ export default function NewJobPage() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Currency
                           </label>
-                          <Select
+                          {/* REPLACE the Currency Select with: */}
+                          <ChoicesSelect
                             value={formData.salary_currency}
-                            onValueChange={(value) => handleFormChange('salary_currency', value)}
-                          >
-                            <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
-                              {CURRENCIES.map((currency) => (
-                                <SelectItem key={currency.value} value={currency.value} className="rounded-xl my-1 cursor-pointer font-medium">
-                                  {currency.symbol} {currency.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            onChange={(value) => handleFormChange('salary_currency', value)}
+                            options={CURRENCIES.map((c) => ({
+                              value: c.value,
+                              label: `${c.symbol} ${c.label}`,
+                            }))}
+                            placeholder="Select currency..."
+                            className="h-12 w-full"
+                          />
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
@@ -1693,25 +1654,17 @@ export default function NewJobPage() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Pay Period / Type
                           </label>
-                          <Select
-                            value={formData.salary_type}
-                            onValueChange={(value) => handleFormChange('salary_type', value)}
-                          >
-                            <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
-                              {SALARY_TYPES.map((type) => (
-                                <SelectItem key={type.value} value={type.value} className="rounded-xl my-1 cursor-pointer font-medium">
-                                  <span className="flex items-center gap-2">
-                                    <span>{type.icon}</span>
-                                    <span>{type.label}</span>
-                                    <span className="text-xs text-muted-foreground">({type.suffix})</span>
-                                  </span>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          {/* REPLACE the Payment Type Select with: */}
+                          <ChoicesSelect
+                            value={formData.payment_type}
+                            onChange={(value) => handleFormChange('payment_type', value)}
+                            options={PAYMENT_TYPES.map((t) => ({
+                              value: t.value,
+                              label: `${t.icon} ${t.label}`,
+                            }))}
+                            placeholder="Select payment type..."
+                            className="h-12 w-full"
+                          />
                           <p className="text-xs text-muted-foreground mt-2 font-medium">
                             Determines display suffix across job cards (e.g. $40/hr vs $50,000/yr)
                           </p>
@@ -1736,42 +1689,34 @@ export default function NewJobPage() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Minimum Education Level
                           </label>
-                          <Select
+                          {/* REPLACE the Education Level Select with: */}
+                          <ChoicesSelect
                             value={formData.min_education}
-                            onValueChange={(value) => handleFormChange('min_education', value)}
-                          >
-                            <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
-                              <SelectValue placeholder="Select education requirement..." />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
-                              {EDUCATION_LEVELS.map((level) => (
-                                <SelectItem key={level.value} value={level.value} className="rounded-xl my-1 cursor-pointer font-medium">
-                                  {level.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            onChange={(value) => handleFormChange('min_education', value)}
+                            options={EDUCATION_LEVELS.map((l) => ({
+                              value: l.value,
+                              label: l.label,
+                            }))}
+                            placeholder="Select education level..."
+                            className="h-12 w-full"
+                          />
                         </div>
 
                         <div>
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Team Size
                           </label>
-                          <Select
+                          {/* REPLACE the Team Size Select with: */}
+                          <ChoicesSelect
                             value={formData.team_size}
-                            onValueChange={(value) => handleFormChange('team_size', value)}
-                          >
-                            <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
-                              <SelectValue placeholder="Select team size..." />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
-                              {TEAM_SIZES.map((size) => (
-                                <SelectItem key={size.value} value={size.value} className="rounded-xl my-1 cursor-pointer font-medium">
-                                  {size.label} members
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            onChange={(value) => handleFormChange('team_size', value)}
+                            options={TEAM_SIZES.map((s) => ({
+                              value: s.value,
+                              label: `${s.label} members`,
+                            }))}
+                            placeholder="Select team size..."
+                            className="h-12 w-full"
+                          />
                         </div>
 
                         <div className="pt-2">
