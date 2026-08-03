@@ -59,7 +59,6 @@ import {
   Crown,
   Sparkle,
   Wand2,
-  Zap as ZapIcon,
   Settings,
   Bookmark,
   Tag,
@@ -557,7 +556,7 @@ export default function NewJobPage() {
   };
 
   // ============================================
-  // 🚀 ENHANCED handleSubmit WITH DATABASE FUNCTIONS
+  // 🚀 handleSubmit WITH DATABASE FUNCTIONS
   // ============================================
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -580,7 +579,6 @@ export default function NewJobPage() {
 
       if (slugError) {
         console.error('Slug check error:', slugError);
-        // Fallback to manual check if RPC fails
         const { data: existing, error: checkError } = await supabase
           .from('jobs')
           .select('slug')
@@ -609,7 +607,6 @@ export default function NewJobPage() {
 
         if (validateError) {
           console.warn('Category validation error:', validateError);
-          // Continue anyway - categories will be handled separately
         } else if (!isValid) {
           addError('One or more selected categories are invalid');
           setIsSubmitting(false);
@@ -626,51 +623,36 @@ export default function NewJobPage() {
 
       if (transitionError) {
         console.warn('Status transition validation error:', transitionError);
-        // Continue anyway - the database will enforce if needed
       } else if (!isValidTransition) {
         addError('Invalid status transition');
         setIsSubmitting(false);
         return;
       }
 
-      // Prepare job data matching your exact schema
       const jobData = {
-        // Core fields
         title: formData.title.trim(),
         slug: formData.slug.trim(),
         description: formData.description.trim() || null,
         requirements: formData.requirements.trim() || null,
         responsibilities: formData.responsibilities.trim() || null,
         benefits: formData.benefits.trim() || null,
-        
-        // Company & Location
         company_id: formData.company_id,
         location: formData.location.trim() || null,
         is_remote: formData.is_remote,
         countries: formData.countries.length > 0 ? formData.countries : ['Worldwide'],
-        
-        // Employment
         employment_type: formData.employment_type,
         experience_level: formData.experience_level || null,
-        
-        // Salary
         salary_min: formData.salary_min,
         salary_max: formData.salary_max,
         salary_currency: formData.salary_currency,
         salary_type: formData.salary_type,
-        
-        // Status & Flags
         status: formData.status,
         is_featured: formData.is_featured,
         is_urgent: formData.is_urgent,
         is_active: formData.status === 'published' || formData.status === 'pending',
-        
-        // Dates
         posted_at: new Date().toISOString(),
         expires_at: formData.expires_at || null,
         application_deadline: formData.application_deadline || null,
-        
-        // Additional fields
         application_url: formData.application_url.trim() || null,
         referral_url: formData.referral_url.trim() || null,
         reference_id: formData.reference_id.trim() || null,
@@ -680,14 +662,11 @@ export default function NewJobPage() {
         duration: formData.duration || null,
         required_skills: formData.required_skills.length > 0 ? formData.required_skills : null,
         category: formData.category.length > 0 ? formData.category : null,
-        
-        // Tracking
         posted_by: user?.id,
         views_count: 0,
         applications_count: 0,
       };
 
-      // Insert job
       const { data, error } = await supabase
         .from('jobs')
         .insert(jobData)
@@ -699,7 +678,6 @@ export default function NewJobPage() {
         throw error;
       }
 
-      // Link categories if selected
       if (formData.category_ids.length > 0 && data) {
         const categoryLinks = formData.category_ids.map(categoryId => ({
           job_id: data.id,
@@ -735,14 +713,9 @@ export default function NewJobPage() {
   };
 
   const handleSaveDraft = async () => {
-    // Set status to draft and submit
     setFormData(prev => ({ ...prev, status: 'draft' }));
-    
-    // Create a synthetic submit event
     const draftEvent = new Event('submit') as any;
     draftEvent.preventDefault = () => {};
-    
-    // Small delay to ensure state update
     setTimeout(() => {
       handleSubmit(draftEvent);
     }, 100);
@@ -754,7 +727,7 @@ export default function NewJobPage() {
       <div className="container mx-auto px-4 py-8 max-w-6xl">
         <div className="space-y-6">
           <div className="flex items-center gap-4">
-            <Skeleton className="h-12 w-12 rounded-xl" />
+            <Skeleton className="h-12 w-12 rounded-2xl" />
             <div className="space-y-2">
               <Skeleton className="h-8 w-64" />
               <Skeleton className="h-4 w-48" />
@@ -762,12 +735,12 @@ export default function NewJobPage() {
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-6">
-              <Skeleton className="h-96 rounded-2xl" />
-              <Skeleton className="h-64 rounded-2xl" />
+              <Skeleton className="h-96 rounded-3xl" />
+              <Skeleton className="h-64 rounded-3xl" />
             </div>
             <div className="space-y-6">
-              {[...Array(5)].map((_, i) => (
-                <Skeleton key={i} className="h-48 rounded-2xl" />
+              {[...Array(3)].map((_, i) => (
+                <Skeleton key={i} className="h-48 rounded-3xl" />
               ))}
             </div>
           </div>
@@ -780,7 +753,7 @@ export default function NewJobPage() {
   if (!isAdmin) {
     return (
       <div className="container mx-auto px-4 py-16 text-center max-w-md">
-        <div className="p-8 backdrop-blur-xl bg-card/40 border border-destructive/20 rounded-3xl shadow-2xl">
+        <div className="p-8 backdrop-blur-2xl bg-card/60 border border-destructive/20 rounded-3xl shadow-2xl">
           <div className="w-16 h-16 mx-auto rounded-2xl bg-destructive/10 border border-destructive/20 flex items-center justify-center mb-5 text-destructive">
             <Shield className="h-8 w-8" />
           </div>
@@ -800,7 +773,7 @@ export default function NewJobPage() {
 
   return (
     <TooltipProvider>
-      <div className="relative min-h-screen p-4 md:p-8">
+      <div className="relative min-h-screen px-4 py-6 md:px-8 md:py-10">
         {/* Background Ambient Glows */}
         <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
           <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/10 blur-[120px] rounded-full" />
@@ -810,23 +783,25 @@ export default function NewJobPage() {
 
         <div className="max-w-6xl mx-auto space-y-8">
           {/* Header with Progress */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/5">
+            <div className="flex items-center gap-3 md:gap-4">
               <Link href="/admin/jobs">
-                <Button variant="ghost" size="icon" className="rounded-xl hover:bg-white/10">
+                <Button variant="ghost" size="icon" className="h-11 w-11 rounded-2xl bg-card/50 border border-white/5 hover:bg-white/10 shrink-0">
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
               </Link>
               <div>
-                <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight flex items-center gap-2">
-                  <Sparkles className="h-6 w-6 text-primary" />
+                <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight flex items-center gap-2.5">
+                  <span className="p-2 rounded-xl bg-primary/10 text-primary border border-primary/20">
+                    <Sparkles className="h-5 w-5" />
+                  </span>
                   Create New Job
                 </h1>
-                <p className="text-sm text-muted-foreground mt-0.5 flex items-center gap-2">
+                <p className="text-xs md:text-sm text-muted-foreground mt-1 flex flex-wrap items-center gap-2">
                   <span>Add a new opportunity to the AI job board</span>
-                  <Badge variant="outline" className="text-[10px]">
+                  <Badge variant="outline" className="text-[10px] px-2 py-0.5 rounded-full border-white/10">
                     <span className={cn(
-                      "inline-block w-1.5 h-1.5 rounded-full mr-1",
+                      "inline-block w-1.5 h-1.5 rounded-full mr-1.5",
                       formProgress === 100 ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
                     )} />
                     {formProgress}% complete
@@ -835,16 +810,16 @@ export default function NewJobPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setIsPreviewMode(!isPreviewMode)}
-                className="gap-2 rounded-xl"
+                className="gap-2 rounded-xl h-10 px-4 bg-card/50 border-white/10 hover:bg-card text-xs md:text-sm font-medium transition-all"
               >
-                <Eye className="h-4 w-4" />
-                {isPreviewMode ? 'Edit' : 'Preview'}
+                <Eye className="h-4 w-4 text-muted-foreground" />
+                {isPreviewMode ? 'Edit Mode' : 'Preview'}
               </Button>
               <Button
                 type="button"
@@ -852,486 +827,510 @@ export default function NewJobPage() {
                 size="sm"
                 onClick={handleSaveDraft}
                 disabled={isSubmitting}
-                className="gap-2 rounded-xl"
+                className="gap-2 rounded-xl h-10 px-4 bg-card/50 border-white/10 hover:bg-card text-xs md:text-sm font-medium transition-all"
               >
-                <Save className="h-4 w-4" />
+                <Save className="h-4 w-4 text-muted-foreground" />
                 Save Draft
               </Button>
             </div>
           </div>
 
           {/* Progress Bar */}
-          <div className="w-full h-1.5 bg-muted/30 rounded-full overflow-hidden">
+          <div className="w-full h-2 bg-muted/40 rounded-full overflow-hidden p-0.5 border border-white/5">
             <div 
-              className="h-full bg-gradient-to-r from-primary to-primary/70 transition-all duration-500 rounded-full"
+              className="h-full bg-gradient-to-r from-primary via-sky-500 to-primary/80 transition-all duration-500 rounded-full shadow-sm"
               style={{ width: `${formProgress}%` }}
             />
           </div>
 
           {isPreviewMode ? (
-            // Preview Mode - Updated with salary suffix
-            <Card className="p-8 rounded-3xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl">
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-2xl font-bold">{formData.title || 'Untitled Job'}</h2>
-                  <Badge className={cn(
-                    "text-sm px-4 py-1.5",
-                    formData.status === 'published' ? "bg-emerald-500/20 text-emerald-500" :
-                    formData.status === 'pending' ? "bg-amber-500/20 text-amber-500" :
-                    "bg-muted/50 text-muted-foreground"
-                  )}>
-                    {JOB_STATUSES.find(s => s.value === formData.status)?.label || 'Draft'}
-                  </Badge>
+            // Preview Mode
+            <Card className="p-6 md:p-10 rounded-3xl bg-card/60 backdrop-blur-2xl border border-white/10 shadow-2xl space-y-8 animate-in fade-in-50 duration-300">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border/40">
+                <div>
+                  <Badge variant="outline" className="mb-2 text-xs">Job Preview</Badge>
+                  <h2 className="text-2xl md:text-3xl font-extrabold font-heading">{formData.title || 'Untitled Job'}</h2>
                 </div>
+                <Badge className={cn(
+                  "text-xs px-4 py-1.5 rounded-full font-semibold",
+                  formData.status === 'published' ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" :
+                  formData.status === 'pending' ? "bg-amber-500/20 text-amber-400 border border-amber-500/30" :
+                  "bg-muted text-muted-foreground"
+                )}>
+                  {JOB_STATUSES.find(s => s.value === formData.status)?.label || 'Draft'}
+                </Badge>
+              </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Company</p>
-                    <p className="font-medium">{companies.find(c => c.id === formData.company_id)?.name || 'Not selected'}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Employment Type</p>
-                    <p className="font-medium">{EMPLOYMENT_TYPES.find(t => t.value === formData.employment_type)?.label || 'Not selected'}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Location</p>
-                    <p className="font-medium">{formData.is_remote ? '🌍 Remote' : formData.location || 'Not specified'}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Salary</p>
-                    <p className="font-medium">
-                      {formatSalaryDisplay(
-                        formData.salary_min,
-                        formData.salary_max,
-                        formData.salary_currency,
-                        formData.salary_type
-                      )}
-                    </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-2xl bg-muted/20 border border-white/5">
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Company</span>
+                  <p className="font-semibold text-sm">{companies.find(c => c.id === formData.company_id)?.name || 'Not selected'}</p>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Employment Type</span>
+                  <p className="font-semibold text-sm">{EMPLOYMENT_TYPES.find(t => t.value === formData.employment_type)?.label || 'Not selected'}</p>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Location</span>
+                  <p className="font-semibold text-sm">{formData.is_remote ? '🌍 Remote' : formData.location || 'Not specified'}</p>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Compensation</span>
+                  <p className="font-semibold text-sm text-emerald-500">
+                    {formatSalaryDisplay(
+                      formData.salary_min,
+                      formData.salary_max,
+                      formData.salary_currency,
+                      formData.salary_type
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {formData.description && (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Description</h3>
+                  <div className="p-6 rounded-2xl bg-background/50 border border-white/5 text-sm leading-relaxed whitespace-pre-wrap">
+                    {formData.description}
                   </div>
                 </div>
+              )}
 
-                {formData.description && (
-                  <div>
-                    <p className="text-sm text-muted-foreground">Description</p>
-                    <p className="mt-1 text-sm">{formData.description}</p>
+              {formData.required_skills.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Required Skills</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {formData.required_skills.map(skill => (
+                      <Badge key={skill} variant="secondary" className="px-3 py-1 rounded-xl text-xs bg-primary/10 text-primary border border-primary/20">
+                        {skill}
+                      </Badge>
+                    ))}
                   </div>
-                )}
-
-                {formData.required_skills.length > 0 && (
-                  <div>
-                    <p className="text-sm text-muted-foreground">Skills</p>
-                    <div className="flex flex-wrap gap-1.5 mt-1">
-                      {formData.required_skills.map(skill => (
-                        <Badge key={skill} variant="secondary">{skill}</Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex gap-2 pt-4 border-t border-border/30">
-                  <Button onClick={() => setIsPreviewMode(false)} className="flex-1 rounded-xl">
-                    <Edit className="h-4 w-4 mr-2" />
-                    Continue Editing
-                  </Button>
                 </div>
+              )}
+
+              <div className="flex items-center gap-4 pt-4 border-t border-border/40">
+                <Button onClick={() => setIsPreviewMode(false)} className="rounded-xl h-11 px-6 gap-2">
+                  <Edit className="h-4 w-4" />
+                  Continue Editing
+                </Button>
               </div>
             </Card>
           ) : (
-            // Form Mode - Same as before
-            <form onSubmit={handleSubmit} className="space-y-6">
+            // Form Mode
+            <form onSubmit={handleSubmit} className="space-y-8">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="grid grid-cols-4 gap-2 p-1 bg-muted/30 rounded-2xl mb-6">
-                  <TabsTrigger value="basic" className="rounded-xl gap-2 text-xs">
-                    <Briefcase className="h-4 w-4" />
-                    Basic
+                {/* Enhanced Responsive Tabs List */}
+                <TabsList className="flex flex-wrap md:grid md:grid-cols-4 gap-2 p-1.5 bg-card/60 backdrop-blur-2xl rounded-2xl mb-8 border border-white/10 shadow-lg">
+                  <TabsTrigger value="basic" className="flex-1 min-w-[120px] rounded-xl gap-2 text-xs md:text-sm font-semibold py-3 transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
+                    <Briefcase className="h-4 w-4 shrink-0" />
+                    <span>Basic Info</span>
                   </TabsTrigger>
-                  <TabsTrigger value="details" className="rounded-xl gap-2 text-xs">
-                    <FileText className="h-4 w-4" />
-                    Details
+                  <TabsTrigger value="details" className="flex-1 min-w-[120px] rounded-xl gap-2 text-xs md:text-sm font-semibold py-3 transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
+                    <FileText className="h-4 w-4 shrink-0" />
+                    <span>Job Details</span>
                   </TabsTrigger>
-                  <TabsTrigger value="compensation" className="rounded-xl gap-2 text-xs">
-                    <DollarSign className="h-4 w-4" />
-                    Compensation
+                  <TabsTrigger value="compensation" className="flex-1 min-w-[120px] rounded-xl gap-2 text-xs md:text-sm font-semibold py-3 transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
+                    <DollarSign className="h-4 w-4 shrink-0" />
+                    <span>Compensation</span>
                   </TabsTrigger>
-                  <TabsTrigger value="advanced" className="rounded-xl gap-2 text-xs">
-                    <Settings className="h-4 w-4" />
-                    Advanced
+                  <TabsTrigger value="advanced" className="flex-1 min-w-[120px] rounded-xl gap-2 text-xs md:text-sm font-semibold py-3 transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">
+                    <Settings className="h-4 w-4 shrink-0" />
+                    <span>Advanced</span>
                   </TabsTrigger>
                 </TabsList>
 
                 {/* BASIC TAB */}
-                <TabsContent value="basic" className="space-y-6">
+                <TabsContent value="basic" className="space-y-6 focus-visible:outline-none focus-visible:ring-0">
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="lg:col-span-2 space-y-6">
-                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
-                        <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                          <div className="flex items-center gap-2">
-                            <Briefcase className="h-5 w-5 text-primary" />
-                            <h3 className="font-semibold">Basic Information</h3>
+                      {/* Basic Information Card */}
+                      <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
+                        <div className="flex items-center justify-between pb-4 border-b border-white/10">
+                          <div className="flex items-center gap-3">
+                            <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                              <Briefcase className="h-5 w-5" />
+                            </span>
+                            <div>
+                              <h3 className="font-bold text-base md:text-lg">Core Position Details</h3>
+                              <p className="text-xs text-muted-foreground">Title, URL slug, and company association</p>
+                            </div>
                           </div>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg">
-                                <HelpCircle className="h-4 w-4 text-muted-foreground" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side="top" className="max-w-xs">
-                              <p className="text-xs">The core information that defines your job listing</p>
-                            </TooltipContent>
-                          </Tooltip>
                         </div>
 
-                        <div className="space-y-4">
+                        <div className="space-y-5">
                           <div>
-                            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                              Job Title <span className="text-destructive">*</span>
-                              <button type="button" onClick={() => toggleHelp('title')} className="text-muted-foreground hover:text-foreground">
-                                <HelpCircle className="h-3.5 w-3.5" />
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center justify-between mb-2">
+                              <span className="flex items-center gap-1.5">
+                                Job Title <span className="text-destructive">*</span>
+                              </span>
+                              <button type="button" onClick={() => toggleHelp('title')} className="text-muted-foreground hover:text-primary transition-colors">
+                                <HelpCircle className="h-4 w-4" />
                               </button>
                             </label>
                             {showHelp.title && (
-                              <p className="text-[10px] text-muted-foreground mt-0.5">Clear, specific titles attract more qualified applicants</p>
+                              <p className="text-xs text-muted-foreground mb-2 p-3 rounded-xl bg-muted/30 border border-white/5">
+                                Clear, specific job titles attract higher quality, more qualified applicants.
+                              </p>
                             )}
                             <Input
                               value={formData.title}
                               onChange={(e) => handleFormChange('title', e.target.value)}
                               className={cn(
-                                'mt-1.5 rounded-xl bg-background/50 border-white/10 text-base',
+                                'h-12 rounded-2xl bg-background/60 border-white/10 text-base px-4 focus-visible:ring-2 focus-visible:ring-primary/50 transition-all',
                                 formErrors.title && 'border-destructive'
                               )}
                               placeholder="e.g. AI Data Trainer - LLM Specialist"
                             />
                             {formErrors.title && (
-                              <p className="text-xs text-destructive mt-1 flex items-center gap-1">
-                                <AlertCircle className="h-3 w-3" />
+                              <p className="text-xs text-destructive mt-1.5 flex items-center gap-1 font-medium">
+                                <AlertCircle className="h-3.5 w-3.5" />
                                 {formErrors.title}
                               </p>
                             )}
                           </div>
 
                           <div>
-                            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                              URL Slug <span className="text-destructive">*</span>
-                              <button type="button" onClick={() => toggleHelp('slug')} className="text-muted-foreground hover:text-foreground">
-                                <HelpCircle className="h-3.5 w-3.5" />
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center justify-between mb-2">
+                              <span className="flex items-center gap-1.5">
+                                URL Slug <span className="text-destructive">*</span>
+                              </span>
+                              <button type="button" onClick={() => toggleHelp('slug')} className="text-muted-foreground hover:text-primary transition-colors">
+                                <HelpCircle className="h-4 w-4" />
                               </button>
                             </label>
                             {showHelp.slug && (
-                              <p className="text-[10px] text-muted-foreground mt-0.5">Used in the job URL. Auto-generated from title</p>
+                              <p className="text-xs text-muted-foreground mb-2 p-3 rounded-xl bg-muted/30 border border-white/5">
+                                Used in the public job URL. Automatically generated from the job title.
+                              </p>
                             )}
-                            <div className="relative mt-1.5">
-                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                            <div className="relative">
+                              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground select-none">
                                 /jobs/
                               </span>
                               <Input
                                 value={formData.slug}
                                 onChange={(e) => handleFormChange('slug', e.target.value)}
                                 className={cn(
-                                  'pl-16 rounded-xl bg-background/50 border-white/10',
+                                  'h-12 pl-16 rounded-2xl bg-background/60 border-white/10 text-sm font-mono px-4 focus-visible:ring-2 focus-visible:ring-primary/50 transition-all',
                                   formErrors.slug && 'border-destructive'
                                 )}
                                 placeholder="ai-data-trainer-llm"
                               />
                             </div>
                             {formErrors.slug && (
-                              <p className="text-xs text-destructive mt-1 flex items-center gap-1">
-                                <AlertCircle className="h-3 w-3" />
+                              <p className="text-xs text-destructive mt-1.5 flex items-center gap-1 font-medium">
+                                <AlertCircle className="h-3.5 w-3.5" />
                                 {formErrors.slug}
                               </p>
                             )}
                           </div>
 
                           <div>
-                            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                              Company <span className="text-destructive">*</span>
-                              <button type="button" onClick={() => toggleHelp('company')} className="text-muted-foreground hover:text-foreground">
-                                <HelpCircle className="h-3.5 w-3.5" />
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center justify-between mb-2">
+                              <span className="flex items-center gap-1.5">
+                                Hiring Company <span className="text-destructive">*</span>
+                              </span>
+                              <button type="button" onClick={() => toggleHelp('company')} className="text-muted-foreground hover:text-primary transition-colors">
+                                <HelpCircle className="h-4 w-4" />
                               </button>
                             </label>
                             {showHelp.company && (
-                              <p className="text-[10px] text-muted-foreground mt-0.5">Select the company hiring for this role</p>
+                              <p className="text-xs text-muted-foreground mb-2 p-3 rounded-xl bg-muted/30 border border-white/5">
+                                Select the organization responsible for publishing this job listing.
+                              </p>
                             )}
+                            {/* Native Select enhanced with explicit styling and high contrast options */}
                             <select
                               value={formData.company_id}
                               onChange={(e) => handleFormChange('company_id', e.target.value)}
                               className={cn(
-                                'w-full mt-1.5 rounded-xl border bg-background/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40',
+                                'w-full h-12 rounded-2xl border bg-background/60 text-foreground px-4 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all cursor-pointer border-white/10',
                                 formErrors.company_id && 'border-destructive'
                               )}
                             >
-                              <option value="">Select a company...</option>
+                              <option value="" className="bg-background text-muted-foreground">Select a company...</option>
                               {companies.map((company) => (
-                                <option key={company.id} value={company.id}>
+                                <option key={company.id} value={company.id} className="bg-background text-foreground py-2">
                                   {company.is_verified ? '✓ ' : ''}{company.name}
                                 </option>
                               ))}
                             </select>
                             {formErrors.company_id && (
-                              <p className="text-xs text-destructive mt-1">{formErrors.company_id}</p>
+                              <p className="text-xs text-destructive mt-1.5 flex items-center gap-1 font-medium">
+                                <AlertCircle className="h-3.5 w-3.5" />
+                                {formErrors.company_id}
+                              </p>
                             )}
                             {companies.length === 0 && (
-                              <p className="text-xs text-amber-500 mt-1 flex items-center gap-1">
-                                <AlertCircle className="h-3 w-3" />
-                                No companies found. Please create a company first.
+                              <p className="text-xs text-amber-500 mt-2 flex items-center gap-1 font-medium">
+                                <AlertCircle className="h-3.5 w-3.5" />
+                                No companies found. Please create a company first in the admin dashboard.
                               </p>
                             )}
                           </div>
                         </div>
                       </Card>
 
-                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
-                        <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                          <div className="flex items-center gap-2">
-                            <FileText className="h-5 w-5 text-primary" />
-                            <h3 className="font-semibold">Description</h3>
+                      {/* Description & Requirements Card */}
+                      <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
+                        <div className="flex items-center justify-between pb-4 border-b border-white/10">
+                          <div className="flex items-center gap-3">
+                            <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                              <FileText className="h-5 w-5" />
+                            </span>
+                            <div>
+                              <h3 className="font-bold text-base md:text-lg">Job Description & Outline</h3>
+                              <p className="text-xs text-muted-foreground">Provide full details about role expectations</p>
+                            </div>
                           </div>
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-xs px-3 py-1 rounded-full border-white/10">
                             {formData.description.length} chars
                           </Badge>
                         </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                            Full Description <span className="text-destructive">*</span>
-                            <button type="button" onClick={() => toggleHelp('description')} className="text-muted-foreground hover:text-foreground">
-                              <HelpCircle className="h-3.5 w-3.5" />
-                            </button>
-                          </label>
-                          {showHelp.description && (
-                            <p className="text-[10px] text-muted-foreground mt-0.5">Provide a comprehensive overview of the role and expectations</p>
-                          )}
-                          <Textarea
-                            value={formData.description}
-                            onChange={(e) => handleFormChange('description', e.target.value)}
-                            className={cn(
-                              'mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[150px]',
-                              formErrors.description && 'border-destructive'
+                        <div className="space-y-5">
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Full Description <span className="text-destructive">*</span>
+                            </label>
+                            <Textarea
+                              value={formData.description}
+                              onChange={(e) => handleFormChange('description', e.target.value)}
+                              className={cn(
+                                'rounded-2xl bg-background/60 border-white/10 min-h-[180px] p-4 text-sm leading-relaxed focus-visible:ring-2 focus-visible:ring-primary/50 transition-all',
+                                formErrors.description && 'border-destructive'
+                              )}
+                              placeholder="Detailed description of the job, including responsibilities, team culture, and day-to-day expectations..."
+                            />
+                            {formErrors.description && (
+                              <p className="text-xs text-destructive mt-1.5 flex items-center gap-1 font-medium">
+                                <AlertCircle className="h-3.5 w-3.5" />
+                                {formErrors.description}
+                              </p>
                             )}
-                            placeholder="Detailed description of the job, including what the role entails..."
-                          />
-                          {formErrors.description && (
-                            <p className="text-xs text-destructive mt-1 flex items-center gap-1">
-                              <AlertCircle className="h-3 w-3" />
-                              {formErrors.description}
+                            <p className="text-xs text-muted-foreground mt-2 font-medium">
+                              {formData.description.length < 50 ? `⚠️ Need at least ${50 - formData.description.length} more characters` : '✓ Description length requirement met'}
                             </p>
-                          )}
-                          <p className="text-[10px] text-muted-foreground mt-1">
-                            {formData.description.length < 50 ? `Need ${50 - formData.description.length} more characters` : '✓ Good length'}
-                          </p>
-                        </div>
+                          </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Requirements
-                          </label>
-                          <Textarea
-                            value={formData.requirements}
-                            onChange={(e) => handleFormChange('requirements', e.target.value)}
-                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[100px]"
-                            placeholder="• Bachelor's degree in Computer Science
-• 2+ years experience in AI training
-• Strong analytical and writing skills"
-                          />
-                        </div>
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Requirements
+                            </label>
+                            <Textarea
+                              value={formData.requirements}
+                              onChange={(e) => handleFormChange('requirements', e.target.value)}
+                              className="rounded-2xl bg-background/60 border-white/10 min-h-[120px] p-4 text-sm leading-relaxed focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+                              placeholder="• Bachelor's degree in Computer Science or related field&#10;• 2+ years experience in AI training or data annotation&#10;• Strong analytical and writing skills"
+                            />
+                          </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Responsibilities
-                          </label>
-                          <Textarea
-                            value={formData.responsibilities}
-                            onChange={(e) => handleFormChange('responsibilities', e.target.value)}
-                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[100px]"
-                            placeholder="• Evaluate LLM outputs for accuracy
-• Provide detailed feedback on model performance
-• Write high-quality prompts for model training"
-                          />
-                        </div>
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Responsibilities
+                            </label>
+                            <Textarea
+                              value={formData.responsibilities}
+                              onChange={(e) => handleFormChange('responsibilities', e.target.value)}
+                              className="rounded-2xl bg-background/60 border-white/10 min-h-[120px] p-4 text-sm leading-relaxed focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+                              placeholder="• Evaluate LLM outputs for factual accuracy and nuance&#10;• Provide detailed reasoning and feedback on model performance&#10;• Write high-quality prompts for advanced model fine-tuning"
+                            />
+                          </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Benefits
-                          </label>
-                          <Textarea
-                            value={formData.benefits}
-                            onChange={(e) => handleFormChange('benefits', e.target.value)}
-                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[80px]"
-                            placeholder="• Competitive hourly rate
-• Flexible working hours
-• Opportunity to work with cutting-edge AI technology"
-                          />
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Benefits & Perks
+                            </label>
+                            <Textarea
+                              value={formData.benefits}
+                              onChange={(e) => handleFormChange('benefits', e.target.value)}
+                              className="rounded-2xl bg-background/60 border-white/10 min-h-[100px] p-4 text-sm leading-relaxed focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+                              placeholder="• Highly competitive hourly rate&#10;• Fully flexible working hours & remote autonomy&#10;• Opportunity to work with cutting-edge AI technologies"
+                            />
+                          </div>
                         </div>
                       </Card>
                     </div>
 
                     {/* Sidebar - Basic Tab */}
                     <div className="space-y-6">
-                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-4">
-                        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                          <Clock className="h-5 w-5 text-primary" />
-                          <h3 className="font-semibold">Status & Visibility</h3>
+                      {/* Status & Visibility Card */}
+                      <Card className="p-6 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-5">
+                        <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                          <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                            <Clock className="h-5 w-5" />
+                          </span>
+                          <h3 className="font-bold text-base">Status & Visibility</h3>
                         </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Status
-                          </label>
-                          <Select
-                            value={formData.status}
-                            onValueChange={(value) => handleFormChange('status', value)}
-                          >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {JOB_STATUSES.map((status) => (
-                                <SelectItem key={status.value} value={status.value}>
-                                  <span className="flex items-center gap-2">
-                                    <span>{status.icon}</span>
-                                    {status.label}
-                                  </span>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                        <div className="space-y-4">
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Listing Status
+                            </label>
+                            <Select
+                              value={formData.status}
+                              onValueChange={(value) => handleFormChange('status', value)}
+                            >
+                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
+                                {JOB_STATUSES.map((status) => (
+                                  <SelectItem key={status.value} value={status.value} className="rounded-xl my-1 cursor-pointer">
+                                    <span className="flex items-center gap-2 font-medium">
+                                      <span>{status.icon}</span>
+                                      {status.label}
+                                    </span>
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Expires At
-                          </label>
-                          <Input
-                            type="date"
-                            value={formData.expires_at || ''}
-                            onChange={(e) => handleFormChange('expires_at', e.target.value || null)}
-                            className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Application Deadline
-                          </label>
-                          <Input
-                            type="date"
-                            value={formData.application_deadline || ''}
-                            onChange={(e) => handleFormChange('application_deadline', e.target.value || null)}
-                            className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                          />
-                        </div>
-
-                        <div className="space-y-2 pt-2">
-                          <label className="flex items-center gap-3 cursor-pointer p-2 rounded-xl hover:bg-muted/20 transition-colors">
-                            <input
-                              type="checkbox"
-                              checked={formData.is_featured}
-                              onChange={(e) => handleFormChange('is_featured', e.target.checked)}
-                              className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Listing Expiry Date
+                            </label>
+                            <Input
+                              type="date"
+                              value={formData.expires_at || ''}
+                              onChange={(e) => handleFormChange('expires_at', e.target.value || null)}
+                              className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium"
                             />
-                            <span className="text-sm font-medium flex items-center gap-1.5">
-                              <Star className="h-4 w-4 text-amber-500" />
-                              Featured Job
-                              <Badge variant="outline" className="text-[9px] ml-1">Premium</Badge>
-                            </span>
-                          </label>
+                          </div>
 
-                          <label className="flex items-center gap-3 cursor-pointer p-2 rounded-xl hover:bg-muted/20 transition-colors">
-                            <input
-                              type="checkbox"
-                              checked={formData.is_urgent}
-                              onChange={(e) => handleFormChange('is_urgent', e.target.checked)}
-                              className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Application Deadline
+                            </label>
+                            <Input
+                              type="date"
+                              value={formData.application_deadline || ''}
+                              onChange={(e) => handleFormChange('application_deadline', e.target.value || null)}
+                              className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium"
                             />
-                            <span className="text-sm font-medium flex items-center gap-1.5">
-                              <Zap className="h-4 w-4 text-destructive" />
-                              Urgent Hiring
-                              <Badge variant="outline" className="text-[9px] ml-1">Urgent</Badge>
-                            </span>
-                          </label>
+                          </div>
+
+                          <div className="space-y-2 pt-2 border-t border-white/5">
+                            <label className="flex items-center gap-3 cursor-pointer p-3 rounded-2xl hover:bg-muted/30 transition-all border border-transparent hover:border-white/5">
+                              <input
+                                type="checkbox"
+                                checked={formData.is_featured}
+                                onChange={(e) => handleFormChange('is_featured', e.target.checked)}
+                                className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40 cursor-pointer"
+                              />
+                              <span className="text-sm font-semibold flex items-center gap-2">
+                                <Star className="h-4 w-4 text-amber-500 fill-amber-500/20" />
+                                Featured Job
+                                <Badge variant="outline" className="text-[10px] ml-auto border-amber-500/30 text-amber-500 bg-amber-500/10">Top</Badge>
+                              </span>
+                            </label>
+
+                            <label className="flex items-center gap-3 cursor-pointer p-3 rounded-2xl hover:bg-muted/30 transition-all border border-transparent hover:border-white/5">
+                              <input
+                                type="checkbox"
+                                checked={formData.is_urgent}
+                                onChange={(e) => handleFormChange('is_urgent', e.target.checked)}
+                                className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40 cursor-pointer"
+                              />
+                              <span className="text-sm font-semibold flex items-center gap-2">
+                                <Zap className="h-4 w-4 text-rose-500 fill-rose-500/20" />
+                                Urgent Hiring
+                                <Badge variant="outline" className="text-[10px] ml-auto border-rose-500/30 text-rose-500 bg-rose-500/10">Hot</Badge>
+                              </span>
+                            </label>
+                          </div>
                         </div>
                       </Card>
 
-                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-4">
-                        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                          <Building2 className="h-5 w-5 text-primary" />
-                          <h3 className="font-semibold">Employment Type</h3>
+                      {/* Employment & Location Card */}
+                      <Card className="p-6 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-5">
+                        <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                          <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                            <Building2 className="h-5 w-5" />
+                          </span>
+                          <h3 className="font-bold text-base">Employment & Location</h3>
                         </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Employment Type <span className="text-destructive">*</span>
-                          </label>
-                          <Select
-                            value={formData.employment_type}
-                            onValueChange={(value) => handleFormChange('employment_type', value)}
-                          >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {EMPLOYMENT_TYPES.map((type) => (
-                                <SelectItem key={type.value} value={type.value}>
-                                  <span className="flex items-center gap-2">
-                                    <span>{type.icon}</span>
-                                    {type.label}
-                                  </span>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          {formErrors.employment_type && (
-                            <p className="text-xs text-destructive mt-1">{formErrors.employment_type}</p>
-                          )}
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Experience Level
-                          </label>
-                          <Select
-                            value={formData.experience_level}
-                            onValueChange={(value) => handleFormChange('experience_level', value)}
-                          >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue placeholder="Select experience level..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {EXPERIENCE_LEVELS.map((level) => (
-                                <SelectItem key={level.value} value={level.value}>
-                                  <span className="flex items-center gap-2">
-                                    <span>{level.icon}</span>
-                                    {level.label}
-                                  </span>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Location
-                          </label>
-                          <div className="flex items-center gap-2 mt-1.5">
-                            <input
-                              type="checkbox"
-                              checked={formData.is_remote}
-                              onChange={(e) => handleFormChange('is_remote', e.target.checked)}
-                              className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
-                            />
-                            <span className="text-sm font-medium flex items-center gap-1.5">
-                              <Globe className="h-4 w-4" />
-                              Remote
-                            </span>
+                        <div className="space-y-4">
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Employment Type <span className="text-destructive">*</span>
+                            </label>
+                            <Select
+                              value={formData.employment_type}
+                              onValueChange={(value) => handleFormChange('employment_type', value)}
+                            >
+                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
+                                {EMPLOYMENT_TYPES.map((type) => (
+                                  <SelectItem key={type.value} value={type.value} className="rounded-xl my-1 cursor-pointer">
+                                    <span className="flex items-center gap-2 font-medium">
+                                      <span>{type.icon}</span>
+                                      {type.label}
+                                    </span>
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            {formErrors.employment_type && (
+                              <p className="text-xs text-destructive mt-1 font-medium">{formErrors.employment_type}</p>
+                            )}
                           </div>
-                          {!formData.is_remote && (
-                            <Input
-                              value={formData.location}
-                              onChange={(e) => handleFormChange('location', e.target.value)}
-                              className="mt-2 rounded-xl bg-background/50 border-white/10"
-                              placeholder="e.g. San Francisco, CA"
-                            />
-                          )}
+
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Experience Level
+                            </label>
+                            <Select
+                              value={formData.experience_level}
+                              onValueChange={(value) => handleFormChange('experience_level', value)}
+                            >
+                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
+                                <SelectValue placeholder="Select level..." />
+                              </SelectTrigger>
+                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
+                                {EXPERIENCE_LEVELS.map((level) => (
+                                  <SelectItem key={level.value} value={level.value} className="rounded-xl my-1 cursor-pointer">
+                                    <span className="flex items-center gap-2 font-medium">
+                                      <span>{level.icon}</span>
+                                      {level.label}
+                                    </span>
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Workplace Location
+                            </label>
+                            <label className="flex items-center gap-3 cursor-pointer p-3 rounded-2xl bg-background/60 border border-white/10 hover:border-primary/40 transition-all mb-3">
+                              <input
+                                type="checkbox"
+                                checked={formData.is_remote}
+                                onChange={(e) => handleFormChange('is_remote', e.target.checked)}
+                                className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40 cursor-pointer"
+                              />
+                              <span className="text-sm font-semibold flex items-center gap-2">
+                                <Globe className="h-4 w-4 text-primary" />
+                                100% Remote Position
+                              </span>
+                            </label>
+                            {!formData.is_remote && (
+                              <Input
+                                value={formData.location}
+                                onChange={(e) => handleFormChange('location', e.target.value)}
+                                className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium"
+                                placeholder="e.g. San Francisco, CA or London, UK"
+                              />
+                            )}
+                          </div>
                         </div>
                       </Card>
                     </div>
@@ -1339,149 +1338,161 @@ export default function NewJobPage() {
                 </TabsContent>
 
                 {/* DETAILS TAB */}
-                <TabsContent value="details" className="space-y-6">
+                <TabsContent value="details" className="space-y-6 focus-visible:outline-none focus-visible:ring-0">
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="lg:col-span-2 space-y-6">
-                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
-                        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                          <Hash className="h-5 w-5 text-primary" />
-                          <h3 className="font-semibold">Skills & Categories</h3>
+                      {/* Skills & Categories Card */}
+                      <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
+                        <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                          <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                            <Hash className="h-5 w-5" />
+                          </span>
+                          <div>
+                            <h3 className="font-bold text-base md:text-lg">Skills & Taxonomies</h3>
+                            <p className="text-xs text-muted-foreground">Define required skills and category tags</p>
+                          </div>
                         </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Required Skills
-                          </label>
-                          <div className="flex flex-wrap gap-1.5 mt-2 p-3 rounded-xl bg-muted/20 border border-border/50 min-h-[40px]">
-                            {formData.required_skills.map((skill) => (
-                              <span
-                                key={skill}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/20 text-xs text-primary"
-                              >
-                                {skill}
-                                <button
-                                  type="button"
-                                  onClick={() => removeSkill(skill)}
-                                  className="hover:text-destructive transition-colors"
+                        <div className="space-y-5">
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Required Skills
+                            </label>
+                            <div className="flex flex-wrap gap-2 p-4 rounded-2xl bg-background/60 border border-white/10 min-h-[60px] items-center mb-3">
+                              {formData.required_skills.map((skill) => (
+                                <span
+                                  key={skill}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-semibold text-primary shadow-sm"
                                 >
-                                  <X className="h-3 w-3" />
-                                </button>
-                              </span>
-                            ))}
-                            {formData.required_skills.length === 0 && (
-                              <span className="text-xs text-muted-foreground">No skills added yet</span>
+                                  {skill}
+                                  <button
+                                    type="button"
+                                    onClick={() => removeSkill(skill)}
+                                    className="hover:text-destructive transition-colors ml-0.5 p-0.5 rounded-full hover:bg-primary/20"
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                </span>
+                              ))}
+                              {formData.required_skills.length === 0 && (
+                                <span className="text-xs text-muted-foreground italic">No skills added yet. Add skills below or choose from suggestions.</span>
+                              )}
+                            </div>
+                            <div className="flex gap-2">
+                              <Input
+                                value={skillInput}
+                                onChange={(e) => setSkillInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    addSkill();
+                                  }
+                                }}
+                                placeholder="Type skill & press Enter (e.g. Python, React)"
+                                className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium flex-1"
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={addSkill}
+                                className="h-12 px-6 rounded-2xl bg-background/60 border-white/10 font-semibold hover:bg-card shrink-0"
+                              >
+                                Add Skill
+                              </Button>
+                            </div>
+                            
+                            {/* Suggested Skills Toggle */}
+                            <div className="mt-3">
+                              <button
+                                type="button"
+                                onClick={() => setShowSuggestions(!showSuggestions)}
+                                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1.5"
+                              >
+                                {showSuggestions ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                                {showSuggestions ? 'Hide popular AI & developer skill suggestions' : 'Browse popular AI & developer skill suggestions'}
+                              </button>
+                              {showSuggestions && (
+                                <div className="flex flex-wrap gap-1.5 mt-3 p-4 rounded-2xl bg-muted/20 border border-white/5 animate-in fade-in-50 duration-200">
+                                  {suggestedSkills.map((skill) => (
+                                    <button
+                                      key={skill}
+                                      type="button"
+                                      onClick={() => addSuggestedSkill(skill)}
+                                      className="px-3 py-1 rounded-xl bg-background/80 hover:bg-primary/20 border border-white/10 text-xs font-medium transition-all hover:border-primary/30"
+                                    >
+                                      + {skill}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Job Categories
+                            </label>
+                            <div className="flex flex-wrap gap-2 p-4 rounded-2xl bg-background/60 border border-white/10">
+                              {categories.map((category) => {
+                                const isSelected = formData.category_ids.includes(category.id);
+                                return (
+                                  <button
+                                    key={category.id}
+                                    type="button"
+                                    onClick={() => toggleCategory(category.id)}
+                                    className={cn(
+                                      'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 border',
+                                      isSelected
+                                        ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20'
+                                        : 'bg-background/40 hover:bg-muted/40 text-muted-foreground border-white/10 hover:border-white/20'
+                                    )}
+                                  >
+                                    {category.icon && <span>{category.icon}</span>}
+                                    {category.name}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {formData.category_ids.length > 0 && (
+                              <p className="text-xs text-muted-foreground mt-2 font-medium">
+                                ✓ {formData.category_ids.length} category{formData.category_ids.length > 1 ? 'ies' : ''} selected
+                              </p>
                             )}
                           </div>
-                          <div className="flex gap-2 mt-2">
-                            <Input
-                              value={skillInput}
-                              onChange={(e) => setSkillInput(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  addSkill();
-                                }
-                              }}
-                              placeholder="Add a skill (e.g. Python, TypeScript)"
-                              className="flex-1 rounded-xl bg-background/50 border-white/10 text-sm"
-                            />
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={addSkill}
-                              className="shrink-0 rounded-xl"
-                              size="sm"
-                            >
-                              Add
-                            </Button>
-                          </div>
-                          
-                          {/* Suggested Skills */}
-                          <button
-                            type="button"
-                            onClick={() => setShowSuggestions(!showSuggestions)}
-                            className="text-xs text-muted-foreground hover:text-primary transition-colors mt-2 flex items-center gap-1"
-                          >
-                            {showSuggestions ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                            {showSuggestions ? 'Hide suggestions' : 'Show suggested skills'}
-                          </button>
-                          {showSuggestions && (
-                            <div className="flex flex-wrap gap-1 mt-2 p-2 rounded-xl bg-muted/10 border border-border/30">
-                              {suggestedSkills.map((skill) => (
-                                <button
-                                  key={skill}
-                                  type="button"
-                                  onClick={() => addSuggestedSkill(skill)}
-                                  className="px-2 py-0.5 rounded-lg bg-muted/30 hover:bg-primary/20 text-xs transition-colors"
-                                >
-                                  + {skill}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Categories
-                          </label>
-                          <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-muted/20 border border-border/50 mt-1.5">
-                            {categories.map((category) => {
-                              const isSelected = formData.category_ids.includes(category.id);
-                              return (
-                                <button
-                                  key={category.id}
-                                  type="button"
-                                  onClick={() => toggleCategory(category.id)}
-                                  className={cn(
-                                    'px-3 py-1.5 rounded-lg text-xs font-medium transition-all',
-                                    isSelected
-                                      ? 'bg-primary text-primary-foreground shadow-sm'
-                                      : 'bg-background hover:bg-muted text-muted-foreground border border-border/50'
-                                  )}
-                                >
-                                  {category.icon && <span className="mr-1">{category.icon}</span>}
-                                  {category.name}
-                                </button>
-                              );
-                            })}
-                          </div>
-                          {formData.category_ids.length > 0 && (
-                            <p className="text-xs text-muted-foreground mt-2">
-                              {formData.category_ids.length} category{formData.category_ids.length > 1 ? 'ies' : ''} selected
-                            </p>
-                          )}
                         </div>
                       </Card>
 
-                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
-                        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                          <Globe className="h-5 w-5 text-primary" />
-                          <h3 className="font-semibold">Countries</h3>
+                      {/* Countries Card */}
+                      <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
+                        <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                          <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                            <Globe className="h-5 w-5" />
+                          </span>
+                          <div>
+                            <h3 className="font-bold text-base md:text-lg">Target Countries</h3>
+                            <p className="text-xs text-muted-foreground">Specify geographic regions eligible to apply</p>
+                          </div>
                         </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Countries Hiring From
-                          </label>
-                          <div className="flex flex-wrap gap-1.5 mt-2 p-3 rounded-xl bg-muted/20 border border-border/50 min-h-[40px]">
+                        <div className="space-y-4">
+                          <div className="flex flex-wrap gap-2 p-4 rounded-2xl bg-background/60 border border-white/10 min-h-[60px] items-center">
                             {formData.countries.map((country) => (
                               <span
                                 key={country}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/20 text-xs"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-semibold text-primary"
                               >
                                 {country}
                                 <button
                                   type="button"
                                   onClick={() => removeCountry(country)}
-                                  className="hover:text-destructive transition-colors"
+                                  className="hover:text-destructive transition-colors ml-0.5 p-0.5 rounded-full hover:bg-primary/20"
                                 >
                                   <X className="h-3 w-3" />
                                 </button>
                               </span>
                             ))}
                           </div>
-                          <div className="flex gap-2 mt-2">
+                          <div className="flex gap-2">
                             <Input
                               value={countryInput}
                               onChange={(e) => setCountryInput(e.target.value)}
@@ -1491,109 +1502,110 @@ export default function NewJobPage() {
                                   addCountry();
                                 }
                               }}
-                              placeholder="Add country..."
-                              className="flex-1 rounded-xl bg-background/50 border-white/10 text-sm"
+                              placeholder="Add country (e.g. United States, Worldwide)"
+                              className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium flex-1"
                             />
                             <Button
                               type="button"
                               variant="outline"
                               onClick={addCountry}
-                              className="shrink-0 rounded-xl"
-                              size="sm"
+                              className="h-12 px-6 rounded-2xl bg-background/60 border-white/10 font-semibold hover:bg-card shrink-0"
                             >
-                              Add
+                              Add Country
                             </Button>
                           </div>
-                          <p className="text-[10px] text-muted-foreground mt-1">
-                            Add countries where candidates can be based
-                          </p>
                         </div>
                       </Card>
                     </div>
 
                     <div className="space-y-6">
-                      <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-4">
-                        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                          <Layers className="h-5 w-5 text-primary" />
-                          <h3 className="font-semibold">Project Details</h3>
+                      {/* Project Details Card */}
+                      <Card className="p-6 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-5">
+                        <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                          <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                            <Layers className="h-5 w-5" />
+                          </span>
+                          <h3 className="font-bold text-base">Project Parameters</h3>
                         </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Payment Type
-                          </label>
-                          <Select
-                            value={formData.payment_type}
-                            onValueChange={(value) => handleFormChange('payment_type', value)}
-                          >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {PAYMENT_TYPES.map((type) => (
-                                <SelectItem key={type.value} value={type.value}>
-                                  {type.icon} {type.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                        <div className="space-y-4">
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Payment Type
+                            </label>
+                            <Select
+                              value={formData.payment_type}
+                              onValueChange={(value) => handleFormChange('payment_type', value)}
+                            >
+                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
+                                {PAYMENT_TYPES.map((type) => (
+                                  <SelectItem key={type.value} value={type.value} className="rounded-xl my-1 cursor-pointer font-medium">
+                                    {type.icon} {type.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Project Type
-                          </label>
-                          <Select
-                            value={formData.project_type}
-                            onValueChange={(value) => handleFormChange('project_type', value)}
-                          >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {PROJECT_TYPES.map((type) => (
-                                <SelectItem key={type.value} value={type.value}>
-                                  {type.icon} {type.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Project Type
+                            </label>
+                            <Select
+                              value={formData.project_type}
+                              onValueChange={(value) => handleFormChange('project_type', value)}
+                            >
+                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
+                                {PROJECT_TYPES.map((type) => (
+                                  <SelectItem key={type.value} value={type.value} className="rounded-xl my-1 cursor-pointer font-medium">
+                                    {type.icon} {type.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Duration
-                          </label>
-                          <Select
-                            value={formData.duration}
-                            onValueChange={(value) => handleFormChange('duration', value)}
-                          >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue placeholder="Select duration..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {DURATION_OPTIONS.map((option) => (
-                                <SelectItem key={option.value} value={option.value}>
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Estimated Duration
+                            </label>
+                            <Select
+                              value={formData.duration}
+                              onValueChange={(value) => handleFormChange('duration', value)}
+                            >
+                              <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
+                                <SelectValue placeholder="Select duration..." />
+                              </SelectTrigger>
+                              <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
+                                {DURATION_OPTIONS.map((option) => (
+                                  <SelectItem key={option.value} value={option.value} className="rounded-xl my-1 cursor-pointer font-medium">
+                                    {option.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Estimated Application Time (minutes)
-                          </label>
-                          <Input
-                            type="number"
-                            value={formData.estimated_application_time || ''}
-                            onChange={(e) => handleFormChange('estimated_application_time', e.target.value ? Number(e.target.value) : null)}
-                            className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                            placeholder="15"
-                            min="1"
-                            max="120"
-                          />
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Est. Application Time (Mins)
+                            </label>
+                            <Input
+                              type="number"
+                              value={formData.estimated_application_time || ''}
+                              onChange={(e) => handleFormChange('estimated_application_time', e.target.value ? Number(e.target.value) : null)}
+                              className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium"
+                              placeholder="e.g. 15"
+                              min="1"
+                              max="120"
+                            />
+                          </div>
                         </div>
                       </Card>
                     </div>
@@ -1601,253 +1613,280 @@ export default function NewJobPage() {
                 </TabsContent>
 
                 {/* COMPENSATION TAB */}
-                <TabsContent value="compensation" className="space-y-6">
+                <TabsContent value="compensation" className="space-y-6 focus-visible:outline-none focus-visible:ring-0">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
-                      <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                        <DollarSign className="h-5 w-5 text-emerald-500" />
-                        <h3 className="font-semibold">Salary Details</h3>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                          Currency
-                        </label>
-                        <Select
-                          value={formData.salary_currency}
-                          onValueChange={(value) => handleFormChange('salary_currency', value)}
-                        >
-                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {CURRENCIES.map((currency) => (
-                              <SelectItem key={currency.value} value={currency.value}>
-                                {currency.symbol} {currency.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
+                    {/* Salary Card */}
+                    <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
+                      <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                        <span className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                          <DollarSign className="h-5 w-5" />
+                        </span>
                         <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Min
-                          </label>
-                          <Input
-                            type="number"
-                            value={formData.salary_min || ''}
-                            onChange={(e) => handleFormChange('salary_min', e.target.value ? parseFloat(e.target.value) : null)}
-                            className={cn(
-                              'mt-1 rounded-xl bg-background/50 border-white/10',
-                              formErrors.salary_min && 'border-destructive'
-                            )}
-                            placeholder="30000"
-                            min="0"
-                            step="1000"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Max
-                          </label>
-                          <Input
-                            type="number"
-                            value={formData.salary_max || ''}
-                            onChange={(e) => handleFormChange('salary_max', e.target.value ? parseFloat(e.target.value) : null)}
-                            className={cn(
-                              'mt-1 rounded-xl bg-background/50 border-white/10',
-                              formErrors.salary_max && 'border-destructive'
-                            )}
-                            placeholder="45000"
-                            min="0"
-                            step="1000"
-                          />
+                          <h3 className="font-bold text-base md:text-lg">Salary & Compensation</h3>
+                          <p className="text-xs text-muted-foreground">Define pay structure and rates</p>
                         </div>
                       </div>
-                      {(formErrors.salary_min || formErrors.salary_max) && (
-                        <p className="text-xs text-destructive mt-1">{formErrors.salary_min || formErrors.salary_max}</p>
-                      )}
 
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                          Salary Type
-                        </label>
-                        <Select
-                          value={formData.salary_type}
-                          onValueChange={(value) => handleFormChange('salary_type', value)}
-                        >
-                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {SALARY_TYPES.map((type) => (
-                              <SelectItem key={type.value} value={type.value}>
-                                <span className="flex items-center gap-2">
-                                  <span>{type.icon}</span>
-                                  <span>{type.label}</span>
-                                  <span className="text-[10px] text-muted-foreground">({type.suffix})</span>
-                                </span>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <p className="text-[10px] text-muted-foreground mt-1">
-                          This determines how the salary is displayed (e.g., /hr, /yr, /mo)
-                        </p>
+                      <div className="space-y-5">
+                        <div>
+                          <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                            Currency
+                          </label>
+                          <Select
+                            value={formData.salary_currency}
+                            onValueChange={(value) => handleFormChange('salary_currency', value)}
+                          >
+                            <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
+                              {CURRENCIES.map((currency) => (
+                                <SelectItem key={currency.value} value={currency.value} className="rounded-xl my-1 cursor-pointer font-medium">
+                                  {currency.symbol} {currency.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Minimum Pay
+                            </label>
+                            <Input
+                              type="number"
+                              value={formData.salary_min || ''}
+                              onChange={(e) => handleFormChange('salary_min', e.target.value ? parseFloat(e.target.value) : null)}
+                              className={cn(
+                                'h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium',
+                                formErrors.salary_min && 'border-destructive'
+                              )}
+                              placeholder="30000"
+                              min="0"
+                              step="1000"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                              Maximum Pay
+                            </label>
+                            <Input
+                              type="number"
+                              value={formData.salary_max || ''}
+                              onChange={(e) => handleFormChange('salary_max', e.target.value ? parseFloat(e.target.value) : null)}
+                              className={cn(
+                                'h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium',
+                                formErrors.salary_max && 'border-destructive'
+                              )}
+                              placeholder="45000"
+                              min="0"
+                              step="1000"
+                            />
+                          </div>
+                        </div>
+                        {(formErrors.salary_min || formErrors.salary_max) && (
+                          <p className="text-xs text-destructive font-medium">{formErrors.salary_min || formErrors.salary_max}</p>
+                        )}
+
+                        <div>
+                          <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                            Pay Period / Type
+                          </label>
+                          <Select
+                            value={formData.salary_type}
+                            onValueChange={(value) => handleFormChange('salary_type', value)}
+                          >
+                            <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
+                              {SALARY_TYPES.map((type) => (
+                                <SelectItem key={type.value} value={type.value} className="rounded-xl my-1 cursor-pointer font-medium">
+                                  <span className="flex items-center gap-2">
+                                    <span>{type.icon}</span>
+                                    <span>{type.label}</span>
+                                    <span className="text-xs text-muted-foreground">({type.suffix})</span>
+                                  </span>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <p className="text-xs text-muted-foreground mt-2 font-medium">
+                            Determines display suffix across job cards (e.g. $40/hr vs $50,000/yr)
+                          </p>
+                        </div>
                       </div>
                     </Card>
 
-                    <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
-                      <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                        <Sparkles className="h-5 w-5 text-primary" />
-                        <h3 className="font-semibold">Additional Details</h3>
+                    {/* Additional Details Card */}
+                    <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
+                      <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                        <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                          <Sparkles className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <h3 className="font-bold text-base md:text-lg">Additional Requirements</h3>
+                          <p className="text-xs text-muted-foreground">Education, team size, and logistics</p>
+                        </div>
                       </div>
 
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                          Minimum Education
-                        </label>
-                        <Select
-                          value={formData.min_education}
-                          onValueChange={(value) => handleFormChange('min_education', value)}
-                        >
-                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                            <SelectValue placeholder="Select education level..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {EDUCATION_LEVELS.map((level) => (
-                              <SelectItem key={level.value} value={level.value}>
-                                {level.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                      <div className="space-y-5">
+                        <div>
+                          <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                            Minimum Education Level
+                          </label>
+                          <Select
+                            value={formData.min_education}
+                            onValueChange={(value) => handleFormChange('min_education', value)}
+                          >
+                            <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
+                              <SelectValue placeholder="Select education requirement..." />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
+                              {EDUCATION_LEVELS.map((level) => (
+                                <SelectItem key={level.value} value={level.value} className="rounded-xl my-1 cursor-pointer font-medium">
+                                  {level.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
 
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                          Team Size
-                        </label>
-                        <Select
-                          value={formData.team_size}
-                          onValueChange={(value) => handleFormChange('team_size', value)}
-                        >
-                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                            <SelectValue placeholder="Select team size..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {TEAM_SIZES.map((size) => (
-                              <SelectItem key={size.value} value={size.value}>
-                                {size.label} members
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                        <div>
+                          <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                            Team Size
+                          </label>
+                          <Select
+                            value={formData.team_size}
+                            onValueChange={(value) => handleFormChange('team_size', value)}
+                          >
+                            <SelectTrigger className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium">
+                              <SelectValue placeholder="Select team size..." />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-2xl border-white/10 bg-card/95 backdrop-blur-xl">
+                              {TEAM_SIZES.map((size) => (
+                                <SelectItem key={size.value} value={size.value} className="rounded-xl my-1 cursor-pointer font-medium">
+                                  {size.label} members
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
 
-                      <div>
-                        <label className="flex items-center gap-3 cursor-pointer p-2 rounded-xl hover:bg-muted/20 transition-colors">
-                          <input
-                            type="checkbox"
-                            checked={formData.visa_sponsorship}
-                            onChange={(e) => handleFormChange('visa_sponsorship', e.target.checked)}
-                            className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40"
+                        <div className="pt-2">
+                          <label className="flex items-center gap-3 cursor-pointer p-4 rounded-2xl bg-background/60 border border-white/10 hover:border-primary/40 transition-all">
+                            <input
+                              type="checkbox"
+                              checked={formData.visa_sponsorship}
+                              onChange={(e) => handleFormChange('visa_sponsorship', e.target.checked)}
+                              className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40 cursor-pointer"
+                            />
+                            <span className="text-sm font-semibold flex items-center gap-2">
+                              <BadgeCheck className="h-4 w-4 text-emerald-500" />
+                              Visa Sponsorship Available
+                            </span>
+                          </label>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                            Reporting To (Manager / Role)
+                          </label>
+                          <Input
+                            value={formData.reporting_to}
+                            onChange={(e) => handleFormChange('reporting_to', e.target.value)}
+                            className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium"
+                            placeholder="e.g. Head of AI Training"
                           />
-                          <span className="text-sm font-medium flex items-center gap-1.5">
-                            <BadgeCheck className="h-4 w-4 text-emerald-500" />
-                            Visa Sponsorship Available
-                          </span>
-                        </label>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                          Reporting To
-                        </label>
-                        <Input
-                          value={formData.reporting_to}
-                          onChange={(e) => handleFormChange('reporting_to', e.target.value)}
-                          className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                          placeholder="e.g. Head of AI Training"
-                        />
+                        </div>
                       </div>
                     </Card>
                   </div>
                 </TabsContent>
 
                 {/* ADVANCED TAB */}
-                <TabsContent value="advanced" className="space-y-6">
+                <TabsContent value="advanced" className="space-y-6 focus-visible:outline-none focus-visible:ring-0">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
-                      <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                        <Link2 className="h-5 w-5 text-primary" />
-                        <h3 className="font-semibold">Application Links</h3>
+                    {/* Application Links Card */}
+                    <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
+                      <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                        <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                          <Link2 className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <h3 className="font-bold text-base md:text-lg">Application & Tracking URLs</h3>
+                          <p className="text-xs text-muted-foreground">External links and reference identifiers</p>
+                        </div>
                       </div>
 
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                          Application URL
-                        </label>
-                        <Input
-                          value={formData.application_url}
-                          onChange={(e) => handleFormChange('application_url', e.target.value)}
-                          className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                          placeholder="https://company.com/jobs/apply"
-                          type="url"
-                        />
-                      </div>
+                      <div className="space-y-5">
+                        <div>
+                          <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                            Application URL
+                          </label>
+                          <Input
+                            value={formData.application_url}
+                            onChange={(e) => handleFormChange('application_url', e.target.value)}
+                            className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium"
+                            placeholder="https://company.com/jobs/apply"
+                            type="url"
+                          />
+                        </div>
 
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                          Referral URL
-                          <Badge variant="outline" className="text-[9px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20">💰 Revenue</Badge>
-                        </label>
-                        <Input
-                          value={formData.referral_url}
-                          onChange={(e) => handleFormChange('referral_url', e.target.value)}
-                          className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                          placeholder="https://company.com/jobs/apply?ref=ai-seeker"
-                          type="url"
-                        />
-                        <p className="text-[10px] text-emerald-500 mt-1 flex items-center gap-1">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Using this link helps support our platform at no cost to users
-                        </p>
-                      </div>
+                        <div>
+                          <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center justify-between mb-2">
+                            <span>Referral / Affiliate URL</span>
+                            <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-400 border-emerald-500/20">Revenue Link</Badge>
+                          </label>
+                          <Input
+                            value={formData.referral_url}
+                            onChange={(e) => handleFormChange('referral_url', e.target.value)}
+                            className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium"
+                            placeholder="https://company.com/jobs/apply?ref=ai-seeker"
+                            type="url"
+                          />
+                          <p className="text-xs text-emerald-400 mt-2 flex items-center gap-1.5 font-medium">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Affiliate links help support our job board platform at zero cost to users.
+                          </p>
+                        </div>
 
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                          Reference ID
-                        </label>
-                        <Input
-                          value={formData.reference_id}
-                          onChange={(e) => handleFormChange('reference_id', e.target.value)}
-                          className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                          placeholder="JOB-2024-001"
-                        />
+                        <div>
+                          <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                            Internal Reference ID
+                          </label>
+                          <Input
+                            value={formData.reference_id}
+                            onChange={(e) => handleFormChange('reference_id', e.target.value)}
+                            className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium"
+                            placeholder="JOB-2026-001"
+                          />
+                        </div>
                       </div>
                     </Card>
 
-                    <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
-                      <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-                        <FileText className="h-5 w-5 text-primary" />
-                        <h3 className="font-semibold">Interview Process</h3>
+                    {/* Interview Process Card */}
+                    <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
+                      <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                        <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                          <FileText className="h-5 w-5" />
+                        </span>
+                        <div>
+                          <h3 className="font-bold text-base md:text-lg">Interview Workflow</h3>
+                          <p className="text-xs text-muted-foreground">Describe evaluation stages for candidates</p>
+                        </div>
                       </div>
 
                       <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                          Interview Process
+                        <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
+                          Interview Process Outline
                         </label>
                         <Textarea
                           value={formData.interview_process}
                           onChange={(e) => handleFormChange('interview_process', e.target.value)}
-                          className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[150px]"
-                          placeholder="1. Initial screening call
-2. Technical assessment
-3. Team interview
-4. Final panel interview"
+                          className="rounded-2xl bg-background/60 border-white/10 min-h-[220px] p-4 text-sm leading-relaxed focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+                          placeholder="1. Initial recruiter screening call (30 mins)&#10;2. Technical prompt engineering assessment&#10;3. Panel interview with AI Lead&#10;4. Final offer review"
                         />
                       </div>
                     </Card>
@@ -1855,28 +1894,27 @@ export default function NewJobPage() {
                 </TabsContent>
               </Tabs>
 
-              {/* Form Actions */}
-              <div className="flex items-center justify-between gap-3 pt-4 border-t border-white/10">
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-[10px]">
+              {/* Form Actions Footer */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-white/10 bg-card/40 backdrop-blur-xl p-6 rounded-3xl border shadow-xl">
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <Badge variant="outline" className="text-xs px-3 py-1 rounded-full border-white/10">
                     <span className={cn(
-                      "inline-block w-1.5 h-1.5 rounded-full mr-1",
+                      "inline-block w-2 h-2 rounded-full mr-2",
                       formProgress === 100 ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
                     )} />
                     {formProgress}% complete
                   </Badge>
                   {formProgress === 100 && (
-                    <Badge className="text-[10px] bg-emerald-500/20 text-emerald-500">
-                      <Check className="h-3 w-3 mr-0.5" />
-                      Ready to publish
+                    <Badge className="text-xs px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                      <Check className="h-3.5 w-3.5 mr-1" />
+                      Ready to Publish
                     </Badge>
                   )}
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
                   <Link href="/admin/jobs">
-                    <Button variant="ghost" className="gap-2 rounded-xl">
-                      <X className="h-4 w-4" />
+                    <Button variant="ghost" className="rounded-2xl h-12 px-5 font-semibold hover:bg-white/10">
                       Cancel
                     </Button>
                   </Link>
@@ -1885,25 +1923,25 @@ export default function NewJobPage() {
                     variant="outline"
                     onClick={handleSaveDraft}
                     disabled={isSubmitting}
-                    className="gap-2 rounded-xl"
+                    className="rounded-2xl h-12 px-5 font-semibold bg-background/60 border-white/10 hover:bg-card"
                   >
-                    <Save className="h-4 w-4" />
+                    <Save className="h-4 w-4 mr-2 text-muted-foreground" />
                     Save Draft
                   </Button>
                   <Button
                     type="submit"
                     disabled={isSubmitting || formProgress < 60}
-                    className="gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/90 shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all"
+                    className="rounded-2xl h-12 px-7 font-bold bg-gradient-to-r from-primary via-sky-600 to-primary/90 text-primary-foreground shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all"
                   >
                     {isSubmitting ? (
                       <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Creating...
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                        Creating Job...
                       </>
                     ) : (
                       <>
-                        <Rocket className="h-4 w-4" />
-                        {formData.status === 'published' ? 'Publish Job' : 'Save Draft'}
+                        <Rocket className="h-4 w-4 mr-2" />
+                        {formData.status === 'published' ? 'Publish Job Now' : 'Save as Draft'}
                       </>
                     )}
                   </Button>
