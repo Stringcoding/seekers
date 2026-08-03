@@ -1,158 +1,581 @@
-"use client";
+'use client';
 
-import * as React from "react";
-import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { cn } from '@/lib/utils/cn';
+import { ChevronDown, Check, X, Search } from 'lucide-react';
 
-import { cn } from "@/lib/utils/cn";
+// =============================================
+// 1. CONTEXT
+// =============================================
 
-const Select = SelectPrimitive.Root;
+interface SelectContextType {
+  isOpen: boolean;
+  setIsOpen: (open: boolean) => void;
+  selectedValue: string | null;
+  setSelectedValue: (value: string | null) => void;
+  selectedLabel: string | null;
+  setSelectedLabel: (label: string | null) => void;
+  triggerRef: React.RefObject<HTMLButtonElement | null> | null;
+  closeOnSelect: boolean;
+  placeholder: string;
+  searchable: boolean;
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  filteredOptions: any[];
+  setFilteredOptions: (options: any[]) => void;
+  // ✅ FIXED: Add disabled to context
+  disabled: boolean;
+}
 
-const SelectGroup = SelectPrimitive.Group;
+const SelectContext = createContext<SelectContextType | undefined>(undefined);
 
-const SelectValue = SelectPrimitive.Value;
+const useSelect = () => {
+  const context = useContext(SelectContext);
+  if (!context) {
+    throw new Error('Select components must be used within a Select provider');
+  }
+  return context;
+};
 
-const SelectTrigger = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
->(({ className, children, ...props }, ref) => (
-  <SelectPrimitive.Trigger
-    ref={ref}
-    className={cn(
-      "flex h-10 w-full items-center justify-between rounded-xl border border-border/40 bg-background/50 px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
-      className
-    )}
-    {...props}
-  >
-    {children}
-    <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 opacity-50" />
-    </SelectPrimitive.Icon>
-  </SelectPrimitive.Trigger>
-));
-SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
+// =============================================
+// 2. OPTION TYPE
+// =============================================
 
-const SelectScrollUpButton = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.ScrollUpButton>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.ScrollUpButton>
->(({ className, ...props }, ref) => (
-  <SelectPrimitive.ScrollUpButton
-    ref={ref}
-    className={cn(
-      "flex cursor-default items-center justify-center py-1",
-      className
-    )}
-    {...props}
-  >
-    <ChevronUp className="h-4 w-4" />
-  </SelectPrimitive.ScrollUpButton>
-));
-SelectScrollUpButton.displayName = SelectPrimitive.ScrollUpButton.displayName;
+export interface SelectOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+  icon?: React.ReactNode;
+  description?: string;
+  [key: string]: any;
+}
 
-const SelectScrollDownButton = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.ScrollDownButton>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.ScrollDownButton>
->(({ className, ...props }, ref) => (
-  <SelectPrimitive.ScrollDownButton
-    ref={ref}
-    className={cn(
-      "flex cursor-default items-center justify-center py-1",
-      className
-    )}
-    {...props}
-  >
-    <ChevronDown className="h-4 w-4" />
-  </SelectPrimitive.ScrollDownButton>
-));
-SelectScrollDownButton.displayName =
-  SelectPrimitive.ScrollDownButton.displayName;
+// =============================================
+// 3. ROOT COMPONENT
+// =============================================
 
-const SelectContent = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = "popper", ...props }, ref) => (
-  <SelectPrimitive.Portal>
-    <SelectPrimitive.Content
-      ref={ref}
+export interface SelectProps {
+  children: React.ReactNode;
+  options?: SelectOption[];
+  value?: string | null;
+  defaultValue?: string | null;
+  onValueChange?: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  searchable?: boolean;
+  closeOnSelect?: boolean;
+  className?: string;
+}
+
+export const Select = ({
+  children,
+  options = [],
+  value: controlledValue,
+  defaultValue = null,
+  onValueChange,
+  placeholder = 'Select an option...',
+  disabled = false,
+  searchable = false,
+  closeOnSelect = true,
+  className,
+}: SelectProps) => {
+  const [uncontrolledValue, setUncontrolledValue] = useState<string | null>(defaultValue);
+  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filteredOptions, setFilteredOptions] = useState<any[]>(options);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const isControlled = controlledValue !== undefined;
+  const selectedValue = isControlled ? controlledValue : uncontrolledValue;
+
+  const setSelectedValue = useCallback(
+    (value: string | null) => {
+      if (isControlled) {
+        onValueChange?.(value || '');
+      } else {
+        setUncontrolledValue(value);
+      }
+    },
+    [isControlled, onValueChange]
+  );
+
+  // Sync selected label
+  useEffect(() => {
+    const option = options.find((opt) => opt.value === selectedValue);
+    setSelectedLabel(option?.label || null);
+  }, [selectedValue, options]);
+
+  // Handle option search filtering
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setFilteredOptions(options);
+      return;
+    }
+    const query = searchQuery.toLowerCase();
+    const filtered = options.filter(
+      (opt) =>
+        opt.label.toLowerCase().includes(query) ||
+        opt.value.toLowerCase().includes(query) ||
+        opt.description?.toLowerCase().includes(query)
+    );
+    setFilteredOptions(filtered);
+  }, [searchQuery, options]);
+
+  // Click outside listener
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      const isTrigger = triggerRef.current?.contains(target);
+      const isDropdown = dropdownRef.current?.contains(target);
+
+      if (!isTrigger && !isDropdown) {
+        setIsOpen(false);
+        setSearchQuery('');
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isOpen]);
+
+  // Escape key handler
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+        setSearchQuery('');
+        triggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isOpen]);
+
+  // ✅ FIXED: Add disabled to the context value
+  const value = {
+    isOpen,
+    setIsOpen,
+    selectedValue,
+    setSelectedValue,
+    selectedLabel,
+    setSelectedLabel,
+    triggerRef,
+    closeOnSelect,
+    placeholder,
+    searchable,
+    searchQuery,
+    setSearchQuery,
+    filteredOptions,
+    setFilteredOptions,
+    disabled,
+  };
+
+  return (
+    <SelectContext.Provider value={value}>
+      <div className={cn('relative w-full', className)}>{children}</div>
+    </SelectContext.Provider>
+  );
+};
+
+// =============================================
+// 4. TRIGGER
+// =============================================
+
+export interface SelectTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  placeholder?: string;
+  glow?: boolean;
+}
+
+export const SelectTrigger = ({
+  className,
+  children,
+  placeholder: propPlaceholder,
+  glow = false,
+  ...props
+}: SelectTriggerProps) => {
+  // ✅ FIXED: disabled is now available in context
+  const { isOpen, setIsOpen, selectedLabel, triggerRef, placeholder, disabled } = useSelect();
+
+  const displayPlaceholder = propPlaceholder || placeholder;
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!disabled) setIsOpen(!isOpen);
+    }
+    if (e.key === 'ArrowDown' && !isOpen) {
+      e.preventDefault();
+      if (!disabled) setIsOpen(true);
+    }
+  };
+
+  return (
+    <button
+      ref={triggerRef}
+      type="button"
       className={cn(
-        "relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-xl border border-border/40 bg-card/95 backdrop-blur-xl text-popover-foreground shadow-lg shadow-black/10 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-        position === "popper" &&
-          "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
+        'flex items-center justify-between gap-2',
+        'w-full px-4 py-2.5 rounded-xl text-sm font-medium',
+        'bg-card/40 backdrop-blur-2xl',
+        'border border-white/20 dark:border-white/10',
+        'text-foreground shadow-sm shadow-black/5',
+        'hover:bg-card/60 hover:border-white/30 dark:hover:border-white/20',
+        'focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50',
+        'transition-all duration-200 ease-out',
+        isOpen && 'border-primary/60 ring-2 ring-primary/30 bg-card/70 shadow-lg shadow-primary/10',
+        glow && 'shadow-[0_0_15px_rgba(var(--primary-rgb),0.15)]',
+        disabled && 'opacity-50 cursor-not-allowed pointer-events-none',
         className
       )}
-      position={position}
+      onClick={() => !disabled && setIsOpen(!isOpen)}
+      onKeyDown={handleKeyDown}
+      aria-expanded={isOpen}
+      aria-haspopup="listbox"
+      disabled={disabled}
       {...props}
     >
-      <SelectPrimitive.Viewport
+      <span className={cn('truncate text-left', !selectedLabel && 'text-muted-foreground/70')}>
+        {children || selectedLabel || displayPlaceholder}
+      </span>
+      <ChevronDown
         className={cn(
-          "p-1",
-          position === "popper" &&
-            "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]"
+          'h-4 w-4 flex-shrink-0 text-muted-foreground/80',
+          'transition-transform duration-300 ease-out',
+          isOpen && 'rotate-180 text-primary'
         )}
-      >
-        {children}
-      </SelectPrimitive.Viewport>
-    </SelectPrimitive.Content>
-  </SelectPrimitive.Portal>
-));
-SelectContent.displayName = SelectPrimitive.Content.displayName;
-
-const SelectLabel = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Label>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Label>
->(({ className, ...props }, ref) => (
-  <SelectPrimitive.Label
-    ref={ref}
-    className={cn("py-1.5 pl-8 pr-2 text-sm font-semibold", className)}
-    {...props}
-  />
-));
-SelectLabel.displayName = SelectPrimitive.Label.displayName;
-
-const SelectItem = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
->(({ className, children, ...props }, ref) => (
-  <SelectPrimitive.Item
-    ref={ref}
-    className={cn(
-      "relative flex w-full cursor-default select-none items-center rounded-lg py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-primary/10 focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 transition-colors",
-      className
-    )}
-    {...props}
-  >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-      <SelectPrimitive.ItemIndicator>
-        <Check className="h-4 w-4 text-primary" />
-      </SelectPrimitive.ItemIndicator>
-    </span>
-
-    <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-  </SelectPrimitive.Item>
-));
-SelectItem.displayName = SelectPrimitive.Item.displayName;
-
-const SelectSeparator = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Separator>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Separator>
->(({ className, ...props }, ref) => (
-  <SelectPrimitive.Separator
-    ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-border/50", className)}
-    {...props}
-  />
-));
-SelectSeparator.displayName = SelectPrimitive.Separator.displayName;
-
-export {
-  Select,
-  SelectGroup,
-  SelectValue,
-  SelectTrigger,
-  SelectContent,
-  SelectLabel,
-  SelectItem,
-  SelectSeparator,
-  SelectScrollUpButton,
-  SelectScrollDownButton,
+      />
+    </button>
+  );
 };
+
+// =============================================
+// 5. VALUE
+// =============================================
+
+export interface SelectValueProps {
+  placeholder?: string;
+  children?: React.ReactNode;
+}
+
+export const SelectValue = ({ placeholder: propPlaceholder, children }: SelectValueProps) => {
+  const { selectedLabel, placeholder } = useSelect();
+  const displayPlaceholder = propPlaceholder || placeholder;
+
+  return <span className="truncate">{children || selectedLabel || displayPlaceholder}</span>;
+};
+
+// =============================================
+// 6. PORTAL & CONTENT
+// =============================================
+
+export interface SelectPortalProps {
+  children: React.ReactNode;
+}
+
+export const SelectPortal = ({ children }: SelectPortalProps) => {
+  const { isOpen } = useSelect();
+  if (!isOpen) return null;
+  return <div className="fixed inset-0 pointer-events-none z-50">{children}</div>;
+};
+
+export interface SelectContentProps extends React.HTMLAttributes<HTMLDivElement> {
+  align?: 'start' | 'center' | 'end';
+  side?: 'top' | 'bottom';
+  sideOffset?: number;
+}
+
+export const SelectContent = ({
+  className,
+  children,
+  align = 'start',
+  side = 'bottom',
+  sideOffset = 6,
+  ...props
+}: SelectContentProps) => {
+  const { isOpen, triggerRef, searchable, searchQuery, setSearchQuery } = useSelect();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState({ top: 0, left: 0, width: 0 });
+
+  const calculatePosition = useCallback(() => {
+    if (!triggerRef?.current || !contentRef.current) return;
+
+    const triggerRect = triggerRef.current.getBoundingClientRect();
+    const contentRect = contentRef.current.getBoundingClientRect();
+
+    let top = 0;
+    let left = 0;
+
+    if (side === 'bottom') {
+      top = triggerRect.bottom + sideOffset;
+    } else {
+      top = triggerRect.top - contentRect.height - sideOffset;
+    }
+
+    switch (align) {
+      case 'start':
+        left = triggerRect.left;
+        break;
+      case 'center':
+        left = triggerRect.left + (triggerRect.width - contentRect.width) / 2;
+        break;
+      case 'end':
+        left = triggerRect.right - contentRect.width;
+        break;
+    }
+
+    // Viewport padding safety checks
+    const padding = 12;
+    if (left < padding) left = padding;
+    if (left + contentRect.width > window.innerWidth - padding) {
+      left = window.innerWidth - contentRect.width - padding;
+    }
+    if (top < padding) top = padding;
+    if (top + contentRect.height > window.innerHeight - padding) {
+      top = window.innerHeight - contentRect.height - padding;
+    }
+
+    setPosition({
+      top,
+      left,
+      width: Math.max(triggerRect.width, 220),
+    });
+  }, [side, align, sideOffset, triggerRef]);
+
+  useEffect(() => {
+    if (isOpen) {
+      calculatePosition();
+      window.addEventListener('resize', calculatePosition);
+      window.addEventListener('scroll', calculatePosition, true);
+      return () => {
+        window.removeEventListener('resize', calculatePosition);
+        window.removeEventListener('scroll', calculatePosition, true);
+      };
+    }
+  }, [isOpen, calculatePosition]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      ref={contentRef}
+      className={cn(
+        'fixed max-h-[320px] overflow-y-auto pointer-events-auto z-50',
+        'rounded-2xl border border-white/20 dark:border-white/10',
+        'bg-card/85 backdrop-blur-2xl',
+        'shadow-2xl shadow-black/20 dark:shadow-black/50',
+        'p-1.5 space-y-1',
+        'animate-in fade-in-0 zoom-in-95 duration-200 ease-out',
+        className
+      )}
+      style={{
+        top: position.top,
+        left: position.left,
+        minWidth: position.width,
+      }}
+      onMouseDown={(e) => e.preventDefault()}
+      {...props}
+    >
+      {/* Search Header */}
+      {searchable && (
+        <div className="sticky top-0 z-10 p-1.5 -mx-1.5 -mt-1.5 mb-1 bg-card/90 backdrop-blur-2xl border-b border-white/10">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder="Search options..."
+              value={searchQuery}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+              className={cn(
+                'w-full pl-9 pr-8 py-1.5 text-xs rounded-xl',
+                'bg-white/10 dark:bg-black/20 border border-white/10',
+                'text-foreground placeholder:text-muted-foreground/60',
+                'focus:outline-none focus:ring-2 focus:ring-primary/40'
+              )}
+              onClick={(e) => e.stopPropagation()}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-white/10 transition-colors"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSearchQuery('');
+                }}
+              >
+                <X className="h-3.5 w-3.5 text-muted-foreground" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {children}
+    </div>
+  );
+};
+
+// =============================================
+// 7. ITEM
+// =============================================
+
+export interface SelectItemProps extends React.HTMLAttributes<HTMLDivElement> {
+  value: string;
+  disabled?: boolean;
+  icon?: React.ReactNode;
+  description?: string;
+}
+
+export const SelectItem = ({
+  value,
+  children,
+  disabled = false,
+  icon,
+  description,
+  className,
+  ...props
+}: SelectItemProps) => {
+  const { selectedValue, setSelectedValue, setIsOpen, closeOnSelect, searchable, setSearchQuery } =
+    useSelect();
+
+  const isSelected = selectedValue === value;
+
+  const handleClick = () => {
+    if (disabled) return;
+    setSelectedValue(value);
+    if (closeOnSelect) {
+      setIsOpen(false);
+      if (searchable) {
+        setSearchQuery('');
+      }
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleClick();
+    }
+  };
+
+  return (
+    <div
+      className={cn(
+        'relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium select-none cursor-pointer',
+        'transition-all duration-150 ease-out',
+        'hover:bg-white/15 dark:hover:bg-white/10 hover:backdrop-blur-md',
+        'focus:bg-white/20 focus:outline-none',
+        isSelected && 'bg-primary/20 text-primary font-semibold border border-primary/30',
+        disabled && 'opacity-40 cursor-not-allowed pointer-events-none',
+        className
+      )}
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      tabIndex={disabled ? -1 : 0}
+      role="option"
+      aria-selected={isSelected}
+      aria-disabled={disabled}
+      {...props}
+    >
+      {icon && <span className="flex-shrink-0 text-muted-foreground/80">{icon}</span>}
+      <div className="flex-1 min-w-0">
+        <div className="truncate">{children}</div>
+        {description && (
+          <div className="text-xs text-muted-foreground/70 font-normal truncate">{description}</div>
+        )}
+      </div>
+      {isSelected && <Check className="h-4 w-4 flex-shrink-0 text-primary" />}
+    </div>
+  );
+};
+
+// =============================================
+// 8. GROUP & LABEL
+// =============================================
+
+export interface SelectGroupProps extends React.HTMLAttributes<HTMLDivElement> {
+  label?: string;
+}
+
+export const SelectGroup = ({ className, children, label, ...props }: SelectGroupProps) => {
+  return (
+    <div className={cn('py-1 space-y-0.5', className)} {...props}>
+      {label && (
+        <div className="px-3 py-1 text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest">
+          {label}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+};
+
+export interface SelectLabelProps extends React.HTMLAttributes<HTMLDivElement> {
+  inset?: boolean;
+}
+
+export const SelectLabel = ({ className, children, inset = false, ...props }: SelectLabelProps) => {
+  return (
+    <div
+      className={cn(
+        'px-3 py-1 text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest',
+        inset && 'pl-8',
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+};
+
+// =============================================
+// 9. SEPARATOR
+// =============================================
+
+export const SelectSeparator = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => {
+  return (
+    <div
+      className={cn('my-1 h-px bg-white/10 dark:bg-white/5 -mx-1.5', className)}
+      {...props}
+    />
+  );
+};
+
+// =============================================
+// 10. HELPER COMPONENTS
+// =============================================
+
+export interface SelectEmptyProps {
+  children?: React.ReactNode;
+  message?: string;
+}
+
+export const SelectEmpty = ({ children, message = 'No options found' }: SelectEmptyProps) => {
+  return (
+    <div className="px-3 py-6 text-xs text-muted-foreground/70 text-center font-medium">
+      {children || message}
+    </div>
+  );
+};
+
+export const SelectLoading = () => {
+  return (
+    <div className="px-3 py-6 text-xs text-muted-foreground text-center flex items-center justify-center gap-2 font-medium">
+      <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+      Loading options...
+    </div>
+  );
+};
+
+// =============================================
+// 11. EXPORTS
+// =============================================
+
+export default Select;
