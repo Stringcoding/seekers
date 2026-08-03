@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -12,9 +12,8 @@ import {
   X,
   Loader2,
   RefreshCw,
-  ChevronDown,
-  ChevronUp,
-  MoreVertical,
+  ChevronLeft,
+  ChevronRight,
   Calendar,
   Clock,
   CheckCircle2,
@@ -22,26 +21,19 @@ import {
   User,
   Mail,
   DollarSign,
-  Filter,
   ArrowLeft,
   Eye,
   Download,
-  Filter as FilterIcon,
-  BarChart3,
   TrendingUp,
   TrendingDown,
   Award,
   BookOpen,
   GraduationCap,
   ExternalLink,
-  Copy,
-  Check,
   AlertTriangle,
   Shield,
-  Zap,
   Layers,
   Info,
-  HelpCircle,
   Sparkles,
   Crown,
   Rocket,
@@ -61,16 +53,9 @@ import {
   Settings,
   Bookmark,
   Tag,
-  RefreshCw as RefreshIcon,
-  ArrowUp,
-  ArrowDown,
   SortAsc,
   SortDesc,
   Columns,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Maximize2,
-  Minimize2,
   FileSpreadsheet,
   FileJson,
   Printer,
@@ -80,6 +65,8 @@ import {
   Redo2,
   ZoomIn,
   ZoomOut,
+  Maximize2,
+  Minimize2,
   GripVertical,
   GripHorizontal,
   AlignLeft,
@@ -181,13 +168,8 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+// ✅ Using Choices.js instead of shadcn Select
+import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Dialog,
   DialogContent,
@@ -239,7 +221,39 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { formatDistanceToNow, format, formatCurrency } from 'date-fns';
+
+// ✅ Helper functions
+const formatDistanceToNow = (dateString: string, options?: { addSuffix?: boolean }) => {
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffSecs = Math.floor(diffMs / 1000);
+  const diffMins = Math.floor(diffSecs / 60);
+  const diffHours = Math.floor(diffMins / 60);
+  const diffDays = Math.floor(diffHours / 24);
+
+  if (diffSecs < 60) {
+    return options?.addSuffix ? 'just now' : 'just now';
+  } else if (diffMins < 60) {
+    const val = diffMins;
+    return options?.addSuffix ? `${val} minute${val > 1 ? 's' : ''} ago` : `${val}m`;
+  } else if (diffHours < 24) {
+    const val = diffHours;
+    return options?.addSuffix ? `${val} hour${val > 1 ? 's' : ''} ago` : `${val}h`;
+  } else {
+    const val = diffDays;
+    return options?.addSuffix ? `${val} day${val > 1 ? 's' : ''} ago` : `${val}d`;
+  }
+};
+
+const formatCurrency = (amount: number, currency: string = 'USD') => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
 
 // =============================================
 // TYPES
@@ -257,7 +271,6 @@ interface Enrollment {
   payment_id: string | null;
   amount_paid: number | null;
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
-  // Joined fields
   full_name: string | null;
   email: string | null;
   course_title: string | null;
@@ -282,23 +295,37 @@ interface EnrollmentStats {
 }
 
 // =============================================
-// CONSTANTS
+// CONSTANTS - For Choices.js options
 // =============================================
 
 const STATUS_OPTIONS = [
-  { value: 'all', label: 'All Status', icon: Layers, color: 'text-muted-foreground' },
-  { value: 'active', label: 'Active', icon: CheckCircle2, color: 'text-emerald-500' },
-  { value: 'completed', label: 'Completed', icon: Award, color: 'text-blue-500' },
-  { value: 'expired', label: 'Expired', icon: Clock, color: 'text-rose-500' },
-  { value: 'dropped', label: 'Dropped', icon: X, color: 'text-muted-foreground' },
+  { value: 'all', label: 'All Status' },
+  { value: 'active', label: 'Active' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'expired', label: 'Expired' },
+  { value: 'dropped', label: 'Dropped' },
 ];
 
 const PAYMENT_STATUS_OPTIONS = [
-  { value: 'all', label: 'All Payments', icon: DollarSign, color: 'text-muted-foreground' },
-  { value: 'paid', label: 'Paid', icon: CheckCircle2, color: 'text-emerald-500' },
-  { value: 'pending', label: 'Pending', icon: Clock, color: 'text-amber-500' },
-  { value: 'failed', label: 'Failed', icon: AlertCircle, color: 'text-rose-500' },
-  { value: 'refunded', label: 'Refunded', icon: ArrowLeft, color: 'text-muted-foreground' },
+  { value: 'all', label: 'All Payments' },
+  { value: 'paid', label: 'Paid' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'failed', label: 'Failed' },
+  { value: 'refunded', label: 'Refunded' },
+];
+
+const DATE_RANGE_OPTIONS = [
+  { value: 'all', label: 'All Time' },
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: 'This Week' },
+  { value: 'month', label: 'This Month' },
+];
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest First' },
+  { value: 'oldest', label: 'Oldest First' },
+  { value: 'progress', label: 'Highest Progress' },
+  { value: 'expiring', label: 'Expiring Soon' },
 ];
 
 const ITEMS_PER_PAGE = 10;
@@ -384,16 +411,6 @@ const getTimeAgo = (dateString: string) => {
   } catch {
     return 'Unknown';
   }
-};
-
-const getStatusColor = (status: string) => {
-  const colors: Record<string, string> = {
-    active: 'bg-emerald-500',
-    completed: 'bg-blue-500',
-    expired: 'bg-rose-500',
-    dropped: 'bg-muted-500',
-  };
-  return colors[status] || 'bg-muted-500';
 };
 
 // =============================================
@@ -678,7 +695,7 @@ export default function AdminAcademyEnrollments() {
   }, [user, authLoading, isAdmin, router, addError]);
 
   // ============================================
-  // ✅ FIXED: FETCH ENROLLMENTS WITH CORRECT JOIN
+  // FETCH ENROLLMENTS
   // ============================================
 
   const fetchEnrollments = useCallback(async () => {
@@ -760,10 +777,9 @@ export default function AdminAcademyEnrollments() {
 
       if (error) throw error;
 
-      // ✅ FIXED: Transform data with email from auth
+      // Transform data with email from profiles
       const transformedEnrollments: Enrollment[] = await Promise.all(
         (data || []).map(async (item: any) => {
-          // Get email from auth.users table
           let email = null;
           if (item.user_id) {
             const { data: userData } = await supabase
@@ -939,15 +955,13 @@ export default function AdminAcademyEnrollments() {
   }
 
   // ============================================
-  // MAIN RENDER - ENHANCED UI
+  // MAIN RENDER - WITH CHOICES.JS SELECTS
   // ============================================
 
   return (
     <TooltipProvider>
       <div className="space-y-8 max-w-7xl mx-auto">
-        {/* ============================================
-            HEADER SECTION
-        ============================================ */}
+        {/* Header */}
         <div className="flex flex-col gap-4">
           <Link
             href="/admin/academy"
@@ -1012,9 +1026,7 @@ export default function AdminAcademyEnrollments() {
           </div>
         </div>
 
-        {/* ============================================
-            STATS CARDS - ENHANCED
-        ============================================ */}
+        {/* Stats Cards */}
         {stats && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             <StatsCard
@@ -1063,9 +1075,7 @@ export default function AdminAcademyEnrollments() {
           </div>
         )}
 
-        {/* ============================================
-            FILTERS SECTION - ENHANCED
-        ============================================ */}
+        {/* Filters Section - WITH CHOICES.JS */}
         <Card className="p-6 bg-card/60 backdrop-blur-xl border border-border/40 shadow-xl">
           <div className="flex flex-col gap-4">
             <div className="flex flex-col md:flex-row gap-4">
@@ -1089,67 +1099,49 @@ export default function AdminAcademyEnrollments() {
               </div>
 
               <div className="flex gap-2 flex-wrap">
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="h-11 w-[140px] rounded-xl border-border/40 bg-background/50">
-                    <SelectValue placeholder="Status" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-border/40 bg-card/95 backdrop-blur-xl">
-                    {STATUS_OPTIONS.map((option) => {
-                      const Icon = option.icon;
-                      return (
-                        <SelectItem key={option.value} value={option.value} className="rounded-lg cursor-pointer">
-                          <span className="flex items-center gap-2">
-                            <Icon className={cn("h-4 w-4", option.color)} />
-                            {option.label}
-                          </span>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
+                {/* ✅ Status Filter - Choices.js */}
+                <div className="w-[160px]">
+                  <ChoicesSelect
+                    value={statusFilter}
+                    onChange={(value) => setStatusFilter(value)}
+                    options={STATUS_OPTIONS}
+                    placeholder="Status"
+                    className="h-11"
+                  />
+                </div>
 
-                <Select value={paymentFilter} onValueChange={setPaymentFilter}>
-                  <SelectTrigger className="h-11 w-[140px] rounded-xl border-border/40 bg-background/50">
-                    <SelectValue placeholder="Payment" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-border/40 bg-card/95 backdrop-blur-xl">
-                    {PAYMENT_STATUS_OPTIONS.map((option) => {
-                      const Icon = option.icon;
-                      return (
-                        <SelectItem key={option.value} value={option.value} className="rounded-lg cursor-pointer">
-                          <span className="flex items-center gap-2">
-                            <Icon className={cn("h-4 w-4", option.color)} />
-                            {option.label}
-                          </span>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
+                {/* ✅ Payment Filter - Choices.js */}
+                <div className="w-[160px]">
+                  <ChoicesSelect
+                    value={paymentFilter}
+                    onChange={(value) => setPaymentFilter(value)}
+                    options={PAYMENT_STATUS_OPTIONS}
+                    placeholder="Payment"
+                    className="h-11"
+                  />
+                </div>
 
-                <Select value={dateRange} onValueChange={(v: any) => setDateRange(v)}>
-                  <SelectTrigger className="h-11 w-[140px] rounded-xl border-border/40 bg-background/50">
-                    <SelectValue placeholder="Date" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-border/40 bg-card/95 backdrop-blur-xl">
-                    <SelectItem value="all" className="rounded-lg cursor-pointer">All Time</SelectItem>
-                    <SelectItem value="today" className="rounded-lg cursor-pointer">Today</SelectItem>
-                    <SelectItem value="week" className="rounded-lg cursor-pointer">This Week</SelectItem>
-                    <SelectItem value="month" className="rounded-lg cursor-pointer">This Month</SelectItem>
-                  </SelectContent>
-                </Select>
+                {/* ✅ Date Range - Choices.js */}
+                <div className="w-[160px]">
+                  <ChoicesSelect
+                    value={dateRange}
+                    onChange={(value) => setDateRange(value as any)}
+                    options={DATE_RANGE_OPTIONS}
+                    placeholder="Date"
+                    className="h-11"
+                  />
+                </div>
 
-                <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-                  <SelectTrigger className="h-11 w-[140px] rounded-xl border-border/40 bg-background/50">
-                    <SelectValue placeholder="Sort" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-border/40 bg-card/95 backdrop-blur-xl">
-                    <SelectItem value="newest" className="rounded-lg cursor-pointer">Newest First</SelectItem>
-                    <SelectItem value="oldest" className="rounded-lg cursor-pointer">Oldest First</SelectItem>
-                    <SelectItem value="progress" className="rounded-lg cursor-pointer">Highest Progress</SelectItem>
-                    <SelectItem value="expiring" className="rounded-lg cursor-pointer">Expiring Soon</SelectItem>
-                  </SelectContent>
-                </Select>
+                {/* ✅ Sort By - Choices.js */}
+                <div className="w-[160px]">
+                  <ChoicesSelect
+                    value={sortBy}
+                    onChange={(value) => setSortBy(value as any)}
+                    options={SORT_OPTIONS}
+                    placeholder="Sort"
+                    className="h-11"
+                  />
+                </div>
               </div>
             </div>
 
@@ -1175,7 +1167,7 @@ export default function AdminAcademyEnrollments() {
                 )}
                 {dateRange !== 'all' && (
                   <Badge variant="secondary" className="text-xs gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                    {dateRange.charAt(0).toUpperCase() + dateRange.slice(1)}
+                    {DATE_RANGE_OPTIONS.find(d => d.value === dateRange)?.label}
                     <button onClick={() => setDateRange('all')} className="hover:text-destructive transition-colors ml-0.5">
                       <X className="h-3 w-3" />
                     </button>
@@ -1208,9 +1200,7 @@ export default function AdminAcademyEnrollments() {
           </div>
         </Card>
 
-        {/* ============================================
-            ENROLLMENTS TABLE - ENHANCED
-        ============================================ */}
+        {/* Enrollments Table */}
         <Card className="overflow-hidden bg-card/60 backdrop-blur-xl border border-border/40 shadow-xl">
           <div className="overflow-x-auto">
             <Table>
@@ -1313,9 +1303,7 @@ export default function AdminAcademyEnrollments() {
           </div>
         </Card>
 
-        {/* ============================================
-            PAGINATION
-        ============================================ */}
+        {/* Pagination */}
         {totalCount > ITEMS_PER_PAGE && (
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 bg-card/40 backdrop-blur-xl rounded-2xl border border-border/40">
             <p className="text-sm text-muted-foreground">
@@ -1347,9 +1335,7 @@ export default function AdminAcademyEnrollments() {
           </div>
         )}
 
-        {/* ============================================
-            VIEW DETAILS DIALOG - ENHANCED
-        ============================================ */}
+        {/* View Details Dialog */}
         <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
           <DialogContent className="sm:max-w-2xl bg-card/95 backdrop-blur-2xl border-border/40 rounded-3xl shadow-2xl">
             <DialogHeader>
@@ -1500,9 +1486,7 @@ export default function AdminAcademyEnrollments() {
           </DialogContent>
         </Dialog>
 
-        {/* ============================================
-            DELETE CONFIRMATION DIALOG - ENHANCED
-        ============================================ */}
+        {/* Delete Confirmation Dialog */}
         <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
           <AlertDialogContent className="rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
             <AlertDialogHeader>
