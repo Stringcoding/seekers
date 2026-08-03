@@ -1620,9 +1620,9 @@ export default function NewJobPage() {
                                 'h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium',
                                 formErrors.salary_min && 'border-destructive'
                               )}
-                              placeholder="30000"
+                              placeholder="30"
                               min="0"
-                              step="1000"
+                              step="1"  // ✅ Allows any number
                             />
                           </div>
                           <div>
