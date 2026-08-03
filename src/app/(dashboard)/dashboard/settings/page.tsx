@@ -941,9 +941,9 @@ export default function SettingsPage() {
                         <p className="text-xs text-muted-foreground">{desc}</p>
                       </div>
                       <GlassSwitch
-                        checked={Boolean((settings as Record<string, unknown>)[key])}
-                        onChange={() => handleChange(key as keyof SettingsState, !(settings as Record<string, unknown>)[key] as never)}
-                      />
+  checked={Boolean(settings[key as keyof SettingsState])}
+  onChange={() => handleChange(key as keyof SettingsState, !settings[key as keyof SettingsState])}
+/>
                     </div>
                   ))}
                 </div>
