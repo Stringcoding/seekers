@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -21,85 +21,26 @@ import {
   Shield,
   Clock,
   Calendar,
-  Camera,
   Loader2,
-  ArrowRight,
-  Eye,
+  Share2,
   CheckCircle2,
-  Bell,
   Code2,
   Languages,
-  Heart,
   Plus,
-  Trash2,
   ExternalLink,
   Sliders,
   Award,
-  Medal,
-  Trophy,
-  Crown,
-  Diamond,
-  Gem,
-  Rocket,
-  Zap,
   Target,
-  Brain,
-  PenTool,
-  BookOpen,
-  Users,
-  Share2,
-  Link2,
-  TrendingDown,
   Copy,
-  Globe2,
-  MapPin as MapPinIcon,
-  Phone,
-  Mail as MailIcon,
-  AtSign,
-  Hash,
-  Star,
-  TrendingUp,
-  BarChart3,
-  PieChart,
-  LineChart,
-  Activity,
   Check,
-  AlertCircle,
-  Info,
-  HelpCircle,
-  LifeBuoy,
-  Gift,
-  Ticket,
-  Percent,
-  Coins,
-  Wallet,
-  CreditCard,
-  Banknote,
-  Receipt,
-  FileText,
-  Folder,
-  FolderOpen,
-  File,
-  Download,
-  Upload,
-  Share,
-  Printer,
-  Search,
-  Filter,
-  ChevronDown,
-  ChevronUp,
-  MoreVertical,
-  Menu,
 } from 'lucide-react';
-import { FaGithub, FaLinkedin, FaTwitter, FaFacebook } from 'react-icons/fa';
+import { FaGithub, FaLinkedin, FaTwitter } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -121,14 +62,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
@@ -139,7 +72,7 @@ import { useCountry } from '@/providers/country-provider';
 // UTILITY FUNCTIONS
 // ============================================
 
-function formatDate(date: string | Date | null | undefined, formatStr: string): string {
+function formatDate(date: string | Date | null | undefined): string {
   if (!date) return 'Recently';
   try {
     const d = typeof date === 'string' ? new Date(date) : date;
@@ -242,36 +175,26 @@ interface StatCardProps {
   value: string | number;
   icon: React.ReactNode;
   color: string;
-  trend?: number;
   onClick?: () => void;
 }
 
-function StatCard({ label, value, icon, color, trend, onClick }: StatCardProps) {
+function StatCard({ label, value, icon, color, onClick }: StatCardProps) {
   return (
     <Card
       className={cn(
-        "p-4 bg-background/60 backdrop-blur-xl border border-border/50 transition-all",
-        "hover:border-primary/20 hover:shadow-lg",
+        "p-4 bg-background/60 backdrop-blur-xl border border-border/50 transition-all duration-300",
+        "hover:border-primary/30 hover:shadow-lg hover:-translate-y-0.5",
         onClick && "cursor-pointer"
       )}
       onClick={onClick}
     >
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs text-muted-foreground font-medium">{label}</p>
-          <p className="text-2xl font-bold mt-1">{value}</p>
-          {trend !== undefined && (
-            <div className={cn(
-              "flex items-center gap-0.5 text-xs mt-1",
-              trend > 0 ? "text-emerald-500" : "text-rose-500"
-            )}>
-              {trend > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-              <span>{Math.abs(trend)}%</span>
-            </div>
-          )}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground font-medium truncate">{label}</p>
+          <p className="text-xl sm:text-2xl font-bold tracking-tight mt-1">{value}</p>
         </div>
         <div className={cn(
-          "h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0",
+          "h-10 w-10 sm:h-11 sm:w-11 rounded-xl flex items-center justify-center flex-shrink-0 shadow-inner",
           color
         )}>
           {icon}
@@ -291,12 +214,12 @@ interface InfoRowProps {
 function InfoRow({ label, value, icon, className }: InfoRowProps) {
   if (!value) return null;
   return (
-    <div className={cn("flex items-center justify-between py-2 border-b border-border/30 last:border-0", className)}>
-      <span className="text-sm text-muted-foreground flex items-center gap-2">
+    <div className={cn("flex items-center justify-between py-2.5 border-b border-border/30 last:border-0", className)}>
+      <span className="text-sm text-muted-foreground flex items-center gap-2 truncate pr-2">
         {icon}
-        {label}
+        <span className="truncate">{label}</span>
       </span>
-      <span className="text-sm font-medium">{value}</span>
+      <span className="text-sm font-medium text-foreground truncate">{value}</span>
     </div>
   );
 }
@@ -410,7 +333,7 @@ export default function ProfilePage() {
       const filled = fields.filter(f => f && f.length > 0).length;
       const completion = Math.round((filled / fields.length) * 100);
 
-      // Calculate experience years (simplified)
+      // Calculate experience years
       let experienceYears = 0;
       if (profileData?.experience_level) {
         const expMap: Record<string, number> = {
@@ -561,7 +484,7 @@ export default function ProfilePage() {
   };
 
   const copyProfileLink = async () => {
-    const url = `${window.location.origin}/profile/${profile?.username}`;
+    const url = `${window.location.origin}/profile/${profile?.username || user?.id}`;
     await navigator.clipboard.writeText(url);
     addSuccess('Profile link copied to clipboard!');
     setShowShareDialog(false);
@@ -575,9 +498,9 @@ export default function ProfilePage() {
     return (
       <div className="container mx-auto px-4 py-8 max-w-7xl space-y-6">
         <Skeleton className="h-48 w-full rounded-2xl" />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <Skeleton className="h-96 w-full rounded-2xl" />
-          <Skeleton className="h-96 lg:col-span-2 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <Skeleton className="h-96 lg:col-span-4 w-full rounded-2xl" />
+          <Skeleton className="h-96 lg:col-span-8 w-full rounded-2xl" />
         </div>
       </div>
     );
@@ -588,61 +511,60 @@ export default function ProfilePage() {
   // ============================================
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl space-y-8">
-      {/* Header Card */}
-      <Card className="relative overflow-hidden border-border/50 bg-card shadow-md rounded-2xl">
-        <div className="h-36 md:h-48 bg-gradient-to-r from-primary/20 via-primary/10 to-amber-500/10 border-b border-border/40 relative">
+    <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 max-w-7xl space-y-8">
+      {/* Header Banner & Profile Info Card */}
+      <Card className="relative overflow-hidden border-border/50 bg-card/80 backdrop-blur-xl shadow-xl rounded-2xl">
+        <div className="h-36 sm:h-48 bg-gradient-to-r from-primary/20 via-primary/10 to-amber-500/10 border-b border-border/40 relative">
           <div className="absolute inset-0 bg-grid-white/10 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))]" />
         </div>
 
-        <div className="px-6 pb-6 pt-0 relative flex flex-col md:flex-row items-center md:items-end justify-between gap-6 -mt-16 md:-mt-20">
-          <div className="flex flex-col md:flex-row items-center md:items-end gap-5 text-center md:text-left">
-            <div className="relative group">
-              <div className="w-28 h-28 md:w-32 md:h-32 rounded-2xl bg-gradient-to-tr from-primary to-primary/80 text-primary-foreground font-bold text-4xl flex items-center justify-center border-4 border-background shadow-xl">
+        <div className="px-6 pb-6 pt-0 relative flex flex-col lg:flex-row items-center lg:items-end justify-between gap-6 -mt-16 sm:-mt-20">
+          <div className="flex flex-col lg:flex-row items-center lg:items-end gap-5 text-center lg:text-left w-full">
+            <div className="relative group flex-shrink-0">
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl bg-gradient-to-tr from-primary to-primary/80 text-primary-foreground font-bold text-3xl sm:text-4xl flex items-center justify-center border-4 border-background shadow-2xl">
                 {getInitials(profile?.full_name || user?.email || 'U')}
               </div>
               {profile?.is_verified && (
-                <span className="absolute bottom-2 right-2 w-4 h-4 bg-emerald-500 rounded-full border-2 border-background shadow-sm">
-                  <Check className="h-2.5 w-2.5 text-white" />
+                <span className="absolute bottom-2 right-2 w-5 h-5 bg-emerald-500 rounded-full border-2 border-background shadow-md flex items-center justify-center">
+                  <Check className="h-3 w-3 text-white" />
                 </span>
               )}
             </div>
 
-            <div className="space-y-1 mb-1">
-              <div className="flex items-center justify-center md:justify-start gap-2 flex-wrap">
-                <h1 className="text-2xl md:text-3xl font-bold font-heading tracking-tight">
+            <div className="space-y-1.5 mb-1 flex-1 min-w-0 w-full">
+              <div className="flex items-center justify-center lg:justify-start gap-2.5 flex-wrap">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight truncate max-w-full">
                   {profile?.full_name || 'Anonymous User'}
                 </h1>
                 {profile?.opt_in_talent_pool && (
-                  <Badge variant="secondary" className="gap-1 bg-primary/10 text-primary border-primary/20">
+                  <Badge variant="secondary" className="gap-1 bg-primary/10 text-primary border-primary/20 font-medium">
                     <Sparkles className="h-3 w-3" /> Talent Pool
                   </Badge>
                 )}
                 {profile?.is_verified && (
-                  <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+                  <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 font-medium">
                     <CheckCircle2 className="h-3 w-3 mr-1" />
                     Verified
                   </Badge>
                 )}
               </div>
-              <p className="text-sm text-muted-foreground font-medium">
-                @{profile?.username || 'username'} • {user?.email}
+              <p className="text-sm text-muted-foreground font-medium truncate">
+                @{profile?.username || 'username'} • <span className="text-muted-foreground/80">{user?.email}</span>
               </p>
-              <div className="flex items-center justify-center md:justify-start gap-3 text-xs text-muted-foreground pt-1 flex-wrap">
+              <div className="flex items-center justify-center lg:justify-start gap-4 text-xs text-muted-foreground pt-1 flex-wrap">
                 {profile?.current_occupation && (
-                  <span className="flex items-center gap-1">
+                  <span className="flex items-center gap-1.5">
                     <Briefcase className="h-3.5 w-3.5 text-primary" /> {profile.current_occupation}
                   </span>
                 )}
                 {profile?.country && (
-                  <span className="flex items-center gap-1">
+                  <span className="flex items-center gap-1.5">
                     <MapPin className="h-3.5 w-3.5 text-primary" />
                     {profile.city ? `${profile.city}, ` : ''}{profile.country}
                   </span>
                 )}
-                {/* ✅ Fixed: Added null check for stats.experience_years */}
                 {stats && stats.experience_years > 0 && (
-                  <span className="flex items-center gap-1">
+                  <span className="flex items-center gap-1.5">
                     <Clock className="h-3.5 w-3.5 text-primary" />
                     {stats.experience_years}+ years experience
                   </span>
@@ -651,13 +573,13 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 w-full md:w-auto justify-center">
+          <div className="flex items-center gap-3 w-full lg:w-auto justify-center flex-shrink-0 pt-2 lg:pt-0">
             {!isEditing ? (
               <>
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button variant="outline" size="sm" onClick={handleShare} className="gap-2">
+                      <Button variant="outline" size="sm" onClick={handleShare} className="gap-2 shadow-sm flex-1 sm:flex-initial">
                         <Share2 className="h-4 w-4" />
                         Share
                       </Button>
@@ -665,18 +587,18 @@ export default function ProfilePage() {
                     <TooltipContent>Share your profile</TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
-                <Button onClick={() => setIsEditing(true)} className="gap-2 shadow-sm w-full md:w-auto">
+                <Button onClick={() => setIsEditing(true)} className="gap-2 shadow-sm flex-1 sm:flex-initial">
                   <Edit3 className="h-4 w-4" /> Edit Profile
                 </Button>
               </>
             ) : (
-              <div className="flex items-center gap-2 w-full md:w-auto">
-                <Button variant="outline" onClick={() => setIsEditing(false)} className="gap-1.5 flex-1 md:flex-initial">
+              <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                <Button variant="outline" onClick={() => setIsEditing(false)} className="gap-1.5 flex-1 sm:flex-initial">
                   <X className="h-4 w-4" /> Cancel
                 </Button>
-                <Button onClick={handleSaveProfile} disabled={isSaving} className="gap-1.5 flex-1 md:flex-initial">
+                <Button onClick={handleSaveProfile} disabled={isSaving} className="gap-1.5 flex-1 sm:flex-initial">
                   {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  Save
+                  Save Changes
                 </Button>
               </div>
             )}
@@ -684,9 +606,9 @@ export default function ProfilePage() {
         </div>
       </Card>
 
-      {/* Stats Cards */}
+      {/* Stats Cards Grid */}
       {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 sm:gap-4">
           <StatCard
             label="Applications"
             value={stats.total_applications}
@@ -735,113 +657,115 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Sidebar - Left */}
+      {/* Main Two-Column Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Sidebar - Left Column */}
         <div className="lg:col-span-4 space-y-6">
-          {/* Quick Info */}
-          <Card className="p-5 space-y-4">
-            <h3 className="font-semibold text-sm tracking-wide uppercase text-muted-foreground">Account Overview</h3>
-            <div className="space-y-1 text-sm">
+          {/* Quick Info Card */}
+          <Card className="p-5 sm:p-6 space-y-4 bg-card/80 backdrop-blur-xl border-border/50 shadow-md">
+            <h3 className="font-semibold text-xs tracking-wider uppercase text-muted-foreground">Account Overview</h3>
+            <div className="space-y-1">
               <InfoRow
                 label="Joined"
-                value={profile?.created_at ? formatDate(profile.created_at, 'MMMM yyyy') : 'Recently'}
-                icon={<Calendar className="h-4 w-4" />}
+                value={profile?.created_at ? formatDate(profile.created_at) : 'Recently'}
+                icon={<Calendar className="h-4 w-4 text-muted-foreground" />}
               />
               <InfoRow
-                label="Experience"
+                label="Experience Level"
                 value={profile?.experience_level ? EXPERIENCE_LEVELS[profile.experience_level] : 'Not specified'}
-                icon={<Briefcase className="h-4 w-4" />}
+                icon={<Briefcase className="h-4 w-4 text-muted-foreground" />}
               />
               <InfoRow
-                label="Profile Status"
+                label="Profile Visibility"
                 value={profile?.is_public !== false ? 'Public' : 'Private'}
-                icon={<Shield className="h-4 w-4" />}
+                icon={<Shield className="h-4 w-4 text-muted-foreground" />}
               />
               <InfoRow
                 label="Talent Pool"
                 value={profile?.opt_in_talent_pool ? 'Opted In' : 'Opted Out'}
-                icon={<Users className="h-4 w-4" />}
+                icon={<User className="h-4 w-4 text-muted-foreground" />}
               />
             </div>
           </Card>
 
-          {/* Social Links */}
-          <Card className="p-5 space-y-4">
-            <h3 className="font-semibold text-sm tracking-wide uppercase text-muted-foreground">Social Presence</h3>
-            <div className="space-y-2 text-sm">
+          {/* Social Presence Card */}
+          <Card className="p-5 sm:p-6 space-y-4 bg-card/80 backdrop-blur-xl border-border/50 shadow-md">
+            <h3 className="font-semibold text-xs tracking-wider uppercase text-muted-foreground">Social Presence</h3>
+            <div className="space-y-2.5 text-sm">
               {profile?.linkedin_url ? (
                 <Link
                   href={profile.linkedin_url}
                   target="_blank"
-                  className="flex items-center justify-between p-2.5 rounded-lg border hover:bg-muted/50 transition-colors"
+                  className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-background/50 hover:bg-muted/50 transition-all group"
                 >
-                  <span className="flex items-center gap-2 font-medium">
+                  <span className="flex items-center gap-2.5 font-medium">
                     <FaLinkedin className="h-4 w-4 text-blue-600" /> LinkedIn
                   </span>
-                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
                 </Link>
               ) : (
-                <p className="text-xs text-muted-foreground italic">No LinkedIn profile linked</p>
+                <p className="text-xs text-muted-foreground italic py-1">No LinkedIn profile linked</p>
               )}
 
               {profile?.github_url ? (
                 <Link
                   href={profile.github_url}
                   target="_blank"
-                  className="flex items-center justify-between p-2.5 rounded-lg border hover:bg-muted/50 transition-colors"
+                  className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-background/50 hover:bg-muted/50 transition-all group"
                 >
-                  <span className="flex items-center gap-2 font-medium">
-                    <FaGithub className="h-4 w-4" /> GitHub
+                  <span className="flex items-center gap-2.5 font-medium">
+                    <FaGithub className="h-4 w-4 text-foreground" /> GitHub
                   </span>
-                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
                 </Link>
               ) : (
-                <p className="text-xs text-muted-foreground italic">No GitHub profile linked</p>
+                <p className="text-xs text-muted-foreground italic py-1">No GitHub profile linked</p>
               )}
 
-              {profile?.website_url && (
+              {profile?.website_url ? (
                 <Link
                   href={profile.website_url}
                   target="_blank"
-                  className="flex items-center justify-between p-2.5 rounded-lg border hover:bg-muted/50 transition-colors"
+                  className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-background/50 hover:bg-muted/50 transition-all group"
                 >
-                  <span className="flex items-center gap-2 font-medium">
-                    <Globe className="h-4 w-4 text-emerald-600" /> Website
+                  <span className="flex items-center gap-2.5 font-medium">
+                    <Globe className="h-4 w-4 text-emerald-600" /> Portfolio Website
                   </span>
-                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
                 </Link>
+              ) : (
+                <p className="text-xs text-muted-foreground italic py-1">No website linked</p>
               )}
             </div>
           </Card>
 
-          {/* Platforms */}
-          <Card className="p-5 space-y-3">
-            <h3 className="font-semibold text-sm tracking-wide uppercase text-muted-foreground">Platforms Worked On</h3>
+          {/* Platforms Card */}
+          <Card className="p-5 sm:p-6 space-y-3 bg-card/80 backdrop-blur-xl border-border/50 shadow-md">
+            <h3 className="font-semibold text-xs tracking-wider uppercase text-muted-foreground">Platforms Worked On</h3>
             {userPlatforms.length > 0 ? (
               <div className="flex flex-wrap gap-2 pt-1">
                 {userPlatforms.map((platform: string) => (
-                  <Badge key={platform} variant="outline" className="px-2.5 py-1 gap-1.5 text-xs bg-muted/30">
+                  <Badge key={platform} variant="outline" className="px-3 py-1.5 gap-1.5 text-xs bg-background/60 border-border/80">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                     {platform}
                   </Badge>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">No platforms listed yet.</p>
+              <p className="text-xs text-muted-foreground italic">No platforms listed yet.</p>
             )}
           </Card>
         </div>
 
-        {/* Main Content - Right */}
+        {/* Main Content Area - Right Column */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Tabs */}
-          <div className="flex gap-1 p-1 bg-muted/50 rounded-xl border w-full overflow-x-auto">
+          {/* Responsive Interactive Navigation Tabs */}
+          <div className="flex gap-1.5 p-1.5 bg-muted/60 backdrop-blur-md rounded-2xl border border-border/50 w-full overflow-x-auto no-scrollbar shadow-inner">
             {[
               { key: 'overview', label: 'Overview', icon: User },
               { key: 'professional', label: 'Experience', icon: Briefcase },
-              { key: 'skills', label: 'Skills', icon: Code2 },
-              { key: 'settings', label: 'Settings', icon: Sliders },
+              { key: 'skills', label: 'Skills & Tools', icon: Code2 },
+              { key: 'settings', label: 'Preferences', icon: Sliders },
             ].map((tab) => {
               const Icon = tab.icon;
               return (
@@ -849,28 +773,28 @@ export default function ProfilePage() {
                   key={tab.key}
                   onClick={() => setActiveTab(tab.key as any)}
                   className={cn(
-                    'flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap flex-1 justify-center',
+                    'flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap flex-1 justify-center',
                     activeTab === tab.key
-                      ? 'bg-background text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
+                      ? 'bg-background text-foreground shadow-md font-semibold scale-[1.02]'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-background/40'
                   )}
                 >
                   <Icon className="h-4 w-4" />
-                  {tab.label}
+                  <span>{tab.label}</span>
                 </button>
               );
             })}
           </div>
 
-          {/* Tab Content */}
+          {/* Tab Content Cards */}
           {activeTab === 'overview' && (
-            <Card className="p-6 space-y-6">
-              <h3 className="font-semibold text-base flex items-center gap-2">
-                <User className="h-4 w-4 text-primary" /> About Me
+            <Card className="p-6 sm:p-8 space-y-6 bg-card/80 backdrop-blur-xl border-border/50 shadow-xl">
+              <h3 className="font-semibold text-lg flex items-center gap-2.5">
+                <User className="h-5 w-5 text-primary" /> About Me
               </h3>
               {isEditing ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">Full Name</label>
                       <Input
@@ -893,11 +817,11 @@ export default function ProfilePage() {
                     <textarea
                       value={formData.bio}
                       onChange={(e) => handleInputChange('bio', e.target.value)}
-                      className="w-full min-h-[120px] rounded-lg border bg-background px-3 py-2 text-sm mt-1 focus:ring-1 focus:ring-primary outline-none"
+                      className="w-full min-h-[140px] rounded-xl border border-border/80 bg-background px-3 py-2.5 text-sm mt-1 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-y"
                       placeholder="Share a brief overview of your background, AI training expertise, or career goals..."
                     />
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">Country</label>
                       <Input
@@ -919,13 +843,15 @@ export default function ProfilePage() {
               ) : (
                 <div>
                   {profile?.bio ? (
-                    <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
+                    <p className="text-sm sm:text-base leading-relaxed text-muted-foreground whitespace-pre-line">
                       {profile.bio}
                     </p>
                   ) : (
-                    <p className="text-sm text-muted-foreground italic">
-                      No bio added yet. Click 'Edit Profile' to introduce yourself.
-                    </p>
+                    <div className="text-center py-8 space-y-3">
+                      <p className="text-sm text-muted-foreground italic">
+                        No bio added yet. Click 'Edit Profile' to introduce yourself to potential recruiters and peers.
+                      </p>
+                    </div>
                   )}
                 </div>
               )}
@@ -933,12 +859,12 @@ export default function ProfilePage() {
           )}
 
           {activeTab === 'professional' && (
-            <Card className="p-6 space-y-6">
-              <h3 className="font-semibold text-base flex items-center gap-2">
-                <Briefcase className="h-4 w-4 text-primary" /> Professional Details
+            <Card className="p-6 sm:p-8 space-y-6 bg-card/80 backdrop-blur-xl border-border/50 shadow-xl">
+              <h3 className="font-semibold text-lg flex items-center gap-2.5">
+                <Briefcase className="h-5 w-5 text-primary" /> Professional Details
               </h3>
               {isEditing ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Experience Level</label>
                     <Select
@@ -1011,30 +937,63 @@ export default function ProfilePage() {
                       className="mt-1"
                     />
                   </div>
+
+                  <div className="sm:col-span-2 pt-2 border-t border-border/40 mt-2">
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Social & Professional Links</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground">LinkedIn URL</label>
+                        <Input
+                          value={formData.linkedin_url}
+                          onChange={(e) => handleInputChange('linkedin_url', e.target.value)}
+                          placeholder="https://linkedin.com/in/username"
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground">GitHub URL</label>
+                        <Input
+                          value={formData.github_url}
+                          onChange={(e) => handleInputChange('github_url', e.target.value)}
+                          placeholder="https://github.com/username"
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground">Portfolio Website</label>
+                        <Input
+                          value={formData.website_url}
+                          onChange={(e) => handleInputChange('website_url', e.target.value)}
+                          placeholder="https://yourwebsite.com"
+                          className="mt-1"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                  <div className="p-3 rounded-lg border bg-muted/20">
-                    <span className="text-xs text-muted-foreground font-medium">Occupation</span>
-                    <p className="font-semibold">{profile?.current_occupation || 'Not specified'}</p>
-                    <p className="text-xs text-muted-foreground">{profile?.employer ? `@ ${profile.employer}` : 'Independent'}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                  <div className="p-4 rounded-xl border border-border/50 bg-background/40">
+                    <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Occupation</span>
+                    <p className="font-semibold text-base mt-0.5">{profile?.current_occupation || 'Not specified'}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{profile?.employer ? `@ ${profile.employer}` : 'Independent'}</p>
                   </div>
-                  <div className="p-3 rounded-lg border bg-muted/20">
-                    <span className="text-xs text-muted-foreground font-medium">Experience Level</span>
-                    <p className="font-semibold">
+                  <div className="p-4 rounded-xl border border-border/50 bg-background/40">
+                    <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Experience Level</span>
+                    <p className="font-semibold text-base mt-0.5">
                       {profile?.experience_level ? EXPERIENCE_LEVELS[profile.experience_level] : 'Not specified'}
                     </p>
                   </div>
-                  <div className="p-3 rounded-lg border bg-muted/20">
-                    <span className="text-xs text-muted-foreground font-medium">Education</span>
-                    <p className="font-semibold">
+                  <div className="p-4 rounded-xl border border-border/50 bg-background/40">
+                    <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Education</span>
+                    <p className="font-semibold text-base mt-0.5">
                       {profile?.highest_education ? EDUCATION_LABELS[profile.highest_education] : 'Not specified'}
                     </p>
-                    <p className="text-xs text-muted-foreground">{profile?.field_of_study || 'General Studies'}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{profile?.field_of_study || 'General Studies'}</p>
                   </div>
-                  <div className="p-3 rounded-lg border bg-muted/20">
-                    <span className="text-xs text-muted-foreground font-medium">Institution</span>
-                    <p className="font-semibold">{profile?.school || 'Not specified'}</p>
+                  <div className="p-4 rounded-xl border border-border/50 bg-background/40">
+                    <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Institution</span>
+                    <p className="font-semibold text-base mt-0.5">{profile?.school || 'Not specified'}</p>
                   </div>
                 </div>
               )}
@@ -1042,9 +1001,9 @@ export default function ProfilePage() {
           )}
 
           {activeTab === 'skills' && (
-            <Card className="p-6 space-y-6">
-              <h3 className="font-semibold text-base flex items-center gap-2">
-                <Code2 className="h-4 w-4 text-primary" /> Skills & Languages
+            <Card className="p-6 sm:p-8 space-y-6 bg-card/80 backdrop-blur-xl border-border/50 shadow-xl">
+              <h3 className="font-semibold text-lg flex items-center gap-2.5">
+                <Code2 className="h-5 w-5 text-primary" /> Skills, Languages & Interests
               </h3>
               {isEditing ? (
                 <div className="space-y-6">
@@ -1054,19 +1013,19 @@ export default function ProfilePage() {
                       <Input
                         value={skillInput}
                         onChange={(e) => setSkillInput(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleAddTag('skills', skillInput, setSkillInput)}
-                        placeholder="Add skill..."
+                        onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag('skills', skillInput, setSkillInput))}
+                        placeholder="Add skill and press enter..."
                         className="flex-1"
                       />
                       <Button type="button" size="sm" onClick={() => handleAddTag('skills', skillInput, setSkillInput)}>
                         <Plus className="h-4 w-4" />
                       </Button>
                     </div>
-                    <div className="flex flex-wrap gap-2 mt-2">
+                    <div className="flex flex-wrap gap-2 mt-2.5">
                       {formData.skills.map((skill: string) => (
-                        <Badge key={skill} variant="secondary" className="gap-1">
+                        <Badge key={skill} variant="secondary" className="gap-1.5 px-3 py-1 text-sm bg-primary/10 text-primary border-primary/20">
                           {skill}
-                          <X className="h-3 w-3 cursor-pointer" onClick={() => handleRemoveTag('skills', skill)} />
+                          <X className="h-3 w-3 cursor-pointer hover:text-foreground transition-colors" onClick={() => handleRemoveTag('skills', skill)} />
                         </Badge>
                       ))}
                     </div>
@@ -1078,19 +1037,19 @@ export default function ProfilePage() {
                       <Input
                         value={languageInput}
                         onChange={(e) => setLanguageInput(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleAddTag('languages', languageInput, setLanguageInput)}
-                        placeholder="Add language..."
+                        onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag('languages', languageInput, setLanguageInput))}
+                        placeholder="Add language and press enter..."
                         className="flex-1"
                       />
                       <Button type="button" size="sm" onClick={() => handleAddTag('languages', languageInput, setLanguageInput)}>
                         <Plus className="h-4 w-4" />
                       </Button>
                     </div>
-                    <div className="flex flex-wrap gap-2 mt-2">
+                    <div className="flex flex-wrap gap-2 mt-2.5">
                       {formData.languages.map((lang: string) => (
-                        <Badge key={lang} variant="outline" className="gap-1">
+                        <Badge key={lang} variant="outline" className="gap-1.5 px-3 py-1 text-sm bg-background">
                           {lang}
-                          <X className="h-3 w-3 cursor-pointer" onClick={() => handleRemoveTag('languages', lang)} />
+                          <X className="h-3 w-3 cursor-pointer hover:text-destructive transition-colors" onClick={() => handleRemoveTag('languages', lang)} />
                         </Badge>
                       ))}
                     </div>
@@ -1102,32 +1061,34 @@ export default function ProfilePage() {
                       <Input
                         value={interestInput}
                         onChange={(e) => setInterestInput(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleAddTag('interests', interestInput, setInterestInput)}
-                        placeholder="Add interest..."
+                        onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag('interests', interestInput, setInterestInput))}
+                        placeholder="Add interest and press enter..."
                         className="flex-1"
                       />
                       <Button type="button" size="sm" onClick={() => handleAddTag('interests', interestInput, setInterestInput)}>
                         <Plus className="h-4 w-4" />
                       </Button>
                     </div>
-                    <div className="flex flex-wrap gap-2 mt-2">
+                    <div className="flex flex-wrap gap-2 mt-2.5">
                       {formData.interests.map((interest: string) => (
-                        <Badge key={interest} variant="secondary" className="gap-1">
+                        <Badge key={interest} variant="secondary" className="gap-1.5 px-3 py-1 text-sm bg-muted/55">
                           {interest}
-                          <X className="h-3 w-3 cursor-pointer" onClick={() => handleRemoveTag('interests', interest)} />
+                          <X className="h-3 w-3 cursor-pointer hover:text-foreground transition-colors" onClick={() => handleRemoveTag('interests', interest)} />
                         </Badge>
                       ))}
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-6">
                   <div>
-                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Skills</h4>
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Core Skills</h4>
                     {profile?.skills?.length ? (
                       <div className="flex flex-wrap gap-2">
                         {profile.skills.map((skill: string) => (
-                          <Badge key={skill} variant="secondary" className="px-3 py-1">{skill}</Badge>
+                          <Badge key={skill} variant="secondary" className="px-3 py-1.5 text-sm bg-primary/10 text-primary border-primary/20 font-medium">
+                            {skill}
+                          </Badge>
                         ))}
                       </div>
                     ) : (
@@ -1136,12 +1097,12 @@ export default function ProfilePage() {
                   </div>
                   <Separator />
                   <div>
-                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Languages</h4>
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Languages</h4>
                     {profile?.languages?.length ? (
                       <div className="flex flex-wrap gap-2">
                         {profile.languages.map((lang: string) => (
-                          <Badge key={lang} variant="outline" className="px-3 py-1">
-                            <Languages className="h-3 w-3 mr-1" /> {lang}
+                          <Badge key={lang} variant="outline" className="px-3 py-1.5 text-sm bg-background border-border/80 font-medium">
+                            <Languages className="h-3.5 w-3.5 mr-1.5 text-primary" /> {lang}
                           </Badge>
                         ))}
                       </div>
@@ -1151,11 +1112,13 @@ export default function ProfilePage() {
                   </div>
                   <Separator />
                   <div>
-                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Interests</h4>
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Interests</h4>
                     {profile?.interests?.length ? (
                       <div className="flex flex-wrap gap-2">
                         {profile.interests.map((interest: string) => (
-                          <Badge key={interest} variant="outline" className="px-3 py-1 bg-muted/30">{interest}</Badge>
+                          <Badge key={interest} variant="outline" className="px-3 py-1.5 text-sm bg-muted/40 font-medium">
+                            {interest}
+                          </Badge>
                         ))}
                       </div>
                     ) : (
@@ -1168,23 +1131,23 @@ export default function ProfilePage() {
           )}
 
           {activeTab === 'settings' && (
-            <Card className="p-6 space-y-6">
-              <h3 className="font-semibold text-base flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-primary" /> Preferences & Privacy
+            <Card className="p-6 sm:p-8 space-y-6 bg-card/80 backdrop-blur-xl border-border/50 shadow-xl">
+              <h3 className="font-semibold text-lg flex items-center gap-2.5">
+                <Sliders className="h-5 w-5 text-primary" /> Preferences & Privacy
               </h3>
 
               <div className="space-y-4">
                 {[
                   {
                     key: 'opt_in_talent_pool',
-                    label: 'Talent Pool',
-                    description: 'Allow recruiters to discover your profile for AI roles.',
+                    label: 'Talent Pool Opt-In',
+                    description: 'Allow recruiters to discover your profile for exclusive AI roles.',
                     value: isEditing ? formData.opt_in_talent_pool : (profile?.opt_in_talent_pool || false),
                   },
                   {
                     key: 'email_notifications',
                     label: 'Email Notifications',
-                    description: 'Receive updates about application statuses.',
+                    description: 'Receive important updates regarding application statuses.',
                     value: isEditing ? formData.email_notifications : (profile?.email_notifications !== false),
                   },
                   {
@@ -1196,13 +1159,13 @@ export default function ProfilePage() {
                   {
                     key: 'is_public',
                     label: 'Public Profile',
-                    description: 'Make your profile visible to registered platform users.',
+                    description: 'Make your professional profile visible across the platform.',
                     value: isEditing ? formData.is_public : (profile?.is_public !== false),
                   },
                 ].map((item) => (
-                  <div key={item.key} className="flex items-center justify-between p-3 border rounded-lg">
-                    <div>
-                      <p className="text-sm font-medium">{item.label}</p>
+                  <div key={item.key} className="flex items-center justify-between p-4 border border-border/50 rounded-xl bg-background/40 hover:bg-background/60 transition-all gap-4">
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="text-sm font-semibold truncate">{item.label}</p>
                       <p className="text-xs text-muted-foreground">{item.description}</p>
                     </div>
                     <button
@@ -1210,7 +1173,7 @@ export default function ProfilePage() {
                       disabled={!isEditing}
                       onClick={() => handleInputChange(item.key as keyof typeof formData, !item.value)}
                       className={cn(
-                        'w-11 h-6 rounded-full transition-colors relative shrink-0',
+                        'w-11 h-6 rounded-full transition-colors relative shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/20',
                         item.value ? 'bg-primary' : 'bg-muted',
                         !isEditing && 'opacity-70 cursor-not-allowed'
                       )}
@@ -1225,9 +1188,9 @@ export default function ProfilePage() {
               </div>
 
               {!isEditing && (
-                <p className="text-xs text-muted-foreground bg-muted/40 p-3 rounded-lg border text-center">
-                  Click <strong className="text-foreground">Edit Profile</strong> to toggle these settings.
-                </p>
+                <div className="text-xs text-muted-foreground bg-muted/40 p-4 rounded-xl border border-border/50 text-center">
+                  Click <strong className="text-foreground">Edit Profile</strong> above to modify these settings.
+                </div>
               )}
             </Card>
           )}
@@ -1236,23 +1199,23 @@ export default function ProfilePage() {
 
       {/* Share Dialog */}
       <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md bg-card/95 backdrop-blur-2xl border-border/60">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle className="flex items-center gap-2.5">
               <Share2 className="h-5 w-5 text-primary" />
               Share Profile
             </DialogTitle>
             <DialogDescription>
-              Share your professional profile with the world.
+              Share your professional AI Seeker profile with the world.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            <div className="p-3 bg-muted/20 rounded-lg border border-border/50">
-              <p className="text-xs text-muted-foreground mb-1">Profile URL</p>
+            <div className="p-3.5 bg-background/60 rounded-xl border border-border/60">
+              <p className="text-xs text-muted-foreground mb-1.5 font-medium">Profile URL</p>
               <div className="flex items-center gap-2">
-                <p className="text-sm font-mono truncate flex-1">
-                  {`${window.location.origin}/profile/${profile?.username || 'user'}`}
+                <p className="text-sm font-mono truncate flex-1 text-foreground">
+                  {`${typeof window !== 'undefined' ? window.location.origin : ''}/profile/${profile?.username || user?.id}`}
                 </p>
                 <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={copyProfileLink}>
                   <Copy className="h-4 w-4" />
@@ -1260,42 +1223,42 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5">
               <Button
                 variant="outline"
-                className="gap-2"
+                className="gap-2.5 justify-start h-11"
                 onClick={() => {
-                  const url = `${window.location.origin}/profile/${profile?.username}`;
+                  const url = `${window.location.origin}/profile/${profile?.username || user?.id}`;
                   window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`, '_blank');
                 }}
               >
                 <FaLinkedin className="h-4 w-4 text-blue-600" />
-                Share on LinkedIn
+                <span>Share on LinkedIn</span>
               </Button>
               <Button
                 variant="outline"
-                className="gap-2"
+                className="gap-2.5 justify-start h-11"
                 onClick={() => {
-                  const url = `${window.location.origin}/profile/${profile?.username}`;
+                  const url = `${window.location.origin}/profile/${profile?.username || user?.id}`;
                   window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out my professional profile on AI Seeker!`)}&url=${encodeURIComponent(url)}`, '_blank');
                 }}
               >
                 <FaTwitter className="h-4 w-4 text-sky-500" />
-                Share on Twitter
+                <span>Share on Twitter</span>
               </Button>
               <Button
                 variant="outline"
-                className="gap-2"
+                className="gap-2.5 justify-start h-11"
                 onClick={copyProfileLink}
               >
-                <Copy className="h-4 w-4" />
-                Copy Link
+                <Copy className="h-4 w-4 text-primary" />
+                <span>Copy Profile Link</span>
               </Button>
             </div>
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowShareDialog(false)}>
+            <Button variant="outline" onClick={() => setShowShareDialog(false)} className="w-full sm:w-auto">
               Close
             </Button>
           </DialogFooter>
