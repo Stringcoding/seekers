@@ -61,7 +61,7 @@ import {
   Check
 } from 'lucide-react';
 
-// Import your UI components
+// ✅ NO Select imports - all native selects
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -99,16 +99,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/tabs';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
-import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils/cn';
@@ -1142,21 +1132,18 @@ export default function AdminCompaniesPage() {
               </button>
             </div>
 
-            <Select
+            {/* ✅ SORT BY - NATIVE SELECT */}
+            <select
               value={sortBy}
-              onValueChange={setSortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="bg-background/50 border border-border/40 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 shrink-0"
             >
-              <SelectTrigger className="w-[180px] rounded-xl">
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map(option => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
 
             <Button
               variant="outline"
@@ -1168,7 +1155,7 @@ export default function AdminCompaniesPage() {
             </Button>
           </div>
 
-          {/* Expanded Filters */}
+          {/* Expanded Filters - ALL NATIVE SELECTS */}
           {showFilters && (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4 pt-4 border-t border-border/30 animate-in slide-in-from-top-2">
               <div>
@@ -1527,7 +1514,7 @@ export default function AdminCompaniesPage() {
           </div>
         )}
 
-        {/* Pagination */}
+        {/* Pagination - NATIVE SELECT */}
         {totalPages > 1 && (
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-card/30 border border-border/40">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
