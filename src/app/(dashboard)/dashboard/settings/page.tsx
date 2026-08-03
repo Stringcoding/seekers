@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Settings,
@@ -21,69 +21,23 @@ import {
   Loader2,
   Eye,
   EyeOff,
-  CheckCircle2,
-  Sparkles,
-  MapPin,
-  Briefcase,
+  Check,
+  Languages,
+  RefreshCw,
   Building2,
   Link as LinkIcon,
   ShieldCheck,
   Palette,
-  Laptop,
-  Check,
-  Languages,
-  Clock,
-  Coins,
-  Calendar,
   AlertCircle,
-  ArrowLeft,
-  RefreshCw,
-  Download,
-  Share2,
-  ExternalLink,
-  Heart,
-  Star,
-  Crown,
-  Diamond,
-  Gem,
-  Rocket,
-  Zap,
-  Target,
-  Brain,
-  PenTool,
-  BookOpen,
-  Users,
-  Mail,
-  Phone,
-  Globe2,
-  MapPin as MapPinIcon,
-  AtSign,
-  Hash,
-  TrendingUp,
-  BarChart3,
-  PieChart,
-  LineChart,
-  Activity,
-  ChevronDown,
-  ChevronUp,
-  MoreVertical,
-  Menu,
-  Plus,
-  Minus,
-  ArrowUp,
-  ArrowDown,
-  ArrowUpRight,
-  ArrowDownRight,
+  MapPin,
+  Briefcase,
 } from 'lucide-react';
-import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
+import { FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Progress } from '@/components/ui/progress';
-import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -91,14 +45,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -115,27 +61,17 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
-import { format, getInitials } from '@/lib/utils';
 
 // ============================================
 // TYPES
 // ============================================
 
 interface SettingsState {
-  // Profile Settings
   full_name: string;
   username: string;
   email: string;
@@ -154,8 +90,6 @@ interface SettingsState {
   languages: string[];
   skills: string[];
   interests: string[];
-
-  // Notification Settings
   email_notifications: boolean;
   job_alerts: boolean;
   marketing_emails: boolean;
@@ -163,28 +97,20 @@ interface SettingsState {
   saved_job_alerts: boolean;
   talent_pool_invites: boolean;
   academy_updates: boolean;
-
-  // Privacy Settings
   is_public: boolean;
   opt_in_talent_pool: boolean;
   show_email: boolean;
   show_location: boolean;
   show_experience: boolean;
   show_skills: boolean;
-
-  // Security Settings
   two_factor_enabled: boolean;
   session_timeout: string;
   login_alerts: boolean;
   device_management: boolean;
-
-  // Appearance Settings
   theme_mode: 'light' | 'dark' | 'system';
   accent_color: string;
   font_size: 'small' | 'medium' | 'large';
   compact_view: boolean;
-
-  // Language Settings
   language: string;
   timezone: string;
   date_format: string;
@@ -227,25 +153,6 @@ interface PasswordData {
 // ============================================
 // CONSTANTS
 // ============================================
-
-const EXPERIENCE_LEVELS = [
-  { value: 'entry', label: 'Entry Level' },
-  { value: 'junior', label: 'Junior' },
-  { value: 'mid', label: 'Mid Level' },
-  { value: 'senior', label: 'Senior' },
-  { value: 'lead', label: 'Lead' },
-  { value: 'manager', label: 'Manager' },
-  { value: 'director', label: 'Director' },
-];
-
-const EDUCATION_OPTIONS = [
-  { value: 'high_school', label: 'High School Diploma' },
-  { value: 'associate', label: 'Associate Degree' },
-  { value: 'bachelor', label: "Bachelor's Degree" },
-  { value: 'master', label: "Master's Degree" },
-  { value: 'phd', label: 'PhD / Doctorate' },
-  { value: 'certification', label: 'Professional Certification' },
-];
 
 const LANGUAGES = [
   { value: 'en', label: 'English (US)' },
@@ -352,6 +259,8 @@ function GlassSwitch({ checked, onChange, disabled }: GlassSwitchProps) {
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={checked}
       onClick={onChange}
       disabled={disabled}
       className={cn(
@@ -377,9 +286,10 @@ function GlassSwitch({ checked, onChange, disabled }: GlassSwitchProps) {
 export default function SettingsPage() {
   const router = useRouter();
   const { user, signOut, loading: authLoading } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
+  
+  // Memoize Supabase client to prevent unnecessary re-instantiations
+  const supabase = useMemo(() => createClient(), []);
 
   // State
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -448,8 +358,8 @@ export default function SettingsPage() {
     currency: 'USD',
   });
 
-  // Navigation sections
-  const sections = [
+  // Navigation sections definition
+  const sections = useMemo(() => [
     { id: 'profile', label: 'Profile', icon: <User className="h-4 w-4" />, description: 'Personal details & links' },
     { id: 'notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" />, description: 'Alerts & communications' },
     { id: 'privacy', label: 'Privacy', icon: <Shield className="h-4 w-4" />, description: 'Visibility & talent pool' },
@@ -457,7 +367,7 @@ export default function SettingsPage() {
     { id: 'appearance', label: 'Appearance', icon: <Palette className="h-4 w-4" />, description: 'Themes & layouts' },
     { id: 'language', label: 'Language & Region', icon: <Globe className="h-4 w-4" />, description: 'Timezone & formatting' },
     { id: 'danger', label: 'Danger Zone', icon: <AlertTriangle className="h-4 w-4 text-destructive" />, description: 'Account deletion' },
-  ];
+  ], []);
 
   // ============================================
   // FETCH PROFILE
@@ -506,7 +416,7 @@ export default function SettingsPage() {
         }));
       }
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error fetching profile:', error);
       addError('Failed to load settings');
     } finally {
@@ -551,11 +461,11 @@ export default function SettingsPage() {
         opt_in_talent_pool: profile.opt_in_talent_pool || false,
       };
 
-      const hasChanges = JSON.stringify(settings) !== JSON.stringify({
+      const hasSettingsChanged = JSON.stringify(settings) !== JSON.stringify({
         ...settings,
         ...profileSettings,
       });
-      setHasChanges(hasChanges);
+      setHasChanges(hasSettingsChanged);
     }
   }, [settings, profile]);
 
@@ -612,7 +522,7 @@ export default function SettingsPage() {
       setHasChanges(false);
       addSuccess('Settings updated successfully! 🎉');
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error updating settings:', error);
       addError('Failed to update settings');
     } finally {
@@ -653,7 +563,7 @@ export default function SettingsPage() {
         confirm_password: '',
       });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error updating password:', error);
       addError('Failed to update password');
     } finally {
@@ -688,7 +598,7 @@ export default function SettingsPage() {
         router.push('/');
       }, 1500);
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error deleting account:', error);
       addError('Failed to delete account');
       setIsDeletingAccount(false);
@@ -996,8 +906,8 @@ export default function SettingsPage() {
                         <p className="text-xs text-muted-foreground">{desc}</p>
                       </div>
                       <GlassSwitch
-                        checked={Boolean((settings as any)[key])}
-                        onChange={() => handleChange(key as keyof SettingsState, !(settings as any)[key])}
+                        checked={Boolean((settings as Record<string, unknown>)[key])}
+                        onChange={() => handleChange(key as keyof SettingsState, !(settings as Record<string, unknown>)[key] as never)}
                       />
                     </div>
                   ))}
@@ -1031,8 +941,8 @@ export default function SettingsPage() {
                         <p className="text-xs text-muted-foreground">{desc}</p>
                       </div>
                       <GlassSwitch
-                        checked={Boolean((settings as any)[key])}
-                        onChange={() => handleChange(key as keyof SettingsState, !(settings as any)[key])}
+                        checked={Boolean((settings as Record<string, unknown>)[key])}
+                        onChange={() => handleChange(key as keyof SettingsState, !(settings as Record<string, unknown>)[key] as never)}
                       />
                     </div>
                   ))}
