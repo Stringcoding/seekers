@@ -23,7 +23,6 @@ interface SelectContextType {
   setSearchQuery: (query: string) => void;
   filteredOptions: any[];
   setFilteredOptions: (options: any[]) => void;
-  // ✅ FIXED: Add disabled to context
   disabled: boolean;
 }
 
@@ -123,7 +122,7 @@ export const Select = ({
     setFilteredOptions(filtered);
   }, [searchQuery, options]);
 
-  // Click outside listener
+  // Click outside listener - FIXED
   useEffect(() => {
     if (!isOpen) return;
 
@@ -138,6 +137,7 @@ export const Select = ({
       }
     };
 
+    // Use mousedown for better responsiveness
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
@@ -158,8 +158,7 @@ export const Select = ({
     return () => document.removeEventListener('keydown', handleEscape);
   }, [isOpen]);
 
-  // ✅ FIXED: Add disabled to the context value
-  const value = {
+  const contextValue = {
     isOpen,
     setIsOpen,
     selectedValue,
@@ -178,7 +177,7 @@ export const Select = ({
   };
 
   return (
-    <SelectContext.Provider value={value}>
+    <SelectContext.Provider value={contextValue}>
       <div className={cn('relative w-full', className)}>{children}</div>
     </SelectContext.Provider>
   );
@@ -200,7 +199,6 @@ export const SelectTrigger = ({
   glow = false,
   ...props
 }: SelectTriggerProps) => {
-  // ✅ FIXED: disabled is now available in context
   const { isOpen, setIsOpen, selectedLabel, triggerRef, placeholder, disabled } = useSelect();
 
   const displayPlaceholder = propPlaceholder || placeholder;
@@ -272,18 +270,8 @@ export const SelectValue = ({ placeholder: propPlaceholder, children }: SelectVa
 };
 
 // =============================================
-// 6. PORTAL & CONTENT
+// 6. CONTENT - SIMPLIFIED & FIXED
 // =============================================
-
-export interface SelectPortalProps {
-  children: React.ReactNode;
-}
-
-export const SelectPortal = ({ children }: SelectPortalProps) => {
-  const { isOpen } = useSelect();
-  if (!isOpen) return null;
-  return <div className="fixed inset-0 pointer-events-none z-50">{children}</div>;
-};
 
 export interface SelectContentProps extends React.HTMLAttributes<HTMLDivElement> {
   align?: 'start' | 'center' | 'end';
@@ -301,7 +289,7 @@ export const SelectContent = ({
 }: SelectContentProps) => {
   const { isOpen, triggerRef, searchable, searchQuery, setSearchQuery } = useSelect();
   const contentRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ top: 0, left: 0, width: 0 });
+  const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
 
   const calculatePosition = useCallback(() => {
     if (!triggerRef?.current || !contentRef.current) return;
@@ -348,12 +336,19 @@ export const SelectContent = ({
     });
   }, [side, align, sideOffset, triggerRef]);
 
+  // Calculate position on open and on window changes
   useEffect(() => {
     if (isOpen) {
-      calculatePosition();
+      // Small delay to ensure content is rendered
+      const timer = setTimeout(() => {
+        calculatePosition();
+      }, 10);
+      
       window.addEventListener('resize', calculatePosition);
       window.addEventListener('scroll', calculatePosition, true);
+      
       return () => {
+        clearTimeout(timer);
         window.removeEventListener('resize', calculatePosition);
         window.removeEventListener('scroll', calculatePosition, true);
       };
@@ -366,18 +361,19 @@ export const SelectContent = ({
     <div
       ref={contentRef}
       className={cn(
-        'fixed max-h-[320px] overflow-y-auto pointer-events-auto z-50',
+        'absolute z-[9999] max-h-[320px] overflow-y-auto',
         'rounded-2xl border border-white/20 dark:border-white/10',
-        'bg-card/85 backdrop-blur-2xl',
+        'bg-card/95 backdrop-blur-2xl',
         'shadow-2xl shadow-black/20 dark:shadow-black/50',
         'p-1.5 space-y-1',
         'animate-in fade-in-0 zoom-in-95 duration-200 ease-out',
         className
       )}
       style={{
-        top: position.top,
-        left: position.left,
-        minWidth: position.width,
+        position: 'fixed',
+        top: position?.top ?? 0,
+        left: position?.left ?? 0,
+        minWidth: position?.width ?? 220,
       }}
       onMouseDown={(e) => e.preventDefault()}
       {...props}
