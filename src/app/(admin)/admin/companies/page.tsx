@@ -36,7 +36,9 @@ import {
   Link as LinkIcon,
   ChevronLeft,
   ChevronRight,
-  Download
+  Download,
+  Upload,
+  Image as ImageIcon
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -185,16 +187,15 @@ export default function AdminCompaniesPage() {
   });
   const [sortBy, setSortBy] = useState('name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [isCreating, setIsCreating] = useState(false);
+  
+  // Modal states
+  const [editingCompany, setEditingCompany] = useState<Company | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
   const [isBulkAction, setIsBulkAction] = useState(false);
-  const [viewingCompany, setViewingCompany] = useState<Company | null>(null);
-  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('basic');
-  const [formProgress, setFormProgress] = useState(0);
-  const [showHelp, setShowHelp] = useState<Record<string, boolean>>({});
 
   // Form state
   const [formData, setFormData] = useState<Partial<Company>>({
@@ -229,14 +230,6 @@ export default function AdminCompaniesPage() {
     fetchData();
   }, [isAdmin]);
 
-  // Calculate form progress
-  useEffect(() => {
-    const requiredFields = [formData.name, formData.slug];
-    const filledCount = requiredFields.filter(f => f && typeof f === 'string' && f.trim().length > 0).length;
-    const progress = Math.round((filledCount / requiredFields.length) * 100);
-    setFormProgress(progress);
-  }, [formData]);
-
   // Reset page on filter change
   useEffect(() => {
     setCurrentPage(1);
@@ -245,7 +238,6 @@ export default function AdminCompaniesPage() {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      // 1. Fetch all companies with filters & sorting
       let query = supabase.from('companies').select('*');
 
       if (searchQuery) {
@@ -279,14 +271,12 @@ export default function AdminCompaniesPage() {
       const { data: companiesData, error: compError } = await query;
       if (compError) throw compError;
 
-      // 2. Fetch jobs data efficiently in batch for aggregated metrics
       const { data: jobsData, error: jobsError } = await supabase
         .from('jobs')
         .select('company_id, applications_count, views_count');
 
       if (jobsError) throw jobsError;
 
-      // Aggregate metrics per company
       const jobMetricsMap = new Map<string, { count: number; applications: number; views: number }>();
       
       for (const job of jobsData || []) {
@@ -309,7 +299,6 @@ export default function AdminCompaniesPage() {
         };
       });
 
-      // Post-sorting for aggregated metrics
       let finalCompanies = processedCompanies;
       if (sortBy === 'jobs') {
         finalCompanies.sort((a, b) => (sortOrder === 'asc' ? (a.job_count || 0) - (b.job_count || 0) : (b.job_count || 0) - (a.job_count || 0)));
@@ -319,7 +308,6 @@ export default function AdminCompaniesPage() {
         finalCompanies.sort((a, b) => (sortOrder === 'asc' ? (a.total_views || 0) - (b.total_views || 0) : (b.total_views || 0) - (a.total_views || 0)));
       }
 
-      // Filter by jobs if requested
       if (filters.hasJobs === 'has-jobs') {
         finalCompanies = finalCompanies.filter(c => (c.job_count || 0) > 0);
       } else if (filters.hasJobs === 'no-jobs') {
@@ -328,7 +316,6 @@ export default function AdminCompaniesPage() {
 
       setCompanies(finalCompanies);
 
-      // Compute Stats
       const now = new Date();
       const weekAgo = new Date(now);
       weekAgo.setDate(weekAgo.getDate() - 7);
@@ -415,7 +402,7 @@ export default function AdminCompaniesPage() {
   const handleFormChange = (field: string, value: any) => {
     setFormData(prev => {
       const updated = { ...prev, [field]: value };
-      if (field === 'name') {
+      if (field === 'name' && !editingCompany) {
         updated.slug = generateSlug(value);
       }
       return updated;
@@ -425,8 +412,49 @@ export default function AdminCompaniesPage() {
     }
   };
 
-  const toggleHelp = (field: string) => {
-    setShowHelp(prev => ({ ...prev, [field]: !prev[field] }));
+  // Logo file upload handler to Supabase Storage
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploadingLogo(true);
+    try {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${Math.random().toString(36).substring(2)}_${Date.now()}.${fileExt}`;
+      const filePath = `company-logos/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('company-logos')
+        .upload(filePath, file);
+
+      if (uploadError) {
+        // Fallback to public bucket if company-logos bucket doesn't exist
+        const { error: fallbackError } = await supabase.storage
+          .from('public')
+          .upload(filePath, file);
+          
+        if (fallbackError) throw uploadError;
+
+        const { data: { publicUrl } } = supabase.storage
+          .from('public')
+          .getPublicUrl(filePath);
+        
+        handleFormChange('logo_url', publicUrl);
+      } else {
+        const { data: { publicUrl } } = supabase.storage
+          .from('company-logos')
+          .getPublicUrl(filePath);
+        
+        handleFormChange('logo_url', publicUrl);
+      }
+
+      addSuccess('Logo uploaded successfully');
+    } catch (error: any) {
+      console.error('Error uploading logo:', error);
+      addError(error.message || 'Failed to upload logo. You can also paste an image URL directly.');
+    } finally {
+      setIsUploadingLogo(false);
+    }
   };
 
   const validateForm = () => {
@@ -440,75 +468,46 @@ export default function AdminCompaniesPage() {
     return Object.keys(errors).length === 0;
   };
 
-  const handleCreate = async () => {
+  const handleSave = async () => {
     if (!validateForm()) return;
     setIsSubmitting(true);
     try {
-      const { data, error } = await supabase
-        .from('companies')
-        .insert({
-          name: formData.name,
-          slug: formData.slug,
-          description: formData.description || null,
-          logo_url: formData.logo_url || null,
-          website_url: formData.website_url || null,
-          referral_program: formData.referral_program || null,
-          is_verified: formData.is_verified || false,
-          is_featured: formData.is_featured || false,
-          founded_year: formData.founded_year || null,
-          headquarters: formData.headquarters || null,
-          company_size: formData.company_size || null,
-          industry: formData.industry || null,
-        })
-        .select()
-        .single();
+      const payload = {
+        name: formData.name,
+        slug: formData.slug,
+        description: formData.description || null,
+        logo_url: formData.logo_url || null,
+        website_url: formData.website_url || null,
+        referral_program: formData.referral_program || null,
+        is_verified: formData.is_verified || false,
+        is_featured: formData.is_featured || false,
+        founded_year: formData.founded_year ? Number(formData.founded_year) : null,
+        headquarters: formData.headquarters || null,
+        company_size: formData.company_size || null,
+        industry: formData.industry || null,
+        updated_at: new Date().toISOString(),
+      };
 
-      if (error) throw error;
+      if (editingCompany) {
+        const { error } = await supabase
+          .from('companies')
+          .update(payload)
+          .eq('id', editingCompany.id);
+        if (error) throw error;
+        addSuccess('Company updated successfully');
+      } else {
+        const { error } = await supabase
+          .from('companies')
+          .insert(payload);
+        if (error) throw error;
+        addSuccess('Company created successfully');
+      }
 
-      setIsCreating(false);
-      resetForm();
+      closeModal();
       await fetchData();
-      addSuccess('Company created successfully');
     } catch (error: any) {
       console.error(error);
-      addError(error.message || 'Failed to create company');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleUpdate = async (id: string) => {
-    if (!validateForm()) return;
-    setIsSubmitting(true);
-    try {
-      const { error } = await supabase
-        .from('companies')
-        .update({
-          name: formData.name,
-          slug: formData.slug,
-          description: formData.description || null,
-          logo_url: formData.logo_url || null,
-          website_url: formData.website_url || null,
-          referral_program: formData.referral_program || null,
-          is_verified: formData.is_verified || false,
-          is_featured: formData.is_featured || false,
-          founded_year: formData.founded_year || null,
-          headquarters: formData.headquarters || null,
-          company_size: formData.company_size || null,
-          industry: formData.industry || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', id);
-
-      if (error) throw error;
-
-      setEditingId(null);
-      resetForm();
-      await fetchData();
-      addSuccess('Company updated successfully');
-    } catch (error: any) {
-      console.error(error);
-      addError('Failed to update company');
+      addError(error.message || 'Failed to save company');
     } finally {
       setIsSubmitting(false);
     }
@@ -526,63 +525,8 @@ export default function AdminCompaniesPage() {
     }
   };
 
-  const handleBulkAction = async (action: 'delete' | 'verify' | 'unverify' | 'feature' | 'unfeature') => {
-    if (selectedCompanies.length === 0) return;
-    if (!confirm(`Are you sure you want to ${action} ${selectedCompanies.length} companies?`)) return;
-
-    setIsBulkAction(true);
-    try {
-      let operation;
-      if (action === 'delete') {
-        operation = supabase.from('companies').delete().in('id', selectedCompanies);
-      } else {
-        const updateVal = action === 'verify' ? true : action === 'unverify' ? false : action === 'feature' ? true : false;
-        const field = action.includes('verify') ? 'is_verified' : 'is_featured';
-        operation = supabase.from('companies').update({ [field]: updateVal }).in('id', selectedCompanies);
-      }
-
-      const { error } = await operation;
-      if (error) throw error;
-
-      setSelectedCompanies([]);
-      await fetchData();
-      addSuccess(`Successfully completed bulk ${action}`);
-    } catch (error) {
-      addError(`Failed bulk action: ${action}`);
-    } finally {
-      setIsBulkAction(false);
-    }
-  };
-
-  const handleToggleVerified = async (id: string, currentStatus?: boolean) => {
-    try {
-      const { error } = await supabase
-        .from('companies')
-        .update({ is_verified: !currentStatus })
-        .eq('id', id);
-      if (error) throw error;
-      await fetchData();
-      addSuccess(`Company ${!currentStatus ? 'verified' : 'unverified'}`);
-    } catch {
-      addError('Failed to update verification status');
-    }
-  };
-
-  const handleToggleFeatured = async (id: string, currentStatus?: boolean) => {
-    try {
-      const { error } = await supabase
-        .from('companies')
-        .update({ is_featured: !currentStatus })
-        .eq('id', id);
-      if (error) throw error;
-      await fetchData();
-      addSuccess(`Company ${!currentStatus ? 'featured' : 'unfeatured'}`);
-    } catch {
-      addError('Failed to update featured status');
-    }
-  };
-
-  const resetForm = () => {
+  const openCreateModal = () => {
+    setEditingCompany(null);
     setFormData({
       name: '',
       slug: '',
@@ -598,18 +542,19 @@ export default function AdminCompaniesPage() {
       industry: '',
     });
     setFormErrors({});
+    setIsModalOpen(true);
   };
 
-  const startEditing = (company: Company) => {
-    setEditingId(company.id);
+  const openEditModal = (company: Company) => {
+    setEditingCompany(company);
     setFormData({ ...company });
     setFormErrors({});
+    setIsModalOpen(true);
   };
 
-  const toggleSelection = (id: string) => {
-    setSelectedCompanies(prev =>
-      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
-    );
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setEditingCompany(null);
   };
 
   const paginatedCompanies = companies.slice(
@@ -655,7 +600,7 @@ export default function AdminCompaniesPage() {
               <RefreshCw className={cn('h-4 w-4', isRefreshing && 'animate-spin')} />
               Refresh
             </Button>
-            <Button onClick={() => setIsCreating(true)} className="rounded-xl gap-2">
+            <Button onClick={openCreateModal} className="rounded-xl gap-2">
               <Plus className="h-4 w-4" />
               Add Company
             </Button>
@@ -759,56 +704,6 @@ export default function AdminCompaniesPage() {
           </div>
         </Card>
 
-        {/* Creation Form Modal/Card */}
-        {isCreating && (
-          <Card className="p-6 bg-card/60 backdrop-blur-2xl border-primary/30 space-y-6">
-            <div className="flex justify-between items-center border-b border-border/40 pb-4">
-              <h3 className="font-bold text-lg">Create New Company</h3>
-              <Button size="icon" variant="ghost" onClick={() => { setIsCreating(false); resetForm(); }}>
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-semibold uppercase text-muted-foreground">Company Name *</label>
-                <Input
-                  value={formData.name || ''}
-                  onChange={(e) => handleFormChange('name', e.target.value)}
-                  placeholder="e.g. Scale AI"
-                  className="mt-1.5 rounded-xl"
-                />
-                {formErrors.name && <p className="text-xs text-destructive mt-1">{formErrors.name}</p>}
-              </div>
-              <div>
-                <label className="text-xs font-semibold uppercase text-muted-foreground">Slug *</label>
-                <Input
-                  value={formData.slug || ''}
-                  onChange={(e) => handleFormChange('slug', e.target.value)}
-                  placeholder="e.g. scale-ai"
-                  className="mt-1.5 rounded-xl"
-                />
-                {formErrors.slug && <p className="text-xs text-destructive mt-1">{formErrors.slug}</p>}
-              </div>
-              <div className="md:col-span-2">
-                <label className="text-xs font-semibold uppercase text-muted-foreground">Description</label>
-                <Textarea
-                  value={formData.description || ''}
-                  onChange={(e) => handleFormChange('description', e.target.value)}
-                  className="mt-1.5 rounded-xl"
-                  rows={3}
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-3 pt-4 border-t border-border/40">
-              <Button variant="ghost" onClick={() => { setIsCreating(false); resetForm(); }}>Cancel</Button>
-              <Button onClick={handleCreate} disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                Create Company
-              </Button>
-            </div>
-          </Card>
-        )}
-
         {/* Company List / Grid */}
         {paginatedCompanies.length > 0 ? (
           <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-4'}>
@@ -817,8 +712,12 @@ export default function AdminCompaniesPage() {
                 <div className="space-y-4">
                   <div className="flex justify-between items-start">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold overflow-hidden">
-                        {company.logo_url ? <img src={company.logo_url} alt="" className="w-full h-full object-cover" /> : company.name[0]}
+                      <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold overflow-hidden border border-border/40">
+                        {company.logo_url ? (
+                          <img src={company.logo_url} alt={company.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <span>{company.name?.[0]?.toUpperCase()}</span>
+                        )}
                       </div>
                       <div>
                         <h3 className="font-bold">{company.name}</h3>
@@ -829,10 +728,10 @@ export default function AdminCompaniesPage() {
                   </div>
                   <p className="text-xs text-muted-foreground line-clamp-2">{company.description || 'No description'}</p>
                 </div>
-                <div className="flex justify-between items-center pt-4 mt-6 border-t border-border/30 text-xs">
-                  <span>{company.job_count || 0} jobs</span>
+                <div className="flex justify-between items-center pt-4 mt-6 border-t border-border/30 text-xs text-muted-foreground">
+                  <span>{company.job_count || 0} active jobs</span>
                   <div className="flex gap-1">
-                    <Button size="icon" variant="ghost" onClick={() => startEditing(company)}>
+                    <Button size="icon" variant="ghost" onClick={() => openEditModal(company)}>
                       <Edit className="h-4 w-4" />
                     </Button>
                     <Button size="icon" variant="ghost" onClick={() => handleDelete(company.id)}>
@@ -847,9 +746,201 @@ export default function AdminCompaniesPage() {
           <div className="text-center py-20 rounded-3xl bg-card/20 backdrop-blur-xl border-border/40 space-y-4">
             <Building2 className="h-12 w-12 mx-auto text-muted-foreground" />
             <h3 className="text-lg font-bold">No companies found</h3>
-            <Button onClick={() => setIsCreating(true)}>Add Company</Button>
+            <Button onClick={openCreateModal}>Add Company</Button>
           </div>
         )}
+
+        {/* Create / Edit Company Modal */}
+        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{editingCompany ? 'Edit Company' : 'Create New Company'}</DialogTitle>
+              <DialogDescription>
+                Fill in company information, logo, and metadata.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-6 py-4">
+              {/* Logo Upload Section */}
+              <div className="space-y-3">
+                <label className="text-xs font-semibold uppercase text-muted-foreground">Company Logo</label>
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-2xl bg-secondary/30 border border-border/60 flex items-center justify-center overflow-hidden shrink-0">
+                    {formData.logo_url ? (
+                      <img src={formData.logo_url} alt="Logo preview" className="w-full h-full object-cover" />
+                    ) : (
+                      <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isUploadingLogo}
+                        className="relative rounded-xl overflow-hidden"
+                      >
+                        {isUploadingLogo ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
+                        Upload Logo File
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleLogoUpload}
+                          className="absolute inset-0 opacity-0 cursor-pointer"
+                        />
+                      </Button>
+                    </div>
+                    <Input
+                      placeholder="Or paste image URL (https://...)"
+                      value={formData.logo_url || ''}
+                      onChange={(e) => handleFormChange('logo_url', e.target.value)}
+                      className="rounded-xl text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-semibold uppercase text-muted-foreground">Company Name *</label>
+                  <Input
+                    value={formData.name || ''}
+                    onChange={(e) => handleFormChange('name', e.target.value)}
+                    placeholder="e.g. Scale AI"
+                    className="mt-1.5 rounded-xl"
+                  />
+                  {formErrors.name && <p className="text-xs text-destructive mt-1">{formErrors.name}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold uppercase text-muted-foreground">Slug *</label>
+                  <Input
+                    value={formData.slug || ''}
+                    onChange={(e) => handleFormChange('slug', e.target.value)}
+                    placeholder="e.g. scale-ai"
+                    className="mt-1.5 rounded-xl"
+                  />
+                  {formErrors.slug && <p className="text-xs text-destructive mt-1">{formErrors.slug}</p>}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold uppercase text-muted-foreground">Description</label>
+                <Textarea
+                  value={formData.description || ''}
+                  onChange={(e) => handleFormChange('description', e.target.value)}
+                  placeholder="Brief overview of the company..."
+                  className="mt-1.5 rounded-xl"
+                  rows={3}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-semibold uppercase text-muted-foreground">Website URL</label>
+                  <Input
+                    value={formData.website_url || ''}
+                    onChange={(e) => handleFormChange('website_url', e.target.value)}
+                    placeholder="https://company.com"
+                    className="mt-1.5 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold uppercase text-muted-foreground">Industry</label>
+                  <select
+                    value={formData.industry || ''}
+                    onChange={(e) => handleFormChange('industry', e.target.value)}
+                    className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2 text-sm"
+                  >
+                    <option value="">Select Industry</option>
+                    {INDUSTRY_OPTIONS.map(ind => (
+                      <option key={ind.value} value={ind.value}>{ind.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-xs font-semibold uppercase text-muted-foreground">Company Size</label>
+                  <select
+                    value={formData.company_size || ''}
+                    onChange={(e) => handleFormChange('company_size', e.target.value)}
+                    className="w-full mt-1.5 bg-background/50 border border-border/40 rounded-xl px-3 py-2 text-sm"
+                  >
+                    <option value="">Select Size</option>
+                    {COMPANY_SIZE_OPTIONS.map(size => (
+                      <option key={size.value} value={size.value}>{size.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold uppercase text-muted-foreground">Headquarters</label>
+                  <Input
+                    value={formData.headquarters || ''}
+                    onChange={(e) => handleFormChange('headquarters', e.target.value)}
+                    placeholder="e.g. San Francisco, CA"
+                    className="mt-1.5 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold uppercase text-muted-foreground">Founded Year</label>
+                  <Input
+                    type="number"
+                    value={formData.founded_year || ''}
+                    onChange={(e) => handleFormChange('founded_year', e.target.value)}
+                    placeholder="e.g. 2020"
+                    className="mt-1.5 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold uppercase text-muted-foreground">Referral Program / Bonus Details</label>
+                <Input
+                  value={formData.referral_program || ''}
+                  onChange={(e) => handleFormChange('referral_program', e.target.value)}
+                  placeholder="e.g. $500 referral bonus link..."
+                  className="mt-1.5 rounded-xl"
+                />
+              </div>
+
+              <div className="flex items-center gap-6 pt-2">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.is_verified || false}
+                    onChange={(e) => handleFormChange('is_verified', e.target.checked)}
+                    className="rounded border-border text-primary focus:ring-primary h-4 w-4"
+                  />
+                  <span className="text-sm font-medium">Verified Company</span>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.is_featured || false}
+                    onChange={(e) => handleFormChange('is_featured', e.target.checked)}
+                    className="rounded border-border text-primary focus:ring-primary h-4 w-4"
+                  />
+                  <span className="text-sm font-medium">Featured Company</span>
+                </label>
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button variant="ghost" onClick={closeModal}>Cancel</Button>
+              <Button onClick={handleSave} disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                {editingCompany ? 'Save Changes' : 'Create Company'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </TooltipProvider>
   );
