@@ -823,11 +823,16 @@ export default function CompaniesPage() {
                       <div className="space-y-3.5">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-3">
-                            <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center font-extrabold text-base text-primary shadow-inner">
+                            {/* ✅ FIXED: Verified Spotlight Logo */}
+                            <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 overflow-hidden flex items-center justify-center font-extrabold text-base text-primary shadow-inner shrink-0">
                               {company.logo_url ? (
-                                <img src={company.logo_url} alt={company.name} className="w-6 h-6 object-contain" />
+                                <img 
+                                  src={company.logo_url} 
+                                  alt={company.name} 
+                                  className="w-full h-full object-cover" 
+                                />
                               ) : (
-                                company.name.charAt(0)
+                                <span className="text-lg font-bold">{company.name.charAt(0)}</span>
                               )}
                             </div>
                             <div>
@@ -1193,11 +1198,16 @@ export default function CompaniesPage() {
                       <div className="space-y-4 flex-1 relative z-10">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-3.5">
-                            <div className="w-12 h-12 rounded-xl bg-card/90 border border-border/80 flex items-center justify-center font-extrabold text-base text-foreground shadow-sm">
+                            {/* ✅ FIXED: Main Company Card Logo */}
+                            <div className="w-12 h-12 rounded-xl bg-card/90 border border-border/80 overflow-hidden flex items-center justify-center font-extrabold text-base text-foreground shadow-sm shrink-0">
                               {company.logo_url ? (
-                                <img src={company.logo_url} alt={company.name} className="w-7 h-7 object-contain" />
+                                <img 
+                                  src={company.logo_url} 
+                                  alt={company.name} 
+                                  className="w-full h-full object-cover" 
+                                />
                               ) : (
-                                company.name.charAt(0)
+                                <span className="text-lg font-bold">{company.name.charAt(0)}</span>
                               )}
                             </div>
                             <div>
@@ -1434,11 +1444,16 @@ export default function CompaniesPage() {
               <>
                 <DialogHeader className="space-y-3 pb-4 border-b border-border/60">
                   <DialogTitle className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center font-extrabold text-lg text-primary shadow-inner">
+                    {/* ✅ FIXED: Preview Dialog Logo */}
+                    <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 overflow-hidden flex items-center justify-center font-extrabold text-lg text-primary shadow-inner shrink-0">
                       {previewCompany.logo_url ? (
-                        <img src={previewCompany.logo_url} alt={previewCompany.name} className="w-7 h-7 object-contain" />
+                        <img 
+                          src={previewCompany.logo_url} 
+                          alt={previewCompany.name} 
+                          className="w-full h-full object-cover" 
+                        />
                       ) : (
-                        previewCompany.name.charAt(0)
+                        <span className="text-xl font-bold">{previewCompany.name.charAt(0)}</span>
                       )}
                     </div>
                     <div>
