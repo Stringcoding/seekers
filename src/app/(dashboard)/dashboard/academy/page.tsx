@@ -7,6 +7,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+// ✅ FIXED: Add AlertCircle to imports
+  // ... other imports
+  AlertCircle, // ✅ Added
+
   Eye,
   BookOpen,
   GraduationCap,
