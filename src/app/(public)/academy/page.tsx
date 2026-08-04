@@ -1183,4 +1183,4 @@ export default function AcademyPage() {
       </Dialog>
     </div>
   );
-}
+} 
