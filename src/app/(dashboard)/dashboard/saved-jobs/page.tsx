@@ -1,5 +1,3 @@
-// app/(dashboard)/dashboard/saved-jobs/page.tsx
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -97,13 +95,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+// ✅ Using Choices.js instead of shadcn Select
+import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Dialog,
   DialogContent,
@@ -145,7 +138,7 @@ import { createClient } from '@/lib/supabase/client';
 // UTILITY FUNCTIONS
 // ============================================
 
-function formatDistanceToNow(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
+function formatTimeAgo(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
   if (!date) return 'Unknown';
   try {
     const d = typeof date === 'string' ? new Date(date) : date;
@@ -212,9 +205,9 @@ interface SavedJobStats {
   recently_saved: number;
 }
 
-// ============================================
-// CONSTANTS
-// ============================================
+// =============================================
+// CONSTANTS - For Choices.js
+// =============================================
 
 const EMPLOYMENT_TYPES: Record<string, string> = {
   'full-time': 'Full Time',
@@ -262,9 +255,9 @@ const SORT_OPTIONS = [
   { value: 'deadline', label: 'Deadline Soon' },
 ];
 
-// ============================================
+// =============================================
 // SUB-COMPONENTS
-// ============================================
+// =============================================
 
 interface StatsCardProps {
   label: string;
@@ -279,40 +272,44 @@ function StatsCard({ label, value, icon, color, trend, onClick }: StatsCardProps
   return (
     <Card
       className={cn(
-        "p-4 bg-background/60 backdrop-blur-xl border border-border/50 transition-all",
-        "hover:border-primary/20 hover:shadow-lg",
+        "p-4 bg-card/60 backdrop-blur-xl border border-border/40 transition-all duration-300",
+        "hover:border-primary/30 hover:shadow-xl hover:-translate-y-0.5 group relative overflow-hidden",
         onClick && "cursor-pointer"
       )}
       onClick={onClick}
     >
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs text-muted-foreground font-medium">{label}</p>
-          <p className="text-2xl font-bold mt-1">{value}</p>
-          {trend !== undefined && (
-            <div className={cn(
-              "flex items-center gap-0.5 text-xs mt-1",
-              trend > 0 ? "text-emerald-500" : "text-rose-500"
-            )}>
-              {trend > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-              <span>{Math.abs(trend)}%</span>
-            </div>
-          )}
-        </div>
-        <div className={cn(
-          "h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0",
-          color
-        )}>
-          {icon}
+      <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+      
+      <div className="relative z-10">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-xs text-muted-foreground font-medium">{label}</p>
+            <p className="text-2xl font-bold mt-1">{value}</p>
+            {trend !== undefined && (
+              <div className={cn(
+                "flex items-center gap-0.5 text-xs mt-1",
+                trend > 0 ? "text-emerald-500" : "text-rose-500"
+              )}>
+                {trend > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                <span>{Math.abs(trend)}%</span>
+              </div>
+            )}
+          </div>
+          <div className={cn(
+            "h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0",
+            color
+          )}>
+            {icon}
+          </div>
         </div>
       </div>
     </Card>
   );
 }
 
-// ============================================
+// =============================================
 // MAIN COMPONENT
-// ============================================
+// =============================================
 
 export default function SavedJobsPage() {
   const router = useRouter();
@@ -336,7 +333,7 @@ export default function SavedJobsPage() {
   const [isRemoveAllDialogOpen, setIsRemoveAllDialogOpen] = useState(false);
 
   // ============================================
-  // FETCH SAVED JOBS - FIXED
+  // 🚀 FETCH SAVED JOBS
   // ============================================
 
   const fetchSavedJobs = useCallback(async () => {
@@ -345,7 +342,6 @@ export default function SavedJobsPage() {
     setIsLoading(true);
 
     try {
-      // ✅ FIXED: Removed 'salary' and 'type' columns, using salary_min, salary_max, and project_type
       const { data, error } = await supabase
         .from('saved_jobs')
         .select(`
@@ -429,22 +425,31 @@ export default function SavedJobsPage() {
 
       setSavedJobs(transformedData);
 
-      // Calculate stats
-      const total = transformedData.length;
-      const featured = transformedData.filter(j => j.jobs?.is_featured).length;
-      const remote = transformedData.filter(j => j.jobs?.is_remote).length;
-      const urgent = transformedData.filter(j => j.jobs?.is_urgent).length;
-      const sevenDaysAgo = new Date();
-      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-      const recentlySaved = transformedData.filter(j => new Date(j.created_at) >= sevenDaysAgo).length;
+      // 🚀 OPTIMIZED: Fetch stats using RPC
+      const { data: statsData, error: statsError } = await supabase
+        .rpc('get_saved_jobs_stats', { p_user_id: user.id });
 
-      setStats({
-        total,
-        featured,
-        remote,
-        urgent,
-        recently_saved: recentlySaved,
-      });
+      if (statsError) {
+        console.warn('RPC stats error:', statsError);
+        // Fallback to manual calculation
+        const total = transformedData.length;
+        const featured = transformedData.filter(j => j.jobs?.is_featured).length;
+        const remote = transformedData.filter(j => j.jobs?.is_remote).length;
+        const urgent = transformedData.filter(j => j.jobs?.is_urgent).length;
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+        const recentlySaved = transformedData.filter(j => new Date(j.created_at) >= sevenDaysAgo).length;
+
+        setStats({ total, featured, remote, urgent, recently_saved });
+      } else if (statsData && statsData.length > 0) {
+        setStats({
+          total: statsData[0].total || 0,
+          featured: statsData[0].featured || 0,
+          remote: statsData[0].remote || 0,
+          urgent: statsData[0].urgent || 0,
+          recently_saved: statsData[0].recently_saved || 0,
+        });
+      }
 
     } catch (error: any) {
       console.error('Error fetching saved jobs:', error);
@@ -468,7 +473,6 @@ export default function SavedJobsPage() {
   const filteredJobs = useMemo(() => {
     let filtered = [...savedJobs];
 
-    // Search
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter((item) => {
@@ -478,7 +482,6 @@ export default function SavedJobsPage() {
       });
     }
 
-    // Sort
     switch (sortBy) {
       case 'newest':
         filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -628,7 +631,7 @@ export default function SavedJobsPage() {
 
   const getTimeAgo = (date: string) => {
     try {
-      return formatDistanceToNow(date, { addSuffix: true });
+      return formatTimeAgo(date, { addSuffix: true });
     } catch {
       return 'Unknown';
     }
@@ -680,7 +683,7 @@ export default function SavedJobsPage() {
       </div>
 
       {/* Header */}
-      <div className="relative mb-8 p-6 md:p-8 rounded-3xl border border-white/40 dark:border-white/10 bg-white/40 dark:bg-slate-900/40 backdrop-blur-2xl shadow-xl shadow-black/5">
+      <div className="relative mb-8 p-6 md:p-8 rounded-3xl border border-border/40 bg-card/40 backdrop-blur-2xl shadow-xl shadow-black/5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 backdrop-blur-md">
@@ -708,7 +711,7 @@ export default function SavedJobsPage() {
                       addSuccess('Saved jobs refreshed');
                     }}
                     disabled={isRefreshing}
-                    className="gap-2"
+                    className="gap-2 rounded-xl bg-card/50 border-border/40 hover:bg-card hover:border-primary/30 transition-all"
                   >
                     {isRefreshing ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -731,7 +734,7 @@ export default function SavedJobsPage() {
                         variant="outline"
                         size="sm"
                         onClick={handleExport}
-                        className="gap-2"
+                        className="gap-2 rounded-xl bg-card/50 border-border/40 hover:bg-card hover:border-primary/30 transition-all"
                       >
                         <DownloadIcon className="h-4 w-4" />
                         Export
@@ -748,7 +751,7 @@ export default function SavedJobsPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => setIsRemoveAllDialogOpen(true)}
-                        className="gap-2 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10"
+                        className="gap-2 rounded-xl text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 border-border/40"
                       >
                         <Trash2 className="h-4 w-4" />
                         Clear All
@@ -761,7 +764,7 @@ export default function SavedJobsPage() {
             )}
 
             <Link href="/jobs">
-              <Button className="gap-2 rounded-xl bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25">
+              <Button className="gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
                 <Briefcase className="h-4 w-4" />
                 Explore Jobs
                 <ArrowRight className="h-4 w-4" />
@@ -807,8 +810,8 @@ export default function SavedJobsPage() {
         </div>
       )}
 
-      {/* Filters */}
-      <div className="p-4 mb-8 rounded-2xl border border-white/30 dark:border-white/10 bg-white/30 dark:bg-slate-900/30 backdrop-blur-xl shadow-md">
+      {/* Filters - With Choices.js */}
+      <div className="p-4 mb-8 rounded-2xl border border-border/40 bg-card/30 backdrop-blur-xl shadow-md">
         <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
           <div className="relative w-full sm:flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/80" />
@@ -816,7 +819,7 @@ export default function SavedJobsPage() {
               placeholder="Filter by title, skills, or company..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 h-11 rounded-xl bg-white/50 dark:bg-slate-800/50 border-white/40 dark:border-white/10 backdrop-blur-md focus:ring-2 focus:ring-primary/40 focus:border-transparent"
+              className="pl-10 h-11 rounded-xl bg-background/50 border-border/40 focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
             />
             {searchQuery && (
               <button
@@ -829,27 +832,25 @@ export default function SavedJobsPage() {
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-            <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-11 w-[160px] rounded-xl bg-white/50 dark:bg-slate-800/50 border-white/40 dark:border-white/10 backdrop-blur-md">
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* ✅ Sort By - Choices.js */}
+            <div className="w-[160px]">
+              <ChoicesSelect
+                value={sortBy}
+                onChange={(value) => setSortBy(value)}
+                options={SORT_OPTIONS}
+                placeholder="Sort by"
+                className="h-11 bg-background/50"
+              />
+            </div>
 
-            <div className="flex items-center p-1 rounded-xl bg-white/50 dark:bg-slate-800/50 border border-white/40 dark:border-white/10 backdrop-blur-md">
+            <div className="flex items-center p-1 rounded-xl bg-background/50 border border-border/40">
               <button
                 onClick={() => setViewMode('grid')}
                 className={cn(
                   'p-2 rounded-lg transition-all',
                   viewMode === 'grid'
                     ? 'bg-primary text-primary-foreground shadow-md'
-                    : 'hover:bg-white/40 dark:hover:bg-slate-700/40 text-muted-foreground'
+                    : 'hover:bg-muted/30 text-muted-foreground'
                 )}
               >
                 <Grid3x3 className="h-4 w-4" />
@@ -860,7 +861,7 @@ export default function SavedJobsPage() {
                   'p-2 rounded-lg transition-all',
                   viewMode === 'list'
                     ? 'bg-primary text-primary-foreground shadow-md'
-                    : 'hover:bg-white/40 dark:hover:bg-slate-700/40 text-muted-foreground'
+                    : 'hover:bg-muted/30 text-muted-foreground'
                 )}
               >
                 <List className="h-4 w-4" />
@@ -877,7 +878,7 @@ export default function SavedJobsPage() {
         </span>
         {filteredJobs.length > 0 && (
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="gap-1.5 py-1 px-3 bg-white/40 dark:bg-slate-800/40 backdrop-blur-md border-white/20 dark:border-white/10">
+            <Badge variant="outline" className="gap-1.5 py-1 px-3 bg-card/40 backdrop-blur-md border-border/40">
               <Sparkles className="h-3 w-3 text-amber-500 fill-amber-500/20" />
               <span>{filteredJobs.filter((j) => j.jobs?.is_featured).length} Featured</span>
             </Badge>
@@ -901,20 +902,21 @@ export default function SavedJobsPage() {
                 key={item.id}
                 className={cn(
                   "group relative rounded-3xl transition-all duration-300",
-                  "border border-white/40 dark:border-white/10",
-                  "bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl",
-                  "hover:bg-white/70 dark:hover:bg-slate-900/70 hover:shadow-2xl hover:shadow-primary/5 hover:-translate-y-1",
+                  "border border-border/40",
+                  "bg-card/50 backdrop-blur-xl",
+                  "hover:bg-card/70 hover:shadow-2xl hover:shadow-primary/5 hover:-translate-y-1",
                   "flex flex-col justify-between overflow-hidden p-6"
                 )}
               >
                 {/* Top Gradient Line */}
                 <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="absolute -right-20 -top-20 w-48 h-48 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
 
-                <div>
+                <div className="relative z-10">
                   {/* Header */}
                   <div className="flex items-start justify-between gap-4 mb-4">
                     <div className="flex gap-3.5 items-start">
-                      <div className="w-12 h-12 rounded-2xl border border-white/40 dark:border-white/10 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
+                      <div className="w-12 h-12 rounded-2xl border border-border/40 bg-background/50 backdrop-blur-md flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
                         {company?.logo_url ? (
                           <img
                             src={company.logo_url}
@@ -989,7 +991,7 @@ export default function SavedJobsPage() {
                       </Badge>
                     )}
                     {job?.experience_level && (
-                      <Badge variant="outline" className="bg-white/40 dark:bg-slate-800/40 border-white/30 dark:border-white/10 backdrop-blur-md text-xs py-0.5">
+                      <Badge variant="outline" className="bg-card/40 border-border/40 backdrop-blur-md text-xs py-0.5">
                         {getExperienceLevelLabel(job.experience_level)}
                       </Badge>
                     )}
@@ -1003,11 +1005,11 @@ export default function SavedJobsPage() {
 
                   {/* Meta */}
                   <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mb-4">
-                    <div className="flex items-center gap-1.5 p-2 rounded-xl bg-white/40 dark:bg-slate-800/40 border border-white/20 dark:border-white/5 backdrop-blur-sm">
+                    <div className="flex items-center gap-1.5 p-2 rounded-xl bg-background/40 border border-border/30 backdrop-blur-sm">
                       <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
                       <span className="truncate">{job?.is_remote ? 'Remote Work' : (job?.location || 'Location Unspecified')}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 p-2 rounded-xl bg-white/40 dark:bg-slate-800/40 border border-white/20 dark:border-white/5 backdrop-blur-sm">
+                    <div className="flex items-center gap-1.5 p-2 rounded-xl bg-background/40 border border-border/30 backdrop-blur-sm">
                       <DollarSign className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                       <span className="font-semibold text-foreground truncate">
                         {formatSalaryDisplay(job)}
@@ -1017,8 +1019,8 @@ export default function SavedJobsPage() {
                 </div>
 
                 {/* Footer */}
-                <div>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground pt-3 border-t border-white/20 dark:border-white/10 mb-4">
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground pt-3 border-t border-border/30 mb-4">
                     <span className="flex items-center gap-1">
                       <Clock className="h-3 w-3" />
                       Saved {getTimeAgo(item.created_at)}
@@ -1033,13 +1035,13 @@ export default function SavedJobsPage() {
 
                   <div className="grid grid-cols-2 gap-2">
                     <Link href={`/jobs/${job?.slug}`}>
-                      <Button size="sm" variant="outline" className="w-full rounded-xl border-white/30 dark:border-white/10 bg-white/30 dark:bg-slate-800/30 hover:bg-white/60 dark:hover:bg-slate-800/60 backdrop-blur-md text-xs">
+                      <Button size="sm" variant="outline" className="w-full rounded-xl border-border/40 bg-background/30 hover:bg-background/60 backdrop-blur-md text-xs">
                         <Eye className="h-3.5 w-3.5 mr-1" />
                         View
                       </Button>
                     </Link>
                     <Link href={`/jobs/${job?.slug}/apply`}>
-                      <Button size="sm" className="w-full rounded-xl bg-primary hover:bg-primary/90 text-xs shadow-md shadow-primary/20">
+                      <Button size="sm" className="w-full rounded-xl bg-gradient-to-r from-primary to-primary/80 text-xs shadow-md shadow-primary/20 hover:shadow-primary/40 transition-all">
                         <Briefcase className="h-3.5 w-3.5 mr-1" />
                         Apply
                       </Button>
@@ -1052,7 +1054,7 @@ export default function SavedJobsPage() {
         </div>
       ) : (
         /* Empty State */
-        <div className="relative p-12 text-center rounded-3xl border border-white/40 dark:border-white/10 bg-white/30 dark:bg-slate-900/30 backdrop-blur-2xl shadow-xl max-w-2xl mx-auto my-12">
+        <div className="relative p-12 text-center rounded-3xl border border-border/40 bg-card/30 backdrop-blur-2xl shadow-xl max-w-2xl mx-auto my-12">
           <div className="w-20 h-20 mx-auto mb-6 rounded-3xl bg-primary/10 border border-primary/20 backdrop-blur-md flex items-center justify-center text-primary shadow-inner">
             <Bookmark className="h-10 w-10 text-primary stroke-[1.5]" />
           </div>
@@ -1067,13 +1069,13 @@ export default function SavedJobsPage() {
             <Button
               variant="outline"
               onClick={() => setSearchQuery('')}
-              className="rounded-xl"
+              className="rounded-xl border-border/40"
             >
               Clear Search
             </Button>
           ) : (
             <Link href="/jobs">
-              <Button className="rounded-xl px-6 bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25">
+              <Button className="rounded-xl px-6 bg-gradient-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
                 <Search className="h-4 w-4 mr-2" />
                 Browse Job Openings
               </Button>
@@ -1084,8 +1086,8 @@ export default function SavedJobsPage() {
 
       {/* Bottom Summary */}
       {savedJobs.length > 0 && (
-        <div className="mt-12 p-6 rounded-3xl border border-white/30 dark:border-white/10 bg-white/30 dark:bg-slate-900/30 backdrop-blur-2xl shadow-lg">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 divide-y md:divide-y-0 md:divide-x divide-white/20 dark:divide-white/10">
+        <div className="mt-12 p-6 rounded-3xl border border-border/40 bg-card/30 backdrop-blur-2xl shadow-lg">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 divide-y md:divide-y-0 md:divide-x divide-border/30">
             <div className="text-center p-2">
               <div className="text-2xl font-black text-foreground">{savedJobs.length}</div>
               <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mt-1">Total Saved</div>
@@ -1108,7 +1110,7 @@ export default function SavedJobsPage() {
 
       {/* Remove Confirmation Dialog */}
       <AlertDialog open={isRemoveDialogOpen} onOpenChange={setIsRemoveDialogOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-rose-500" />
@@ -1123,10 +1125,10 @@ export default function SavedJobsPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleRemove}
-              className="bg-rose-500 text-white hover:bg-rose-600"
+              className="bg-rose-500 text-white hover:bg-rose-600 rounded-xl"
             >
               Remove
             </AlertDialogAction>
@@ -1136,7 +1138,7 @@ export default function SavedJobsPage() {
 
       {/* Remove All Confirmation Dialog */}
       <AlertDialog open={isRemoveAllDialogOpen} onOpenChange={setIsRemoveAllDialogOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-rose-500" />
@@ -1151,10 +1153,10 @@ export default function SavedJobsPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleRemoveAll}
-              className="bg-rose-500 text-white hover:bg-rose-600"
+              className="bg-rose-500 text-white hover:bg-rose-600 rounded-xl"
             >
               Remove All
             </AlertDialogAction>
