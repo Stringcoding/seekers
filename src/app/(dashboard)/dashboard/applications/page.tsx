@@ -1,8 +1,6 @@
-// app/(dashboard)/dashboard/applications/page.tsx
-
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Briefcase,
@@ -128,7 +126,7 @@ import { createClient } from '@/lib/supabase/client';
 // UTILITY FUNCTIONS
 // =============================================
 
-function formatDistanceToNow(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
+function formatTimeAgo(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
   if (!date) return 'Unknown';
   try {
     const d = typeof date === 'string' ? new Date(date) : date;
@@ -358,27 +356,31 @@ function StatsCard({ label, value, icon, color, trend, onClick, isActive, toolti
               onClick && 'cursor-pointer'
             )}
           >
-            <div className="flex items-start justify-between">
-              <div>
-                <div className={cn('text-2xl font-black group-hover:scale-105 transition-transform', color)}>
-                  {value}
-                </div>
-                <div className="text-xs font-medium text-muted-foreground mt-0.5">{label}</div>
-                {trend !== undefined && trend !== 0 && (
-                  <div className={cn(
-                    "flex items-center gap-0.5 text-xs mt-1",
-                    trend > 0 ? "text-emerald-500" : "text-rose-500"
-                  )}>
-                    {trend > 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
-                    <span>{Math.abs(trend)}%</span>
+            <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+            
+            <div className="relative z-10">
+              <div className="flex items-start justify-between">
+                <div>
+                  <div className={cn('text-2xl font-black group-hover:scale-105 transition-transform', color)}>
+                    {value}
                   </div>
-                )}
-              </div>
-              <div className={cn(
-                "h-9 w-9 rounded-full flex items-center justify-center flex-shrink-0 transition-colors group-hover:scale-110",
-                color.replace('text-', 'bg-').replace('-500', '-500/10')
-              )}>
-                {icon}
+                  <div className="text-xs font-medium text-muted-foreground mt-0.5">{label}</div>
+                  {trend !== undefined && trend !== 0 && (
+                    <div className={cn(
+                      "flex items-center gap-0.5 text-xs mt-1",
+                      trend > 0 ? "text-emerald-500" : "text-rose-500"
+                    )}>
+                      {trend > 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+                      <span>{Math.abs(trend)}%</span>
+                    </div>
+                  )}
+                </div>
+                <div className={cn(
+                  "h-9 w-9 rounded-full flex items-center justify-center flex-shrink-0 transition-colors group-hover:scale-110",
+                  color.replace('text-', 'bg-').replace('-500', '-500/10')
+                )}>
+                  {icon}
+                </div>
               </div>
             </div>
           </button>
@@ -428,7 +430,9 @@ function ApplicationCard({ application, onView, onWithdraw }: ApplicationCardPro
         isWithdrawn && 'opacity-60 bg-card/20'
       )}
     >
-      <div className="p-5">
+      <div className="absolute -right-20 -top-20 w-40 h-40 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
+      
+      <div className="p-5 relative z-10">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex items-start gap-3.5 min-w-0">
@@ -543,10 +547,10 @@ function ApplicationCard({ application, onView, onWithdraw }: ApplicationCardPro
         <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-border/30">
           <div className="flex flex-col">
             <span className="text-[11px] text-muted-foreground/70 flex items-center gap-1">
-              <Clock className="h-3 w-3" /> Applied {formatDistanceToNow(application.applied_at, { addSuffix: true })}
+              <Clock className="h-3 w-3" /> Applied {formatTimeAgo(application.applied_at, { addSuffix: true })}
             </span>
             <span className="text-[10px] text-muted-foreground/50">
-              Updated {formatDistanceToNow(application.updated_at, { addSuffix: true })}
+              Updated {formatTimeAgo(application.updated_at, { addSuffix: true })}
             </span>
           </div>
 
@@ -613,7 +617,7 @@ export default function ApplicationsPage() {
   const [totalCount, setTotalCount] = useState(0);
 
   // ============================================
-  // FETCH APPLICATIONS - FIXED
+  // 🚀 FETCH APPLICATIONS - OPTIMIZED
   // ============================================
 
   const fetchApplications = useCallback(async () => {
@@ -622,7 +626,6 @@ export default function ApplicationsPage() {
     setIsLoading(true);
 
     try {
-      // ✅ FIXED: Removed 'type' column (doesn't exist), using 'project_type' and 'employment_type'
       let query = supabase
         .from('applications')
         .select(`
@@ -710,7 +713,7 @@ export default function ApplicationsPage() {
         );
       }
 
-      // Apply sorting
+      // Apply sorting - uses indexes
       switch (sortBy) {
         case 'newest':
           query = query.order('applied_at', { ascending: false });
@@ -746,7 +749,7 @@ export default function ApplicationsPage() {
 
       if (error) throw error;
 
-      // ✅ FIXED: Transform data without 'type' column
+      // Transform data
       const transformedData: Application[] = (data || []).map((item: any) => {
         const jobData = item.jobs;
         const job = jobData ? {
@@ -986,7 +989,7 @@ export default function ApplicationsPage() {
 
   const getTimeAgo = (date: string) => {
     try {
-      return formatDistanceToNow(date, { addSuffix: true });
+      return formatTimeAgo(date, { addSuffix: true });
     } catch {
       return 'Unknown';
     }
@@ -1437,7 +1440,7 @@ export default function ApplicationsPage() {
 
       {/* View Application Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto bg-card/95 backdrop-blur-2xl border-border/40 rounded-3xl shadow-2xl">
           {selectedApplication && (
             <>
               <DialogHeader>
@@ -1450,7 +1453,7 @@ export default function ApplicationsPage() {
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="space-y-6 py-4">
+              <div className="space-y-6 py-4 max-h-[70vh] overflow-y-auto px-1">
                 <div className="flex items-start gap-4">
                   <div className="h-14 w-14 rounded-xl border border-border/50 bg-background/60 flex items-center justify-center shrink-0 overflow-hidden">
                     {selectedApplication.jobs?.companies?.logo_url ? (
@@ -1615,7 +1618,7 @@ export default function ApplicationsPage() {
 
       {/* Withdraw Confirmation Dialog */}
       <AlertDialog open={isWithdrawDialogOpen} onOpenChange={setIsWithdrawDialogOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-rose-500" />
