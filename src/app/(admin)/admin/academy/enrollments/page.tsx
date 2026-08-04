@@ -66,7 +66,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-// ✅ FIXED: Table imports
 import {
   Table,
   TableBody,
@@ -81,13 +80,13 @@ import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 
 // =============================================
-// HELPER FUNCTIONS
+// HELPER FUNCTIONS - FIXED
 // =============================================
 
-const formatDistanceToNow = (dateString: string, options?: { addSuffix?: boolean }) => {
-  const date = new Date(dateString);
+const formatDistanceToNow = (date: Date | string, options?: { addSuffix?: boolean }) => {
+  const dateObj = typeof date === 'string' ? new Date(date) : date;
   const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
+  const diffMs = now.getTime() - dateObj.getTime();
   const diffSecs = Math.floor(diffMs / 1000);
   const diffMins = Math.floor(diffSecs / 60);
   const diffHours = Math.floor(diffMins / 60);
@@ -114,6 +113,21 @@ const formatCurrency = (amount: number, currency: string = 'USD') => {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(amount);
+};
+
+const getTimeAgo = (dateString: string) => {
+  try {
+    return formatDistanceToNow(new Date(dateString), { addSuffix: true });
+  } catch {
+    return 'Unknown';
+  }
+};
+
+const getDaysRemaining = (expiresAt: string) => {
+  const expiry = new Date(expiresAt);
+  const now = new Date();
+  const diff = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  return diff;
 };
 
 // =============================================
@@ -190,6 +204,12 @@ const SORT_OPTIONS = [
 ];
 
 const ITEMS_PER_PAGE = 10;
+
+// =============================================
+// REST OF THE COMPONENT...
+// =============================================
+
+// ... (Keep the rest of your component code)
 
 // =============================================
 // HELPER FUNCTIONS
