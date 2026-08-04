@@ -346,72 +346,152 @@ export default function AdminUsersPage() {
   }, [supabase]);
 
   // ============================================
-  // FETCH USERS - CORRECTED VERSION
-  // ============================================
-  const fetchUsers = useCallback(async () => {
-    setIsLoading(true);
+// ✅ FIXED: FETCH USERS - With Explicit Joins
+// ============================================
 
+const fetchUsers = useCallback(async () => {
+  setIsLoading(true);
+
+  try {
+    // ✅ Fetch profiles with explicit joins using foreign key constraint names
+    let query = supabase
+      .from('profiles')
+      .select(`
+        *,
+        applications:applications(count),
+        saved_jobs:saved_jobs(count),
+        referral_clicks_as_user:referral_clicks!referral_clicks_user_id_fkey(count),
+        referral_clicks_as_referrer:referral_clicks!referral_clicks_referrer_id_fkey(count)
+      `);
+
+    // Apply filters
+    if (filters.role !== 'all') {
+      query = query.eq('role', filters.role);
+    }
+
+    if (filters.talentPool !== 'all') {
+      query = query.eq('opt_in_talent_pool', filters.talentPool === 'opted_in');
+    }
+
+    if (filters.verified !== 'all') {
+      query = query.eq('is_verified', filters.verified === 'verified');
+    }
+
+    if (filters.experience !== 'all') {
+      query = query.eq('experience_level', filters.experience);
+    }
+
+    if (filters.country !== 'all') {
+      query = query.eq('country', filters.country);
+    }
+
+    if (filters.dateRange !== 'all') {
+      const now = new Date();
+      let date = new Date();
+      switch (filters.dateRange) {
+        case 'today':
+          date.setHours(0, 0, 0, 0);
+          query = query.gte('created_at', date.toISOString());
+          break;
+        case 'week':
+          date.setDate(date.getDate() - 7);
+          query = query.gte('created_at', date.toISOString());
+          break;
+        case 'month':
+          date.setMonth(date.getMonth() - 1);
+          query = query.gte('created_at', date.toISOString());
+          break;
+        case 'quarter':
+          date.setMonth(date.getMonth() - 3);
+          query = query.gte('created_at', date.toISOString());
+          break;
+      }
+    }
+
+    // Apply search
+    if (searchQuery) {
+      query = query.or(
+        `full_name.ilike.%${searchQuery}%,username.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%,country.ilike.%${searchQuery}%,current_occupation.ilike.%${searchQuery}%`
+      );
+    }
+
+    // Apply sorting
+    switch (sortBy) {
+      case 'newest':
+        query = query.order('created_at', { ascending: sortOrder === 'asc' });
+        break;
+      case 'oldest':
+        query = query.order('created_at', { ascending: sortOrder === 'asc' });
+        break;
+      case 'name':
+        query = query.order('full_name', { ascending: sortOrder === 'asc' });
+        break;
+      case 'role':
+        query = query.order('role', { ascending: sortOrder === 'asc' });
+        break;
+      case 'talent_pool':
+        query = query.order('opt_in_talent_pool', { ascending: sortOrder === 'asc' });
+        break;
+      case 'last_active':
+        query = query.order('last_active_at', { ascending: sortOrder === 'asc' });
+        break;
+      default:
+        query = query.order('created_at', { ascending: false });
+    }
+
+    // Apply pagination
+    const from = (currentPage - 1) * ITEMS_PER_PAGE;
+    const to = from + ITEMS_PER_PAGE - 1;
+    query = query.range(from, to);
+
+    const { data, error } = await query;
+
+    if (error) throw error;
+
+    // Fetch emails from auth.users (if available)
+    let authUsers: any = null;
     try {
-      // Fetch profiles with related data
-      let query = supabase
-        .from('profiles')
-        .select(`
-          *,
-          applications:applications(count),
-          saved_jobs:saved_jobs(count),
-          referral_clicks:referral_clicks(count)
-        `);
-
-      // Apply filters
-      if (filters.role !== 'all') {
-        query = query.eq('role', filters.role);
+      const { data: usersData, error: usersError } = await supabase.auth.admin.listUsers();
+      if (!usersError) {
+        authUsers = usersData;
       }
+    } catch (e) {
+      console.warn('Admin listUsers unavailable:', e);
+    }
 
-      if (filters.talentPool !== 'all') {
-        query = query.eq('opt_in_talent_pool', filters.talentPool === 'opted_in');
-      }
+    const usersWithData = (data || []).map((profile: any) => {
+      const authUser = authUsers?.users?.find((u: any) => u.id === profile.id);
+      return {
+        ...profile,
+        email: authUser?.email || profile.email || 'Email not available',
+        email_confirmed_at: authUser?.email_confirmed_at || null,
+        applications_count: profile.applications?.[0]?.count || 0,
+        saved_jobs_count: profile.saved_jobs?.[0]?.count || 0,
+        // ✅ FIXED: Use the explicitly joined referral counts
+        referral_clicks_count: (profile.referral_clicks_as_user?.[0]?.count || 0) + 
+                                (profile.referral_clicks_as_referrer?.[0]?.count || 0),
+        referral_clicks_as_user_count: profile.referral_clicks_as_user?.[0]?.count || 0,
+        referral_clicks_as_referrer_count: profile.referral_clicks_as_referrer?.[0]?.count || 0,
+      };
+    });
 
-      if (filters.verified !== 'all') {
-        query = query.eq('is_verified', filters.verified === 'verified');
-      }
+    // Post-process sorting for last_active (handles nulls)
+    if (sortBy === 'last_active') {
+      usersWithData.sort((a: any, b: any) => {
+        const aVal = a.last_active_at ? new Date(a.last_active_at).getTime() : -Infinity;
+        const bVal = b.last_active_at ? new Date(b.last_active_at).getTime() : -Infinity;
+        return sortOrder === 'asc' ? aVal - bVal : bVal - aVal;
+      });
+    }
 
-      if (filters.experience !== 'all') {
-        query = query.eq('experience_level', filters.experience);
-      }
-
-      if (filters.country !== 'all') {
-        query = query.eq('country', filters.country);
-      }
-
-      if (filters.dateRange !== 'all') {
-        const now = new Date();
-        let date = new Date();
-        switch (filters.dateRange) {
-          case 'today':
-            date.setHours(0, 0, 0, 0);
-            query = query.gte('created_at', date.toISOString());
-            break;
-          case 'week':
-            date.setDate(date.getDate() - 7);
-            query = query.gte('created_at', date.toISOString());
-            break;
-          case 'month':
-            date.setMonth(date.getMonth() - 1);
-            query = query.gte('created_at', date.toISOString());
-            break;
-          case 'quarter':
-            date.setMonth(date.getMonth() - 3);
-            query = query.gte('created_at', date.toISOString());
-            break;
-        }
-      }
-
-      // Apply search
-      if (searchQuery) {
-        query = query.or(
-          `full_name.ilike.%${searchQuery}%,username.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%,country.ilike.%${searchQuery}%,current_occupation.ilike.%${searchQuery}%`
-        );
-      }
+    setUsers(usersWithData || []);
+  } catch (error: any) {
+    console.error('Error fetching users:', error);
+    addError('Failed to load users');
+  } finally {
+    setIsLoading(false);
+  }
+}, [isAdmin, searchQuery, filters, sortBy, sortOrder, currentPage, addError, supabase]);
 
       // ============================================
       // SORTING - FIXED: removed nullsLast
