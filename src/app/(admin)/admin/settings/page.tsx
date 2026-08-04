@@ -228,12 +228,6 @@ const ALERT_FREQUENCY_OPTIONS = [
   { value: 'weekly', label: '📊 Weekly Overview' },
 ];
 
-const BACKUP_FREQUENCY_OPTIONS = [
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-];
-
 // ============================================
 // COMPONENT
 // ============================================
@@ -341,15 +335,17 @@ export default function AdminSettingsPage() {
     fetchAuditLogs();
   }, [isAdmin]);
 
-  // Calculate form completion progress
+  // Calculate form completion progress safely
   useEffect(() => {
     const requiredFields = [
-      settings.site_name,
-      settings.site_url,
-      settings.contact_email,
-      settings.admin_email,
+      settings?.site_name,
+      settings?.site_url,
+      settings?.contact_email,
+      settings?.admin_email,
     ];
-    const filledCount = requiredFields.filter(f => f && f.trim().length > 0).length;
+    const filledCount = requiredFields.filter(
+      (f) => f && typeof f === 'string' && f.trim().length > 0
+    ).length;
     const progress = Math.round((filledCount / requiredFields.length) * 100);
     setFormProgress(progress);
   }, [settings]);
@@ -365,9 +361,73 @@ export default function AdminSettingsPage() {
       if (data && !error) {
         setSettings((prev) => ({
           ...prev,
-          ...data,
-          // ✅ FIXED: Ensure ip_whitelist is always an array
-          ip_whitelist: data.ip_whitelist || [],
+          site_name: data.site_name ?? prev.site_name,
+          site_description: data.site_description ?? prev.site_description,
+          site_url: data.site_url ?? prev.site_url,
+          site_logo: data.site_logo ?? prev.site_logo,
+          favicon: data.favicon ?? prev.favicon,
+          contact_email: data.contact_email ?? prev.contact_email,
+          support_email: data.support_email ?? prev.support_email,
+          admin_email: data.admin_email ?? prev.admin_email,
+          enable_registration: data.enable_registration ?? prev.enable_registration,
+          enable_job_posting: data.enable_job_posting ?? prev.enable_job_posting,
+          enable_talent_pool: data.enable_talent_pool ?? prev.enable_talent_pool,
+          enable_academy: data.enable_academy ?? prev.enable_academy,
+          enable_blog: data.enable_blog ?? prev.enable_blog,
+          enable_analytics: data.enable_analytics ?? prev.enable_analytics,
+          enable_referrals: data.enable_referrals ?? prev.enable_referrals,
+          enable_community: data.enable_community ?? prev.enable_community,
+          default_job_status: data.default_job_status ?? prev.default_job_status,
+          job_approval_required: data.job_approval_required ?? prev.job_approval_required,
+          max_job_duration_days: data.max_job_duration_days ?? prev.max_job_duration_days,
+          featured_job_price: data.featured_job_price ?? prev.featured_job_price,
+          urgent_job_price: data.urgent_job_price ?? prev.urgent_job_price,
+          referral_commission_rate: data.referral_commission_rate ?? prev.referral_commission_rate,
+          max_jobs_per_company: data.max_jobs_per_company ?? prev.max_jobs_per_company,
+          admin_notification_email: data.admin_notification_email ?? prev.admin_notification_email,
+          job_alert_frequency: data.job_alert_frequency ?? prev.job_alert_frequency,
+          application_notification: data.application_notification ?? prev.application_notification,
+          new_user_notification: data.new_user_notification ?? prev.new_user_notification,
+          weekly_report_enabled: data.weekly_report_enabled ?? prev.weekly_report_enabled,
+          monthly_report_enabled: data.monthly_report_enabled ?? prev.monthly_report_enabled,
+          require_email_verification: data.require_email_verification ?? prev.require_email_verification,
+          session_timeout_minutes: data.session_timeout_minutes ?? prev.session_timeout_minutes,
+          max_login_attempts: data.max_login_attempts ?? prev.max_login_attempts,
+          password_min_length: data.password_min_length ?? prev.password_min_length,
+          require_strong_password: data.require_strong_password ?? prev.require_strong_password,
+          two_factor_auth: data.two_factor_auth ?? prev.two_factor_auth,
+          ip_whitelist_enabled: data.ip_whitelist_enabled ?? prev.ip_whitelist_enabled,
+          ip_whitelist: Array.isArray(data.ip_whitelist) ? data.ip_whitelist : (prev.ip_whitelist || []),
+          primary_color: data.primary_color ?? prev.primary_color,
+          secondary_color: data.secondary_color ?? prev.secondary_color,
+          accent_color: data.accent_color ?? prev.accent_color,
+          font_family: data.font_family ?? prev.font_family,
+          logo_light: data.logo_light ?? prev.logo_light,
+          logo_dark: data.logo_dark ?? prev.logo_dark,
+          favicon_url: data.favicon_url ?? prev.favicon_url,
+          og_image: data.og_image ?? prev.og_image,
+          maintenance_mode: data.maintenance_mode ?? prev.maintenance_mode,
+          maintenance_message: data.maintenance_message ?? prev.maintenance_message,
+          allow_admin_access: data.allow_admin_access ?? prev.allow_admin_access,
+          maintenance_until: data.maintenance_until ?? prev.maintenance_until,
+          google_analytics_id: data.google_analytics_id ?? prev.google_analytics_id,
+          fb_pixel_id: data.fb_pixel_id ?? prev.fb_pixel_id,
+          linkedin_insight_id: data.linkedin_insight_id ?? prev.linkedin_insight_id,
+          twitter_url: data.twitter_url ?? prev.twitter_url,
+          linkedin_url: data.linkedin_url ?? prev.linkedin_url,
+          github_url: data.github_url ?? prev.github_url,
+          youtube_url: data.youtube_url ?? prev.youtube_url,
+          meta_title: data.meta_title ?? prev.meta_title,
+          meta_description: data.meta_description ?? prev.meta_description,
+          meta_keywords: data.meta_keywords ?? prev.meta_keywords,
+          robots_txt: data.robots_txt ?? prev.robots_txt,
+          api_rate_limit: data.api_rate_limit ?? prev.api_rate_limit,
+          api_key_enabled: data.api_key_enabled ?? prev.api_key_enabled,
+          backup_enabled: data.backup_enabled ?? prev.backup_enabled,
+          backup_frequency: data.backup_frequency ?? prev.backup_frequency,
+          backup_retention_days: data.backup_retention_days ?? prev.backup_retention_days,
+          audit_log_enabled: data.audit_log_enabled ?? prev.audit_log_enabled,
+          audit_log_retention_days: data.audit_log_retention_days ?? prev.audit_log_retention_days,
         }));
       }
     } catch (error: any) {
@@ -514,18 +574,19 @@ export default function AdminSettingsPage() {
 
   const handleAddIpWhitelist = () => {
     const trimmed = newIpAddress.trim();
-    if (trimmed && !settings.ip_whitelist.includes(trimmed)) {
-      handleChange('ip_whitelist', [...settings.ip_whitelist, trimmed]);
+    const currentList = Array.isArray(settings.ip_whitelist) ? settings.ip_whitelist : [];
+    if (trimmed && !currentList.includes(trimmed)) {
+      handleChange('ip_whitelist', [...currentList, trimmed]);
       setNewIpAddress('');
     }
   };
 
   const handleRemoveIpWhitelist = (ip: string) => {
-    handleChange('ip_whitelist', settings.ip_whitelist.filter(item => item !== ip));
+    const currentList = Array.isArray(settings.ip_whitelist) ? settings.ip_whitelist : [];
+    handleChange('ip_whitelist', currentList.filter(item => item !== ip));
   };
 
   const handleChange = (field: keyof PlatformSettings, value: any) => {
-    // ✅ FIXED: Ensure ip_whitelist is always an array
     if (field === 'ip_whitelist') {
       value = Array.isArray(value) ? value : [];
     }
@@ -587,7 +648,6 @@ export default function AdminSettingsPage() {
     </div>
   );
 
-  // ✅ SAFE: Check if ip_whitelist is an array before using
   const ipWhitelist = Array.isArray(settings.ip_whitelist) ? settings.ip_whitelist : [];
 
   if (isLoading || authLoading) {
@@ -627,15 +687,12 @@ export default function AdminSettingsPage() {
   return (
     <TooltipProvider>
       <div className="min-h-screen relative overflow-hidden bg-background/50 selection:bg-primary/20">
-        {/* Subtle Background Glows */}
         <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
           <div className="absolute top-10 left-10 w-96 h-96 bg-primary/10 rounded-full blur-[120px]" />
           <div className="absolute bottom-10 right-10 w-96 h-96 bg-purple-600/10 rounded-full blur-[120px]" />
         </div>
 
         <div className="container max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-          
-          {/* Top Header Card */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border border-border/60 shadow-2xl">
             <div className="space-y-2">
               <div className="flex items-center gap-3 flex-wrap">
@@ -700,7 +757,6 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          {/* Mobile Navigation Scrollbar */}
           <div className="lg:hidden flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none -mx-4 px-4">
             {sections.map((section) => (
               <button
@@ -719,10 +775,7 @@ export default function AdminSettingsPage() {
             ))}
           </div>
 
-          {/* Main Layout Grid */}
           <div className="grid lg:grid-cols-4 gap-8 items-start">
-            
-            {/* Desktop Sidebar Navigation */}
             <div className="hidden lg:block lg:col-span-1">
               <Card className="p-3 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-xl sticky top-24 space-y-1.5">
                 <div className="px-3.5 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground/70">
@@ -758,10 +811,7 @@ export default function AdminSettingsPage() {
               </Card>
             </div>
 
-            {/* Content Area */}
             <div className="lg:col-span-3 space-y-6">
-              
-              {/* GENERAL SECTION */}
               {activeSection === 'general' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
                   <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
@@ -781,7 +831,7 @@ export default function AdminSettingsPage() {
                           Site Title <span className="text-destructive">*</span>
                         </label>
                         <Input
-                          value={settings.site_name}
+                          value={settings.site_name || ''}
                           onChange={(e) => handleChange('site_name', e.target.value)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm focus:border-primary"
                         />
@@ -791,7 +841,7 @@ export default function AdminSettingsPage() {
                           Site URL <span className="text-destructive">*</span>
                         </label>
                         <Input
-                          value={settings.site_url}
+                          value={settings.site_url || ''}
                           onChange={(e) => handleChange('site_url', e.target.value)}
                           placeholder="https://aiseeker.com"
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm focus:border-primary"
@@ -804,7 +854,7 @@ export default function AdminSettingsPage() {
                         Site Description
                       </label>
                       <Textarea
-                        value={settings.site_description}
+                        value={settings.site_description || ''}
                         onChange={(e) => handleChange('site_description', e.target.value)}
                         rows={3}
                         className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm p-4 shadow-sm focus:border-primary resize-none"
@@ -818,7 +868,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="email"
-                          value={settings.contact_email}
+                          value={settings.contact_email || ''}
                           onChange={(e) => handleChange('contact_email', e.target.value)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
@@ -829,7 +879,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="email"
-                          value={settings.support_email}
+                          value={settings.support_email || ''}
                           onChange={(e) => handleChange('support_email', e.target.value)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
@@ -840,7 +890,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="email"
-                          value={settings.admin_email}
+                          value={settings.admin_email || ''}
                           onChange={(e) => handleChange('admin_email', e.target.value)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
@@ -867,7 +917,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* FEATURE FLAGS SECTION */}
               {activeSection === 'features' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
                   <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
@@ -934,7 +983,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* JOB SYSTEM SECTION */}
               {activeSection === 'jobs' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
                   <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
@@ -954,7 +1002,7 @@ export default function AdminSettingsPage() {
                           Default Initial Job Status
                         </label>
                         <ChoicesSelect
-                          value={settings.default_job_status}
+                          value={settings.default_job_status || 'published'}
                           onChange={(value) => handleChange('default_job_status', value)}
                           options={JOB_STATUS_OPTIONS}
                           placeholder="Select status..."
@@ -967,7 +1015,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="number"
-                          value={settings.max_jobs_per_company}
+                          value={settings.max_jobs_per_company ?? 50}
                           onChange={(e) => handleChange('max_jobs_per_company', parseInt(e.target.value) || 50)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
@@ -981,7 +1029,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="number"
-                          value={settings.max_job_duration_days}
+                          value={settings.max_job_duration_days ?? 30}
                           onChange={(e) => handleChange('max_job_duration_days', parseInt(e.target.value) || 30)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
@@ -992,7 +1040,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="number"
-                          value={settings.referral_commission_rate}
+                          value={settings.referral_commission_rate ?? 10}
                           onChange={(e) => handleChange('referral_commission_rate', parseFloat(e.target.value) || 10)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           step="0.5"
@@ -1014,7 +1062,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="number"
-                          value={settings.featured_job_price}
+                          value={settings.featured_job_price ?? 99}
                           onChange={(e) => handleChange('featured_job_price', parseFloat(e.target.value) || 0)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           step="0.01"
@@ -1026,7 +1074,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="number"
-                          value={settings.urgent_job_price}
+                          value={settings.urgent_job_price ?? 49}
                           onChange={(e) => handleChange('urgent_job_price', parseFloat(e.target.value) || 0)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           step="0.01"
@@ -1037,7 +1085,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* NOTIFICATIONS SECTION */}
               {activeSection === 'notifications' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
                   <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
@@ -1058,7 +1105,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="email"
-                          value={settings.admin_notification_email}
+                          value={settings.admin_notification_email || ''}
                           onChange={(e) => handleChange('admin_notification_email', e.target.value)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
@@ -1068,7 +1115,7 @@ export default function AdminSettingsPage() {
                           Job Alert Cadence
                         </label>
                         <ChoicesSelect
-                          value={settings.job_alert_frequency}
+                          value={settings.job_alert_frequency || 'daily'}
                           onChange={(value) => handleChange('job_alert_frequency', value)}
                           options={ALERT_FREQUENCY_OPTIONS}
                           placeholder="Select frequency..."
@@ -1109,7 +1156,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* SECURITY SECTION */}
               {activeSection === 'security' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
                   <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
@@ -1150,7 +1196,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="number"
-                          value={settings.session_timeout_minutes}
+                          value={settings.session_timeout_minutes ?? 60}
                           onChange={(e) => handleChange('session_timeout_minutes', parseInt(e.target.value) || 60)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           min="5"
@@ -1163,7 +1209,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="number"
-                          value={settings.max_login_attempts}
+                          value={settings.max_login_attempts ?? 5}
                           onChange={(e) => handleChange('max_login_attempts', parseInt(e.target.value) || 5)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           min="1"
@@ -1176,7 +1222,7 @@ export default function AdminSettingsPage() {
                         </label>
                         <Input
                           type="number"
-                          value={settings.password_min_length}
+                          value={settings.password_min_length ?? 8}
                           onChange={(e) => handleChange('password_min_length', parseInt(e.target.value) || 8)}
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           min="6"
@@ -1232,7 +1278,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* BRANDING SECTION */}
               {activeSection === 'branding' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
                   <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
@@ -1277,7 +1322,7 @@ export default function AdminSettingsPage() {
                         Font Family
                       </label>
                       <ChoicesSelect
-                        value={settings.font_family}
+                        value={settings.font_family || 'Inter'}
                         onChange={(value) => handleChange('font_family', value)}
                         options={FONT_OPTIONS}
                         placeholder="Select font..."
@@ -1291,7 +1336,7 @@ export default function AdminSettingsPage() {
                           Light Logo URL
                         </label>
                         <Input
-                          value={settings.logo_light}
+                          value={settings.logo_light || ''}
                           onChange={(e) => handleChange('logo_light', e.target.value)}
                           placeholder="/images/logo-light.svg"
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
@@ -1302,7 +1347,7 @@ export default function AdminSettingsPage() {
                           Dark Logo URL
                         </label>
                         <Input
-                          value={settings.logo_dark}
+                          value={settings.logo_dark || ''}
                           onChange={(e) => handleChange('logo_dark', e.target.value)}
                           placeholder="/images/logo-dark.svg"
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
@@ -1316,7 +1361,7 @@ export default function AdminSettingsPage() {
                           Favicon URL
                         </label>
                         <Input
-                          value={settings.favicon_url}
+                          value={settings.favicon_url || ''}
                           onChange={(e) => handleChange('favicon_url', e.target.value)}
                           placeholder="/favicon.ico"
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
@@ -1327,7 +1372,7 @@ export default function AdminSettingsPage() {
                           OG Image URL
                         </label>
                         <Input
-                          value={settings.og_image}
+                          value={settings.og_image || ''}
                           onChange={(e) => handleChange('og_image', e.target.value)}
                           placeholder="/images/og-image.jpg"
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
@@ -1338,7 +1383,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* MAINTENANCE SECTION */}
               {activeSection === 'maintenance' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
                   <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
@@ -1372,7 +1416,7 @@ export default function AdminSettingsPage() {
                             Public Lockout Message
                           </label>
                           <Textarea
-                            value={settings.maintenance_message}
+                            value={settings.maintenance_message || ''}
                             onChange={(e) => handleChange('maintenance_message', e.target.value)}
                             rows={3}
                             className="rounded-2xl border-border/60 bg-background/80 backdrop-blur-sm p-4 shadow-sm resize-none"
@@ -1403,7 +1447,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* INTEGRATIONS SECTION */}
               {activeSection === 'integrations' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
                   <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
@@ -1423,7 +1466,7 @@ export default function AdminSettingsPage() {
                           Google Analytics ID
                         </label>
                         <Input
-                          value={settings.google_analytics_id}
+                          value={settings.google_analytics_id || ''}
                           onChange={(e) => handleChange('google_analytics_id', e.target.value)}
                           placeholder="G-XXXXXXXXXX"
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
@@ -1434,7 +1477,7 @@ export default function AdminSettingsPage() {
                           Facebook Pixel ID
                         </label>
                         <Input
-                          value={settings.fb_pixel_id}
+                          value={settings.fb_pixel_id || ''}
                           onChange={(e) => handleChange('fb_pixel_id', e.target.value)}
                           placeholder="XXXXXXXXXXXXXXX"
                           className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
@@ -1447,7 +1490,7 @@ export default function AdminSettingsPage() {
                         LinkedIn Insight ID
                       </label>
                       <Input
-                        value={settings.linkedin_insight_id}
+                        value={settings.linkedin_insight_id || ''}
                         onChange={(e) => handleChange('linkedin_insight_id', e.target.value)}
                         placeholder="partner_XXXXXXXX"
                         className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
@@ -1462,7 +1505,7 @@ export default function AdminSettingsPage() {
                           </label>
                           <Input
                             type="number"
-                            value={settings.api_rate_limit}
+                            value={settings.api_rate_limit ?? 100}
                             onChange={(e) => handleChange('api_rate_limit', parseInt(e.target.value) || 100)}
                             className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                             min="10"
@@ -1475,13 +1518,13 @@ export default function AdminSettingsPage() {
                           </label>
                           <div className="space-y-2.5">
                             <Input
-                              value={settings.twitter_url}
+                              value={settings.twitter_url || ''}
                               onChange={(e) => handleChange('twitter_url', e.target.value)}
                               placeholder="https://twitter.com/..."
                               className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                             />
                             <Input
-                              value={settings.linkedin_url}
+                              value={settings.linkedin_url || ''}
                               onChange={(e) => handleChange('linkedin_url', e.target.value)}
                               placeholder="https://linkedin.com/..."
                               className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
@@ -1502,7 +1545,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* SEO SECTION */}
               {activeSection === 'seo' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
                   <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
@@ -1521,7 +1563,7 @@ export default function AdminSettingsPage() {
                         Meta Title
                       </label>
                       <Input
-                        value={settings.meta_title}
+                        value={settings.meta_title || ''}
                         onChange={(e) => handleChange('meta_title', e.target.value)}
                         placeholder="AI Seeker - Find AI Training Jobs"
                         className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
@@ -1533,7 +1575,7 @@ export default function AdminSettingsPage() {
                         Meta Description
                       </label>
                       <Textarea
-                        value={settings.meta_description}
+                        value={settings.meta_description || ''}
                         onChange={(e) => handleChange('meta_description', e.target.value)}
                         rows={2}
                         className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm p-4 shadow-sm resize-none"
@@ -1546,7 +1588,7 @@ export default function AdminSettingsPage() {
                         Meta Keywords
                       </label>
                       <Input
-                        value={settings.meta_keywords}
+                        value={settings.meta_keywords || ''}
                         onChange={(e) => handleChange('meta_keywords', e.target.value)}
                         placeholder="AI jobs, remote work, data annotation, prompt engineering"
                         className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
@@ -1558,7 +1600,7 @@ export default function AdminSettingsPage() {
                         robots.txt Content
                       </label>
                       <Textarea
-                        value={settings.robots_txt}
+                        value={settings.robots_txt || ''}
                         onChange={(e) => handleChange('robots_txt', e.target.value)}
                         rows={4}
                         className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm p-4 shadow-sm font-mono text-xs resize-none"
@@ -1569,7 +1611,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* AUDIT LOGS SECTION */}
               {activeSection === 'audit' && (
                 <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
                   <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
@@ -1614,7 +1655,7 @@ export default function AdminSettingsPage() {
                           </label>
                           <Input
                             type="number"
-                            value={settings.audit_log_retention_days}
+                            value={settings.audit_log_retention_days ?? 90}
                             onChange={(e) => handleChange('audit_log_retention_days', parseInt(e.target.value) || 90)}
                             className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm max-w-[200px]"
                             min="7"
@@ -1656,7 +1697,6 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
-              {/* Bottom Sticky/Floating Save Action */}
               <div className="flex justify-end pt-4">
                 <Button
                   onClick={handleSave}
@@ -1682,7 +1722,6 @@ export default function AdminSettingsPage() {
         </div>
       </div>
 
-      {/* Audit Log Modal Dialog */}
       <Dialog open={showAuditDialog} onOpenChange={setShowAuditDialog}>
         <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto rounded-3xl p-6 sm:p-8">
           <DialogHeader>
