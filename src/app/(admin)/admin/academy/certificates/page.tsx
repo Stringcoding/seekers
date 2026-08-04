@@ -62,7 +62,6 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-// ✅ Using Choices.js instead of shadcn Select
 import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Dialog,
@@ -160,7 +159,7 @@ interface CertificateStats {
 }
 
 // =============================================
-// CONSTANTS - For Choices.js options
+// CONSTANTS
 // =============================================
 
 const STATUS_OPTIONS = [
@@ -275,7 +274,7 @@ const getStatusBadge = (certificate: Certificate) => {
 };
 
 // =============================================
-// CertificateRow Component - Enhanced
+// CertificateRow Component
 // =============================================
 
 interface CertificateRowProps {
@@ -903,7 +902,7 @@ export default function AdminCertificatesPage() {
   if (!isAdmin) return null;
 
   // ============================================
-  // MAIN RENDER - ENHANCED UI
+  // MAIN RENDER
   // ============================================
 
   return (
@@ -1021,11 +1020,10 @@ export default function AdminCertificatesPage() {
         </div>
       )}
 
-      {/* Filters Section - With Choices.js */}
+      {/* Filters Section */}
       <Card className="p-4 md:p-6 bg-card/60 backdrop-blur-2xl border border-border/40 shadow-xl rounded-2xl md:rounded-3xl">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col md:flex-row gap-3 md:gap-4">
-            {/* Search */}
             <div className="relative flex-1">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -1045,7 +1043,6 @@ export default function AdminCertificatesPage() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {/* ✅ Status Filter - Choices.js */}
               <div className="w-[140px] sm:w-[160px]">
                 <ChoicesSelect
                   value={statusFilter}
@@ -1056,7 +1053,6 @@ export default function AdminCertificatesPage() {
                 />
               </div>
 
-              {/* ✅ Course Filter - Choices.js */}
               <div className="w-[140px] sm:w-[160px]">
                 <ChoicesSelect
                   value={courseFilter}
@@ -1073,7 +1069,6 @@ export default function AdminCertificatesPage() {
                 />
               </div>
 
-              {/* ✅ Sort By - Choices.js */}
               <div className="w-[140px] sm:w-[160px]">
                 <ChoicesSelect
                   value={sortBy}
@@ -1086,7 +1081,6 @@ export default function AdminCertificatesPage() {
             </div>
           </div>
 
-          {/* Active Filters */}
           {(statusFilter !== 'all' || courseFilter !== 'all' || searchQuery) && (
             <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-border/30">
               <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Active filters:</span>
@@ -1132,7 +1126,7 @@ export default function AdminCertificatesPage() {
         </div>
       </Card>
 
-      {/* Certificates List - Enhanced Card Layout */}
+      {/* Certificates List */}
       <Card className="overflow-hidden bg-card/60 backdrop-blur-2xl border border-border/40 shadow-xl rounded-2xl md:rounded-3xl">
         <div className="overflow-x-auto">
           {certificates.length > 0 ? (
@@ -1196,7 +1190,6 @@ export default function AdminCertificatesPage() {
           )}
         </div>
 
-        {/* Footer */}
         <div className="px-4 md:px-6 py-4 border-t border-border/40 bg-muted/5">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
@@ -1268,33 +1261,32 @@ export default function AdminCertificatesPage() {
                 User <span className="text-destructive">*</span>
               </Label>
               <ChoicesSelect
-  value={issueFormData.user_id}
-  onChange={(value) => setIssueFormData(prev => ({ ...prev, user_id: value }))}
-  options={users.map((user) => ({
-    value: user.id,
-    label: user.full_name || user.email,
-  }))}
-  placeholder="Select a user..."
-  className="h-11"
-  searchEnabled={true}  // ✅ Changed from searchable
-/>
-
+                value={issueFormData.user_id}
+                onChange={(value) => setIssueFormData(prev => ({ ...prev, user_id: value }))}
+                options={users.map((user) => ({
+                  value: user.id,
+                  label: user.full_name || user.email,
+                }))}
+                placeholder="Select a user..."
+                className="h-11"
+              />
+            </div>
 
             <div className="space-y-2">
               <Label className="text-sm font-semibold">
                 Course <span className="text-destructive">*</span>
               </Label>
               <ChoicesSelect
-  value={issueFormData.course_id}
-  onChange={(value) => setIssueFormData(prev => ({ ...prev, course_id: value }))}
-  options={courses.map((course) => ({
-    value: course.id,
-    label: course.title,
-  }))}
-  placeholder="Select a course..."
-  className="h-11"
-  searchEnabled={true}  // ✅ Changed from searchable
-/>
+                value={issueFormData.course_id}
+                onChange={(value) => setIssueFormData(prev => ({ ...prev, course_id: value }))}
+                options={courses.map((course) => ({
+                  value: course.id,
+                  label: course.title,
+                }))}
+                placeholder="Select a course..."
+                className="h-11"
+              />
+            </div>
 
             <div className="bg-muted/30 p-4 rounded-2xl border border-border/40 text-xs text-muted-foreground space-y-1.5">
               <p className="flex items-center gap-1.5 font-medium text-foreground">
@@ -1344,7 +1336,6 @@ export default function AdminCertificatesPage() {
               </DialogHeader>
 
               <div className="space-y-5 py-4 max-h-[70vh] overflow-y-auto px-1">
-                {/* Certificate Preview */}
                 <div className="p-6 text-center bg-gradient-to-br from-amber-500/5 via-background to-amber-500/5 rounded-2xl border border-amber-500/20">
                   <div className="h-16 w-16 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto mb-3">
                     <Award className="h-8 w-8 text-amber-500" />
@@ -1366,7 +1357,6 @@ export default function AdminCertificatesPage() {
 
                 <Separator />
 
-                {/* Details Grid */}
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div className="space-y-1">
                     <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">User</p>
@@ -1411,7 +1401,6 @@ export default function AdminCertificatesPage() {
 
                 <Separator />
 
-                {/* Actions */}
                 <div className="flex flex-col gap-2">
                   <Button
                     variant="outline"
