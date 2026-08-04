@@ -39,7 +39,7 @@ export function ChoicesSelect({
       choicesInstance.current = null;
     }
 
-    // Create new Choices instance with all required classNames
+    // Create new Choices instance with valid single-word class names
     const choices = new Choices(selectRef.current, {
       searchEnabled: searchEnabled,
       shouldSort: false,
@@ -51,15 +51,15 @@ export function ChoicesSelect({
       removeItemButton: clearable,
       allowHTML: false,
       classNames: {
-        containerOuter: 'choices glass-select-container',
-        containerInner: 'choices__inner glass-select-inner',
-        input: 'choices__input glass-select-input',
+        containerOuter: 'choices',
+        containerInner: 'choices__inner',
+        input: 'choices__input',
         inputCloned: 'choices__input--cloned',
-        list: 'choices__list glass-select-list',
+        list: 'choices__list',
         listItems: 'choices__list--multiple',
         listSingle: 'choices__list--single',
-        listDropdown: 'choices__list--dropdown glass-select-dropdown',
-        item: 'choices__item glass-select-item',
+        listDropdown: 'choices__list--dropdown',
+        item: 'choices__item',
         itemSelectable: 'choices__item--selectable',
         itemDisabled: 'choices__item--disabled',
         itemChoice: 'choices__item--choice',
