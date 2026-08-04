@@ -80,7 +80,7 @@ import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 
 // =============================================
-// HELPER FUNCTIONS
+// ✅ HELPER FUNCTIONS - SINGLE DEFINITION
 // =============================================
 
 const formatDistanceToNow = (date: Date | string, options?: { addSuffix?: boolean }) => {
@@ -532,7 +532,7 @@ export default function AdminAcademyEnrollments() {
   }, [user, authLoading, isAdmin, router, addError]);
 
   // ============================================
-  // ✅ FIXED: FETCH ENROLLMENTS - Simplified Join
+  // FETCH ENROLLMENTS
   // ============================================
 
   const fetchEnrollments = useCallback(async () => {
@@ -540,12 +540,11 @@ export default function AdminAcademyEnrollments() {
     setIsLoading(true);
 
     try {
-      // ✅ Simplified query without nested joins that might break
       let query = supabase
         .from('academy_enrollments')
         .select(`
           *,
-          profiles:user_id (full_name),
+          profiles!academy_enrollments_user_id_fkey (full_name),
           courses:course_id (title, slug, price_amount)
         `, { count: 'exact' });
 
@@ -575,28 +574,18 @@ export default function AdminAcademyEnrollments() {
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
       const { data, error, count } = await query.range(from, from + ITEMS_PER_PAGE - 1);
 
-      if (error) {
-        console.error('Supabase query error:', error);
-        throw error;
-      }
+      if (error) throw error;
 
-      // ✅ Transform data - handle email separately if needed
       const transformedEnrollments: Enrollment[] = await Promise.all(
         (data || []).map(async (item: any) => {
           let email = null;
-          // Try to get email from profiles if it exists
           if (item.user_id) {
-            try {
-              const { data: userData } = await supabase
-                .from('profiles')
-                .select('email')
-                .eq('id', item.user_id)
-                .maybeSingle();
-              if (userData) email = userData.email;
-            } catch (e) {
-              // If email column doesn't exist, use a placeholder
-              email = `${item.profiles?.full_name?.toLowerCase().replace(/\s/g, '.') || 'user'}@example.com`;
-            }
+            const { data: userData } = await supabase
+              .from('profiles')
+              .select('email')
+              .eq('id', item.user_id)
+              .single();
+            if (userData) email = userData.email;
           }
           return {
             ...item,
@@ -632,9 +621,6 @@ export default function AdminAcademyEnrollments() {
     } catch (error: any) {
       console.error('Error fetching enrollments:', error);
       addError(error.message || 'Failed to load enrollments');
-      // Set empty state to avoid breaking UI
-      setEnrollments([]);
-      setTotalCount(0);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
