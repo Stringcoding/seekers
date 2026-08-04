@@ -1268,34 +1268,33 @@ export default function AdminCertificatesPage() {
                 User <span className="text-destructive">*</span>
               </Label>
               <ChoicesSelect
-                value={issueFormData.user_id}
-                onChange={(value) => setIssueFormData(prev => ({ ...prev, user_id: value }))}
-                options={users.map((user) => ({
-                  value: user.id,
-                  label: user.full_name || user.email,
-                }))}
-                placeholder="Select a user..."
-                className="h-11"
-                searchable={true}
-              />
-            </div>
+  value={issueFormData.user_id}
+  onChange={(value) => setIssueFormData(prev => ({ ...prev, user_id: value }))}
+  options={users.map((user) => ({
+    value: user.id,
+    label: user.full_name || user.email,
+  }))}
+  placeholder="Select a user..."
+  className="h-11"
+  searchEnabled={true}  // ✅ Changed from searchable
+/>
+
 
             <div className="space-y-2">
               <Label className="text-sm font-semibold">
                 Course <span className="text-destructive">*</span>
               </Label>
               <ChoicesSelect
-                value={issueFormData.course_id}
-                onChange={(value) => setIssueFormData(prev => ({ ...prev, course_id: value }))}
-                options={courses.map((course) => ({
-                  value: course.id,
-                  label: course.title,
-                }))}
-                placeholder="Select a course..."
-                className="h-11"
-                searchable={true}
-              />
-            </div>
+  value={issueFormData.course_id}
+  onChange={(value) => setIssueFormData(prev => ({ ...prev, course_id: value }))}
+  options={courses.map((course) => ({
+    value: course.id,
+    label: course.title,
+  }))}
+  placeholder="Select a course..."
+  className="h-11"
+  searchEnabled={true}  // ✅ Changed from searchable
+/>
 
             <div className="bg-muted/30 p-4 rounded-2xl border border-border/40 text-xs text-muted-foreground space-y-1.5">
               <p className="flex items-center gap-1.5 font-medium text-foreground">
