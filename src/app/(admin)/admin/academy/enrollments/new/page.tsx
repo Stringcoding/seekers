@@ -90,20 +90,14 @@ import {
   FileCheck,
   FileX,
   FileSearch,
-  FileText as FileTextIcon,
   Folder as FolderIcon,
-  FileSpreadsheet as FileSpreadsheetIcon,
   Code as CodeIcon,
   Image as ImageIcon2,
   Video as VideoIcon,
   Music as MusicIcon,
   FileArchive,
   FileKey,
-  FileLock,
-  FileUnlock,
-  FileHeart,
-  FileStar,
-  FileClock
+  FileLock
 } from 'lucide-react';
 
 // ✅ UI Components
@@ -376,7 +370,6 @@ export default function CreateEnrollmentPage() {
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
-  const [activeStep, setActiveStep] = useState(1);
   const [isValidating, setIsValidating] = useState(false);
 
   const [formData, setFormData] = useState<FormData>({
