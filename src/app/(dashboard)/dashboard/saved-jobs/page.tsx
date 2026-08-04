@@ -95,7 +95,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-// ✅ Using Choices.js instead of shadcn Select
 import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Dialog,
@@ -197,17 +196,17 @@ interface SavedJob {
   } | null;
 }
 
-// ✅ FIXED - Use consistent property names
+// ✅ FIXED: Use consistent camelCase property names
 interface SavedJobStats {
   total: number;
   featured: number;
   remote: number;
   urgent: number;
-  recentlySaved: number;  // ← Use camelCase for consistency
+  recentlySaved: number;
 }
 
 // =============================================
-// CONSTANTS - For Choices.js
+// CONSTANTS
 // =============================================
 
 const EMPLOYMENT_TYPES: Record<string, string> = {
@@ -441,15 +440,16 @@ export default function SavedJobsPage() {
         sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
         const recentlySaved = transformedData.filter(j => new Date(j.created_at) >= sevenDaysAgo).length;
 
-        // ✅ CORRECT
-setStats({ total, featured, remote, urgent, recentlySaved });
+        // ✅ CORRECT: Use recentlySaved (camelCase)
+        setStats({ total, featured, remote, urgent, recentlySaved });
       } else if (statsData && statsData.length > 0) {
+        // ✅ CORRECT: Map RPC response to camelCase
         setStats({
           total: statsData[0].total || 0,
           featured: statsData[0].featured || 0,
           remote: statsData[0].remote || 0,
           urgent: statsData[0].urgent || 0,
-          recently_saved: statsData[0].recently_saved || 0,
+          recentlySaved: statsData[0].recently_saved || 0,
         });
       }
 
@@ -805,14 +805,14 @@ setStats({ total, featured, remote, urgent, recentlySaved });
           />
           <StatsCard
             label="Recent (7d)"
-            value={stats.recently_saved}
+            value={stats.recentlySaved}
             icon={<Clock className="h-5 w-5 text-purple-500" />}
             color="bg-purple-500/10"
           />
         </div>
       )}
 
-      {/* Filters - With Choices.js */}
+      {/* Filters */}
       <div className="p-4 mb-8 rounded-2xl border border-border/40 bg-card/30 backdrop-blur-xl shadow-md">
         <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
           <div className="relative w-full sm:flex-1">
@@ -834,7 +834,6 @@ setStats({ total, featured, remote, urgent, recentlySaved });
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-            {/* ✅ Sort By - Choices.js */}
             <div className="w-[160px]">
               <ChoicesSelect
                 value={sortBy}
