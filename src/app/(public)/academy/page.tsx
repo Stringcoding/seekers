@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   Info,
@@ -114,7 +115,6 @@ import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Tooltip,
   TooltipContent,
@@ -134,6 +134,17 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useCountry } from '@/providers/country-provider';
+
+// ✅ DYNAMIC IMPORT WITH SSR DISABLED - THIS FIXES THE document is not defined ERROR
+const ChoicesSelect = dynamic(
+  () => import('@/components/ui/choices-select').then((mod) => mod.ChoicesSelect),
+  { 
+    ssr: false,
+    loading: () => (
+      <div className="h-11 w-full rounded-xl bg-muted/20 animate-pulse border border-border/40" />
+    )
+  }
+);
 
 // =============================================
 // UTILITY FUNCTIONS
@@ -207,7 +218,7 @@ interface Category {
 }
 
 // =============================================
-// CONSTANTS - For Choices.js
+// CONSTANTS
 // =============================================
 
 const CATEGORIES = [
@@ -558,7 +569,6 @@ export default function AcademyPage() {
     setIsLoading(true);
 
     try {
-      // Fetch published courses
       const { data: coursesData, error: coursesError } = await supabase
         .from('academy_courses')
         .select('*')
@@ -570,14 +580,12 @@ export default function AcademyPage() {
 
       setCourses(coursesData || []);
 
-      // Calculate stats
       const total = coursesData?.length || 0;
       const paid = coursesData?.filter(c => c.price_type === 'paid' && c.price_amount > 0).length || 0;
       const free = total - paid;
       const featured = coursesData?.filter(c => c.is_featured).length || 0;
       setStats({ total, free, paid, featured });
 
-      // Calculate categories
       const categoryMap = new Map<string, number>();
       coursesData?.forEach(c => {
         if (c.category) {
@@ -592,7 +600,6 @@ export default function AcademyPage() {
       }));
       setCategories(categoryList);
 
-      // Fetch user enrollments
       if (user) {
         const { data: enrollmentsData, error: enrollmentsError } = await supabase
           .from('academy_enrollments')
@@ -636,7 +643,6 @@ export default function AcademyPage() {
     const course = courses.find(c => c.id === courseId);
     if (!course) return;
 
-    // Check if already enrolled
     if (enrolledCourseIds.has(courseId)) {
       const enrollment = enrollments.find(e => e.course_id === courseId);
       if (enrollment) {
@@ -648,14 +654,12 @@ export default function AcademyPage() {
       return;
     }
 
-    // If paid course, redirect to checkout
     if (course.price_type === 'paid' && course.price_amount > 0) {
       setSelectedCourseId(courseId);
       setShowEnrollDialog(true);
       return;
     }
 
-    // Free course - enroll immediately
     setIsEnrolling(true);
     try {
       const { error } = await supabase
@@ -675,8 +679,6 @@ export default function AcademyPage() {
 
       addSuccess(`Successfully enrolled in "${course.title}"!`);
       fetchData();
-
-      // Navigate to course
       window.location.href = `/academy/${course.slug}/learn`;
 
     } catch (error: any) {
@@ -698,7 +700,6 @@ export default function AcademyPage() {
   const filteredCourses = useMemo(() => {
     let filtered = [...courses];
 
-    // Search
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter(course =>
@@ -710,17 +711,14 @@ export default function AcademyPage() {
       );
     }
 
-    // Category filter
     if (selectedCategory !== 'all') {
       filtered = filtered.filter(course => course.category === selectedCategory);
     }
 
-    // Level filter
     if (selectedLevel !== 'all') {
       filtered = filtered.filter(course => course.level === selectedLevel);
     }
 
-    // Sort
     switch (sortBy) {
       case 'newest':
         filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -827,7 +825,6 @@ export default function AcademyPage() {
               Get certified and fast-track your AI career.
             </p>
 
-            {/* Stats */}
             {stats && (
               <div className="flex flex-wrap justify-center gap-4 pt-2">
                 <div className="flex items-center gap-2.5 bg-background/60 backdrop-blur-md px-5 py-2.5 rounded-full border border-border/40 shadow-lg">
@@ -853,7 +850,6 @@ export default function AcademyPage() {
               </div>
             )}
 
-            {/* Quick Actions */}
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Button className="gap-2 rounded-xl px-6 shadow-lg shadow-primary/25">
                 <Sparkles className="h-4 w-4" />
@@ -944,7 +940,6 @@ export default function AcademyPage() {
               </div>
             </div>
 
-            {/* Filter Panel */}
             {showFilters && (
               <div className="pt-4 border-t border-border/30 space-y-4 animate-in slide-in-from-top-2 duration-200">
                 <div>
@@ -988,7 +983,6 @@ export default function AcademyPage() {
                   </div>
                 </div>
 
-                {/* Active Filters */}
                 {(selectedCategory !== 'all' || selectedLevel !== 'all' || searchQuery) && (
                   <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-border/20">
                     <span className="text-xs font-medium text-muted-foreground">Active filters:</span>
@@ -1183,4 +1177,4 @@ export default function AcademyPage() {
       </Dialog>
     </div>
   );
-} 
+}
