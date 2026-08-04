@@ -1,3 +1,5 @@
+// app/(admin)/admin/academy/certificates/page.tsx
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -44,15 +46,6 @@ import {
   Printer,
   Star,
   Crown,
-  LayoutGrid,
-  LayoutList,
-  PanelTop,
-  GripVertical,
-  Maximize2,
-  Minimize2,
-  Columns,
-  Filter as FilterIcon,
-  SlidersHorizontal,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -62,7 +55,13 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import { ChoicesSelect } from '@/components/ui/choices-select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Dialog,
   DialogContent,
@@ -108,7 +107,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { formatDistanceToNow, format, getInitials } from '@/lib/utils';
 
 // =============================================
-// TYPES
+// TYPES - Full Supabase Schema Alignment
 // =============================================
 
 interface Certificate {
@@ -163,10 +162,10 @@ interface CertificateStats {
 // =============================================
 
 const STATUS_OPTIONS = [
-  { value: 'all', label: 'All Certificates' },
-  { value: 'active', label: 'Active' },
-  { value: 'expired', label: 'Expired' },
-  { value: 'expiring_soon', label: 'Expiring Soon' },
+  { value: 'all', label: 'All Certificates', icon: Award },
+  { value: 'active', label: 'Active', icon: CheckCircle2 },
+  { value: 'expired', label: 'Expired', icon: AlertCircle },
+  { value: 'expiring_soon', label: 'Expiring Soon', icon: Clock },
 ];
 
 const SORT_OPTIONS = [
@@ -195,50 +194,42 @@ interface StatsCardProps {
 function StatsCard({ label, value, icon, color, subValue, trend }: StatsCardProps) {
   return (
     <Card className={cn(
-      "p-4 md:p-5 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg hover:shadow-xl transition-all duration-300 group relative overflow-hidden",
-      "hover:border-primary/30"
+      "p-4 bg-background/60 backdrop-blur-xl border border-border/50 transition-all",
+      "hover:border-primary/20 hover:shadow-lg"
     )}>
-      <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-      
-      <div className="relative z-10">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              {label}
-            </p>
-            <p className="text-xl md:text-2xl lg:text-3xl font-extrabold mt-1 tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-              {value.toLocaleString()}
-            </p>
-            {subValue && (
-              <p className="text-[10px] md:text-xs text-muted-foreground mt-0.5 font-medium">{subValue}</p>
-            )}
-            {trend !== undefined && (
-              <div className={cn(
-                "flex items-center gap-0.5 text-[10px] md:text-xs mt-1 font-semibold",
-                trend > 0 ? "text-emerald-500" : "text-rose-500"
-              )}>
-                {trend > 0 ? (
-                  <TrendingUp className="h-3 w-3" />
-                ) : (
-                  <TrendingDown className="h-3 w-3" />
-                )}
-                <span>{Math.abs(trend)}%</span>
-              </div>
-            )}
-          </div>
-          <div className={cn(
-            "h-10 w-10 md:h-12 md:w-12 rounded-2xl flex items-center justify-center flex-shrink-0",
-            "bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20",
-            "group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-primary/20 transition-all duration-300",
-            color
-          )}>
-            {icon}
-          </div>
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-xs text-muted-foreground font-medium">{label}</p>
+          <p className="text-2xl font-bold mt-1">{value.toLocaleString()}</p>
+          {subValue && <p className="text-xs text-muted-foreground mt-1">{subValue}</p>}
+          {trend !== undefined && (
+            <div className={cn(
+              "flex items-center gap-0.5 text-xs mt-1",
+              trend > 0 ? "text-emerald-500" : "text-rose-500"
+            )}>
+              {trend > 0 ? (
+                <TrendingUp className="h-3 w-3" />
+              ) : (
+                <TrendingDown className="h-3 w-3" />
+              )}
+              <span>{Math.abs(trend)}%</span>
+            </div>
+          )}
+        </div>
+        <div className={cn(
+          "h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0",
+          color
+        )}>
+          {icon}
         </div>
       </div>
     </Card>
   );
 }
+
+// =============================================
+// ✅ FIXED: getStatusBadge function moved outside CertificateRow
+// =============================================
 
 const getStatusBadge = (certificate: Certificate) => {
   const now = new Date();
@@ -246,7 +237,7 @@ const getStatusBadge = (certificate: Certificate) => {
 
   if (expiresAt && expiresAt < now) {
     return (
-      <Badge variant="destructive" className="text-xs flex items-center gap-1 rounded-full px-3 py-1">
+      <Badge variant="destructive" className="text-xs flex items-center gap-1">
         <AlertCircle className="h-3 w-3" />
         Expired
       </Badge>
@@ -257,7 +248,7 @@ const getStatusBadge = (certificate: Certificate) => {
     const daysRemaining = Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
     if (daysRemaining <= 7) {
       return (
-        <Badge className="text-xs flex items-center gap-1 rounded-full px-3 py-1 bg-amber-500/10 text-amber-500 border-amber-500/20">
+        <Badge variant="warning" className="text-xs flex items-center gap-1 bg-amber-500/10 text-amber-500 border-amber-500/20">
           <Clock className="h-3 w-3" />
           Expiring Soon
         </Badge>
@@ -266,7 +257,7 @@ const getStatusBadge = (certificate: Certificate) => {
   }
 
   return (
-    <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-xs flex items-center gap-1 rounded-full px-3 py-1">
+    <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-xs flex items-center gap-1">
       <CheckCircle2 className="h-3 w-3" />
       Active
     </Badge>
@@ -314,13 +305,12 @@ function CertificateRow({
   };
 
   return (
-    <div className="border-b border-border/30 hover:bg-muted/10 transition-colors group">
-      <div className="grid grid-cols-1 md:grid-cols-7 gap-3 p-3 md:p-4 items-start md:items-center">
-        {/* Certificate Number */}
-        <div className="md:col-span-1">
+    <tr className="border-b border-border/30 hover:bg-muted/20 transition-colors group">
+      <td className="px-4 py-3">
+        <div>
           <div className="font-mono text-xs font-medium flex items-center gap-2">
-            <Award className="h-3.5 w-3.5 text-amber-500 flex-shrink-0" />
-            <span className="truncate">{certificate.certificate_number}</span>
+            <Award className="h-3.5 w-3.5 text-amber-500" />
+            {certificate.certificate_number}
           </div>
           <div className="text-xs text-muted-foreground mt-0.5">
             <button
@@ -331,53 +321,45 @@ function CertificateRow({
               {isCopied ? (
                 <span className="text-emerald-500">Copied!</span>
               ) : (
-                <span className="hidden sm:inline">Copy link</span>
+                <span>Copy verification link</span>
               )}
             </button>
           </div>
         </div>
-
-        {/* User */}
-        <div className="md:col-span-2">
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-8 md:h-9 md:w-9 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-primary text-xs font-medium flex-shrink-0 border border-primary/20">
-              {getInitials(certificate.user_name || 'Unknown')}
-            </div>
-            <div className="min-w-0">
-              <div className="font-medium text-sm truncate">{certificate.user_name || 'Unknown User'}</div>
-              <div className="text-xs text-muted-foreground truncate flex items-center gap-1">
-                <Mail className="h-3 w-3 flex-shrink-0" />
-                {certificate.user_email || 'No email'}
-              </div>
-            </div>
+      </td>
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-medium flex-shrink-0">
+            {getInitials(certificate.user_name || 'Unknown')}
+          </div>
+          <div>
+            <div className="font-medium text-sm">{certificate.user_name || 'Unknown User'}</div>
+            <div className="text-xs text-muted-foreground">{certificate.user_email || 'No email'}</div>
           </div>
         </div>
-
-        {/* Course */}
-        <div className="md:col-span-1">
+      </td>
+      <td className="px-4 py-3">
+        <div>
           <Link
             href={`/academy/${certificate.course_slug}`}
-            className="text-sm hover:text-primary transition-colors flex items-center gap-1 truncate"
+            className="text-sm hover:text-primary transition-colors flex items-center gap-1"
             target="_blank"
           >
-            <BookOpen className="h-3.5 w-3.5 text-muted-foreground/60 flex-shrink-0" />
-            <span className="truncate">{certificate.course_title || 'Unknown Course'}</span>
-            <ExternalLink className="h-3 w-3 text-muted-foreground/40 flex-shrink-0" />
+            {certificate.course_title || 'Unknown Course'}
+            <ExternalLink className="h-3 w-3 text-muted-foreground" />
           </Link>
           {certificate.course_level && (
-            <Badge variant="outline" className="text-[10px] mt-0.5 rounded-full px-2 py-0">
+            <Badge variant="outline" className="text-[10px] mt-0.5">
               {certificate.course_level}
             </Badge>
           )}
         </div>
-
-        {/* Status */}
-        <div className="md:col-span-1">
-          {getStatusBadge(certificate)}
-        </div>
-
-        {/* Issued */}
-        <div className="md:col-span-1">
+      </td>
+      <td className="px-4 py-3">
+        {getStatusBadge(certificate)}
+      </td>
+      <td className="px-4 py-3">
+        <div>
           <div className="text-sm">
             {new Date(certificate.issued_at).toLocaleDateString()}
           </div>
@@ -385,38 +367,36 @@ function CertificateRow({
             {getTimeAgo(certificate.issued_at)}
           </div>
         </div>
-
-        {/* Expires */}
-        <div className="md:col-span-1">
-          {certificate.expires_at ? (
-            <div>
-              <div className="text-sm">
-                {new Date(certificate.expires_at).toLocaleDateString()}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {getTimeAgo(certificate.expires_at)}
-              </div>
+      </td>
+      <td className="px-4 py-3">
+        {certificate.expires_at ? (
+          <div>
+            <div className="text-sm">
+              {new Date(certificate.expires_at).toLocaleDateString()}
             </div>
-          ) : (
-            <span className="text-xs text-muted-foreground">Never expires</span>
-          )}
-        </div>
-
-        {/* Actions */}
-        <div className="md:col-span-1 flex items-center justify-end gap-0.5">
+            <div className="text-xs text-muted-foreground">
+              {getTimeAgo(certificate.expires_at)}
+            </div>
+          </div>
+        ) : (
+          <span className="text-xs text-muted-foreground">Never expires</span>
+        )}
+      </td>
+      <td className="px-4 py-3 text-right">
+        <div className="flex items-center justify-end gap-0.5">
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
+                  className="h-8 w-8 text-muted-foreground hover:text-primary"
                   onClick={() => onView(certificate)}
                 >
                   <Eye className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="top">View details</TooltipContent>
+              <TooltipContent>View details</TooltipContent>
             </Tooltip>
           </TooltipProvider>
 
@@ -427,45 +407,45 @@ function CertificateRow({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
+                    className="h-8 w-8 text-muted-foreground hover:text-primary"
                   >
                     <ExternalLink className="h-4 w-4" />
                   </Button>
                 </Link>
               </TooltipTrigger>
-              <TooltipContent side="top">View on site</TooltipContent>
+              <TooltipContent>View on site</TooltipContent>
             </Tooltip>
           </TooltipProvider>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg">
+              <Button variant="ghost" size="icon" className="h-8 w-8">
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 rounded-2xl border-border/40 bg-card/95 backdrop-blur-xl shadow-2xl">
-              <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">Actions</DropdownMenuLabel>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => onView(certificate)} className="gap-2 cursor-pointer rounded-xl">
+              <DropdownMenuItem onClick={() => onView(certificate)} className="gap-2">
                 <Eye className="h-3.5 w-3.5" />
                 View Details
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onShare(certificate)} className="gap-2 cursor-pointer rounded-xl">
+              <DropdownMenuItem onClick={() => onShare(certificate)} className="gap-2">
                 <Share2 className="h-3.5 w-3.5" />
                 Share
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onDownload(certificate)} className="gap-2 cursor-pointer rounded-xl">
+              <DropdownMenuItem onClick={() => onDownload(certificate)} className="gap-2">
                 <Download className="h-3.5 w-3.5" />
                 Download PDF
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleCopy} className="gap-2 cursor-pointer rounded-xl">
+              <DropdownMenuItem onClick={handleCopy} className="gap-2">
                 <Copy className="h-3.5 w-3.5" />
                 Copy Link
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={() => onDelete(certificate)}
-                className="gap-2 text-destructive focus:text-destructive cursor-pointer rounded-xl"
+                className="gap-2 text-destructive focus:text-destructive"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Delete
@@ -473,8 +453,8 @@ function CertificateRow({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
-    </div>
+      </td>
+    </tr>
   );
 }
 
@@ -541,6 +521,7 @@ export default function AdminCertificatesPage() {
           courses:course_id (title, slug, level)
         `, { count: 'exact' });
 
+      // Search
       if (searchQuery) {
         query = query.or(
           `profiles.full_name.ilike.%${searchQuery}%,` +
@@ -550,6 +531,7 @@ export default function AdminCertificatesPage() {
         );
       }
 
+      // Status filter
       const now = new Date().toISOString();
       if (statusFilter === 'active') {
         query = query.or(`expires_at.is.null`).or(`expires_at.gt.${now}`);
@@ -563,10 +545,12 @@ export default function AdminCertificatesPage() {
           .lt('expires_at', soon.toISOString());
       }
 
+      // Course filter
       if (courseFilter !== 'all') {
         query = query.eq('course_id', courseFilter);
       }
 
+      // Sort
       switch (sortBy) {
         case 'newest':
           query = query.order('issued_at', { ascending: false });
@@ -587,6 +571,7 @@ export default function AdminCertificatesPage() {
           query = query.order('issued_at', { ascending: false });
       }
 
+      // Pagination
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
       const to = from + ITEMS_PER_PAGE - 1;
       query = query.range(from, to);
@@ -595,6 +580,7 @@ export default function AdminCertificatesPage() {
 
       if (error) throw error;
 
+      // Transform data
       const transformedCertificates: Certificate[] = (data || []).map((item: any) => ({
         ...item,
         user_name: item.profiles?.full_name || 'Unknown User',
@@ -656,11 +642,13 @@ export default function AdminCertificatesPage() {
       const unique_users = new Set(data.map(c => c.user_id)).size;
       const unique_courses = new Set(data.map(c => c.course_id)).size;
 
+      // Calculate by course
       const byCourse: Record<string, number> = {};
       data.forEach(c => {
         byCourse[c.course_id] = (byCourse[c.course_id] || 0) + 1;
       });
 
+      // Calculate by month
       const byMonth: Record<string, number> = {};
       data.forEach(c => {
         const month = new Date(c.issued_at).toISOString().slice(0, 7);
@@ -699,6 +687,7 @@ export default function AdminCertificatesPage() {
         .order('title');
 
       if (error) throw error;
+
       setCourses(data || []);
     } catch (error) {
       console.error('Error fetching courses:', error);
@@ -715,6 +704,7 @@ export default function AdminCertificatesPage() {
         .order('full_name');
 
       if (error) throw error;
+
       setUsers(data || []);
     } catch (error) {
       console.error('Error fetching users:', error);
@@ -730,6 +720,7 @@ export default function AdminCertificatesPage() {
     }
   }, [isAdmin, fetchCertificates, fetchStats, fetchCourses, fetchUsers]);
 
+  // Reset page on filter change
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, statusFilter, courseFilter, sortBy]);
@@ -747,6 +738,7 @@ export default function AdminCertificatesPage() {
     setIsIssuing(true);
 
     try {
+      // Check if certificate already exists
       const { data: existing } = await supabase
         .from('academy_certificates')
         .select('id')
@@ -760,9 +752,12 @@ export default function AdminCertificatesPage() {
         return;
       }
 
+      // Generate certificate number
       const timestamp = Date.now().toString(36).toUpperCase();
       const random = Math.random().toString(36).substring(2, 6).toUpperCase();
       const certificateNumber = `AIS-${timestamp.slice(-4)}-${random}`;
+
+      // Generate verification URL
       const verificationUrl = `${window.location.origin}/academy/certificate/verify/${certificateNumber}`;
 
       const { error } = await supabase
@@ -778,6 +773,7 @@ export default function AdminCertificatesPage() {
 
       if (error) throw error;
 
+      // Log activity
       await supabase
         .from('user_activity')
         .insert({
@@ -852,13 +848,25 @@ export default function AdminCertificatesPage() {
     addSuccess('Link copied to clipboard');
   };
 
+  // ============================================
+  // DOWNLOAD CERTIFICATE (Future)
+  // ============================================
+
   const handleDownload = (certificate: Certificate) => {
     addSuccess('PDF download coming soon!');
   };
 
+  // ============================================
+  // COPY VERIFICATION URL
+  // ============================================
+
   const handleCopyUrl = (url: string) => {
     addSuccess('Verification URL copied to clipboard');
   };
+
+  // ============================================
+  // GET EXPIRY STATUS
+  // ============================================
 
   const getExpiryStatus = (certificate: Certificate) => {
     if (!certificate.expires_at) return { label: 'Never', color: 'text-muted-foreground' };
@@ -879,71 +887,57 @@ export default function AdminCertificatesPage() {
 
   if (isLoading || authLoading) {
     return (
-      <div className="space-y-6 p-4 md:p-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-10 w-32" />
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
-          {[...Array(6)].map((_, i) => (
-            <Skeleton key={i} className="h-20 md:h-24 w-full rounded-2xl" />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-24 w-full" />
           ))}
         </div>
-        <Skeleton className="h-12 w-full rounded-2xl" />
-        <div className="space-y-3">
+        <Skeleton className="h-12 w-full" />
+        <div className="space-y-4">
           {[...Array(5)].map((_, i) => (
-            <Skeleton key={i} className="h-16 md:h-20 w-full rounded-xl" />
+            <Skeleton key={i} className="h-16 w-full" />
           ))}
         </div>
       </div>
     );
   }
 
-  if (!isAdmin) return null;
+  if (!isAdmin) {
+    return null;
+  }
 
   // ============================================
   // MAIN RENDER
   // ============================================
 
   return (
-    <div className="space-y-6 md:space-y-8 max-w-7xl mx-auto p-4 md:p-6">
-      {/* Ambient Background */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
-      </div>
-
+    <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex flex-col gap-4">
-        <Link
-          href="/admin/academy"
-          className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary transition-colors group"
-        >
-          <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" />
-          Back to Academy
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link
+            href="/admin/academy"
+            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors group"
+          >
+            <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" />
+            Back to Academy
+          </Link>
+        </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-3">
-              <div className="p-3 rounded-2xl bg-gradient-to-br from-amber-500/20 to-amber-500/5 border border-amber-500/20 shadow-lg shadow-amber-500/10">
-                <Award className="h-7 w-7 text-amber-500" />
-              </div>
-              <div>
-                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
-                  Certificates
-                </h1>
-                <p className="text-muted-foreground text-sm mt-0.5 flex items-center gap-2">
-                  <span>Manage course certificates</span>
-                  <Badge variant="outline" className="text-[10px] rounded-full px-2 py-0">
-                    {totalCount} total
-                  </Badge>
-                </p>
-              </div>
-            </div>
+            <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+              Certificates
+            </h1>
+            <p className="text-muted-foreground text-sm mt-1">
+              Manage course certificates • {totalCount} total certificates
+            </p>
           </div>
-
           <div className="flex items-center gap-2 flex-wrap">
             <Button
               variant="outline"
@@ -955,22 +949,21 @@ export default function AdminCertificatesPage() {
                 addSuccess('Certificates refreshed');
               }}
               disabled={isRefreshing}
-              className="gap-2 rounded-xl h-10 px-4 bg-card/50 border-border/40 hover:bg-card hover:border-primary/30 transition-all"
+              className="gap-2"
             >
               {isRefreshing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <RefreshCw className="h-4 w-4" />
               )}
-              <span className="hidden sm:inline">Refresh</span>
+              Refresh
             </Button>
             <Button
               onClick={() => setIsIssuingDialogOpen(true)}
-              className="gap-2 rounded-xl h-10 px-5 bg-gradient-to-r from-amber-500 to-amber-600 shadow-lg shadow-amber-500/20 hover:shadow-amber-500/40 transition-all"
+              className="gap-2 shadow-lg shadow-primary/20"
             >
               <Sparkles className="h-4 w-4" />
-              <span className="hidden sm:inline">Issue Certificate</span>
-              <span className="sm:hidden">Issue</span>
+              Issue Certificate
             </Button>
           </div>
         </div>
@@ -978,7 +971,7 @@ export default function AdminCertificatesPage() {
 
       {/* Stats Cards */}
       {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
           <StatsCard
             label="Total Issued"
             value={stats.total}
@@ -1020,91 +1013,102 @@ export default function AdminCertificatesPage() {
         </div>
       )}
 
-      {/* Filters Section */}
-      <Card className="p-4 md:p-6 bg-card/60 backdrop-blur-2xl border border-border/40 shadow-xl rounded-2xl md:rounded-3xl">
+      {/* Filters */}
+      <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col md:flex-row gap-3 md:gap-4">
+          <div className="flex flex-col md:flex-row gap-4">
             <div className="relative flex-1">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search by user, email, course, or certificate..."
+                placeholder="Search by user, email, course, or certificate number..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-11 h-11 rounded-xl bg-background/50 border-border/40 focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
+                className="pl-9 h-10 bg-background/50 border-border/60 rounded-xl focus:ring-2 focus:ring-primary/20"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <div className="w-[140px] sm:w-[160px]">
-                <ChoicesSelect
-                  value={statusFilter}
-                  onChange={(value) => setStatusFilter(value)}
-                  options={STATUS_OPTIONS}
-                  placeholder="Status"
-                  className="h-11"
-                />
-              </div>
+            <div className="flex gap-2 flex-wrap">
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-10 w-[150px] rounded-xl border-border/60 bg-background/50">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATUS_OPTIONS.map((option) => {
+                    const Icon = option.icon;
+                    return (
+                      <SelectItem key={option.value} value={option.value}>
+                        <span className="flex items-center gap-2">
+                          <Icon className="h-3.5 w-3.5" />
+                          {option.label}
+                        </span>
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
 
-              <div className="w-[140px] sm:w-[160px]">
-                <ChoicesSelect
-                  value={courseFilter}
-                  onChange={(value) => setCourseFilter(value)}
-                  options={[
-                    { value: 'all', label: 'All Courses' },
-                    ...courses.map((course) => ({
-                      value: course.id,
-                      label: course.title,
-                    }))
-                  ]}
-                  placeholder="Course"
-                  className="h-11"
-                />
-              </div>
+              <Select value={courseFilter} onValueChange={setCourseFilter}>
+                <SelectTrigger className="h-10 w-[150px] rounded-xl border-border/60 bg-background/50">
+                  <SelectValue placeholder="Course" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Courses</SelectItem>
+                  {courses.map((course) => (
+                    <SelectItem key={course.id} value={course.id}>
+                      {course.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-              <div className="w-[140px] sm:w-[160px]">
-                <ChoicesSelect
-                  value={sortBy}
-                  onChange={(value) => setSortBy(value)}
-                  options={SORT_OPTIONS}
-                  placeholder="Sort by"
-                  className="h-11"
-                />
-              </div>
+              <Select value={sortBy} onValueChange={setSortBy}>
+                <SelectTrigger className="h-10 w-[150px] rounded-xl border-border/60 bg-background/50">
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
+          {/* Active Filters */}
           {(statusFilter !== 'all' || courseFilter !== 'all' || searchQuery) && (
-            <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-border/30">
-              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Active filters:</span>
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/30">
+              <span className="text-xs text-muted-foreground">Active filters:</span>
               {statusFilter !== 'all' && (
-                <Badge variant="secondary" className="text-xs gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                  {STATUS_OPTIONS.find(s => s.value === statusFilter)?.label}
-                  <button onClick={() => setStatusFilter('all')} className="hover:text-destructive transition-colors ml-0.5">
-                    <X className="h-3 w-3" />
+                <Badge variant="secondary" className="text-xs gap-1">
+                  Status: {STATUS_OPTIONS.find(s => s.value === statusFilter)?.label}
+                  <button onClick={() => setStatusFilter('all')}>
+                    <X className="h-3 w-3 ml-1 hover:text-destructive" />
                   </button>
                 </Badge>
               )}
               {courseFilter !== 'all' && (
-                <Badge variant="secondary" className="text-xs gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                  {courses.find(c => c.id === courseFilter)?.title || 'Unknown'}
-                  <button onClick={() => setCourseFilter('all')} className="hover:text-destructive transition-colors ml-0.5">
-                    <X className="h-3 w-3" />
+                <Badge variant="secondary" className="text-xs gap-1">
+                  Course: {courses.find(c => c.id === courseFilter)?.title || 'Unknown'}
+                  <button onClick={() => setCourseFilter('all')}>
+                    <X className="h-3 w-3 ml-1 hover:text-destructive" />
                   </button>
                 </Badge>
               )}
               {searchQuery && (
-                <Badge variant="secondary" className="text-xs gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                  &quot;{searchQuery}&quot;
-                  <button onClick={() => setSearchQuery('')} className="hover:text-destructive transition-colors ml-0.5">
-                    <X className="h-3 w-3" />
+                <Badge variant="secondary" className="text-xs gap-1">
+                  Search: {searchQuery}
+                  <button onClick={() => setSearchQuery('')}>
+                    <X className="h-3 w-3 ml-1 hover:text-destructive" />
                   </button>
                 </Badge>
               )}
@@ -1117,7 +1121,7 @@ export default function AdminCertificatesPage() {
                   setSearchQuery('');
                   setSortBy('newest');
                 }}
-                className="h-7 text-xs text-muted-foreground hover:text-foreground hover:bg-primary/10 transition-all"
+                className="h-6 text-xs text-muted-foreground hover:text-foreground"
               >
                 Clear all
               </Button>
@@ -1126,84 +1130,109 @@ export default function AdminCertificatesPage() {
         </div>
       </Card>
 
-      {/* Certificates List */}
-      <Card className="overflow-hidden bg-card/60 backdrop-blur-2xl border border-border/40 shadow-xl rounded-2xl md:rounded-3xl">
+      {/* Certificates Table */}
+      <Card className="overflow-hidden bg-background/60 backdrop-blur-xl border border-border/50">
         <div className="overflow-x-auto">
-          {certificates.length > 0 ? (
-            certificates.map((certificate) => (
-              <CertificateRow
-                key={certificate.id}
-                certificate={certificate}
-                onView={(cert) => {
-                  setSelectedCertificate(cert);
-                  setIsViewDialogOpen(true);
-                }}
-                onDelete={(cert) => {
-                  setCertificateToDelete(cert);
-                  setDeleteDialogOpen(true);
-                }}
-                onCopy={handleCopyUrl}
-                onShare={handleShare}
-                onDownload={handleDownload}
-              />
-            ))
-          ) : (
-            <div className="py-16 md:py-20 text-center">
-              <div className="flex flex-col items-center gap-4">
-                <div className="h-16 w-16 rounded-full bg-muted/20 flex items-center justify-center">
-                  <Award className="h-8 w-8 text-muted-foreground/40" />
-                </div>
-                <div>
-                  <p className="text-lg font-semibold">No certificates found</p>
-                  <p className="text-sm text-muted-foreground max-w-md mx-auto mt-1">
-                    {searchQuery || statusFilter !== 'all' || courseFilter !== 'all'
-                      ? 'Try adjusting your filters to see more results'
-                      : 'Issue certificates to students who have completed courses'}
-                  </p>
-                </div>
-                {(searchQuery || statusFilter !== 'all' || courseFilter !== 'all') && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setStatusFilter('all');
-                      setCourseFilter('all');
-                      setSearchQuery('');
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border/50 bg-muted/20">
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Certificate
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  User
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Course
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Issued
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Expires
+                </th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {certificates.length > 0 ? (
+                certificates.map((certificate) => (
+                  <CertificateRow
+                    key={certificate.id}
+                    certificate={certificate}
+                    onView={(cert) => {
+                      setSelectedCertificate(cert);
+                      setIsViewDialogOpen(true);
                     }}
-                    className="rounded-xl mt-2"
-                  >
-                    Clear filters
-                  </Button>
-                )}
-                {!searchQuery && statusFilter === 'all' && courseFilter === 'all' && (
-                  <Button
-                    size="sm"
-                    onClick={() => setIsIssuingDialogOpen(true)}
-                    className="rounded-xl mt-2 gap-2 bg-gradient-to-r from-amber-500 to-amber-600 shadow-lg shadow-amber-500/20"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Issue Certificate
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
+                    onDelete={(cert) => {
+                      setCertificateToDelete(cert);
+                      setDeleteDialogOpen(true);
+                    }}
+                    onCopy={handleCopyUrl}
+                    onShare={handleShare}
+                    onDownload={handleDownload}
+                  />
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="px-4 py-12 text-center">
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="h-12 w-12 rounded-full bg-muted/20 flex items-center justify-center">
+                        <Award className="h-6 w-6 text-muted-foreground/60" />
+                      </div>
+                      <p className="text-sm font-medium">No certificates found</p>
+                      <p className="text-xs text-muted-foreground max-w-sm">
+                        {searchQuery || statusFilter !== 'all' || courseFilter !== 'all'
+                          ? 'Try adjusting your filters to see more results'
+                          : 'Issue certificates to students who have completed courses'}
+                      </p>
+                      {(searchQuery || statusFilter !== 'all' || courseFilter !== 'all') && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setStatusFilter('all');
+                            setCourseFilter('all');
+                            setSearchQuery('');
+                          }}
+                          className="mt-2"
+                        >
+                          Clear filters
+                        </Button>
+                      )}
+                      {!searchQuery && statusFilter === 'all' && courseFilter === 'all' && (
+                        <Button
+                          size="sm"
+                          onClick={() => setIsIssuingDialogOpen(true)}
+                          className="mt-2 gap-2"
+                        >
+                          <Plus className="h-4 w-4" />
+                          Issue Certificate
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
-
-        <div className="px-4 md:px-6 py-4 border-t border-border/40 bg-muted/5">
+        <div className="px-4 py-3 border-t border-border/50 bg-muted/10">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
               Showing <span className="font-semibold text-foreground">{certificates.length}</span> of{' '}
               <span className="font-semibold text-foreground">{totalCount}</span> certificates
               {stats && (
-                <> • <span className="text-emerald-500 font-semibold">{stats.active} active</span></>
+                <> • <span className="text-emerald-500">{stats.active} active</span></>
               )}
             </span>
-            <span className="flex items-center gap-4">
-              <span>Last updated: {new Date().toLocaleTimeString()}</span>
-              <Badge variant="outline" className="text-[10px] rounded-full px-2 py-0">
-                {certificates.length > 0 ? 'Live' : 'No data'}
-              </Badge>
+            <span>
+              Last updated: {new Date().toLocaleTimeString()}
             </span>
           </div>
         </div>
@@ -1211,7 +1240,7 @@ export default function AdminCertificatesPage() {
 
       {/* Pagination */}
       {totalCount > ITEMS_PER_PAGE && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 bg-card/40 backdrop-blur-xl rounded-2xl border border-border/40">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">
             Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1} to{' '}
             {Math.min(currentPage * ITEMS_PER_PAGE, totalCount)} of {totalCount} certificates
@@ -1222,9 +1251,9 @@ export default function AdminCertificatesPage() {
               size="sm"
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="gap-1 rounded-xl h-9"
+              className="gap-1"
             >
-              <ChevronUp className="h-4 w-4" />
+              <ChevronUp className="h-3 w-3" />
               Previous
             </Button>
             <Button
@@ -1232,10 +1261,10 @@ export default function AdminCertificatesPage() {
               size="sm"
               onClick={() => setCurrentPage(p => p + 1)}
               disabled={currentPage * ITEMS_PER_PAGE >= totalCount}
-              className="gap-1 rounded-xl h-9"
+              className="gap-1"
             >
               Next
-              <ChevronDown className="h-4 w-4" />
+              <ChevronDown className="h-3 w-3" />
             </Button>
           </div>
         </div>
@@ -1243,10 +1272,10 @@ export default function AdminCertificatesPage() {
 
       {/* Issue Certificate Dialog */}
       <Dialog open={isIssuingDialogOpen} onOpenChange={setIsIssuingDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-xl">
-              <Sparkles className="h-5 w-5 text-amber-500" />
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-primary" />
               Issue Certificate
             </DialogTitle>
             <DialogDescription>
@@ -1260,40 +1289,58 @@ export default function AdminCertificatesPage() {
               <Label className="text-sm font-semibold">
                 User <span className="text-destructive">*</span>
               </Label>
-              <ChoicesSelect
+              <Select
                 value={issueFormData.user_id}
-                onChange={(value) => setIssueFormData(prev => ({ ...prev, user_id: value }))}
-                options={users.map((user) => ({
-                  value: user.id,
-                  label: user.full_name || user.email,
-                }))}
-                placeholder="Select a user..."
-                className="h-11"
-              />
+                onValueChange={(value) => setIssueFormData(prev => ({ ...prev, user_id: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a user..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {users.map((user) => (
+                    <SelectItem key={user.id} value={user.id}>
+                      <span className="flex items-center gap-2">
+                        <span className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-primary text-[10px]">
+                          {getInitials(user.full_name || user.email)}
+                        </span>
+                        {user.full_name || user.email}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-2">
               <Label className="text-sm font-semibold">
                 Course <span className="text-destructive">*</span>
               </Label>
-              <ChoicesSelect
+              <Select
                 value={issueFormData.course_id}
-                onChange={(value) => setIssueFormData(prev => ({ ...prev, course_id: value }))}
-                options={courses.map((course) => ({
-                  value: course.id,
-                  label: course.title,
-                }))}
-                placeholder="Select a course..."
-                className="h-11"
-              />
+                onValueChange={(value) => setIssueFormData(prev => ({ ...prev, course_id: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a course..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {courses.map((course) => (
+                    <SelectItem key={course.id} value={course.id}>
+                      <span className="flex items-center gap-2">
+                        <BookOpen className="h-3.5 w-3.5 text-muted-foreground" />
+                        {course.title}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
-            <div className="bg-muted/30 p-4 rounded-2xl border border-border/40 text-xs text-muted-foreground space-y-1.5">
-              <p className="flex items-center gap-1.5 font-medium text-foreground">
-                <Info className="h-4 w-4 text-primary" />
+            <div className="bg-muted/30 p-3 rounded-lg text-xs text-muted-foreground space-y-1">
+              <p className="flex items-center gap-1">
+                <Info className="h-3.5 w-3.5 text-primary" />
                 Certificate Details:
               </p>
-              <ul className="list-disc list-inside space-y-0.5 ml-2 text-muted-foreground">
+              <ul className="list-disc list-inside space-y-0.5 ml-2">
                 <li>Unique certificate number: AIS-XXXX-XXXX</li>
                 <li>Public verification URL generated</li>
                 <li>Valid for 90 days from issuance</li>
@@ -1303,10 +1350,10 @@ export default function AdminCertificatesPage() {
           </div>
 
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setIsIssuingDialogOpen(false)} className="rounded-xl">
+            <Button variant="outline" onClick={() => setIsIssuingDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleIssueCertificate} disabled={isIssuing} className="rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 shadow-lg shadow-amber-500/20">
+            <Button onClick={handleIssueCertificate} disabled={isIssuing}>
               {isIssuing ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -1325,31 +1372,32 @@ export default function AdminCertificatesPage() {
 
       {/* View Certificate Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="sm:max-w-lg rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+        <DialogContent className="sm:max-w-lg">
           {selectedCertificate && (
             <>
               <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-xl">
-                  <Award className="h-5 w-5 text-amber-500" />
+                <DialogTitle className="flex items-center gap-2">
+                  <Award className="h-5 w-5 text-primary" />
                   Certificate Details
                 </DialogTitle>
               </DialogHeader>
 
-              <div className="space-y-5 py-4 max-h-[70vh] overflow-y-auto px-1">
-                <div className="p-6 text-center bg-gradient-to-br from-amber-500/5 via-background to-amber-500/5 rounded-2xl border border-amber-500/20">
-                  <div className="h-16 w-16 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto mb-3">
-                    <Award className="h-8 w-8 text-amber-500" />
+              <div className="space-y-4 py-4">
+                {/* Certificate Preview */}
+                <div className="p-6 text-center bg-gradient-to-br from-primary/5 via-background to-primary/5 rounded-xl border border-primary/20">
+                  <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
+                    <Award className="h-8 w-8 text-primary" />
                   </div>
-                  <h3 className="font-bold text-lg font-mono">{selectedCertificate.certificate_number}</h3>
+                  <h3 className="font-bold text-lg">{selectedCertificate.certificate_number}</h3>
                   <p className="text-sm text-muted-foreground">Certificate Number</p>
                   {selectedCertificate.verification_url && (
                     <div className="mt-2 flex items-center justify-center gap-2 text-xs">
                       <button
-                        onClick={copyShareLink}
+                        onClick={() => copyShareLink()}
                         className="text-primary hover:underline flex items-center gap-1"
                       >
                         <Copy className="h-3 w-3" />
-                        Copy link
+                        Copy verification link
                       </button>
                     </div>
                   )}
@@ -1357,28 +1405,29 @@ export default function AdminCertificatesPage() {
 
                 <Separator />
 
+                {/* Details Grid */}
                 <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">User</p>
+                  <div>
+                    <p className="text-xs text-muted-foreground">User</p>
                     <div className="flex items-center gap-2 mt-1">
                       <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-primary text-[10px] font-medium">
                         {getInitials(selectedCertificate.user_name || 'Unknown')}
                       </div>
-                      <p className="font-medium truncate">{selectedCertificate.user_name}</p>
+                      <p className="font-medium">{selectedCertificate.user_name}</p>
                     </div>
-                    <p className="text-xs text-muted-foreground truncate">{selectedCertificate.user_email}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{selectedCertificate.user_email}</p>
                   </div>
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Course</p>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Course</p>
                     <p className="font-medium">{selectedCertificate.course_title}</p>
                     {selectedCertificate.course_level && (
-                      <Badge variant="outline" className="text-[10px] mt-0.5 rounded-full">
+                      <Badge variant="outline" className="text-[10px] mt-0.5">
                         {selectedCertificate.course_level}
                       </Badge>
                     )}
                   </div>
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Issued</p>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Issued</p>
                     <p className="font-medium">
                       {new Date(selectedCertificate.issued_at).toLocaleDateString()}
                     </p>
@@ -1386,9 +1435,10 @@ export default function AdminCertificatesPage() {
                       {formatDistanceToNow(new Date(selectedCertificate.issued_at), { addSuffix: true })}
                     </p>
                   </div>
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Status</p>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Status</p>
                     <div className="mt-1">
+                      {/* ✅ FIXED: getStatusBadge is now defined globally */}
                       {getStatusBadge(selectedCertificate)}
                     </div>
                     {selectedCertificate.expires_at && (
@@ -1401,11 +1451,12 @@ export default function AdminCertificatesPage() {
 
                 <Separator />
 
+                {/* Actions */}
                 <div className="flex flex-col gap-2">
                   <Button
                     variant="outline"
                     size="sm"
-                    className="w-full gap-2 rounded-xl"
+                    className="w-full gap-2"
                     onClick={() => {
                       if (selectedCertificate.verification_url) {
                         navigator.clipboard.writeText(selectedCertificate.verification_url);
@@ -1421,7 +1472,7 @@ export default function AdminCertificatesPage() {
                     target="_blank"
                     className="w-full"
                   >
-                    <Button variant="outline" size="sm" className="w-full gap-2 rounded-xl">
+                    <Button variant="outline" size="sm" className="w-full gap-2">
                       <ExternalLink className="h-4 w-4" />
                       View on Site
                     </Button>
@@ -1430,7 +1481,7 @@ export default function AdminCertificatesPage() {
               </div>
 
               <DialogFooter>
-                <Button variant="outline" onClick={() => setIsViewDialogOpen(false)} className="rounded-xl">
+                <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>
                   Close
                 </Button>
               </DialogFooter>
@@ -1441,9 +1492,9 @@ export default function AdminCertificatesPage() {
 
       {/* Share Dialog */}
       <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-xl">
+            <DialogTitle className="flex items-center gap-2">
               <Share2 className="h-5 w-5 text-primary" />
               Share Certificate
             </DialogTitle>
@@ -1453,15 +1504,17 @@ export default function AdminCertificatesPage() {
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            <div className="p-4 bg-muted/20 rounded-2xl border border-border/40">
-              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Verification Link</p>
-              <p className="text-sm font-mono break-all">{shareUrl}</p>
+            <div className="flex items-center gap-3">
+              <div className="flex-1 p-3 bg-muted/20 rounded-lg border border-border/50">
+                <p className="text-xs text-muted-foreground mb-1">Verification Link</p>
+                <p className="text-sm font-mono break-all">{shareUrl}</p>
+              </div>
             </div>
 
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                className="flex-1 gap-2 rounded-xl"
+                className="flex-1 gap-2"
                 onClick={copyShareLink}
               >
                 <Copy className="h-4 w-4" />
@@ -1469,7 +1522,7 @@ export default function AdminCertificatesPage() {
               </Button>
               <Button
                 variant="outline"
-                className="flex-1 gap-2 rounded-xl"
+                className="flex-1 gap-2"
                 onClick={() => {
                   if (selectedCertificate) {
                     window.open(`/academy/certificate/verify/${selectedCertificate.certificate_number}`, '_blank');
@@ -1483,7 +1536,7 @@ export default function AdminCertificatesPage() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsShareDialogOpen(false)} className="rounded-xl">
+            <Button variant="outline" onClick={() => setIsShareDialogOpen(false)}>
               Close
             </Button>
           </DialogFooter>
@@ -1492,40 +1545,35 @@ export default function AdminCertificatesPage() {
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent className="rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-3 text-xl">
-              <div className="p-2 rounded-xl bg-destructive/10 text-destructive">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
               Delete Certificate
             </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-2">
-              <p>
-                Are you sure you want to delete the certificate for{' '}
-                <span className="font-semibold text-foreground">{certificateToDelete?.user_name}</span> in{' '}
-                <span className="font-semibold text-foreground">{certificateToDelete?.course_title}</span>?
-              </p>
-              <p className="text-sm text-muted-foreground/80">
+            <AlertDialogDescription>
+              Are you sure you want to delete the certificate for "{certificateToDelete?.user_name}" in "{certificateToDelete?.course_title}"?
+              <br />
+              <span className="text-muted-foreground text-sm">
                 This action cannot be undone. The verification link will no longer work.
-              </p>
+              </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteCertificate}
               disabled={isDeleting}
-              className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90 gap-2"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isDeleting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                   Deleting...
                 </>
               ) : (
                 <>
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4 mr-2" />
                   Delete Certificate
                 </>
               )}
