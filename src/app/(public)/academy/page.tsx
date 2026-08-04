@@ -83,7 +83,7 @@ import {
   List as ListIcon,
   ListOrdered,
   Quote,
-  Code,
+  Code as CodeIcon,
   Link as LinkIcon,
   Image as ImageIcon,
   Video,
@@ -99,7 +99,6 @@ import {
   FileSearch,
   FileText as FileTextIcon,
   FileSpreadsheet as FileSpreadsheetIcon,
-  Code as CodeIcon,
   Image as ImageIcon2,
   Video as VideoIcon,
   Music as MusicIcon,
@@ -135,7 +134,29 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useCountry } from '@/providers/country-provider';
-import { formatCurrency, getInitials } from '@/lib/utils';
+
+// =============================================
+// UTILITY FUNCTIONS
+// =============================================
+
+const formatCurrency = (amount: number, currency: string = 'USD'): string => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
+const getInitials = (name: string): string => {
+  if (!name) return '?';
+  return name
+    .split(' ')
+    .map(word => word[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+};
 
 // =============================================
 // TYPES
