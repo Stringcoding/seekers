@@ -5,11 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft,
-  Settings,
-  Save,
-  X,
-  RefreshCw,
-  Settings,
+  Settings as SettingsIcon,
   Save,
   X,
   RefreshCw,
@@ -72,13 +68,8 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+// ✅ Using Choices.js instead of shadcn Select
+import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Tabs,
   TabsContent,
@@ -111,12 +102,11 @@ import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
 // ============================================
-// TYPES - MATCHING YOUR SCHEMA
+// TYPES
 // ============================================
 
 interface PlatformSettings {
   id?: string;
-  // General Settings
   site_name: string;
   site_description: string;
   site_url: string;
@@ -125,8 +115,6 @@ interface PlatformSettings {
   contact_email: string;
   support_email: string;
   admin_email: string;
-
-  // Feature Flags
   enable_registration: boolean;
   enable_job_posting: boolean;
   enable_talent_pool: boolean;
@@ -135,8 +123,6 @@ interface PlatformSettings {
   enable_analytics: boolean;
   enable_referrals: boolean;
   enable_community: boolean;
-
-  // Job Settings
   default_job_status: string;
   job_approval_required: boolean;
   max_job_duration_days: number;
@@ -144,16 +130,12 @@ interface PlatformSettings {
   urgent_job_price: number;
   referral_commission_rate: number;
   max_jobs_per_company: number;
-
-  // Notification Settings
   admin_notification_email: string;
   job_alert_frequency: string;
   application_notification: boolean;
   new_user_notification: boolean;
   weekly_report_enabled: boolean;
   monthly_report_enabled: boolean;
-
-  // Security Settings
   require_email_verification: boolean;
   session_timeout_minutes: number;
   max_login_attempts: number;
@@ -162,8 +144,6 @@ interface PlatformSettings {
   two_factor_auth: boolean;
   ip_whitelist_enabled: boolean;
   ip_whitelist: string[];
-
-  // Branding
   primary_color: string;
   secondary_color: string;
   accent_color: string;
@@ -172,43 +152,28 @@ interface PlatformSettings {
   logo_dark: string;
   favicon_url: string;
   og_image: string;
-
-  // Maintenance
   maintenance_mode: boolean;
   maintenance_message: string;
   allow_admin_access: boolean;
   maintenance_until: string | null;
-
-  // Integration
   google_analytics_id: string;
   fb_pixel_id: string;
   linkedin_insight_id: string;
-
-  // Social Links
   twitter_url: string;
   linkedin_url: string;
   github_url: string;
   youtube_url: string;
-
-  // SEO
   meta_title: string;
   meta_description: string;
   meta_keywords: string;
   robots_txt: string;
-
-  // API
   api_rate_limit: number;
   api_key_enabled: boolean;
-
-  // Backup
   backup_enabled: boolean;
   backup_frequency: string;
   backup_retention_days: number;
-
-  // Audit
   audit_log_enabled: boolean;
   audit_log_retention_days: number;
-
   created_at?: string;
   updated_at?: string;
 }
@@ -224,20 +189,20 @@ interface AuditLogEntry {
 }
 
 // ============================================
-// CONSTANTS
+// CONSTANTS - For Choices.js
 // ============================================
 
 const COLOR_OPTIONS = [
-  { value: '#0013f6', label: 'Primary Blue' },
-  { value: '#7c3aed', label: 'Purple Glow' },
-  { value: '#059669', label: 'Emerald Tech' },
-  { value: '#dc2626', label: 'Crimson' },
-  { value: '#ea580c', label: 'Cyber Orange' },
-  { value: '#db2777', label: 'Neon Pink' },
-  { value: '#2563eb', label: 'Royal Blue' },
-  { value: '#0d9488', label: 'Teal Quantum' },
-  { value: '#f59e0b', label: 'Golden Amber' },
-  { value: '#6366f1', label: 'Indigo Violet' },
+  { value: '#0013f6', label: '🔵 Primary Blue' },
+  { value: '#7c3aed', label: '🟣 Purple Glow' },
+  { value: '#059669', label: '🟢 Emerald Tech' },
+  { value: '#dc2626', label: '🔴 Crimson' },
+  { value: '#ea580c', label: '🟠 Cyber Orange' },
+  { value: '#db2777', label: '🩷 Neon Pink' },
+  { value: '#2563eb', label: '🔵 Royal Blue' },
+  { value: '#0d9488', label: '🩵 Teal Quantum' },
+  { value: '#f59e0b', label: '🟡 Golden Amber' },
+  { value: '#6366f1', label: '🟣 Indigo Violet' },
 ];
 
 const FONT_OPTIONS = [
@@ -252,16 +217,22 @@ const FONT_OPTIONS = [
 ];
 
 const JOB_STATUS_OPTIONS = [
-  { value: 'published', label: 'Published (Instant)' },
-  { value: 'pending', label: 'Pending Review' },
-  { value: 'draft', label: 'Draft Mode' },
+  { value: 'published', label: '🚀 Published (Instant)' },
+  { value: 'pending', label: '⏳ Pending Review' },
+  { value: 'draft', label: '✏️ Draft Mode' },
 ];
 
 const ALERT_FREQUENCY_OPTIONS = [
-  { value: 'instant', label: 'Real-time / Instant' },
-  { value: 'hourly', label: 'Hourly Digest' },
-  { value: 'daily', label: 'Daily Briefing' },
-  { value: 'weekly', label: 'Weekly Overview' },
+  { value: 'instant', label: '⚡ Real-time / Instant' },
+  { value: 'hourly', label: '🕐 Hourly Digest' },
+  { value: 'daily', label: '📅 Daily Briefing' },
+  { value: 'weekly', label: '📊 Weekly Overview' },
+];
+
+const BACKUP_FREQUENCY_OPTIONS = [
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
 ];
 
 // ============================================
@@ -284,7 +255,6 @@ export default function AdminSettingsPage() {
     contact_email: 'contact@aiseeker.com',
     support_email: 'support@aiseeker.com',
     admin_email: 'admin@aiseeker.com',
-
     enable_registration: true,
     enable_job_posting: true,
     enable_talent_pool: true,
@@ -293,7 +263,6 @@ export default function AdminSettingsPage() {
     enable_analytics: true,
     enable_referrals: true,
     enable_community: false,
-
     default_job_status: 'published',
     job_approval_required: false,
     max_job_duration_days: 30,
@@ -301,14 +270,12 @@ export default function AdminSettingsPage() {
     urgent_job_price: 49,
     referral_commission_rate: 10,
     max_jobs_per_company: 50,
-
     admin_notification_email: 'admin@aiseeker.com',
     job_alert_frequency: 'daily',
     application_notification: true,
     new_user_notification: true,
     weekly_report_enabled: true,
     monthly_report_enabled: true,
-
     require_email_verification: true,
     session_timeout_minutes: 60,
     max_login_attempts: 5,
@@ -317,7 +284,6 @@ export default function AdminSettingsPage() {
     two_factor_auth: false,
     ip_whitelist_enabled: false,
     ip_whitelist: [],
-
     primary_color: '#0013f6',
     secondary_color: '#6b7280',
     accent_color: '#f59e0b',
@@ -326,33 +292,26 @@ export default function AdminSettingsPage() {
     logo_dark: '',
     favicon_url: '',
     og_image: '',
-
     maintenance_mode: false,
     maintenance_message: 'We are currently performing scheduled system updates. Please check back shortly.',
     allow_admin_access: true,
     maintenance_until: null,
-
     google_analytics_id: '',
     fb_pixel_id: '',
     linkedin_insight_id: '',
-
     twitter_url: '',
     linkedin_url: '',
     github_url: '',
     youtube_url: '',
-
     meta_title: '',
     meta_description: '',
     meta_keywords: '',
     robots_txt: '',
-
     api_rate_limit: 100,
     api_key_enabled: false,
-
     backup_enabled: false,
     backup_frequency: 'daily',
     backup_retention_days: 30,
-
     audit_log_enabled: true,
     audit_log_retention_days: 90,
   });
@@ -971,19 +930,13 @@ export default function AdminSettingsPage() {
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Default Initial Job Status
                         </label>
-                        <Select
+                        <ChoicesSelect
                           value={settings.default_job_status}
-                          onValueChange={(value) => handleChange('default_job_status', value)}
-                        >
-                          <SelectTrigger className="rounded-xl border-border/50 bg-background/50">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {JOB_STATUS_OPTIONS.map((opt) => (
-                              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          onChange={(value) => handleChange('default_job_status', value)}
+                          options={JOB_STATUS_OPTIONS}
+                          placeholder="Select status..."
+                          className="h-11"
+                        />
                       </div>
                       <div className="space-y-1.5">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1090,19 +1043,13 @@ export default function AdminSettingsPage() {
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Job Alert Cadence
                         </label>
-                        <Select
+                        <ChoicesSelect
                           value={settings.job_alert_frequency}
-                          onValueChange={(value) => handleChange('job_alert_frequency', value)}
-                        >
-                          <SelectTrigger className="rounded-xl border-border/50 bg-background/50">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {ALERT_FREQUENCY_OPTIONS.map((opt) => (
-                              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          onChange={(value) => handleChange('job_alert_frequency', value)}
+                          options={ALERT_FREQUENCY_OPTIONS}
+                          placeholder="Select frequency..."
+                          className="h-11"
+                        />
                       </div>
                     </div>
 
@@ -1303,19 +1250,13 @@ export default function AdminSettingsPage() {
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Font Family
                       </label>
-                      <Select
+                      <ChoicesSelect
                         value={settings.font_family}
-                        onValueChange={(value) => handleChange('font_family', value)}
-                      >
-                        <SelectTrigger className="rounded-xl border-border/50 bg-background/50">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {FONT_OPTIONS.map((font) => (
-                            <SelectItem key={font.value} value={font.value}>{font.label}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        onChange={(value) => handleChange('font_family', value)}
+                        options={FONT_OPTIONS}
+                        placeholder="Select font..."
+                        className="h-11"
+                      />
                     </div>
 
                     <div className="grid sm:grid-cols-2 gap-4 pt-2">
