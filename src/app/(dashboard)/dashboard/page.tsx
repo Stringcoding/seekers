@@ -1,5 +1,3 @@
-// app/(dashboard)/dashboard/page.tsx
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -131,7 +129,7 @@ import { useCountry } from '@/providers/country-provider';
 // UTILITY FUNCTIONS
 // ============================================
 
-function formatDistanceToNow(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
+function formatTimeAgo(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
   if (!date) return 'Unknown';
   try {
     const d = typeof date === 'string' ? new Date(date) : date;
@@ -300,33 +298,37 @@ function StatsCard({ label, value, icon, color, onClick, subValue, trend }: Stat
   return (
     <Card
       className={cn(
-        "p-4 sm:p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm relative overflow-hidden group active:scale-[0.98]",
+        "p-4 sm:p-5 bg-card/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm relative overflow-hidden group active:scale-[0.98]",
         onClick && "cursor-pointer"
       )}
       onClick={onClick}
     >
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground truncate">{label}</span>
-        <div className={cn(
-          "p-2 rounded-xl border group-hover:scale-110 transition-transform shrink-0",
-          color
-        )}>
-          {icon}
+      <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+      
+      <div className="relative z-10">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground truncate">{label}</span>
+          <div className={cn(
+            "p-2 rounded-xl border group-hover:scale-110 transition-transform shrink-0",
+            color
+          )}>
+            {icon}
+          </div>
         </div>
+        <div className="text-2xl sm:text-3xl font-bold tracking-tight mt-2 sm:mt-3">{value}</div>
+        {subValue && (
+          <span className="text-[11px] sm:text-xs text-muted-foreground mt-1 sm:mt-2 block truncate">{subValue}</span>
+        )}
+        {trend !== undefined && (
+          <div className={cn(
+            "flex items-center gap-0.5 text-xs mt-1",
+            trend > 0 ? "text-emerald-500" : "text-rose-500"
+          )}>
+            {trend > 0 ? <ArrowUpRight className="h-3 w-3 shrink-0" /> : <ArrowDownRight className="h-3 w-3 shrink-0" />}
+            <span className="truncate">{Math.abs(trend)}% from last month</span>
+          </div>
+        )}
       </div>
-      <div className="text-2xl sm:text-3xl font-bold tracking-tight mt-2 sm:mt-3">{value}</div>
-      {subValue && (
-        <span className="text-[11px] sm:text-xs text-muted-foreground mt-1 sm:mt-2 block truncate">{subValue}</span>
-      )}
-      {trend !== undefined && (
-        <div className={cn(
-          "flex items-center gap-0.5 text-xs mt-1",
-          trend > 0 ? "text-emerald-500" : "text-rose-500"
-        )}>
-          {trend > 0 ? <ArrowUpRight className="h-3 w-3 shrink-0" /> : <ArrowDownRight className="h-3 w-3 shrink-0" />}
-          <span className="truncate">{Math.abs(trend)}% from last month</span>
-        </div>
-      )}
     </Card>
   );
 }
@@ -364,7 +366,7 @@ export default function DashboardPage() {
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
 
   // ============================================
-  // FETCH DASHBOARD DATA
+  // 🚀 OPTIMIZED: FETCH DASHBOARD DATA
   // ============================================
 
   const fetchDashboardData = useCallback(async () => {
@@ -383,22 +385,11 @@ export default function DashboardPage() {
       if (profileError) throw profileError;
       setProfile(profileData);
 
-      // 2. Fetch stats
-      const [
-        savedCount,
-        appCount,
-        pendingCount,
-        reviewedCount,
-        successCount,
-        unreadCount,
-      ] = await Promise.all([
-        supabase.from('saved_jobs').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
-        supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
-        supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'pending'),
-        supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'reviewed'),
-        supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).in('status', ['hired', 'accepted']),
-        supabase.from('notifications').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('is_read', false),
-      ]);
+      // 2. 🚀 OPTIMIZED: Fetch all stats with ONE RPC call
+      const { data: statsData, error: statsError } = await supabase
+        .rpc('get_user_dashboard_stats', { p_user_id: user.id });
+
+      if (statsError) throw statsError;
 
       // Calculate profile completion
       const fields = [
@@ -415,16 +406,90 @@ export default function DashboardPage() {
       const completion = Math.round((filled / fields.length) * 100);
 
       setStats({
-        savedJobsCount: savedCount.count || 0,
-        applicationsCount: appCount.count || 0,
-        pendingApplications: pendingCount.count || 0,
-        reviewedApplications: reviewedCount.count || 0,
-        successfulApplications: successCount.count || 0,
-        unreadNotifications: unreadCount.count || 0,
+        savedJobsCount: statsData?.saved_jobs_count || 0,
+        applicationsCount: statsData?.applications_count || 0,
+        pendingApplications: statsData?.pending_applications || 0,
+        reviewedApplications: statsData?.reviewed_applications || 0,
+        successfulApplications: statsData?.successful_applications || 0,
+        unreadNotifications: statsData?.unread_notifications || 0,
         profileCompletion: completion,
       });
 
-      // 3. Fetch saved jobs
+      // 3. 🚀 OPTIMIZED: Fetch recent activity with RPC
+      const { data: activityData, error: activityError } = await supabase
+        .rpc('get_user_recent_activity', { 
+          p_user_id: user.id,
+          p_limit: 5 
+        });
+
+      if (activityError) throw activityError;
+      setRecentActivity(activityData || []);
+
+      // 4. 🚀 OPTIMIZED: Fetch recommended jobs from view
+      const { data: recommendedData, error: recommendedError } = await supabase
+        .from('recommended_jobs')
+        .select('*')
+        .limit(3);
+
+      if (recommendedError) throw recommendedError;
+      
+      if (recommendedData && recommendedData.length > 0) {
+        setRecommendedJobs(recommendedData);
+      } else {
+        // Fallback mock data
+        setRecommendedJobs([
+          {
+            id: '1',
+            title: 'AI Training Specialist & Evaluation',
+            slug: 'ai-training-specialist',
+            company: 'Mercor',
+            company_id: '1',
+            location: 'Remote',
+            salary: '$45 – $65 / hr',
+            salary_min: 45,
+            salary_max: 65,
+            salary_currency: 'USD',
+            is_remote: true,
+            is_featured: true,
+            type: 'contract',
+            match_score: 92,
+          },
+          {
+            id: '2',
+            title: 'Prompt Engineering & Code Auditor',
+            slug: 'prompt-engineering-code-auditor',
+            company: 'Turing',
+            company_id: '2',
+            location: 'Remote',
+            salary: '$120,000 – $150,000 / yr',
+            salary_min: 120000,
+            salary_max: 150000,
+            salary_currency: 'USD',
+            is_remote: true,
+            is_featured: false,
+            type: 'full-time',
+            match_score: 85,
+          },
+          {
+            id: '3',
+            title: 'Data Annotation Project Lead',
+            slug: 'data-annotation-project-lead',
+            company: 'Scale AI',
+            company_id: '3',
+            location: 'San Francisco, CA',
+            salary: '$90,000 – $110,000 / yr',
+            salary_min: 90000,
+            salary_max: 110000,
+            salary_currency: 'USD',
+            is_remote: false,
+            is_featured: false,
+            type: 'full-time',
+            match_score: 78,
+          },
+        ]);
+      }
+
+      // 5. Fetch saved jobs
       const { data: savedJobsData, error: savedJobsError } = await supabase
         .from('saved_jobs')
         .select(`
@@ -482,7 +547,7 @@ export default function DashboardPage() {
       });
       setSavedJobs(transformedSavedJobs);
 
-      // 4. Fetch recent applications
+      // 6. Fetch recent applications
       const { data: applicationsData, error: applicationsError } = await supabase
         .from('applications')
         .select(`
@@ -542,7 +607,7 @@ export default function DashboardPage() {
       });
       setRecentApplications(transformedApplications);
 
-      // 5. Fetch notifications
+      // 7. Fetch notifications
       const { data: notificationsData, error: notificationsError } = await supabase
         .from('notifications')
         .select('*')
@@ -553,69 +618,6 @@ export default function DashboardPage() {
 
       if (notificationsError) throw notificationsError;
       setNotifications(notificationsData || []);
-
-      // 6. Fetch recent activity
-      const { data: activityData, error: activityError } = await supabase
-        .from('user_activity')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(5);
-
-      if (activityError) throw activityError;
-      setRecentActivity(activityData || []);
-
-      // 7. Fetch recommended jobs (mock fallback)
-      setRecommendedJobs([
-        {
-          id: '1',
-          title: 'AI Training Specialist & Evaluation',
-          slug: 'ai-training-specialist',
-          company: 'Mercor',
-          company_id: '1',
-          location: 'Remote',
-          salary: '$45 – $65 / hr',
-          salary_min: 45,
-          salary_max: 65,
-          salary_currency: 'USD',
-          is_remote: true,
-          is_featured: true,
-          type: 'contract',
-          match_score: 92,
-        },
-        {
-          id: '2',
-          title: 'Prompt Engineering & Code Auditor',
-          slug: 'prompt-engineering-code-auditor',
-          company: 'Turing',
-          company_id: '2',
-          location: 'Remote',
-          salary: '$120,000 – $150,000 / yr',
-          salary_min: 120000,
-          salary_max: 150000,
-          salary_currency: 'USD',
-          is_remote: true,
-          is_featured: false,
-          type: 'full-time',
-          match_score: 85,
-        },
-        {
-          id: '3',
-          title: 'Data Annotation Project Lead',
-          slug: 'data-annotation-project-lead',
-          company: 'Scale AI',
-          company_id: '3',
-          location: 'San Francisco, CA',
-          salary: '$90,000 – $110,000 / yr',
-          salary_min: 90000,
-          salary_max: 110000,
-          salary_currency: 'USD',
-          is_remote: false,
-          is_featured: false,
-          type: 'full-time',
-          match_score: 78,
-        },
-      ]);
 
     } catch (error: any) {
       console.error('Error fetching dashboard data:', error);
@@ -713,7 +715,7 @@ export default function DashboardPage() {
 
   const getTimeAgo = (date: string) => {
     try {
-      return formatDistanceToNow(date, { addSuffix: true });
+      return formatTimeAgo(date, { addSuffix: true });
     } catch {
       return 'Unknown';
     }
@@ -1023,39 +1025,46 @@ export default function DashboardPage() {
                   </div>
 
                   <div className="space-y-4">
-                    {recommendedJobs.map((job) => (
-                      <div key={job.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1">
-                            <h4 className="font-semibold text-sm truncate">{job.title}</h4>
-                            <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                              {job.company} • {job.is_remote ? 'Remote' : job.location || 'On-site'}
-                            </p>
-                            <div className="flex items-center gap-2 mt-2 flex-wrap">
-                              <p className="text-xs font-semibold text-primary">{job.salary}</p>
-                              <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[10px]">
-                                {job.match_score}% Match
-                              </Badge>
-                              {job.is_featured && (
-                                <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/20 text-[10px]">
-                                  Featured
+                    {recommendedJobs.length > 0 ? (
+                      recommendedJobs.map((job) => (
+                        <div key={job.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <h4 className="font-semibold text-sm truncate">{job.title}</h4>
+                              <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                                {job.company} • {job.is_remote ? 'Remote' : job.location || 'On-site'}
+                              </p>
+                              <div className="flex items-center gap-2 mt-2 flex-wrap">
+                                <p className="text-xs font-semibold text-primary">{job.salary}</p>
+                                <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[10px]">
+                                  {job.match_score}% Match
                                 </Badge>
-                              )}
+                                {job.is_featured && (
+                                  <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/20 text-[10px]">
+                                    Featured
+                                  </Badge>
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                        <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
-                          <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
-                            <Button size="sm" className="w-full sm:w-auto rounded-xl h-8 text-xs gap-1">
-                              <Eye className="h-3.5 w-3.5" /> View
+                          <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
+                            <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
+                              <Button size="sm" className="w-full sm:w-auto rounded-xl h-8 text-xs gap-1">
+                                <Eye className="h-3.5 w-3.5" /> View
+                              </Button>
+                            </Link>
+                            <Button size="sm" variant="outline" className="flex-1 sm:flex-none rounded-xl h-8 text-xs gap-1 border-border/60">
+                              <Bookmark className="h-3.5 w-3.5" /> Save
                             </Button>
-                          </Link>
-                          <Button size="sm" variant="outline" className="flex-1 sm:flex-none rounded-xl h-8 text-xs gap-1 border-border/60">
-                            <Bookmark className="h-3.5 w-3.5" /> Save
-                          </Button>
+                          </div>
                         </div>
+                      ))
+                    ) : (
+                      <div className="text-center py-8 text-sm text-muted-foreground">
+                        <Rocket className="h-8 w-8 mx-auto text-muted-foreground/40 mb-2" />
+                        No recommended jobs at the moment
                       </div>
-                    ))}
+                    )}
                   </div>
                 </Card>
               </div>
