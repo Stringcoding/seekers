@@ -68,7 +68,6 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
-// ✅ Using Choices.js instead of shadcn Select
 import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Tabs,
@@ -189,7 +188,7 @@ interface AuditLogEntry {
 }
 
 // ============================================
-// CONSTANTS - For Choices.js
+// CONSTANTS
 // ============================================
 
 const COLOR_OPTIONS = [
@@ -283,7 +282,7 @@ export default function AdminSettingsPage() {
     require_strong_password: true,
     two_factor_auth: false,
     ip_whitelist_enabled: false,
-    ip_whitelist: [],
+    ip_whitelist: [], // ✅ Always initialize as array
     primary_color: '#0013f6',
     secondary_color: '#6b7280',
     accent_color: '#f59e0b',
@@ -364,7 +363,12 @@ export default function AdminSettingsPage() {
         .maybeSingle();
 
       if (data && !error) {
-        setSettings((prev) => ({ ...prev, ...data }));
+        // ✅ Ensure ip_whitelist is always an array
+        setSettings((prev) => ({
+          ...prev,
+          ...data,
+          ip_whitelist: data.ip_whitelist || [],
+        }));
       }
     } catch (error: any) {
       console.error('Error fetching settings:', error);
@@ -509,8 +513,9 @@ export default function AdminSettingsPage() {
   };
 
   const handleAddIpWhitelist = () => {
-    if (newIpAddress.trim() && !settings.ip_whitelist.includes(newIpAddress.trim())) {
-      handleChange('ip_whitelist', [...settings.ip_whitelist, newIpAddress.trim()]);
+    const trimmed = newIpAddress.trim();
+    if (trimmed && !settings.ip_whitelist.includes(trimmed)) {
+      handleChange('ip_whitelist', [...settings.ip_whitelist, trimmed]);
       setNewIpAddress('');
     }
   };
@@ -520,6 +525,10 @@ export default function AdminSettingsPage() {
   };
 
   const handleChange = (field: keyof PlatformSettings, value: any) => {
+    // ✅ Ensure ip_whitelist is always an array
+    if (field === 'ip_whitelist' && !Array.isArray(value)) {
+      value = [];
+    }
     setSettings((prev) => ({ ...prev, [field]: value }));
   };
 
