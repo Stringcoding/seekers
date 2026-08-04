@@ -4,17 +4,27 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  Crown,
+  // Navigation & Actions
   ArrowLeft,
   Save,
   Loader2,
   AlertCircle,
   Plus,
   X,
-  Image as ImageIcon,
-  Upload,
   Trash2,
   Sparkles,
+  Eye,
+  EyeOff,
+  Copy,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  ChevronRight,
+  
+  // Core UI Icons
+  Crown,
+  Image as ImageIcon,
+  Upload,
   Clock,
   DollarSign,
   Tag,
@@ -23,11 +33,6 @@ import {
   Globe,
   HelpCircle,
   Info,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Eye,
-  EyeOff,
   Shield,
   FileText,
   Layers,
@@ -44,11 +49,9 @@ import {
   Globe2,
   MapPin,
   Link2,
-  Copy,
   CheckCircle2,
   AlertTriangle,
   TrendingUp,
-  ChevronRight,
   BookMarked,
   Target,
   Compass,
@@ -107,7 +110,12 @@ import {
   Music as MusicIcon,
   FileArchive,
   FileKey,
-  FileLock
+  FileLock,
+  
+  // Additional icons used in the component
+  RefreshCw,
+  User,
+  AlignLeft as AlignLeftIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
