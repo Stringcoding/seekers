@@ -32,7 +32,8 @@ const getLabelStyles = (position: LabelPosition): string => {
     return labelStyles[position] || labelStyles.outside;
 };
 
-const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
+// ✅ FIXED: Renamed to ProgressComponent to avoid confusion, then export as default
+const ProgressComponent = React.forwardRef<HTMLDivElement, ProgressProps>(
     (
         {
             className,
@@ -185,7 +186,7 @@ const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
     }
 );
 
-Progress.displayName = 'Progress';
+ProgressComponent.displayName = 'Progress';
 
 // =============================================
 // 2. CIRCULAR PROGRESS
@@ -477,4 +478,13 @@ export const StepsProgress = React.forwardRef<HTMLDivElement, StepsProgressProps
 
 StepsProgress.displayName = 'StepsProgress';
 
+// =============================================
+// ✅ EXPORTS
+// =============================================
+
+// ✅ DEFAULT EXPORT for the main Progress component
+const Progress = ProgressComponent;
 export default Progress;
+
+// ✅ NAMED EXPORTS for all components
+export { ProgressComponent as Progress };
