@@ -4,8 +4,6 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-
-  Settings,
   ArrowLeft,
   Save,
   Loader2,
@@ -32,7 +30,83 @@ import {
   Filter,
   ChevronDown,
   ChevronUp,
+  Sparkles,
+  Crown,
+  Rocket,
+  Star,
+  BadgeCheck,
+  Flame,
+  Target,
+  Compass,
+  Medal,
+  Trophy,
+  UsersRound,
+  Briefcase,
+  Building2,
+  Globe,
+  Sparkle,
+  Wand2,
+  Settings,
+  Bookmark,
+  Tag,
+  SortAsc,
+  SortDesc,
+  Columns,
+  FileText,
+  FileSpreadsheet,
+  Printer,
+  Send,
+  Archive,
+  Undo2,
+  Redo2,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Minimize2,
+  GripVertical,
+  GripHorizontal,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  List as ListIcon,
+  ListOrdered,
+  Quote,
+  Code,
+  Link2,
+  Image as ImageIcon,
+  Video,
+  Music,
+  File,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  FilePlus,
+  FileMinus,
+  FileCheck,
+  FileX,
+  FileSearch,
+  FileText as FileTextIcon,
+  Folder as FolderIcon,
+  FileSpreadsheet as FileSpreadsheetIcon,
+  Code as CodeIcon,
+  Image as ImageIcon2,
+  Video as VideoIcon,
+  Music as MusicIcon,
+  FileArchive,
+  FileKey,
+  FileLock,
+  FileUnlock,
+  FileHeart,
+  FileStar,
+  FileClock
 } from 'lucide-react';
+
+// ✅ UI Components
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -40,13 +114,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Progress } from '@/components/ui/progress';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Dialog,
   DialogContent,
@@ -75,11 +143,32 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { formatCurrency, getInitials } from '@/lib/utils';
-import { Skeleton } from '@/components/ui/skeleton';
 
 // =============================================
-// TYPES - Full Supabase Schema Alignment
+// UTILITY FUNCTIONS
+// =============================================
+
+const getInitials = (name: string): string => {
+  if (!name) return '?';
+  return name
+    .split(' ')
+    .map(word => word[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+};
+
+const formatCurrency = (amount: number, currency: string = 'USD'): string => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
+// =============================================
+// TYPES
 // =============================================
 
 interface Course {
@@ -93,6 +182,7 @@ interface Course {
   category: string;
   is_published: boolean;
   enrolled_count: number;
+  cover_image?: string;
 }
 
 interface UserProfile {
@@ -127,17 +217,17 @@ interface FormErrors {
 // =============================================
 
 const STATUS_OPTIONS = [
-  { value: 'active', label: 'Active', icon: CheckCircle2, color: 'text-emerald-500' },
-  { value: 'completed', label: 'Completed', icon: Award, color: 'text-blue-500' },
-  { value: 'expired', label: 'Expired', icon: Clock, color: 'text-rose-500' },
-  { value: 'dropped', label: 'Dropped', icon: X, color: 'text-muted-foreground' },
+  { value: 'active', label: 'Active', icon: CheckCircle2, color: 'text-emerald-500', bgColor: 'bg-emerald-500/10' },
+  { value: 'completed', label: 'Completed', icon: Award, color: 'text-blue-500', bgColor: 'bg-blue-500/10' },
+  { value: 'expired', label: 'Expired', icon: Clock, color: 'text-rose-500', bgColor: 'bg-rose-500/10' },
+  { value: 'dropped', label: 'Dropped', icon: X, color: 'text-muted-foreground', bgColor: 'bg-muted/10' },
 ];
 
 const PAYMENT_STATUS_OPTIONS = [
-  { value: 'paid', label: 'Paid', icon: CheckCircle2, color: 'text-emerald-500' },
-  { value: 'pending', label: 'Pending', icon: Clock, color: 'text-amber-500' },
-  { value: 'failed', label: 'Failed', icon: AlertCircle, color: 'text-rose-500' },
-  { value: 'refunded', label: 'Refunded', icon: ArrowLeft, color: 'text-muted-foreground' },
+  { value: 'paid', label: 'Paid', icon: CheckCircle2, color: 'text-emerald-500', bgColor: 'bg-emerald-500/10' },
+  { value: 'pending', label: 'Pending', icon: Clock, color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
+  { value: 'failed', label: 'Failed', icon: AlertCircle, color: 'text-rose-500', bgColor: 'bg-rose-500/10' },
+  { value: 'refunded', label: 'Refunded', icon: ArrowLeft, color: 'text-muted-foreground', bgColor: 'bg-muted/10' },
 ];
 
 const PROGRESS_PRESETS = [0, 10, 25, 50, 75, 90, 100];
@@ -146,6 +236,7 @@ const PROGRESS_PRESETS = [0, 10, 25, 50, 75, 90, 100];
 // SUB-COMPONENTS
 // =============================================
 
+// User Search Component
 interface UserSearchProps {
   users: UserProfile[];
   selectedId: string;
@@ -166,53 +257,57 @@ function UserSearch({ users, selectedId, onSelect, error }: UserSearchProps) {
 
   return (
     <div className="space-y-2">
-      <Label className="text-sm font-semibold">
-        User <span className="text-destructive">*</span>
+      <Label className="text-sm font-semibold flex items-center gap-1.5">
+        <User className="h-4 w-4 text-primary" />
+        Select User <span className="text-destructive">*</span>
       </Label>
       <div className="relative">
         <button
           type="button"
           onClick={() => setIsOpen(!isOpen)}
           className={cn(
-            "w-full flex items-center justify-between px-3 py-2 rounded-xl border bg-background/50 text-sm transition-colors",
-            error ? "border-destructive focus-visible:ring-destructive" : "border-border/60 hover:border-primary/50",
-            "focus:outline-none focus:ring-2 focus:ring-primary/20"
+            "w-full flex items-center justify-between px-4 py-3 rounded-2xl border bg-background/50 text-sm transition-all duration-200",
+            error ? "border-destructive ring-2 ring-destructive/20" : "border-border/60 hover:border-primary/50 hover:shadow-md",
+            "focus:outline-none focus:ring-2 focus:ring-primary/30"
           )}
         >
           {selectedUser ? (
             <div className="flex items-center gap-3">
-              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-medium">
+              <div className="h-9 w-9 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-primary text-xs font-bold border border-primary/20">
                 {getInitials(selectedUser.full_name || selectedUser.email)}
               </div>
               <div className="text-left">
-                <p className="text-sm font-medium">{selectedUser.full_name || 'Unknown'}</p>
-                <p className="text-xs text-muted-foreground">{selectedUser.email}</p>
+                <p className="text-sm font-semibold">{selectedUser.full_name || 'Unknown'}</p>
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Mail className="h-3 w-3" />
+                  {selectedUser.email}
+                </p>
               </div>
             </div>
           ) : (
-            <span className="text-muted-foreground">Select a user...</span>
+            <span className="text-muted-foreground font-medium">Search for a user...</span>
           )}
           <ChevronDown className={cn(
-            "h-4 w-4 text-muted-foreground transition-transform",
+            "h-4 w-4 text-muted-foreground transition-transform duration-200",
             isOpen && "rotate-180"
           )} />
         </button>
 
         {isOpen && (
-          <div className="absolute top-full left-0 right-0 mt-1 bg-background border rounded-xl shadow-lg z-10 max-h-64 overflow-hidden">
-            <div className="p-2 border-b">
+          <div className="absolute top-full left-0 right-0 mt-2 bg-background/95 backdrop-blur-2xl border border-border/60 rounded-2xl shadow-2xl z-50 max-h-80 overflow-hidden animate-in fade-in-50 slide-in-from-top-2 duration-200">
+            <div className="p-3 border-b border-border/40">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search users..."
+                  placeholder="Search by name or email..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="pl-8 h-8 text-sm bg-background/50 border-border/60"
+                  className="pl-10 h-10 text-sm bg-background/50 border-border/60 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
                   autoFocus
                 />
               </div>
             </div>
-            <div className="overflow-y-auto max-h-48">
+            <div className="overflow-y-auto max-h-56 p-1.5 space-y-0.5">
               {filteredUsers.length > 0 ? (
                 filteredUsers.map((user) => (
                   <button
@@ -224,25 +319,30 @@ function UserSearch({ users, selectedId, onSelect, error }: UserSearchProps) {
                       setSearch('');
                     }}
                     className={cn(
-                      "w-full flex items-center gap-3 px-3 py-2 text-sm hover:bg-muted transition-colors",
-                      selectedId === user.id && "bg-primary/5"
+                      "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150",
+                      "hover:bg-muted/50 hover:backdrop-blur-sm",
+                      selectedId === user.id && "bg-primary/10 border border-primary/20"
                     )}
                   >
-                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-medium flex-shrink-0">
+                    <div className="h-9 w-9 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-primary text-xs font-bold border border-primary/20 flex-shrink-0">
                       {getInitials(user.full_name || user.email)}
                     </div>
-                    <div className="text-left truncate">
+                    <div className="text-left truncate flex-1">
                       <p className="text-sm font-medium truncate">{user.full_name || 'Unknown'}</p>
                       <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                     </div>
                     {selectedId === user.id && (
-                      <CheckCircle2 className="h-4 w-4 text-primary ml-auto flex-shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 text-primary flex-shrink-0" />
                     )}
                   </button>
                 ))
               ) : (
-                <div className="px-3 py-4 text-center text-sm text-muted-foreground">
-                  No users found
+                <div className="px-4 py-8 text-center text-sm text-muted-foreground">
+                  <div className="h-12 w-12 mx-auto rounded-full bg-muted/20 flex items-center justify-center mb-2">
+                    <User className="h-6 w-6 text-muted-foreground/40" />
+                  </div>
+                  <p className="font-medium">No users found</p>
+                  <p className="text-xs">Try adjusting your search terms</p>
                 </div>
               )}
             </div>
@@ -250,8 +350,8 @@ function UserSearch({ users, selectedId, onSelect, error }: UserSearchProps) {
         )}
       </div>
       {error && (
-        <p className="text-xs text-destructive flex items-center gap-1">
-          <AlertCircle className="h-3 w-3" />
+        <p className="text-xs text-destructive flex items-center gap-1.5 font-medium">
+          <AlertCircle className="h-3.5 w-3.5" />
           {error}
         </p>
       )}
@@ -276,6 +376,8 @@ export default function CreateEnrollmentPage() {
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [activeStep, setActiveStep] = useState(1);
+  const [isValidating, setIsValidating] = useState(false);
 
   const [formData, setFormData] = useState<FormData>({
     user_id: '',
@@ -302,14 +404,13 @@ export default function CreateEnrollmentPage() {
   useEffect(() => {
     const fetchData = async () => {
       if (!isAdmin) return;
-
       setIsLoading(true);
 
       try {
         // Fetch courses
         const { data: coursesData, error: coursesError } = await supabase
           .from('academy_courses')
-          .select('id, title, slug, price_amount, price_type, currency, level, category, is_published, enrolled_count')
+          .select('id, title, slug, price_amount, price_type, currency, level, category, is_published, enrolled_count, cover_image')
           .eq('is_published', true)
           .order('title');
 
@@ -354,7 +455,6 @@ export default function CreateEnrollmentPage() {
       setErrors(prev => ({ ...prev, [name]: undefined }));
     }
 
-    // Update selected course
     if (name === 'course_id') {
       const course = courses.find(c => c.id === value);
       setSelectedCourse(course || null);
@@ -367,7 +467,6 @@ export default function CreateEnrollmentPage() {
       }
     }
 
-    // Update selected user
     if (name === 'user_id') {
       const user = users.find(u => u.id === value);
       setSelectedUser(user || null);
@@ -383,6 +482,7 @@ export default function CreateEnrollmentPage() {
   // ============================================
 
   const validateForm = (): boolean => {
+    setIsValidating(true);
     const newErrors: FormErrors = {};
 
     if (!formData.user_id) newErrors.user_id = 'Please select a user';
@@ -399,6 +499,7 @@ export default function CreateEnrollmentPage() {
     }
 
     setErrors(newErrors);
+    setIsValidating(false);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -436,7 +537,6 @@ export default function CreateEnrollmentPage() {
     e.preventDefault();
     if (!validateForm()) return;
 
-    // Check for existing enrollment
     const canProceed = await checkExistingEnrollment();
     if (!canProceed) return;
 
@@ -455,6 +555,7 @@ export default function CreateEnrollmentPage() {
         progress: formData.progress,
         payment_status: formData.payment_status,
         amount_paid: formData.amount_paid,
+        currency: formData.currency,
         expires_at: new Date(formData.expires_at).toISOString(),
         enrolled_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -468,21 +569,9 @@ export default function CreateEnrollmentPage() {
       if (error) throw error;
 
       // Update course enrolled count
-      const { data: courseData } = await supabase
-        .from('academy_courses')
-        .select('enrolled_count')
-        .eq('id', formData.course_id)
-        .single();
-
-      if (courseData) {
-        await supabase
-          .from('academy_courses')
-          .update({
-            enrolled_count: (courseData.enrolled_count || 0) + 1,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', formData.course_id);
-      }
+      await supabase.rpc('update_course_enrollment_count', {
+        p_course_id: formData.course_id
+      });
 
       // Log user activity
       await supabase
@@ -500,7 +589,7 @@ export default function CreateEnrollmentPage() {
           created_at: new Date().toISOString(),
         });
 
-      addSuccess('Enrollment created successfully!');
+      addSuccess('🎉 Enrollment created successfully!');
       router.push('/admin/academy/enrollments');
 
     } catch (error: any) {
@@ -512,16 +601,6 @@ export default function CreateEnrollmentPage() {
   };
 
   // ============================================
-  // GET EXPIRY DATE DEFAULT
-  // ============================================
-
-  const getDefaultExpiry = () => {
-    const date = new Date();
-    date.setDate(date.getDate() + 90);
-    return date.toISOString().slice(0, 16);
-  };
-
-  // ============================================
   // LOADING STATE
   // ============================================
 
@@ -529,444 +608,564 @@ export default function CreateEnrollmentPage() {
     return (
       <div className="space-y-6 max-w-4xl mx-auto">
         <div className="flex items-center gap-4">
-          <Skeleton className="h-8 w-32" />
-          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-8 w-32 rounded-xl" />
+          <Skeleton className="h-8 w-48 rounded-xl" />
         </div>
-        <div className="space-y-6">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-32 w-full" />
-          <Skeleton className="h-12 w-full" />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-24 rounded-2xl" />
+          ))}
         </div>
+        <Skeleton className="h-96 rounded-3xl" />
       </div>
     );
   }
 
-  if (!isAdmin) {
-    return null;
-  }
+  if (!isAdmin) return null;
 
   // ============================================
   // MAIN RENDER
   // ============================================
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-4">
+    <TooltipProvider>
+      <div className="space-y-8 max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="flex flex-col gap-4">
           <Link
             href="/admin/academy/enrollments"
-            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors group"
+            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary transition-colors group"
           >
             <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" />
             Back to Enrollments
           </Link>
-        </div>
 
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
-            Create Enrollment
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Enroll a user in a course manually. All fields marked with * are required.
-          </p>
-        </div>
-      </div>
-
-      {/* Quick Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="p-3 bg-background/60 backdrop-blur-xl border border-border/50">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-full bg-blue-500/10 flex items-center justify-center">
-              <BookOpen className="h-4 w-4 text-blue-500" />
-            </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <p className="text-xs text-muted-foreground">Available Courses</p>
-              <p className="text-lg font-bold">{courses.length}</p>
-            </div>
-          </div>
-        </Card>
-        <Card className="p-3 bg-background/60 backdrop-blur-xl border border-border/50">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-full bg-emerald-500/10 flex items-center justify-center">
-              <Users className="h-4 w-4 text-emerald-500" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Available Users</p>
-              <p className="text-lg font-bold">{users.length}</p>
-            </div>
-          </div>
-        </Card>
-        <Card className="p-3 bg-background/60 backdrop-blur-xl border border-border/50">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-full bg-amber-500/10 flex items-center justify-center">
-              <Clock className="h-4 w-4 text-amber-500" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Default Duration</p>
-              <p className="text-lg font-bold">90 Days</p>
-            </div>
-          </div>
-        </Card>
-        <Card className="p-3 bg-background/60 backdrop-blur-xl border border-border/50">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-full bg-purple-500/10 flex items-center justify-center">
-              <Zap className="h-4 w-4 text-purple-500" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Status</p>
-              <p className="text-lg font-bold text-emerald-500">Active</p>
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      {/* Form */}
-      <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50">
-        <form onSubmit={handleSubmit} className="space-y-8">
-          {/* User & Course Selection */}
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold flex items-center gap-2">
-              <User className="h-5 w-5 text-primary" />
-              User & Course
-            </h2>
-            <Separator />
-
-            <div className="grid md:grid-cols-2 gap-6">
-              {/* User Selection */}
-              <UserSearch
-                users={users}
-                selectedId={formData.user_id}
-                onSelect={(id) => handleSelectChange('user_id', id)}
-                error={errors.user_id}
-              />
-
-              {/* Course Selection */}
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold">
-                  Course <span className="text-destructive">*</span>
-                </Label>
-                <Select
-                  value={formData.course_id}
-                  onValueChange={(value) => handleSelectChange('course_id', value)}
-                >
-                  <SelectTrigger className={cn(
-                    "h-11",
-                    errors.course_id && 'border-destructive focus-visible:ring-destructive'
-                  )}>
-                    <SelectValue placeholder="Select a course..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {courses.map((course) => (
-                      <SelectItem key={course.id} value={course.id}>
-                        <div className="flex items-center justify-between w-full">
-                          <span className="truncate">{course.title}</span>
-                          <Badge variant="outline" className="ml-2 flex-shrink-0 text-xs">
-                            {course.price_type === 'free' ? 'Free' : formatCurrency(course.price_amount, course.currency)}
-                          </Badge>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {errors.course_id && (
-                  <p className="text-xs text-destructive flex items-center gap-1">
-                    <AlertCircle className="h-3 w-3" />
-                    {errors.course_id}
+              <div className="flex items-center gap-3">
+                <div className="p-3 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 shadow-lg shadow-primary/10">
+                  <Sparkles className="h-7 w-7 text-primary" />
+                </div>
+                <div>
+                  <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
+                    Create Enrollment
+                  </h1>
+                  <p className="text-muted-foreground text-sm mt-1 flex items-center gap-2">
+                    <span>Manually enroll a user in a course</span>
+                    <Badge variant="outline" className="text-[10px] rounded-full px-2 py-0">
+                      Admin Only
+                    </Badge>
                   </p>
-                )}
+                </div>
               </div>
             </div>
 
-            {/* Selected Course Preview */}
-            {selectedCourse && (
-              <div className="p-4 bg-primary/5 rounded-xl border border-primary/20">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">{selectedCourse.title}</p>
-                    <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                      <Badge variant="outline" className="text-xs">
-                        {selectedCourse.level}
-                      </Badge>
-                      <span>•</span>
-                      <span>{selectedCourse.category}</span>
-                      <span>•</span>
-                      <span>{selectedCourse.enrolled_count || 0} enrolled</span>
-                    </div>
-                  </div>
-                  <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                    {selectedCourse.price_type === 'free' ? 'Free' : formatCurrency(selectedCourse.price_amount, selectedCourse.currency)}
-                  </Badge>
-                </div>
-              </div>
-            )}
+            <div className="flex items-center gap-2">
+              <Badge className="bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 px-3 py-1.5 text-xs font-semibold">
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+                All fields marked with * are required
+              </Badge>
+            </div>
           </div>
+        </div>
 
-          {/* Enrollment Details */}
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold flex items-center gap-2">
-              <Settings className="h-5 w-5 text-primary" />
-              Enrollment Details
-            </h2>
-            <Separator />
-
-            <div className="grid md:grid-cols-2 gap-6">
-              {/* Status */}
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold">Status</Label>
-                <Select
-                  value={formData.status}
-                  onValueChange={(value) => handleSelectChange('status', value)}
-                >
-                  <SelectTrigger className="h-11">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STATUS_OPTIONS.map((option) => {
-                      const Icon = option.icon;
-                      return (
-                        <SelectItem key={option.value} value={option.value}>
-                          <span className="flex items-center gap-2">
-                            <Icon className={cn("h-4 w-4", option.color)} />
-                            {option.label}
-                          </span>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
+        {/* Quick Stats */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <Card className="p-4 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg hover:shadow-xl transition-all duration-300 group">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <BookOpen className="h-5 w-5 text-blue-500" />
               </div>
-
-              {/* Payment Status */}
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold">Payment Status</Label>
-                <Select
-                  value={formData.payment_status}
-                  onValueChange={(value) => handleSelectChange('payment_status', value)}
-                >
-                  <SelectTrigger className="h-11">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PAYMENT_STATUS_OPTIONS.map((option) => {
-                      const Icon = option.icon;
-                      return (
-                        <SelectItem key={option.value} value={option.value}>
-                          <span className="flex items-center gap-2">
-                            <Icon className={cn("h-4 w-4", option.color)} />
-                            {option.label}
-                          </span>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Courses</p>
+                <p className="text-xl font-extrabold">{courses.length}</p>
               </div>
+            </div>
+          </Card>
 
-              {/* Progress */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label className="text-sm font-semibold">Progress (%)</Label>
-                  <Badge variant="outline" className="text-xs">
-                    {formData.progress}%
-                  </Badge>
+          <Card className="p-4 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg hover:shadow-xl transition-all duration-300 group">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <Users className="h-5 w-5 text-emerald-500" />
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Users</p>
+                <p className="text-xl font-extrabold">{users.length}</p>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="p-4 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg hover:shadow-xl transition-all duration-300 group">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <Clock className="h-5 w-5 text-amber-500" />
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Duration</p>
+                <p className="text-xl font-extrabold">90 Days</p>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="p-4 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg hover:shadow-xl transition-all duration-300 group">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <Zap className="h-5 w-5 text-purple-500" />
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Default Status</p>
+                <p className="text-xl font-extrabold text-emerald-500">Active</p>
+              </div>
+            </div>
+          </Card>
+        </div>
+
+        {/* Form */}
+        <Card className="p-6 md:p-8 bg-card/60 backdrop-blur-2xl border border-border/40 shadow-2xl rounded-3xl overflow-hidden relative">
+          {/* Ambient Glow */}
+          <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/5 rounded-full blur-3xl" />
+          <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-blue-500/5 rounded-full blur-3xl" />
+
+          <form onSubmit={handleSubmit} className="space-y-8 relative z-10">
+            {/* Step Indicator */}
+            <div className="flex items-center gap-3 pb-4 border-b border-border/30">
+              <div className="flex items-center gap-2">
+                <Badge className="bg-primary text-primary-foreground rounded-full h-6 w-6 flex items-center justify-center p-0 text-xs font-bold">
+                  1
+                </Badge>
+                <span className="text-sm font-semibold">User & Course</span>
+              </div>
+              <Separator className="flex-1 max-w-20" />
+              <div className="flex items-center gap-2">
+                <Badge className="bg-muted text-muted-foreground rounded-full h-6 w-6 flex items-center justify-center p-0 text-xs font-bold">
+                  2
+                </Badge>
+                <span className="text-sm font-semibold text-muted-foreground">Enrollment Details</span>
+              </div>
+              <Separator className="flex-1 max-w-20" />
+              <div className="flex items-center gap-2">
+                <Badge className="bg-muted text-muted-foreground rounded-full h-6 w-6 flex items-center justify-center p-0 text-xs font-bold">
+                  3
+                </Badge>
+                <span className="text-sm font-semibold text-muted-foreground">Confirm</span>
+              </div>
+            </div>
+
+            {/* Section 1: User & Course */}
+            <div className="space-y-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
+                  <User className="h-5 w-5 text-primary" />
                 </div>
-                <Input
-                  type="number"
-                  name="progress"
-                  min="0"
-                  max="100"
-                  value={formData.progress}
-                  onChange={handleChange}
-                  className="h-11"
+                <div>
+                  <h2 className="text-lg font-bold">User & Course Selection</h2>
+                  <p className="text-xs text-muted-foreground">Select the user and course for this enrollment</p>
+                </div>
+              </div>
+              <Separator />
+
+              <div className="grid md:grid-cols-2 gap-6">
+                {/* User Selection */}
+                <UserSearch
+                  users={users}
+                  selectedId={formData.user_id}
+                  onSelect={(id) => handleSelectChange('user_id', id)}
+                  error={errors.user_id}
                 />
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {PROGRESS_PRESETS.map((value) => (
-                    <Button
-                      key={value}
-                      type="button"
-                      variant={formData.progress === value ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={() => handleProgressPreset(value)}
-                      className="h-7 text-xs"
+
+                {/* Course Selection */}
+                <div className="space-y-2">
+                  <Label className="text-sm font-semibold flex items-center gap-1.5">
+                    <BookOpen className="h-4 w-4 text-primary" />
+                    Select Course <span className="text-destructive">*</span>
+                  </Label>
+                  <div className="relative">
+                    <select
+                      value={formData.course_id}
+                      onChange={(e) => handleSelectChange('course_id', e.target.value)}
+                      className={cn(
+                        "w-full px-4 py-3 rounded-2xl border bg-background/50 text-sm font-medium appearance-none",
+                        "transition-all duration-200",
+                        errors.course_id 
+                          ? "border-destructive ring-2 ring-destructive/20" 
+                          : "border-border/60 hover:border-primary/50 hover:shadow-md",
+                        "focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      )}
                     >
-                      {value}%
-                    </Button>
-                  ))}
+                      <option value="" className="bg-background text-muted-foreground">
+                        Select a course...
+                      </option>
+                      {courses.map((course) => (
+                        <option key={course.id} value={course.id} className="bg-background py-2">
+                          {course.title} ({course.price_type === 'free' ? 'Free' : formatCurrency(course.price_amount, course.currency)})
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                  </div>
+                  {errors.course_id && (
+                    <p className="text-xs text-destructive flex items-center gap-1.5 font-medium">
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      {errors.course_id}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {/* Amount Paid */}
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold">
-                  Amount Paid <span className="text-destructive">*</span>
-                </Label>
-                <div className="relative">
-                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              {/* Selected Course Preview */}
+              {selectedCourse && (
+                <div className="p-5 bg-gradient-to-br from-primary/5 to-primary/2 rounded-2xl border border-primary/20 animate-in fade-in-50 slide-in-from-top-2 duration-300">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-4">
+                      {selectedCourse.cover_image ? (
+                        <img 
+                          src={selectedCourse.cover_image} 
+                          alt={selectedCourse.title}
+                          className="h-14 w-14 rounded-xl object-cover border border-border/40"
+                        />
+                      ) : (
+                        <div className="h-14 w-14 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
+                          <BookOpen className="h-6 w-6 text-primary" />
+                        </div>
+                      )}
+                      <div>
+                        <p className="font-bold">{selectedCourse.title}</p>
+                        <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground flex-wrap">
+                          <Badge variant="outline" className="text-[10px]">
+                            {selectedCourse.level}
+                          </Badge>
+                          <span>•</span>
+                          <span>{selectedCourse.category}</span>
+                          <span>•</span>
+                          <span className="flex items-center gap-1">
+                            <Users className="h-3 w-3" />
+                            {selectedCourse.enrolled_count || 0} enrolled
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-sm px-4 py-1.5 font-bold self-start">
+                      {selectedCourse.price_type === 'free' ? 'Free' : formatCurrency(selectedCourse.price_amount, selectedCourse.currency)}
+                    </Badge>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Section 2: Enrollment Details */}
+            <div className="space-y-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
+                  <Settings className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold">Enrollment Configuration</h2>
+                  <p className="text-xs text-muted-foreground">Set status, progress, and payment details</p>
+                </div>
+              </div>
+              <Separator />
+
+              <div className="grid md:grid-cols-2 gap-6">
+                {/* Status */}
+                <div className="space-y-2">
+                  <Label className="text-sm font-semibold flex items-center gap-1.5">
+                    <Shield className="h-4 w-4 text-primary" />
+                    Enrollment Status
+                  </Label>
+                  <select
+                    value={formData.status}
+                    onChange={(e) => handleSelectChange('status', e.target.value)}
+                    className="w-full px-4 py-3 rounded-2xl border border-border/60 bg-background/50 text-sm font-medium appearance-none transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary/30 hover:border-primary/50 hover:shadow-md"
+                  >
+                    {STATUS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value} className="bg-background">
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Payment Status */}
+                <div className="space-y-2">
+                  <Label className="text-sm font-semibold flex items-center gap-1.5">
+                    <DollarSign className="h-4 w-4 text-primary" />
+                    Payment Status
+                  </Label>
+                  <select
+                    value={formData.payment_status}
+                    onChange={(e) => handleSelectChange('payment_status', e.target.value)}
+                    className="w-full px-4 py-3 rounded-2xl border border-border/60 bg-background/50 text-sm font-medium appearance-none transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary/30 hover:border-primary/50 hover:shadow-md"
+                  >
+                    {PAYMENT_STATUS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value} className="bg-background">
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Progress */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-semibold flex items-center gap-1.5">
+                      <TrendingUp className="h-4 w-4 text-primary" />
+                      Progress
+                    </Label>
+                    <Badge variant="outline" className="text-xs font-bold">
+                      {formData.progress}%
+                    </Badge>
+                  </div>
                   <Input
                     type="number"
-                    name="amount_paid"
-                    step="0.01"
+                    name="progress"
                     min="0"
-                    value={formData.amount_paid}
+                    max="100"
+                    value={formData.progress}
+                    onChange={handleChange}
+                    className="h-12 rounded-2xl border-border/60 bg-background/50 text-center text-lg font-bold focus:ring-2 focus:ring-primary/30"
+                  />
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {PROGRESS_PRESETS.map((value) => (
+                      <Button
+                        key={value}
+                        type="button"
+                        variant={formData.progress === value ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => handleProgressPreset(value)}
+                        className={cn(
+                          "h-8 text-xs rounded-xl font-semibold transition-all duration-150",
+                          formData.progress === value && "shadow-lg shadow-primary/20"
+                        )}
+                      >
+                        {value}%
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Amount Paid */}
+                <div className="space-y-2">
+                  <Label className="text-sm font-semibold flex items-center gap-1.5">
+                    <DollarSign className="h-4 w-4 text-primary" />
+                    Amount Paid <span className="text-destructive">*</span>
+                  </Label>
+                  <div className="relative">
+                    <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      type="number"
+                      name="amount_paid"
+                      step="0.01"
+                      min="0"
+                      value={formData.amount_paid}
+                      onChange={handleChange}
+                      className={cn(
+                        "pl-10 h-12 rounded-2xl border-border/60 bg-background/50 font-medium focus:ring-2 focus:ring-primary/30",
+                        errors.amount_paid && 'border-destructive ring-2 ring-destructive/20'
+                      )}
+                    />
+                  </div>
+                  {errors.amount_paid && (
+                    <p className="text-xs text-destructive flex items-center gap-1.5 font-medium">
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      {errors.amount_paid}
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <Info className="h-3.5 w-3.5" />
+                    Auto-filled from course price, can be overridden
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 3: Expiry & Notes */}
+            <div className="space-y-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
+                  <Calendar className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold">Expiry & Notes</h2>
+                  <p className="text-xs text-muted-foreground">Set expiration date and add internal notes</p>
+                </div>
+              </div>
+              <Separator />
+
+              <div className="grid md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label className="text-sm font-semibold flex items-center gap-1.5">
+                    <Clock className="h-4 w-4 text-primary" />
+                    Expiry Date <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    type="datetime-local"
+                    name="expires_at"
+                    value={formData.expires_at}
                     onChange={handleChange}
                     className={cn(
-                      "pl-9 h-11",
-                      errors.amount_paid && 'border-destructive focus-visible:ring-destructive'
+                      "h-12 rounded-2xl border-border/60 bg-background/50 font-medium focus:ring-2 focus:ring-primary/30",
+                      errors.expires_at && 'border-destructive ring-2 ring-destructive/20'
                     )}
                   />
-                </div>
-                {errors.amount_paid && (
-                  <p className="text-xs text-destructive flex items-center gap-1">
-                    <AlertCircle className="h-3 w-3" />
-                    {errors.amount_paid}
-                  </p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  Auto-filled from course price, but can be overridden
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Expiry & Notes */}
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-primary" />
-              Expiry & Notes
-            </h2>
-            <Separator />
-
-            <div className="grid md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold">
-                  Expiry Date <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  type="datetime-local"
-                  name="expires_at"
-                  value={formData.expires_at}
-                  onChange={handleChange}
-                  className={cn(
-                    'h-11',
-                    errors.expires_at && 'border-destructive focus-visible:ring-destructive'
+                  {errors.expires_at && (
+                    <p className="text-xs text-destructive flex items-center gap-1.5 font-medium">
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      {errors.expires_at}
+                    </p>
                   )}
-                />
-                {errors.expires_at && (
-                  <p className="text-xs text-destructive flex items-center gap-1">
-                    <AlertCircle className="h-3 w-3" />
-                    {errors.expires_at}
+                  <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <Info className="h-3.5 w-3.5" />
+                    Default: 90 days from enrollment
                   </p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  Default is 90 days from enrollment. Click to change.
-                </p>
-              </div>
+                </div>
 
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold">Notes (optional)</Label>
-                <Input
-                  name="notes"
-                  placeholder="Add internal notes about this enrollment..."
-                  value={formData.notes || ''}
-                  onChange={handleChange}
-                  className="h-11"
-                />
+                <div className="space-y-2">
+                  <Label className="text-sm font-semibold flex items-center gap-1.5">
+                    <FileText className="h-4 w-4 text-primary" />
+                    Notes (optional)
+                  </Label>
+                  <Input
+                    name="notes"
+                    placeholder="Add internal notes about this enrollment..."
+                    value={formData.notes || ''}
+                    onChange={handleChange}
+                    className="h-12 rounded-2xl border-border/60 bg-background/50 font-medium focus:ring-2 focus:ring-primary/30"
+                  />
+                  <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <Info className="h-3.5 w-3.5" />
+                    These notes are only visible to admins
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Preview & Submit */}
-          <div className="space-y-4">
-            <Separator />
-            <div className="flex items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => router.push('/admin/academy/enrollments')}
-                className="gap-2"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
+            {/* Form Actions */}
+            <div className="pt-6 border-t border-border/30">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="h-2 w-32 bg-muted/30 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-gradient-to-r from-primary to-primary/60 rounded-full transition-all duration-500"
+                      style={{ 
+                        width: `${Object.values(formData).filter(v => v && v !== '').length / Object.keys(formData).length * 100}%` 
+                      }}
+                    />
+                  </div>
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {Math.round(Object.values(formData).filter(v => v && v !== '').length / Object.keys(formData).length * 100)}% complete
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => router.push('/admin/academy/enrollments')}
+                    className="rounded-2xl h-12 px-6 font-semibold border-border/60 hover:bg-muted/30"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="rounded-2xl h-12 px-8 font-bold bg-gradient-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all duration-300"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Creating...
+                      </>
+                    ) : (
+                      <>
+                        <Rocket className="h-4 w-4 mr-2" />
+                        Create Enrollment
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </Card>
+
+        {/* Confirmation Dialog */}
+        <AlertDialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
+          <AlertDialogContent className="rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl max-w-lg">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-3 text-xl">
+                <div className="p-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+                  <CheckCircle2 className="h-6 w-6 text-emerald-500" />
+                </div>
+                Confirm Enrollment
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-muted-foreground">
+                Please review the enrollment details before confirming.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+
+            <div className="space-y-3 py-4">
+              <div className="flex justify-between items-center p-3 rounded-xl bg-muted/20 border border-border/40">
+                <span className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <User className="h-4 w-4" />
+                  User
+                </span>
+                <span className="text-sm font-semibold">{selectedUser?.full_name || 'Unknown'}</span>
+              </div>
+              <div className="flex justify-between items-center p-3 rounded-xl bg-muted/20 border border-border/40">
+                <span className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <BookOpen className="h-4 w-4" />
+                  Course
+                </span>
+                <span className="text-sm font-semibold">{selectedCourse?.title || 'Unknown'}</span>
+              </div>
+              <div className="flex justify-between items-center p-3 rounded-xl bg-muted/20 border border-border/40">
+                <span className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <Shield className="h-4 w-4" />
+                  Status
+                </span>
+                <Badge className="capitalize">{formData.status}</Badge>
+              </div>
+              <div className="flex justify-between items-center p-3 rounded-xl bg-muted/20 border border-border/40">
+                <span className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <DollarSign className="h-4 w-4" />
+                  Payment
+                </span>
+                <span className="text-sm font-semibold">
+                  {formData.payment_status} - {formatCurrency(formData.amount_paid, formData.currency)}
+                </span>
+              </div>
+              <div className="flex justify-between items-center p-3 rounded-xl bg-muted/20 border border-border/40">
+                <span className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <Clock className="h-4 w-4" />
+                  Expires
+                </span>
+                <span className="text-sm font-semibold">{new Date(formData.expires_at).toLocaleDateString()}</span>
+              </div>
+            </div>
+
+            <AlertDialogFooter className="gap-2">
+              <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={confirmSubmit}
                 disabled={isSubmitting}
-                className="gap-2 shadow-lg shadow-primary/20"
+                className="rounded-xl bg-gradient-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all duration-300"
               >
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                     Creating...
                   </>
                 ) : (
                   <>
-                    <Save className="h-4 w-4" />
-                    Create Enrollment
+                    <CheckCircle2 className="h-4 w-4 mr-2" />
+                    Confirm & Create
                   </>
                 )}
-              </Button>
-            </div>
-          </div>
-        </form>
-      </Card>
-
-      {/* Confirmation Dialog */}
-      <AlertDialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-              Confirm Enrollment
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Please review the enrollment details before confirming.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          <div className="space-y-3 py-4">
-            <div className="flex justify-between items-center p-2 bg-muted/20 rounded-lg">
-              <span className="text-sm text-muted-foreground">User</span>
-              <span className="text-sm font-medium">{selectedUser?.full_name || 'Unknown'}</span>
-            </div>
-            <div className="flex justify-between items-center p-2 bg-muted/20 rounded-lg">
-              <span className="text-sm text-muted-foreground">Course</span>
-              <span className="text-sm font-medium">{selectedCourse?.title || 'Unknown'}</span>
-            </div>
-            <div className="flex justify-between items-center p-2 bg-muted/20 rounded-lg">
-              <span className="text-sm text-muted-foreground">Status</span>
-              <Badge>{formData.status}</Badge>
-            </div>
-            <div className="flex justify-between items-center p-2 bg-muted/20 rounded-lg">
-              <span className="text-sm text-muted-foreground">Payment</span>
-              <span className="text-sm font-medium">{formData.payment_status} - {formatCurrency(formData.amount_paid, formData.currency)}</span>
-            </div>
-            <div className="flex justify-between items-center p-2 bg-muted/20 rounded-lg">
-              <span className="text-sm text-muted-foreground">Expires</span>
-              <span className="text-sm font-medium">{new Date(formData.expires_at).toLocaleDateString()}</span>
-            </div>
-          </div>
-
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmSubmit}
-              disabled={isSubmitting}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Creating...
-                </>
-              ) : (
-                'Confirm & Create'
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </TooltipProvider>
   );
 }
