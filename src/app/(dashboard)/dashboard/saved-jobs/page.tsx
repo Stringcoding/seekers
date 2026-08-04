@@ -440,7 +440,8 @@ export default function SavedJobsPage() {
         sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
         const recentlySaved = transformedData.filter(j => new Date(j.created_at) >= sevenDaysAgo).length;
 
-        setStats({ total, featured, remote, urgent, recently_saved });
+        // ✅ CORRECT
+setStats({ total, featured, remote, urgent, recentlySaved });
       } else if (statsData && statsData.length > 0) {
         setStats({
           total: statsData[0].total || 0,
