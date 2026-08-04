@@ -1,5 +1,3 @@
-// app/(dashboard)/dashboard/profile/page.tsx
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -41,13 +39,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Dialog,
   DialogContent,
@@ -146,25 +138,25 @@ interface ProfileStats {
 }
 
 // ============================================
-// CONSTANTS
+// CONSTANTS - For Choices.js
 // ============================================
 
-const EXPERIENCE_LEVELS: Record<string, string> = {
-  entry: 'Entry Level',
-  mid: 'Mid Level',
-  senior: 'Senior Level',
-  lead: 'Team Lead',
-  director: 'Director / Executive',
-};
+const EXPERIENCE_LEVEL_OPTIONS = [
+  { value: 'entry', label: 'Entry Level' },
+  { value: 'mid', label: 'Mid Level' },
+  { value: 'senior', label: 'Senior Level' },
+  { value: 'lead', label: 'Team Lead' },
+  { value: 'director', label: 'Director / Executive' },
+];
 
-const EDUCATION_LABELS: Record<string, string> = {
-  high_school: 'High School Diploma',
-  associate: 'Associate Degree',
-  bachelor: "Bachelor's Degree",
-  master: "Master's Degree",
-  phd: 'PhD / Doctorate',
-  certification: 'Professional Certification',
-};
+const EDUCATION_OPTIONS = [
+  { value: 'high_school', label: 'High School Diploma' },
+  { value: 'associate', label: 'Associate Degree' },
+  { value: 'bachelor', label: "Bachelor's Degree" },
+  { value: 'master', label: "Master's Degree" },
+  { value: 'phd', label: 'PhD / Doctorate' },
+  { value: 'certification', label: 'Professional Certification' },
+];
 
 // ============================================
 // SUB-COMPONENTS
@@ -182,22 +174,26 @@ function StatCard({ label, value, icon, color, onClick }: StatCardProps) {
   return (
     <Card
       className={cn(
-        "p-4 bg-background/60 backdrop-blur-xl border border-border/50 transition-all duration-300",
-        "hover:border-primary/30 hover:shadow-lg hover:-translate-y-0.5",
+        "p-4 bg-card/60 backdrop-blur-xl border border-border/40 transition-all duration-300",
+        "hover:border-primary/30 hover:shadow-xl hover:-translate-y-0.5",
         onClick && "cursor-pointer"
       )}
       onClick={onClick}
     >
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground font-medium truncate">{label}</p>
-          <p className="text-xl sm:text-2xl font-bold tracking-tight mt-1">{value}</p>
-        </div>
-        <div className={cn(
-          "h-10 w-10 sm:h-11 sm:w-11 rounded-xl flex items-center justify-center flex-shrink-0 shadow-inner",
-          color
-        )}>
-          {icon}
+      <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+      
+      <div className="relative z-10">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground font-medium truncate">{label}</p>
+            <p className="text-xl sm:text-2xl font-bold tracking-tight mt-1">{value}</p>
+          </div>
+          <div className={cn(
+            "h-10 w-10 sm:h-11 sm:w-11 rounded-xl flex items-center justify-center flex-shrink-0 shadow-inner",
+            color
+          )}>
+            {icon}
+          </div>
         </div>
       </div>
     </Card>
@@ -311,39 +307,57 @@ export default function ProfilePage() {
       setProfile(profileData || null);
       setUserPlatforms(platformsData?.map((p: any) => p.platform_name) || []);
 
-      // Fetch stats
-      const [applicationsCount, savedJobsCount, certificatesCount] = await Promise.all([
-        supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
-        supabase.from('saved_jobs').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
-        supabase.from('academy_certificates').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
-      ]);
+      // 🚀 OPTIMIZED: Use RPC for stats
+      const { data: statsData, error: statsError } = await supabase
+        .rpc('get_profile_stats', { p_user_id: user.id });
 
-      // Calculate profile completion
-      const fields = [
-        profileData?.full_name,
-        profileData?.username,
-        profileData?.bio,
-        profileData?.country,
-        profileData?.city,
-        profileData?.experience_level,
-        profileData?.current_occupation,
-        profileData?.highest_education,
-        profileData?.linkedin_url || profileData?.github_url || profileData?.website_url,
-      ];
-      const filled = fields.filter(f => f && f.length > 0).length;
-      const completion = Math.round((filled / fields.length) * 100);
+      if (statsError) {
+        console.warn('RPC stats failed, using fallback:', statsError);
+        // Fallback to manual counts
+        const [applicationsCount, savedJobsCount, certificatesCount] = await Promise.all([
+          supabase.from('applications').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+          supabase.from('saved_jobs').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+          supabase.from('academy_certificates').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+        ]);
 
-      // Calculate experience years
-      let experienceYears = 0;
-      if (profileData?.experience_level) {
-        const expMap: Record<string, number> = {
-          entry: 1,
-          mid: 3,
-          senior: 6,
-          lead: 9,
-          director: 12,
-        };
-        experienceYears = expMap[profileData.experience_level] || 0;
+        // Calculate profile completion
+        const fields = [
+          profileData?.full_name,
+          profileData?.username,
+          profileData?.bio,
+          profileData?.country,
+          profileData?.city,
+          profileData?.experience_level,
+          profileData?.current_occupation,
+          profileData?.highest_education,
+          profileData?.linkedin_url || profileData?.github_url || profileData?.website_url,
+        ];
+        const filled = fields.filter(f => f && f.length > 0).length;
+        const completion = Math.round((filled / fields.length) * 100);
+
+        let experienceYears = 0;
+        if (profileData?.experience_level) {
+          const expMap: Record<string, number> = {
+            entry: 1,
+            mid: 3,
+            senior: 6,
+            lead: 9,
+            director: 12,
+          };
+          experienceYears = expMap[profileData.experience_level] || 0;
+        }
+
+        setStats({
+          total_applications: applicationsCount.count || 0,
+          total_saved_jobs: savedJobsCount.count || 0,
+          total_certificates: certificatesCount.count || 0,
+          profile_completion: completion,
+          experience_years: experienceYears,
+          skills_count: profileData?.skills?.length || 0,
+          languages_count: profileData?.languages?.length || 0,
+        });
+      } else if (statsData && statsData.length > 0) {
+        setStats(statsData[0]);
       }
 
       // Populate form data
@@ -372,16 +386,6 @@ export default function ProfilePage() {
           opt_in_talent_pool: profileData.opt_in_talent_pool || false,
         });
       }
-
-      setStats({
-        total_applications: applicationsCount.count || 0,
-        total_saved_jobs: savedJobsCount.count || 0,
-        total_certificates: certificatesCount.count || 0,
-        profile_completion: completion,
-        experience_years: experienceYears,
-        skills_count: profileData?.skills?.length || 0,
-        languages_count: profileData?.languages?.length || 0,
-      });
 
     } catch (error: any) {
       console.error('Error fetching profile:', error);
@@ -514,6 +518,9 @@ export default function ProfilePage() {
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 max-w-7xl space-y-8">
       {/* Header Banner & Profile Info Card */}
       <Card className="relative overflow-hidden border-border/50 bg-card/80 backdrop-blur-xl shadow-xl rounded-2xl">
+        <div className="absolute -right-20 -top-20 w-64 h-64 bg-gradient-to-br from-primary/10 to-purple-500/10 rounded-full blur-3xl" />
+        <div className="absolute -left-20 -bottom-20 w-64 h-64 bg-gradient-to-br from-blue-500/5 to-emerald-500/5 rounded-full blur-3xl" />
+        
         <div className="h-36 sm:h-48 bg-gradient-to-r from-primary/20 via-primary/10 to-amber-500/10 border-b border-border/40 relative">
           <div className="absolute inset-0 bg-grid-white/10 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))]" />
         </div>
@@ -672,7 +679,7 @@ export default function ProfilePage() {
               />
               <InfoRow
                 label="Experience Level"
-                value={profile?.experience_level ? EXPERIENCE_LEVELS[profile.experience_level] : 'Not specified'}
+                value={profile?.experience_level ? EXPERIENCE_LEVEL_OPTIONS.find(e => e.value === profile.experience_level)?.label || profile.experience_level : 'Not specified'}
                 icon={<Briefcase className="h-4 w-4 text-muted-foreground" />}
               />
               <InfoRow
@@ -867,21 +874,13 @@ export default function ProfilePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Experience Level</label>
-                    <Select
+                    <ChoicesSelect
                       value={formData.experience_level}
-                      onValueChange={(value) => handleInputChange('experience_level', value)}
-                    >
-                      <SelectTrigger className="mt-1">
-                        <SelectValue placeholder="Select level..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="entry">Entry Level</SelectItem>
-                        <SelectItem value="mid">Mid Level</SelectItem>
-                        <SelectItem value="senior">Senior Level</SelectItem>
-                        <SelectItem value="lead">Team Lead</SelectItem>
-                        <SelectItem value="director">Director</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      onChange={(value) => handleInputChange('experience_level', value)}
+                      options={EXPERIENCE_LEVEL_OPTIONS}
+                      placeholder="Select level..."
+                      className="mt-1 h-11"
+                    />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Current Occupation</label>
@@ -903,21 +902,13 @@ export default function ProfilePage() {
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Highest Education</label>
-                    <Select
+                    <ChoicesSelect
                       value={formData.highest_education}
-                      onValueChange={(value) => handleInputChange('highest_education', value)}
-                    >
-                      <SelectTrigger className="mt-1">
-                        <SelectValue placeholder="Select degree..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="high_school">High School</SelectItem>
-                        <SelectItem value="associate">Associate Degree</SelectItem>
-                        <SelectItem value="bachelor">Bachelor's Degree</SelectItem>
-                        <SelectItem value="master">Master's Degree</SelectItem>
-                        <SelectItem value="phd">PhD / Doctorate</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      onChange={(value) => handleInputChange('highest_education', value)}
+                      options={EDUCATION_OPTIONS}
+                      placeholder="Select degree..."
+                      className="mt-1 h-11"
+                    />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Field of Study</label>
@@ -981,13 +972,13 @@ export default function ProfilePage() {
                   <div className="p-4 rounded-xl border border-border/50 bg-background/40">
                     <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Experience Level</span>
                     <p className="font-semibold text-base mt-0.5">
-                      {profile?.experience_level ? EXPERIENCE_LEVELS[profile.experience_level] : 'Not specified'}
+                      {profile?.experience_level ? EXPERIENCE_LEVEL_OPTIONS.find(e => e.value === profile.experience_level)?.label || profile.experience_level : 'Not specified'}
                     </p>
                   </div>
                   <div className="p-4 rounded-xl border border-border/50 bg-background/40">
                     <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Education</span>
                     <p className="font-semibold text-base mt-0.5">
-                      {profile?.highest_education ? EDUCATION_LABELS[profile.highest_education] : 'Not specified'}
+                      {profile?.highest_education ? EDUCATION_OPTIONS.find(e => e.value === profile.highest_education)?.label || profile.highest_education : 'Not specified'}
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">{profile?.field_of_study || 'General Studies'}</p>
                   </div>
@@ -1199,7 +1190,7 @@ export default function ProfilePage() {
 
       {/* Share Dialog */}
       <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
-        <DialogContent className="sm:max-w-md bg-card/95 backdrop-blur-2xl border-border/60">
+        <DialogContent className="sm:max-w-md bg-card/95 backdrop-blur-2xl border-border/60 rounded-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2.5">
               <Share2 className="h-5 w-5 text-primary" />
