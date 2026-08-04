@@ -1,8 +1,6 @@
-// app/(dashboard)/dashboard/talent-pool/page.tsx
-
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -95,13 +93,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+// ✅ Using Choices.js instead of shadcn Select
+import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Dialog,
   DialogContent,
@@ -139,11 +132,24 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
-import { format, getInitials } from '@/lib/utils';
 
-// ============================================
+// =============================================
+// UTILITY FUNCTIONS
+// =============================================
+
+function getInitials(name: string | null | undefined): string {
+  if (!name) return 'U';
+  return name
+    .split(' ')
+    .map(word => word[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+}
+
+// =============================================
 // TYPES
-// ============================================
+// =============================================
 
 interface Profile {
   id: string;
@@ -198,27 +204,33 @@ interface TalentPoolStats {
   active_since: string;
 }
 
-// ============================================
-// CONSTANTS
-// ============================================
+// =============================================
+// CONSTANTS - For Choices.js
+// =============================================
+
+const AVAILABILITY_STATUS_OPTIONS = [
+  { value: 'actively_looking', label: '🔍 Actively Looking' },
+  { value: 'open_to_offers', label: '💼 Open to Offers' },
+  { value: 'not_looking', label: '⏸️ Not Looking' },
+];
 
 const EXPERIENCE_LEVELS = [
-  { value: 'entry', label: 'Entry Level', icon: '🌱' },
-  { value: 'junior', label: 'Junior', icon: '🌿' },
-  { value: 'mid', label: 'Mid Level', icon: '🌳' },
-  { value: 'senior', label: 'Senior', icon: '🏔️' },
-  { value: 'lead', label: 'Lead', icon: '👑' },
-  { value: 'manager', label: 'Manager', icon: '📊' },
-  { value: 'director', label: 'Director', icon: '🎯' },
+  { value: 'entry', label: 'Entry Level' },
+  { value: 'junior', label: 'Junior' },
+  { value: 'mid', label: 'Mid Level' },
+  { value: 'senior', label: 'Senior' },
+  { value: 'lead', label: 'Lead' },
+  { value: 'manager', label: 'Manager' },
+  { value: 'director', label: 'Director' },
 ];
 
 const EMPLOYMENT_TYPES = [
-  { value: 'full-time', label: 'Full-Time', icon: '💼' },
-  { value: 'part-time', label: 'Part-Time', icon: '⏳' },
-  { value: 'contract', label: 'Contract', icon: '📝' },
-  { value: 'freelance', label: 'Freelance', icon: '🎨' },
-  { value: 'one-time-gig', label: 'One-Time Gig', icon: '⚡' },
-  { value: 'internship', label: 'Internship', icon: '🎓' },
+  { value: 'full-time', label: 'Full-Time' },
+  { value: 'part-time', label: 'Part-Time' },
+  { value: 'contract', label: 'Contract' },
+  { value: 'freelance', label: 'Freelance' },
+  { value: 'one-time-gig', label: 'One-Time Gig' },
+  { value: 'internship', label: 'Internship' },
 ];
 
 const ROLE_CATEGORIES = [
@@ -254,15 +266,20 @@ const COUNTRY_OPTIONS = [
   'Uganda', 'Tanzania', 'Zimbabwe', 'New Zealand', 'Ireland',
 ];
 
-const AVAILABILITY_STATUS = [
-  { value: 'actively_looking', label: 'Actively Looking', icon: '🔍', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' },
-  { value: 'open_to_offers', label: 'Open to Offers', icon: '💼', color: 'text-amber-400 bg-amber-500/10 border-amber-500/20' },
-  { value: 'not_looking', label: 'Not Looking', icon: '⏸️', color: 'text-slate-400 bg-slate-500/10 border-slate-500/20' },
+const CURRENCY_OPTIONS = [
+  { value: 'USD', label: 'USD ($)' },
+  { value: 'EUR', label: 'EUR (€)' },
+  { value: 'GBP', label: 'GBP (£)' },
+  { value: 'NGN', label: 'NGN (₦)' },
+  { value: 'CAD', label: 'CAD ($)' },
+  { value: 'AUD', label: 'AUD ($)' },
+  { value: 'KES', label: 'KES (KSh)' },
+  { value: 'ZAR', label: 'ZAR (R)' },
 ];
 
-// ============================================
+// =============================================
 // SUB-COMPONENTS
-// ============================================
+// =============================================
 
 interface StatsCardProps {
   label: string;
@@ -276,38 +293,42 @@ interface StatsCardProps {
 function StatsCard({ label, value, icon, color, trend, subValue }: StatsCardProps) {
   return (
     <Card className={cn(
-      "p-4 bg-background/60 backdrop-blur-xl border border-border/50 transition-all",
-      "hover:border-primary/20 hover:shadow-lg"
+      "p-4 bg-card/60 backdrop-blur-xl border border-border/40 transition-all duration-300",
+      "hover:border-primary/30 hover:shadow-xl hover:-translate-y-0.5 group relative overflow-hidden"
     )}>
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs text-muted-foreground font-medium">{label}</p>
-          <p className="text-2xl font-bold mt-1">{value}</p>
-          {subValue && <p className="text-xs text-muted-foreground mt-1">{subValue}</p>}
-          {trend !== undefined && (
-            <div className={cn(
-              "flex items-center gap-0.5 text-xs mt-1",
-              trend > 0 ? "text-emerald-500" : "text-rose-500"
-            )}>
-              {trend > 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
-              <span>{Math.abs(trend)}%</span>
-            </div>
-          )}
-        </div>
-        <div className={cn(
-          "h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0",
-          color
-        )}>
-          {icon}
+      <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+      
+      <div className="relative z-10">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-xs text-muted-foreground font-medium">{label}</p>
+            <p className="text-2xl font-bold mt-1">{value}</p>
+            {subValue && <p className="text-xs text-muted-foreground mt-1">{subValue}</p>}
+            {trend !== undefined && (
+              <div className={cn(
+                "flex items-center gap-0.5 text-xs mt-1",
+                trend > 0 ? "text-emerald-500" : "text-rose-500"
+              )}>
+                {trend > 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+                <span>{Math.abs(trend)}%</span>
+              </div>
+            )}
+          </div>
+          <div className={cn(
+            "h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0",
+            color
+          )}>
+            {icon}
+          </div>
         </div>
       </div>
     </Card>
   );
 }
 
-// ============================================
+// =============================================
 // MAIN COMPONENT
-// ============================================
+// =============================================
 
 export default function TalentPoolPage() {
   const router = useRouter();
@@ -397,13 +418,33 @@ export default function TalentPoolPage() {
         }));
       }
 
-      // Fetch stats (mock data for now - would need real analytics)
-      setStats({
-        total_views: 0,
-        total_invites: 0,
-        response_rate: 0,
-        active_since: talentData?.created_at || new Date().toISOString(),
-      });
+      // 🚀 OPTIMIZED: Fetch stats using RPC
+      const { data: statsData, error: statsError } = await supabase
+        .rpc('get_talent_pool_stats', { p_user_id: user.id });
+
+      if (statsError) {
+        console.warn('RPC stats error:', statsError);
+        setStats({
+          total_views: 0,
+          total_invites: 0,
+          response_rate: 0,
+          active_since: talentData?.created_at || new Date().toISOString(),
+        });
+      } else if (statsData && statsData.length > 0) {
+        setStats({
+          total_views: statsData[0].total_views || 0,
+          total_invites: statsData[0].total_invites || 0,
+          response_rate: statsData[0].response_rate || 0,
+          active_since: statsData[0].active_since || talentData?.created_at || new Date().toISOString(),
+        });
+      } else {
+        setStats({
+          total_views: 0,
+          total_invites: 0,
+          response_rate: 0,
+          active_since: talentData?.created_at || new Date().toISOString(),
+        });
+      }
 
     } catch (error: any) {
       console.error('Error fetching talent pool data:', error);
@@ -428,44 +469,24 @@ export default function TalentPoolPage() {
     setIsOptingIn(true);
 
     try {
-      const payload = {
-        user_id: user?.id,
-        is_active: true,
-        availability_status: formData.availability_status,
-        preferred_roles: formData.preferred_roles,
-        preferred_countries: formData.preferred_countries,
-        preferred_employment_types: formData.preferred_employment_types,
-        salary_expectation_min: formData.salary_expectation_min ? parseFloat(formData.salary_expectation_min) : null,
-        salary_expectation_max: formData.salary_expectation_max ? parseFloat(formData.salary_expectation_max) : null,
-        salary_currency: formData.salary_currency,
-        willing_to_relocate: formData.willing_to_relocate,
-        available_from: formData.available_from || null,
-        updated_at: new Date().toISOString(),
-      };
+      const { data, error } = await supabase
+        .rpc('upsert_talent_pool_entry', {
+          p_user_id: user?.id,
+          p_is_active: true,
+          p_availability_status: formData.availability_status,
+          p_preferred_roles: formData.preferred_roles,
+          p_preferred_countries: formData.preferred_countries,
+          p_preferred_employment_types: formData.preferred_employment_types,
+          p_salary_expectation_min: formData.salary_expectation_min ? parseFloat(formData.salary_expectation_min) : null,
+          p_salary_expectation_max: formData.salary_expectation_max ? parseFloat(formData.salary_expectation_max) : null,
+          p_salary_currency: formData.salary_currency,
+          p_willing_to_relocate: formData.willing_to_relocate,
+          p_available_from: formData.available_from || null,
+        });
 
-      if (!talentPoolEntry) {
-        const { error } = await supabase.from('talent_pool_entries').insert(payload);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from('talent_pool_entries')
-          .update(payload)
-          .eq('id', talentPoolEntry.id);
-        if (error) throw error;
-      }
+      if (error) throw error;
 
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({
-          opt_in_talent_pool: true,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', user?.id);
-
-      if (profileError) throw profileError;
-
-      setProfile((prev) => prev ? { ...prev, opt_in_talent_pool: true } : null);
-      addSuccess('Welcome! You are now live in the Talent Pool 🎉');
+      addSuccess('🎉 You are now live in the Talent Pool!');
       fetchTalentPoolData();
 
     } catch (error: any) {
@@ -485,23 +506,26 @@ export default function TalentPoolPage() {
 
     try {
       const { error } = await supabase
-        .from('talent_pool_entries')
-        .update({ is_active: false, updated_at: new Date().toISOString() })
-        .eq('user_id', user?.id);
+        .rpc('upsert_talent_pool_entry', {
+          p_user_id: user?.id,
+          p_is_active: false,
+          p_availability_status: formData.availability_status,
+          p_preferred_roles: formData.preferred_roles,
+          p_preferred_countries: formData.preferred_countries,
+          p_preferred_employment_types: formData.preferred_employment_types,
+          p_salary_expectation_min: formData.salary_expectation_min ? parseFloat(formData.salary_expectation_min) : null,
+          p_salary_expectation_max: formData.salary_expectation_max ? parseFloat(formData.salary_expectation_max) : null,
+          p_salary_currency: formData.salary_currency,
+          p_willing_to_relocate: formData.willing_to_relocate,
+          p_available_from: formData.available_from || null,
+        });
 
       if (error) throw error;
 
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ opt_in_talent_pool: false, updated_at: new Date().toISOString() })
-        .eq('id', user?.id);
-
-      if (profileError) throw profileError;
-
-      setProfile((prev) => prev ? { ...prev, opt_in_talent_pool: false } : null);
       setFormData((prev) => ({ ...prev, is_active: false }));
       addSuccess('Your profile is now hidden from the Talent Pool');
       setShowOptOutDialog(false);
+      fetchTalentPoolData();
 
     } catch (error: any) {
       console.error('Error opting out:', error);
@@ -519,21 +543,20 @@ export default function TalentPoolPage() {
     setIsSaving(true);
 
     try {
-      const { error } = await supabase
-        .from('talent_pool_entries')
-        .update({
-          availability_status: formData.availability_status,
-          preferred_roles: formData.preferred_roles,
-          preferred_countries: formData.preferred_countries,
-          preferred_employment_types: formData.preferred_employment_types,
-          salary_expectation_min: formData.salary_expectation_min ? parseFloat(formData.salary_expectation_min) : null,
-          salary_expectation_max: formData.salary_expectation_max ? parseFloat(formData.salary_expectation_max) : null,
-          salary_currency: formData.salary_currency,
-          willing_to_relocate: formData.willing_to_relocate,
-          available_from: formData.available_from || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('user_id', user?.id);
+      const { data, error } = await supabase
+        .rpc('upsert_talent_pool_entry', {
+          p_user_id: user?.id,
+          p_is_active: true,
+          p_availability_status: formData.availability_status,
+          p_preferred_roles: formData.preferred_roles,
+          p_preferred_countries: formData.preferred_countries,
+          p_preferred_employment_types: formData.preferred_employment_types,
+          p_salary_expectation_min: formData.salary_expectation_min ? parseFloat(formData.salary_expectation_min) : null,
+          p_salary_expectation_max: formData.salary_expectation_max ? parseFloat(formData.salary_expectation_max) : null,
+          p_salary_currency: formData.salary_currency,
+          p_willing_to_relocate: formData.willing_to_relocate,
+          p_available_from: formData.available_from || null,
+        });
 
       if (error) throw error;
 
@@ -650,265 +673,253 @@ export default function TalentPoolPage() {
           <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in-50 duration-500">
             {/* Value Proposition Cards */}
             <div className="grid md:grid-cols-3 gap-4">
-              <Card className="p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm">
-                <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-3 text-primary">
-                  <UserCheck className="h-5 w-5" />
+              <Card className="p-5 bg-card/60 backdrop-blur-xl border border-border/40 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-lg group relative overflow-hidden">
+                <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+                <div className="relative z-10">
+                  <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-3 text-primary">
+                    <UserCheck className="h-5 w-5" />
+                  </div>
+                  <h3 className="font-semibold text-base mb-1">Direct Inbound Offers</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Companies query our vetted talent base and invite you to roles directly without traditional applications.
+                  </p>
                 </div>
-                <h3 className="font-semibold text-base mb-1">Direct Inbound Offers</h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Companies query our vetted talent base and invite you to roles directly without traditional applications.
-                </p>
               </Card>
 
-              <Card className="p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm">
-                <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mb-3 text-purple-400">
-                  <Rocket className="h-5 w-5" />
+              <Card className="p-5 bg-card/60 backdrop-blur-xl border border-border/40 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-lg group relative overflow-hidden">
+                <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-purple-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+                <div className="relative z-10">
+                  <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mb-3 text-purple-400">
+                    <Rocket className="h-5 w-5" />
+                  </div>
+                  <h3 className="font-semibold text-base mb-1">Unlisted Roles</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Get immediate early consideration for urgent AI annotation & engineering projects before public posting.
+                  </p>
                 </div>
-                <h3 className="font-semibold text-base mb-1">Unlisted Roles</h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Get immediate early consideration for urgent AI annotation & engineering projects before public posting.
-                </p>
               </Card>
 
-              <Card className="p-5 bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-3 text-emerald-400">
-                  <ShieldCheck className="h-5 w-5" />
+              <Card className="p-5 bg-card/60 backdrop-blur-xl border border-border/40 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-lg group relative overflow-hidden">
+                <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-emerald-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+                <div className="relative z-10">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-3 text-emerald-400">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <h3 className="font-semibold text-base mb-1">You Stay in Control</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Set your minimum salary floor, desired engagement types, and pause your profile visibility with one click anytime.
+                  </p>
                 </div>
-                <h3 className="font-semibold text-base mb-1">You Stay in Control</h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Set your minimum salary floor, desired engagement types, and pause your profile visibility with one click anytime.
-                </p>
               </Card>
             </div>
 
             {/* Setup Form */}
-            <Card className="p-6 md:p-8 bg-background/70 backdrop-blur-2xl border border-border/60 shadow-2xl rounded-3xl relative overflow-hidden">
+            <Card className="p-6 md:p-8 bg-card/70 backdrop-blur-2xl border border-border/60 shadow-2xl rounded-3xl relative overflow-hidden">
               <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute -bottom-20 -left-20 w-48 h-48 bg-purple-500/5 rounded-full blur-3xl pointer-events-none" />
 
-              <div className="mb-6">
-                <h2 className="text-xl font-bold tracking-tight">Set Up Talent Preferences</h2>
-                <p className="text-sm text-muted-foreground mt-0.5">
-                  Configure how you appear in employer search results.
-                </p>
-              </div>
-
-              <div className="space-y-6">
-                {/* Status Selection */}
-                <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
-                    Current Job Search Status
-                  </label>
-                  <div className="grid sm:grid-cols-3 gap-3">
-                    {AVAILABILITY_STATUS.map((status) => {
-                      const isSelected = formData.availability_status === status.value;
-                      return (
-                        <button
-                          key={status.value}
-                          type="button"
-                          onClick={() => setFormData((prev) => ({ ...prev, availability_status: status.value }))}
-                          className={cn(
-                            'flex items-center gap-2.5 p-3 rounded-xl border text-sm font-medium transition-all text-left',
-                            isSelected
-                              ? 'bg-primary/10 border-primary text-primary shadow-sm ring-1 ring-primary/30'
-                              : 'bg-muted/30 border-border/50 hover:bg-muted/60 text-muted-foreground'
-                          )}
-                        >
-                          <span className="text-base">{status.icon}</span>
-                          <span>{status.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+              <div className="relative z-10">
+                <div className="mb-6">
+                  <h2 className="text-xl font-bold tracking-tight">Set Up Talent Preferences</h2>
+                  <p className="text-sm text-muted-foreground mt-0.5">
+                    Configure how you appear in employer search results.
+                  </p>
                 </div>
 
-                {/* Preferred Roles */}
-                <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
-                    Preferred Roles
-                  </label>
-                  <div className="flex gap-2 mb-2">
-                    <Input
-                      value={newRole}
-                      onChange={(e) => setNewRole(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_roles', newRole); } }}
-                      placeholder="e.g. AI Trainer, Data Annotator, Prompt Engineer"
-                      className="bg-background/80 border-border/60 focus-visible:ring-primary/30 rounded-xl"
-                    />
-                    <Button type="button" onClick={() => addTag('preferred_roles', newRole)} size="sm" className="rounded-xl px-4 gap-1">
-                      <Plus className="h-4 w-4" /> Add
-                    </Button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 mb-3">
-                    <span className="text-[11px] text-muted-foreground self-center mr-1">Quick Suggestions:</span>
-                    {ROLE_CATEGORIES.slice(0, 6).map((cat) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => addTag('preferred_roles', cat)}
-                        className="text-[11px] px-2 py-0.5 rounded-lg bg-muted/50 hover:bg-muted border border-border/40 text-muted-foreground transition-colors"
-                      >
-                        + {cat}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {formData.preferred_roles.map((role) => (
-                      <Badge key={role} variant="secondary" className="px-2.5 py-1 rounded-lg border border-primary/20 bg-primary/10 text-primary gap-1.5">
-                        {role}
-                        <X className="h-3 w-3 cursor-pointer hover:text-destructive transition-colors" onClick={() => removeTag('preferred_roles', role)} />
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Countries & Employment */}
-                <div className="grid sm:grid-cols-2 gap-6">
+                <div className="space-y-6">
+                  {/* Status Selection - Choices.js */}
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
-                      Preferred Locations
+                      Current Job Search Status
+                    </label>
+                    <ChoicesSelect
+                      value={formData.availability_status}
+                      onChange={(value) => setFormData((prev) => ({ ...prev, availability_status: value }))}
+                      options={AVAILABILITY_STATUS_OPTIONS}
+                      placeholder="Select status..."
+                      className="h-11 bg-background/50"
+                    />
+                  </div>
+
+                  {/* Preferred Roles */}
+                  <div>
+                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
+                      Preferred Roles
                     </label>
                     <div className="flex gap-2 mb-2">
                       <Input
-                        value={newCountry}
-                        onChange={(e) => setNewCountry(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_countries', newCountry); } }}
-                        placeholder="Add location..."
-                        className="bg-background/80 border-border/60 rounded-xl text-sm"
+                        value={newRole}
+                        onChange={(e) => setNewRole(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_roles', newRole); } }}
+                        placeholder="e.g. AI Trainer, Data Annotator, Prompt Engineer"
+                        className="bg-background/80 border-border/60 focus-visible:ring-primary/30 rounded-xl"
                       />
-                      <Button type="button" onClick={() => addTag('preferred_countries', newCountry)} size="sm" className="rounded-xl">
-                        <Plus className="h-4 w-4" />
+                      <Button type="button" onClick={() => addTag('preferred_roles', newRole)} size="sm" className="rounded-xl px-4 gap-1">
+                        <Plus className="h-4 w-4" /> Add
                       </Button>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.preferred_countries.map((country) => (
-                        <Badge key={country} variant="outline" className="px-2.5 py-1 rounded-lg bg-muted/40 gap-1.5">
-                          {country}
-                          <X className="h-3 w-3 cursor-pointer hover:text-destructive" onClick={() => removeTag('preferred_countries', country)} />
+
+                    <div className="flex flex-wrap gap-1.5 mb-3">
+                      <span className="text-[11px] text-muted-foreground self-center mr-1">Quick Suggestions:</span>
+                      {ROLE_CATEGORIES.slice(0, 6).map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => addTag('preferred_roles', cat)}
+                          className="text-[11px] px-2 py-0.5 rounded-lg bg-muted/50 hover:bg-muted border border-border/40 text-muted-foreground transition-colors"
+                        >
+                          + {cat}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {formData.preferred_roles.map((role) => (
+                        <Badge key={role} variant="secondary" className="px-2.5 py-1 rounded-lg border border-primary/20 bg-primary/10 text-primary gap-1.5">
+                          {role}
+                          <X className="h-3 w-3 cursor-pointer hover:text-destructive transition-colors" onClick={() => removeTag('preferred_roles', role)} />
                         </Badge>
                       ))}
                     </div>
                   </div>
 
-                  <div>
+                  {/* Countries & Employment */}
+                  <div className="grid sm:grid-cols-2 gap-6">
+                    <div>
+                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
+                        Preferred Locations
+                      </label>
+                      <div className="flex gap-2 mb-2">
+                        <Input
+                          value={newCountry}
+                          onChange={(e) => setNewCountry(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferred_countries', newCountry); } }}
+                          placeholder="Add location..."
+                          className="bg-background/80 border-border/60 rounded-xl text-sm"
+                        />
+                        <Button type="button" onClick={() => addTag('preferred_countries', newCountry)} size="sm" className="rounded-xl">
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {formData.preferred_countries.map((country) => (
+                          <Badge key={country} variant="outline" className="px-2.5 py-1 rounded-lg bg-muted/40 gap-1.5">
+                            {country}
+                            <X className="h-3 w-3 cursor-pointer hover:text-destructive" onClick={() => removeTag('preferred_countries', country)} />
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
+                        Engagement Model
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        {EMPLOYMENT_TYPES.map((type) => {
+                          const isChecked = formData.preferred_employment_types.includes(type.value);
+                          return (
+                            <button
+                              key={type.value}
+                              type="button"
+                              onClick={() => {
+                                if (isChecked) removeTag('preferred_employment_types', type.value);
+                                else addTag('preferred_employment_types', type.value);
+                              }}
+                              className={cn(
+                                'text-xs px-3 py-1.5 rounded-xl border font-medium transition-all',
+                                isChecked
+                                  ? 'bg-primary/10 border-primary/40 text-primary'
+                                  : 'bg-muted/30 border-border/50 text-muted-foreground hover:bg-muted/50'
+                              )}
+                            >
+                              {isChecked ? '✓ ' : '+ '}{type.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Compensation - Choices.js */}
+                  <div className="pt-2 border-t border-border/40">
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
-                      Engagement Model
+                      Target Compensation (Optional)
                     </label>
-                    <div className="flex flex-wrap gap-2">
-                      {EMPLOYMENT_TYPES.map((type) => {
-                        const isChecked = formData.preferred_employment_types.includes(type.value);
-                        return (
-                          <button
-                            key={type.value}
-                            type="button"
-                            onClick={() => {
-                              if (isChecked) removeTag('preferred_employment_types', type.value);
-                              else addTag('preferred_employment_types', type.value);
-                            }}
-                            className={cn(
-                              'text-xs px-3 py-1.5 rounded-xl border font-medium transition-all',
-                              isChecked
-                                ? 'bg-primary/10 border-primary/40 text-primary'
-                                : 'bg-muted/30 border-border/50 text-muted-foreground hover:bg-muted/50'
-                            )}
-                          >
-                            {isChecked ? '✓ ' : '+ '}{type.label}
-                          </button>
-                        );
-                      })}
+                    <div className="grid sm:grid-cols-3 gap-3">
+                      <div>
+                        <span className="text-[11px] text-muted-foreground mb-1 block">Min (Annual)</span>
+                        <Input
+                          type="number"
+                          value={formData.salary_expectation_min}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
+                          placeholder="e.g. 15000"
+                          className="bg-background/80 border-border/60 rounded-xl"
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-muted-foreground mb-1 block">Max (Annual)</span>
+                        <Input
+                          type="number"
+                          value={formData.salary_expectation_max}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
+                          placeholder="e.g. 45000"
+                          className="bg-background/80 border-border/60 rounded-xl"
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-muted-foreground mb-1 block">Currency</span>
+                        <ChoicesSelect
+                          value={formData.salary_currency}
+                          onChange={(value) => setFormData((prev) => ({ ...prev, salary_currency: value }))}
+                          options={CURRENCY_OPTIONS}
+                          placeholder="Select currency"
+                          className="h-11 bg-background/50"
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Compensation */}
-                <div className="pt-2 border-t border-border/40">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
-                    Target Compensation (Optional)
-                  </label>
-                  <div className="grid sm:grid-cols-3 gap-3">
+                  {/* Relocate Switch */}
+                  <div className="flex items-center justify-between p-4 rounded-2xl bg-muted/20 border border-border/40">
                     <div>
-                      <span className="text-[11px] text-muted-foreground mb-1 block">Min (Annual)</span>
-                      <Input
-                        type="number"
-                        value={formData.salary_expectation_min}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_min: e.target.value }))}
-                        placeholder="e.g. 15000"
-                        className="bg-background/80 border-border/60 rounded-xl"
-                      />
+                      <div className="text-sm font-semibold">Open to Relocation</div>
+                      <div className="text-xs text-muted-foreground">Indicate if you are willing to relocate for international contracts.</div>
                     </div>
-                    <div>
-                      <span className="text-[11px] text-muted-foreground mb-1 block">Max (Annual)</span>
-                      <Input
-                        type="number"
-                        value={formData.salary_expectation_max}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, salary_expectation_max: e.target.value }))}
-                        placeholder="e.g. 45000"
-                        className="bg-background/80 border-border/60 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <span className="text-[11px] text-muted-foreground mb-1 block">Currency</span>
-                      <Select
-                        value={formData.salary_currency}
-                        onValueChange={(value) => setFormData((prev) => ({ ...prev, salary_currency: value }))}
-                      >
-                        <SelectTrigger className="bg-background/80 border-border/60 rounded-xl">
-                          <SelectValue placeholder="Currency" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="USD">USD ($)</SelectItem>
-                          <SelectItem value="EUR">EUR (€)</SelectItem>
-                          <SelectItem value="GBP">GBP (£)</SelectItem>
-                          <SelectItem value="NGN">NGN (₦)</SelectItem>
-                          <SelectItem value="CAD">CAD ($)</SelectItem>
-                          <SelectItem value="AUD">AUD ($)</SelectItem>
-                          <SelectItem value="KES">KES (KSh)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, willing_to_relocate: !prev.willing_to_relocate }))}
+                      className={cn(
+                        'w-12 h-6 rounded-full transition-colors relative flex items-center px-0.5',
+                        formData.willing_to_relocate ? 'bg-primary' : 'bg-muted-foreground/30'
+                      )}
+                    >
+                      <span className={cn(
+                        'w-5 h-5 rounded-full bg-white shadow-md transition-transform',
+                        formData.willing_to_relocate ? 'translate-x-6' : 'translate-x-0'
+                      )} />
+                    </button>
                   </div>
-                </div>
 
-                {/* Relocate Switch */}
-                <div className="flex items-center justify-between p-4 rounded-2xl bg-muted/20 border border-border/40">
-                  <div>
-                    <div className="text-sm font-semibold">Open to Relocation</div>
-                    <div className="text-xs text-muted-foreground">Indicate if you are willing to relocate for international contracts.</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setFormData((prev) => ({ ...prev, willing_to_relocate: !prev.willing_to_relocate }))}
-                    className={cn(
-                      'w-12 h-6 rounded-full transition-colors relative flex items-center px-0.5',
-                      formData.willing_to_relocate ? 'bg-primary' : 'bg-muted-foreground/30'
-                    )}
+                  <Button
+                    onClick={handleOptIn}
+                    disabled={isOptingIn}
+                    className="w-full h-12 text-base font-semibold rounded-2xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90 shadow-lg shadow-primary/20 gap-2 transition-all duration-300"
                   >
-                    <span className={cn(
-                      'w-5 h-5 rounded-full bg-white shadow-md transition-transform',
-                      formData.willing_to_relocate ? 'translate-x-6' : 'translate-x-0'
-                    )} />
-                  </button>
+                    {isOptingIn ? (
+                      <>
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                        Publishing Profile to Talent Pool...
+                      </>
+                    ) : (
+                      <>
+                        <Users className="h-5 w-5" />
+                        Publish & Activate Talent Profile
+                        <ArrowRight className="h-4 w-4 ml-1" />
+                      </>
+                    )}
+                  </Button>
                 </div>
-
-                <Button
-                  onClick={handleOptIn}
-                  disabled={isOptingIn}
-                  className="w-full h-12 text-base font-semibold rounded-2xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90 shadow-lg shadow-primary/20 gap-2 transition-all duration-300"
-                >
-                  {isOptingIn ? (
-                    <>
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                      Publishing Profile to Talent Pool...
-                    </>
-                  ) : (
-                    <>
-                      <Users className="h-5 w-5" />
-                      Publish & Activate Talent Profile
-                      <ArrowRight className="h-4 w-4 ml-1" />
-                    </>
-                  )}
-                </Button>
               </div>
             </Card>
           </div>
@@ -920,31 +931,59 @@ export default function TalentPoolPage() {
             <div className="lg:col-span-2 space-y-6">
 
               {/* Active Status Card */}
-              <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl relative overflow-hidden">
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-                    <UserCheck className="h-6 w-6" />
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-lg">Talent Profile Active</h3>
-                      <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[10px]">
-                        DISCOVERABLE
-                      </Badge>
+              <Card className="p-6 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg rounded-2xl relative overflow-hidden">
+                <div className="absolute -right-20 -top-20 w-48 h-48 bg-gradient-to-br from-emerald-500/5 to-transparent rounded-full blur-2xl" />
+                <div className="relative z-10">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+                      <UserCheck className="h-6 w-6" />
                     </div>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      Your profile is indexed for employer discovery. Matching algorithms prioritize your profile based on your current status:
-                    </p>
-                    <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-muted/40 border border-border/50 text-xs font-semibold">
-                      <span>{AVAILABILITY_STATUS.find(s => s.value === formData.availability_status)?.icon}</span>
-                      <span>{AVAILABILITY_STATUS.find(s => s.value === formData.availability_status)?.label}</span>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-bold text-lg">Talent Profile Active</h3>
+                        <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[10px]">
+                          DISCOVERABLE
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground leading-relaxed">
+                        Your profile is indexed for employer discovery. Matching algorithms prioritize your profile based on your current status:
+                      </p>
+                      <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-muted/40 border border-border/50 text-xs font-semibold">
+                        <span>{AVAILABILITY_STATUS_OPTIONS.find(s => s.value === formData.availability_status)?.label?.split(' ')[0] || '🔍'}</span>
+                        <span>{AVAILABILITY_STATUS_OPTIONS.find(s => s.value === formData.availability_status)?.label?.replace(/^[^\s]+\s/, '') || 'Actively Looking'}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
               </Card>
 
+              {/* Stats Cards */}
+              {stats && (
+                <div className="grid grid-cols-3 gap-4">
+                  <StatsCard
+                    label="Profile Views"
+                    value={stats.total_views}
+                    icon={<Eye className="h-5 w-5 text-blue-500" />}
+                    color="bg-blue-500/10"
+                  />
+                  <StatsCard
+                    label="Invites Received"
+                    value={stats.total_invites}
+                    icon={<Mail className="h-5 w-5 text-purple-500" />}
+                    color="bg-purple-500/10"
+                  />
+                  <StatsCard
+                    label="Response Rate"
+                    value={`${stats.response_rate}%`}
+                    icon={<TrendingUp className="h-5 w-5 text-emerald-500" />}
+                    color="bg-emerald-500/10"
+                    subValue={stats.active_since ? `Active since ${new Date(stats.active_since).toLocaleDateString()}` : ''}
+                  />
+                </div>
+              )}
+
               {/* Preferences Card */}
-              <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-6">
+              <Card className="p-6 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg rounded-2xl space-y-6">
                 <div className="flex items-center justify-between pb-4 border-b border-border/40">
                   <div>
                     <h3 className="font-bold text-lg">Discovery Preferences</h3>
@@ -975,21 +1014,13 @@ export default function TalentPoolPage() {
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
                         Availability Status
                       </label>
-                      <Select
+                      <ChoicesSelect
                         value={formData.availability_status}
-                        onValueChange={(value) => setFormData((prev) => ({ ...prev, availability_status: value }))}
-                      >
-                        <SelectTrigger className="bg-background/80 border-border/60 rounded-xl">
-                          <SelectValue placeholder="Select status" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {AVAILABILITY_STATUS.map((s) => (
-                            <SelectItem key={s.value} value={s.value}>
-                              {s.icon} {s.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        onChange={(value) => setFormData((prev) => ({ ...prev, availability_status: value }))}
+                        options={AVAILABILITY_STATUS_OPTIONS}
+                        placeholder="Select status"
+                        className="h-11 bg-background/50"
+                      />
                     </div>
 
                     <div>
@@ -1164,7 +1195,7 @@ export default function TalentPoolPage() {
             {/* Right Sidebar */}
             <div className="space-y-6">
               {/* Profile Card */}
-              <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-4">
+              <Card className="p-6 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg rounded-2xl space-y-4">
                 <h4 className="font-bold text-sm tracking-wide uppercase text-muted-foreground">Linked Profile</h4>
 
                 <div className="space-y-3 text-sm">
@@ -1196,7 +1227,7 @@ export default function TalentPoolPage() {
               </Card>
 
               {/* Tips Card */}
-              <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-3">
+              <Card className="p-6 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg rounded-2xl space-y-3">
                 <div className="flex items-center gap-2">
                   <Zap className="h-4 w-4 text-amber-400" />
                   <h4 className="font-bold text-sm">Profile Ranking Tips</h4>
@@ -1224,7 +1255,7 @@ export default function TalentPoolPage() {
 
       {/* Opt-Out Confirmation Dialog */}
       <AlertDialog open={showOptOutDialog} onOpenChange={setShowOptOutDialog}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-amber-500" />
@@ -1239,11 +1270,11 @@ export default function TalentPoolPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleOptOut}
               disabled={isSaving}
-              className="bg-amber-500 text-white hover:bg-amber-600"
+              className="bg-amber-500 text-white hover:bg-amber-600 rounded-xl"
             >
               {isSaving ? (
                 <>
