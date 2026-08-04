@@ -282,7 +282,7 @@ export default function AdminSettingsPage() {
     require_strong_password: true,
     two_factor_auth: false,
     ip_whitelist_enabled: false,
-    ip_whitelist: [], // ✅ Always initialize as array
+    ip_whitelist: [],
     primary_color: '#0013f6',
     secondary_color: '#6b7280',
     accent_color: '#f59e0b',
@@ -363,7 +363,6 @@ export default function AdminSettingsPage() {
         .maybeSingle();
 
       if (data && !error) {
-        // ✅ Ensure ip_whitelist is always an array
         setSettings((prev) => ({
           ...prev,
           ...data,
@@ -525,7 +524,6 @@ export default function AdminSettingsPage() {
   };
 
   const handleChange = (field: keyof PlatformSettings, value: any) => {
-    // ✅ Ensure ip_whitelist is always an array
     if (field === 'ip_whitelist' && !Array.isArray(value)) {
       value = [];
     }
@@ -558,10 +556,10 @@ export default function AdminSettingsPage() {
     description?: string;
     accent?: 'primary' | 'destructive' | 'emerald';
   }) => (
-    <div className="flex items-center justify-between p-3.5 rounded-xl bg-background/40 hover:bg-background/60 border border-border/40 backdrop-blur-sm transition-all duration-200">
-      <div className="space-y-0.5 pr-4">
-        <div className="font-medium text-sm text-foreground">{label}</div>
-        {description && <p className="text-xs text-muted-foreground">{description}</p>}
+    <div className="flex items-center justify-between p-4 rounded-2xl bg-card/60 hover:bg-card/90 border border-border/50 shadow-sm backdrop-blur-md transition-all duration-200">
+      <div className="space-y-1 pr-4">
+        <div className="font-semibold text-sm text-foreground">{label}</div>
+        {description && <p className="text-xs text-muted-foreground leading-relaxed">{description}</p>}
       </div>
       <button
         type="button"
@@ -623,29 +621,31 @@ export default function AdminSettingsPage() {
 
   return (
     <TooltipProvider>
-      <div className="min-h-screen relative overflow-hidden bg-background/50">
+      <div className="min-h-screen relative overflow-hidden bg-background/50 selection:bg-primary/20">
+        {/* Subtle Background Glows */}
         <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
           <div className="absolute top-10 left-10 w-96 h-96 bg-primary/10 rounded-full blur-[120px]" />
           <div className="absolute bottom-10 right-10 w-96 h-96 bg-purple-600/10 rounded-full blur-[120px]" />
-          <div className="absolute top-1/2 left-1/2 w-[600px] h-[300px] bg-indigo-500/5 blur-[100px] rounded-full" />
         </div>
 
         <div className="container max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-card/40 backdrop-blur-xl border border-border/50 shadow-xl">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
-                  <Sliders className="h-5 w-5" />
+          
+          {/* Top Header Card */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border border-border/60 shadow-2xl">
+            <div className="space-y-2">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="p-2.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
+                  <Sliders className="h-6 w-6" />
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold font-heading bg-clip-text text-transparent bg-gradient-to-r from-foreground via-foreground/90 to-primary">
                   Platform Settings
                 </h1>
-                <Badge variant="outline" className="text-[10px]">
-                  {formProgress}% complete
+                <Badge variant="outline" className="text-xs font-semibold px-2.5 py-0.5 rounded-full border-primary/30 bg-primary/5 text-primary">
+                  {formProgress}% Configured
                 </Badge>
               </div>
-              <p className="text-xs sm:text-sm text-muted-foreground pl-0.5">
-                Configure environment flags, platform security, features, and visual styling
+              <p className="text-sm text-muted-foreground pl-0.5 max-w-2xl leading-relaxed">
+                Manage global application configuration, security parameters, feature flags, and visual branding presets.
               </p>
             </div>
 
@@ -654,12 +654,12 @@ export default function AdminSettingsPage() {
                 onClick={() => setShowAuditDialog(true)}
                 variant="outline"
                 size="sm"
-                className="rounded-xl border-border/60 bg-background/50 backdrop-blur-md hover:bg-accent gap-2"
+                className="rounded-xl border-border/60 bg-background/60 backdrop-blur-md hover:bg-accent/80 gap-2 h-10 px-4 shadow-sm"
               >
-                <Server className="h-4 w-4" />
+                <Server className="h-4 w-4 text-primary" />
                 <span>Audit Logs</span>
                 {auditLogs.length > 0 && (
-                  <Badge variant="secondary" className="text-[9px] h-5 w-5 p-0 flex items-center justify-center">
+                  <Badge variant="secondary" className="text-[10px] h-5 w-5 p-0 flex items-center justify-center rounded-full">
                     {auditLogs.length}
                   </Badge>
                 )}
@@ -669,16 +669,16 @@ export default function AdminSettingsPage() {
                 disabled={isClearingCache}
                 variant="outline"
                 size="sm"
-                className="rounded-xl border-border/60 bg-background/50 backdrop-blur-md hover:bg-accent gap-2"
+                className="rounded-xl border-border/60 bg-background/60 backdrop-blur-md hover:bg-accent/80 gap-2 h-10 px-4 shadow-sm"
               >
-                <RefreshCw className={cn('h-4 w-4', isClearingCache && 'animate-spin')} />
+                <RefreshCw className={cn('h-4 w-4 text-muted-foreground', isClearingCache && 'animate-spin')} />
                 <span>{isClearingCache ? 'Purging...' : 'Clear Cache'}</span>
               </Button>
               <Button
                 onClick={handleSave}
                 disabled={isSaving}
                 size="sm"
-                className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/25 gap-2"
+                className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/25 gap-2 h-10 px-5 font-semibold transition-all hover:scale-[1.02]"
               >
                 {isSaving ? (
                   <>
@@ -695,16 +695,17 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          <div className="lg:hidden flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+          {/* Mobile Navigation Scrollbar */}
+          <div className="lg:hidden flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none -mx-4 px-4">
             {sections.map((section) => (
               <button
                 key={section.id}
                 onClick={() => setActiveSection(section.id)}
                 className={cn(
-                  'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border backdrop-blur-md',
+                  'flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-semibold whitespace-nowrap transition-all border backdrop-blur-md shrink-0 shadow-sm',
                   activeSection === section.id
-                    ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20'
-                    : 'bg-card/40 border-border/40 text-muted-foreground hover:text-foreground hover:bg-card/70'
+                    ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/25'
+                    : 'bg-card/60 border-border/50 text-muted-foreground hover:text-foreground hover:bg-card'
                 )}
               >
                 {section.icon}
@@ -713,11 +714,14 @@ export default function AdminSettingsPage() {
             ))}
           </div>
 
-          <div className="grid lg:grid-cols-4 gap-6 items-start">
+          {/* Main Layout Grid */}
+          <div className="grid lg:grid-cols-4 gap-8 items-start">
+            
+            {/* Desktop Sidebar Navigation */}
             <div className="hidden lg:block lg:col-span-1">
-              <Card className="p-3 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl sticky top-24 space-y-1">
-                <div className="px-3 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground/80">
-                  Configurations
+              <Card className="p-3 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-xl sticky top-24 space-y-1.5">
+                <div className="px-3.5 py-2.5 text-xs font-bold uppercase tracking-wider text-muted-foreground/70">
+                  Settings Menu
                 </div>
                 {sections.map((section) => {
                   const isActive = activeSection === section.id;
@@ -726,55 +730,58 @@ export default function AdminSettingsPage() {
                       key={section.id}
                       onClick={() => setActiveSection(section.id)}
                       className={cn(
-                        'w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-sm font-medium transition-all duration-200 group',
+                        'w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl text-sm font-medium transition-all duration-200 group text-left',
                         isActive
-                          ? 'bg-primary/15 text-primary border border-primary/30 shadow-sm font-semibold'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-card/60 border border-transparent'
+                          ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20 font-semibold'
+                          : 'text-muted-foreground hover:text-foreground hover:bg-card/80 border border-transparent'
                       )}
                     >
                       <span
                         className={cn(
-                          'p-2 rounded-xl transition-colors',
+                          'p-2 rounded-xl transition-colors shrink-0',
                           isActive
-                            ? 'bg-primary text-primary-foreground shadow-sm'
-                            : 'bg-background/50 text-muted-foreground group-hover:text-foreground group-hover:bg-background'
+                            ? 'bg-white/20 text-white'
+                            : 'bg-background/80 text-muted-foreground group-hover:text-foreground group-hover:bg-background shadow-sm'
                         )}
                       >
                         {section.icon}
                       </span>
-                      {section.label}
+                      <span className="truncate">{section.label}</span>
                     </button>
                   );
                 })}
               </Card>
             </div>
 
+            {/* Content Area */}
             <div className="lg:col-span-3 space-y-6">
+              
+              {/* GENERAL SECTION */}
               {activeSection === 'general' && (
-                <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
-                  <div className="flex items-center gap-3 border-b border-border/40 pb-4">
-                    <div className="p-2.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-                      <Globe className="h-5 w-5" />
+                <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
+                  <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
+                    <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
+                      <Globe className="h-6 w-6" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-foreground">General Platform Identity</h2>
+                      <h2 className="text-xl font-bold text-foreground">General Platform Identity</h2>
                       <p className="text-xs text-muted-foreground">Basic metadata, titles, and public communication emails</p>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
+                  <div className="space-y-5">
+                    <div className="grid sm:grid-cols-2 gap-5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Site Title <span className="text-destructive">*</span>
                         </label>
                         <Input
                           value={settings.site_name}
                           onChange={(e) => handleChange('site_name', e.target.value)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm focus:border-primary"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm focus:border-primary"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Site URL <span className="text-destructive">*</span>
                         </label>
@@ -782,12 +789,12 @@ export default function AdminSettingsPage() {
                           value={settings.site_url}
                           onChange={(e) => handleChange('site_url', e.target.value)}
                           placeholder="https://aiseeker.com"
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm focus:border-primary"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm focus:border-primary"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Site Description
                       </label>
@@ -795,12 +802,12 @@ export default function AdminSettingsPage() {
                         value={settings.site_description}
                         onChange={(e) => handleChange('site_description', e.target.value)}
                         rows={3}
-                        className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm focus:border-primary resize-none"
+                        className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm p-4 shadow-sm focus:border-primary resize-none"
                       />
                     </div>
 
-                    <div className="grid sm:grid-cols-3 gap-4 pt-2">
-                      <div className="space-y-1.5">
+                    <div className="grid sm:grid-cols-3 gap-5 pt-1">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Contact Email <span className="text-destructive">*</span>
                         </label>
@@ -808,10 +815,10 @@ export default function AdminSettingsPage() {
                           type="email"
                           value={settings.contact_email}
                           onChange={(e) => handleChange('contact_email', e.target.value)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Support Email
                         </label>
@@ -819,10 +826,10 @@ export default function AdminSettingsPage() {
                           type="email"
                           value={settings.support_email}
                           onChange={(e) => handleChange('support_email', e.target.value)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Admin Email <span className="text-destructive">*</span>
                         </label>
@@ -830,18 +837,18 @@ export default function AdminSettingsPage() {
                           type="email"
                           value={settings.admin_email}
                           onChange={(e) => handleChange('admin_email', e.target.value)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
                     </div>
 
-                    <div className="pt-3 flex gap-3">
+                    <div className="pt-2 flex gap-3">
                       <Button
                         onClick={handleTestEmail}
                         disabled={isTestingEmail}
                         variant="outline"
                         size="sm"
-                        className="rounded-xl border-border/60 bg-background/40 hover:bg-background/80 gap-2"
+                        className="rounded-xl border-border/60 bg-background/60 hover:bg-background shadow-sm gap-2 h-11 px-4"
                       >
                         {isTestingEmail ? (
                           <Loader2 className="h-4 w-4 animate-spin text-primary" />
@@ -855,19 +862,20 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
+              {/* FEATURE FLAGS SECTION */}
               {activeSection === 'features' && (
-                <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
-                  <div className="flex items-center gap-3 border-b border-border/40 pb-4">
-                    <div className="p-2.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-                      <Rocket className="h-5 w-5" />
+                <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
+                  <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
+                    <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
+                      <Rocket className="h-6 w-6" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-foreground">Platform Modules & Features</h2>
+                      <h2 className="text-xl font-bold text-foreground">Platform Modules & Features</h2>
                       <p className="text-xs text-muted-foreground">Toggle visibility and functionality across core modules</p>
                     </div>
                   </div>
 
-                  <div className="grid gap-3">
+                  <div className="grid gap-3.5">
                     <ToggleSwitch
                       checked={settings.enable_registration}
                       onChange={() => handleChange('enable_registration', !settings.enable_registration)}
@@ -921,21 +929,22 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
+              {/* JOB SYSTEM SECTION */}
               {activeSection === 'jobs' && (
-                <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
-                  <div className="flex items-center gap-3 border-b border-border/40 pb-4">
-                    <div className="p-2.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-                      <Briefcase className="h-5 w-5" />
+                <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
+                  <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
+                    <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
+                      <Briefcase className="h-6 w-6" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-foreground">Job Pipeline & Pricing</h2>
+                      <h2 className="text-xl font-bold text-foreground">Job Pipeline & Pricing</h2>
                       <p className="text-xs text-muted-foreground">Rules governing job listing lifecycles and promotion fees</p>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
+                  <div className="space-y-5">
+                    <div className="grid sm:grid-cols-2 gap-5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Default Initial Job Status
                         </label>
@@ -944,10 +953,10 @@ export default function AdminSettingsPage() {
                           onChange={(value) => handleChange('default_job_status', value)}
                           options={JOB_STATUS_OPTIONS}
                           placeholder="Select status..."
-                          className="h-11"
+                          className="h-12"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Max Jobs Per Company
                         </label>
@@ -955,13 +964,13 @@ export default function AdminSettingsPage() {
                           type="number"
                           value={settings.max_jobs_per_company}
                           onChange={(e) => handleChange('max_jobs_per_company', parseInt(e.target.value) || 50)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
                     </div>
 
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
+                    <div className="grid sm:grid-cols-2 gap-5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Max Job Duration (Days)
                         </label>
@@ -969,10 +978,10 @@ export default function AdminSettingsPage() {
                           type="number"
                           value={settings.max_job_duration_days}
                           onChange={(e) => handleChange('max_job_duration_days', parseInt(e.target.value) || 30)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Referral Commission Rate (%)
                         </label>
@@ -980,7 +989,7 @@ export default function AdminSettingsPage() {
                           type="number"
                           value={settings.referral_commission_rate}
                           onChange={(e) => handleChange('referral_commission_rate', parseFloat(e.target.value) || 10)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           step="0.5"
                         />
                       </div>
@@ -993,8 +1002,8 @@ export default function AdminSettingsPage() {
                       description="All submitted jobs must be manually vetted before going public"
                     />
 
-                    <div className="grid sm:grid-cols-2 gap-4 pt-2">
-                      <div className="space-y-1.5">
+                    <div className="grid sm:grid-cols-2 gap-5 pt-1">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Featured Job Price ($)
                         </label>
@@ -1002,11 +1011,11 @@ export default function AdminSettingsPage() {
                           type="number"
                           value={settings.featured_job_price}
                           onChange={(e) => handleChange('featured_job_price', parseFloat(e.target.value) || 0)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           step="0.01"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Urgent Tag Price ($)
                         </label>
@@ -1014,7 +1023,7 @@ export default function AdminSettingsPage() {
                           type="number"
                           value={settings.urgent_job_price}
                           onChange={(e) => handleChange('urgent_job_price', parseFloat(e.target.value) || 0)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           step="0.01"
                         />
                       </div>
@@ -1023,21 +1032,22 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
+              {/* NOTIFICATIONS SECTION */}
               {activeSection === 'notifications' && (
-                <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
-                  <div className="flex items-center gap-3 border-b border-border/40 pb-4">
-                    <div className="p-2.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-                      <Bell className="h-5 w-5" />
+                <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
+                  <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
+                    <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
+                      <Bell className="h-6 w-6" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-foreground">Alerts & Dispatch Settings</h2>
+                      <h2 className="text-xl font-bold text-foreground">Alerts & Dispatch Settings</h2>
                       <p className="text-xs text-muted-foreground">Email triggers and default dispatch frequencies</p>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
+                  <div className="space-y-5">
+                    <div className="grid sm:grid-cols-2 gap-5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Admin Dispatch Email
                         </label>
@@ -1045,10 +1055,10 @@ export default function AdminSettingsPage() {
                           type="email"
                           value={settings.admin_notification_email}
                           onChange={(e) => handleChange('admin_notification_email', e.target.value)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Job Alert Cadence
                         </label>
@@ -1057,12 +1067,12 @@ export default function AdminSettingsPage() {
                           onChange={(value) => handleChange('job_alert_frequency', value)}
                           options={ALERT_FREQUENCY_OPTIONS}
                           placeholder="Select frequency..."
-                          className="h-11"
+                          className="h-12"
                         />
                       </div>
                     </div>
 
-                    <div className="grid gap-3 pt-2">
+                    <div className="grid gap-3.5 pt-1">
                       <ToggleSwitch
                         checked={settings.application_notification}
                         onChange={() => handleChange('application_notification', !settings.application_notification)}
@@ -1094,14 +1104,15 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
+              {/* SECURITY SECTION */}
               {activeSection === 'security' && (
-                <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
-                  <div className="flex items-center gap-3 border-b border-border/40 pb-4">
-                    <div className="p-2.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-                      <Shield className="h-5 w-5" />
+                <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
+                  <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
+                    <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
+                      <Shield className="h-6 w-6" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-foreground">Authentication & Rules</h2>
+                      <h2 className="text-xl font-bold text-foreground">Authentication & Rules</h2>
                       <p className="text-xs text-muted-foreground">Session expiry, complexity requirements, and safeguards</p>
                     </div>
                   </div>
@@ -1127,8 +1138,8 @@ export default function AdminSettingsPage() {
                       accent="emerald"
                     />
 
-                    <div className="grid sm:grid-cols-3 gap-4 pt-2">
-                      <div className="space-y-1.5">
+                    <div className="grid sm:grid-cols-3 gap-5 pt-2">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Session Timeout (Mins)
                         </label>
@@ -1136,12 +1147,12 @@ export default function AdminSettingsPage() {
                           type="number"
                           value={settings.session_timeout_minutes}
                           onChange={(e) => handleChange('session_timeout_minutes', parseInt(e.target.value) || 60)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           min="5"
                           max="1440"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Max Failed Logins
                         </label>
@@ -1149,12 +1160,12 @@ export default function AdminSettingsPage() {
                           type="number"
                           value={settings.max_login_attempts}
                           onChange={(e) => handleChange('max_login_attempts', parseInt(e.target.value) || 5)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           min="1"
                           max="20"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Min Password Length
                         </label>
@@ -1162,14 +1173,14 @@ export default function AdminSettingsPage() {
                           type="number"
                           value={settings.password_min_length}
                           onChange={(e) => handleChange('password_min_length', parseInt(e.target.value) || 8)}
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                           min="6"
                           max="20"
                         />
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-border/30">
+                    <div className="pt-3 border-t border-border/50">
                       <ToggleSwitch
                         checked={settings.ip_whitelist_enabled}
                         onChange={() => handleChange('ip_whitelist_enabled', !settings.ip_whitelist_enabled)}
@@ -1177,26 +1188,26 @@ export default function AdminSettingsPage() {
                         description="Restrict admin access to specific IP addresses"
                       />
                       {settings.ip_whitelist_enabled && (
-                        <div className="mt-3 p-4 rounded-xl bg-background/50 border border-border/40">
-                          <div className="flex flex-wrap gap-2 mb-2">
+                        <div className="mt-4 p-5 rounded-2xl bg-background/60 border border-border/50 shadow-inner space-y-3">
+                          <div className="flex flex-wrap gap-2">
                             {settings.ip_whitelist.map((ip) => (
-                              <Badge key={ip} variant="secondary" className="gap-1.5">
+                              <Badge key={ip} variant="secondary" className="gap-2 px-3 py-1 text-xs">
                                 {ip}
                                 <button
                                   onClick={() => handleRemoveIpWhitelist(ip)}
                                   className="text-muted-foreground hover:text-destructive transition-colors"
                                 >
-                                  <X className="h-3 w-3" />
+                                  <X className="h-3.5 w-3.5" />
                                 </button>
                               </Badge>
                             ))}
                           </div>
-                          <div className="flex gap-2">
+                          <div className="flex gap-3">
                             <Input
                               value={newIpAddress}
                               onChange={(e) => setNewIpAddress(e.target.value)}
                               placeholder="Enter IP address..."
-                              className="flex-1 rounded-xl bg-background/50 border-border/40 text-sm"
+                              className="flex-1 rounded-2xl bg-background/60 border-border/50 h-11 px-4 text-sm"
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                   e.preventDefault();
@@ -1204,9 +1215,9 @@ export default function AdminSettingsPage() {
                                 }
                               }}
                             />
-                            <Button onClick={handleAddIpWhitelist} size="sm" className="rounded-xl">
-                              <Plus className="h-4 w-4" />
-                              Add
+                            <Button onClick={handleAddIpWhitelist} size="sm" className="rounded-2xl h-11 px-5 shadow-sm">
+                              <Plus className="h-4 w-4 mr-1" />
+                              Add IP
                             </Button>
                           </div>
                         </div>
@@ -1216,24 +1227,25 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
+              {/* BRANDING SECTION */}
               {activeSection === 'branding' && (
-                <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
-                  <div className="flex items-center gap-3 border-b border-border/40 pb-4">
-                    <div className="p-2.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-                      <Palette className="h-5 w-5" />
+                <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
+                  <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
+                    <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
+                      <Palette className="h-6 w-6" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-foreground">Theme & Visuals</h2>
+                      <h2 className="text-xl font-bold text-foreground">Theme & Visuals</h2>
                       <p className="text-xs text-muted-foreground">Accent palettes, typography presets, and branding assets</p>
                     </div>
                   </div>
 
-                  <div className="space-y-5">
+                  <div className="space-y-6">
                     <div>
-                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-2">
+                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-3">
                         Primary Theme Palette
                       </label>
-                      <div className="flex flex-wrap gap-3">
+                      <div className="flex flex-wrap gap-3.5">
                         {COLOR_OPTIONS.map((color) => {
                           const isSelected = settings.primary_color === color.value;
                           return (
@@ -1242,20 +1254,20 @@ export default function AdminSettingsPage() {
                               type="button"
                               onClick={() => handleChange('primary_color', color.value)}
                               className={cn(
-                                'relative w-10 h-10 rounded-2xl transition-all duration-200 flex items-center justify-center border-2 shadow-sm',
-                                isSelected ? 'scale-110 border-foreground shadow-md' : 'border-transparent hover:scale-105'
+                                'relative w-11 h-11 rounded-2xl transition-all duration-200 flex items-center justify-center border-2 shadow-md',
+                                isSelected ? 'scale-110 border-foreground shadow-xl ring-2 ring-primary/30' : 'border-transparent hover:scale-105'
                               )}
                               style={{ backgroundColor: color.value }}
                               title={color.label}
                             >
-                              {isSelected && <Check className="h-4 w-4 text-white drop-shadow-md" />}
+                              {isSelected && <Check className="h-5 w-5 text-white drop-shadow-md" />}
                             </button>
                           );
                         })}
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Font Family
                       </label>
@@ -1264,12 +1276,12 @@ export default function AdminSettingsPage() {
                         onChange={(value) => handleChange('font_family', value)}
                         options={FONT_OPTIONS}
                         placeholder="Select font..."
-                        className="h-11"
+                        className="h-12"
                       />
                     </div>
 
-                    <div className="grid sm:grid-cols-2 gap-4 pt-2">
-                      <div className="space-y-1.5">
+                    <div className="grid sm:grid-cols-2 gap-5 pt-1">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Light Logo URL
                         </label>
@@ -1277,10 +1289,10 @@ export default function AdminSettingsPage() {
                           value={settings.logo_light}
                           onChange={(e) => handleChange('logo_light', e.target.value)}
                           placeholder="/images/logo-light.svg"
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Dark Logo URL
                         </label>
@@ -1288,13 +1300,13 @@ export default function AdminSettingsPage() {
                           value={settings.logo_dark}
                           onChange={(e) => handleChange('logo_dark', e.target.value)}
                           placeholder="/images/logo-dark.svg"
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
                     </div>
 
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
+                    <div className="grid sm:grid-cols-2 gap-5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Favicon URL
                         </label>
@@ -1302,10 +1314,10 @@ export default function AdminSettingsPage() {
                           value={settings.favicon_url}
                           onChange={(e) => handleChange('favicon_url', e.target.value)}
                           placeholder="/favicon.ico"
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           OG Image URL
                         </label>
@@ -1313,7 +1325,7 @@ export default function AdminSettingsPage() {
                           value={settings.og_image}
                           onChange={(e) => handleChange('og_image', e.target.value)}
                           placeholder="/images/og-image.jpg"
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
                     </div>
@@ -1321,19 +1333,20 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
+              {/* MAINTENANCE SECTION */}
               {activeSection === 'maintenance' && (
-                <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
-                  <div className="flex items-center gap-3 border-b border-border/40 pb-4">
-                    <div className="p-2.5 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive">
-                      <Activity className="h-5 w-5" />
+                <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
+                  <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
+                    <div className="p-3 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive shadow-inner">
+                      <Activity className="h-6 w-6" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-foreground">Maintenance & Downtime</h2>
+                      <h2 className="text-xl font-bold text-foreground">Maintenance & Downtime</h2>
                       <p className="text-xs text-muted-foreground">System lockouts and access overrides</p>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
+                  <div className="space-y-5">
                     <ToggleSwitch
                       checked={settings.maintenance_mode}
                       onChange={() => handleChange('maintenance_mode', !settings.maintenance_mode)}
@@ -1343,13 +1356,13 @@ export default function AdminSettingsPage() {
                     />
 
                     {settings.maintenance_mode && (
-                      <div className="space-y-4 pt-2 p-4 rounded-2xl bg-destructive/5 border border-destructive/20 animate-in fade-in duration-200">
+                      <div className="space-y-5 pt-3 p-5 rounded-2xl bg-destructive/5 border border-destructive/20 shadow-sm animate-in fade-in duration-200">
                         <div className="flex items-center gap-2 text-destructive text-xs font-bold uppercase tracking-wider">
                           <AlertTriangle className="h-4 w-4" />
                           Platform is currently locked for maintenance
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="space-y-2">
                           <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             Public Lockout Message
                           </label>
@@ -1357,11 +1370,11 @@ export default function AdminSettingsPage() {
                             value={settings.maintenance_message}
                             onChange={(e) => handleChange('maintenance_message', e.target.value)}
                             rows={3}
-                            className="rounded-xl border-border/50 bg-background/60 backdrop-blur-sm resize-none"
+                            className="rounded-2xl border-border/60 bg-background/80 backdrop-blur-sm p-4 shadow-sm resize-none"
                           />
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="space-y-2">
                           <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             Maintenance Until
                           </label>
@@ -1369,7 +1382,7 @@ export default function AdminSettingsPage() {
                             type="datetime-local"
                             value={settings.maintenance_until || ''}
                             onChange={(e) => handleChange('maintenance_until', e.target.value || null)}
-                            className="rounded-xl border-border/50 bg-background/60 backdrop-blur-sm"
+                            className="rounded-2xl border-border/60 bg-background/80 backdrop-blur-sm h-12 px-4 shadow-sm"
                           />
                         </div>
 
@@ -1385,21 +1398,22 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
+              {/* INTEGRATIONS SECTION */}
               {activeSection === 'integrations' && (
-                <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
-                  <div className="flex items-center gap-3 border-b border-border/40 pb-4">
-                    <div className="p-2.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-                      <Link2 className="h-5 w-5" />
+                <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
+                  <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
+                    <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
+                      <Link2 className="h-6 w-6" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-foreground">Integrations & APIs</h2>
+                      <h2 className="text-xl font-bold text-foreground">Integrations & APIs</h2>
                       <p className="text-xs text-muted-foreground">Third-party services, tracking, and API configuration</p>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
+                  <div className="space-y-5">
+                    <div className="grid sm:grid-cols-2 gap-5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Google Analytics ID
                         </label>
@@ -1407,10 +1421,10 @@ export default function AdminSettingsPage() {
                           value={settings.google_analytics_id}
                           onChange={(e) => handleChange('google_analytics_id', e.target.value)}
                           placeholder="G-XXXXXXXXXX"
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Facebook Pixel ID
                         </label>
@@ -1418,12 +1432,12 @@ export default function AdminSettingsPage() {
                           value={settings.fb_pixel_id}
                           onChange={(e) => handleChange('fb_pixel_id', e.target.value)}
                           placeholder="XXXXXXXXXXXXXXX"
-                          className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                          className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         LinkedIn Insight ID
                       </label>
@@ -1431,13 +1445,13 @@ export default function AdminSettingsPage() {
                         value={settings.linkedin_insight_id}
                         onChange={(e) => handleChange('linkedin_insight_id', e.target.value)}
                         placeholder="partner_XXXXXXXX"
-                        className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                        className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                       />
                     </div>
 
-                    <div className="pt-2 border-t border-border/30">
-                      <div className="grid sm:grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
+                    <div className="pt-2 border-t border-border/50">
+                      <div className="grid sm:grid-cols-2 gap-5">
+                        <div className="space-y-2">
                           <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             API Rate Limit (requests/min)
                           </label>
@@ -1445,27 +1459,27 @@ export default function AdminSettingsPage() {
                             type="number"
                             value={settings.api_rate_limit}
                             onChange={(e) => handleChange('api_rate_limit', parseInt(e.target.value) || 100)}
-                            className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                            className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                             min="10"
                             max="1000"
                           />
                         </div>
-                        <div className="space-y-1.5">
+                        <div className="space-y-2">
                           <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             Social Links
                           </label>
-                          <div className="space-y-2">
+                          <div className="space-y-2.5">
                             <Input
                               value={settings.twitter_url}
                               onChange={(e) => handleChange('twitter_url', e.target.value)}
                               placeholder="https://twitter.com/..."
-                              className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                              className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                             />
                             <Input
                               value={settings.linkedin_url}
                               onChange={(e) => handleChange('linkedin_url', e.target.value)}
                               placeholder="https://linkedin.com/..."
-                              className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                              className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                             />
                           </div>
                         </div>
@@ -1483,20 +1497,21 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
+              {/* SEO SECTION */}
               {activeSection === 'seo' && (
-                <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
-                  <div className="flex items-center gap-3 border-b border-border/40 pb-4">
-                    <div className="p-2.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-                      <TrendingUp className="h-5 w-5" />
+                <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
+                  <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
+                    <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
+                      <TrendingUp className="h-6 w-6" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-foreground">SEO & Meta Data</h2>
+                      <h2 className="text-xl font-bold text-foreground">SEO & Meta Data</h2>
                       <p className="text-xs text-muted-foreground">Search engine optimization and metadata configuration</p>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="space-y-1.5">
+                  <div className="space-y-5">
+                    <div className="space-y-2">
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Meta Title
                       </label>
@@ -1504,11 +1519,11 @@ export default function AdminSettingsPage() {
                         value={settings.meta_title}
                         onChange={(e) => handleChange('meta_title', e.target.value)}
                         placeholder="AI Seeker - Find AI Training Jobs"
-                        className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                        className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Meta Description
                       </label>
@@ -1516,12 +1531,12 @@ export default function AdminSettingsPage() {
                         value={settings.meta_description}
                         onChange={(e) => handleChange('meta_description', e.target.value)}
                         rows={2}
-                        className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm resize-none"
+                        className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm p-4 shadow-sm resize-none"
                         placeholder="Find premium remote AI training and data annotation jobs"
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Meta Keywords
                       </label>
@@ -1529,11 +1544,11 @@ export default function AdminSettingsPage() {
                         value={settings.meta_keywords}
                         onChange={(e) => handleChange('meta_keywords', e.target.value)}
                         placeholder="AI jobs, remote work, data annotation, prompt engineering"
-                        className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm"
+                        className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm"
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         robots.txt Content
                       </label>
@@ -1541,7 +1556,7 @@ export default function AdminSettingsPage() {
                         value={settings.robots_txt}
                         onChange={(e) => handleChange('robots_txt', e.target.value)}
                         rows={4}
-                        className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm font-mono text-xs resize-none"
+                        className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm p-4 shadow-sm font-mono text-xs resize-none"
                         placeholder="User-agent: *"
                       />
                     </div>
@@ -1549,47 +1564,46 @@ export default function AdminSettingsPage() {
                 </Card>
               )}
 
+              {/* AUDIT LOGS SECTION */}
               {activeSection === 'audit' && (
-                <Card className="p-6 sm:p-8 rounded-3xl bg-card/40 backdrop-blur-xl border-border/50 shadow-xl space-y-6">
-                  <div className="flex items-center gap-3 border-b border-border/40 pb-4">
-                    <div className="p-2.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary">
-                      <Server className="h-5 w-5" />
+                <Card className="p-6 sm:p-8 rounded-3xl bg-card/60 backdrop-blur-xl border-border/60 shadow-2xl space-y-6">
+                  <div className="flex items-center gap-3.5 border-b border-border/50 pb-5">
+                    <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 text-primary shadow-inner">
+                      <Server className="h-6 w-6" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-foreground">Audit Logs</h2>
+                      <h2 className="text-xl font-bold text-foreground">Audit Logs</h2>
                       <p className="text-xs text-muted-foreground">Track admin actions and system events</p>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="flex justify-between items-center">
-                      <div className="flex items-center gap-2">
-                        <ToggleSwitch
-                          checked={settings.audit_log_enabled}
-                          onChange={() => handleChange('audit_log_enabled', !settings.audit_log_enabled)}
-                          label="Audit Logging"
-                          description="Track all admin actions"
-                        />
-                      </div>
+                  <div className="space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <ToggleSwitch
+                        checked={settings.audit_log_enabled}
+                        onChange={() => handleChange('audit_log_enabled', !settings.audit_log_enabled)}
+                        label="Audit Logging"
+                        description="Track all admin actions"
+                      />
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={handleExportLogs}
                         disabled={isExportingLogs}
-                        className="gap-2 rounded-xl"
+                        className="gap-2 rounded-xl h-11 px-4 shadow-sm"
                       >
                         {isExportingLogs ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                          <Download className="h-4 w-4" />
+                          <Download className="h-4 w-4 text-primary" />
                         )}
-                        Export Logs
+                        Export Logs CSV
                       </Button>
                     </div>
 
                     {settings.audit_log_enabled && (
-                      <>
-                        <div className="space-y-1.5">
+                      <div className="space-y-4 pt-2">
+                        <div className="space-y-2">
                           <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             Log Retention (Days)
                           </label>
@@ -1597,49 +1611,52 @@ export default function AdminSettingsPage() {
                             type="number"
                             value={settings.audit_log_retention_days}
                             onChange={(e) => handleChange('audit_log_retention_days', parseInt(e.target.value) || 90)}
-                            className="rounded-xl border-border/50 bg-background/50 backdrop-blur-sm max-w-[200px]"
+                            className="rounded-2xl border-border/60 bg-background/60 backdrop-blur-sm h-12 px-4 shadow-sm max-w-[200px]"
                             min="7"
                             max="365"
                           />
                         </div>
 
-                        <div className="space-y-2">
-                          <p className="text-xs font-medium text-muted-foreground">Recent Activity</p>
+                        <div className="space-y-2.5 pt-2">
+                          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Recent Activity Stream</p>
                           {auditLogs.length > 0 ? (
-                            <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2">
+                            <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
                               {auditLogs.map((log) => (
                                 <div
                                   key={log.id}
-                                  className="flex items-center justify-between p-3 rounded-xl bg-background/50 border border-border/30 text-xs"
+                                  className="flex items-center justify-between p-3.5 rounded-2xl bg-background/60 border border-border/40 text-xs shadow-sm"
                                 >
                                   <div className="flex items-center gap-3">
-                                    <div className="w-2 h-2 rounded-full bg-primary/40 animate-pulse" />
-                                    <span className="font-medium">{log.action}</span>
-                                    <span className="text-muted-foreground">by {log.admin_name}</span>
+                                    <div className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse" />
+                                    <div>
+                                      <span className="font-semibold text-foreground">{log.action}</span>
+                                      <span className="text-muted-foreground ml-1.5">by {log.admin_name}</span>
+                                    </div>
                                   </div>
-                                  <span className="text-muted-foreground text-[10px]">
+                                  <span className="text-muted-foreground text-[11px] font-medium">
                                     {new Date(log.created_at).toLocaleString()}
                                   </span>
                                 </div>
                               ))}
                             </div>
                           ) : (
-                            <p className="text-xs text-muted-foreground text-center py-8">
+                            <p className="text-xs text-muted-foreground text-center py-10 bg-background/30 rounded-2xl border border-dashed border-border/50">
                               No audit logs available yet
                             </p>
                           )}
                         </div>
-                      </>
+                      </div>
                     )}
                   </div>
                 </Card>
               )}
 
-              <div className="flex justify-end pt-2">
+              {/* Bottom Sticky/Floating Save Action */}
+              <div className="flex justify-end pt-4">
                 <Button
                   onClick={handleSave}
                   disabled={isSaving}
-                  className="rounded-2xl px-8 py-6 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-xl shadow-primary/25 gap-2 transition-all"
+                  className="rounded-2xl px-8 py-6 text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xl shadow-primary/30 gap-2.5 transition-all hover:scale-[1.02]"
                 >
                   {isSaving ? (
                     <>
@@ -1654,63 +1671,65 @@ export default function AdminSettingsPage() {
                   )}
                 </Button>
               </div>
+
             </div>
           </div>
         </div>
       </div>
 
+      {/* Audit Log Modal Dialog */}
       <Dialog open={showAuditDialog} onOpenChange={setShowAuditDialog}>
-        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto rounded-3xl p-6 sm:p-8">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Server className="h-5 w-5 text-primary" />
-              Audit Logs
+            <DialogTitle className="flex items-center gap-2.5 text-xl font-bold">
+              <Server className="h-6 w-6 text-primary" />
+              Audit Logs Archive
             </DialogTitle>
             <DialogDescription>
-              Recent admin activities and system events
+              Complete history of administrator actions and system events.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <div className="space-y-3 py-4">
             {auditLogs.length > 0 ? (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {auditLogs.map((log) => (
                   <div
                     key={log.id}
-                    className="flex items-center justify-between p-3 rounded-xl bg-background/50 border border-border/30"
+                    className="flex items-center justify-between p-4 rounded-2xl bg-background/60 border border-border/50 shadow-sm"
                   >
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-medium">{log.action}</span>
-                        <Badge variant="outline" className="text-[9px]">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xs font-bold text-foreground">{log.action}</span>
+                        <Badge variant="outline" className="text-[10px] px-2 py-0.5 rounded-full">
                           {log.admin_name}
                         </Badge>
                       </div>
                       {log.details && Object.keys(log.details).length > 0 && (
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-[11px] font-mono text-muted-foreground bg-card/60 p-1.5 rounded-lg border border-border/30">
                           {JSON.stringify(log.details)}
                         </p>
                       )}
                     </div>
-                    <div className="text-right">
-                      <p className="text-[10px] text-muted-foreground">
+                    <div className="text-right shrink-0 pl-4">
+                      <p className="text-[11px] font-medium text-foreground">
                         {new Date(log.created_at).toLocaleString()}
                       </p>
-                      <p className="text-[9px] text-muted-foreground/60">{log.ip_address}</p>
+                      <p className="text-[10px] text-muted-foreground/70 font-mono">{log.ip_address}</p>
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-center text-muted-foreground py-8">No audit logs available</p>
+              <p className="text-center text-muted-foreground py-12">No audit logs available</p>
             )}
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAuditDialog(false)}>
+          <DialogFooter className="gap-3 sm:gap-0 pt-2">
+            <Button variant="outline" onClick={() => setShowAuditDialog(false)} className="rounded-xl h-11">
               Close
             </Button>
-            <Button onClick={handleExportLogs} disabled={isExportingLogs} className="gap-2">
+            <Button onClick={handleExportLogs} disabled={isExportingLogs} className="rounded-xl h-11 gap-2">
               {isExportingLogs ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
