@@ -1,5 +1,5 @@
 // src/app/(dashboard)/dashboard/academy/page.tsx
-// This is the USER "My Learning" page
+// This is the USER "My Learning" page - COMPLETE OPTIMIZED VERSION
 
 'use client';
 
@@ -7,10 +7,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-// ✅ FIXED: Add AlertCircle to imports
-  // ... other imports
-  AlertCircle, // ✅ Added
-
   Eye,
   BookOpen,
   GraduationCap,
@@ -97,7 +93,7 @@ import {
   Target,
   Flame,
   Timer,
-  AlertCircle, // ✅ Added missing AlertCircle
+  AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -138,9 +134,17 @@ interface Enrollment {
   } | null;
 }
 
-// ============================================
+interface AcademyStats {
+  total: number;
+  active: number;
+  completed: number;
+  inProgress: number;
+  totalProgress: number;
+}
+
+// =============================================
 // COMPONENT
-// ============================================
+// =============================================
 
 export default function MyLearningPage() {
   const router = useRouter();
@@ -150,7 +154,8 @@ export default function MyLearningPage() {
 
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [stats, setStats] = useState({
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [stats, setStats] = useState<AcademyStats>({
     total: 0,
     active: 0,
     completed: 0,
@@ -159,7 +164,7 @@ export default function MyLearningPage() {
   });
 
   // ============================================
-  // FETCH ENROLLMENTS
+  // 🚀 FETCH ENROLLMENTS - OPTIMIZED WITH RPC
   // ============================================
 
   const fetchEnrollments = useCallback(async () => {
@@ -168,64 +173,117 @@ export default function MyLearningPage() {
     setIsLoading(true);
 
     try {
-      // Get enrollments with course data
-      const { data, error } = await supabase
-        .from('academy_enrollments')
-        .select(`
-          id,
-          user_id,
-          course_id,
-          status,
-          progress,
-          enrolled_at,
-          expires_at,
-          completed_at,
-          courses:course_id (
+      // 🚀 OPTIMIZED: Fetch enrollments using RPC
+      const { data: enrollmentsData, error: enrollmentsError } = await supabase
+        .rpc('get_user_recent_enrollments', {
+          p_user_id: user.id,
+          p_limit: 20
+        });
+
+      if (enrollmentsError) {
+        // Fallback to direct query if RPC fails
+        console.warn('RPC failed, using direct query:', enrollmentsError);
+        const { data, error } = await supabase
+          .from('academy_enrollments')
+          .select(`
             id,
-            title,
-            slug,
-            description,
-            cover_image,
-            level,
-            category,
-            duration,
-            lessons_count,
-            instructor,
-            instructor_avatar
-          )
-        `)
-        .eq('user_id', user.id)
-        .order('enrolled_at', { ascending: false });
+            user_id,
+            course_id,
+            status,
+            progress,
+            enrolled_at,
+            expires_at,
+            completed_at,
+            courses:course_id (
+              id,
+              title,
+              slug,
+              description,
+              cover_image,
+              level,
+              category,
+              duration,
+              lessons_count,
+              instructor,
+              instructor_avatar
+            )
+          `)
+          .eq('user_id', user.id)
+          .order('enrolled_at', { ascending: false });
 
-      if (error) throw error;
+        if (error) throw error;
 
-      const transformedData: Enrollment[] = (data || []).map((item: any) => ({
-        ...item,
-        course: item.courses,
-      }));
+        const transformedData: Enrollment[] = (data || []).map((item: any) => ({
+          ...item,
+          course: item.courses,
+        }));
 
-      setEnrollments(transformedData);
+        setEnrollments(transformedData);
+      } else {
+        // Transform RPC data
+        const transformedData: Enrollment[] = (enrollmentsData || []).map((item: any) => ({
+          id: item.enrollment_id,
+          user_id: user.id,
+          course_id: item.course_id,
+          status: item.status,
+          progress: item.progress,
+          enrolled_at: item.enrolled_at,
+          expires_at: item.expires_at,
+          completed_at: item.completed_at,
+          course: {
+            id: item.course_id,
+            title: item.title,
+            slug: item.slug,
+            description: item.description,
+            cover_image: item.cover_image,
+            level: item.level,
+            category: item.category,
+            duration: item.duration,
+            lessons_count: item.lessons_count,
+            instructor: item.instructor,
+            instructor_avatar: item.instructor_avatar,
+          }
+        }));
 
-      // Calculate stats
-      const total = transformedData.length;
-      const active = transformedData.filter(e => e.status === 'active').length;
-      const completed = transformedData.filter(e => e.status === 'completed').length;
-      const inProgress = transformedData.filter(e => e.status === 'active' && e.progress > 0 && e.progress < 100).length;
-      const totalProgress = transformedData.reduce((sum, e) => sum + (e.progress || 0), 0);
+        setEnrollments(transformedData);
+      }
 
-      setStats({
-        total,
-        active,
-        completed,
-        inProgress,
-        totalProgress: total > 0 ? Math.round(totalProgress / total) : 0,
-      });
+      // 🚀 OPTIMIZED: Fetch stats using RPC
+      const { data: statsData, error: statsError } = await supabase
+        .rpc('get_user_academy_stats', { p_user_id: user.id });
+
+      if (statsError) {
+        console.warn('Stats RPC failed, using fallback:', statsError);
+        // Fallback: calculate from enrollments
+        const total = enrollmentsData?.length || 0;
+        const active = enrollmentsData?.filter((e: any) => e.status === 'active').length || 0;
+        const completed = enrollmentsData?.filter((e: any) => e.status === 'completed').length || 0;
+        const inProgress = enrollmentsData?.filter((e: any) => e.status === 'active' && e.progress > 0 && e.progress < 100).length || 0;
+        const totalProgress = enrollmentsData?.reduce((sum: number, e: any) => sum + (e.progress || 0), 0) || 0;
+
+        setStats({
+          total,
+          active,
+          completed,
+          inProgress,
+          totalProgress: total > 0 ? Math.round(totalProgress / total) : 0,
+        });
+      } else if (statsData && statsData.length > 0) {
+        setStats({
+          total: statsData[0].total_enrollments || 0,
+          active: statsData[0].active_enrollments || 0,
+          completed: statsData[0].completed_enrollments || 0,
+          inProgress: statsData[0].in_progress || 0,
+          totalProgress: Math.round(statsData[0].avg_progress || 0),
+        });
+      }
 
     } catch (error: any) {
       console.error('Error fetching enrollments:', error);
       addError('Failed to load your courses');
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
   }, [user, supabase, addError]);
 
@@ -236,7 +294,7 @@ export default function MyLearningPage() {
   }, [user, fetchEnrollments]);
 
   // ============================================
-  // GET LEVEL COLOR
+  // HELPER FUNCTIONS
   // ============================================
 
   const getLevelColor = (level: string) => {
@@ -247,10 +305,6 @@ export default function MyLearningPage() {
     };
     return colors[level] || 'bg-muted/10 text-muted-foreground border-border/20';
   };
-
-  // ============================================
-  // GET STATUS BADGE
-  // ============================================
 
   const getStatusBadge = (enrollment: Enrollment) => {
     if (enrollment.status === 'completed') {
@@ -288,10 +342,6 @@ export default function MyLearningPage() {
     return <Badge variant="outline">Dropped</Badge>;
   };
 
-  // ============================================
-  // GET TIME AGO
-  // ============================================
-
   const getTimeAgo = (dateString: string) => {
     const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
     if (diff < 60) return `${diff}m ago`;
@@ -301,27 +351,37 @@ export default function MyLearningPage() {
   };
 
   // ============================================
+  // HANDLE REFRESH
+  // ============================================
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await fetchEnrollments();
+    addSuccess('Courses refreshed');
+  };
+
+  // ============================================
   // LOADING STATE
   // ============================================
 
   if (isLoading || authLoading) {
     return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
+      <div className="space-y-6 p-4 md:p-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-2">
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-4 w-64" />
+            <Skeleton className="h-8 w-48 bg-muted/40" />
+            <Skeleton className="h-4 w-64 bg-muted/30" />
           </div>
-          <Skeleton className="h-10 w-32" />
+          <Skeleton className="h-10 w-32 bg-muted/40 rounded-xl" />
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-24 w-full" />
+            <Skeleton key={i} className="h-24 w-full rounded-2xl bg-muted/40" />
           ))}
         </div>
         <div className="space-y-4">
           {[...Array(3)].map((_, i) => (
-            <Skeleton key={i} className="h-32 w-full rounded-xl" />
+            <Skeleton key={i} className="h-32 w-full rounded-2xl bg-muted/40" />
           ))}
         </div>
       </div>
@@ -337,55 +397,105 @@ export default function MyLearningPage() {
   // ============================================
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
+    <div className="space-y-6 md:space-y-8 max-w-6xl mx-auto p-4 md:p-6">
+      {/* Ambient Background Effects */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+      </div>
+
       {/* Header */}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/40">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 backdrop-blur-md mb-2">
+            <GraduationCap className="h-3.5 w-3.5" />
+            <span>Learning Dashboard</span>
+          </div>
+          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
             My Learning
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-0.5">
             Track your progress and continue learning
           </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="gap-2 rounded-xl h-10 px-4 bg-card/50 border-border/40 hover:bg-card hover:border-primary/30 transition-all"
+          >
+            {isRefreshing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+            Refresh
+          </Button>
+          <Link href="/academy">
+            <Button className="gap-2 rounded-xl shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
+              <BookOpen className="h-4 w-4" />
+              Browse Courses
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
         </div>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Total Enrolled</p>
-              <p className="text-2xl font-bold">{stats.total}</p>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
+          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+          <div className="relative z-10">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Total Enrolled</p>
+                <p className="text-2xl md:text-3xl font-extrabold mt-1">{stats.total}</p>
+              </div>
+              <BookOpen className="h-8 w-8 text-primary/60 group-hover:scale-110 transition-transform" />
             </div>
-            <BookOpen className="h-8 w-8 text-primary/60" />
           </div>
         </Card>
-        <Card className="p-4 bg-emerald-500/5 border-emerald-500/20">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">In Progress</p>
-              <p className="text-2xl font-bold text-emerald-500">{stats.active}</p>
+
+        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-emerald-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
+          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-emerald-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+          <div className="relative z-10">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">In Progress</p>
+                <p className="text-2xl md:text-3xl font-extrabold text-emerald-500 mt-1">{stats.active}</p>
+              </div>
+              <Clock className="h-8 w-8 text-emerald-500/60 group-hover:scale-110 transition-transform" />
             </div>
-            <Clock className="h-8 w-8 text-emerald-500/60" />
           </div>
         </Card>
-        <Card className="p-4 bg-blue-500/5 border-blue-500/20">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Completed</p>
-              <p className="text-2xl font-bold text-blue-500">{stats.completed}</p>
+
+        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-blue-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
+          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-blue-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+          <div className="relative z-10">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Completed</p>
+                <p className="text-2xl md:text-3xl font-extrabold text-blue-500 mt-1">{stats.completed}</p>
+              </div>
+              <CheckCircle2 className="h-8 w-8 text-blue-500/60 group-hover:scale-110 transition-transform" />
             </div>
-            <CheckCircle2 className="h-8 w-8 text-blue-500/60" />
           </div>
         </Card>
-        <Card className="p-4 bg-purple-500/5 border-purple-500/20">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Avg Progress</p>
-              <p className="text-2xl font-bold text-purple-500">{stats.totalProgress}%</p>
+
+        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-purple-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
+          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-purple-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+          <div className="relative z-10">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Avg Progress</p>
+                <p className="text-2xl md:text-3xl font-extrabold text-purple-500 mt-1">{stats.totalProgress}%</p>
+              </div>
+              <TrendingUp className="h-8 w-8 text-purple-500/60 group-hover:scale-110 transition-transform" />
             </div>
-            <TrendingUp className="h-8 w-8 text-purple-500/60" />
           </div>
         </Card>
       </div>
@@ -400,12 +510,14 @@ export default function MyLearningPage() {
             return (
               <Card
                 key={enrollment.id}
-                className="overflow-hidden bg-background/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all"
+                className="overflow-hidden bg-card/60 backdrop-blur-xl border border-border/40 hover:border-primary/30 transition-all duration-300 hover:shadow-xl group"
               >
-                <div className="p-5">
-                  <div className="flex items-start gap-4">
+                <div className="absolute -right-20 -top-20 w-48 h-48 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
+                
+                <div className="p-5 md:p-6 relative z-10">
+                  <div className="flex flex-col md:flex-row md:items-start gap-4">
                     {/* Course Image */}
-                    <div className="w-24 h-24 rounded-lg bg-muted/20 flex items-center justify-center overflow-hidden flex-shrink-0">
+                    <div className="w-full md:w-28 h-24 md:h-28 rounded-xl bg-muted/20 flex items-center justify-center overflow-hidden flex-shrink-0 border border-border/30">
                       {course.cover_image ? (
                         <img
                           src={course.cover_image}
@@ -419,53 +531,63 @@ export default function MyLearningPage() {
 
                     {/* Course Info */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                        <div className="min-w-0">
                           <Link
                             href={`/academy/${course.slug}`}
                             className="hover:text-primary transition-colors"
                           >
-                            <h3 className="font-bold text-lg line-clamp-1">
+                            <h3 className="font-bold text-lg line-clamp-1 group-hover:text-primary transition-colors">
                               {course.title}
                             </h3>
                           </Link>
-                          <p className="text-sm text-muted-foreground line-clamp-1">
-                            {course.description}
+                          <p className="text-sm text-muted-foreground line-clamp-2 md:line-clamp-1">
+                            {course.description || 'No description available'}
                           </p>
-                          <div className="flex flex-wrap items-center gap-2 mt-1">
-                            <Badge className={getLevelColor(course.level)}>
+                          <div className="flex flex-wrap items-center gap-2 mt-2">
+                            <Badge className={cn('rounded-full', getLevelColor(course.level))}>
                               {course.level}
                             </Badge>
-                            <Badge variant="outline" className="text-[10px]">
+                            <Badge variant="outline" className="text-[10px] rounded-full">
                               {course.category}
                             </Badge>
-                            <span className="text-xs text-muted-foreground">
-                              <Clock className="h-3 w-3 inline mr-0.5" />
-                              {course.duration}
+                            <span className="text-xs text-muted-foreground flex items-center gap-0.5">
+                              <Clock className="h-3 w-3" />
+                              {course.duration || 'Self-paced'}
                             </span>
                             {course.instructor && (
-                              <span className="text-xs text-muted-foreground">
-                                • <User className="h-3 w-3 inline mr-0.5" />
+                              <span className="text-xs text-muted-foreground flex items-center gap-0.5">
+                                <User className="h-3 w-3" />
                                 {course.instructor}
                               </span>
                             )}
                           </div>
                         </div>
-                        {getStatusBadge(enrollment)}
+                        <div className="flex-shrink-0">
+                          {getStatusBadge(enrollment)}
+                        </div>
                       </div>
 
                       {/* Progress */}
-                      <div className="mt-3">
+                      <div className="mt-4">
                         <div className="flex items-center justify-between text-xs text-muted-foreground">
                           <span>Progress</span>
-                          <span>{enrollment.progress}%</span>
+                          <span className="font-semibold">{enrollment.progress}%</span>
                         </div>
-                        <Progress value={enrollment.progress} className="h-2 mt-1" />
+                        <Progress 
+                          value={enrollment.progress} 
+                          className="h-2 mt-1 bg-muted/30"
+                          indicatorClassName={cn(
+                            enrollment.progress >= 70 ? 'bg-gradient-to-r from-emerald-500 to-emerald-400' :
+                            enrollment.progress >= 40 ? 'bg-gradient-to-r from-amber-500 to-amber-400' :
+                            'bg-gradient-to-r from-blue-500 to-blue-400'
+                          )}
+                        />
                       </div>
 
                       {/* Meta & Actions */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2 border-t border-border/30">
-                        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-3 border-t border-border/30">
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
                             <Calendar className="h-3 w-3" />
                             Enrolled {getTimeAgo(enrollment.enrolled_at)}
@@ -479,14 +601,14 @@ export default function MyLearningPage() {
                           )}
                           <span className="flex items-center gap-1">
                             <BookOpen className="h-3 w-3" />
-                            {course.lessons_count} lessons
+                            {course.lessons_count || 0} lessons
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           {enrollment.status === 'active' && (
                             <Link href={`/academy/${course.slug}/learn`}>
-                              <Button size="sm" className="gap-2 shadow-lg shadow-primary/20">
+                              <Button size="sm" className="gap-2 rounded-xl shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
                                 <Play className="h-3.5 w-3.5" />
                                 Continue
                               </Button>
@@ -494,14 +616,14 @@ export default function MyLearningPage() {
                           )}
                           {enrollment.status === 'completed' && (
                             <Link href={`/academy/${course.slug}`}>
-                              <Button size="sm" variant="outline" className="gap-2">
+                              <Button size="sm" variant="outline" className="gap-2 rounded-xl border-border/40">
                                 <Eye className="h-3.5 w-3.5" />
                                 Review
                               </Button>
                             </Link>
                           )}
                           <Link href={`/academy/${course.slug}`}>
-                            <Button size="sm" variant="ghost" className="gap-1">
+                            <Button size="sm" variant="ghost" className="gap-1 rounded-xl">
                               View Course
                               <ArrowRight className="h-3 w-3" />
                             </Button>
@@ -517,17 +639,19 @@ export default function MyLearningPage() {
         </div>
       ) : (
         /* Empty State */
-        <Card className="p-12 text-center bg-background/60 backdrop-blur-xl border border-border/50">
-          <div className="flex flex-col items-center gap-3">
-            <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center">
-              <GraduationCap className="h-8 w-8 text-primary/60" />
+        <Card className="p-12 md:p-16 text-center bg-card/60 backdrop-blur-xl border border-border/40 shadow-xl rounded-3xl">
+          <div className="flex flex-col items-center gap-4">
+            <div className="h-20 w-20 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shadow-inner">
+              <GraduationCap className="h-10 w-10 text-primary/60" />
             </div>
-            <h3 className="text-xl font-semibold">No courses yet</h3>
-            <p className="text-sm text-muted-foreground max-w-md">
-              You haven't enrolled in any courses yet. Start learning today!
-            </p>
+            <div>
+              <h3 className="text-2xl font-bold">No courses yet</h3>
+              <p className="text-sm text-muted-foreground max-w-md mx-auto mt-1">
+                You haven't enrolled in any courses yet. Start learning today!
+              </p>
+            </div>
             <Link href="/academy">
-              <Button className="mt-2 gap-2 shadow-lg shadow-primary/20">
+              <Button className="mt-2 gap-2 rounded-xl shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
                 <Sparkles className="h-4 w-4" />
                 Browse Courses
                 <ArrowRight className="h-4 w-4" />
@@ -538,28 +662,30 @@ export default function MyLearningPage() {
       )}
 
       {/* Quick Actions */}
-      <Card className="p-4 bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-              <Rocket className="h-5 w-5 text-primary" />
+      {enrollments.length > 0 && (
+        <Card className="p-4 md:p-6 bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 border-primary/20 shadow-lg">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shadow-inner">
+                <Rocket className="h-6 w-6 text-primary" />
+              </div>
+              <div>
+                <h4 className="font-semibold">Ready to learn more?</h4>
+                <p className="text-sm text-muted-foreground">
+                  Explore new courses and expand your skills
+                </p>
+              </div>
             </div>
-            <div>
-              <h4 className="font-semibold">Ready to learn more?</h4>
-              <p className="text-sm text-muted-foreground">
-                Explore new courses and expand your skills
-              </p>
-            </div>
+            <Link href="/academy">
+              <Button className="gap-2 rounded-xl shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
+                <BookOpen className="h-4 w-4" />
+                Browse All Courses
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
           </div>
-          <Link href="/academy">
-            <Button className="gap-2 shadow-lg shadow-primary/20">
-              <BookOpen className="h-4 w-4" />
-              Browse All Courses
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </Link>
-        </div>
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }
