@@ -1,699 +1,482 @@
-// src/app/(dashboard)/dashboard/academy/page.tsx
-// ✅ FIXED - Using your Progress component correctly
-
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import {
-  Eye,
-  BookOpen,
-  GraduationCap,
-  Clock,
-  CheckCircle2,
-  Loader2,
-  Play,
-  ArrowRight,
-  Users,
-  Star,
-  Award,
-  Calendar,
-  TrendingUp,
-  Sparkles,
-  ChevronRight,
-  Rocket,
-  User,
-  Settings,
-  LogOut,
-  Bell,
-  Menu,
-  X,
-  Home,
-  Search,
-  Filter,
-  Plus,
-  Trash2,
-  Edit,
-  Copy,
-  Share2,
-  ExternalLink,
-  Download,
-  Upload,
-  Printer,
-  ChevronDown,
-  ChevronUp,
-  MoreVertical,
-  Sliders,
-  PieChart,
-  LineChart,
-  Activity,
-  Info,
-  MapPin,
-  DollarSign,
-  Globe,
-  Building2,
-  Shield,
-  Zap,
-  Crown,
-  Medal,
-  Trophy,
-  Diamond,
-  Gem,
-  HelpCircle,
-  LifeBuoy,
-  Gift,
-  MessageCircle,
-  Brain,
-  Code,
-  PenTool,
-  Languages,
-  Bot,
-  Cpu,
-  Network,
-  Database,
-  Cloud,
-  Lock,
-  Smartphone,
-  Tablet,
-  Laptop,
-  Monitor,
-  Sun,
-  Moon,
-  Palette,
-  AtSign,
-  Hash,
-  Link2,
-  Globe2,
-  MapPin as MapPinIcon,
-  Phone,
-  Mail,
-  Sparkle,
-  Stars,
-  Target,
-  Flame,
-  Timer,
-  AlertCircle,
-  RefreshCw,
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Progress } from '@/components/ui/progress';
-import { Separator } from '@/components/ui/separator';
+import React, { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils/cn';
-import { createClient } from '@/lib/supabase/client';
-import { useToast } from '@/providers/toast-provider';
-import { useAuth } from '@/providers/auth-provider';
 
 // =============================================
-// TYPES
+// 1. LINEAR PROGRESS COMPONENT
 // =============================================
 
-interface Enrollment {
-  id: string;
-  user_id: string;
-  course_id: string;
-  status: 'active' | 'completed' | 'expired' | 'dropped';
-  progress: number;
-  enrolled_at: string;
-  expires_at: string | null;
-  completed_at: string | null;
-  course: {
-    id: string;
-    title: string;
-    slug: string;
-    description: string;
-    cover_image: string | null;
-    level: string;
-    category: string;
-    duration: string;
-    lessons_count: number;
-    instructor: string;
-    instructor_avatar: string | null;
-  } | null;
+export interface ProgressProps extends React.HTMLAttributes<HTMLDivElement> {
+    value?: number;
+    max?: number;
+    variant?: 'default' | 'success' | 'warning' | 'destructive' | 'premium';
+    size?: 'sm' | 'default' | 'lg';
+    showLabel?: boolean;
+    labelPosition?: 'inside' | 'outside' | 'right';
+    labelFormat?: (value: number, max: number) => string;
+    animated?: boolean;
+    striped?: boolean;
+    glow?: boolean;
+    indeterminate?: boolean;
 }
 
-interface AcademyStats {
-  total: number;
-  active: number;
-  completed: number;
-  inProgress: number;
-  totalProgress: number;
-}
+type LabelPosition = 'inside' | 'outside' | 'right';
 
-// =============================================
-// COMPONENT
-// =============================================
-
-export default function MyLearningPage() {
-  const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
-  const { addError, addSuccess } = useToast();
-  const supabase = createClient();
-
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [stats, setStats] = useState<AcademyStats>({
-    total: 0,
-    active: 0,
-    completed: 0,
-    inProgress: 0,
-    totalProgress: 0,
-  });
-
-  // ============================================
-  // 🚀 FETCH ENROLLMENTS - OPTIMIZED WITH RPC
-  // ============================================
-
-  const fetchEnrollments = useCallback(async () => {
-    if (!user) return;
-
-    setIsLoading(true);
-
-    try {
-      // 🚀 OPTIMIZED: Fetch enrollments using RPC
-      const { data: enrollmentsData, error: enrollmentsError } = await supabase
-        .rpc('get_user_recent_enrollments', {
-          p_user_id: user.id,
-          p_limit: 20
-        });
-
-      if (enrollmentsError) {
-        // Fallback to direct query if RPC fails
-        console.warn('RPC failed, using direct query:', enrollmentsError);
-        const { data, error } = await supabase
-          .from('academy_enrollments')
-          .select(`
-            id,
-            user_id,
-            course_id,
-            status,
-            progress,
-            enrolled_at,
-            expires_at,
-            completed_at,
-            courses:course_id (
-              id,
-              title,
-              slug,
-              description,
-              cover_image,
-              level,
-              category,
-              duration,
-              lessons_count,
-              instructor,
-              instructor_avatar
-            )
-          `)
-          .eq('user_id', user.id)
-          .order('enrolled_at', { ascending: false });
-
-        if (error) throw error;
-
-        const transformedData: Enrollment[] = (data || []).map((item: any) => ({
-          ...item,
-          course: item.courses,
-        }));
-
-        setEnrollments(transformedData);
-      } else {
-        // Transform RPC data
-        const transformedData: Enrollment[] = (enrollmentsData || []).map((item: any) => ({
-          id: item.enrollment_id,
-          user_id: user.id,
-          course_id: item.course_id,
-          status: item.status,
-          progress: item.progress,
-          enrolled_at: item.enrolled_at,
-          expires_at: item.expires_at,
-          completed_at: item.completed_at,
-          course: {
-            id: item.course_id,
-            title: item.title,
-            slug: item.slug,
-            description: item.description,
-            cover_image: item.cover_image,
-            level: item.level,
-            category: item.category,
-            duration: item.duration,
-            lessons_count: item.lessons_count,
-            instructor: item.instructor,
-            instructor_avatar: item.instructor_avatar,
-          }
-        }));
-
-        setEnrollments(transformedData);
-      }
-
-      // 🚀 OPTIMIZED: Fetch stats using RPC
-      const { data: statsData, error: statsError } = await supabase
-        .rpc('get_user_academy_stats', { p_user_id: user.id });
-
-      if (statsError) {
-        console.warn('Stats RPC failed, using fallback:', statsError);
-        // Fallback: calculate from enrollments
-        const total = enrollmentsData?.length || 0;
-        const active = enrollmentsData?.filter((e: any) => e.status === 'active').length || 0;
-        const completed = enrollmentsData?.filter((e: any) => e.status === 'completed').length || 0;
-        const inProgress = enrollmentsData?.filter((e: any) => e.status === 'active' && e.progress > 0 && e.progress < 100).length || 0;
-        const totalProgress = enrollmentsData?.reduce((sum: number, e: any) => sum + (e.progress || 0), 0) || 0;
-
-        setStats({
-          total,
-          active,
-          completed,
-          inProgress,
-          totalProgress: total > 0 ? Math.round(totalProgress / total) : 0,
-        });
-      } else if (statsData && statsData.length > 0) {
-        setStats({
-          total: statsData[0].total_enrollments || 0,
-          active: statsData[0].active_enrollments || 0,
-          completed: statsData[0].completed_enrollments || 0,
-          inProgress: statsData[0].in_progress || 0,
-          totalProgress: Math.round(statsData[0].avg_progress || 0),
-        });
-      }
-
-    } catch (error: any) {
-      console.error('Error fetching enrollments:', error);
-      addError('Failed to load your courses');
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [user, supabase, addError]);
-
-  useEffect(() => {
-    if (user) {
-      fetchEnrollments();
-    }
-  }, [user, fetchEnrollments]);
-
-  // ============================================
-  // HELPER FUNCTIONS
-  // ============================================
-
-  const getLevelColor = (level: string) => {
-    const colors: Record<string, string> = {
-      'Beginner': 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
-      'Intermediate': 'bg-amber-500/10 text-amber-600 border-amber-500/20',
-      'Advanced': 'bg-rose-500/10 text-rose-600 border-rose-500/20',
+const getLabelStyles = (position: LabelPosition): string => {
+    const labelStyles: Record<LabelPosition, string> = {
+        inside: 'absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white tracking-wider drop-shadow-sm',
+        outside: 'mt-1.5 text-xs font-medium text-foreground/80 tracking-wide',
+        right: 'ml-3 text-xs font-semibold text-foreground/80 tracking-wide',
     };
-    return colors[level] || 'bg-muted/10 text-muted-foreground border-border/20';
-  };
+    return labelStyles[position] || labelStyles.outside;
+};
 
-  const getStatusBadge = (enrollment: Enrollment) => {
-    if (enrollment.status === 'completed') {
-      return (
-        <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-          <CheckCircle2 className="h-3 w-3 mr-1" />
-          Completed
-        </Badge>
-      );
-    }
-    if (enrollment.status === 'active') {
-      if (enrollment.progress === 0) {
-        return (
-          <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">
-            <Clock className="h-3 w-3 mr-1" />
-            Not Started
-          </Badge>
-        );
-      }
-      return (
-        <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20">
-          <TrendingUp className="h-3 w-3 mr-1" />
-          In Progress
-        </Badge>
-      );
-    }
-    if (enrollment.status === 'expired') {
-      return (
-        <Badge className="bg-rose-500/10 text-rose-500 border-rose-500/20">
-          <AlertCircle className="h-3 w-3 mr-1" />
-          Expired
-        </Badge>
-      );
-    }
-    return <Badge variant="outline">Dropped</Badge>;
-  };
+// ✅ FIXED: Export as default
+const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
+    (
+        {
+            className,
+            value = 0,
+            max = 100,
+            variant = 'default',
+            size = 'default',
+            showLabel = false,
+            labelPosition = 'outside',
+            labelFormat,
+            animated = true,
+            striped = false,
+            glow = true,
+            indeterminate = false,
+            ...props
+        },
+        ref
+    ) => {
+        const [displayValue, setDisplayValue] = useState(0);
+        const clampedValue = Math.min(Math.max(value, 0), max);
+        const percentage = (clampedValue / max) * 100;
 
-  const getTimeAgo = (dateString: string) => {
-    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
-    if (diff < 60) return `${diff}m ago`;
-    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
-    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
-    return new Date(dateString).toLocaleDateString();
-  };
+        useEffect(() => {
+            if (indeterminate) return;
+            const timer = setTimeout(() => {
+                setDisplayValue(clampedValue);
+            }, 50);
 
-  // ============================================
-  // HANDLE REFRESH
-  // ============================================
+            return () => clearTimeout(timer);
+        }, [clampedValue, indeterminate]);
 
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    await fetchEnrollments();
-    addSuccess('Courses refreshed');
-  };
+        const variantStyles = {
+            default: 'bg-gradient-to-r from-primary/80 via-primary to-primary-600/90 text-primary-foreground',
+            success: 'bg-gradient-to-r from-emerald-500/90 via-emerald-400 to-teal-400/90 text-white',
+            warning: 'bg-gradient-to-r from-amber-500/90 via-amber-400 to-orange-400/90 text-white',
+            destructive: 'bg-gradient-to-r from-rose-600/90 via-destructive to-pink-500/90 text-white',
+            premium: 'bg-gradient-to-r from-indigo-500/90 via-purple-500 to-pink-500/90 text-white',
+        };
 
-  // ============================================
-  // LOADING STATE
-  // ============================================
+        const glowStyles = {
+            default: 'shadow-[0_0_12px_rgba(59,130,246,0.4)]',
+            success: 'shadow-[0_0_12px_rgba(16,185,129,0.4)]',
+            warning: 'shadow-[0_0_12px_rgba(245,158,11,0.4)]',
+            destructive: 'shadow-[0_0_12px_rgba(239,68,68,0.4)]',
+            premium: 'shadow-[0_0_16px_rgba(168,85,247,0.5)]',
+        };
 
-  if (isLoading || authLoading) {
-    return (
-      <div className="space-y-6 p-4 md:p-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-48 bg-muted/40" />
-            <Skeleton className="h-4 w-64 bg-muted/30" />
-          </div>
-          <Skeleton className="h-10 w-32 bg-muted/40 rounded-xl" />
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-24 w-full rounded-2xl bg-muted/40" />
-          ))}
-        </div>
-        <div className="space-y-4">
-          {[...Array(3)].map((_, i) => (
-            <Skeleton key={i} className="h-32 w-full rounded-2xl bg-muted/40" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+        const sizeStyles = {
+            sm: 'h-2',
+            default: 'h-3.5',
+            lg: 'h-5',
+        };
 
-  if (!user) {
-    return null;
-  }
+        const stripedStyles =
+            striped && !indeterminate
+                ? {
+                    backgroundImage:
+                        'linear-gradient(45deg, rgba(255,255,255,0.2) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.2) 50%, rgba(255,255,255,0.2) 75%, transparent 75%, transparent)',
+                    backgroundSize: '1rem 1rem',
+                }
+                : {};
 
-  // ============================================
-  // MAIN RENDER
-  // ============================================
+        const defaultLabelFormat = (val: number, maxVal: number) => {
+            return `${Math.round((val / maxVal) * 100)}%`;
+        };
 
-  return (
-    <div className="space-y-6 md:space-y-8 max-w-6xl mx-auto p-4 md:p-6">
-      {/* Ambient Background Effects */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
-      </div>
+        const formatLabel = labelFormat || defaultLabelFormat;
+        const label = formatLabel(clampedValue, max);
+        const labelStyle = getLabelStyles(labelPosition as LabelPosition);
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border/40">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 backdrop-blur-md mb-2">
-            <GraduationCap className="h-3.5 w-3.5" />
-            <span>Learning Dashboard</span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
-            My Learning
-          </h1>
-          <p className="text-muted-foreground text-sm mt-0.5">
-            Track your progress and continue learning
-          </p>
-        </div>
+        const renderLabel = () => {
+            if (!showLabel) return null;
+            return <div className={cn(labelStyle)}>{label}</div>;
+        };
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="gap-2 rounded-xl h-10 px-4 bg-card/50 border-border/40 hover:bg-card hover:border-primary/30 transition-all"
-          >
-            {isRefreshing ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
-            )}
-            Refresh
-          </Button>
-          <Link href="/academy">
-            <Button className="gap-2 rounded-xl shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
-              <BookOpen className="h-4 w-4" />
-              Browse Courses
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
-          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-          <div className="relative z-10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Total Enrolled</p>
-                <p className="text-2xl md:text-3xl font-extrabold mt-1">{stats.total}</p>
-              </div>
-              <BookOpen className="h-8 w-8 text-primary/60 group-hover:scale-110 transition-transform" />
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-emerald-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
-          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-emerald-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-          <div className="relative z-10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">In Progress</p>
-                <p className="text-2xl md:text-3xl font-extrabold text-emerald-500 mt-1">{stats.active}</p>
-              </div>
-              <Clock className="h-8 w-8 text-emerald-500/60 group-hover:scale-110 transition-transform" />
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-blue-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
-          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-blue-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-          <div className="relative z-10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Completed</p>
-                <p className="text-2xl md:text-3xl font-extrabold text-blue-500 mt-1">{stats.completed}</p>
-              </div>
-              <CheckCircle2 className="h-8 w-8 text-blue-500/60 group-hover:scale-110 transition-transform" />
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-purple-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
-          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-purple-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-          <div className="relative z-10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Avg Progress</p>
-                <p className="text-2xl md:text-3xl font-extrabold text-purple-500 mt-1">{stats.totalProgress}%</p>
-              </div>
-              <TrendingUp className="h-8 w-8 text-purple-500/60 group-hover:scale-110 transition-transform" />
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      {/* Enrollments List */}
-      {enrollments.length > 0 ? (
-        <div className="space-y-4">
-          {enrollments.map((enrollment) => {
-            const course = enrollment.course;
-            if (!course) return null;
-
-            // ✅ Determine progress variant based on value
-            const progressVariant = enrollment.progress >= 70 
-              ? 'success' 
-              : enrollment.progress >= 40 
-                ? 'warning' 
-                : 'default';
+        const renderBar = () => {
+            if (indeterminate) {
+                return (
+                    <div
+                        className={cn(
+                            'relative h-full rounded-full transition-all',
+                            'animate-progress-indeterminate',
+                            variantStyles[variant],
+                            glow && glowStyles[variant]
+                        )}
+                        style={{
+                            width: '40%',
+                            ...stripedStyles,
+                        }}
+                    >
+                        <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/30 via-transparent to-transparent pointer-events-none" />
+                    </div>
+                );
+            }
 
             return (
-              <Card
-                key={enrollment.id}
-                className="overflow-hidden bg-card/60 backdrop-blur-xl border border-border/40 hover:border-primary/30 transition-all duration-300 hover:shadow-xl group"
-              >
-                <div className="absolute -right-20 -top-20 w-48 h-48 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
-                
-                <div className="p-5 md:p-6 relative z-10">
-                  <div className="flex flex-col md:flex-row md:items-start gap-4">
-                    {/* Course Image */}
-                    <div className="w-full md:w-28 h-24 md:h-28 rounded-xl bg-muted/20 flex items-center justify-center overflow-hidden flex-shrink-0 border border-border/30">
-                      {course.cover_image ? (
-                        <img
-                          src={course.cover_image}
-                          alt={course.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <BookOpen className="h-8 w-8 text-muted-foreground/30" />
-                      )}
-                    </div>
-
-                    {/* Course Info */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <Link
-                            href={`/academy/${course.slug}`}
-                            className="hover:text-primary transition-colors"
-                          >
-                            <h3 className="font-bold text-lg line-clamp-1 group-hover:text-primary transition-colors">
-                              {course.title}
-                            </h3>
-                          </Link>
-                          <p className="text-sm text-muted-foreground line-clamp-2 md:line-clamp-1">
-                            {course.description || 'No description available'}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-2 mt-2">
-                            <Badge className={cn('rounded-full', getLevelColor(course.level))}>
-                              {course.level}
-                            </Badge>
-                            <Badge variant="outline" className="text-[10px] rounded-full">
-                              {course.category}
-                            </Badge>
-                            <span className="text-xs text-muted-foreground flex items-center gap-0.5">
-                              <Clock className="h-3 w-3" />
-                              {course.duration || 'Self-paced'}
-                            </span>
-                            {course.instructor && (
-                              <span className="text-xs text-muted-foreground flex items-center gap-0.5">
-                                <User className="h-3 w-3" />
-                                {course.instructor}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex-shrink-0">
-                          {getStatusBadge(enrollment)}
-                        </div>
-                      </div>
-
-                      {/* ✅ FIXED: Using your Progress component correctly */}
-                      <div className="mt-4">
-                        <div className="flex items-center justify-between text-xs text-muted-foreground">
-                          <span>Progress</span>
-                          <span className="font-semibold">{enrollment.progress}%</span>
-                        </div>
-                        <Progress 
-                          value={enrollment.progress} 
-                          variant={progressVariant}
-                          size="sm"
-                          showLabel={false}
-                          className="mt-1"
-                          glow={true}
-                          animated={true}
-                        />
-                      </div>
-
-                      {/* Meta & Actions */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-3 border-t border-border/30">
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <Calendar className="h-3 w-3" />
-                            Enrolled {getTimeAgo(enrollment.enrolled_at)}
-                          </span>
-                          {enrollment.expires_at && (
-                            <span className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              Access until{' '}
-                              {new Date(enrollment.expires_at).toLocaleDateString()}
-                            </span>
-                          )}
-                          <span className="flex items-center gap-1">
-                            <BookOpen className="h-3 w-3" />
-                            {course.lessons_count || 0} lessons
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {enrollment.status === 'active' && (
-                            <Link href={`/academy/${course.slug}/learn`}>
-                              <Button size="sm" className="gap-2 rounded-xl shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
-                                <Play className="h-3.5 w-3.5" />
-                                Continue
-                              </Button>
-                            </Link>
-                          )}
-                          {enrollment.status === 'completed' && (
-                            <Link href={`/academy/${course.slug}`}>
-                              <Button size="sm" variant="outline" className="gap-2 rounded-xl border-border/40">
-                                <Eye className="h-3.5 w-3.5" />
-                                Review
-                              </Button>
-                            </Link>
-                          )}
-                          <Link href={`/academy/${course.slug}`}>
-                            <Button size="sm" variant="ghost" className="gap-1 rounded-xl">
-                              View Course
-                              <ArrowRight className="h-3 w-3" />
-                            </Button>
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                <div
+                    className={cn(
+                        'relative h-full rounded-full transition-all duration-700 ease-out',
+                        variantStyles[variant],
+                        glow && glowStyles[variant],
+                        striped && 'animate-progress-striped'
+                    )}
+                    style={{
+                        width: `${percentage}%`,
+                        ...stripedStyles,
+                    }}
+                >
+                    <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/35 via-transparent to-transparent pointer-events-none" />
                 </div>
-              </Card>
             );
-          })}
-        </div>
-      ) : (
-        /* Empty State */
-        <Card className="p-12 md:p-16 text-center bg-card/60 backdrop-blur-xl border border-border/40 shadow-xl rounded-3xl">
-          <div className="flex flex-col items-center gap-4">
-            <div className="h-20 w-20 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shadow-inner">
-              <GraduationCap className="h-10 w-10 text-primary/60" />
-            </div>
-            <div>
-              <h3 className="text-2xl font-bold">No courses yet</h3>
-              <p className="text-sm text-muted-foreground max-w-md mx-auto mt-1">
-                You haven't enrolled in any courses yet. Start learning today!
-              </p>
-            </div>
-            <Link href="/academy">
-              <Button className="mt-2 gap-2 rounded-xl shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
-                <Sparkles className="h-4 w-4" />
-                Browse Courses
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
-        </Card>
-      )}
+        };
 
-      {/* Quick Actions */}
-      {enrollments.length > 0 && (
-        <Card className="p-4 md:p-6 bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 border-primary/20 shadow-lg">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="h-12 w-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shadow-inner">
-                <Rocket className="h-6 w-6 text-primary" />
-              </div>
-              <div>
-                <h4 className="font-semibold">Ready to learn more?</h4>
-                <p className="text-sm text-muted-foreground">
-                  Explore new courses and expand your skills
-                </p>
-              </div>
+        return (
+            <div
+                ref={ref}
+                className={cn(
+                    'flex flex-col w-full',
+                    labelPosition === 'right' && 'flex-row items-center',
+                    className
+                )}
+                {...props}
+            >
+                <div
+                    className={cn(
+                        'relative w-full overflow-hidden rounded-full p-0.5',
+                        'bg-white/20 dark:bg-black/30',
+                        'backdrop-blur-xl',
+                        'border border-white/30 dark:border-white/10',
+                        'shadow-[inset_0_1px_3px_rgba(0,0,0,0.1)] dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.5)]',
+                        sizeStyles[size]
+                    )}
+                    role="progressbar"
+                    aria-valuenow={indeterminate ? undefined : clampedValue}
+                    aria-valuemin={0}
+                    aria-valuemax={max}
+                >
+                    {renderBar()}
+
+                    {labelPosition === 'inside' && showLabel && (
+                        <div className={cn(getLabelStyles('inside'), 'pointer-events-none z-10')}>
+                            {label}
+                        </div>
+                    )}
+                </div>
+
+                {labelPosition !== 'inside' && renderLabel()}
             </div>
-            <Link href="/academy">
-              <Button className="gap-2 rounded-xl shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
-                <BookOpen className="h-4 w-4" />
-                Browse All Courses
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
-        </Card>
-      )}
-    </div>
-  );
+        );
+    }
+);
+
+Progress.displayName = 'Progress';
+
+// =============================================
+// 2. CIRCULAR PROGRESS
+// =============================================
+
+export interface CircularProgressProps extends React.HTMLAttributes<HTMLDivElement> {
+    value?: number;
+    max?: number;
+    size?: number;
+    strokeWidth?: number;
+    variant?: 'default' | 'success' | 'warning' | 'destructive' | 'premium';
+    showLabel?: boolean;
+    labelFormat?: (value: number, max: number) => string;
+    animated?: boolean;
+    children?: React.ReactNode;
+    glassBackdrop?: boolean;
 }
+
+export const CircularProgress = React.forwardRef<HTMLDivElement, CircularProgressProps>(
+    (
+        {
+            className,
+            value = 0,
+            max = 100,
+            size = 90,
+            strokeWidth = 7,
+            variant = 'default',
+            showLabel = true,
+            labelFormat,
+            animated = true,
+            children,
+            glassBackdrop = true,
+            ...props
+        },
+        ref
+    ) => {
+        const clampedValue = Math.min(Math.max(value, 0), max);
+        const percentage = (clampedValue / max) * 100;
+        const radius = (size - strokeWidth * 2) / 2;
+        const circumference = radius * 2 * Math.PI;
+        const strokeDashoffset = circumference - (percentage / 100) * circumference;
+
+        const gradientId = React.useId();
+
+        const variantGradients: Record<string, { start: string; end: string }> = {
+            default: { start: '#3b82f6', end: '#1d4ed8' },
+            success: { start: '#10b981', end: '#059669' },
+            warning: { start: '#f59e0b', end: '#d97706' },
+            destructive: { start: '#ef4444', end: '#b91c1c' },
+            premium: { start: '#8b5cf6', end: '#ec4899' },
+        };
+
+        const activeGradient = variantGradients[variant] || variantGradients.default;
+
+        const defaultLabelFormat = (val: number, maxVal: number) => {
+            return `${Math.round((val / maxVal) * 100)}%`;
+        };
+
+        const formatLabel = labelFormat || defaultLabelFormat;
+        const label = formatLabel(clampedValue, max);
+
+        return (
+            <div
+                ref={ref}
+                className={cn(
+                    'relative inline-flex items-center justify-center rounded-full p-2',
+                    glassBackdrop && [
+                        'bg-card/40 dark:bg-black/30',
+                        'backdrop-blur-xl',
+                        'border border-white/30 dark:border-white/10',
+                        'shadow-lg shadow-black/5 dark:shadow-black/30',
+                    ],
+                    className
+                )}
+                style={{ width: size + 16, height: size + 16 }}
+                {...props}
+            >
+                <svg
+                    width={size}
+                    height={size}
+                    viewBox={`0 0 ${size} ${size}`}
+                    className="transform -rotate-90 drop-shadow-md"
+                >
+                    <defs>
+                        <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stopColor={activeGradient.start} />
+                            <stop offset="100%" stopColor={activeGradient.end} />
+                        </linearGradient>
+                    </defs>
+
+                    <circle
+                        cx={size / 2}
+                        cy={size / 2}
+                        r={radius}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={strokeWidth}
+                        className="text-white/20 dark:text-white/10"
+                    />
+
+                    <circle
+                        cx={size / 2}
+                        cy={size / 2}
+                        r={radius}
+                        fill="none"
+                        stroke={`url(#${gradientId})`}
+                        strokeWidth={strokeWidth}
+                        strokeLinecap="round"
+                        className={cn(
+                            animated && 'transition-all duration-700 ease-out'
+                        )}
+                        style={{
+                            strokeDasharray: circumference,
+                            strokeDashoffset: strokeDashoffset,
+                        }}
+                    />
+                </svg>
+
+                {showLabel && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        {children || (
+                            <span className="text-xs font-bold text-foreground drop-shadow-sm tracking-tight">
+                                {label}
+                            </span>
+                        )}
+                    </div>
+                )}
+            </div>
+        );
+    }
+);
+
+CircularProgress.displayName = 'CircularProgress';
+
+// =============================================
+// 3. STEPS PROGRESS
+// =============================================
+
+export interface StepsProgressProps extends React.HTMLAttributes<HTMLDivElement> {
+    steps: number;
+    currentStep: number;
+    variant?: 'default' | 'success' | 'warning' | 'destructive' | 'premium';
+    size?: 'sm' | 'default' | 'lg';
+    showLabels?: boolean;
+    labels?: string[];
+    onStepClick?: (step: number) => void;
+}
+
+export const StepsProgress = React.forwardRef<HTMLDivElement, StepsProgressProps>(
+    (
+        {
+            className,
+            steps,
+            currentStep,
+            variant = 'default',
+            size = 'default',
+            showLabels = false,
+            labels = [],
+            onStepClick,
+            ...props
+        },
+        ref
+    ) => {
+        const clampedStep = Math.min(Math.max(currentStep, 0), steps);
+
+        const circleSizes = {
+            sm: 'w-7 h-7 text-xs',
+            default: 'w-9 h-9 text-sm',
+            lg: 'w-11 h-11 text-base',
+        };
+
+        const textSizes = {
+            sm: 'text-[10px]',
+            default: 'text-xs',
+            lg: 'text-sm',
+        };
+
+        const variantGradients = {
+            default: 'bg-gradient-to-br from-primary via-primary-600 to-primary-700 text-primary-foreground shadow-[0_0_12px_rgba(59,130,246,0.5)]',
+            success: 'bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600 text-white shadow-[0_0_12px_rgba(16,185,129,0.5)]',
+            warning: 'bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600 text-white shadow-[0_0_12px_rgba(245,158,11,0.5)]',
+            destructive: 'bg-gradient-to-br from-rose-500 via-destructive to-pink-700 text-white shadow-[0_0_12px_rgba(239,68,68,0.5)]',
+            premium: 'bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-600 text-white shadow-[0_0_16px_rgba(168,85,247,0.5)]',
+        };
+
+        const lineColors = {
+            default: 'bg-primary',
+            success: 'bg-emerald-500',
+            warning: 'bg-amber-500',
+            destructive: 'bg-destructive',
+            premium: 'bg-purple-500',
+        };
+
+        const handleStepClick = (index: number) => {
+            if (onStepClick && index <= clampedStep) {
+                onStepClick(index);
+            }
+        };
+
+        return (
+            <div ref={ref} className={cn('w-full', className)} {...props}>
+                <div className="flex items-center justify-between">
+                    {Array.from({ length: steps }).map((_, index) => {
+                        const isCompleted = index < clampedStep;
+                        const isActive = index === clampedStep;
+                        const isClickable = index <= clampedStep && !!onStepClick;
+
+                        return (
+                            <React.Fragment key={index}>
+                                <div className="relative flex flex-col items-center">
+                                    <button
+                                        type="button"
+                                        className={cn(
+                                            'relative flex items-center justify-center rounded-full font-bold transition-all duration-300',
+                                            'backdrop-blur-xl border',
+                                            circleSizes[size],
+                                            isCompleted || isActive
+                                                ? [
+                                                    variantGradients[variant],
+                                                    'border-white/40 dark:border-white/20',
+                                                ]
+                                                : [
+                                                    'bg-card/40 dark:bg-black/30 text-muted-foreground',
+                                                    'border-white/30 dark:border-white/10',
+                                                    'shadow-sm',
+                                                ],
+                                            isClickable && 'cursor-pointer hover:scale-105 active:scale-95',
+                                            !isClickable && 'cursor-default',
+                                            isActive && 'ring-4 ring-primary/20 scale-110 z-10'
+                                        )}
+                                        onClick={() => handleStepClick(index)}
+                                        disabled={!isClickable}
+                                        aria-label={`Step ${index + 1}`}
+                                    >
+                                        {(isCompleted || isActive) && (
+                                            <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/30 to-transparent pointer-events-none" />
+                                        )}
+
+                                        {isCompleted ? (
+                                            <svg
+                                                className="w-4 h-4 stroke-[3]"
+                                                fill="none"
+                                                viewBox="0 0 24 24"
+                                                stroke="currentColor"
+                                            >
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                        ) : (
+                                            <span>{index + 1}</span>
+                                        )}
+                                    </button>
+
+                                    {showLabels && labels[index] && (
+                                        <span
+                                            className={cn(
+                                                'mt-2 text-center transition-colors duration-200',
+                                                textSizes[size],
+                                                isActive || isCompleted
+                                                    ? 'font-semibold text-foreground'
+                                                    : 'text-muted-foreground/80'
+                                            )}
+                                        >
+                                            {labels[index]}
+                                        </span>
+                                    )}
+                                </div>
+
+                                {index < steps - 1 && (
+                                    <div className="flex-1 mx-3 h-1.5 rounded-full overflow-hidden bg-card/30 dark:bg-black/30 backdrop-blur-md border border-white/20 dark:border-white/10 p-0.5">
+                                        <div
+                                            className={cn(
+                                                'h-full rounded-full transition-all duration-500 ease-out',
+                                                lineColors[variant]
+                                            )}
+                                            style={{
+                                                width: index < clampedStep ? '100%' : '0%',
+                                            }}
+                                        />
+                                    </div>
+                                )}
+                            </React.Fragment>
+                        );
+                    })}
+                </div>
+            </div>
+        );
+    }
+);
+
+StepsProgress.displayName = 'StepsProgress';
+
+// ✅ FIXED: Export Progress as default
+export default Progress;
