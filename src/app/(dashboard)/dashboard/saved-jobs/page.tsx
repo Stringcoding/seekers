@@ -197,12 +197,13 @@ interface SavedJob {
   } | null;
 }
 
+// ✅ FIXED - Use consistent property names
 interface SavedJobStats {
   total: number;
   featured: number;
   remote: number;
   urgent: number;
-  recently_saved: number;
+  recentlySaved: number;  // ← Use camelCase for consistency
 }
 
 // =============================================
