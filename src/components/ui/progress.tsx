@@ -32,7 +32,6 @@ const getLabelStyles = (position: LabelPosition): string => {
     return labelStyles[position] || labelStyles.outside;
 };
 
-// ✅ FIXED: Export as default
 const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
     (
         {
@@ -478,5 +477,4 @@ export const StepsProgress = React.forwardRef<HTMLDivElement, StepsProgressProps
 
 StepsProgress.displayName = 'StepsProgress';
 
-// ✅ FIXED: Export Progress as default
 export default Progress;
