@@ -12,7 +12,7 @@ interface ChoicesSelectProps {
   placeholder?: string;
   className?: string;
   disabled?: boolean;
-  searchEnabled?: boolean; // ✅ Changed from 'searchable' to 'searchEnabled'
+  searchEnabled?: boolean;
   clearable?: boolean;
 }
 
@@ -23,7 +23,7 @@ export function ChoicesSelect({
   placeholder = 'Select an option...',
   className,
   disabled = false,
-  searchEnabled = true, // ✅ Changed from 'searchable' to 'searchEnabled'
+  searchEnabled = true,
   clearable = false,
 }: ChoicesSelectProps) {
   const selectRef = useRef<HTMLSelectElement | null>(null);
@@ -33,13 +33,15 @@ export function ChoicesSelect({
   useEffect(() => {
     if (!selectRef.current) return;
 
+    // Destroy existing instance
     if (choicesInstance.current) {
       choicesInstance.current.destroy();
       choicesInstance.current = null;
     }
 
+    // Create new Choices instance with complete classNames
     const choices = new Choices(selectRef.current, {
-      searchEnabled: searchEnabled, // ✅ Uses searchEnabled
+      searchEnabled: searchEnabled,
       shouldSort: false,
       placeholderValue: placeholder,
       placeholder: true,
@@ -75,16 +77,31 @@ export function ChoicesSelect({
         loadingState: 'is-loading',
         noResults: 'has-no-results',
         noChoices: 'has-no-choices',
+        // ✅ Add missing required properties
+        description: 'choices__description',
+        invalidState: 'is-invalid',
+        notice: 'choices__notice',
+        addChoice: 'choices__add-choice',
+        container: 'choices__container',
+        listContainer: 'choices__list-container',
+        listDropdownHidden: 'choices__list--dropdown is-hidden',
+        inputHidden: 'choices__input--hidden',
+        inputClonedHidden: 'choices__input--cloned is-hidden',
+        itemHighlighted: 'choices__item--highlighted',
+        buttonOff: 'choices__button--off',
+        buttonIcon: 'choices__button--icon',
       },
     });
 
     choicesInstance.current = choices;
     setIsReady(true);
 
+    // Set initial value
     if (value) {
       choices.setChoiceByValue(value);
     }
 
+    // Listen for changes
     selectRef.current.addEventListener('change', (e) => {
       const target = e.target as HTMLSelectElement;
       if (onChange) {
@@ -100,6 +117,7 @@ export function ChoicesSelect({
     };
   }, [options, placeholder, searchEnabled, clearable, disabled]);
 
+  // Update value when prop changes
   useEffect(() => {
     if (!choicesInstance.current || !isReady) return;
     if (value !== undefined) {
@@ -107,6 +125,7 @@ export function ChoicesSelect({
     }
   }, [value, isReady]);
 
+  // Update disabled state
   useEffect(() => {
     if (!choicesInstance.current || !isReady) return;
     if (disabled) {
