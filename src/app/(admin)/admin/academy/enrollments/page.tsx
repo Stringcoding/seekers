@@ -33,7 +33,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 
-// ✅ UI Components
+// UI Components
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -80,7 +80,7 @@ import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 
 // =============================================
-// HELPER FUNCTIONS - FIXED
+// ✅ HELPER FUNCTIONS - SINGLE DEFINITION
 // =============================================
 
 const formatDistanceToNow = (date: Date | string, options?: { addSuffix?: boolean }) => {
@@ -128,6 +128,70 @@ const getDaysRemaining = (expiresAt: string) => {
   const now = new Date();
   const diff = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
   return diff;
+};
+
+const getStatusBadge = (status: string) => {
+  const variants: Record<string, { className: string; label: string; icon: React.ReactNode }> = {
+    active: {
+      className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+      label: 'Active',
+      icon: <CheckCircle2 className="h-3 w-3 mr-1" />
+    },
+    completed: {
+      className: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+      label: 'Completed',
+      icon: <Award className="h-3 w-3 mr-1" />
+    },
+    expired: {
+      className: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
+      label: 'Expired',
+      icon: <Clock className="h-3 w-3 mr-1" />
+    },
+    dropped: {
+      className: 'bg-muted/10 text-muted-foreground border-border/20',
+      label: 'Dropped',
+      icon: <X className="h-3 w-3 mr-1" />
+    },
+  };
+  const variant = variants[status] || variants.dropped;
+  return (
+    <Badge className={cn("flex items-center rounded-full px-3 py-1 text-xs font-medium", variant.className)}>
+      {variant.icon}
+      {variant.label}
+    </Badge>
+  );
+};
+
+const getPaymentBadge = (status: string) => {
+  const variants: Record<string, { className: string; label: string; icon: React.ReactNode }> = {
+    paid: {
+      className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+      label: 'Paid',
+      icon: <CheckCircle2 className="h-3 w-3 mr-1" />
+    },
+    pending: {
+      className: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+      label: 'Pending',
+      icon: <Clock className="h-3 w-3 mr-1" />
+    },
+    failed: {
+      className: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
+      label: 'Failed',
+      icon: <AlertCircle className="h-3 w-3 mr-1" />
+    },
+    refunded: {
+      className: 'bg-muted/10 text-muted-foreground border-border/20',
+      label: 'Refunded',
+      icon: <ArrowLeft className="h-3 w-3 mr-1" />
+    },
+  };
+  const variant = variants[status] || variants.pending;
+  return (
+    <Badge className={cn("flex items-center rounded-full px-3 py-1 text-xs font-medium", variant.className)}>
+      {variant.icon}
+      {variant.label}
+    </Badge>
+  );
 };
 
 // =============================================
@@ -204,95 +268,6 @@ const SORT_OPTIONS = [
 ];
 
 const ITEMS_PER_PAGE = 10;
-
-// =============================================
-// REST OF THE COMPONENT...
-// =============================================
-
-// ... (Keep the rest of your component code)
-
-// =============================================
-// HELPER FUNCTIONS
-// =============================================
-
-const getStatusBadge = (status: string) => {
-  const variants: Record<string, { className: string; label: string; icon: React.ReactNode }> = {
-    active: {
-      className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-      label: 'Active',
-      icon: <CheckCircle2 className="h-3 w-3 mr-1" />
-    },
-    completed: {
-      className: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
-      label: 'Completed',
-      icon: <Award className="h-3 w-3 mr-1" />
-    },
-    expired: {
-      className: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
-      label: 'Expired',
-      icon: <Clock className="h-3 w-3 mr-1" />
-    },
-    dropped: {
-      className: 'bg-muted/10 text-muted-foreground border-border/20',
-      label: 'Dropped',
-      icon: <X className="h-3 w-3 mr-1" />
-    },
-  };
-  const variant = variants[status] || variants.dropped;
-  return (
-    <Badge className={cn("flex items-center rounded-full px-3 py-1 text-xs font-medium", variant.className)}>
-      {variant.icon}
-      {variant.label}
-    </Badge>
-  );
-};
-
-const getPaymentBadge = (status: string) => {
-  const variants: Record<string, { className: string; label: string; icon: React.ReactNode }> = {
-    paid: {
-      className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-      label: 'Paid',
-      icon: <CheckCircle2 className="h-3 w-3 mr-1" />
-    },
-    pending: {
-      className: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-      label: 'Pending',
-      icon: <Clock className="h-3 w-3 mr-1" />
-    },
-    failed: {
-      className: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
-      label: 'Failed',
-      icon: <AlertCircle className="h-3 w-3 mr-1" />
-    },
-    refunded: {
-      className: 'bg-muted/10 text-muted-foreground border-border/20',
-      label: 'Refunded',
-      icon: <ArrowLeft className="h-3 w-3 mr-1" />
-    },
-  };
-  const variant = variants[status] || variants.pending;
-  return (
-    <Badge className={cn("flex items-center rounded-full px-3 py-1 text-xs font-medium", variant.className)}>
-      {variant.icon}
-      {variant.label}
-    </Badge>
-  );
-};
-
-const getDaysRemaining = (expiresAt: string) => {
-  const expiry = new Date(expiresAt);
-  const now = new Date();
-  const diff = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-  return diff;
-};
-
-const getTimeAgo = (dateString: string) => {
-  try {
-    return formatDistanceToNow(new Date(dateString), { addSuffix: true });
-  } catch {
-    return 'Unknown';
-  }
-};
 
 // =============================================
 // STATS CARD COMPONENT
@@ -967,7 +942,7 @@ export default function AdminAcademyEnrollments() {
               <span>
                 Showing <span className="font-semibold text-foreground">{enrollments.length}</span> of{' '}
                 <span className="font-semibold text-foreground">{totalCount}</span> enrollments
-                {stats && <> • <span className="text-emerald-500 font-semibold">{stats.active} active</span></>}
+                {stats && <> • <span className="text-emerald-500 font-semibold">{stats.active}</span></>}
               </span>
               <span className="flex items-center gap-4">
                 <span>Last updated: {new Date().toLocaleTimeString()}</span>
