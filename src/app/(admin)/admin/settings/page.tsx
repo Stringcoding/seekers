@@ -366,6 +366,7 @@ export default function AdminSettingsPage() {
         setSettings((prev) => ({
           ...prev,
           ...data,
+          // ✅ FIXED: Ensure ip_whitelist is always an array
           ip_whitelist: data.ip_whitelist || [],
         }));
       }
@@ -524,8 +525,9 @@ export default function AdminSettingsPage() {
   };
 
   const handleChange = (field: keyof PlatformSettings, value: any) => {
-    if (field === 'ip_whitelist' && !Array.isArray(value)) {
-      value = [];
+    // ✅ FIXED: Ensure ip_whitelist is always an array
+    if (field === 'ip_whitelist') {
+      value = Array.isArray(value) ? value : [];
     }
     setSettings((prev) => ({ ...prev, [field]: value }));
   };
@@ -584,6 +586,9 @@ export default function AdminSettingsPage() {
       </button>
     </div>
   );
+
+  // ✅ SAFE: Check if ip_whitelist is an array before using
+  const ipWhitelist = Array.isArray(settings.ip_whitelist) ? settings.ip_whitelist : [];
 
   if (isLoading || authLoading) {
     return (
@@ -1190,7 +1195,7 @@ export default function AdminSettingsPage() {
                       {settings.ip_whitelist_enabled && (
                         <div className="mt-4 p-5 rounded-2xl bg-background/60 border border-border/50 shadow-inner space-y-3">
                           <div className="flex flex-wrap gap-2">
-                            {settings.ip_whitelist.map((ip) => (
+                            {ipWhitelist.map((ip) => (
                               <Badge key={ip} variant="secondary" className="gap-2 px-3 py-1 text-xs">
                                 {ip}
                                 <button
