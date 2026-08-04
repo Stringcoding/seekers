@@ -39,7 +39,7 @@ export function ChoicesSelect({
       choicesInstance.current = null;
     }
 
-    // Create new Choices instance with only valid classNames
+    // Create new Choices instance with all required classNames
     const choices = new Choices(selectRef.current, {
       searchEnabled: searchEnabled,
       shouldSort: false,
@@ -51,7 +51,6 @@ export function ChoicesSelect({
       removeItemButton: clearable,
       allowHTML: false,
       classNames: {
-        // ✅ Core required classNames - these are the only ones accepted
         containerOuter: 'choices glass-select-container',
         containerInner: 'choices__inner glass-select-inner',
         input: 'choices__input glass-select-input',
@@ -78,7 +77,11 @@ export function ChoicesSelect({
         loadingState: 'is-loading',
         noResults: 'has-no-results',
         noChoices: 'has-no-choices',
-      },
+        description: 'choices__description',
+        invalidState: 'is-invalid',
+        notice: 'choices__notice',
+        addChoice: 'choices__item--add-choice',
+      } as any,
     });
 
     choicesInstance.current = choices;
