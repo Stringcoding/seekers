@@ -1,5 +1,5 @@
 // src/app/(dashboard)/dashboard/academy/page.tsx
-// This is the USER "My Learning" page - COMPLETE OPTIMIZED VERSION
+// This is the USER "My Learning" page - COMPLETE FIXED VERSION
 
 'use client';
 
@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
- RefreshCw,
+  RefreshCw,
   Eye,
   BookOpen,
   GraduationCap,
@@ -16,92 +16,17 @@ import {
   Loader2,
   Play,
   ArrowRight,
-  Users,
-  Star,
-  Award,
   Calendar,
   TrendingUp,
   Sparkles,
-  ChevronRight,
   Rocket,
   User,
-  Settings,
-  LogOut,
-  Bell,
-  Menu,
-  X,
-  Home,
-  Search,
-  Filter,
-  Plus,
-  Trash2,
-  Edit,
-  Copy,
-  Share2,
-  ExternalLink,
-  Download,
-  Upload,
-  Printer,
-  ChevronDown,
-  ChevronUp,
-  MoreVertical,
-  Sliders,
-  PieChart,
-  LineChart,
-  Activity,
-  Info,
-  MapPin,
-  DollarSign,
-  Globe,
-  Building2,
-  Shield,
-  Zap,
-  Crown,
-  Medal,
-  Trophy,
-  Diamond,
-  Gem,
-  HelpCircle,
-  LifeBuoy,
-  Gift,
-  MessageCircle,
-  Brain,
-  Code,
-  PenTool,
-  Languages,
-  Bot,
-  Cpu,
-  Network,
-  Database,
-  Cloud,
-  Lock,
-  Smartphone,
-  Tablet,
-  Laptop,
-  Monitor,
-  Sun,
-  Moon,
-  Palette,
-  AtSign,
-  Hash,
-  Link2,
-  Globe2,
-  MapPin as MapPinIcon,
-  Phone,
-  Mail,
-  Sparkle,
-  Stars,
-  Target,
-  Flame,
-  Timer,
   AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Progress } from '@/components/ui/progress';
-import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -165,7 +90,7 @@ export default function MyLearningPage() {
   });
 
   // ============================================
-  // 🚀 FETCH ENROLLMENTS - OPTIMIZED WITH RPC
+  // FETCH ENROLLMENTS
   // ============================================
 
   const fetchEnrollments = useCallback(async () => {
@@ -174,110 +99,56 @@ export default function MyLearningPage() {
     setIsLoading(true);
 
     try {
-      // 🚀 OPTIMIZED: Fetch enrollments using RPC
-      const { data: enrollmentsData, error: enrollmentsError } = await supabase
-        .rpc('get_user_recent_enrollments', {
-          p_user_id: user.id,
-          p_limit: 20
-        });
-
-      if (enrollmentsError) {
-        // Fallback to direct query if RPC fails
-        console.warn('RPC failed, using direct query:', enrollmentsError);
-        const { data, error } = await supabase
-          .from('academy_enrollments')
-          .select(`
+      const { data, error } = await supabase
+        .from('academy_enrollments')
+        .select(`
+          id,
+          user_id,
+          course_id,
+          status,
+          progress,
+          enrolled_at,
+          expires_at,
+          completed_at,
+          courses:course_id (
             id,
-            user_id,
-            course_id,
-            status,
-            progress,
-            enrolled_at,
-            expires_at,
-            completed_at,
-            courses:course_id (
-              id,
-              title,
-              slug,
-              description,
-              cover_image,
-              level,
-              category,
-              duration,
-              lessons_count,
-              instructor,
-              instructor_avatar
-            )
-          `)
-          .eq('user_id', user.id)
-          .order('enrolled_at', { ascending: false });
+            title,
+            slug,
+            description,
+            cover_image,
+            level,
+            category,
+            duration,
+            lessons_count,
+            instructor,
+            instructor_avatar
+          )
+        `)
+        .eq('user_id', user.id)
+        .order('enrolled_at', { ascending: false });
 
-        if (error) throw error;
+      if (error) throw error;
 
-        const transformedData: Enrollment[] = (data || []).map((item: any) => ({
-          ...item,
-          course: item.courses,
-        }));
+      const transformedData: Enrollment[] = (data || []).map((item: any) => ({
+        ...item,
+        course: item.courses,
+      }));
 
-        setEnrollments(transformedData);
-      } else {
-        // Transform RPC data
-        const transformedData: Enrollment[] = (enrollmentsData || []).map((item: any) => ({
-          id: item.enrollment_id,
-          user_id: user.id,
-          course_id: item.course_id,
-          status: item.status,
-          progress: item.progress,
-          enrolled_at: item.enrolled_at,
-          expires_at: item.expires_at,
-          completed_at: item.completed_at,
-          course: {
-            id: item.course_id,
-            title: item.title,
-            slug: item.slug,
-            description: item.description,
-            cover_image: item.cover_image,
-            level: item.level,
-            category: item.category,
-            duration: item.duration,
-            lessons_count: item.lessons_count,
-            instructor: item.instructor,
-            instructor_avatar: item.instructor_avatar,
-          }
-        }));
+      setEnrollments(transformedData);
 
-        setEnrollments(transformedData);
-      }
+      const total = transformedData.length;
+      const active = transformedData.filter(e => e.status === 'active').length;
+      const completed = transformedData.filter(e => e.status === 'completed').length;
+      const inProgress = transformedData.filter(e => e.status === 'active' && e.progress > 0 && e.progress < 100).length;
+      const totalProgress = transformedData.reduce((sum, e) => sum + (e.progress || 0), 0);
 
-      // 🚀 OPTIMIZED: Fetch stats using RPC
-      const { data: statsData, error: statsError } = await supabase
-        .rpc('get_user_academy_stats', { p_user_id: user.id });
-
-      if (statsError) {
-        console.warn('Stats RPC failed, using fallback:', statsError);
-        // Fallback: calculate from enrollments
-        const total = enrollmentsData?.length || 0;
-        const active = enrollmentsData?.filter((e: any) => e.status === 'active').length || 0;
-        const completed = enrollmentsData?.filter((e: any) => e.status === 'completed').length || 0;
-        const inProgress = enrollmentsData?.filter((e: any) => e.status === 'active' && e.progress > 0 && e.progress < 100).length || 0;
-        const totalProgress = enrollmentsData?.reduce((sum: number, e: any) => sum + (e.progress || 0), 0) || 0;
-
-        setStats({
-          total,
-          active,
-          completed,
-          inProgress,
-          totalProgress: total > 0 ? Math.round(totalProgress / total) : 0,
-        });
-      } else if (statsData && statsData.length > 0) {
-        setStats({
-          total: statsData[0].total_enrollments || 0,
-          active: statsData[0].active_enrollments || 0,
-          completed: statsData[0].completed_enrollments || 0,
-          inProgress: statsData[0].in_progress || 0,
-          totalProgress: Math.round(statsData[0].avg_progress || 0),
-        });
-      }
+      setStats({
+        total,
+        active,
+        completed,
+        inProgress,
+        totalProgress: total > 0 ? Math.round(totalProgress / total) : 0,
+      });
 
     } catch (error: any) {
       console.error('Error fetching enrollments:', error);
@@ -350,10 +221,6 @@ export default function MyLearningPage() {
     if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
     return new Date(dateString).toLocaleDateString();
   };
-
-  // ============================================
-  // HANDLE REFRESH
-  // ============================================
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -569,21 +436,23 @@ export default function MyLearningPage() {
                         </div>
                       </div>
 
-                      {/* Progress */}
+                      {/* ✅ FIXED: Progress without indicatorClassName */}
                       <div className="mt-4">
                         <div className="flex items-center justify-between text-xs text-muted-foreground">
                           <span>Progress</span>
                           <span className="font-semibold">{enrollment.progress}%</span>
                         </div>
-                        <Progress 
-                          value={enrollment.progress} 
-                          className="h-2 mt-1 bg-muted/30"
-                          indicatorClassName={cn(
-                            enrollment.progress >= 70 ? 'bg-gradient-to-r from-emerald-500 to-emerald-400' :
-                            enrollment.progress >= 40 ? 'bg-gradient-to-r from-amber-500 to-amber-400' :
-                            'bg-gradient-to-r from-blue-500 to-blue-400'
-                          )}
-                        />
+                        <div className="h-2 w-full mt-1 bg-muted/30 rounded-full overflow-hidden">
+                          <div 
+                            className={cn(
+                              'h-full rounded-full transition-all duration-500',
+                              enrollment.progress >= 70 ? 'bg-gradient-to-r from-emerald-500 to-emerald-400' :
+                              enrollment.progress >= 40 ? 'bg-gradient-to-r from-amber-500 to-amber-400' :
+                              'bg-gradient-to-r from-blue-500 to-blue-400'
+                            )}
+                            style={{ width: `${enrollment.progress}%` }}
+                          />
+                        </div>
                       </div>
 
                       {/* Meta & Actions */}
@@ -639,7 +508,6 @@ export default function MyLearningPage() {
           })}
         </div>
       ) : (
-        /* Empty State */
         <Card className="p-12 md:p-16 text-center bg-card/60 backdrop-blur-xl border border-border/40 shadow-xl rounded-3xl">
           <div className="flex flex-col items-center gap-4">
             <div className="h-20 w-20 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shadow-inner">
