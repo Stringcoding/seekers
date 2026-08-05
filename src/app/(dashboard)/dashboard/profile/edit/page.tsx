@@ -109,7 +109,10 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
-import { format, getInitials } from '@/lib/utils';
+// ✅ FIX 1: Removed unused 'format' import
+import { getInitials } from '@/lib/utils';
+// ✅ FIX 2: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
 // TYPES
@@ -386,10 +389,10 @@ function TagInput({
 }
 
 // ============================================
-// MAIN COMPONENT
+// CONTENT COMPONENT
 // ============================================
 
-export default function EditProfilePage() {
+function EditProfileContent() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -825,12 +828,14 @@ export default function EditProfilePage() {
               <div className="flex flex-col items-center">
                 <div className="relative">
                   <div className="w-32 h-32 rounded-2xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground font-bold text-5xl flex items-center justify-center border-4 border-background shadow-xl">
-                    {formData.full_name?.charAt(0)?.toUpperCase() || 
-                     user?.email?.charAt(0)?.toUpperCase() || 'U'}
+                    {/* ✅ FIX 3: Use getInitials helper */}
+                    {getInitials(formData.full_name || user?.email || 'U')}
                   </div>
+                  {/* ✅ FIX 4: Added aria-label */}
                   <button
                     type="button"
                     className="absolute -bottom-1 -right-1 p-2 rounded-xl bg-primary text-primary-foreground hover:scale-105 transition-transform shadow-md"
+                    aria-label="Upload profile photo"
                   >
                     <Camera className="h-4 w-4" />
                   </button>
@@ -1313,5 +1318,29 @@ export default function EditProfilePage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+// ============================================
+// ✅ FIX: MAIN EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function EditProfilePage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Edit Profile page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <EditProfileContent />
+    </ErrorBoundary>
   );
 }
