@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -93,7 +93,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-// ✅ Using Choices.js instead of shadcn Select
 import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Dialog,
@@ -132,6 +131,8 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // UTILITY FUNCTIONS
@@ -327,15 +328,16 @@ function StatsCard({ label, value, icon, color, trend, subValue }: StatsCardProp
 }
 
 // =============================================
-// MAIN COMPONENT
+// CONTENT COMPONENT
 // =============================================
 
-export default function TalentPoolPage() {
+function TalentPoolContent() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
   const { country: userCountry } = useCountry();
-  const supabase = createClient();
+  // ✅ FIX 2: Memoize Supabase client
+  const supabase = useMemo(() => createClient(), []);
 
   // State
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -505,7 +507,7 @@ export default function TalentPoolPage() {
     setIsSaving(true);
 
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .rpc('upsert_talent_pool_entry', {
           p_user_id: user?.id,
           p_is_active: false,
@@ -522,6 +524,8 @@ export default function TalentPoolPage() {
 
       if (error) throw error;
 
+      // ✅ FIX 3: Sync profile opt_in_talent_pool state
+      setProfile((prev) => prev ? { ...prev, opt_in_talent_pool: false } : null);
       setFormData((prev) => ({ ...prev, is_active: false }));
       addSuccess('Your profile is now hidden from the Talent Pool');
       setShowOptOutDialog(false);
@@ -1289,5 +1293,29 @@ export default function TalentPoolPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+// ============================================
+// ✅ FIX: MAIN EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function TalentPoolPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Talent Pool page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <TalentPoolContent />
+    </ErrorBoundary>
   );
 }
