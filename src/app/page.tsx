@@ -1,6 +1,6 @@
 // app/page.tsx
 
-'use Client'
+'use client';
 
 import { createClient } from '@/lib/supabase/server';
 import { JobSearch } from '@/components/jobs/job-search';
@@ -45,7 +45,6 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
-// ✅ FIX 1: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 export const revalidate = 60;
@@ -89,7 +88,6 @@ const SALARY_TYPE_SUFFIX: Record<string, string> = {
   'per-task': '/task',
 };
 
-// ✅ FIX 2: Added fallback for unknown salary types
 const getSalarySuffix = (salaryType?: string | null): string => {
   if (!salaryType) return '';
   return SALARY_TYPE_SUFFIX[salaryType] || '';
@@ -482,11 +480,9 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-            {/* ✅ FIX 3: Added form wrapper with disabled state (placeholder for future implementation) */}
             <form 
               onSubmit={(e) => {
                 e.preventDefault();
-                // Newsletter subscription will be implemented in future
                 alert('Newsletter subscription coming soon!');
               }}
               className="flex flex-col sm:flex-row gap-3 w-full"
@@ -860,7 +856,6 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
               {categories.map((cat) => {
                 const isSelected = currentCategory === cat.slug;
                 return (
-                  // ✅ FIX 4: Added key prop
                   <Link 
                     key={cat.id} 
                     href={buildUrl({ category: isSelected ? '' : cat.slug, page: '1', type: currentType })}
@@ -1082,7 +1077,7 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
 }
 
 // ============================================
-// ✅ FIX 5: MAIN EXPORT WITH ERROR BOUNDARY
+// MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================
 
 export default function HomePage({ searchParams }: { searchParams?: Promise<any> | any }) {
@@ -1090,15 +1085,6 @@ export default function HomePage({ searchParams }: { searchParams?: Promise<any>
     <ErrorBoundary 
       variant="hero"
       showReport={true}
-      onError={(error, errorInfo) => {
-        console.error('Homepage error:', error);
-        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
-          // Send to error tracking
-        }
-      }}
-      onReset={() => {
-        window.location.reload();
-      }}
     >
       <HomePageContent searchParams={searchParams} />
     </ErrorBoundary>
