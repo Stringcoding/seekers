@@ -112,7 +112,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useDebounce } from '@/lib/hooks/use-debounce';
-// ✅ FIX 1: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
@@ -178,6 +177,44 @@ const SORT_OPTIONS = [
 const POPULAR_SEARCHES = ['AI Training', 'Data Annotation', 'Machine Learning', 'Remote', 'Python'];
 
 // =============================================
+// ✅ FIX: Fixed category mapping function
+// =============================================
+
+const buildCategoryMap = (jobCategoryData: any[]): Record<string, string[]> => {
+  const map: Record<string, string[]> = {};
+  
+  if (!jobCategoryData) return map;
+  
+  for (const item of jobCategoryData) {
+    const jobId = item.job_id;
+    // ✅ Handle categories properly - it can be array or object
+    const categories = item.categories;
+    
+    if (Array.isArray(categories)) {
+      for (const cat of categories) {
+        const catName = cat?.name;
+        if (catName) {
+          if (!map[jobId]) map[jobId] = [];
+          if (!map[jobId].includes(catName)) {
+            map[jobId].push(catName);
+          }
+        }
+      }
+    } else if (categories && typeof categories === 'object') {
+      const catName = (categories as any).name;
+      if (catName) {
+        if (!map[jobId]) map[jobId] = [];
+        if (!map[jobId].includes(catName)) {
+          map[jobId].push(catName);
+        }
+      }
+    }
+  }
+  
+  return map;
+};
+
+// =============================================
 // CONTENT COMPONENT
 // =============================================
 
@@ -211,7 +248,6 @@ function CompaniesContent() {
   const [selectedCompanyForAlert, setSelectedCompanyForAlert] = useState<Company | null>(null);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
-  // ✅ FIX 2: Track if logo failed to load
   const [logoErrors, setLogoErrors] = useState<Record<string, boolean>>({});
 
   const ITEMS_PER_PAGE = 9;
@@ -246,7 +282,6 @@ function CompaniesContent() {
     setIsLoading(true);
 
     try {
-      // ✅ FIX 3: Optimized query with proper joins
       const { data: companiesData, error: companiesError } = await supabase
         .from('companies')
         .select('*')
@@ -255,10 +290,8 @@ function CompaniesContent() {
 
       if (companiesError) throw companiesError;
 
-      // ✅ FIX 4: Fetch all job data in batch to avoid N+1
       const companyIds = companiesData?.map(c => c.id) || [];
       
-      // Batch fetch jobs per company
       const { data: jobsData } = await supabase
         .from('jobs')
         .select('company_id, applications_count, views_count, employment_type, salary_min, salary_max, salary_currency, posted_at')
@@ -267,7 +300,6 @@ function CompaniesContent() {
         .eq('status', 'published')
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
-      // Batch fetch job counts per company
       const { data: jobCounts } = await supabase
         .from('jobs')
         .select('company_id', { count: 'exact' })
@@ -276,7 +308,6 @@ function CompaniesContent() {
         .eq('status', 'published')
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
-      // Batch fetch job categories
       const { data: jobIds } = await supabase
         .from('jobs')
         .select('id, company_id')
@@ -300,18 +331,8 @@ function CompaniesContent() {
           .eq('categories.is_active', true);
 
         if (jobCategoryData) {
-          categoriesMap = jobCategoryData.reduce((acc, item) => {
-            const jobId = item.job_id;
-            const catName = item.categories?.name;
-            const companyId = jobIds.find(j => j.id === jobId)?.company_id;
-            if (companyId) {
-              if (!acc[companyId]) acc[companyId] = [];
-              if (catName && !acc[companyId].includes(catName)) {
-                acc[companyId].push(catName);
-              }
-            }
-            return acc;
-          }, {} as Record<string, string[]>);
+          // ✅ FIX: Use the helper function
+          categoriesMap = buildCategoryMap(jobCategoryData);
         }
       }
 
@@ -327,7 +348,6 @@ function CompaniesContent() {
       // Group job counts by company
       const jobCountsByCompany: Record<string, number> = {};
       if (jobCounts) {
-        // Count jobs per company
         const counts = jobCounts.reduce((acc: Record<string, number>, job: any) => {
           acc[job.company_id] = (acc[job.company_id] || 0) + 1;
           return acc;
@@ -343,7 +363,6 @@ function CompaniesContent() {
         const employmentTypes = new Set<string>();
         let payRange = 'Competitive';
         let lastActive = company.created_at;
-        let avgRating = 0;
 
         companyJobs.forEach(job => {
           totalApps += (job.applications_count || 0);
@@ -352,7 +371,6 @@ function CompaniesContent() {
           if (job.posted_at && job.posted_at > lastActive) lastActive = job.posted_at;
         });
 
-        // Calculate salary range
         const salaries = companyJobs.filter(j => j.salary_min && j.salary_max);
         if (salaries.length > 0) {
           const avgMin = salaries.reduce((sum, j) => sum + j.salary_min, 0) / salaries.length;
@@ -374,7 +392,6 @@ function CompaniesContent() {
           payRange: payRange,
           categories: categoriesList.length > 0 ? categoriesList : ['AI Training'],
           domains: categoriesList.slice(0, 3),
-          // ✅ FIX 5: Use real rating from company data or fallback to 4.5
           rating: company.rating || 4.5,
           reviewCount: company.review_count || 0,
           perks: ['Flexible Hours', 'Remote Work', 'Competitive Pay'],
@@ -678,11 +695,34 @@ function CompaniesContent() {
     (searchQuery ? 1 : 0);
 
   // ============================================
-  // ✅ FIX 6: Logo fallback handler
+  // Logo fallback handler
   // ============================================
 
   const handleLogoError = (companyId: string) => {
     setLogoErrors(prev => ({ ...prev, [companyId]: true }));
+  };
+
+  // ============================================
+  // CompanyLogo component with fallback
+  // ============================================
+
+  const CompanyLogo = ({ company, className }: { company: Company; className?: string }) => {
+    const hasError = logoErrors[company.id];
+    
+    if (company.logo_url && !hasError) {
+      return (
+        <img 
+          src={company.logo_url} 
+          alt={company.name} 
+          className={className || "w-full h-full object-cover"}
+          onError={() => handleLogoError(company.id)}
+        />
+      );
+    }
+    
+    return (
+      <span className="text-lg font-bold">{company.name.charAt(0)}</span>
+    );
   };
 
   // ============================================
@@ -718,29 +758,6 @@ function CompaniesContent() {
       </div>
     );
   }
-
-  // ============================================
-  // ✅ FIX 7: Image component with fallback
-  // ============================================
-
-  const CompanyLogo = ({ company, className }: { company: Company; className?: string }) => {
-    const hasError = logoErrors[company.id];
-    
-    if (company.logo_url && !hasError) {
-      return (
-        <img 
-          src={company.logo_url} 
-          alt={company.name} 
-          className={className || "w-full h-full object-cover"}
-          onError={() => handleLogoError(company.id)}
-        />
-      );
-    }
-    
-    return (
-      <span className="text-lg font-bold">{company.name.charAt(0)}</span>
-    );
-  };
 
   // ============================================
   // MAIN RENDER
@@ -1239,7 +1256,6 @@ function CompaniesContent() {
                       <div className="space-y-4 flex-1 relative z-10">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-3.5">
-                            {/* ✅ FIX 7: Company Logo with fallback */}
                             <div className="w-12 h-12 rounded-xl bg-card/90 border border-border/80 overflow-hidden flex items-center justify-center font-extrabold text-base text-foreground shadow-sm shrink-0">
                               <CompanyLogo company={company} className="w-full h-full object-cover" />
                             </div>
@@ -1477,7 +1493,6 @@ function CompaniesContent() {
               <>
                 <DialogHeader className="space-y-3 pb-4 border-b border-border/60">
                   <DialogTitle className="flex items-center gap-3.5">
-                    {/* ✅ FIX 7: Preview Dialog Logo with fallback */}
                     <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 overflow-hidden flex items-center justify-center font-extrabold text-lg text-primary shadow-inner shrink-0">
                       <CompanyLogo company={previewCompany} className="w-full h-full object-cover" />
                     </div>
@@ -1703,7 +1718,7 @@ function CompaniesContent() {
 }
 
 // ============================================
-// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================
 
 export default function CompaniesPage() {
