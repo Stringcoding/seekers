@@ -74,7 +74,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { JobCard } from '@/components/jobs/job-card';
-// ✅ FIX 1: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
@@ -208,7 +207,6 @@ function CompanyDetailContent() {
   const [isAlertDialogOpen, setIsAlertDialogOpen] = useState(false);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [viewTracked, setViewTracked] = useState(false);
-  // ✅ FIX 2: Track logo error state
   const [logoError, setLogoError] = useState(false);
 
   // ============================================
@@ -352,7 +350,7 @@ function CompanyDetailContent() {
           c.toLowerCase().includes(countryCode.toLowerCase())
         ) || false : false;
 
-      // Build company object - ✅ FIX 3: Use real data where available
+      // Build company object
       const companyWithDetails: Company = {
         ...companyData,
         jobsCount: jobsCount || 0,
@@ -367,7 +365,6 @@ function CompanyDetailContent() {
           'Professional development opportunities'
         ],
         culture: `${companyData.name} is dedicated to advancing AI capabilities through high-quality human feedback and evaluation.`,
-        // ✅ FIX 4: Use real rating from company data or fallback
         rating: companyData.rating || 4.5,
         reviewCount: companyData.review_count || 0,
         ratingBreakdown: {
@@ -647,7 +644,6 @@ function CompanyDetailContent() {
     };
   };
 
-  // ✅ FIX 5: Logo fallback handler
   const handleLogoError = () => {
     setLogoError(true);
   };
@@ -731,7 +727,7 @@ function CompanyDetailContent() {
               <div className="lg:col-span-2 space-y-6">
                 <div className="flex items-start gap-5 sm:gap-6">
 
-                  {/* ✅ FIX 5: Logo with fallback */}
+                  {/* Logo with fallback */}
                   <div className="w-18 h-18 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-background to-muted border border-border/80 shadow-lg shadow-primary/5 flex items-center justify-center text-3xl sm:text-4xl font-black text-primary shrink-0 backdrop-blur-md group transition-all duration-300 hover:scale-105 overflow-hidden">
                     {company.logo_url && !logoError ? (
                       <img 
@@ -1227,14 +1223,14 @@ function CompanyDetailContent() {
                 </div>
               </div>
 
-              {/* Individual Reviews - ✅ FIX 6: Use real reviews or placeholder */}
+              {/* ✅ FIX 6: Individual Reviews - Fixed TypeScript error */}
               <div className="space-y-4">
-                {company.reviewCount > 0 ? (
+                {(company.reviewCount ?? 0) > 0 ? (
                   // Placeholder for real reviews
                   <div className="p-6 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-md text-center space-y-2 transition-all duration-300">
                     <Star className="h-8 w-8 text-amber-500 mx-auto" />
                     <p className="text-sm text-muted-foreground font-medium">
-                      {company.reviewCount} contractor reviews available
+                      {(company.reviewCount ?? 0)} contractor reviews available
                     </p>
                     <p className="text-xs text-muted-foreground">
                       Reviews will be displayed here once integrated with the database.
@@ -1372,7 +1368,7 @@ function CompanyDetailContent() {
 }
 
 // ============================================
-// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================
 
 export default function CompanyDetailPage() {
