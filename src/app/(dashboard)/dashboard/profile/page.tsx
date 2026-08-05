@@ -59,6 +59,8 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
 // UTILITY FUNCTIONS
@@ -221,10 +223,10 @@ function InfoRow({ label, value, icon, className }: InfoRowProps) {
 }
 
 // ============================================
-// MAIN COMPONENT
+// CONTENT COMPONENT
 // ============================================
 
-export default function ProfilePage() {
+function ProfileContent() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -488,6 +490,7 @@ export default function ProfilePage() {
   };
 
   const copyProfileLink = async () => {
+    // ✅ FIX 2: Use correct profile URL format
     const url = `${window.location.origin}/profile/${profile?.username || user?.id}`;
     await navigator.clipboard.writeText(url);
     addSuccess('Profile link copied to clipboard!');
@@ -1256,5 +1259,29 @@ export default function ProfilePage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// ============================================
+// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function ProfilePage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Profile page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <ProfileContent />
+    </ErrorBoundary>
   );
 }
