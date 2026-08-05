@@ -57,6 +57,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
+
 // =============================================
 // TYPES
 // =============================================
@@ -77,6 +80,7 @@ interface BlogPost {
   updated_at: string;
   tags: string[];
   category: string;
+  post_type: 'blog' | 'guide' | 'case_study' | 'news'; // ✅ ADDED: post_type
   meta_description: string | null;
   featured_image_alt: string | null;
   author_name?: string;
@@ -112,10 +116,10 @@ interface Comment {
 }
 
 // =============================================
-// COMPONENT
+// BLOG DETAIL CONTENT COMPONENT
 // =============================================
 
-export default function BlogDetailPage() {
+function BlogDetailContent() {
   const params = useParams();
   const router = useRouter();
   const { addError, addSuccess, addInfo } = useToast();
@@ -148,6 +152,7 @@ export default function BlogDetailPage() {
 
     try {
       // 1. Fetch post with author
+      // ✅ FIXED: Added post_type filter
       const { data: postData, error: postError } = await supabase
         .from('blog_posts')
         .select(`
@@ -161,6 +166,7 @@ export default function BlogDetailPage() {
         `)
         .eq('slug', slug)
         .eq('is_published', true)
+        .eq('post_type', 'blog') // ✅ ONLY blog posts
         .single();
 
       if (postError) throw postError;
@@ -178,8 +184,8 @@ export default function BlogDetailPage() {
         author_avatar: profile.avatar_url || undefined,
         author_role: profile.role || 'Contributor',
         author_bio: profile.bio || undefined,
-        comment_count: 0,
-        like_count: 0,
+        comment_count: postData.comment_count || 0,
+        like_count: postData.like_count || 0,
       };
 
       setPost(transformedPost);
@@ -220,11 +226,13 @@ export default function BlogDetailPage() {
       }
 
       // 4. Fetch related posts (same tags)
+      // ✅ FIXED: Added post_type filter
       if (postData.tags && postData.tags.length > 0) {
         const { data: relatedData, error: relatedError } = await supabase
           .from('blog_posts')
           .select('id, slug, title, excerpt, cover_image, published_at, views, read_time, tags')
           .eq('is_published', true)
+          .eq('post_type', 'blog') // ✅ ONLY blog posts
           .neq('id', postData.id)
           .contains('tags', postData.tags.slice(0, 2))
           .limit(3)
@@ -872,5 +880,29 @@ export default function BlogDetailPage() {
         </Dialog>
       </div>
     </TooltipProvider>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function BlogDetailPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Blog detail page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <BlogDetailContent />
+    </ErrorBoundary>
   );
 }
