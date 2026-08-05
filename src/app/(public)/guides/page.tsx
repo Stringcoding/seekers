@@ -35,6 +35,8 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -89,10 +91,10 @@ const SORT_OPTIONS = [
 ];
 
 // =============================================
-// COMPONENT
+// GUIDES CONTENT COMPONENT
 // =============================================
 
-export default function GuidesPage() {
+function GuidesContent() {
   const { user } = useAuth();
 
   const { addError, addSuccess } = useToast();
@@ -112,18 +114,30 @@ export default function GuidesPage() {
       setIsLoading(true);
 
       try {
-        // Fetch blog posts (guides)
+        // ✅ FIXED: Added join to profiles for author data
+        // ✅ FIXED: Added post_type filter
+        // ✅ FIXED: Added deleted_at filter
         const { data, error } = await supabase
           .from('blog_posts')
-          .select('*')
+          .select(`
+            *,
+            profiles!blog_posts_author_id_fkey (
+              full_name,
+              role
+            )
+          `)
           .eq('is_published', true)
+          .eq('post_type', 'guide')  // ✅ Only guides
+          .is('deleted_at', null)    // ✅ Soft delete filter
           .order('published_at', { ascending: false });
 
         if (error) throw error;
 
-        // Transform blog posts to Guide format
+        // Transform blog posts to Guide format with author data
         const transformedGuides: Guide[] = (data || []).map((post: any) => {
-          // Parse tags from content or use default
+          const profile = post.profiles || {};
+          
+          // Parse tags
           let tags: string[] = ['AI Training', 'RLHF'];
           try {
             if (post.tags) {
@@ -133,9 +147,12 @@ export default function GuidesPage() {
             tags = ['AI Training', 'RLHF'];
           }
 
-          // Determine level based on content length or metadata
+          // Determine level
           let level: 'Beginner' | 'Intermediate' | 'Advanced' = 'Intermediate';
-          if (post.metadata && post.metadata.level) {
+          // ✅ FIXED: Check post.level or metadata
+          if (post.level) {
+            level = post.level;
+          } else if (post.metadata && post.metadata.level) {
             level = post.metadata.level;
           } else if (post.content) {
             const wordCount = post.content.split(/\s+/).length;
@@ -160,16 +177,16 @@ export default function GuidesPage() {
           const wordCount = post.content ? post.content.split(/\s+/).length : 500;
           const readTime = Math.max(3, Math.round(wordCount / 200));
 
-          // Determine if featured (based on metadata or first 2 posts)
-          const isFeatured = post.is_featured || post.metadata?.featured || false;
+          // Determine if featured
+          const isFeatured = post.is_featured || false;
 
           return {
             id: post.id,
             title: post.title,
             slug: post.slug,
             excerpt: post.excerpt || post.content?.substring(0, 150) + '...' || 'Read this guide to level up your AI training skills.',
-            author: post.author_name || 'AI Seeker Team',
-            authorRole: post.author_role || 'AI Training Specialist',
+            author: profile.full_name || 'AI Seeker Team',  // ✅ FIXED: Use profile
+            authorRole: profile.role || 'AI Training Specialist',  // ✅ FIXED: Use profile
             category: category,
             tags: tags,
             readTime: post.read_time || readTime,
@@ -205,13 +222,14 @@ export default function GuidesPage() {
 
     const checkSaved = async () => {
       const guideIds = guides.map(g => g.id);
+      // ✅ FIXED: Use post_id column (not blog_post_id)
       const { data } = await supabase
         .from('saved_blog_posts')
-        .select('blog_post_id')
+        .select('post_id')
         .eq('user_id', user.id)
-        .in('blog_post_id', guideIds);
+        .in('post_id', guideIds);
 
-      const savedSet = new Set(data?.map(item => item.blog_post_id) || []);
+      const savedSet = new Set(data?.map(item => item.post_id) || []);
       setSavedGuides(savedSet);
     };
 
@@ -262,11 +280,12 @@ export default function GuidesPage() {
 
     try {
       if (isSaved) {
+        // ✅ FIXED: Use post_id column
         const { error } = await supabase
           .from('saved_blog_posts')
           .delete()
           .eq('user_id', user.id)
-          .eq('blog_post_id', guideId);
+          .eq('post_id', guideId);
 
         if (error) throw error;
 
@@ -277,11 +296,12 @@ export default function GuidesPage() {
         });
         addSuccess('Guide removed from saved');
       } else {
+        // ✅ FIXED: Use post_id column
         const { error } = await supabase
           .from('saved_blog_posts')
           .insert({
             user_id: user.id,
-            blog_post_id: guideId,
+            post_id: guideId,
           });
 
         if (error) throw error;
@@ -592,5 +612,29 @@ export default function GuidesPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function GuidesPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Guides page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <GuidesContent />
+    </ErrorBoundary>
   );
 }
