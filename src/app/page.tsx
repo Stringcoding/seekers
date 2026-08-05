@@ -1,6 +1,5 @@
 // app/page.tsx
 
-'use client';
 
 import { createClient } from '@/lib/supabase/server';
 import { JobSearch } from '@/components/jobs/job-search';
