@@ -37,7 +37,6 @@ import {
   Building2,
   DollarSign,
   MessageSquare,
-  MoreVertical,
   Copy,
   ExternalLink,
   Shield,
