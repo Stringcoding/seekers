@@ -41,6 +41,8 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -93,10 +95,10 @@ const LEVEL_STYLES: Record<string, string> = {
 };
 
 // =============================================
-// COMPONENT
+// GUIDE DETAIL CONTENT COMPONENT
 // =============================================
 
-export default function GuideDetailPage() {
+function GuideDetailContent() {
   const params = useParams();
   const router = useRouter();
 
@@ -125,12 +127,22 @@ export default function GuideDetailPage() {
       setIsLoading(true);
 
       try {
-        // 1. Fetch the guide (blog post)
+        // 1. Fetch the guide (blog post) with author profile
+        // ✅ FIXED: Added profiles join, post_type filter, deleted_at filter
         const { data: postData, error: postError } = await supabase
           .from('blog_posts')
-          .select('*')
+          .select(`
+            *,
+            profiles!blog_posts_author_id_fkey (
+              full_name,
+              role,
+              bio
+            )
+          `)
           .eq('slug', slug)
           .eq('is_published', true)
+          .eq('post_type', 'guide')  // ✅ ADDED: Only guides
+          .is('deleted_at', null)    // ✅ ADDED: Soft delete filter
           .single();
 
         if (postError) throw postError;
@@ -139,6 +151,9 @@ export default function GuideDetailPage() {
           router.push('/guides');
           return;
         }
+
+        // ✅ FIXED: Get profile data
+        const profile = postData.profiles || {};
 
         // 2. Parse tags
         let tags: string[] = ['AI Training', 'RLHF'];
@@ -178,16 +193,17 @@ export default function GuideDetailPage() {
         const readTime = Math.max(3, Math.round(wordCount / 200));
 
         // 6. Build guide object
+        // ✅ FIXED: Use profile data for author fields
         const guideData: Guide = {
           id: postData.id,
           title: postData.title,
           slug: postData.slug,
           excerpt: postData.excerpt || postData.content?.substring(0, 150) + '...' || 'Read this guide to level up your AI training skills.',
           content: postData.content || '<p>Content coming soon.</p>',
-          author: postData.author_name || 'AI Seeker Team',
-          authorAvatar: (postData.author_name || 'AI').charAt(0).toUpperCase(),
-          authorRole: postData.author_role || 'AI Training Specialist',
-          authorBio: postData.author_bio || 'Experienced AI training specialist sharing knowledge with the community.',
+          author: profile.full_name || 'AI Seeker Team',  // ✅ FIXED: Use profile
+          authorAvatar: (profile.full_name || 'AI').charAt(0).toUpperCase(),
+          authorRole: profile.role || 'AI Training Specialist',  // ✅ FIXED: Use profile
+          authorBio: profile.bio || 'Experienced AI training specialist sharing knowledge with the community.',  // ✅ FIXED: Use profile
           category: category,
           level: level,
           levelBadgeColor: LEVEL_STYLES[level] || LEVEL_STYLES['Intermediate'],
@@ -210,67 +226,100 @@ export default function GuideDetailPage() {
         };
 
         setGuide(guideData);
-        setLikesCount(0);
 
-        // 7. Fetch related guides
+        // 7. Get like count from blog_likes
+        const { count: likesCount } = await supabase
+          .from('blog_likes')
+          .select('*', { count: 'exact', head: true })
+          .eq('post_id', postData.id);
+
+        setLikesCount(likesCount || 0);
+        guideData.likes = likesCount || 0;
+
+        // 8. Fetch related guides
         const { data: relatedData } = await supabase
           .from('blog_posts')
-          .select('*')
+          .select(`
+            *,
+            profiles!blog_posts_author_id_fkey (
+              full_name,
+              role
+            )
+          `)
           .eq('is_published', true)
+          .eq('post_type', 'guide')
+          .is('deleted_at', null)
           .neq('id', postData.id)
           .limit(3)
           .order('published_at', { ascending: false });
 
         if (relatedData) {
-          const related = relatedData.map((p: any) => ({
-            id: p.id,
-            title: p.title,
-            slug: p.slug,
-            excerpt: p.excerpt || p.content?.substring(0, 100) + '...' || '',
-            content: p.content || '',
-            author: p.author_name || 'AI Seeker Team',
-            authorAvatar: (p.author_name || 'AI').charAt(0).toUpperCase(),
-            authorRole: p.author_role || 'AI Training Specialist',
-            authorBio: '',
-            category: 'Career & Hiring',
-            level: 'Intermediate',
-            levelBadgeColor: LEVEL_STYLES['Intermediate'],
-            tags: ['AI Training'],
-            readTime: Math.max(3, Math.round((p.content?.split(/\s+/).length || 500) / 200)),
-            views: p.views || 0,
-            likes: 0,
-            commentsCount: 0,
-            date: new Date(p.published_at || p.created_at).toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            }),
-            isFeatured: p.is_featured || false,
-            isPopular: (p.views || 0) > 1000,
-            isNew: false,
-            stepsCount: 3,
-            prerequisite: 'Basic understanding',
-            targetBadge: 'AI Specialist',
-          }));
+          const related = relatedData.map((p: any) => {
+            const pProfile = p.profiles || {};
+            return {
+              id: p.id,
+              title: p.title,
+              slug: p.slug,
+              excerpt: p.excerpt || p.content?.substring(0, 100) + '...' || '',
+              content: p.content || '',
+              author: pProfile.full_name || 'AI Seeker Team',
+              authorAvatar: (pProfile.full_name || 'AI').charAt(0).toUpperCase(),
+              authorRole: pProfile.role || 'AI Training Specialist',
+              authorBio: '',
+              category: 'Career & Hiring',
+              level: 'Intermediate',
+              levelBadgeColor: LEVEL_STYLES['Intermediate'],
+              tags: ['AI Training'],
+              readTime: Math.max(3, Math.round((p.content?.split(/\s+/).length || 500) / 200)),
+              views: p.views || 0,
+              likes: 0,
+              commentsCount: 0,
+              date: new Date(p.published_at || p.created_at).toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              }),
+              isFeatured: p.is_featured || false,
+              isPopular: (p.views || 0) > 1000,
+              isNew: false,
+              stepsCount: 3,
+              prerequisite: 'Basic understanding',
+              targetBadge: 'AI Specialist',
+            };
+          });
           setRelatedGuides(related);
         }
 
-        // 8. Increment view count
+        // 9. Increment view count
         await supabase
           .from('blog_posts')
           .update({ views: (postData.views || 0) + 1 })
           .eq('id', postData.id);
 
-        // 9. Check if saved
+        // 10. Check if saved
         if (user) {
+          // ✅ FIXED: Use post_id column
           const { data: savedData } = await supabase
             .from('saved_blog_posts')
             .select('id')
             .eq('user_id', user.id)
-            .eq('blog_post_id', postData.id)
+            .eq('post_id', postData.id)  // ✅ FIXED: post_id
             .maybeSingle();
 
           setIsSaved(!!savedData);
+        }
+
+        // 11. Check if liked
+        if (user) {
+          // ✅ FIXED: Use blog_likes table with post_id
+          const { data: likedData } = await supabase
+            .from('blog_likes')
+            .select('id')
+            .eq('user_id', user.id)
+            .eq('post_id', postData.id)  // ✅ FIXED: post_id
+            .maybeSingle();
+
+          setIsLiked(!!likedData);
         }
 
       } catch (error: any) {
@@ -309,21 +358,21 @@ export default function GuideDetailPage() {
       if (isLiked) {
         setLikesCount(prev => prev - 1);
         setIsLiked(false);
-        // Remove like from database
+        // ✅ FIXED: Use blog_likes table with post_id
         await supabase
-          .from('blog_post_likes')
+          .from('blog_likes')
           .delete()
           .eq('user_id', user.id)
-          .eq('blog_post_id', guide.id);
+          .eq('post_id', guide.id);  // ✅ FIXED: post_id
       } else {
         setLikesCount(prev => prev + 1);
         setIsLiked(true);
-        // Add like to database
+        // ✅ FIXED: Use blog_likes table with post_id
         await supabase
-          .from('blog_post_likes')
+          .from('blog_likes')
           .insert({
             user_id: user.id,
-            blog_post_id: guide.id,
+            post_id: guide.id,  // ✅ FIXED: post_id
           });
       }
     } catch (error: any) {
@@ -348,20 +397,22 @@ export default function GuideDetailPage() {
 
     try {
       if (isSaved) {
+        // ✅ FIXED: Use post_id column
         await supabase
           .from('saved_blog_posts')
           .delete()
           .eq('user_id', user.id)
-          .eq('blog_post_id', guide.id);
+          .eq('post_id', guide.id);  // ✅ FIXED: post_id
 
         setIsSaved(false);
         addSuccess('Guide removed from saved');
       } else {
+        // ✅ FIXED: Use post_id column
         await supabase
           .from('saved_blog_posts')
           .insert({
             user_id: user.id,
-            blog_post_id: guide.id,
+            post_id: guide.id,  // ✅ FIXED: post_id
           });
 
         setIsSaved(true);
@@ -375,7 +426,7 @@ export default function GuideDetailPage() {
 
   const handleCommentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!guide || !commentText.trim() || !authorName.trim()) return;
+    if (!guide || !commentText.trim()) return;
 
     if (!user) {
       addError('Please sign in to comment');
@@ -385,23 +436,31 @@ export default function GuideDetailPage() {
     setIsSubmittingComment(true);
 
     try {
+      // ✅ FIXED: Use post_id column and profiles join
       const { data, error } = await supabase
         .from('blog_comments')
         .insert({
-          blog_post_id: guide.id,
+          post_id: guide.id,  // ✅ FIXED: post_id
           user_id: user.id,
-          author_name: authorName,
           content: commentText,
+          is_approved: true,
         })
-        .select()
+        .select(`
+          *,
+          profiles!blog_comments_user_id_fkey (
+            full_name,
+            avatar_url
+          )
+        `)
         .single();
 
       if (error) throw error;
 
+      const profile = data.profiles || {};
       const newComment: Comment = {
         id: data.id,
-        author: data.author_name,
-        authorAvatar: data.author_name.slice(0, 2).toUpperCase(),
+        author: profile.full_name || 'Anonymous',  // ✅ FIXED: Use profile
+        authorAvatar: (profile.full_name || 'A').slice(0, 2).toUpperCase(),
         date: 'Just now',
         content: data.content,
         likes: 0,
@@ -423,26 +482,37 @@ export default function GuideDetailPage() {
     if (!guide) return;
 
     const fetchComments = async () => {
+      // ✅ FIXED: Use post_id column and profiles join
       const { data } = await supabase
         .from('blog_comments')
-        .select('*')
-        .eq('blog_post_id', guide.id)
+        .select(`
+          *,
+          profiles!blog_comments_user_id_fkey (
+            full_name,
+            avatar_url
+          )
+        `)
+        .eq('post_id', guide.id)  // ✅ FIXED: post_id
+        .eq('is_approved', true)
         .order('created_at', { ascending: false })
         .limit(10);
 
       if (data) {
-        const formattedComments: Comment[] = data.map((c: any) => ({
-          id: c.id,
-          author: c.author_name || 'Anonymous',
-          authorAvatar: (c.author_name || 'A').slice(0, 2).toUpperCase(),
-          date: new Date(c.created_at).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          }),
-          content: c.content,
-          likes: 0,
-        }));
+        const formattedComments: Comment[] = data.map((c: any) => {
+          const profile = c.profiles || {};
+          return {
+            id: c.id,
+            author: profile.full_name || 'Anonymous',  // ✅ FIXED: Use profile
+            authorAvatar: (profile.full_name || 'A').slice(0, 2).toUpperCase(),
+            date: new Date(c.created_at).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            }),
+            content: c.content,
+            likes: 0,
+          };
+        });
         setComments(formattedComments);
       }
     };
@@ -803,5 +873,29 @@ export default function GuideDetailPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function GuideDetailPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Guide detail page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <GuideDetailContent />
+    </ErrorBoundary>
   );
 }
