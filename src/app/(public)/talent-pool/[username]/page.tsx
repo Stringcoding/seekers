@@ -9,8 +9,6 @@ import {
   Briefcase,
   Globe,
   Mail,
-  Linkedin,
-  Github,
   BadgeCheck,
   Clock,
   Calendar,
@@ -39,7 +37,8 @@ import {
   Link as LinkIcon,
 
 } from 'lucide-react';
-import {   FaTwitter, FaInstagram, FaYoutube, } from 'react-icons/fa'
+import {   FaLinkedin,
+  FaGithub, FaTwitter, FaInstagram, FaYoutube, } from 'react-icons/fa'
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
