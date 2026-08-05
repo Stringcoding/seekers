@@ -84,6 +84,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -294,10 +296,10 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
 };
 
 // =============================================
-// COMPONENT
+// CATEGORY CONTENT COMPONENT
 // =============================================
 
-export default function CategoryPage() {
+function CategoryContent() {
     const params = useParams();
     const router = useRouter();
     const { addError, addSuccess, addInfo } = useToast();
@@ -396,6 +398,7 @@ export default function CategoryPage() {
                 return;
             }
 
+            // ✅ FIXED: Added deleted_at filter
             const { data: jobsData, error: jobsError } = await supabase
                 .from('jobs')
                 .select(`
@@ -434,6 +437,7 @@ export default function CategoryPage() {
                 .in('id', jobIds)
                 .eq('is_active', true)
                 .eq('status', 'published')
+                .is('deleted_at', null)  // ✅ ADDED: Soft delete filter
                 .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
             if (jobsError) throw jobsError;
@@ -1673,15 +1677,13 @@ export default function CategoryPage() {
                     <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border-border/80 shadow-2xl backdrop-blur-2xl">
                         {previewJob && (
                             <>
-                               <DialogHeader className="space-y-2">
-  <DialogTitle className="text-xl font-bold">{previewJob.title}</DialogTitle>
-  
-  {/* Replace DialogDescription asChild with a standard div */}
-  <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-    <Building2 className="h-4 w-4 text-primary" />
-    <span>{previewJob.company}</span>
-  </div>
-</DialogHeader>
+                                <DialogHeader className="space-y-2">
+                                    <DialogTitle className="text-xl font-bold">{previewJob.title}</DialogTitle>
+                                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                                        <Building2 className="h-4 w-4 text-primary" />
+                                        <span>{previewJob.company}</span>
+                                    </div>
+                                </DialogHeader>
                                 <div className="space-y-5 py-3">
                                     <div className="grid grid-cols-2 gap-4 text-sm p-4 rounded-2xl bg-muted/40 border border-border/60">
                                         <div>
@@ -1902,5 +1904,29 @@ export default function CategoryPage() {
                 </Dialog>
             </div>
         </TooltipProvider>
+    );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function CategoryPage() {
+    return (
+        <ErrorBoundary
+            variant="hero"
+            showReport={true}
+            onError={(error, errorInfo) => {
+                console.error('Category page error:', error);
+                if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+                    // Send to your error tracking service
+                }
+            }}
+            onReset={() => {
+                window.location.reload();
+            }}
+        >
+            <CategoryContent />
+        </ErrorBoundary>
     );
 }
