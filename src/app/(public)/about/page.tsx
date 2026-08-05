@@ -59,6 +59,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -183,10 +185,10 @@ const MILESTONES = [
 ];
 
 // =============================================
-// COMPONENT
+// ABOUT CONTENT COMPONENT
 // =============================================
 
-export default function AboutPage() {
+function AboutContent() {
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
   const { country } = useCountry();
@@ -326,10 +328,12 @@ export default function AboutPage() {
       }
 
       // 2. Fetch partner platforms & job counts
+      // ✅ FIXED: Added deleted_at filter
       const { data: platformData, error: platformError } = await supabase
         .from('companies')
         .select('id, name, slug, logo_url, is_verified')
         .eq('is_verified', true)
+        .is('deleted_at', null)  // ✅ ADDED: Soft delete filter
         .order('name', { ascending: true })
         .limit(10);
 
@@ -1161,5 +1165,29 @@ export default function AboutPage() {
 
       </div>
     </TooltipProvider>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function AboutPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('About page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <AboutContent />
+    </ErrorBoundary>
   );
 }
