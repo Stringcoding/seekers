@@ -224,17 +224,22 @@ function JobListContent({
     const categoryMap: Record<string, string[]> = {};
     for (const item of data) {
       const jobId = item.job_id;
-      // ✅ FIX: Categories is an array, handle it properly
+      // ✅ FIX: Categories can be array or object, handle both safely
       const categories = item.categories;
+      
+      // If categories is an array
       if (Array.isArray(categories)) {
         for (const cat of categories) {
-          const catName = cat?.name;
-          if (!categoryMap[jobId]) categoryMap[jobId] = [];
-          if (catName) categoryMap[jobId].push(catName);
+          if (cat && typeof cat === 'object' && 'name' in cat) {
+            const catName = cat.name;
+            if (!categoryMap[jobId]) categoryMap[jobId] = [];
+            if (catName) categoryMap[jobId].push(catName);
+          }
         }
-      } else if (categories && typeof categories === 'object') {
-        // Handle single object case
-        const catName = categories.name;
+      } 
+      // If categories is a single object
+      else if (categories && typeof categories === 'object') {
+        const catName = (categories as any).name;
         if (!categoryMap[jobId]) categoryMap[jobId] = [];
         if (catName) categoryMap[jobId].push(catName);
       }
