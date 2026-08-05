@@ -1,5 +1,6 @@
 import {
-  Users,
+  // ✅ CORRECT
+Users as UsersIcon,
   Search,
   Filter,
   MapPin,
