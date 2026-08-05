@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -107,6 +107,8 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // NAVIGATION CONFIGURATION
@@ -192,6 +194,7 @@ interface SidebarProps {
   pathname: string;
   isMobileMenuOpen: boolean;
   onMobileMenuClose: () => void;
+  user: any;
 }
 
 function Sidebar({ 
@@ -199,7 +202,8 @@ function Sidebar({
   onToggle, 
   pathname, 
   isMobileMenuOpen, 
-  onMobileMenuClose 
+  onMobileMenuClose,
+  user,
 }: SidebarProps) {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
 
@@ -269,7 +273,6 @@ function Sidebar({
             isCollapsed ? "rotate-90" : "rotate-0"
           )} />
         </Button>
-        {/* Mobile close button */}
         {isMobileMenuOpen && (
           <Button
             variant="ghost"
@@ -430,18 +433,23 @@ function Sidebar({
         )}
       </ScrollArea>
 
-      {/* Bottom Section */}
+      {/* Bottom Section - ✅ FIX 2: Use actual user data */}
       <div className="p-3 border-t border-border/40 bg-background/60 backdrop-blur-md">
         <div className="flex items-center gap-3 p-2 rounded-xl bg-muted/30 border border-border/30">
           <Avatar className="h-8 w-8 ring-2 ring-primary/20 flex-shrink-0">
+            <AvatarImage src={user?.user_metadata?.avatar_url} />
             <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
-              U
+              {user?.email?.[0]?.toUpperCase() || 'U'}
             </AvatarFallback>
           </Avatar>
           {!isCollapsed && (
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-foreground truncate">User Account</p>
-              <p className="text-[10px] text-muted-foreground truncate font-medium">user@aiseeker.com</p>
+              <p className="text-xs font-semibold text-foreground truncate">
+                {user?.user_metadata?.full_name?.split(' ')[0] || user?.email?.split('@')[0] || 'User Account'}
+              </p>
+              <p className="text-[10px] text-muted-foreground truncate font-medium">
+                {user?.email || 'user@aiseeker.com'}
+              </p>
             </div>
           )}
           <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg hover:bg-destructive/10 hover:text-destructive transition-colors flex-shrink-0">
@@ -466,7 +474,8 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const { user, loading: authLoading, signOut } = useAuth();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
+  // ✅ FIX 3: Memoize Supabase client
+  const supabase = useMemo(() => createClient(), []);
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -477,6 +486,8 @@ export default function DashboardLayout({
     certificates: number;
     average_progress: number;
   } | null>(null);
+  // ✅ FIX 4: Add notification count state
+  const [notificationCount, setNotificationCount] = useState(0);
 
   // Check auth
   useEffect(() => {
@@ -533,6 +544,28 @@ export default function DashboardLayout({
     fetchUserProgress();
   }, [user, supabase]);
 
+  // ✅ FIX 5: Fetch notification count
+  useEffect(() => {
+    const fetchNotificationCount = async () => {
+      if (!user) return;
+
+      try {
+        const { count, error } = await supabase
+          .from('notifications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .eq('is_read', false);
+
+        if (error) throw error;
+        setNotificationCount(count || 0);
+      } catch (error) {
+        console.error('Error fetching notification count:', error);
+      }
+    };
+
+    fetchNotificationCount();
+  }, [user, supabase]);
+
   // Handle logout
   const handleLogout = async () => {
     try {
@@ -578,7 +611,7 @@ export default function DashboardLayout({
 
   return (
     <div className="flex min-h-screen bg-background selection:bg-primary/20 selection:text-primary">
-      {/* Mobile Menu Overlay with glassmorphism backdrop */}
+      {/* Mobile Menu Overlay */}
       {isMobileMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm lg:hidden transition-opacity duration-300 animate-in fade-in"
@@ -586,7 +619,7 @@ export default function DashboardLayout({
         />
       )}
 
-      {/* Sidebar - Mobile responsive with drawer animation */}
+      {/* Sidebar */}
       <div
         className={cn(
           "fixed lg:sticky top-0 z-50 h-screen transition-transform duration-300 ease-in-out",
@@ -599,6 +632,7 @@ export default function DashboardLayout({
           pathname={pathname || ''}
           isMobileMenuOpen={isMobileMenuOpen}
           onMobileMenuClose={() => setIsMobileMenuOpen(false)}
+          user={user}
         />
       </div>
 
@@ -607,11 +641,10 @@ export default function DashboardLayout({
         "flex-1 flex flex-col min-w-0 transition-all duration-300",
         isCollapsed ? "lg:ml-16" : "lg:ml-64"
       )}>
-        {/* Glassmorphic Header */}
+        {/* Header */}
         <header className="sticky top-0 z-30 border-b border-border/40 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60 shadow-sm">
           <div className="flex h-16 items-center justify-between px-4 sm:px-6">
             <div className="flex items-center gap-3">
-              {/* Mobile Menu Toggle */}
               <Button
                 variant="ghost"
                 size="icon"
@@ -691,15 +724,17 @@ export default function DashboardLayout({
 
               <Separator orientation="vertical" className="h-6 hidden md:block bg-border/40" />
 
-              {/* Notifications Button */}
+              {/* ✅ FIX 6: Notifications Button with dynamic count */}
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button variant="ghost" size="icon" className="h-9 w-9 relative rounded-xl hover:bg-muted/60 transition-colors border border-border/40 shadow-xs">
                       <Bell className="h-4 w-4 text-muted-foreground" />
-                      <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-destructive text-[10px] text-white font-bold flex items-center justify-center ring-2 ring-background animate-pulse">
-                        3
-                      </span>
+                      {notificationCount > 0 && (
+                        <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-destructive text-[10px] text-white font-bold flex items-center justify-center ring-2 ring-background animate-pulse">
+                          {notificationCount > 9 ? '9+' : notificationCount}
+                        </span>
+                      )}
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">Notifications</TooltipContent>
@@ -762,10 +797,25 @@ export default function DashboardLayout({
           </div>
         </header>
 
-        {/* Main Content View with Optimized Responsive Padding & Glass Styling */}
+        {/* Main Content View */}
         <main className="flex-1 overflow-y-auto bg-background/40">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 w-full animate-in fade-in-50 duration-300">
-            {children}
+            {/* ✅ FIX 7: Wrap children with ErrorBoundary */}
+            <ErrorBoundary 
+              variant="hero"
+              showReport={true}
+              onError={(error, errorInfo) => {
+                console.error('Dashboard content error:', error);
+                if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+                  // Send to error tracking
+                }
+              }}
+              onReset={() => {
+                window.location.reload();
+              }}
+            >
+              {children}
+            </ErrorBoundary>
           </div>
         </main>
       </div>
