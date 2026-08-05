@@ -111,6 +111,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useDebounce } from '@/lib/hooks/use-debounce';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES - FULLY MATCHING YOUR SCHEMA
@@ -270,10 +272,10 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
 };
 
 // =============================================
-// COMPONENT
+// ONE-TIME GIGS CONTENT COMPONENT
 // =============================================
 
-export default function OneTimeGigsPage() {
+function OneTimeGigsContent() {
   const { user } = useAuth();
   const { country } = useCountry();
   const { addError, addSuccess, addInfo } = useToast();
@@ -346,7 +348,8 @@ export default function OneTimeGigsPage() {
     setIsLoading(true);
 
     try {
-      // ✅ FIX: Removed 'salary' column, added status and expires_at filters
+      // ✅ FIX: Changed from employment_type to project_type
+      // ✅ FIX: Added deleted_at filter
       let query = supabase
         .from('jobs')
         .select(`
@@ -394,10 +397,11 @@ export default function OneTimeGigsPage() {
             description
           )
         `)
-        .eq('employment_type', 'one-time-gig')
-        .eq('status', 'published') // ✅ FIX: Only published
+        .eq('project_type', 'one-time')  // ✅ FIXED: Changed from employment_type to project_type
+        .eq('status', 'published')
         .eq('is_active', true)
-        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`) // ✅ FIX: Not expired
+        .is('deleted_at', null)  // ✅ ADDED: Soft delete filter
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
         .order('posted_at', { ascending: false });
 
       // Apply search
@@ -478,9 +482,9 @@ export default function OneTimeGigsPage() {
       if (error) throw error;
 
       // Get total count
-if (count !== undefined && count !== null) {
-  setTotalCount(count);
-}
+      if (count !== undefined && count !== null) {
+        setTotalCount(count);
+      }
 
       // ✅ FIX: Fetch categories with is_active filter
       const gigsWithDetails = await Promise.all(
@@ -2043,5 +2047,29 @@ if (count !== undefined && count !== null) {
         </Dialog>
       </div>
     </TooltipProvider>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function OneTimeGigsPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('One-time gigs page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <OneTimeGigsContent />
+    </ErrorBoundary>
   );
 }
