@@ -52,6 +52,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useCountry } from '@/providers/country-provider';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -180,10 +182,10 @@ const OFFICES = [
 ];
 
 // =============================================
-// COMPONENT
+// CONTACT CONTENT COMPONENT
 // =============================================
 
-export default function ContactPage() {
+function ContactContent() {
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
   const { country } = useCountry();
@@ -246,10 +248,12 @@ export default function ContactPage() {
       if (!user?.id) return;
 
       try {
+        // ✅ FIXED: Added deleted_at filter
         const { data } = await supabase
           .from('contact_messages')
           .select('id, ticket_number, status, created_at, subject')
           .eq('user_id', user.id)
+          .is('deleted_at', null)  // ✅ ADDED: Soft delete filter
           .order('created_at', { ascending: false })
           .limit(5);
 
@@ -953,5 +957,29 @@ export default function ContactPage() {
       </section>
 
     </div>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function ContactPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Contact page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <ContactContent />
+    </ErrorBoundary>
   );
 }
