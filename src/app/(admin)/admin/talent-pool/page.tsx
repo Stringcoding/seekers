@@ -6,7 +6,8 @@ import Link from 'next/link';
 import {
 MoreVertical,
 Trash2,
-  Users,
+  // ✅ CORRECT
+Users as UsersIcon,
   Search,
   Filter,
   Download,
