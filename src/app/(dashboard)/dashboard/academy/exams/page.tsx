@@ -45,7 +45,7 @@ import {
   ExternalLink,
   HelpCircle,
   Info,
-  X, // ✅ Added missing X icon
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -72,6 +72,8 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -356,28 +358,29 @@ function ExamCard({ exam, attempt, onStart, onRetake, onViewResults }: ExamCardP
 }
 
 // =============================================
-// UTILITY FUNCTIONS
+// ✅ FIX 2: Fixed formatDistanceToNow with addSuffix support
 // =============================================
 
 function formatDistanceToNow(date: Date, options?: { addSuffix: boolean }): string {
   const diff = Math.floor((Date.now() - date.getTime()) / 1000);
+  const suffix = options?.addSuffix ? ' ago' : '';
   
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
-  if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
+  if (diff < 60) return options?.addSuffix ? 'just now' : 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m${suffix}`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h${suffix}`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)}d${suffix}`;
+  if (diff < 2592000) return `${Math.floor(diff / 604800)}w${suffix}`;
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 // =============================================
-// MAIN COMPONENT
+// CONTENT COMPONENT
 // =============================================
 
-export default function DashboardExamsPage() {
+function ExamsContent() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { addError, addSuccess } = useToast(); // ✅ Only addError and addSuccess are available
+  const { addError, addSuccess } = useToast();
   const supabase = createClient();
 
   const [exams, setExams] = useState<Exam[]>([]);
@@ -613,9 +616,14 @@ export default function DashboardExamsPage() {
     handleStartExam(examId);
   };
 
+  // ✅ FIX 3: Fixed handleViewResults to navigate to results page
   const handleViewResults = (attempt: ExamAttempt) => {
-    // ✅ Fixed: Using addSuccess instead of addInfo
-    addSuccess('Results view coming soon!');
+    const exam = exams.find(e => e.id === attempt.exam_id);
+    if (exam) {
+      router.push(`/academy/${exam.course_slug}/exam/results?attempt=${attempt.id}`);
+    } else {
+      addSuccess('Results view coming soon!');
+    }
   };
 
   // ============================================
@@ -894,5 +902,29 @@ export default function DashboardExamsPage() {
         </Card>
       )}
     </div>
+  );
+}
+
+// =============================================
+// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function DashboardExamsPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Exams page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <ExamsContent />
+    </ErrorBoundary>
   );
 }
