@@ -1,6 +1,5 @@
 // app/page.tsx
 
-
 import { createClient } from '@/lib/supabase/server';
 import { JobSearch } from '@/components/jobs/job-search';
 import { Button } from '@/components/ui/button';
@@ -172,6 +171,7 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
 
   const supabase = await createClient();
 
+  // ✅ FIXED: Added deleted_at filter
   let jobsQuery = supabase
     .from('jobs')
     .select(`
@@ -195,7 +195,8 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
         is_verified
       )
     `, { count: 'exact' })
-    .eq('is_active', true);
+    .eq('is_active', true)
+    .is('deleted_at', null);  // ✅ ADDED: Soft delete filter
 
   if (currentCategory) {
     const { data: matchedCat } = await supabase
@@ -522,35 +523,40 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
   const userCountryName = getCountryName(userCountryCode);
   const userCountryFlag = getCountryFlag(userCountryCode);
 
-  // 2. FETCH ALL STATS
+  // 2. FETCH ALL STATS - ✅ Added deleted_at filters
   const { count: totalJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
-    .eq('is_active', true);
+    .eq('is_active', true)
+    .is('deleted_at', null);  // ✅ ADDED
 
   const { count: featuredJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
-    .eq('is_featured', true);
+    .eq('is_featured', true)
+    .is('deleted_at', null);  // ✅ ADDED
 
   const { count: urgentJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
-    .eq('is_urgent', true);
+    .eq('is_urgent', true)
+    .is('deleted_at', null);  // ✅ ADDED
 
   const { count: remoteJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
-    .eq('is_remote', true);
+    .eq('is_remote', true)
+    .is('deleted_at', null);  // ✅ ADDED
 
   const { count: oneTimeGigsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
-    .eq('employment_type', 'one-time-gig');
+    .eq('employment_type', 'one-time-gig')
+    .is('deleted_at', null);  // ✅ ADDED
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -558,16 +564,19 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
-    .gte('posted_at', today.toISOString());
+    .gte('posted_at', today.toISOString())
+    .is('deleted_at', null);  // ✅ ADDED
 
   const { count: totalCompaniesCount } = await supabase
     .from('companies')
-    .select('*', { count: 'exact', head: true });
+    .select('*', { count: 'exact', head: true })
+    .is('deleted_at', null);  // ✅ ADDED
 
   const { data: activeCompaniesData } = await supabase
     .from('jobs')
     .select('company_id')
     .eq('is_active', true)
+    .is('deleted_at', null)  // ✅ ADDED
     .limit(500);
 
   const uniqueActiveCompanies = activeCompaniesData 
@@ -580,12 +589,14 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
 
   const { count: totalUsersCount } = await supabase
     .from('profiles')
-    .select('*', { count: 'exact', head: true });
+    .select('*', { count: 'exact', head: true })
+    .is('deleted_at', null);  // ✅ ADDED
 
   const { data: countriesData } = await supabase
     .from('jobs')
     .select('countries')
     .eq('is_active', true)
+    .is('deleted_at', null)  // ✅ ADDED
     .limit(500);
 
   const uniqueCountries = new Set<string>();
@@ -656,11 +667,12 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
 
-  // 4. FETCH COMPANIES WITH JOB COUNTS
+  // 4. FETCH COMPANIES WITH JOB COUNTS - ✅ Added deleted_at filter
   const { data: companiesData } = await supabase
     .from('companies')
     .select('id, name, slug, logo_url, is_verified')
     .eq('is_verified', true)
+    .is('deleted_at', null)  // ✅ ADDED
     .limit(20);
 
   const companiesWithCounts = await Promise.all(
@@ -669,7 +681,8 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
         .from('jobs')
         .select('*', { count: 'exact', head: true })
         .eq('company_id', company.id)
-        .eq('is_active', true);
+        .eq('is_active', true)
+        .is('deleted_at', null);  // ✅ ADDED
       
       return {
         ...company,
@@ -682,7 +695,7 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
     .sort((a, b) => (b.job_count || 0) - (a.job_count || 0))
     .slice(0, 12);
 
-  // 5. FETCH FEATURED JOBS FOR HERO
+  // 5. FETCH FEATURED JOBS FOR HERO - ✅ Added deleted_at filter
   const { data: featuredJobs } = await supabase
     .from('jobs')
     .select(`
@@ -705,6 +718,7 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
     `)
     .eq('is_active', true)
     .eq('is_featured', true)
+    .is('deleted_at', null)  // ✅ ADDED
     .order('posted_at', { ascending: false })
     .limit(6);
 
