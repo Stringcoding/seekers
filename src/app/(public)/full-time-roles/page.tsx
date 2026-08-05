@@ -103,6 +103,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useDebounce } from '@/lib/hooks/use-debounce';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES - FULLY MATCHING YOUR SCHEMA
@@ -223,10 +225,10 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
 };
 
 // =============================================
-// COMPONENT
+// FULL-TIME ROLES CONTENT COMPONENT
 // =============================================
 
-export default function FullTimeRolesPage() {
+function FullTimeRolesContent() {
   const { user } = useAuth();
   const { country } = useCountry();
   const { addError, addSuccess, addInfo } = useToast();
@@ -295,6 +297,7 @@ export default function FullTimeRolesPage() {
     setIsLoading(true);
 
     try {
+      // ✅ FIXED: Added deleted_at filter
       let query = supabase
         .from('jobs')
         .select(`
@@ -345,6 +348,7 @@ export default function FullTimeRolesPage() {
         .eq('employment_type', 'full-time')
         .eq('status', 'published')
         .eq('is_active', true)
+        .is('deleted_at', null)  // ✅ ADDED: Soft delete filter
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
         .order('posted_at', { ascending: false });
 
@@ -1258,7 +1262,7 @@ export default function FullTimeRolesPage() {
             </div>
 
             {/* Desktop Collapsible Advanced Filter Panel */}
-            {filterOpen && (
+            if (filterOpen && (
               <div className="mt-4 p-6 bg-card/90 backdrop-blur-2xl rounded-2xl border border-border/80 shadow-2xl animate-in fade-in-50 slide-in-from-top-3 duration-300">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                   {/* Job Types */}
@@ -2036,5 +2040,29 @@ export default function FullTimeRolesPage() {
         )}
       </div>
     </TooltipProvider>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function FullTimeRolesPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Full-time roles page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <FullTimeRolesContent />
+    </ErrorBoundary>
   );
 }
