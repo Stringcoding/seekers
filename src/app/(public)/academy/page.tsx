@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
@@ -134,6 +135,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useCountry } from '@/providers/country-provider';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ✅ DYNAMIC IMPORT WITH SSR DISABLED - THIS FIXES THE document is not defined ERROR
 const ChoicesSelect = dynamic(
@@ -536,10 +539,11 @@ function CourseCard({
 }
 
 // =============================================
-// MAIN COMPONENT
+// ✅ FIX 2: Main Content Component (renamed)
 // =============================================
 
-export default function AcademyPage() {
+function AcademyContent() {
+  const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
   const { country } = useCountry();
@@ -560,6 +564,8 @@ export default function AcademyPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [showEnrollDialog, setShowEnrollDialog] = useState(false);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+  // ✅ FIX 3: Add student count state
+  const [studentCount, setStudentCount] = useState<number>(15000);
 
   // ============================================
   // FETCH DATA
@@ -579,6 +585,26 @@ export default function AcademyPage() {
       if (coursesError) throw coursesError;
 
       setCourses(coursesData || []);
+
+      // ✅ FIX 3: Fetch actual student count from enrollments
+      const { count: totalStudents, error: studentError } = await supabase
+        .from('academy_enrollments')
+        .select('user_id', { count: 'exact', head: true });
+
+      if (!studentError && totalStudents !== null) {
+        // Use actual distinct user count
+        const { data: distinctUsers, error: distinctError } = await supabase
+          .from('academy_enrollments')
+          .select('user_id', { count: 'exact', head: false })
+          .limit(10000);
+
+        if (!distinctError && distinctUsers) {
+          const uniqueUserIds = new Set(distinctUsers.map(e => e.user_id));
+          setStudentCount(uniqueUserIds.size || totalStudents);
+        } else {
+          setStudentCount(totalStudents || 15000);
+        }
+      }
 
       const total = coursesData?.length || 0;
       const paid = coursesData?.filter(c => c.price_type === 'paid' && c.price_amount > 0).length || 0;
@@ -631,7 +657,7 @@ export default function AcademyPage() {
   }, [fetchData]);
 
   // ============================================
-  // ENROLLMENT
+  // ENROLLMENT - ✅ FIX 4: Use router for navigation
   // ============================================
 
   const handleEnroll = async (courseId: string) => {
@@ -648,7 +674,7 @@ export default function AcademyPage() {
       if (enrollment) {
         const slug = courses.find(c => c.id === courseId)?.slug;
         if (slug) {
-          window.location.href = `/academy/${slug}/learn`;
+          router.push(`/academy/${slug}/learn`);
         }
       }
       return;
@@ -679,7 +705,7 @@ export default function AcademyPage() {
 
       addSuccess(`Successfully enrolled in "${course.title}"!`);
       fetchData();
-      window.location.href = `/academy/${course.slug}/learn`;
+      router.push(`/academy/${course.slug}/learn`);
 
     } catch (error: any) {
       console.error('Error enrolling:', error);
@@ -690,7 +716,7 @@ export default function AcademyPage() {
   };
 
   const handleContinue = (slug: string) => {
-    window.location.href = `/academy/${slug}/learn`;
+    router.push(`/academy/${slug}/learn`);
   };
 
   // ============================================
@@ -832,9 +858,10 @@ export default function AcademyPage() {
                   <span className="font-bold text-lg">{stats.total}</span>
                   <span className="text-muted-foreground text-sm">Courses</span>
                 </div>
+                {/* ✅ FIX 3: Use dynamic student count */}
                 <div className="flex items-center gap-2.5 bg-background/60 backdrop-blur-md px-5 py-2.5 rounded-full border border-border/40 shadow-lg">
                   <Users className="h-4 w-4 text-primary" />
-                  <span className="font-bold text-lg">15,000+</span>
+                  <span className="font-bold text-lg">{studentCount > 0 ? `${studentCount}+` : '15,000+'}</span>
                   <span className="text-muted-foreground text-sm">Students</span>
                 </div>
                 <div className="flex items-center gap-2.5 bg-background/60 backdrop-blur-md px-5 py-2.5 rounded-full border border-border/40 shadow-lg">
@@ -1166,6 +1193,9 @@ export default function AcademyPage() {
               onClick={() => {
                 setShowEnrollDialog(false);
                 addSuccess('Redirecting to checkout...');
+                // ✅ FIX 5: This is a placeholder - actual payment integration needed
+                // TODO: Integrate with Lemon Squeezy or Stripe
+                // window.location.href = `/api/checkout?course=${selectedCourseId}`;
               }}
               className="rounded-xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500 shadow-lg shadow-amber-500/30 hover:shadow-amber-500/50 transition-all"
             >
@@ -1176,5 +1206,29 @@ export default function AcademyPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// =============================================
+// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function AcademyPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Academy page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <AcademyContent />
+    </ErrorBoundary>
   );
 }
