@@ -1262,7 +1262,7 @@ function FullTimeRolesContent() {
             </div>
 
             {/* Desktop Collapsible Advanced Filter Panel */}
-            if (filterOpen && (
+            {filterOpen && (
               <div className="mt-4 p-6 bg-card/90 backdrop-blur-2xl rounded-2xl border border-border/80 shadow-2xl animate-in fade-in-50 slide-in-from-top-3 duration-300">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                   {/* Job Types */}
