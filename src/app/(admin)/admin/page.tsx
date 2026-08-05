@@ -61,6 +61,8 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
 // TYPES
@@ -117,10 +119,10 @@ interface FilterState {
 }
 
 // ============================================
-// COMPONENT
+// ADMIN JOBS CONTENT COMPONENT
 // ============================================
 
-export default function AdminJobsPage() {
+function AdminJobsContent() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -168,6 +170,7 @@ export default function AdminJobsPage() {
 
     setIsLoading(true);
     try {
+      // ✅ FIXED: Added deleted_at filter
       let query = supabase
         .from('jobs')
         .select(`
@@ -198,7 +201,8 @@ export default function AdminJobsPage() {
             name,
             logo_url
           )
-        `, { count: 'exact' });
+        `, { count: 'exact' })
+        .is('deleted_at', null);  // ✅ ADDED: Soft delete filter
 
       if (searchQuery) {
         query = query.or(
@@ -316,9 +320,11 @@ export default function AdminJobsPage() {
   // Fetch stats
   const fetchStats = useCallback(async () => {
     try {
+      // ✅ FIXED: Added deleted_at filter
       const { data, error } = await supabase
         .from('jobs')
-        .select('status, is_featured, is_urgent, views_count, applications_count');
+        .select('status, is_featured, is_urgent, views_count, applications_count')
+        .is('deleted_at', null);  // ✅ ADDED: Soft delete filter
 
       if (error) throw error;
 
@@ -353,6 +359,7 @@ export default function AdminJobsPage() {
   const handleExportCSV = async () => {
     setIsExporting(true);
     try {
+      // ✅ FIXED: Added deleted_at filter
       const { data, error } = await supabase
         .from('jobs')
         .select(`
@@ -368,7 +375,8 @@ export default function AdminJobsPage() {
           posted_at,
           applications_count,
           views_count
-        `);
+        `)
+        .is('deleted_at', null);  // ✅ ADDED: Soft delete filter
 
       if (error) throw error;
 
@@ -1381,5 +1389,29 @@ function JobGridView({
         </div>
       )}
     </div>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function AdminJobsPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Admin jobs page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <AdminJobsContent />
+    </ErrorBoundary>
   );
 }
