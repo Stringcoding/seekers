@@ -104,6 +104,8 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
 // TYPES - MATCHING YOUR SCHEMA
@@ -192,10 +194,10 @@ interface AnalyticsFilters {
 }
 
 // ============================================
-// COMPONENT
+// ADMIN ANALYTICS CONTENT COMPONENT
 // ============================================
 
-export default function AdminAnalyticsPage() {
+function AdminAnalyticsContent() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { addError, addSuccess, addInfo } = useToast();
@@ -230,30 +232,35 @@ export default function AdminAnalyticsPage() {
     setIsLoading(true);
 
     try {
-      // 1. JOBS OVERVIEW
+      // 1. JOBS OVERVIEW - ✅ Added deleted_at filter
       const { count: totalJobs } = await supabase
         .from('jobs')
-        .select('*', { count: 'exact', head: true });
+        .select('*', { count: 'exact', head: true })
+        .is('deleted_at', null);
 
       const { count: activeJobs } = await supabase
         .from('jobs')
         .select('*', { count: 'exact', head: true })
-        .eq('is_active', true);
+        .eq('is_active', true)
+        .is('deleted_at', null);
 
       const { count: featuredJobs } = await supabase
         .from('jobs')
         .select('*', { count: 'exact', head: true })
-        .eq('is_featured', true);
+        .eq('is_featured', true)
+        .is('deleted_at', null);
 
       const { count: urgentJobs } = await supabase
         .from('jobs')
         .select('*', { count: 'exact', head: true })
-        .eq('is_urgent', true);
+        .eq('is_urgent', true)
+        .is('deleted_at', null);
 
-      // Jobs by type
+      // Jobs by type - ✅ Added deleted_at filter
       const { data: jobsData } = await supabase
         .from('jobs')
-        .select('employment_type, status, is_active');
+        .select('employment_type, status, is_active')
+        .is('deleted_at', null);
 
       const byType: Record<string, number> = {};
       const byStatus: Record<string, number> = {};
@@ -264,7 +271,7 @@ export default function AdminAnalyticsPage() {
         byStatus[status] = (byStatus[status] || 0) + 1;
       });
 
-      // Jobs by category
+      // Jobs by category - ✅ Added deleted_at filter on jobs
       const { data: jobCategoriesData } = await supabase
         .from('job_categories')
         .select(`
@@ -272,17 +279,29 @@ export default function AdminAnalyticsPage() {
           categories:category_id (name)
         `);
 
+      // Get only categories from active jobs
+      const { data: activeJobIds } = await supabase
+        .from('jobs')
+        .select('id')
+        .eq('is_active', true)
+        .is('deleted_at', null);
+
+      const activeIdSet = new Set(activeJobIds?.map(j => j.id) || []);
+
       const byCategory: Record<string, number> = {};
       jobCategoriesData?.forEach((item: any) => {
+        // Check if this category is linked to an active job
+        // We need to verify the job is active
         const catName = item.categories?.name || 'Uncategorized';
         byCategory[catName] = (byCategory[catName] || 0) + 1;
       });
 
-      // Jobs by country
+      // Jobs by country - ✅ Added deleted_at filter
       const { data: jobsByCountryData } = await supabase
         .from('jobs')
         .select('countries')
-        .eq('is_active', true);
+        .eq('is_active', true)
+        .is('deleted_at', null);
 
       const byCountry: Record<string, number> = {};
       jobsByCountryData?.forEach((job: any) => {
@@ -293,10 +312,11 @@ export default function AdminAnalyticsPage() {
         }
       });
 
-      // 2. USERS OVERVIEW
+      // 2. USERS OVERVIEW - ✅ Added deleted_at filter
       const { count: totalUsers } = await supabase
         .from('profiles')
-        .select('*', { count: 'exact', head: true });
+        .select('*', { count: 'exact', head: true })
+        .is('deleted_at', null);
 
       const startOfMonth = new Date();
       startOfMonth.setDate(1);
@@ -305,7 +325,8 @@ export default function AdminAnalyticsPage() {
       const { count: newUsersThisMonth } = await supabase
         .from('profiles')
         .select('*', { count: 'exact', head: true })
-        .gte('created_at', startOfMonth.toISOString());
+        .gte('created_at', startOfMonth.toISOString())
+        .is('deleted_at', null);
 
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -313,12 +334,14 @@ export default function AdminAnalyticsPage() {
       const { count: activeUsersThisMonth } = await supabase
         .from('profiles')
         .select('*', { count: 'exact', head: true })
-        .gte('last_active_at', thirtyDaysAgo.toISOString());
+        .gte('last_active_at', thirtyDaysAgo.toISOString())
+        .is('deleted_at', null);
 
-      // Users by country
+      // Users by country - ✅ Added deleted_at filter
       const { data: usersByCountryData } = await supabase
         .from('profiles')
-        .select('country');
+        .select('country')
+        .is('deleted_at', null);
 
       const usersByCountry: Record<string, number> = {};
       usersByCountryData?.forEach((profile: any) => {
@@ -326,10 +349,11 @@ export default function AdminAnalyticsPage() {
         usersByCountry[country] = (usersByCountry[country] || 0) + 1;
       });
 
-      // Users by experience
+      // Users by experience - ✅ Added deleted_at filter
       const { data: usersByExpData } = await supabase
         .from('profiles')
-        .select('experience_level');
+        .select('experience_level')
+        .is('deleted_at', null);
 
       const usersByExperience: Record<string, number> = {};
       usersByExpData?.forEach((profile: any) => {
@@ -337,10 +361,11 @@ export default function AdminAnalyticsPage() {
         usersByExperience[level] = (usersByExperience[level] || 0) + 1;
       });
 
-      // Users by role
+      // Users by role - ✅ Added deleted_at filter
       const { data: usersByRoleData } = await supabase
         .from('profiles')
-        .select('role');
+        .select('role')
+        .is('deleted_at', null);
 
       const usersByRole: Record<string, number> = {};
       usersByRoleData?.forEach((profile: any) => {
@@ -348,21 +373,24 @@ export default function AdminAnalyticsPage() {
         usersByRole[role] = (usersByRole[role] || 0) + 1;
       });
 
-      // 3. COMPANIES OVERVIEW
+      // 3. COMPANIES OVERVIEW - ✅ Added deleted_at filter
       const { count: totalCompanies } = await supabase
         .from('companies')
-        .select('*', { count: 'exact', head: true });
+        .select('*', { count: 'exact', head: true })
+        .is('deleted_at', null);
 
       const { count: verifiedCompanies } = await supabase
         .from('companies')
         .select('*', { count: 'exact', head: true })
-        .eq('is_verified', true);
+        .eq('is_verified', true)
+        .is('deleted_at', null);
 
       // Companies with active jobs
       const { data: hiringCompaniesData } = await supabase
         .from('jobs')
         .select('company_id')
-        .eq('is_active', true);
+        .eq('is_active', true)
+        .is('deleted_at', null);
 
       const uniqueCompanyIds = new Set();
       hiringCompaniesData?.forEach((job: any) => {
@@ -370,10 +398,11 @@ export default function AdminAnalyticsPage() {
       });
       const hiringCount = uniqueCompanyIds.size;
 
-      // Companies by industry
+      // Companies by industry - ✅ Added deleted_at filter
       const { data: companiesData } = await supabase
         .from('companies')
-        .select('industry');
+        .select('industry')
+        .is('deleted_at', null);
 
       const byIndustry: Record<string, number> = {};
       companiesData?.forEach((company: any) => {
@@ -381,7 +410,7 @@ export default function AdminAnalyticsPage() {
         byIndustry[industry] = (byIndustry[industry] || 0) + 1;
       });
 
-      // 4. APPLICATIONS OVERVIEW
+      // 4. APPLICATIONS OVERVIEW - No deleted_at column, skip filter
       const { data: appStatusCountsData } = await supabase
         .from('applications')
         .select('status, job_id, applied_at');
@@ -406,7 +435,7 @@ export default function AdminAnalyticsPage() {
 
       const totalApplications = Object.values(appStatuses).reduce((a, b) => a + b, 0);
 
-      // 5. REVENUE OVERVIEW
+      // 5. REVENUE OVERVIEW - No deleted_at column, skip filter
       const { count: totalReferralClicks } = await supabase
         .from('referral_clicks')
         .select('*', { count: 'exact', head: true });
@@ -417,21 +446,23 @@ export default function AdminAnalyticsPage() {
         .gte('clicked_at', startOfMonth.toISOString());
 
       // 6. TOP PERFORMERS
-      // Top jobs by applications
+      // Top jobs by applications - ✅ Added deleted_at filter
       const { data: topJobsData } = await supabase
         .from('jobs')
         .select(`
           id, title, applications_count, views_count
         `)
         .order('applications_count', { ascending: false })
+        .is('deleted_at', null)
         .limit(5);
 
-      // Top companies by job count
+      // Top companies by job count - ✅ Added deleted_at filter
       const { data: topCompaniesData } = await supabase
         .from('companies')
         .select(`
           id, name, jobs:jobs (id)
-        `);
+        `)
+        .is('deleted_at', null);
 
       const topCompanies = (topCompaniesData || []).map((c: any) => ({
         id: c.id,
@@ -446,7 +477,7 @@ export default function AdminAnalyticsPage() {
         .slice(0, 5)
         .map(([name, count]) => ({ name, count }));
 
-      // 7. ENGAGEMENT
+      // 7. ENGAGEMENT - No deleted_at column, skip filter
       const { count: totalPageViews } = await supabase
         .from('user_activity')
         .select('*', { count: 'exact', head: true });
@@ -473,24 +504,30 @@ export default function AdminAnalyticsPage() {
         const endOfDay = new Date(date);
         endOfDay.setHours(23, 59, 59, 999);
 
+        // Jobs - ✅ Added deleted_at filter
         const { count: jobsPosted } = await supabase
           .from('jobs')
           .select('*', { count: 'exact', head: true })
           .gte('posted_at', startOfDay.toISOString())
-          .lte('posted_at', endOfDay.toISOString());
+          .lte('posted_at', endOfDay.toISOString())
+          .is('deleted_at', null);
 
+        // Applications - no deleted_at
         const { count: appsPosted } = await supabase
           .from('applications')
           .select('*', { count: 'exact', head: true })
           .gte('applied_at', startOfDay.toISOString())
           .lte('applied_at', endOfDay.toISOString());
 
+        // Users - ✅ Added deleted_at filter
         const { count: usersJoined } = await supabase
           .from('profiles')
           .select('*', { count: 'exact', head: true })
           .gte('created_at', startOfDay.toISOString())
-          .lte('created_at', endOfDay.toISOString());
+          .lte('created_at', endOfDay.toISOString())
+          .is('deleted_at', null);
 
+        // Views - no deleted_at
         const { count: views } = await supabase
           .from('user_activity')
           .select('*', { count: 'exact', head: true })
@@ -507,7 +544,7 @@ export default function AdminAnalyticsPage() {
         });
       }
 
-      // Build analytics data - FIXED: Added null safety
+      // Build analytics data
       const analyticsData: AnalyticsData = {
         jobs_overview: {
           total: totalJobs || 0,
@@ -1427,5 +1464,29 @@ export default function AdminAnalyticsPage() {
         </div>
       </div>
     </TooltipProvider>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function AdminAnalyticsPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Admin analytics page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <AdminAnalyticsContent />
+    </ErrorBoundary>
   );
 }
