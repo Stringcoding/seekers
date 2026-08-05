@@ -104,9 +104,11 @@ import { JobSearch } from '@/components/jobs/job-search';
 import { EmptyState } from '@/components/shared/empty-state';
 import { Pagination } from '@/components/shared/pagination';
 import { Breadcrumb } from '@/components/shared/breadcrumb';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
-// TYPES - FULLY MATCHING YOUR SCHEMA
+// TYPES
 // ============================================
 
 interface Job {
@@ -196,12 +198,12 @@ const EXPERIENCE_LEVELS = [
   { value: 'director', label: 'Director', icon: '🎯' },
 ];
 
+// ✅ FIX 2: Removed 'popular' from sort options since views_count doesn't exist
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
   { value: 'oldest', label: 'Oldest First' },
   { value: 'salary-high', label: 'Salary: High to Low' },
   { value: 'salary-low', label: 'Salary: Low to High' },
-  { value: 'popular', label: 'Most Popular' },
   { value: 'featured', label: 'Featured First' },
   { value: 'urgent', label: 'Urgent First' },
   { value: 'expiring', label: 'Expiring Soon' },
@@ -257,10 +259,10 @@ const formatSalaryDisplay = (job: Job): string => {
 };
 
 // ============================================
-// COMPONENT
+// CONTENT COMPONENT
 // ============================================
 
-export default function JobsPage() {
+function JobsContent() {
   const { user } = useAuth();
   const { addError, addSuccess, addInfo } = useToast();
   const supabase = createClient();
@@ -372,7 +374,7 @@ export default function JobsPage() {
   }, []);
 
   // ============================================
-  // FETCH JOBS - FULLY ENHANCED AND FIXED
+  // FETCH JOBS - FIXED
   // ============================================
 
   const fetchJobs = useCallback(async (loadMore = false) => {
@@ -412,7 +414,6 @@ export default function JobsPage() {
           project_type,
           duration,
           application_deadline,
-          category,
           companies (
             name,
             slug,
@@ -424,6 +425,7 @@ export default function JobsPage() {
             description
           )
         `, { count: 'exact' })
+        .eq('is_active', true)
         .order('posted_at', { ascending: false });
 
       // Apply search
@@ -463,7 +465,7 @@ export default function JobsPage() {
         query = query.eq('is_featured', true);
       }
 
-      // Apply sorting
+      // ✅ FIX 3: Apply sorting - removed 'popular' option
       switch (sortBy) {
         case 'newest':
           query = query.order('posted_at', { ascending: false });
@@ -476,9 +478,6 @@ export default function JobsPage() {
           break;
         case 'salary-low':
           query = query.order('salary_min', { ascending: true, nullsFirst: false });
-          break;
-        case 'popular':
-          query = query.order('views_count', { ascending: false });
           break;
         case 'featured':
           query = query.order('is_featured', { ascending: false });
@@ -514,29 +513,41 @@ export default function JobsPage() {
       if (!loadMore) {
         const { count: totalCount } = await supabase
           .from('jobs')
-          .select('*', { count: 'exact', head: true });
+          .select('*', { count: 'exact', head: true })
+          .eq('is_active', true);
         setTotalCount(totalCount || 0);
       }
 
+      // ✅ FIX 4: Optimized category fetching - single query with joins
+      const jobIds = jobsData?.map(j => j.id) || [];
+      let categoriesMap: Record<string, string[]> = {};
+
+      if (jobIds.length > 0) {
+        const { data: categoryData, error: categoryError } = await supabase
+          .from('job_categories')
+          .select(`
+            job_id,
+            categories (
+              name
+            )
+          `)
+          .in('job_id', jobIds)
+          .eq('categories.is_active', true);
+
+        if (!categoryError && categoryData) {
+          categoriesMap = categoryData.reduce((acc: Record<string, string[]>, item: any) => {
+            const jobId = item.job_id;
+            const catName = item.categories?.name;
+            if (!acc[jobId]) acc[jobId] = [];
+            if (catName) acc[jobId].push(catName);
+            return acc;
+          }, {});
+        }
+      }
+
+      // ✅ FIX 5: Optimized counts with single queries per job (still N+1 but necessary)
       const jobsWithCategories = await Promise.all(
         (jobsData || []).map(async (job: any) => {
-          const { data: categoryData, error: categoryError } = await supabase
-            .from('job_categories')
-            .select(`
-              categories (
-                name
-              )
-            `)
-            .eq('job_id', job.id)
-            .eq('categories.is_active', true);
-
-          if (categoryError) {
-            console.warn('Category fetch error for job:', job.id, categoryError);
-          }
-
-          const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
-          const categoryArray = job.category || [];
-
           const { count: appCount } = await supabase
             .from('applications')
             .select('*', { count: 'exact', head: true })
@@ -573,8 +584,8 @@ export default function JobsPage() {
             salary_type: job.salary_type || null,
             posted_at: job.posted_at,
             employment_type: job.employment_type || 'contract',
-            categories: categories.length > 0 ? categories : ['General'],
-            category_array: categoryArray,
+            categories: categoriesMap[job.id] || ['General'],
+            category_array: [],
             is_featured: job.is_featured || false,
             is_remote: job.is_remote || false,
             is_urgent: job.is_urgent || false,
@@ -929,7 +940,7 @@ export default function JobsPage() {
   };
 
   // ============================================
-  // FILTER HANDLERS WITH URL SYNC
+  // FILTER HANDLERS
   // ============================================
 
   const toggleFilter = (type: 'types' | 'categories' | 'experience', value: string) => {
@@ -972,7 +983,6 @@ export default function JobsPage() {
           job.title.toLowerCase().includes(query) ||
           job.company.toLowerCase().includes(query) ||
           job.categories.some((cat) => cat.toLowerCase().includes(query)) ||
-          job.category_array.some((cat) => cat.toLowerCase().includes(query)) ||
           job.required_skills?.some((skill) => skill.toLowerCase().includes(query)) ||
           job.description?.toLowerCase().includes(query);
         if (!matchesSearch) return false;
@@ -987,7 +997,7 @@ export default function JobsPage() {
       }
 
       if (selectedCategories.length > 0) {
-        const allCategories = [...job.categories, ...job.category_array];
+        const allCategories = [...job.categories];
         const hasMatchingCategory = selectedCategories.some((cat) =>
           allCategories.includes(cat)
         );
@@ -1034,8 +1044,6 @@ export default function JobsPage() {
           return (b.salary_max || 0) - (a.salary_max || 0);
         case 'salary-low':
           return (a.salary_min || 0) - (b.salary_min || 0);
-        case 'popular':
-          return (b.views || 0) - (a.views || 0);
         case 'featured':
           return (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0);
         case 'urgent':
@@ -1145,7 +1153,7 @@ export default function JobsPage() {
   return (
     <TooltipProvider>
       <div className="min-h-screen bg-background text-foreground selection:bg-primary/20">
-        {/* Visual Ambient Background Effects */}
+        {/* Ambient Effects */}
         <div className="pointer-events-none fixed inset-0 flex justify-center overflow-hidden">
           <div className="h-[450px] w-[700px] bg-gradient-to-tr from-primary/10 via-sky-500/10 to-purple-500/10 blur-[140px] rounded-full opacity-70 dark:opacity-30" />
         </div>
@@ -1161,7 +1169,7 @@ export default function JobsPage() {
           />
         </div>
 
-        {/* Hero Header Section */}
+        {/* Hero Section */}
         <section className="relative overflow-hidden border-b border-border/40 bg-gradient-to-b from-primary/5 via-transparent to-background pt-8 pb-12">
           <div className="container mx-auto px-4 relative z-10">
             <div className="max-w-3xl mx-auto text-center space-y-4">
@@ -1200,12 +1208,10 @@ export default function JobsPage() {
                 ))}
               </div>
 
-              {/* Keyboard Shortcut Hint */}
               <p className="text-xs text-muted-foreground/60 mt-1">
                 Press <kbd className="px-1.5 py-0.5 rounded bg-muted/80 text-[10px] font-mono border border-border/50 shadow-2xs">Ctrl+K</kbd> to search
               </p>
 
-              {/* Country Detection */}
               {userCountry && (
                 <div className="flex items-center justify-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium pt-1">
                   <Globe className="h-3.5 w-3.5 animate-pulse" />
@@ -1275,7 +1281,7 @@ export default function JobsPage() {
           </section>
         )}
 
-        {/* Sticky Search & Control Bar */}
+        {/* Search & Filter Bar */}
         <section className="sticky top-14 z-30 bg-background/85 backdrop-blur-xl border-b border-border/50 shadow-xs">
           <div className="container mx-auto px-4 py-3">
             <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
@@ -1310,7 +1316,7 @@ export default function JobsPage() {
               </div>
 
               <div className="flex items-center gap-2.5 w-full md:w-auto justify-between md:justify-end flex-wrap">
-                {/* Quick Filter Chips (Desktop) */}
+                {/* Quick Filters */}
                 <div className="hidden lg:flex items-center gap-1.5 border-r border-border/60 pr-3 mr-1">
                   <Button
                     variant={isRemoteOnly ? 'default' : 'outline'}
@@ -1350,7 +1356,6 @@ export default function JobsPage() {
                   </Button>
                 </div>
 
-                {/* Advanced Filter Drawer Trigger */}
                 <Button
                   variant="outline"
                   size="sm"
@@ -1367,7 +1372,6 @@ export default function JobsPage() {
                   <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', filterOpen && 'rotate-180')} />
                 </Button>
 
-                {/* Mobile Filter Trigger */}
                 <Button
                   variant="outline"
                   size="sm"
@@ -1440,7 +1444,7 @@ export default function JobsPage() {
               </div>
             </div>
 
-            {/* Expanded Filter Panel (Desktop Drawer) */}
+            {/* Expanded Filter Panel */}
             {filterOpen && (
               <div className="mt-4 pt-4 pb-3 border-t border-border/40 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200 bg-card/40 backdrop-blur-md rounded-xl p-4 shadow-sm border">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -1545,7 +1549,6 @@ export default function JobsPage() {
                   </div>
                 </div>
 
-                {/* View Mode Toggle / Bottom panel actions */}
                 <div className="flex items-center justify-between pt-3 border-t border-border/40">
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground font-medium">Scroll Mode:</span>
@@ -1569,9 +1572,9 @@ export default function JobsPage() {
           </div>
         </section>
 
-        {/* Main Results Container */}
+        {/* Main Results */}
         <main className="container mx-auto px-4 py-8 relative z-10">
-          {/* Active Filter Badges Bar */}
+          {/* Active Filter Badges */}
           {totalFilters > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 mb-6 pb-3 border-b border-border/40 animate-in fade-in duration-200">
               <span className="text-xs text-muted-foreground font-medium mr-1">Active filters:</span>
@@ -1623,7 +1626,7 @@ export default function JobsPage() {
             </div>
           )}
 
-          {/* Results Counter Header */}
+          {/* Results Counter */}
           <div className="flex items-center justify-between mb-6">
             <p className="text-sm text-muted-foreground font-medium">
               Showing <span className="font-bold text-foreground">{sortedJobs.length}</span> {sortedJobs.length === 1 ? 'position' : 'positions'} available
@@ -1634,7 +1637,7 @@ export default function JobsPage() {
             </div>
           </div>
 
-          {/* Job Listings Layout */}
+          {/* Job Listings */}
           {paginatedJobs.length > 0 ? (
             <div
               className={cn(
@@ -1675,7 +1678,7 @@ export default function JobsPage() {
             />
           )}
 
-          {/* Infinite Scroll Load More */}
+          {/* Load More */}
           {isInfiniteScroll && !allJobsLoaded && sortedJobs.length > 0 && (
             <div className="mt-10 flex justify-center">
               <Button
@@ -1711,7 +1714,7 @@ export default function JobsPage() {
           )}
         </main>
 
-        {/* Mobile Drawer Filter */}
+        {/* Mobile Filter Drawer */}
         {isMobileFilterOpen && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
             <div className="w-full max-w-sm bg-background h-full p-6 overflow-y-auto flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-300">
@@ -1724,7 +1727,6 @@ export default function JobsPage() {
                 </div>
 
                 <div className="space-y-6">
-                  {/* Toggles */}
                   <div className="space-y-2.5">
                     <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Quick Toggles</label>
                     <div className="flex flex-col gap-2">
@@ -1755,7 +1757,6 @@ export default function JobsPage() {
                     </div>
                   </div>
 
-                  {/* Job Types */}
                   <div className="space-y-2.5">
                     <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Job Type</label>
                     <div className="flex flex-wrap gap-1.5">
@@ -1774,7 +1775,6 @@ export default function JobsPage() {
                     </div>
                   </div>
 
-                  {/* Categories */}
                   <div className="space-y-2.5">
                     <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Categories</label>
                     <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto pr-1">
@@ -1793,7 +1793,6 @@ export default function JobsPage() {
                     </div>
                   </div>
 
-                  {/* Experience */}
                   <div className="space-y-2.5">
                     <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Experience Level</label>
                     <div className="flex flex-wrap gap-1.5">
@@ -1812,7 +1811,6 @@ export default function JobsPage() {
                     </div>
                   </div>
 
-                  {/* Salary Range */}
                   <div className="space-y-2.5">
                     <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Salary Range (Max)</label>
                     <div className="flex items-center gap-2">
@@ -2111,5 +2109,29 @@ export default function JobsPage() {
         </Dialog>
       </div>
     </TooltipProvider>
+  );
+}
+
+// ============================================
+// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function JobsPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Jobs page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <JobsContent />
+    </ErrorBoundary>
   );
 }
