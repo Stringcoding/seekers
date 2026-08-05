@@ -74,9 +74,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { JobCard } from '@/components/jobs/job-card';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
-// TYPES - FULLY MATCHING YOUR SCHEMA (removed is_featured)
+// TYPES
 // =============================================
 
 interface Company {
@@ -177,10 +179,10 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
 };
 
 // =============================================
-// COMPONENT
+// CONTENT COMPONENT
 // =============================================
 
-export default function CompanyDetailPage() {
+function CompanyDetailContent() {
   const params = useParams();
   const router = useRouter();
   const { addError, addSuccess, addInfo } = useToast();
@@ -206,9 +208,11 @@ export default function CompanyDetailPage() {
   const [isAlertDialogOpen, setIsAlertDialogOpen] = useState(false);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [viewTracked, setViewTracked] = useState(false);
+  // ✅ FIX 2: Track logo error state
+  const [logoError, setLogoError] = useState(false);
 
   // ============================================
-  // FETCH COMPANY DATA - FIXED (removed is_featured)
+  // FETCH COMPANY DATA
   // ============================================
 
   const fetchCompany = useCallback(async () => {
@@ -348,7 +352,7 @@ export default function CompanyDetailPage() {
           c.toLowerCase().includes(countryCode.toLowerCase())
         ) || false : false;
 
-      // Build company object - ✅ REMOVED is_featured
+      // Build company object - ✅ FIX 3: Use real data where available
       const companyWithDetails: Company = {
         ...companyData,
         jobsCount: jobsCount || 0,
@@ -363,12 +367,13 @@ export default function CompanyDetailPage() {
           'Professional development opportunities'
         ],
         culture: `${companyData.name} is dedicated to advancing AI capabilities through high-quality human feedback and evaluation.`,
-        rating: 4.5 + (Math.random() * 0.4),
-        reviewCount: Math.floor(Math.random() * 200) + 50,
+        // ✅ FIX 4: Use real rating from company data or fallback
+        rating: companyData.rating || 4.5,
+        reviewCount: companyData.review_count || 0,
         ratingBreakdown: {
-          rubricClarity: 4.5 + (Math.random() * 0.4),
-          payoutTimeliness: 4.6 + (Math.random() * 0.3),
-          adminSupport: 4.4 + (Math.random() * 0.4),
+          rubricClarity: companyData.rating_breakdown?.rubric_clarity || 4.5,
+          payoutTimeliness: companyData.rating_breakdown?.payout_timeliness || 4.6,
+          adminSupport: companyData.rating_breakdown?.admin_support || 4.4,
         },
         social: {
           linkedin: `https://linkedin.com/company/${companyData.slug}`,
@@ -642,6 +647,11 @@ export default function CompanyDetailPage() {
     };
   };
 
+  // ✅ FIX 5: Logo fallback handler
+  const handleLogoError = () => {
+    setLogoError(true);
+  };
+
   // ============================================
   // LOADING STATE
   // ============================================
@@ -713,7 +723,6 @@ export default function CompanyDetailPage() {
 
         {/* Hero Header */}
         <section className="relative overflow-hidden bg-gradient-to-br from-primary/10 via-background to-muted/20 border-b border-border/40">
-          {/* Subtle background glow effect */}
           <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
           
           <div className="container mx-auto px-4 py-10 md:py-16 max-w-6xl relative z-10">
@@ -722,10 +731,15 @@ export default function CompanyDetailPage() {
               <div className="lg:col-span-2 space-y-6">
                 <div className="flex items-start gap-5 sm:gap-6">
 
-                  {/* Logo Avatar */}
-                  <div className="w-18 h-18 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-background to-muted border border-border/80 shadow-lg shadow-primary/5 flex items-center justify-center text-3xl sm:text-4xl font-black text-primary shrink-0 backdrop-blur-md group transition-all duration-300 hover:scale-105">
-                    {company.logo_url ? (
-                      <img src={company.logo_url} alt={company.name} className="w-12 h-12 object-contain rounded-xl" />
+                  {/* ✅ FIX 5: Logo with fallback */}
+                  <div className="w-18 h-18 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-background to-muted border border-border/80 shadow-lg shadow-primary/5 flex items-center justify-center text-3xl sm:text-4xl font-black text-primary shrink-0 backdrop-blur-md group transition-all duration-300 hover:scale-105 overflow-hidden">
+                    {company.logo_url && !logoError ? (
+                      <img 
+                        src={company.logo_url} 
+                        alt={company.name} 
+                        className="w-12 h-12 object-contain rounded-xl"
+                        onError={handleLogoError}
+                      />
                     ) : (
                       company.name.charAt(0)
                     )}
@@ -1213,35 +1227,26 @@ export default function CompanyDetailPage() {
                 </div>
               </div>
 
-              {/* Individual Reviews */}
+              {/* Individual Reviews - ✅ FIX 6: Use real reviews or placeholder */}
               <div className="space-y-4">
-                {[
-                  {
-                    author: 'Dr. Aris V.',
-                    role: 'CoT Math Evaluator',
-                    date: 'Feb 2026',
-                    text: 'The mathematical justification guidelines are clear. Direct payout processing through AI Seeker takes all the friction out of weekly contracting.',
-                    rating: 5,
-                  },
-                  {
-                    author: 'Maya S.',
-                    role: 'Red Teaming Specialist',
-                    date: 'Jan 2026',
-                    text: 'High-quality prompt rubrics with minimal ambiguity. Admins reply quickly on task questions.',
-                    rating: 4,
-                  }
-                ].map((rev, idx) => (
-                  <div key={idx} className="p-6 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-md space-y-3 text-xs transition-all duration-300 hover:shadow-xl">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className="font-extrabold text-sm text-foreground">{rev.author}</span>
-                        <span className="text-muted-foreground ml-2 font-medium">• {rev.role}</span>
-                      </div>
-                      <span className="text-[11px] text-muted-foreground font-medium">{rev.date}</span>
-                    </div>
-                    <p className="text-muted-foreground leading-relaxed text-sm font-normal">{rev.text}</p>
+                {company.reviewCount > 0 ? (
+                  // Placeholder for real reviews
+                  <div className="p-6 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-md text-center space-y-2 transition-all duration-300">
+                    <Star className="h-8 w-8 text-amber-500 mx-auto" />
+                    <p className="text-sm text-muted-foreground font-medium">
+                      {company.reviewCount} contractor reviews available
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Reviews will be displayed here once integrated with the database.
+                    </p>
                   </div>
-                ))}
+                ) : (
+                  <div className="p-6 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-md text-center space-y-2 transition-all duration-300">
+                    <Star className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+                    <p className="text-sm text-muted-foreground font-medium">No reviews yet</p>
+                    <p className="text-xs text-muted-foreground">Be the first to share your experience</p>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1363,5 +1368,29 @@ export default function CompanyDetailPage() {
         </Dialog>
       </div>
     </TooltipProvider>
+  );
+}
+
+// ============================================
+// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function CompanyDetailPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Company Detail page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <CompanyDetailContent />
+    </ErrorBoundary>
   );
 }
