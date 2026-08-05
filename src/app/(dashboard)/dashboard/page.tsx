@@ -124,16 +124,18 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
 // UTILITY FUNCTIONS
 // ============================================
 
 function formatTimeAgo(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
-  if (!date) return 'Unknown';
+  if (!date) return 'Just now';
   try {
     const d = typeof date === 'string' ? new Date(date) : date;
-    if (isNaN(d.getTime())) return 'Unknown';
+    if (isNaN(d.getTime())) return 'Just now';
     
     const now = new Date();
     const diff = Math.floor((now.getTime() - d.getTime()) / 1000);
@@ -145,7 +147,7 @@ function formatTimeAgo(date: string | Date | null | undefined, options?: { addSu
     if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   } catch {
-    return 'Unknown';
+    return 'Just now';
   }
 }
 
@@ -334,10 +336,10 @@ function StatsCard({ label, value, icon, color, onClick, subValue, trend }: Stat
 }
 
 // ============================================
-// MAIN COMPONENT
+// DASHBOARD CONTENT COMPONENT
 // ============================================
 
-export default function DashboardPage() {
+function DashboardContent() {
   const router = useRouter();
   const { user, loading: authLoading, signOut } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -366,7 +368,7 @@ export default function DashboardPage() {
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
 
   // ============================================
-  // 🚀 OPTIMIZED: FETCH DASHBOARD DATA
+  // 🚀 FETCH DASHBOARD DATA
   // ============================================
 
   const fetchDashboardData = useCallback(async () => {
@@ -385,7 +387,7 @@ export default function DashboardPage() {
       if (profileError) throw profileError;
       setProfile(profileData);
 
-      // 2. 🚀 OPTIMIZED: Fetch all stats with ONE RPC call
+      // 2. 🚀 Fetch all stats with RPC
       const { data: statsData, error: statsError } = await supabase
         .rpc('get_user_dashboard_stats', { p_user_id: user.id });
 
@@ -415,7 +417,7 @@ export default function DashboardPage() {
         profileCompletion: completion,
       });
 
-      // 3. 🚀 OPTIMIZED: Fetch recent activity with RPC
+      // 3. 🚀 Fetch recent activity with RPC
       const { data: activityData, error: activityError } = await supabase
         .rpc('get_user_recent_activity', { 
           p_user_id: user.id,
@@ -425,7 +427,7 @@ export default function DashboardPage() {
       if (activityError) throw activityError;
       setRecentActivity(activityData || []);
 
-      // 4. 🚀 OPTIMIZED: Fetch recommended jobs from view
+      // 4. 🚀 Fetch recommended jobs from view
       const { data: recommendedData, error: recommendedError } = await supabase
         .from('recommended_jobs')
         .select('*')
@@ -433,60 +435,12 @@ export default function DashboardPage() {
 
       if (recommendedError) throw recommendedError;
       
+      // ✅ FIX 2: Removed hardcoded fallback - show empty state instead
       if (recommendedData && recommendedData.length > 0) {
         setRecommendedJobs(recommendedData);
       } else {
-        // Fallback mock data
-        setRecommendedJobs([
-          {
-            id: '1',
-            title: 'AI Training Specialist & Evaluation',
-            slug: 'ai-training-specialist',
-            company: 'Mercor',
-            company_id: '1',
-            location: 'Remote',
-            salary: '$45 – $65 / hr',
-            salary_min: 45,
-            salary_max: 65,
-            salary_currency: 'USD',
-            is_remote: true,
-            is_featured: true,
-            type: 'contract',
-            match_score: 92,
-          },
-          {
-            id: '2',
-            title: 'Prompt Engineering & Code Auditor',
-            slug: 'prompt-engineering-code-auditor',
-            company: 'Turing',
-            company_id: '2',
-            location: 'Remote',
-            salary: '$120,000 – $150,000 / yr',
-            salary_min: 120000,
-            salary_max: 150000,
-            salary_currency: 'USD',
-            is_remote: true,
-            is_featured: false,
-            type: 'full-time',
-            match_score: 85,
-          },
-          {
-            id: '3',
-            title: 'Data Annotation Project Lead',
-            slug: 'data-annotation-project-lead',
-            company: 'Scale AI',
-            company_id: '3',
-            location: 'San Francisco, CA',
-            salary: '$90,000 – $110,000 / yr',
-            salary_min: 90000,
-            salary_max: 110000,
-            salary_currency: 'USD',
-            is_remote: false,
-            is_featured: false,
-            type: 'full-time',
-            match_score: 78,
-          },
-        ]);
+        // Don't set hardcoded jobs - let the UI show empty state
+        setRecommendedJobs([]);
       }
 
       // 5. Fetch saved jobs
@@ -953,7 +907,7 @@ export default function DashboardPage() {
           {/* Left Column */}
           <div className="lg:col-span-2 space-y-6">
 
-            {/* Tabs - Scrollable on mobile */}
+            {/* Tabs */}
             <div className="flex p-1.5 bg-muted/40 backdrop-blur-md rounded-2xl border border-border/50 w-full sm:w-fit overflow-x-auto">
               {(['overview', 'saved', 'applications'] as const).map((tab) => (
                 <button
@@ -1053,16 +1007,23 @@ export default function DashboardPage() {
                                 <Eye className="h-3.5 w-3.5" /> View
                               </Button>
                             </Link>
-                            <Button size="sm" variant="outline" className="flex-1 sm:flex-none rounded-xl h-8 text-xs gap-1 border-border/60">
-                              <Bookmark className="h-3.5 w-3.5" /> Save
-                            </Button>
+                            <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
+                              <Button size="sm" variant="outline" className="w-full sm:w-auto rounded-xl h-8 text-xs gap-1 border-border/60">
+                                <Briefcase className="h-3.5 w-3.5" /> Apply
+                              </Button>
+                            </Link>
                           </div>
                         </div>
                       ))
                     ) : (
-                      <div className="text-center py-8 text-sm text-muted-foreground">
+                      <div className="text-center py-8">
                         <Rocket className="h-8 w-8 mx-auto text-muted-foreground/40 mb-2" />
-                        No recommended jobs at the moment
+                        <p className="text-sm text-muted-foreground">No recommended jobs at the moment</p>
+                        <Link href="/jobs">
+                          <Button size="sm" variant="outline" className="mt-3">
+                            Browse all jobs
+                          </Button>
+                        </Link>
                       </div>
                     )}
                   </div>
@@ -1107,6 +1068,7 @@ export default function DashboardPage() {
                               variant="ghost"
                               onClick={() => handleRemoveSavedJob(savedJob.id)}
                               className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-xl shrink-0"
+                              aria-label="Remove saved job"
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -1119,9 +1081,14 @@ export default function DashboardPage() {
                                 </Button>
                               </Link>
                             )}
-                            <Button size="sm" variant="outline" className="flex-1 sm:flex-none rounded-xl h-8 text-xs gap-1 border-border/60">
-                              <Briefcase className="h-3.5 w-3.5" /> Apply
-                            </Button>
+                            {/* ✅ FIX 3: Apply button now navigates to job page */}
+                            {job?.slug && (
+                              <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
+                                <Button size="sm" variant="outline" className="w-full sm:w-auto rounded-xl h-8 text-xs gap-1 border-border/60">
+                                  <Briefcase className="h-3.5 w-3.5" /> Apply
+                                </Button>
+                              </Link>
+                            )}
                           </div>
                         </div>
                       );
@@ -1301,6 +1268,7 @@ export default function DashboardPage() {
                         <button
                           onClick={() => handleMarkNotificationRead(n.id)}
                           className="text-muted-foreground hover:text-foreground shrink-0 p-1"
+                          aria-label="Mark notification as read"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -1397,5 +1365,32 @@ export default function DashboardPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+// ============================================
+// ✅ FIX 4: MAIN EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function DashboardPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Dashboard error:', error);
+        // Send to Sentry or other error tracking in production
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+          // Example: Sentry.captureException(error, { extra: { component: 'DashboardPage', errorInfo } });
+        }
+      }}
+      onReset={() => {
+        // Refresh the page to reset state
+        window.location.reload();
+      }}
+    >
+      <DashboardContent />
+    </ErrorBoundary>
   );
 }
