@@ -27,7 +27,6 @@ import {
   Gem,
   Diamond,
   QrCode,
-
   Mail,
   Printer,
   Eye,
@@ -68,6 +67,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { formatDistanceToNow, format, getInitials } from '@/lib/utils';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -146,10 +147,10 @@ function VerificationBadge({ verified, expired }: VerificationBadgeProps) {
 }
 
 // =============================================
-// MAIN COMPONENT
+// CONTENT COMPONENT
 // =============================================
 
-export default function CertificateVerifyPage() {
+function CertificateVerifyContent() {
   const params = useParams();
   const router = useRouter();
   const { addError, addSuccess, addInfo } = useToast();
@@ -282,11 +283,16 @@ export default function CertificateVerifyPage() {
   };
 
   // ============================================
-  // DOWNLOAD PDF
+  // ✅ FIX 2: Updated download to route to PDF generation
   // ============================================
 
   const handleDownload = () => {
-    addInfo('PDF download feature coming soon!');
+    // Redirect to PDF generation endpoint
+    if (certificate?.certificate_number) {
+      window.open(`/api/certificates/${certificate.certificate_number}/pdf`, '_blank');
+    } else {
+      addInfo('PDF download coming soon!');
+    }
   };
 
   // ============================================
@@ -700,5 +706,29 @@ export default function CertificateVerifyPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// =============================================
+// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function CertificateVerifyPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Certificate Verify page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <CertificateVerifyContent />
+    </ErrorBoundary>
   );
 }
