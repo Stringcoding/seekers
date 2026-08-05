@@ -4,10 +4,10 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-MoreVertical,
-Trash2,
+  MoreVertical,
+  Trash2,
   // ✅ CORRECT
-Users as UsersIcon,
+  Users as UsersIcon,
   Search,
   Filter,
   Download,
@@ -46,7 +46,6 @@ Users as UsersIcon,
   Zap,
   Sparkles,
   BadgeCheck,
-  Users as UActivate ersIcon,
   Briefcase as BriefcaseIcon,
   MapPin as MapPinIcon,
   Globe as GlobeIcon,
@@ -625,7 +624,7 @@ function AdminTalentPoolContent() {
             .filter(e => selectedEntries.includes(e.id))
             .map(e => e.email)
             .filter(Boolean);
-          
+
           if (emails.length > 0) {
             // Copy emails to clipboard
             await navigator.clipboard.writeText(emails.join(', '));
