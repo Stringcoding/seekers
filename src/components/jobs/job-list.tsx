@@ -25,9 +25,11 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
-// TYPES - MATCHING YOUR SCHEMA
+// TYPES
 // ============================================
 
 export interface Job {
@@ -138,10 +140,10 @@ const SORT_OPTIONS = [
 const ITEMS_PER_PAGE = 12;
 
 // ============================================
-// COMPONENT
+// CONTENT COMPONENT
 // ============================================
 
-export const JobList = ({
+function JobListContent({
   jobs: initialJobs = [],
   loading: initialLoading = false,
   viewMode: controlledViewMode,
@@ -160,7 +162,7 @@ export const JobList = ({
   sort: sortProp,
   remote: remoteProp,
   page: pageProp = 1,
-}: JobListProps) => {
+}: JobListProps) {
   const { user } = useAuth();
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
@@ -199,6 +201,37 @@ export const JobList = ({
       setPage(pageProp);
     }
   }, [pageProp]);
+
+  // ✅ FIX 2: Optimized category fetching - single query
+  const fetchCategoriesForJobs = useCallback(async (jobIds: string[]) => {
+    if (jobIds.length === 0) return {};
+
+    const { data, error } = await supabase
+      .from('job_categories')
+      .select(`
+        job_id,
+        categories (
+          name
+        )
+      `)
+      .in('job_id', jobIds)
+      .eq('categories.is_active', true);
+
+    if (error || !data) {
+      console.warn('Category fetch error:', error);
+      return {};
+    }
+
+    const categoryMap: Record<string, string[]> = {};
+    for (const item of data) {
+      const jobId = item.job_id;
+      const catName = item.categories?.name;
+      if (!categoryMap[jobId]) categoryMap[jobId] = [];
+      if (catName) categoryMap[jobId].push(catName);
+    }
+
+    return categoryMap;
+  }, [supabase]);
 
   // Fetch jobs from Supabase
   const fetchJobs = useCallback(async (pageNum: number, append: boolean = false) => {
@@ -318,6 +351,10 @@ export const JobList = ({
 
       if (error) throw error;
 
+      // ✅ FIX 2: Fetch all categories in one query
+      const jobIds = (data || []).map((job: any) => job.id);
+      const categoryMap = await fetchCategoriesForJobs(jobIds);
+
       let transformedJobs: Job[] = (data || []).map((job: any) => {
         const salaryTypeMap: Record<string, 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task'> = {
           'hourly': 'hourly',
@@ -386,7 +423,7 @@ export const JobList = ({
           postedAt: job.posted_at,
           postedTime: postedTime,
           type: typeMap[job.employment_type || 'contract'] || 'contract',
-          category: [],
+          category: categoryMap[job.id] || ['General AI'],
           isFeatured: job.is_featured || false,
           isRemote: job.is_remote || false,
           isUrgent: job.is_urgent || false,
@@ -409,28 +446,6 @@ export const JobList = ({
         transformedJobs.sort((a, b) => (a.salaryMin ?? Infinity) - (b.salaryMin ?? Infinity));
       } else if (sortBy === 'popular') {
         transformedJobs.sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
-      }
-
-      for (let i = 0; i < transformedJobs.length; i++) {
-        const job = transformedJobs[i];
-        const { data: categoryData } = await supabase
-          .from('job_categories')
-          .select(`categories ( name )`)
-          .eq('job_id', job.id);
-
-        const categoryNames: string[] = [];
-        if (categoryData) {
-          for (const item of categoryData) {
-            const rawCategories = item.categories as unknown as { name?: string } | { name?: string }[];
-            const cats = Array.isArray(rawCategories) ? rawCategories : [rawCategories];
-            for (const cat of cats) {
-              if (cat?.name && typeof cat.name === 'string') {
-                categoryNames.push(cat.name);
-              }
-            }
-          }
-        }
-        job.category = categoryNames.length > 0 ? categoryNames : ['General AI'];
       }
 
       if (user) {
@@ -468,7 +483,7 @@ export const JobList = ({
       setIsFetching(false);
       setLoadingMore(false);
     }
-  }, [supabase, user, addError, limit, featured, country, selectedRemote, searchProp, employmentType, experienceLevelProp, categoryProp, sortBy]);
+  }, [supabase, user, addError, limit, featured, country, selectedRemote, searchProp, employmentType, experienceLevelProp, categoryProp, sortBy, jobs.length, fetchCategoriesForJobs]);
 
   // Unified effect to handle data fetching when filters or sort criteria change
   useEffect(() => {
@@ -653,7 +668,7 @@ export const JobList = ({
 
   return (
     <div className={cn('space-y-4 relative transition-all', className)}>
-      {/* Subtle background fetching indicator (prevents full UI blinking) */}
+      {/* Subtle background fetching indicator */}
       {isFetching && (
         <div className="absolute top-2 right-2 z-20 flex items-center gap-1.5 px-3 py-1 bg-background/80 backdrop-blur-md border border-border/50 rounded-full shadow-xs text-[11px] font-medium text-muted-foreground animate-pulse">
           <div className="w-2 h-2 rounded-full bg-primary animate-ping" />
@@ -1005,6 +1020,30 @@ export const JobList = ({
         </div>
       )}
     </div>
+  );
+}
+
+// ============================================
+// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export const JobList = (props: JobListProps) => {
+  return (
+    <ErrorBoundary 
+      variant="compact"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('JobList component error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <JobListContent {...props} />
+    </ErrorBoundary>
   );
 };
 
