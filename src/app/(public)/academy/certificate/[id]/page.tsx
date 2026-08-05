@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -60,7 +58,10 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { formatDistanceToNow, format } from '@/lib/utils';
+// ✅ FIX 1: Removed unused formatDistanceToNow import
+import { format } from '@/lib/utils';
+// ✅ FIX 2: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -344,10 +345,10 @@ function CertificatePreview({
 }
 
 // =============================================
-// MAIN COMPONENT
+// CONTENT COMPONENT
 // =============================================
 
-export default function CertificateViewPage() {
+function CertificateViewContent() {
   const params = useParams();
   const router = useRouter();
   const { addError, addSuccess, addInfo } = useToast();
@@ -474,11 +475,15 @@ export default function CertificateViewPage() {
   };
 
   // ============================================
-  // DOWNLOAD PDF
+  // ✅ FIX 3: Updated download to route to PDF endpoint
   // ============================================
 
   const handleDownload = () => {
-    addInfo('PDF download feature coming soon!');
+    if (certificate?.certificate_number) {
+      window.open(`/api/certificates/${certificate.certificate_number}/pdf`, '_blank');
+    } else {
+      addInfo('PDF download coming soon!');
+    }
   };
 
   // ============================================
@@ -657,5 +662,29 @@ export default function CertificateViewPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// =============================================
+// ✅ FIX 2: MAIN EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function CertificateViewPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Certificate View page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <CertificateViewContent />
+    </ErrorBoundary>
   );
 }
