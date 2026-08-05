@@ -40,9 +40,11 @@ import {
   Loader2,
   DollarSign,
   GraduationCap,
+  UserPlus,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 export const revalidate = 60;
 
@@ -71,6 +73,7 @@ interface Stats {
   one_time_gigs: number;
   remote_jobs: number;
   countries: number;
+  talent_pool_count: number;
 }
 
 // ============================================
@@ -151,6 +154,39 @@ function JobFeedSkeleton() {
         ))}
       </div>
     </div>
+  );
+}
+
+// ============================================
+// TALENT POOL TEASER BANNER
+// ============================================
+
+function TalentPoolTeaser({ count }: { count: number }) {
+  return (
+    <section className="py-8 bg-gradient-to-r from-primary/5 via-sky-500/5 to-purple-500/5 border-y border-border/40">
+      <div className="container mx-auto px-4 max-w-6xl">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-6 p-6 rounded-3xl bg-card/50 backdrop-blur-2xl border border-border/60 shadow-xl">
+          <div className="flex items-center gap-5">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary/20 to-sky-500/20 flex items-center justify-center text-primary shadow-inner border border-primary/30 shrink-0">
+              <UserPlus className="h-7 w-7" />
+            </div>
+            <div>
+              <h3 className="text-lg font-extrabold font-heading tracking-tight">Join the AI Talent Pool</h3>
+              <p className="text-sm text-muted-foreground">
+                <span className="font-bold text-primary">{count}+</span> AI specialists already discovered by top employers
+              </p>
+            </div>
+          </div>
+          <Link href="/dashboard/talent-pool">
+            <Button className="gap-2.5 rounded-2xl bg-gradient-to-r from-primary to-sky-600 hover:from-primary/90 hover:to-sky-700 text-primary-foreground font-bold shadow-xl shadow-primary/30 transition-all duration-300 hover:scale-[1.02] px-8 py-6">
+              <UserPlus className="h-5 w-5" />
+              Opt In Now
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -582,6 +618,12 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
     }
   });
 
+  // ✅ FETCH TALENT POOL COUNT
+  const { count: talentPoolCount } = await supabase
+    .from('talent_pool_entries')
+    .select('*', { count: 'exact', head: true })
+    .eq('is_active', true);
+
   const stats: Stats = {
     total_jobs: totalJobsCount || 0,
     active_jobs: totalJobsCount || 0,
@@ -595,6 +637,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
     one_time_gigs: oneTimeGigsCount || 0,
     remote_jobs: remoteJobsCount || 0,
     countries: uniqueCountries.size || 0,
+    talent_pool_count: talentPoolCount || 0,
   };
 
   // 3. FETCH CATEGORIES WITH COUNTS
@@ -744,6 +787,11 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
                 <BriefcaseIcon className="h-4 w-4 text-primary" />
                 <span className="text-muted-foreground">Open Roles:</span>
                 <span className="font-bold text-foreground">{stats.total_jobs} available</span>
+              </div>
+              <div className="flex items-center gap-2 bg-card/60 border border-border/60 px-4 py-2 rounded-2xl backdrop-blur-md shadow-sm">
+                <UserPlus className="h-4 w-4 text-sky-400" />
+                <span className="text-muted-foreground">Talent Pool:</span>
+                <span className="font-bold text-foreground">{stats.talent_pool_count}+ specialists</span>
               </div>
             </div>
 
@@ -903,6 +951,9 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
         </div>
       </section>
 
+      {/* ✅ TALENT POOL TEASER BANNER - ADDED HERE */}
+      <TalentPoolTeaser count={stats.talent_pool_count} />
+
       {/* FEATURED JOBS SECTION */}
       {featuredJobs && featuredJobs.length > 0 && (
         <section className="py-10 bg-gradient-to-b from-muted/30 via-muted/10 to-transparent border-y border-border/40 relative">
@@ -1060,4 +1111,4 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
 
     </div>
   );
-}  
+}
