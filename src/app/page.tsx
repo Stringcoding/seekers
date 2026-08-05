@@ -43,7 +43,6 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 export const revalidate = 60;
 
@@ -171,7 +170,6 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
 
   const supabase = await createClient();
 
-  // ✅ FIXED: Added deleted_at filter
   let jobsQuery = supabase
     .from('jobs')
     .select(`
@@ -195,8 +193,7 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
         is_verified
       )
     `, { count: 'exact' })
-    .eq('is_active', true)
-    .is('deleted_at', null);  // ✅ ADDED: Soft delete filter
+    .eq('is_active', true);
 
   if (currentCategory) {
     const { data: matchedCat } = await supabase
@@ -480,26 +477,15 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-            <form 
-              onSubmit={(e) => {
-                e.preventDefault();
-                alert('Newsletter subscription coming soon!');
-              }}
-              className="flex flex-col sm:flex-row gap-3 w-full"
-            >
-              <input
-                type="email"
-                placeholder="name@domain.com"
-                className="px-5 py-3.5 rounded-2xl border border-border/80 bg-background/90 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary w-full sm:w-80 shadow-inner"
-              />
-              <Button 
-                type="submit" 
-                className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-2xl font-bold px-8 h-12 shrink-0 shadow-xl shadow-primary/30 transition-all hover:scale-105"
-              >
-                <Rocket className="h-4 w-4 mr-2" />
-                Subscribe Free
-              </Button>
-            </form>
+            <input
+              type="email"
+              placeholder="name@domain.com"
+              className="px-5 py-3.5 rounded-2xl border border-border/80 bg-background/90 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary w-full sm:w-80 shadow-inner"
+            />
+            <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-2xl font-bold px-8 h-12 shrink-0 shadow-xl shadow-primary/30 transition-all hover:scale-105">
+              <Rocket className="h-4 w-4 mr-2" />
+              Subscribe Free
+            </Button>
           </div>
         </div>
       </div>
@@ -511,7 +497,7 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
 // MAIN PAGE COMPONENT
 // ============================================
 
-async function HomePageContent({ searchParams }: { searchParams?: Promise<any> | any }) {
+export default async function HomePage({ searchParams }: { searchParams?: Promise<any> | any }) {
   const params = await searchParams || {};
   const currentCategory = params.category || '';
   const currentType = params.type || '';
@@ -523,40 +509,35 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
   const userCountryName = getCountryName(userCountryCode);
   const userCountryFlag = getCountryFlag(userCountryCode);
 
-  // 2. FETCH ALL STATS - ✅ Added deleted_at filters
+  // 2. FETCH ALL STATS
   const { count: totalJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
-    .eq('is_active', true)
-    .is('deleted_at', null);  // ✅ ADDED
+    .eq('is_active', true);
 
   const { count: featuredJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
-    .eq('is_featured', true)
-    .is('deleted_at', null);  // ✅ ADDED
+    .eq('is_featured', true);
 
   const { count: urgentJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
-    .eq('is_urgent', true)
-    .is('deleted_at', null);  // ✅ ADDED
+    .eq('is_urgent', true);
 
   const { count: remoteJobsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
-    .eq('is_remote', true)
-    .is('deleted_at', null);  // ✅ ADDED
+    .eq('is_remote', true);
 
   const { count: oneTimeGigsCount } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
-    .eq('employment_type', 'one-time-gig')
-    .is('deleted_at', null);  // ✅ ADDED
+    .eq('employment_type', 'one-time-gig');
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -564,19 +545,16 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
-    .gte('posted_at', today.toISOString())
-    .is('deleted_at', null);  // ✅ ADDED
+    .gte('posted_at', today.toISOString());
 
   const { count: totalCompaniesCount } = await supabase
     .from('companies')
-    .select('*', { count: 'exact', head: true })
-    .is('deleted_at', null);  // ✅ ADDED
+    .select('*', { count: 'exact', head: true });
 
   const { data: activeCompaniesData } = await supabase
     .from('jobs')
     .select('company_id')
     .eq('is_active', true)
-    .is('deleted_at', null)  // ✅ ADDED
     .limit(500);
 
   const uniqueActiveCompanies = activeCompaniesData 
@@ -589,14 +567,12 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
 
   const { count: totalUsersCount } = await supabase
     .from('profiles')
-    .select('*', { count: 'exact', head: true })
-    .is('deleted_at', null);  // ✅ ADDED
+    .select('*', { count: 'exact', head: true });
 
   const { data: countriesData } = await supabase
     .from('jobs')
     .select('countries')
     .eq('is_active', true)
-    .is('deleted_at', null)  // ✅ ADDED
     .limit(500);
 
   const uniqueCountries = new Set<string>();
@@ -667,12 +643,11 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
 
-  // 4. FETCH COMPANIES WITH JOB COUNTS - ✅ Added deleted_at filter
+  // 4. FETCH COMPANIES WITH JOB COUNTS
   const { data: companiesData } = await supabase
     .from('companies')
     .select('id, name, slug, logo_url, is_verified')
     .eq('is_verified', true)
-    .is('deleted_at', null)  // ✅ ADDED
     .limit(20);
 
   const companiesWithCounts = await Promise.all(
@@ -681,8 +656,7 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
         .from('jobs')
         .select('*', { count: 'exact', head: true })
         .eq('company_id', company.id)
-        .eq('is_active', true)
-        .is('deleted_at', null);  // ✅ ADDED
+        .eq('is_active', true);
       
       return {
         ...company,
@@ -695,7 +669,7 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
     .sort((a, b) => (b.job_count || 0) - (a.job_count || 0))
     .slice(0, 12);
 
-  // 5. FETCH FEATURED JOBS FOR HERO - ✅ Added deleted_at filter
+  // 5. FETCH FEATURED JOBS FOR HERO
   const { data: featuredJobs } = await supabase
     .from('jobs')
     .select(`
@@ -718,7 +692,6 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
     `)
     .eq('is_active', true)
     .eq('is_featured', true)
-    .is('deleted_at', null)  // ✅ ADDED
     .order('posted_at', { ascending: false })
     .limit(6);
 
@@ -1087,19 +1060,4 @@ async function HomePageContent({ searchParams }: { searchParams?: Promise<any> |
 
     </div>
   );
-}
-
-// ============================================
-// MAIN EXPORT WITH ERROR BOUNDARY
-// ============================================
-
-export default function HomePage({ searchParams }: { searchParams?: Promise<any> | any }) {
-  return (
-    <ErrorBoundary 
-      variant="hero"
-      showReport={true}
-    >
-      <HomePageContent searchParams={searchParams} />
-    </ErrorBoundary>
-  );
-}
+}  
