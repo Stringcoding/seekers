@@ -65,7 +65,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Input } from '@/components/ui/input'; // ✅ Added missing Input import
+import { Input } from '@/components/ui/input';
 import {
   Tooltip,
   TooltipContent,
@@ -83,6 +83,8 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -330,25 +332,26 @@ function CourseProgressCard({ enrollment, course, onContinue }: CourseProgressCa
 }
 
 // =============================================
-// UTILITY FUNCTIONS
+// ✅ FIX 2: Fixed formatDistanceToNow with addSuffix support
 // =============================================
 
 function formatDistanceToNow(date: Date, options?: { addSuffix: boolean }): string {
   const diff = Math.floor((Date.now() - date.getTime()) / 1000);
+  const suffix = options?.addSuffix ? ' ago' : '';
   
   if (diff < 60) return options?.addSuffix ? 'just now' : 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
-  if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
+  if (diff < 3600) return `${Math.floor(diff / 60)}m${suffix}`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h${suffix}`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)}d${suffix}`;
+  if (diff < 2592000) return `${Math.floor(diff / 604800)}w${suffix}`;
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 // =============================================
-// MAIN COMPONENT
+// CONTENT COMPONENT
 // =============================================
 
-export default function LearningProgressPage() {
+function ProgressContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
@@ -454,7 +457,7 @@ export default function LearningProgressPage() {
           total_hours_spent,
           courses_by_level: levelCounts,
           courses_by_category: categoryCounts,
-          weekly_progress: weeklyProgress, // ✅ Fixed: matches interface
+          weekly_progress: weeklyProgress,
           monthly_completions,
           streak_days,
         });
@@ -970,5 +973,29 @@ export default function LearningProgressPage() {
         )}
       </div>
     </div>
+  );
+}
+
+// =============================================
+// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function LearningProgressPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Learning Progress page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <ProgressContent />
+    </ErrorBoundary>
   );
 }
