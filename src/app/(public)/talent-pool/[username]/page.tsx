@@ -37,10 +37,9 @@ import {
   AtSign,
   Hash,
   Link as LinkIcon,
-  Twitter,
-  Instagram,
-  Youtube,
+
 } from 'lucide-react';
+import {   FaTwitter, FaInstagram, FaYoutube, } from 'react-icons/fa'
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -1123,7 +1122,7 @@ function TalentProfileContent() {
                     '_blank'
                   )}
                 >
-                  <Twitter className="h-4 w-4 text-sky-500" />
+                  <FaTwitter className="h-4 w-4 text-sky-500" />
                   Twitter
                 </Button>
                 <Button
@@ -1134,7 +1133,7 @@ function TalentProfileContent() {
                     '_blank'
                   )}
                 >
-                  <Linkedin className="h-4 w-4 text-blue-600" />
+                  <FaLinkedin className="h-4 w-4 text-blue-600" />
                   LinkedIn
                 </Button>
                 <Button
