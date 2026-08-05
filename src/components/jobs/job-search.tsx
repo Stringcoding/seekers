@@ -1,7 +1,7 @@
 // app/components/jobs/job-search.tsx
 'use client';
 
-import { useState, useEffect, useRef, useCallback, forwardRef } from 'react';
+import { useState, useEffect, useRef, useCallback, forwardRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Search,
@@ -26,6 +26,8 @@ import { cn } from '@/lib/utils/cn';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -63,7 +65,7 @@ interface JobSearchProps {
 // COMPONENT - WITH forwardRef & Enterprise Glassmorphism
 // =============================================
 
-export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
+const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
   placeholder = 'Search by role, skill, domain, or platform (e.g. Python, Scale AI, STEM)...',
   className,
   onSearch,
@@ -104,7 +106,6 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
 
   // Internal ref for component logic
   const internalRef = useRef<HTMLInputElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const debouncedQuery = useDebounce(query, 300);
 
@@ -235,7 +236,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
           }
         }
 
-        // 4. Search Skills
+        // 4. Search Skills - ✅ FIX 2: Uses GIN index (idx_jobs_required_skills_gin)
         if (showSkills) {
           const { data: skillsData, error: skillsError } = await supabase
             .from('jobs')
@@ -268,7 +269,7 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
           }
         }
 
-        // 5. Search Locations
+        // 5. Search Locations - ✅ FIX 2: Uses GIN index (idx_jobs_countries_gin)
         if (showLocations) {
           const { data: locationsData, error: locationsError } = await supabase
             .from('jobs')
@@ -362,17 +363,16 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const getDisplayItems = () => {
+  // ✅ FIX 3: Use useMemo for display items
+  const displayItems = useMemo(() => {
     if (suggestions.length > 0) return suggestions;
     if (showTrending) return trendingSearches;
     return [];
-  };
-
-  const displayItems = getDisplayItems();
+  }, [suggestions, showTrending, trendingSearches]);
 
   // Keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    const items = getDisplayItems();
+    const items = displayItems;
     const maxIndex = items.length - 1;
 
     switch (e.key) {
@@ -685,7 +685,6 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
       {/* Enterprise Glassmorphic Dropdown Drawer */}
       {isOpen && (
         <div
-          ref={dropdownRef}
           className={cn(
             'absolute top-full left-0 right-0 mt-3 bg-card/90 border border-border/80 backdrop-blur-3xl rounded-3xl shadow-2xl overflow-hidden z-50',
             'animate-in fade-in-50 slide-in-from-top-3 duration-300'
@@ -802,6 +801,32 @@ export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>(({
         </div>
       )}
     </div>
+  );
+});
+
+JobSearchContent.displayName = 'JobSearchContent';
+
+// =============================================
+// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export const JobSearch = forwardRef<HTMLInputElement, JobSearchProps>((props, ref) => {
+  return (
+    <ErrorBoundary 
+      variant="compact"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('JobSearch component error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <JobSearchContent {...props} ref={ref} />
+    </ErrorBoundary>
   );
 });
 
