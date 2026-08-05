@@ -177,13 +177,25 @@ function TalentPoolTeaser({ count }: { count: number }) {
               </p>
             </div>
           </div>
-          <Link href="/dashboard/talent-pool">
-            <Button className="gap-2.5 rounded-2xl bg-gradient-to-r from-primary to-sky-600 hover:from-primary/90 hover:to-sky-700 text-primary-foreground font-bold shadow-xl shadow-primary/30 transition-all duration-300 hover:scale-[1.02] px-8 py-6">
-              <UserPlus className="h-5 w-5" />
-              Opt In Now
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/talent-pool">
+              <Button 
+                variant="outline" 
+                className="gap-2 rounded-2xl border-primary/30 hover:bg-primary/10 text-primary-foreground font-semibold px-6 py-6"
+              >
+                <Users className="h-5 w-5" />
+                Browse Talent
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+            <Link href="/dashboard/talent-pool">
+              <Button className="gap-2.5 rounded-2xl bg-gradient-to-r from-primary to-sky-600 hover:from-primary/90 hover:to-sky-700 text-primary-foreground font-bold shadow-xl shadow-primary/30 transition-all duration-300 hover:scale-[1.02] px-8 py-6">
+                <UserPlus className="h-5 w-5" />
+                Opt In Now
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
     </section>
@@ -791,7 +803,12 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
               <div className="flex items-center gap-2 bg-card/60 border border-border/60 px-4 py-2 rounded-2xl backdrop-blur-md shadow-sm">
                 <UserPlus className="h-4 w-4 text-sky-400" />
                 <span className="text-muted-foreground">Talent Pool:</span>
-                <span className="font-bold text-foreground">{stats.talent_pool_count}+ specialists</span>
+                <Link 
+                  href="/talent-pool" 
+                  className="font-bold text-foreground hover:text-primary transition-colors cursor-pointer"
+                >
+                  {stats.talent_pool_count}+ specialists
+                </Link>
               </div>
             </div>
 
