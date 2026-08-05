@@ -121,9 +121,11 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
-// UTILITY FUNCTIONS
+// ✅ FIX 2: Fixed formatTimeAgo with addSuffix support
 // =============================================
 
 function formatTimeAgo(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
@@ -134,12 +136,13 @@ function formatTimeAgo(date: string | Date | null | undefined, options?: { addSu
     
     const now = new Date();
     const diff = Math.floor((now.getTime() - d.getTime()) / 1000);
+    const suffix = options?.addSuffix ? ' ago' : '';
     
     if (diff < 60) return options?.addSuffix ? 'just now' : 'just now';
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-    if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
-    if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
+    if (diff < 3600) return `${Math.floor(diff / 60)}m${suffix}`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h${suffix}`;
+    if (diff < 604800) return `${Math.floor(diff / 86400)}d${suffix}`;
+    if (diff < 2592000) return `${Math.floor(diff / 604800)}w${suffix}`;
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   } catch {
     return 'Unknown';
@@ -583,10 +586,10 @@ function ApplicationCard({ application, onView, onWithdraw }: ApplicationCardPro
 }
 
 // =============================================
-// MAIN COMPONENT
+// CONTENT COMPONENT
 // =============================================
 
-export default function ApplicationsPage() {
+function ApplicationsContent() {
   const { user, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
@@ -1644,5 +1647,29 @@ export default function ApplicationsPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+// =============================================
+// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function ApplicationsPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Applications page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <ApplicationsContent />
+    </ErrorBoundary>
   );
 }
