@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+MoreVertical,
 Trash2,
   Users,
   Search,
@@ -44,7 +45,7 @@ Trash2,
   Zap,
   Sparkles,
   BadgeCheck,
-  Users as UsersIcon,
+  Users as UActivate ersIcon,
   Briefcase as BriefcaseIcon,
   MapPin as MapPinIcon,
   Globe as GlobeIcon,
