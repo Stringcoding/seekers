@@ -2,7 +2,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Settings,
@@ -66,6 +66,8 @@ import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
 // TYPES
@@ -280,13 +282,14 @@ function GlassSwitch({ checked, onChange, disabled }: GlassSwitchProps) {
 }
 
 // ============================================
-// MAIN COMPONENT
+// CONTENT COMPONENT
 // ============================================
 
-export default function SettingsPage() {
+function SettingsContent() {
   const router = useRouter();
   const { user, signOut, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
+  const { theme, color, setTheme, setColor, isDark } = useTheme();
   
   // Memoize Supabase client to prevent unnecessary re-instantiations
   const supabase = useMemo(() => createClient(), []);
@@ -310,6 +313,8 @@ export default function SettingsPage() {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [hasChanges, setHasChanges] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
+  // ✅ FIX 4: Track original settings for comparison
+  const [originalSettings, setOriginalSettings] = useState<Partial<SettingsState>>({});
 
   // Settings state
   const [settings, setSettings] = useState<SettingsState>({
@@ -389,8 +394,8 @@ export default function SettingsPage() {
       setProfile(profileData);
 
       if (profileData) {
-        setSettings((prev) => ({
-          ...prev,
+        const newSettings = {
+          ...settings,
           full_name: profileData.full_name || '',
           username: profileData.username || '',
           email: user.email || '',
@@ -413,7 +418,13 @@ export default function SettingsPage() {
           job_alerts: profileData.job_alerts !== false,
           is_public: profileData.is_public !== false,
           opt_in_talent_pool: profileData.opt_in_talent_pool || false,
-        }));
+          // ✅ FIX 2: Sync theme from provider
+          theme_mode: theme,
+          accent_color: color,
+        };
+        setSettings(prev => ({ ...prev, ...newSettings }));
+        // ✅ FIX 3: Store original settings for comparison
+        setOriginalSettings(newSettings);
       }
 
     } catch (error: unknown) {
@@ -423,7 +434,7 @@ export default function SettingsPage() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [user, supabase, addError]);
+  }, [user, supabase, addError, settings, theme, color]);
 
   useEffect(() => {
     if (user) {
@@ -432,42 +443,68 @@ export default function SettingsPage() {
   }, [user, fetchProfile]);
 
   // ============================================
-  // TRACK CHANGES
+  // ✅ FIX 3: TRACK CHANGES - Fixed comparison
   // ============================================
 
   useEffect(() => {
-    if (profile) {
-      const profileSettings = {
-        full_name: profile.full_name || '',
-        username: profile.username || '',
-        bio: profile.bio || '',
-        country: profile.country || '',
-        city: profile.city || '',
-        experience_level: profile.experience_level || '',
-        current_occupation: profile.current_occupation || '',
-        employer: profile.employer || '',
-        highest_education: profile.highest_education || '',
-        field_of_study: profile.field_of_study || '',
-        school: profile.school || '',
-        linkedin_url: profile.linkedin_url || '',
-        github_url: profile.github_url || '',
-        website_url: profile.website_url || '',
-        languages: profile.languages || [],
-        skills: profile.skills || [],
-        interests: profile.interests || [],
-        email_notifications: profile.email_notifications !== false,
-        job_alerts: profile.job_alerts !== false,
-        is_public: profile.is_public !== false,
-        opt_in_talent_pool: profile.opt_in_talent_pool || false,
+    if (profile && originalSettings) {
+      // Compare current settings with original saved settings
+      const currentProfileSettings = {
+        full_name: settings.full_name,
+        username: settings.username,
+        bio: settings.bio,
+        country: settings.country,
+        city: settings.city,
+        experience_level: settings.experience_level,
+        current_occupation: settings.current_occupation,
+        employer: settings.employer,
+        highest_education: settings.highest_education,
+        field_of_study: settings.field_of_study,
+        school: settings.school,
+        linkedin_url: settings.linkedin_url,
+        github_url: settings.github_url,
+        website_url: settings.website_url,
+        languages: settings.languages,
+        skills: settings.skills,
+        interests: settings.interests,
+        email_notifications: settings.email_notifications,
+        job_alerts: settings.job_alerts,
+        is_public: settings.is_public,
+        opt_in_talent_pool: settings.opt_in_talent_pool,
+        theme_mode: settings.theme_mode,
+        accent_color: settings.accent_color,
       };
 
-      const hasSettingsChanged = JSON.stringify(settings) !== JSON.stringify({
-        ...settings,
-        ...profileSettings,
-      });
-      setHasChanges(hasSettingsChanged);
+      const originalProfileSettings = {
+        full_name: originalSettings.full_name || '',
+        username: originalSettings.username || '',
+        bio: originalSettings.bio || '',
+        country: originalSettings.country || '',
+        city: originalSettings.city || '',
+        experience_level: originalSettings.experience_level || '',
+        current_occupation: originalSettings.current_occupation || '',
+        employer: originalSettings.employer || '',
+        highest_education: originalSettings.highest_education || '',
+        field_of_study: originalSettings.field_of_study || '',
+        school: originalSettings.school || '',
+        linkedin_url: originalSettings.linkedin_url || '',
+        github_url: originalSettings.github_url || '',
+        website_url: originalSettings.website_url || '',
+        languages: originalSettings.languages || [],
+        skills: originalSettings.skills || [],
+        interests: originalSettings.interests || [],
+        email_notifications: originalSettings.email_notifications ?? true,
+        job_alerts: originalSettings.job_alerts ?? true,
+        is_public: originalSettings.is_public ?? true,
+        opt_in_talent_pool: originalSettings.opt_in_talent_pool ?? false,
+        theme_mode: originalSettings.theme_mode || 'system',
+        accent_color: originalSettings.accent_color || 'blue',
+      };
+
+      const hasChanges = JSON.stringify(currentProfileSettings) !== JSON.stringify(originalProfileSettings);
+      setHasChanges(hasChanges);
     }
-  }, [settings, profile]);
+  }, [settings, profile, originalSettings]);
 
   // ============================================
   // HANDLE CHANGES
@@ -475,7 +512,14 @@ export default function SettingsPage() {
 
   const handleChange = <K extends keyof SettingsState>(field: K, value: SettingsState[K]) => {
     setSettings((prev) => ({ ...prev, [field]: value }));
-    setHasChanges(true);
+    
+    // ✅ FIX 2: Sync theme changes to provider
+    if (field === 'theme_mode') {
+      setTheme(value as 'light' | 'dark' | 'system');
+    }
+    if (field === 'accent_color') {
+      setColor(value as any);
+    }
   };
 
   // ============================================
@@ -517,6 +561,34 @@ export default function SettingsPage() {
         .eq('id', user.id);
 
       if (error) throw error;
+
+      // ✅ FIX 2: Theme and color already synced via handleChange
+      // But ensure they're saved to originalSettings
+      setOriginalSettings({
+        full_name: settings.full_name,
+        username: settings.username,
+        bio: settings.bio,
+        country: settings.country,
+        city: settings.city,
+        experience_level: settings.experience_level,
+        current_occupation: settings.current_occupation,
+        employer: settings.employer,
+        highest_education: settings.highest_education,
+        field_of_study: settings.field_of_study,
+        school: settings.school,
+        linkedin_url: settings.linkedin_url,
+        github_url: settings.github_url,
+        website_url: settings.website_url,
+        languages: settings.languages,
+        skills: settings.skills,
+        interests: settings.interests,
+        email_notifications: settings.email_notifications,
+        job_alerts: settings.job_alerts,
+        is_public: settings.is_public,
+        opt_in_talent_pool: settings.opt_in_talent_pool,
+        theme_mode: settings.theme_mode,
+        accent_color: settings.accent_color,
+      });
 
       setProfile({ ...profile, ...settings } as Profile);
       setHasChanges(false);
@@ -905,10 +977,10 @@ export default function SettingsPage() {
                         <p className="font-medium text-sm">{title}</p>
                         <p className="text-xs text-muted-foreground">{desc}</p>
                       </div>
-                     <GlassSwitch
-  checked={Boolean(settings[key as keyof SettingsState])}
-  onChange={() => handleChange(key as keyof SettingsState, !settings[key as keyof SettingsState])}
-/>
+                      <GlassSwitch
+                        checked={!!settings[key as keyof SettingsState]}
+                        onChange={() => handleChange(key as keyof SettingsState, !settings[key as keyof SettingsState])}
+                      />
                     </div>
                   ))}
                 </div>
@@ -941,9 +1013,9 @@ export default function SettingsPage() {
                         <p className="text-xs text-muted-foreground">{desc}</p>
                       </div>
                       <GlassSwitch
-  checked={Boolean(settings[key as keyof SettingsState])}
-  onChange={() => handleChange(key as keyof SettingsState, !settings[key as keyof SettingsState])}
-/>
+                        checked={!!settings[key as keyof SettingsState]}
+                        onChange={() => handleChange(key as keyof SettingsState, !settings[key as keyof SettingsState])}
+                      />
                     </div>
                   ))}
                 </div>
@@ -1393,5 +1465,29 @@ export default function SettingsPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+// ============================================
+// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function SettingsPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Settings page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <SettingsContent />
+    </ErrorBoundary>
   );
 }
