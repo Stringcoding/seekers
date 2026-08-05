@@ -47,7 +47,7 @@ import {
   Grid3X3,
   List,
 } from 'lucide-react';
-import { FaFacebook, FaGithub, FaTwitter, FaLinkedin, FaYoutube, FaInstagram } from "react-icons/fa"
+import { FaFacebook, FaGithub, FaTwitter, FaLinkedin, FaYoutube, FaInstagram } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -89,7 +89,10 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { formatDistanceToNow, format, getInitials } from '@/lib/utils';
+// ✅ FIX 1: Added Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
+// ✅ FIX 2: Removed unused getInitials import
+import { formatDistanceToNow, format } from '@/lib/utils';
 
 // =============================================
 // TYPES
@@ -367,10 +370,10 @@ function CertificateCard({
 }
 
 // =============================================
-// MAIN COMPONENT
+// CONTENT COMPONENT
 // =============================================
 
-export default function MyCertificatesPage() {
+function CertificatesContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
@@ -1180,5 +1183,29 @@ export default function MyCertificatesPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// =============================================
+// ✅ FIX: MAIN EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function MyCertificatesPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Certificates page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <CertificatesContent />
+    </ErrorBoundary>
   );
 }
