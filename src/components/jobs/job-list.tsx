@@ -25,7 +25,6 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
-// ✅ FIX 1: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
@@ -202,7 +201,7 @@ function JobListContent({
     }
   }, [pageProp]);
 
-  // ✅ FIX 2: Optimized category fetching - single query
+  // ✅ FIX 2: Optimized category fetching - single query with proper type handling
   const fetchCategoriesForJobs = useCallback(async (jobIds: string[]) => {
     if (jobIds.length === 0) return {};
 
@@ -225,9 +224,20 @@ function JobListContent({
     const categoryMap: Record<string, string[]> = {};
     for (const item of data) {
       const jobId = item.job_id;
-      const catName = item.categories?.name;
-      if (!categoryMap[jobId]) categoryMap[jobId] = [];
-      if (catName) categoryMap[jobId].push(catName);
+      // ✅ FIX: Categories is an array, handle it properly
+      const categories = item.categories;
+      if (Array.isArray(categories)) {
+        for (const cat of categories) {
+          const catName = cat?.name;
+          if (!categoryMap[jobId]) categoryMap[jobId] = [];
+          if (catName) categoryMap[jobId].push(catName);
+        }
+      } else if (categories && typeof categories === 'object') {
+        // Handle single object case
+        const catName = categories.name;
+        if (!categoryMap[jobId]) categoryMap[jobId] = [];
+        if (catName) categoryMap[jobId].push(catName);
+      }
     }
 
     return categoryMap;
@@ -351,7 +361,7 @@ function JobListContent({
 
       if (error) throw error;
 
-      // ✅ FIX 2: Fetch all categories in one query
+      // ✅ FIX: Fetch all categories in one query
       const jobIds = (data || []).map((job: any) => job.id);
       const categoryMap = await fetchCategoriesForJobs(jobIds);
 
