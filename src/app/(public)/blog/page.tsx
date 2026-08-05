@@ -58,6 +58,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -79,6 +81,7 @@ interface BlogPost {
   updated_at: string;
   tags: string[];
   category: string;
+  post_type: 'blog' | 'guide' | 'case_study' | 'news'; // ✅ FIXED: Added post_type
   meta_description: string | null;
   featured_image_alt: string | null;
   // Joined fields
@@ -133,10 +136,10 @@ const SORT_OPTIONS = [
 const ITEMS_PER_PAGE = 9;
 
 // =============================================
-// COMPONENT
+// BLOG CONTENT COMPONENT
 // =============================================
 
-export default function BlogPage() {
+function BlogContent() {
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
   const supabase = createClient();
@@ -181,6 +184,28 @@ export default function BlogPage() {
   }, [searchQuery]);
 
   // ============================================
+  // FETCH SAVED POSTS
+  // ============================================
+
+  const fetchSavedPosts = useCallback(async () => {
+    if (!user) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('saved_blog_posts')
+        .select('post_id')
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+
+      const savedSet = new Set(data?.map(item => item.post_id) || []);
+      setSavedPosts(savedSet);
+    } catch (error) {
+      console.error('Error fetching saved posts:', error);
+    }
+  }, [user, supabase]);
+
+  // ============================================
   // FETCH BLOG POSTS
   // ============================================
 
@@ -188,7 +213,7 @@ export default function BlogPage() {
     setIsLoading(true);
 
     try {
-      // Build query for posts
+      // ✅ FIXED: Added post_type filter
       let query = supabase
         .from('blog_posts')
         .select(`
@@ -200,6 +225,7 @@ export default function BlogPage() {
           )
         `)
         .eq('is_published', true)
+        .eq('post_type', 'blog') // ✅ ONLY blog posts
         .order('published_at', { ascending: false });
 
       // Apply search
@@ -213,9 +239,9 @@ export default function BlogPage() {
         );
       }
 
-      // Apply category filter
+      // ✅ FIXED: Use category column instead of tags
       if (selectedCategory !== 'All') {
-        query = query.contains('tags', [selectedCategory]);
+        query = query.eq('category', selectedCategory);
       }
 
       // Apply sorting
@@ -253,31 +279,55 @@ export default function BlogPage() {
           author_name: profile.full_name || 'Anonymous',
           author_avatar: profile.avatar_url || undefined,
           author_role: profile.role || 'Contributor',
-          comment_count: 0,
-          like_count: 0,
+          comment_count: post.comment_count || 0,
+          like_count: post.like_count || 0,
         };
       });
 
       setPosts(transformedPosts);
 
-      // Get featured post (most viewed)
-      if (transformedPosts.length > 0) {
-        setFeaturedPost(transformedPosts[0]);
+      // ✅ FIXED: Get featured post (most viewed) - only from blog posts
+      const { data: featuredData, error: featuredError } = await supabase
+        .from('blog_posts')
+        .select('*')
+        .eq('is_published', true)
+        .eq('post_type', 'blog')
+        .order('views', { ascending: false })
+        .limit(1);
+
+      if (!featuredError && featuredData && featuredData.length > 0) {
+        const featured = featuredData[0];
+        // Get author info
+        const { data: authorData } = await supabase
+          .from('profiles')
+          .select('full_name, avatar_url, role')
+          .eq('id', featured.author_id)
+          .single();
+
+        setFeaturedPost({
+          ...featured,
+          author_name: authorData?.full_name || 'Anonymous',
+          author_avatar: authorData?.avatar_url || undefined,
+          author_role: authorData?.role || 'Contributor',
+          comment_count: featured.comment_count || 0,
+          like_count: featured.like_count || 0,
+        });
+      } else {
+        setFeaturedPost(null);
       }
 
-      // Fetch categories with counts
+      // ✅ FIXED: Fetch categories with counts using category column
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('blog_posts')
-        .select('tags')
-        .eq('is_published', true);
+        .select('category')
+        .eq('is_published', true)
+        .eq('post_type', 'blog');
 
       if (!categoriesError && categoriesData) {
         const categoryCounts: Record<string, number> = {};
         categoriesData.forEach((post: any) => {
-          if (post.tags && Array.isArray(post.tags)) {
-            post.tags.forEach((tag: string) => {
-              categoryCounts[tag] = (categoryCounts[tag] || 0) + 1;
-            });
+          if (post.category) {
+            categoryCounts[post.category] = (categoryCounts[post.category] || 0) + 1;
           }
         });
 
@@ -296,16 +346,25 @@ export default function BlogPage() {
         setCategories(categoryList);
       }
 
-      // Calculate stats
-      const total = postsData?.length || 0;
-      const published = postsData?.filter((p: any) => p.is_published).length || 0;
-      const draft = postsData?.filter((p: any) => !p.is_published).length || 0;
-      const totalViews = postsData?.reduce((sum: number, p: any) => sum + (p.views || 0), 0) || 0;
+      // ✅ FIXED: Calculate stats - only for blog posts
+      const { count: totalCount, error: countError } = await supabase
+        .from('blog_posts')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_published', true)
+        .eq('post_type', 'blog');
+
+      const { data: viewData } = await supabase
+        .from('blog_posts')
+        .select('views')
+        .eq('is_published', true)
+        .eq('post_type', 'blog');
+
+      const totalViews = viewData?.reduce((sum: number, p: any) => sum + (p.views || 0), 0) || 0;
 
       setStats({
-        total,
-        published,
-        draft,
+        total: totalCount || 0,
+        published: totalCount || 0,
+        draft: 0,
         total_views: totalViews,
         categories: categories.length,
       });
@@ -322,6 +381,10 @@ export default function BlogPage() {
   useEffect(() => {
     fetchBlogPosts();
   }, [fetchBlogPosts]);
+
+  useEffect(() => {
+    fetchSavedPosts();
+  }, [fetchSavedPosts]);
 
   // ============================================
   // HANDLE SHARE
@@ -905,5 +968,32 @@ export default function BlogPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function BlogPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Blog page error:', error);
+        // Send to Sentry or other error tracking in production
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+          // Example: Sentry.captureException(error, { extra: { component: 'BlogPage', errorInfo } });
+        }
+      }}
+      onReset={() => {
+        // Refresh the page to reset state
+        window.location.reload();
+      }}
+    >
+      <BlogContent />
+    </ErrorBoundary>
   );
 }
