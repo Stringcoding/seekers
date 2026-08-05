@@ -6,6 +6,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   RefreshCw,
   Eye,
@@ -31,6 +32,7 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -69,10 +71,10 @@ interface AcademyStats {
 }
 
 // =============================================
-// COMPONENT
+// CONTENT COMPONENT
 // =============================================
 
-export default function MyLearningPage() {
+function MyLearningContent() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -313,60 +315,68 @@ export default function MyLearningPage() {
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
-          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-          <div className="relative z-10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Total Enrolled</p>
-                <p className="text-2xl md:text-3xl font-extrabold mt-1">{stats.total}</p>
+      {/* Stats Cards with Refresh Loading State */}
+      {isRefreshing ? (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-24 w-full rounded-2xl bg-muted/40" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+          <Card className="p-4 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
+            <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+            <div className="relative z-10">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Total Enrolled</p>
+                  <p className="text-2xl md:text-3xl font-extrabold mt-1">{stats.total}</p>
+                </div>
+                <BookOpen className="h-8 w-8 text-primary/60 group-hover:scale-110 transition-transform" />
               </div>
-              <BookOpen className="h-8 w-8 text-primary/60 group-hover:scale-110 transition-transform" />
             </div>
-          </div>
-        </Card>
+          </Card>
 
-        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-emerald-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
-          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-emerald-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-          <div className="relative z-10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">In Progress</p>
-                <p className="text-2xl md:text-3xl font-extrabold text-emerald-500 mt-1">{stats.active}</p>
+          <Card className="p-4 bg-card/60 backdrop-blur-xl border border-emerald-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
+            <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-emerald-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+            <div className="relative z-10">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] md:text-xs text-muted-foreground font-medium">In Progress</p>
+                  <p className="text-2xl md:text-3xl font-extrabold text-emerald-500 mt-1">{stats.active}</p>
+                </div>
+                <Clock className="h-8 w-8 text-emerald-500/60 group-hover:scale-110 transition-transform" />
               </div>
-              <Clock className="h-8 w-8 text-emerald-500/60 group-hover:scale-110 transition-transform" />
             </div>
-          </div>
-        </Card>
+          </Card>
 
-        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-blue-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
-          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-blue-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-          <div className="relative z-10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Completed</p>
-                <p className="text-2xl md:text-3xl font-extrabold text-blue-500 mt-1">{stats.completed}</p>
+          <Card className="p-4 bg-card/60 backdrop-blur-xl border border-blue-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
+            <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-blue-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+            <div className="relative z-10">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Completed</p>
+                  <p className="text-2xl md:text-3xl font-extrabold text-blue-500 mt-1">{stats.completed}</p>
+                </div>
+                <CheckCircle2 className="h-8 w-8 text-blue-500/60 group-hover:scale-110 transition-transform" />
               </div>
-              <CheckCircle2 className="h-8 w-8 text-blue-500/60 group-hover:scale-110 transition-transform" />
             </div>
-          </div>
-        </Card>
+          </Card>
 
-        <Card className="p-4 bg-card/60 backdrop-blur-xl border border-purple-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
-          <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-purple-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-          <div className="relative z-10">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Avg Progress</p>
-                <p className="text-2xl md:text-3xl font-extrabold text-purple-500 mt-1">{stats.totalProgress}%</p>
+          <Card className="p-4 bg-card/60 backdrop-blur-xl border border-purple-500/20 shadow-lg hover:shadow-xl transition-all group relative overflow-hidden">
+            <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-purple-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+            <div className="relative z-10">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] md:text-xs text-muted-foreground font-medium">Avg Progress</p>
+                  <p className="text-2xl md:text-3xl font-extrabold text-purple-500 mt-1">{stats.totalProgress}%</p>
+                </div>
+                <TrendingUp className="h-8 w-8 text-purple-500/60 group-hover:scale-110 transition-transform" />
               </div>
-              <TrendingUp className="h-8 w-8 text-purple-500/60 group-hover:scale-110 transition-transform" />
             </div>
-          </div>
-        </Card>
-      </div>
+          </Card>
+        </div>
+      )}
 
       {/* Enrollments List */}
       {enrollments.length > 0 ? (
@@ -384,12 +394,14 @@ export default function MyLearningPage() {
                 
                 <div className="p-5 md:p-6 relative z-10">
                   <div className="flex flex-col md:flex-row md:items-start gap-4">
-                    {/* Course Image */}
-                    <div className="w-full md:w-28 h-24 md:h-28 rounded-xl bg-muted/20 flex items-center justify-center overflow-hidden flex-shrink-0 border border-border/30">
+                    {/* Course Image - Fixed with Next.js Image */}
+                    <div className="w-full md:w-28 h-24 md:h-28 rounded-xl bg-muted/20 flex items-center justify-center overflow-hidden flex-shrink-0 border border-border/30 relative">
                       {course.cover_image ? (
-                        <img
+                        <Image
                           src={course.cover_image}
                           alt={course.title}
+                          width={112}
+                          height={112}
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -556,5 +568,30 @@ export default function MyLearningPage() {
         </Card>
       )}
     </div>
+  );
+}
+
+// =============================================
+// ✅ FIXED: MAIN EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function MyLearningPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('My Learning page error:', error);
+        // Send to error tracking in production
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Example: Sentry.captureException(error, { extra: { component: 'MyLearningPage', errorInfo } });
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <MyLearningContent />
+    </ErrorBoundary>
   );
 }
