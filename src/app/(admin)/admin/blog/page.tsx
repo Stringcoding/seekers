@@ -63,6 +63,8 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -142,10 +144,10 @@ const SORT_OPTIONS = [
 const ITEMS_PER_PAGE = 10;
 
 // =============================================
-// COMPONENT
+// ADMIN BLOG CONTENT COMPONENT
 // =============================================
 
-export default function AdminBlogPage() {
+function AdminBlogContent() {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -190,7 +192,7 @@ export default function AdminBlogPage() {
     setIsLoading(true);
 
     try {
-      // Build query
+      // ✅ FIXED: Added post_type and deleted_at filters
       let query = supabase
         .from('blog_posts')
         .select(`
@@ -199,7 +201,9 @@ export default function AdminBlogPage() {
             full_name,
             email
           )
-        `, { count: 'exact' });
+        `, { count: 'exact' })
+        .eq('post_type', 'blog')  // ✅ ADDED: Only blog posts
+        .is('deleted_at', null);   // ✅ ADDED: Soft delete filter
 
       // Apply search
       if (searchQuery) {
@@ -293,17 +297,19 @@ export default function AdminBlogPage() {
   }, [isAdmin, supabase, addError, searchQuery, filters, currentPage]);
 
   // ============================================
-  // FETCH STATS - ✅ FIXED: Added 'tags' to select
+  // FETCH STATS
   // ============================================
 
   const fetchStats = useCallback(async () => {
     if (!isAdmin) return;
 
     try {
-      // ✅ FIX: Added 'tags' to the select query
+      // ✅ FIXED: Added post_type and deleted_at filters
       const { data, error } = await supabase
         .from('blog_posts')
-        .select('is_published, views, tags');
+        .select('is_published, views, tags')
+        .eq('post_type', 'blog')  // ✅ ADDED: Only blog posts
+        .is('deleted_at', null);   // ✅ ADDED: Soft delete filter
 
       if (error) throw error;
 
@@ -311,7 +317,7 @@ export default function AdminBlogPage() {
       const published = data.filter(p => p.is_published).length;
       const draft = data.filter(p => !p.is_published).length;
       const total_views = data.reduce((sum, p) => sum + (p.views || 0), 0);
-      
+
       // Get comment count
       const { count: total_comments } = await supabase
         .from('blog_comments')
@@ -499,6 +505,7 @@ export default function AdminBlogPage() {
           category: post.category,
           cover_image: post.cover_image,
           is_published: false,
+          post_type: 'blog',  // ✅ ADDED: Ensure post_type is set
         });
 
       if (error) throw error;
@@ -1222,5 +1229,29 @@ export default function AdminBlogPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function AdminBlogPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Admin blog page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <AdminBlogContent />
+    </ErrorBoundary>
   );
 }

@@ -52,6 +52,7 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import ErrorBoundary from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -110,11 +111,17 @@ const TAG_OPTIONS: TagOption[] = [
   { value: 'Company Spotlight', label: 'Company Spotlight' },
 ];
 
+// Image upload constants
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+const ALLOWED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_TAGS = 10;
+
 // =============================================
 // COMPONENT
 // =============================================
 
-export default function AdminCreateBlogPost() {
+function AdminCreateBlogPostContent() {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -162,9 +169,9 @@ export default function AdminCreateBlogPost() {
 
   const generateSlug = useCallback(() => {
     if (!formData.title.trim()) return;
-    
+
     setIsGeneratingSlug(true);
-    
+
     // Generate slug from title
     const slug = formData.title
       .toLowerCase()
@@ -172,17 +179,20 @@ export default function AdminCreateBlogPost() {
       .replace(/\s+/g, '-')
       .replace(/-+/g, '-')
       .trim();
-    
+
     setFormData(prev => ({ ...prev, slug }));
     setIsGeneratingSlug(false);
   }, [formData.title]);
 
-  // Auto-generate slug when title changes (if slug is empty or was auto-generated)
+  // Auto-generate slug when title changes (with debounce)
   useEffect(() => {
-    if (!formData.slug && formData.title) {
-      generateSlug();
+    if (!formData.slug && formData.title && !isGeneratingSlug) {
+      const debounced = setTimeout(() => {
+        generateSlug();
+      }, 300);
+      return () => clearTimeout(debounced);
     }
-  }, [formData.title, formData.slug, generateSlug]);
+  }, [formData.title, formData.slug, isGeneratingSlug, generateSlug]);
 
   // ============================================
   // HANDLE FORM CHANGES
@@ -193,15 +203,15 @@ export default function AdminCreateBlogPost() {
   ) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    
+
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
     }
-    
+
     if (name === 'content') {
       setContentLength(value.length);
     }
-    
+
     if (name === 'title') {
       // If slug hasn't been manually edited, auto-generate
       if (!formData.slug || formData.slug === '') {
@@ -218,7 +228,7 @@ export default function AdminCreateBlogPost() {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
       const tag = tagInput.trim().toLowerCase();
-      if (tag && !formData.tags.includes(tag) && formData.tags.length < 10) {
+      if (tag && !formData.tags.includes(tag) && formData.tags.length < MAX_TAGS) {
         setFormData(prev => ({
           ...prev,
           tags: [...prev.tags, tag],
@@ -230,7 +240,7 @@ export default function AdminCreateBlogPost() {
   };
 
   const addTag = (tag: string) => {
-    if (!formData.tags.includes(tag) && formData.tags.length < 10) {
+    if (!formData.tags.includes(tag) && formData.tags.length < MAX_TAGS) {
       setFormData(prev => ({
         ...prev,
         tags: [...prev.tags, tag],
@@ -248,7 +258,7 @@ export default function AdminCreateBlogPost() {
   };
 
   const filteredTagSuggestions = TAG_OPTIONS
-    .filter(option => 
+    .filter(option =>
       option.value.toLowerCase().includes(tagInput.toLowerCase()) &&
       !formData.tags.includes(option.value)
     )
@@ -263,23 +273,37 @@ export default function AdminCreateBlogPost() {
     if (!file) return;
 
     // Validate file type
-    if (!file.type.startsWith('image/')) {
-      addError('Please upload an image file');
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      addError('Please upload a valid image file (JPEG, PNG, WebP, GIF, AVIF)');
+      e.target.value = '';
       return;
     }
 
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      addError('Image size must be less than 5MB');
+    // Validate file extension
+    const fileExt = '.' + file.name.split('.').pop()?.toLowerCase();
+    if (!ALLOWED_IMAGE_EXTENSIONS.includes(fileExt)) {
+      addError('Invalid file extension. Please upload a valid image.');
+      e.target.value = '';
       return;
     }
 
-    setCoverImageFile(file);
+    // Validate file size
+    if (file.size > MAX_FILE_SIZE) {
+      addError(`Image size must be less than ${MAX_FILE_SIZE / 1024 / 1024}MB`);
+      e.target.value = '';
+      return;
+    }
+
+    // Sanitize filename (remove special characters)
+    const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.\-]/g, '');
+    const sanitizedFile = new File([file], sanitizedFileName, { type: file.type });
+
+    setCoverImageFile(sanitizedFile);
     const reader = new FileReader();
     reader.onloadend = () => {
       setCoverImagePreview(reader.result as string);
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(sanitizedFile);
   };
 
   const removeCoverImage = () => {
@@ -341,6 +365,9 @@ export default function AdminCreateBlogPost() {
     if (!formData.category) {
       newErrors.category = 'Category is required';
     }
+    if (formData.meta_description.length > 160) {
+      newErrors.meta_description = 'Meta description must be less than 160 characters';
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -351,34 +378,66 @@ export default function AdminCreateBlogPost() {
   // ============================================
 
   const savePost = async (publish: boolean = false) => {
+    // Validate user authentication
+    if (!user?.id) {
+      addError('You must be logged in to create a post.');
+      return;
+    }
+
+    if (!isAdmin) {
+      addError('You do not have permission to create posts.');
+      return;
+    }
+
     if (!validateForm()) return;
 
     setIsSaving(true);
     if (publish) setIsPublishing(true);
 
+    let uploadedFilePath: string | null = null;
+    let coverImageUrl = formData.cover_image;
+
     try {
       // Upload cover image if changed
-      let coverImageUrl = formData.cover_image;
       if (coverImageFile) {
         setIsUploadingImage(true);
-        coverImageUrl = await uploadImage(coverImageFile);
+        const fileExt = coverImageFile.name.split('.').pop();
+        const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+        const filePath = `blog/${fileName}`;
+        uploadedFilePath = filePath;
+
+        const { error: uploadError } = await supabase.storage
+          .from('blog-images')
+          .upload(filePath, coverImageFile);
+
+        if (uploadError) throw uploadError;
+
+        const { data: urlData } = supabase.storage
+          .from('blog-images')
+          .getPublicUrl(filePath);
+        coverImageUrl = urlData.publicUrl;
         setIsUploadingImage(false);
       }
 
-      // Check if slug already exists
+      // Check if slug already exists - using maybeSingle() to avoid throwing error
       const { data: existingPost } = await supabase
         .from('blog_posts')
         .select('slug')
         .eq('slug', formData.slug)
-        .single();
+        .maybeSingle();
 
       if (existingPost) {
         addError('A post with this slug already exists. Please change the slug.');
+        // Clean up uploaded image if it exists
+        if (uploadedFilePath) {
+          await supabase.storage.from('blog-images').remove([uploadedFilePath]);
+        }
         setIsSaving(false);
         setIsPublishing(false);
         return;
       }
 
+      // Prepare post data - search_vector is auto-generated by the database
       const postData = {
         title: formData.title,
         slug: formData.slug,
@@ -389,7 +448,7 @@ export default function AdminCreateBlogPost() {
         category: formData.category,
         meta_description: formData.meta_description,
         read_time: formData.read_time,
-        author_id: user?.id,
+        author_id: user.id,
         is_published: publish,
         published_at: publish ? new Date().toISOString() : null,
       };
@@ -400,10 +459,16 @@ export default function AdminCreateBlogPost() {
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        // Clean up uploaded image on post creation failure
+        if (uploadedFilePath) {
+          await supabase.storage.from('blog-images').remove([uploadedFilePath]);
+        }
+        throw error;
+      }
 
       addSuccess(
-        publish 
+        publish
           ? `Post published successfully! View it at /blog/${formData.slug}`
           : 'Post saved as draft successfully!'
       );
@@ -413,8 +478,10 @@ export default function AdminCreateBlogPost() {
     } catch (error: any) {
       console.error('Error saving post:', error);
       addError(error.message || 'Failed to save post');
-      setIsSaving(false);
-      setIsPublishing(false);
+      // Clean up any orphaned files
+      if (uploadedFilePath) {
+        await supabase.storage.from('blog-images').remove([uploadedFilePath]);
+      }
     } finally {
       setIsSaving(false);
       setIsPublishing(false);
@@ -451,6 +518,8 @@ export default function AdminCreateBlogPost() {
   // MAIN RENDER
   // ============================================
 
+  const isFormDisabled = isUploadingImage || isSaving || isPublishing;
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -473,6 +542,7 @@ export default function AdminCreateBlogPost() {
             variant="outline"
             size="sm"
             onClick={() => setShowPreview(!showPreview)}
+            disabled={isFormDisabled}
             className="gap-2"
           >
             <Eye className="h-4 w-4" />
@@ -482,7 +552,7 @@ export default function AdminCreateBlogPost() {
             variant="outline"
             size="sm"
             onClick={() => savePost(false)}
-            disabled={isSaving || isPublishing}
+            disabled={isFormDisabled}
             className="gap-2"
           >
             {isSaving && !isPublishing ? (
@@ -494,7 +564,7 @@ export default function AdminCreateBlogPost() {
           </Button>
           <Button
             onClick={() => savePost(true)}
-            disabled={isSaving || isPublishing}
+            disabled={isFormDisabled}
             className="gap-2"
           >
             {isPublishing ? (
@@ -512,9 +582,9 @@ export default function AdminCreateBlogPost() {
         <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50">
           <div className="prose prose-sm sm:prose-base max-w-none">
             <h1>{formData.title || 'Untitled Post'}</h1>
-            {formData.cover_image && (
+            {coverImagePreview && (
               <img
-                src={formData.cover_image}
+                src={coverImagePreview}
                 alt={formData.title}
                 className="rounded-xl"
               />
@@ -542,6 +612,7 @@ export default function AdminCreateBlogPost() {
                 placeholder="Enter post title..."
                 value={formData.title}
                 onChange={handleChange}
+                disabled={isFormDisabled}
                 className={cn(errors.title && 'border-destructive')}
               />
               {errors.title && (
@@ -562,7 +633,7 @@ export default function AdminCreateBlogPost() {
                   variant="ghost"
                   size="sm"
                   onClick={generateSlug}
-                  disabled={isGeneratingSlug || !formData.title}
+                  disabled={isGeneratingSlug || !formData.title || isFormDisabled}
                   className="h-6 text-xs"
                 >
                   {isGeneratingSlug ? (
@@ -580,6 +651,7 @@ export default function AdminCreateBlogPost() {
                   placeholder="post-slug"
                   value={formData.slug}
                   onChange={handleChange}
+                  disabled={isFormDisabled}
                   className={cn('flex-1', errors.slug && 'border-destructive')}
                 />
               </div>
@@ -602,6 +674,7 @@ export default function AdminCreateBlogPost() {
                 value={formData.excerpt}
                 onChange={handleChange}
                 rows={2}
+                disabled={isFormDisabled}
                 className={cn('resize-none', errors.excerpt && 'border-destructive')}
               />
               <div className="flex justify-between text-xs text-muted-foreground mt-1">
@@ -632,6 +705,7 @@ export default function AdminCreateBlogPost() {
                 value={formData.content}
                 onChange={handleChange}
                 rows={12}
+                disabled={isFormDisabled}
                 className={cn('resize-none font-mono text-sm', errors.content && 'border-destructive')}
               />
               {errors.content && (
@@ -648,7 +722,7 @@ export default function AdminCreateBlogPost() {
             {/* Tags */}
             <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
               <label className="text-sm font-semibold mb-1.5 block">
-                Tags <span className="text-muted-foreground font-normal">(max 10)</span>
+                Tags <span className="text-muted-foreground font-normal">(max {MAX_TAGS})</span>
               </label>
               <div className="flex flex-wrap gap-2 mb-2">
                 {formData.tags.map((tag) => (
@@ -656,6 +730,7 @@ export default function AdminCreateBlogPost() {
                     {tag}
                     <button
                       onClick={() => removeTag(tag)}
+                      disabled={isFormDisabled}
                       className="hover:text-destructive transition-colors"
                     >
                       <X className="h-3 w-3" />
@@ -674,6 +749,7 @@ export default function AdminCreateBlogPost() {
                   onFocus={() => setShowTagSuggestions(true)}
                   onBlur={() => setTimeout(() => setShowTagSuggestions(false), 200)}
                   placeholder="Type a tag and press Enter..."
+                  disabled={isFormDisabled || formData.tags.length >= MAX_TAGS}
                   className="text-sm"
                 />
                 {showTagSuggestions && filteredTagSuggestions.length > 0 && (
@@ -691,7 +767,7 @@ export default function AdminCreateBlogPost() {
                 )}
               </div>
               <div className="text-xs text-muted-foreground mt-1">
-                {formData.tags.length}/10 tags used
+                {formData.tags.length}/{MAX_TAGS} tags used
               </div>
             </Card>
           </div>
@@ -717,6 +793,7 @@ export default function AdminCreateBlogPost() {
                   <Select
                     value={formData.category}
                     onValueChange={(value) => setFormData(prev => ({ ...prev, category: value }))}
+                    disabled={isFormDisabled}
                   >
                     <SelectTrigger className={cn(errors.category && 'border-destructive')}>
                       <SelectValue placeholder="Select category" />
@@ -747,6 +824,7 @@ export default function AdminCreateBlogPost() {
                     max="60"
                     value={formData.read_time}
                     onChange={handleChange}
+                    disabled={isFormDisabled}
                     className="text-sm"
                   />
                 </div>
@@ -761,15 +839,17 @@ export default function AdminCreateBlogPost() {
                   'relative border-2 border-dashed rounded-lg p-4 text-center transition-all cursor-pointer',
                   coverImagePreview
                     ? 'border-primary/50 bg-primary/5'
-                    : 'border-muted-foreground/30 hover:border-primary/50'
+                    : 'border-muted-foreground/30 hover:border-primary/50',
+                  isFormDisabled && 'opacity-50 cursor-not-allowed'
                 )}
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => !isFormDisabled && fileInputRef.current?.click()}
               >
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                   onChange={handleCoverImageUpload}
+                  disabled={isFormDisabled}
                   className="hidden"
                 />
                 {coverImagePreview ? (
@@ -784,6 +864,7 @@ export default function AdminCreateBlogPost() {
                         e.stopPropagation();
                         removeCoverImage();
                       }}
+                      disabled={isFormDisabled}
                       className="absolute top-2 right-2 p-1 bg-background/80 rounded-full hover:bg-destructive/10 transition-colors"
                     >
                       <Trash2 className="h-4 w-4 text-destructive" />
@@ -793,7 +874,7 @@ export default function AdminCreateBlogPost() {
                   <div className="space-y-2">
                     <FileImage className="h-8 w-8 mx-auto text-muted-foreground/60" />
                     <p className="text-sm font-medium">Click to upload cover image</p>
-                    <p className="text-xs text-muted-foreground">PNG, JPG, or WebP (max 5MB)</p>
+                    <p className="text-xs text-muted-foreground">JPEG, PNG, WebP, GIF, AVIF (max 5MB)</p>
                   </div>
                 )}
               </div>
@@ -822,10 +903,14 @@ export default function AdminCreateBlogPost() {
                     value={formData.meta_description}
                     onChange={handleChange}
                     rows={2}
-                    className="resize-none text-sm"
+                    disabled={isFormDisabled}
+                    className={cn('resize-none text-sm', errors.meta_description && 'border-destructive')}
                   />
-                  <div className="text-xs text-muted-foreground text-right mt-1">
-                    {formData.meta_description.length} / 160 characters
+                  <div className="flex justify-between text-xs text-muted-foreground mt-1">
+                    <span>{formData.meta_description.length} / 160 characters</span>
+                    {errors.meta_description && (
+                      <span className="text-destructive">{errors.meta_description}</span>
+                    )}
                   </div>
                 </div>
                 <div className="text-xs text-muted-foreground bg-muted/30 p-2 rounded-lg">
@@ -850,13 +935,20 @@ export default function AdminCreateBlogPost() {
               <span>Published: {new Date(formData.published_at).toLocaleDateString()}</span>
             </>
           )}
+          {isUploadingImage && (
+            <>
+              <span className="w-px h-4 bg-border" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Uploading image...</span>
+            </>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
             size="sm"
             onClick={() => savePost(false)}
-            disabled={isSaving || isPublishing}
+            disabled={isFormDisabled}
             className="gap-2"
           >
             {isSaving && !isPublishing ? (
@@ -868,7 +960,7 @@ export default function AdminCreateBlogPost() {
           </Button>
           <Button
             onClick={() => savePost(true)}
-            disabled={isSaving || isPublishing}
+            disabled={isFormDisabled}
             className="gap-2"
           >
             {isPublishing ? (
@@ -881,5 +973,17 @@ export default function AdminCreateBlogPost() {
         </div>
       </div>
     </div>
+  );
+}
+
+// =============================================
+// EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function AdminCreateBlogPost() {
+  return (
+    <ErrorBoundary variant="default" showReport>
+      <AdminCreateBlogPostContent />
+    </ErrorBoundary>
   );
 }

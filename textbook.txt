@@ -12,6 +12,7 @@ Specifically:
 * Leave everything else untouched and unchanged.
 
 The goal is to apply only the essential fixes needed to make the application fully production-ready while keeping the remainder of the project exactly as it is.
+we are add error boundry to each of the page
 
 
 
