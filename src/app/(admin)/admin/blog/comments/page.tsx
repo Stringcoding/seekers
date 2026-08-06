@@ -58,6 +58,7 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import ErrorBoundary from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -82,7 +83,6 @@ interface Stats {
   total: number;
   pending: number;
   approved: number;
-  rejected: number;
 }
 
 // =============================================
@@ -93,7 +93,6 @@ const STATUS_OPTIONS = [
   { value: 'all', label: 'All Comments' },
   { value: 'pending', label: 'Pending Approval' },
   { value: 'approved', label: 'Approved' },
-  { value: 'rejected', label: 'Rejected' },
 ];
 
 const SORT_OPTIONS = [
@@ -108,7 +107,7 @@ const ITEMS_PER_PAGE = 15;
 // COMPONENT
 // =============================================
 
-export default function AdminBlogComments() {
+function AdminBlogCommentsContent() {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -117,6 +116,7 @@ export default function AdminBlogComments() {
   const [comments, setComments] = useState<Comment[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -240,6 +240,8 @@ export default function AdminBlogComments() {
   const fetchStats = useCallback(async () => {
     if (!isAdmin) return;
 
+    setIsLoadingStats(true);
+
     try {
       const { data, error } = await supabase
         .from('blog_comments')
@@ -255,11 +257,12 @@ export default function AdminBlogComments() {
         total,
         pending,
         approved,
-        rejected: 0,
       });
 
     } catch (error) {
       console.error('Error fetching stats:', error);
+    } finally {
+      setIsLoadingStats(false);
     }
   }, [isAdmin, supabase]);
 
@@ -317,7 +320,17 @@ export default function AdminBlogComments() {
           .delete()
           .in('id', selectedComments);
 
-        if (error) throw error;
+        if (error) {
+          console.error('Error deleting comments:', error);
+          // Check if it's a foreign key violation
+          if (error.code === '23503') {
+            addError('Some comments could not be deleted due to related data. Please try again.');
+          } else {
+            addError('Failed to delete comments. Please try again.');
+          }
+          setIsBulkAction(false);
+          return;
+        }
       } else {
         const isApproved = action === 'approve';
         const { error } = await supabase
@@ -328,7 +341,12 @@ export default function AdminBlogComments() {
           })
           .in('id', selectedComments);
 
-        if (error) throw error;
+        if (error) {
+          console.error('Error updating comments:', error);
+          addError(`Failed to ${actionLabels[action]} comments. Please try again.`);
+          setIsBulkAction(false);
+          return;
+        }
       }
 
       setSelectedComments([]);
@@ -384,7 +402,12 @@ export default function AdminBlogComments() {
         .delete()
         .eq('id', commentToDelete.id);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error deleting comment:', error);
+        addError('Failed to delete comment. Please try again.');
+        setIsDeleting(false);
+        return;
+      }
 
       setComments(prev => prev.filter(c => c.id !== commentToDelete.id));
       fetchStats();
@@ -409,28 +432,32 @@ export default function AdminBlogComments() {
     setIsSendingReply(true);
 
     try {
-      // Store reply in a replies table or send email notification
-      // For now, we'll just log it and show success
-      
-      // You could implement email notification here
+      // Log the reply activity - only if user is logged in
+      if (user?.id) {
+        const { error: activityError } = await supabase.from('user_activity').insert({
+          user_id: user.id,
+          action_type: 'comment_reply',
+          entity_type: 'comment',
+          entity_id: replyingTo.id,
+          metadata: {
+            reply_content: replyContent,
+            timestamp: new Date().toISOString(),
+          },
+        });
+
+        if (activityError) {
+          console.error('Error logging reply activity:', activityError);
+          // Don't fail the reply if activity logging fails
+        }
+      }
+
+      // TODO: Implement email notification if needed
       // await sendEmailNotification(replyingTo.user_email, replyContent);
-      
+
       addSuccess(`Reply sent to ${replyingTo.user_name || 'user'}`);
       setReplyDialogOpen(false);
       setReplyingTo(null);
       setReplyContent('');
-
-      // Log the reply activity
-      await supabase.from('user_activity').insert({
-        user_id: user?.id || null,
-        action_type: 'comment_reply',
-        entity_type: 'comment',
-        entity_id: replyingTo.id,
-        metadata: {
-          reply_content: replyContent,
-          timestamp: new Date().toISOString(),
-        },
-      });
 
     } catch (error: any) {
       console.error('Error sending reply:', error);
@@ -488,7 +515,7 @@ export default function AdminBlogComments() {
           <Skeleton className="h-10 w-32" />
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[...Array(4)].map((_, i) => (
+          {[...Array(3)].map((_, i) => (
             <Skeleton key={i} className="h-24 w-full" />
           ))}
         </div>
@@ -554,8 +581,14 @@ export default function AdminBlogComments() {
       </div>
 
       {/* Stats Cards */}
-      {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      {isLoadingStats ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          {[...Array(3)].map((_, i) => (
+            <Skeleton key={i} className="h-24 w-full" />
+          ))}
+        </div>
+      ) : stats && (
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
             <div className="flex items-center justify-between">
               <div>
@@ -581,15 +614,6 @@ export default function AdminBlogComments() {
                 <p className="text-2xl font-bold text-emerald-500">{stats.approved}</p>
               </div>
               <CheckCircle className="h-8 w-8 text-emerald-500/60" />
-            </div>
-          </Card>
-          <Card className="p-4 bg-red-500/5 border-red-500/20">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">Rejected</p>
-                <p className="text-2xl font-bold text-red-500">{stats.rejected || 0}</p>
-              </div>
-              <XCircle className="h-8 w-8 text-red-500/60" />
             </div>
           </Card>
         </div>
@@ -984,5 +1008,17 @@ export default function AdminBlogComments() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// =============================================
+// EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function AdminBlogComments() {
+  return (
+    <ErrorBoundary variant="default" showReport>
+      <AdminBlogCommentsContent />
+    </ErrorBoundary>
   );
 }

@@ -46,6 +46,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+import ErrorBoundary from '@/components/shared/error-boundary';
 
 // =============================================
 // TYPES
@@ -57,6 +58,7 @@ interface Category {
   slug: string;
   description: string | null;
   post_count: number;
+  is_active: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -65,6 +67,7 @@ interface FormData {
   name: string;
   slug: string;
   description: string;
+  is_active: boolean;
 }
 
 // =============================================
@@ -77,7 +80,7 @@ const ITEMS_PER_PAGE = 10;
 // COMPONENT
 // =============================================
 
-export default function AdminBlogCategories() {
+function AdminBlogCategoriesContent() {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -99,6 +102,7 @@ export default function AdminBlogCategories() {
     name: '',
     slug: '',
     description: '',
+    is_active: true,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -120,13 +124,10 @@ export default function AdminBlogCategories() {
     setIsLoading(true);
 
     try {
-      // Get categories with post counts
+      // First, fetch all categories
       let query = supabase
-        .from('categories')
-        .select(`
-          *,
-          blog_posts!blog_posts_category_fkey (id)
-        `, { count: 'exact' });
+        .from('blog_categories')
+        .select('*', { count: 'exact' });
 
       // Apply search
       if (searchQuery) {
@@ -142,14 +143,30 @@ export default function AdminBlogCategories() {
       const to = from + ITEMS_PER_PAGE - 1;
       query = query.range(from, to);
 
-      const { data, error, count } = await query;
+      const { data: categoriesData, error: categoriesError, count } = await query;
 
-      if (error) throw error;
+      if (categoriesError) throw categoriesError;
 
-      // Transform data with post counts
-      const categoriesWithCount = (data || []).map((item: any) => ({
+      // Get post counts per category
+      const { data: postsData, error: postsError } = await supabase
+        .from('blog_posts')
+        .select('category')
+        .eq('is_published', true);
+
+      if (postsError) throw postsError;
+
+      // Count posts per category
+      const counts: Record<string, number> = {};
+      postsData?.forEach(post => {
+        if (post.category) {
+          counts[post.category] = (counts[post.category] || 0) + 1;
+        }
+      });
+
+      // Merge categories with post counts
+      const categoriesWithCount = (categoriesData || []).map((item: any) => ({
         ...item,
-        post_count: item.blog_posts?.length || 0,
+        post_count: counts[item.name] || 0,
       }));
 
       setCategories(categoriesWithCount);
@@ -169,6 +186,11 @@ export default function AdminBlogCategories() {
       fetchCategories();
     }
   }, [isAdmin, fetchCategories]);
+
+  // Reset page on search
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
 
   // ============================================
   // GENERATE SLUG
@@ -193,15 +215,15 @@ export default function AdminBlogCategories() {
     const { name, value } = e.target;
     setFormData(prev => {
       const newData = { ...prev, [name]: value };
-      
+
       // Auto-generate slug from name
       if (name === 'name') {
         newData.slug = generateSlug(value);
       }
-      
+
       return newData;
     });
-    
+
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
     }
@@ -211,7 +233,7 @@ export default function AdminBlogCategories() {
   // VALIDATE FORM
   // ============================================
 
-  const validateForm = (): boolean => {
+  const validateForm = async (): Promise<boolean> => {
     const newErrors: Record<string, string> = {};
 
     if (!formData.name.trim()) {
@@ -221,6 +243,46 @@ export default function AdminBlogCategories() {
       newErrors.slug = 'Slug is required';
     } else if (!/^[a-z0-9-]+$/.test(formData.slug)) {
       newErrors.slug = 'Slug can only contain lowercase letters, numbers, and hyphens';
+    }
+
+    // Check name uniqueness
+    if (formData.name.trim()) {
+      let nameQuery = supabase
+        .from('blog_categories')
+        .select('id')
+        .eq('name', formData.name.trim());
+
+      if (editingCategory) {
+        nameQuery = nameQuery.neq('id', editingCategory.id);
+      }
+
+      const { data: existingByName, error: nameError } = await nameQuery;
+
+      if (nameError) throw nameError;
+
+      if (existingByName && existingByName.length > 0) {
+        newErrors.name = 'A category with this name already exists';
+      }
+    }
+
+    // Check slug uniqueness
+    if (formData.slug.trim()) {
+      let slugQuery = supabase
+        .from('blog_categories')
+        .select('id')
+        .eq('slug', formData.slug);
+
+      if (editingCategory) {
+        slugQuery = slugQuery.neq('id', editingCategory.id);
+      }
+
+      const { data: existingBySlug, error: slugError } = await slugQuery;
+
+      if (slugError) throw slugError;
+
+      if (existingBySlug && existingBySlug.length > 0) {
+        newErrors.slug = 'A category with this slug already exists';
+      }
     }
 
     setErrors(newErrors);
@@ -233,43 +295,29 @@ export default function AdminBlogCategories() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateForm()) return;
+
+    const isValid = await validateForm();
+    if (!isValid) return;
 
     setIsSubmitting(true);
 
     try {
-      // Check if slug already exists (for new categories or when editing)
-      const slugCheck = supabase
-        .from('categories')
-        .select('id, slug')
-        .eq('slug', formData.slug);
-
-      if (editingCategory) {
-        slugCheck.neq('id', editingCategory.id);
-      }
-
-      const { data: existingCategory, error: checkError } = await slugCheck.single();
-
-      if (checkError && checkError.code !== 'PGRST116') {
-        throw checkError;
-      }
-
-      if (existingCategory) {
-        setErrors({ slug: 'A category with this slug already exists' });
-        setIsSubmitting(false);
-        return;
-      }
-
       const categoryData = {
         name: formData.name.trim(),
         slug: formData.slug,
         description: formData.description.trim() || null,
+        is_active: formData.is_active,
       };
 
       if (editingCategory) {
+        // Check if category name changed and has posts
+        if (editingCategory.name !== formData.name.trim() && editingCategory.post_count > 0) {
+          addError('Warning: Changing this category name will not update existing posts. Please update posts manually.');
+        }
+
         // Update existing category
         const { error } = await supabase
-          .from('categories')
+          .from('blog_categories')
           .update({
             ...categoryData,
             updated_at: new Date().toISOString(),
@@ -282,7 +330,7 @@ export default function AdminBlogCategories() {
       } else {
         // Create new category
         const { error } = await supabase
-          .from('categories')
+          .from('blog_categories')
           .insert(categoryData);
 
         if (error) throw error;
@@ -291,7 +339,7 @@ export default function AdminBlogCategories() {
       }
 
       // Reset form and close dialog
-      setFormData({ name: '', slug: '', description: '' });
+      setFormData({ name: '', slug: '', description: '', is_active: true });
       setIsDialogOpen(false);
       setEditingCategory(null);
       fetchCategories();
@@ -314,6 +362,7 @@ export default function AdminBlogCategories() {
       name: category.name,
       slug: category.slug,
       description: category.description || '',
+      is_active: category.is_active !== undefined ? category.is_active : true,
     });
     setErrors({});
     setIsDialogOpen(true);
@@ -330,13 +379,15 @@ export default function AdminBlogCategories() {
 
     try {
       // Check if category has posts
-      const { count } = await supabase
+      const { data: posts, error: postsError } = await supabase
         .from('blog_posts')
-        .select('*', { count: 'exact', head: true })
+        .select('id', { count: 'exact' })
         .eq('category', deletingCategory.name);
 
-      if (count && count > 0) {
-        addError(`Cannot delete "${deletingCategory.name}" because it has ${count} post(s) assigned`);
+      if (postsError) throw postsError;
+
+      if (posts && posts.length > 0) {
+        addError(`Cannot delete "${deletingCategory.name}" because it has ${posts.length} post(s) assigned`);
         setIsDeleteDialogOpen(false);
         setDeletingCategory(null);
         setIsDeleting(false);
@@ -344,7 +395,7 @@ export default function AdminBlogCategories() {
       }
 
       const { error } = await supabase
-        .from('categories')
+        .from('blog_categories')
         .delete()
         .eq('id', deletingCategory.id);
 
@@ -360,6 +411,31 @@ export default function AdminBlogCategories() {
       addError('Failed to delete category');
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  // ============================================
+  // TOGGLE CATEGORY STATUS
+  // ============================================
+
+  const toggleCategoryStatus = async (category: Category) => {
+    try {
+      const newStatus = !category.is_active;
+      const { error } = await supabase
+        .from('blog_categories')
+        .update({
+          is_active: newStatus,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', category.id);
+
+      if (error) throw error;
+
+      addSuccess(`Category "${category.name}" ${newStatus ? 'activated' : 'deactivated'}`);
+      fetchCategories();
+    } catch (error: any) {
+      console.error('Error toggling category status:', error);
+      addError('Failed to update category status');
     }
   };
 
@@ -458,7 +534,7 @@ export default function AdminBlogCategories() {
           </Button>
           <Button onClick={() => {
             setEditingCategory(null);
-            setFormData({ name: '', slug: '', description: '' });
+            setFormData({ name: '', slug: '', description: '', is_active: true });
             setErrors({});
             setIsDialogOpen(true);
           }} className="gap-2">
@@ -482,34 +558,34 @@ export default function AdminBlogCategories() {
         <Card className="p-4 bg-emerald-500/5 border-emerald-500/20">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground">With Posts</p>
+              <p className="text-xs text-muted-foreground">Active</p>
               <p className="text-2xl font-bold text-emerald-500">
-                {categories.filter(c => c.post_count > 0).length}
+                {categories.filter(c => c.is_active).length}
               </p>
             </div>
-            <BookOpen className="h-8 w-8 text-emerald-500/60" />
+            <Check className="h-8 w-8 text-emerald-500/60" />
           </div>
         </Card>
         <Card className="p-4 bg-amber-500/5 border-amber-500/20">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground">Empty Categories</p>
+              <p className="text-xs text-muted-foreground">Inactive</p>
               <p className="text-2xl font-bold text-amber-500">
-                {categories.filter(c => c.post_count === 0).length}
+                {categories.filter(c => !c.is_active).length}
               </p>
             </div>
-            <Tag className="h-8 w-8 text-amber-500/60" />
+            <X className="h-8 w-8 text-amber-500/60" />
           </div>
         </Card>
         <Card className="p-4 bg-primary/5 border-primary/20">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground">Total Posts</p>
+              <p className="text-xs text-muted-foreground">With Posts</p>
               <p className="text-2xl font-bold text-primary">
-                {categories.reduce((sum, c) => sum + c.post_count, 0)}
+                {categories.filter(c => c.post_count > 0).length}
               </p>
             </div>
-            <Hash className="h-8 w-8 text-primary/60" />
+            <BookOpen className="h-8 w-8 text-primary/60" />
           </div>
         </Card>
       </div>
@@ -553,6 +629,9 @@ export default function AdminBlogCategories() {
                   Slug
                 </th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Posts
                 </th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -586,6 +665,19 @@ export default function AdminBlogCategories() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3">
+                      <Badge
+                        variant={category.is_active ? 'default' : 'secondary'}
+                        className={cn(
+                          'text-xs',
+                          category.is_active
+                            ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+                            : 'bg-muted/50 text-muted-foreground'
+                        )}
+                      >
+                        {category.is_active ? 'Active' : 'Inactive'}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3">
                       <Badge variant="secondary" className="text-xs">
                         {category.post_count} post{category.post_count !== 1 ? 's' : ''}
                       </Badge>
@@ -597,6 +689,19 @@ export default function AdminBlogCategories() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-primary"
+                          onClick={() => toggleCategoryStatus(category)}
+                          title={category.is_active ? 'Deactivate' : 'Activate'}
+                        >
+                          {category.is_active ? (
+                            <X className="h-4 w-4" />
+                          ) : (
+                            <Check className="h-4 w-4" />
+                          )}
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"
@@ -625,7 +730,7 @@ export default function AdminBlogCategories() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center">
+                  <td colSpan={6} className="px-4 py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <Tag className="h-8 w-8 text-muted-foreground/60" />
                       <p className="text-sm font-medium">No categories found</p>
@@ -637,7 +742,7 @@ export default function AdminBlogCategories() {
                           size="sm"
                           onClick={() => {
                             setEditingCategory(null);
-                            setFormData({ name: '', slug: '', description: '' });
+                            setFormData({ name: '', slug: '', description: '', is_active: true });
                             setErrors({});
                             setIsDialogOpen(true);
                           }}
@@ -765,6 +870,19 @@ export default function AdminBlogCategories() {
                   className="resize-none"
                 />
               </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="is_active"
+                  checked={formData.is_active}
+                  onChange={(e) => setFormData(prev => ({ ...prev, is_active: e.target.checked }))}
+                  className="rounded border-border text-primary focus:ring-primary/40"
+                />
+                <label htmlFor="is_active" className="text-sm font-medium">
+                  Active (visible on site)
+                </label>
+              </div>
             </div>
             <DialogFooter>
               <Button
@@ -773,7 +891,7 @@ export default function AdminBlogCategories() {
                 onClick={() => {
                   setIsDialogOpen(false);
                   setEditingCategory(null);
-                  setFormData({ name: '', slug: '', description: '' });
+                  setFormData({ name: '', slug: '', description: '', is_active: true });
                   setErrors({});
                 }}
               >
@@ -850,5 +968,17 @@ export default function AdminBlogCategories() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// =============================================
+// EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function AdminBlogCategories() {
+  return (
+    <ErrorBoundary variant="default" showReport>
+      <AdminBlogCategoriesContent />
+    </ErrorBoundary>
   );
 }
