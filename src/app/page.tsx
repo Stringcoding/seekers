@@ -46,7 +46,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
-export const revalidate = 60;
+export const revalidate = 300;
 
 // ============================================
 // TYPES
