@@ -5,9 +5,12 @@ import { ThemeProvider } from '@/providers/theme-provider';
 import { AuthProvider } from '@/providers/auth-provider';
 import { CountryProvider } from '@/providers/country-provider';
 import { ToastProvider } from '@/providers/toast-provider';
-import { LayoutContent } from '@/components/layout/layout-content';
+// ✅ Remove these imports - they're now handled by LayoutContent
+// import { Header } from '@/components/layout/header';
+// import { Footer } from '@/components/layout/footer';
 import { cn } from '@/lib/utils/cn';
-import { Suspense, useEffect, useRef } from 'react';
+// ✅ Import LayoutContent from separate file
+import { LayoutContent } from '@/components/layout/layout-content';
 
 // Primary font - Inter for body
 const inter = Inter({
@@ -125,58 +128,6 @@ export const viewport: Viewport = {
   userScalable: true,
 };
 
-// ✅ FIX 1: Loading fallback component
-function RootLoadingFallback() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="flex flex-col items-center gap-4">
-        <div className="w-12 h-12 rounded-full border-4 border-primary/30 border-t-primary animate-spin" />
-        <p className="text-sm text-muted-foreground animate-pulse">Loading...</p>
-      </div>
-    </div>
-  );
-}
-
-// ✅ FIX 2: Client-side wrapper to prevent tab switch refresh
-function ClientLayoutWrapper({ children }: { children: React.ReactNode }) {
-  const isMounted = useRef(false);
-  const pathname = useRef<string | null>(null);
-
-  // ✅ Track pathname changes without full re-render
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      pathname.current = window.location.pathname;
-    }
-  }, []);
-
-  // ✅ Prevent re-fetch on tab visibility change
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        // App is visible again - we're NOT reloading
-        // Optional: You can dispatch a custom event here if needed
-        // window.dispatchEvent(new CustomEvent('tab-visible'));
-      }
-    };
-
-    const handleFocus = () => {
-      // Window regained focus - no reload
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleFocus);
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleFocus);
-    };
-  }, []);
-
-  return <>{children}</>;
-}
-
 // JSON-LD Structured Data for Job Board
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -220,24 +171,15 @@ export default function RootLayout({
       </head>
 
       <body className="min-h-screen bg-background font-sans antialiased">
-        {/* ✅ FIX 3: Wrap everything in Suspense to prevent full page reloads */}
-        <Suspense fallback={<RootLoadingFallback />}>
-          {/* ✅ FIX 4: Client wrapper for tab switch handling */}
-          <ClientLayoutWrapper>
-            <ThemeProvider defaultTheme="light" enableSystem={false}>
-              <AuthProvider>
-                <CountryProvider>
-                  <ToastProvider>
-                    {/* ✅ FIX 5: Key prop prevents re-mounting */}
-                    <div key="app-main" className="min-h-screen bg-background">
-                      <LayoutContent>{children}</LayoutContent>
-                    </div>
-                  </ToastProvider>
-                </CountryProvider>
-              </AuthProvider>
-            </ThemeProvider>
-          </ClientLayoutWrapper>
-        </Suspense>
+        <ThemeProvider defaultTheme="light" enableSystem={false}>
+          <AuthProvider>
+            <CountryProvider>
+              <ToastProvider>
+                <LayoutContent>{children}</LayoutContent>
+              </ToastProvider>
+            </CountryProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
