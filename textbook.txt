@@ -1,874 +1,143 @@
-src
- ┣ app
- ┃ ┣ (admin)
- ┃ ┃ ┗ admin
- ┃ ┃ ┃ ┣ analytics
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ categories
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ companies
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ jobs
- ┃ ┃ ┃ ┃ ┣ new
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ referrals
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ settings
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ users
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┣ (auth)
- ┃ ┃ ┣ forgot-password
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ reset-password
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ sign-in
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ sign-up
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┗ verify-email
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┣ (dashboard)
- ┃ ┃ ┗ dashboard
- ┃ ┃ ┃ ┣ applications
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ profile
- ┃ ┃ ┃ ┃ ┣ edit
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ saved-jobs
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ settings
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ talent-pool
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┣ (public)
- ┃ ┃ ┣ about
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ academy
- ┃ ┃ ┃ ┣ [course-slug]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ blog
- ┃ ┃ ┃ ┣ [slug]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ categories
- ┃ ┃ ┃ ┗ [slug]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ companies
- ┃ ┃ ┃ ┣ [slug]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ contact
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ full-time-roles
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ guides
- ┃ ┃ ┃ ┣ [slug]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ jobs
- ┃ ┃ ┃ ┣ [slug]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┗ one-time-gigs
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┣ favicon.ico
- ┃ ┣ globals.css
- ┃ ┣ layout.tsx
- ┃ ┗ page.tsx
- ┣ components
- ┃ ┣ academy
- ┃ ┃ ┣ certification-badge.tsx
- ┃ ┃ ┣ course-card.tsx
- ┃ ┃ ┗ course-progress.tsx
- ┃ ┣ admin
- ┃ ┃ ┣ admin-stats.tsx
- ┃ ┃ ┗ recent-jobs.tsx
- ┃ ┣ analytics
- ┃ ┃ ┣ country-stats.tsx
- ┃ ┃ ┣ job-stats.tsx
- ┃ ┃ ┗ referral-stats.tsx
- ┃ ┣ blog
- ┃ ┃ ┗ blog-list.tsx
- ┃ ┣ companies
- ┃ ┃ ┣ company-card.tsx
- ┃ ┃ ┣ company-detail.tsx
- ┃ ┃ ┣ company-list.tsx
- ┃ ┃ ┗ company-logo.tsx
- ┃ ┣ dashboard
- ┃ ┃ ┣ application-list.tsx
- ┃ ┃ ┣ dashboard-stats.tsx
- ┃ ┃ ┗ saved-jobs-preview.tsx
- ┃ ┣ forms
- ┃ ┃ ┣ email-subscription.tsx
- ┃ ┃ ┣ job-alert-form.tsx
- ┃ ┃ ┗ search-bar.tsx
- ┃ ┣ gigs
- ┃ ┃ ┣ gig-card.tsx
- ┃ ┃ ┗ gig-list.tsx
- ┃ ┣ jobs
- ┃ ┃ ┣ category-section.tsx
- ┃ ┃ ┣ featured-jobs.tsx
- ┃ ┃ ┣ job-apply-button.tsx
- ┃ ┃ ┣ job-card.tsx
- ┃ ┃ ┣ job-detail.tsx
- ┃ ┃ ┣ job-filters.tsx
- ┃ ┃ ┣ job-list.tsx
- ┃ ┃ ┣ job-reference-id.tsx
- ┃ ┃ ┣ job-save-button.tsx
- ┃ ┃ ┣ job-search.tsx
- ┃ ┃ ┗ saved-job-list.tsx
- ┃ ┣ layout
- ┃ ┃ ┣ country-selector.tsx
- ┃ ┃ ┣ footer.tsx
- ┃ ┃ ┣ header.tsx
- ┃ ┃ ┣ mobile-nav.tsx
- ┃ ┃ ┗ sidebar.tsx
- ┃ ┣ modals
- ┃ ┃ ┣ apply-modal.tsx
- ┃ ┃ ┣ report-job-modal.tsx
- ┃ ┃ ┗ share-job-modal.tsx
- ┃ ┣ profile
- ┃ ┃ ┣ language-selector.tsx
- ┃ ┃ ┣ platform-selector.tsx
- ┃ ┃ ┣ profile-completeness.tsx
- ┃ ┃ ┣ profile-form.tsx
- ┃ ┃ ┗ talent-pool-opt-in.tsx
- ┃ ┣ shared
- ┃ ┃ ┣ breadcrumb.tsx
- ┃ ┃ ┣ empty-state.tsx
- ┃ ┃ ┣ error-boundary.tsx
- ┃ ┃ ┣ loading-spinner.tsx
- ┃ ┃ ┣ pagination.tsx
- ┃ ┃ ┗ theme-toggle.tsx
- ┃ ┗ ui
- ┃ ┃ ┣ avatar.tsx
- ┃ ┃ ┣ badge.tsx
- ┃ ┃ ┣ button.tsx
- ┃ ┃ ┣ card.tsx
- ┃ ┃ ┣ dialog.tsx
- ┃ ┃ ┣ dropdown-menu.tsx
- ┃ ┃ ┣ input.tsx
- ┃ ┃ ┣ progress.tsx
- ┃ ┃ ┣ select.tsx
- ┃ ┃ ┣ skeleton.tsx
- ┃ ┃ ┣ tabs.tsx
- ┃ ┃ ┣ textarea.tsx
- ┃ ┃ ┣ toast.tsx
- ┃ ┃ ┗ tooltip.tsx
- ┣ lib
- ┃ ┣ actions
- ┃ ┃ ┣ analytics
- ┃ ┃ ┣ auth
- ┃ ┃ ┣ companies
- ┃ ┃ ┣ jobs
- ┃ ┃ ┗ profile
- ┃ ┣ constants
- ┃ ┃ ┣ categories.ts
- ┃ ┃ ┣ countries.ts
- ┃ ┃ ┣ employment-types.ts
- ┃ ┃ ┣ experience-levels.ts
- ┃ ┃ ┣ platforms.ts
- ┃ ┃ ┗ routes.ts
- ┃ ┣ hooks
- ┃ ┃ ┣ use-auth.ts
- ┃ ┃ ┣ use-country.ts
- ┃ ┃ ┣ use-debounce.ts
- ┃ ┃ ┣ use-filters.ts
- ┃ ┃ ┣ use-jobs.ts
- ┃ ┃ ┣ use-local-storage.ts
- ┃ ┃ ┗ use-toast.ts
- ┃ ┣ supabase
- ┃ ┃ ┣ client.ts
- ┃ ┃ ┣ server.ts
- ┃ ┃ ┗ types.ts
- ┃ ┗ utils
- ┃ ┃ ┗ cn.ts
- ┣ providers
- ┃ ┣ auth-provider.tsx
- ┃ ┣ country-provider.tsx
- ┃ ┣ theme-provider.tsx
- ┃ ┗ toast-provider.tsx
- ┣ styles
- ┃ ┗ globals.css
- ┗ types
- ┃ ┣ analytics.ts
- ┃ ┣ category.ts
- ┃ ┣ company.ts
- ┃ ┣ gig.ts
- ┃ ┣ index.ts
- ┃ ┣ job.ts
- ┃ ┗ user.ts
- That's a solid concept. The website you're describing is more than just a job board—it's an **AI Jobs Discovery and Referral Platform**. Its main goal is to help people around the world find AI jobs that are relevant to their country while allowing you to earn referral commissions from companies that offer referral programs.
-
-Below is a complete product specification you can hand to a developer.
-
----
-
-# AI Jobs Discovery & Referral Platform
-
-## Project Overview
-
-The platform is a global AI jobs website that aggregates AI training, AI data annotation, AI engineering, AI writing, AI evaluation, and AI research jobs from multiple companies into one website.
-
-The website automatically detects or asks for the visitor's country and prioritizes jobs available in that country. It also displays global remote AI jobs that anyone can apply for.
-
-When a visitor clicks **Apply**, they are redirected to the official job application page using a referral link (where applicable). The platform never processes applications itself—it simply helps users discover opportunities and apply on the employer's website.
-
----
+All Full fixed code please. Only implement the necessary fixes identified during the audit. Do not introduce new features or make unnecessary changes.
 
-# Primary Goal
+Keep the existing architecture, logic, functionality, data structures, design vision, and workflows intact unless a change is required to fix an issue.
 
-The purpose of the website is to:
+Specifically:
 
-* Help users discover legitimate AI jobs quickly.
-* Show jobs based on the user's country.
-* Display worldwide AI opportunities.
-* Aggregate jobs from many AI companies into one platform.
-* Earn referral commissions when supported by partner companies.
-* Become the largest directory of AI training and AI work opportunities.
+* Fix any missing or incorrect database tables, columns, relationships, constraints, indexes, triggers, functions, views, or RLS policies only where necessary.
+* Resolve any mismatches between the frontend and Supabase.
+* Correct broken data flows, API integrations, authentication, storage, or CRUD operations where required.
+* Address production-critical issues, security concerns, performance bottlenecks, and best-practice improvements only when they are necessary.
+* Preserve all existing functionality, UI/UX, business logic, application flow, and project structure.
+* Leave everything else untouched and unchanged.
 
----
+The goal is to apply only the essential fixes needed to make the application fully production-ready while keeping the remainder of the project exactly as it is.
 
-# User Experience
 
-When a visitor enters the website for the first time:
 
-### Automatic Country Detection
 
-The system should automatically detect the visitor's country.
 
-For example:
 
-Nigeria
 
-United States
 
-Canada
 
-India
 
-Kenya
 
-Germany
 
-United Kingdom
 
-Philippines
 
-Brazil
 
-Australia
 
-If automatic detection is unavailable or incorrect, the user should be able to manually change their country.
 
-The selected country should be remembered for future visits.
 
----
 
-# Homepage
 
-The homepage should immediately show:
 
-A clean modern design.
 
-Large search bar.
 
-Country selector.
 
-Popular categories.
 
-Featured jobs.
 
-Latest jobs.
 
-Popular AI companies.
 
-Trending opportunities.
 
-Remote jobs.
 
-Recently added jobs.
 
----
+Comprehensive Supabase Project Audit & Optimization
 
-# Search
+Conduct a complete end-to-end review of my entire Supabase project, including the database, authentication, storage, backend architecture, and how everything integrates with my application.
 
-Users should be able to search by:
+Database Review
 
-Job title
+* Inspect every schema, table, view, relationship, index, constraint, function, trigger, sequence, enum, extension, and policy.
+* Verify that every schema, table, function, trigger, and database object referenced in my application actually exists in Supabase.
+* Compare my project code with the live Supabase database and ensure they are fully synchronized.
+* Identify any missing schemas, tables, columns, foreign keys, relationships, indexes, functions, triggers, views, or RLS policies.
+* Reuse existing database objects whenever appropriate instead of creating duplicates.
+* Create missing objects only when absolutely necessary.
+* Detect unused, duplicate, redundant, or conflicting database objects and recommend the best solution.
+* Review naming conventions and ensure consistency across the entire project.
+* Validate foreign keys, cascading rules, constraints, indexes, and relational integrity.
+* Ensure the database follows Supabase and PostgreSQL best practices for scalability, maintainability, performance, and security.
 
-Company
+Row-Level Security (RLS)
 
-Skill
+* Review every RLS policy.
+* Ensure each table has appropriate security policies.
+* Detect missing, duplicate, conflicting, or overly permissive policies.
+* Verify authenticated, anonymous, admin, and service-role access is correctly configured.
+* Recommend improvements to maximize security while maintaining required functionality.
 
-Programming language
+Authentication Review
 
-Category
+* Review the complete authentication setup.
+* Verify all auth flows are properly configured.
+* Validate user profile creation, triggers, permissions, and role management.
+* Ensure authentication integrates correctly with every protected table.
+* Check redirect URLs, JWT configuration, providers, and session handling.
 
-Keyword
+Database Functions & Triggers
 
-Examples:
+* Review every PostgreSQL function, trigger, and stored procedure.
+* Verify all referenced functions exist and are correctly connected.
+* Identify obsolete, duplicated, or unused functions.
+* Optimize performance and maintainability.
 
-JavaScript
+Storage Review
 
-React
+* Review all Storage buckets.
+* Verify bucket permissions and access policies.
+* Confirm every bucket referenced in the application exists.
+* Remove duplicate or unnecessary buckets and recommend improvements where needed.
 
-Python
+Performance & Architecture
 
-Writing
+* Review indexes and query performance.
+* Identify potential bottlenecks.
+* Recommend optimizations for scalability.
+* Ensure the overall architecture is clean, modular, efficient, and future-proof.
 
-Prompt Engineering
+Code-to-Database Consistency
 
-Mathematics
+* Compare the entire application with the live Supabase project.
+* Verify that every API call, SQL query, RPC, table, column, relationship, function, and Storage bucket used by the application matches the database.
+* Report every mismatch, missing dependency, unused object, and inconsistency.
 
-Translation
+Best Practices
 
-Data Annotation
+* Follow the latest Supabase and PostgreSQL recommendations.
+* Avoid creating duplicate objects.
+* Reuse existing resources whenever possible.
+* Create new database objects only when they are genuinely required.
+* Preserve backward compatibility whenever feasible.
 
-AI Trainer
+UI & UX Alignment
 
-LLM
+While reviewing the project, ensure all database-backed features support our application’s design vision.
 
-Machine Learning
+The application should maintain a beautiful, modern, premium, and intuitive user experience featuring:
 
----
+* A consistent glassmorphism design language.
+* Responsive layouts across mobile, tablet, and desktop.
+* Clean visual hierarchy and spacing.
+* Smooth interactions and animations.
+* Accessible, user-friendly interfaces.
+* Consistent typography, colors, icons, and components.
+* Scalable design patterns that align with our overall product vision and brand identity.
 
-# Filters
+Deliverables
 
-Users should be able to filter by:
+Provide a detailed audit report that includes:
 
-Country
+1. Existing database objects.
+2. Missing objects.
+3. Objects that should be reused.
+4. Objects that should be removed or merged.
+5. Security findings.
+6. Performance recommendations.
+7. Architecture improvements.
+8. Code-to-database mismatches.
+9. SQL changes required.
+10. Final recommended database architecture and implementation plan.
 
-Remote
-
-Worldwide
-
-Contract
-
-Part-time
-
-Full-time
-
-One-time Gig
-
-Hourly
-
-Fixed Price
-
-Experience Level
-
-Company
-
-Category
-
-Salary
-
-Newest
-
-Highest Paying
-
-Featured
-
----
-
-# Job Categories
-
-The website should organize jobs into categories such as:
-
-AI Writing
-
-Programming
-
-Software Engineering
-
-Data Annotation
-
-Prompt Engineering
-
-Translation
-
-Linguistics
-
-Voice Recording
-
-Speech Collection
-
-Coding
-
-Cybersecurity
-
-Machine Learning
-
-Computer Vision
-
-Healthcare
-
-Mathematics
-
-Physics
-
-Chemistry
-
-Legal
-
-Finance
-
-Education
-
-Customer Support
-
-AI Safety
-
-General AI Training
-
----
-
-# Job Details Page
-
-Every job page should contain:
-
-Job title
-
-Company
-
-Company logo
-
-Location
-
-Remote availability
-
-Salary or pay range
-
-Payment type
-
-Employment type
-
-Experience required
-
-Required skills
-
-Full description
-
-Responsibilities
-
-Requirements
-
-Benefits
-
-Application deadline (if available)
-
-Date posted
-
-Estimated application time
-
-Official company information
-
-Job reference ID (if applicable)
-
----
-
-# Apply Section
-
-The Apply section is the most important part.
-
-If a referral link exists:
-
-The Apply button should redirect users using your referral link.
-
-If no referral link exists:
-
-The Apply button should redirect directly to the official job page.
-
-Users should never notice any difference in the experience.
-
-Below the Apply button, include a short notice such as:
-
-"Applying through this link helps support our platform at no additional cost to you."
-
-This creates transparency.
-
----
-
-# Country-Based Recommendations
-
-If a user is in Nigeria, prioritize:
-
-Jobs available in Nigeria.
-
-Remote jobs accepting Nigerians.
-
-Worldwide jobs.
-
-If a user is in Canada:
-
-Canadian jobs.
-
-Remote jobs for Canada.
-
-Worldwide jobs.
-
-The same logic applies to every supported country.
-
----
-
-# Company Pages
-
-Every company should have its own profile page.
-
-Examples:
-
-Mercor
-
-Micro1
-
-Alignerr
-
-Turing
-
-Outlier
-
-SME Careers
-
-Vetto
-
-Terac
-
-Invisible Technologies
-
-DataForce
-
-TELUS Digital
-
-Scale AI
-
-Each company page should include:
-
-About the company
-
-Available jobs
-
-Payment information (if public)
-
-Application process
-
-Countries accepted
-
-Remote availability
-
-Official website
-
-Frequently asked questions
-
----
-
-# Latest Jobs
-
-The platform should highlight:
-
-New jobs added today.
-
-Jobs added this week.
-
-Recently updated jobs.
-
-Trending jobs.
-
-Featured jobs.
-
----
-
-# Notifications
-
-Users should be able to:
-
-Save jobs.
-
-Receive email notifications.
-
-Receive browser notifications.
-
-Follow companies.
-
-Receive alerts when new jobs matching their skills become available.
-
----
-
-# User Accounts
-
-Users can optionally create an account.
-
-Features include:
-
-Saved jobs
-
-Application history
-
-Favorite companies
-
-Job alerts
-
-Profile
-
-Preferred country
-
-Preferred categories
-
-Preferred skills
-
-Notification settings
-
-Users should also be able to use the site without creating an account.
-
----
-
-# Admin Dashboard
-
-The admin dashboard manages the entire platform.
-
-It should allow administrators to:
-
-Create new jobs.
-
-Edit jobs.
-
-Delete jobs.
-
-Archive expired jobs.
-
-Manage companies.
-
-Upload company logos.
-
-Manage countries.
-
-Manage categories.
-
-Manage users.
-
-Manage notifications.
-
-Feature jobs.
-
-View referral links.
-
-Update referral links.
-
-View click analytics.
-
-Manage homepage banners.
-
-Manage blog posts.
-
-Manage FAQs.
-
-Review user reports.
-
-Approve community-submitted jobs (if enabled).
-
----
-
-# Analytics
-
-The platform should track:
-
-Total visitors.
-
-Visitors by country.
-
-Most viewed jobs.
-
-Most clicked jobs.
-
-Most popular companies.
-
-Most searched keywords.
-
-Referral link clicks.
-
-Conversion statistics (where available).
-
-Device type.
-
-Browser.
-
-Returning visitors.
-
-Daily and monthly growth.
-
-These analytics help improve the platform over time.
-
----
-
-# Blog Section
-
-Include a blog with content such as:
-
-How to get AI jobs.
-
-How to pass AI assessments.
-
-Best AI companies.
-
-Remote work tips.
-
-Interview preparation.
-
-Programming advice.
-
-AI industry news.
-
-This also improves search engine visibility.
-
----
-
-# Referral Management
-
-Each job record should support:
-
-An official application URL.
-
-An optional referral URL.
-
-A referral identifier.
-
-Notes about the referral program.
-
-The platform should automatically use the referral URL when available.
-
-If no referral exists, it should use the official URL.
-
----
-
-# Trust & Transparency
-
-The website should clearly state:
-
-It is not the employer.
-
-Applications are completed on the employer's website.
-
-Some links may be referral links.
-
-Users are never charged to apply.
-
-Only legitimate opportunities are listed.
-
----
-
-# Future Features
-
-As the platform grows, consider adding:
-
-* AI-powered job recommendations based on a user's skills and interests.
-* Resume builder and resume review.
-* AI interview practice.
-* Salary insights.
-* Community reviews of AI companies.
-* Discussion forums.
-* Mobile app for iOS and Android.
-* API integrations (where companies permit them) to automatically refresh job listings instead of entering every job manually.
-
-This specification gives a developer a clear picture of the product vision, user experience, frontend behavior, backend responsibilities, and long-term roadmap without tying the implementation to a specific programming language or framework.
-
-
-
-
-i want you change the mockup real-time database if is required if is not you give me use reason  .
-
- /*remove the github and replace it with react-icons. modify it to align with our concept ,featuring a beautiful design,modern and intuitive UI designthat reflects our vision and theme and consistencu with glassmorphism design. ensure the interface is visually appealing,user-friendly,responsive acress all devices,and fllow industry best practice.remember we are not using supabase type we are using any.*/
-
-
- import {FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
-
- const { addError, addSuccess } = useToast();  
- 03:27:28.419 Running build in Washington, D.C., USA (East) – iad1
-03:27:28.420 Build machine configuration: 2 cores, 8 GB
-03:27:28.617 Cloning github.com/Stringcoding/seekers (Branch: master, Commit: 7379c1d)
-03:27:28.618 Previous build caches not available.
-03:27:29.173 Cloning completed: 556.000ms
-03:27:29.508 Running "vercel build"
-03:27:29.527 Vercel CLI 56.5.0
-03:27:29.763 Installing dependencies...
-03:27:43.011 
-03:27:43.012 added 77 packages in 13s
-03:27:43.012 
-03:27:43.013 18 packages are looking for funding
-03:27:43.013   run `npm fund` for details
-03:27:43.140 Detected Next.js version: 16.2.11
-03:27:43.145 Running "npm run build"
-03:27:43.368 
-03:27:43.368 > seekers@0.1.0 build
-03:27:43.368 > next build
-03:27:43.368 
-03:27:44.114   Applying modifyConfig from Vercel
-03:27:44.126 Attention: Next.js now collects completely anonymous telemetry regarding usage.
-03:27:44.129 This information is used to shape Next.js' roadmap and prioritize features.
-03:27:44.129 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
-03:27:44.129 https://nextjs.org/telemetry
-03:27:44.129 
-03:27:44.250 ▲ Next.js 16.2.11 (Turbopack)
-03:27:44.252 
-03:27:44.289   Creating an optimized production build ...
-03:28:07.143 ✓ Compiled successfully in 22.5s
-03:28:07.156   Running TypeScript ...
-03:28:29.042 Failed to type check.
-03:28:29.043 
-03:28:29.043 ./src/app/(admin)/admin/settings/page.tsx:510:34
-03:28:29.043 Type error: Parameter 'e' implicitly has an 'any' type.
-03:28:29.043 
-03:28:29.043   508 |                     <Textarea
-03:28:29.043   509 |                       value={settings.site_description}
-03:28:29.044 > 510 |                       onChange={(e) => handleChange('site_description', e.target.value)}
-03:28:29.044       |                                  ^
-03:28:29.044   511 |                       rows={3}
-03:28:29.044   512 |                       className="rounded-xl border-border/50 bg-background/50 backdrop-bl...
-03:28:29.045   513 |                     />
-03:28:29.110 Next.js build worker exited with code: 1 and signal: null
-03:28:29.220 Error: Command "npm run build" exited with 1
-
-oonChange={(e: React.ChangeEvent<HTMLInputElement>) => handleChange('logo_dark', e.target.value)}
-
-
-onChange={(e) => handleChange('site_description', e.target.value)}
-
-onChange={(e: React.ChangeEvent
-
-
-        // 3. Fetch saved jobs
-        const { data: savedJobsData, error: savedJobsError } = await supabase
-          .from('saved_jobs')
-          .select(`
-            id,
-            job_id,
-            created_at,
-            jobs (
-              title,
-              company,
-              location,
-              salary,
-              slug
-            )
-          `)
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: false })
-          .limit(5);
-
-        if (savedJobsError) throw savedJobsError;
-        setSavedJobs(savedJobsData || []);
-
-              // 4. Fetch recent applications
-        const { data: applicationsData, error: applicationsError } = await supabase
-          .from('applications')
-          .select(`
-            id,
-            job_id,
-            status,
-            applied_at,
-            
-            import {FaFacebook, FaGithub, FaTwitter, FaLinkedin, FaYoutube, FaInstagram } from "react-icons/fa";
+The final result should be a secure, scalable, optimized, maintainable, and production-ready Supabase project that fully aligns with the application’s architecture, functionality, and premium design vision.

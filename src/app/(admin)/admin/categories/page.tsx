@@ -105,9 +105,11 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+// ✅ ADDED: Error Boundary import
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
-// TYPES - MATCHING YOUR SCHEMA
+// TYPES - MATCHING YOUR SCHEMA (with fixes)
 // ============================================
 
 interface Category {
@@ -116,10 +118,8 @@ interface Category {
   name: string;
   icon: string | null;
   description: string | null;
-  color: string | null;
   parent_id: string | null;
   is_active: boolean;
-  sort_order: number;
   created_at: string;
   updated_at: string;
   children?: Category[];
@@ -148,6 +148,8 @@ interface Stats {
 // CONSTANTS
 // ============================================
 
+// ✅ KEPT: Color options for UI, but color is stored in category.icon or a separate field
+// Since 'color' column doesn't exist, we'll use icon or a fallback
 const COLOR_OPTIONS = [
   { value: 'blue', label: 'Blue', bgClass: 'bg-blue-500', textClass: 'text-blue-500', ringClass: 'ring-blue-500' },
   { value: 'purple', label: 'Purple', bgClass: 'bg-purple-500', textClass: 'text-purple-500', ringClass: 'ring-purple-500' },
@@ -199,10 +201,10 @@ const SORT_OPTIONS = [
 const ITEMS_PER_PAGE = 12;
 
 // ============================================
-// COMPONENT
+// ADMIN CATEGORIES CONTENT COMPONENT
 // ============================================
 
-export default function AdminCategoriesPage() {
+function AdminCategoriesContent() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -239,15 +241,14 @@ export default function AdminCategoriesPage() {
   const [isPreviewMode, setIsPreviewMode] = useState(false);
 
   // Form State
+  // ✅ FIXED: Removed 'color' and 'sort_order' from form data (they don't exist in schema)
   const [formData, setFormData] = useState<Partial<Category>>({
     name: '',
     slug: '',
     icon: null,
     description: '',
-    color: 'blue',
     parent_id: null,
     is_active: true,
-    sort_order: 0,
   });
 
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
@@ -388,7 +389,8 @@ export default function AdminCategoriesPage() {
           query = query.order('created_at', { ascending: true });
           break;
         default:
-          query = query.order('sort_order', { ascending: true });
+          // ✅ FIXED: Sort by name as fallback (since sort_order doesn't exist)
+          query = query.order('name', { ascending: true });
       }
 
       const { data, error } = await query;
@@ -490,10 +492,10 @@ export default function AdminCategoriesPage() {
         }
       });
 
-      // Sort children by sort_order
+      // ✅ FIXED: Sort children by name (since sort_order doesn't exist)
       rootCategories.forEach((cat) => {
         if (cat.children) {
-          cat.children.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+          cat.children.sort((a, b) => a.name.localeCompare(b.name));
         }
       });
 
@@ -619,6 +621,7 @@ export default function AdminCategoriesPage() {
         return;
       }
 
+      // ✅ FIXED: Removed 'color' and 'sort_order' from insert
       const { data, error } = await supabase
         .from('categories')
         .insert({
@@ -626,10 +629,8 @@ export default function AdminCategoriesPage() {
           slug: formData.slug,
           icon: formData.icon || null,
           description: formData.description || null,
-          color: formData.color || 'blue',
           parent_id: formData.parent_id || null,
           is_active: formData.is_active !== undefined ? formData.is_active : true,
-          sort_order: flatCategories.length,
         })
         .select()
         .single();
@@ -680,6 +681,7 @@ export default function AdminCategoriesPage() {
         return;
       }
 
+      // ✅ FIXED: Removed 'color' and 'sort_order' from update
       const { data, error } = await supabase
         .from('categories')
         .update({
@@ -687,7 +689,6 @@ export default function AdminCategoriesPage() {
           slug: formData.slug,
           icon: formData.icon || null,
           description: formData.description || null,
-          color: formData.color || 'blue',
           parent_id: formData.parent_id || null,
           is_active: formData.is_active !== undefined ? formData.is_active : true,
           updated_at: new Date().toISOString(),
@@ -863,15 +864,14 @@ export default function AdminCategoriesPage() {
 
   const startEditing = (category: Category) => {
     setEditingId(category.id);
+    // ✅ FIXED: Removed 'color' and 'sort_order' from form
     setFormData({
       name: category.name,
       slug: category.slug,
       icon: category.icon,
       description: category.description || '',
-      color: category.color || 'blue',
       parent_id: category.parent_id,
       is_active: category.is_active,
-      sort_order: category.sort_order,
     });
     setFormErrors({});
   };
@@ -882,15 +882,14 @@ export default function AdminCategoriesPage() {
   };
 
   const resetForm = () => {
+    // ✅ FIXED: Removed 'color' and 'sort_order' from form
     setFormData({
       name: '',
       slug: '',
       icon: null,
       description: '',
-      color: 'blue',
       parent_id: null,
       is_active: true,
-      sort_order: 0,
     });
     setFormErrors({});
   };
@@ -912,14 +911,12 @@ export default function AdminCategoriesPage() {
     }
   };
 
-  const getColorClass = (color: string | null) => {
-    const found = COLOR_OPTIONS.find(c => c.value === color);
-    return found?.bgClass || 'bg-blue-500';
-  };
-
-  const getColorTextClass = (color: string | null) => {
-    const found = COLOR_OPTIONS.find(c => c.value === color);
-    return found?.textClass || 'text-blue-500';
+  // ✅ FIXED: Use icon as color source (since color column doesn't exist)
+  const getColorClass = (icon: string | null) => {
+    // Use a deterministic color based on the icon
+    const colors = ['bg-blue-500', 'bg-purple-500', 'bg-green-500', 'bg-red-500', 'bg-orange-500', 'bg-pink-500', 'bg-teal-500', 'bg-indigo-500', 'bg-rose-500', 'bg-emerald-500', 'bg-amber-500', 'bg-cyan-500'];
+    const index = icon ? icon.charCodeAt(0) % colors.length : 0;
+    return colors[index];
   };
 
   const getStatusBadge = (category: Category) => {
@@ -1181,7 +1178,7 @@ export default function AdminCategoriesPage() {
                       <EyeOff className="h-3.5 w-3.5 mr-2" />
                       Deactivate
                     </DropdownMenuItem>
-                    <DropdownMenuItem 
+                    <DropdownMenuItem
                       onClick={() => handleBulkAction('delete')}
                       className="text-destructive focus:text-destructive"
                     >
@@ -1394,28 +1391,6 @@ export default function AdminCategoriesPage() {
                         </SelectContent>
                       </Select>
                     </div>
-
-                    <div>
-                      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Color Theme</label>
-                      <div className="flex flex-wrap gap-2 mt-1.5">
-                        {COLOR_OPTIONS.map((color) => (
-                          <button
-                            key={color.value}
-                            type="button"
-                            onClick={() => handleFormChange('color', color.value)}
-                            className={cn(
-                              'w-8 h-8 rounded-full transition-all flex items-center justify-center',
-                              color.bgClass,
-                              formData.color === color.value 
-                                ? 'ring-2 ring-primary ring-offset-2 ring-offset-background scale-110 shadow-lg' 
-                                : 'opacity-60 hover:opacity-100'
-                            )}
-                          >
-                            {formData.color === color.value && <Check className="h-3.5 w-3.5 text-white" />}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
                   </div>
                 </TabsContent>
 
@@ -1472,19 +1447,6 @@ export default function AdminCategoriesPage() {
                         </button>
                       </div>
                     </div>
-
-                    <div className="md:col-span-2">
-                      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Sort Order</label>
-                      <Input
-                        type="number"
-                        value={formData.sort_order || 0}
-                        onChange={(e) => handleFormChange('sort_order', parseInt(e.target.value) || 0)}
-                        className="mt-1.5 rounded-xl bg-background/50"
-                        placeholder="0"
-                        min="0"
-                      />
-                      <p className="text-[10px] text-muted-foreground mt-1">Higher numbers appear later in lists</p>
-                    </div>
                   </div>
                 </TabsContent>
               </Tabs>
@@ -1504,7 +1466,7 @@ export default function AdminCategoriesPage() {
           {/* Display Content */}
           {filteredCategories.length > 0 ? (
             <>
-              <div className={viewMode === 'grid' 
+              <div className={viewMode === 'grid'
                 ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'
                 : 'rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl overflow-hidden'
               }>
@@ -1577,7 +1539,7 @@ export default function AdminCategoriesPage() {
                               <div className="flex items-center gap-3">
                                 <div className={cn(
                                   "w-12 h-12 rounded-2xl flex items-center justify-center text-2xl border shadow-inner",
-                                  getColorClass(category.color)
+                                  getColorClass(category.icon)
                                 )}>
                                   {category.icon || <Hash className="h-5 w-5 text-white" />}
                                 </div>
@@ -1751,9 +1713,9 @@ export default function AdminCategoriesPage() {
                               <div className="flex items-center gap-3">
                                 <div className={cn(
                                   "w-8 h-8 rounded-xl flex items-center justify-center text-sm",
-                                  getColorClass(category.color)
+                                  getColorClass(category.icon)
                                 )}>
-                                  {category.icon || <Hash className="h-4 w-4 text-white" />}
+                                  {category.icon || <Hash className="h-4 w-4" />}
                                 </div>
                                 <div>
                                   <span className="text-foreground">{category.name}</span>
@@ -1889,7 +1851,7 @@ export default function AdminCategoriesPage() {
                 <DialogTitle className="flex items-center gap-3">
                   <div className={cn(
                     "w-10 h-10 rounded-xl flex items-center justify-center text-2xl",
-                    getColorClass(viewingCategory.color)
+                    getColorClass(viewingCategory.icon)
                   )}>
                     {viewingCategory.icon || <Hash className="h-5 w-5 text-white" />}
                   </div>
@@ -1951,8 +1913,7 @@ export default function AdminCategoriesPage() {
                     <p>{new Date(viewingCategory.created_at).toLocaleDateString()}</p>
                   </div>
                   <div>
-                    <p className="text-muted-foreground text-xs">Sort Order</p>
-                    <p>{viewingCategory.sort_order || 0}</p>
+
                   </div>
                 </div>
               </div>
@@ -1980,5 +1941,29 @@ export default function AdminCategoriesPage() {
         </DialogContent>
       </Dialog>
     </TooltipProvider>
+  );
+}
+
+// =============================================
+// ✅ EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function AdminCategoriesPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Admin categories page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to your error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <AdminCategoriesContent />
+    </ErrorBoundary>
   );
 }
