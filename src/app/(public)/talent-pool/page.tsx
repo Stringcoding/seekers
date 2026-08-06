@@ -751,8 +751,10 @@ function TalentPoolDirectoryContent() {
           break;
         case 'relevance':
         default:
-          query = query.order('is_verified', { ascending: false })
-            .order('talent_pool_entries.last_updated', { ascending: false });
+          // ✅ Alternative - Sort by relevance (verified first, then recent)
+          query = query
+            .order('is_verified', { ascending: false })
+            .order('updated_at', { ascending: false });  // Use updated_at from profiles
           break;
       }
 
