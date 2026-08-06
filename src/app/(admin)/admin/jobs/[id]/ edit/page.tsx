@@ -105,6 +105,7 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+import ErrorBoundary from '@/components/shared/error-boundary';
 
 // ============================================
 // TYPES - MATCHING YOUR EXACT SCHEMA
@@ -123,6 +124,7 @@ interface Category {
   name: string;
   slug: string;
   icon: string | null;
+  parent_id: string | null;
 }
 
 interface JobFormData {
@@ -133,32 +135,32 @@ interface JobFormData {
   requirements: string;
   responsibilities: string;
   benefits: string;
-  
+
   // Company & Location
   company_id: string;
   location: string;
   is_remote: boolean;
   countries: string[];
-  
+
   // Employment
   employment_type: string;
   experience_level: string;
-  
+
   // Salary
   salary_min: number | null;
   salary_max: number | null;
   salary_currency: string;
   salary_type: string;
-  
+
   // Status & Flags
   status: string;
   is_featured: boolean;
   is_urgent: boolean;
-  
+
   // Dates
   expires_at: string | null;
   application_deadline: string | null;
-  
+
   // Additional
   application_url: string;
   referral_url: string;
@@ -169,10 +171,10 @@ interface JobFormData {
   duration: string;
   required_skills: string[];
   category: string[];
-  
+
   // Tracking
   category_ids: string[];
-  
+
   // Premium fields
   job_type: string;
   min_education: string;
@@ -312,7 +314,7 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
   } else if (max) {
     display = `Up to ${currency}${max.toLocaleString()}`;
   }
-  
+
   const suffix = getSalaryTypeSuffix(type);
   return suffix ? `${display} ${suffix}` : display;
 };
@@ -321,7 +323,7 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
 // COMPONENT
 // ============================================
 
-export default function EditJobPage() {
+function EditJobPageContent() {
   const router = useRouter();
   const params = useParams();
   const jobId = params.id as string;
@@ -412,13 +414,52 @@ export default function EditJobPage() {
     const filledCount = requiredFields.filter(f => f && f.trim && f.trim().length > 0).length;
     const progress = Math.round((filledCount / requiredFields.length) * 100);
     setFormProgress(progress);
-    
+
     // Check if form is dirty
     if (originalJob) {
       const isDirty = JSON.stringify(formData) !== JSON.stringify(originalJob);
       setIsDirty(isDirty);
     }
   }, [formData, originalJob]);
+
+  // ============================================
+  // UNSAVED CHANGES WARNING
+  // ============================================
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty) {
+        e.preventDefault();
+        e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
+  // Handle route changes with unsaved changes
+  useEffect(() => {
+    const handleRouteChange = (url: string) => {
+      if (isDirty && !confirm('You have unsaved changes. Are you sure you want to leave?')) {
+        // Prevent navigation - this works with Next.js App Router
+        window.history.pushState(null, '', window.location.pathname);
+      }
+    };
+
+    // Listen for popstate (back/forward navigation)
+    const handlePopState = () => {
+      if (isDirty && !confirm('You have unsaved changes. Are you sure you want to leave?')) {
+        window.history.pushState(null, '', window.location.pathname);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [isDirty]);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -463,7 +504,7 @@ export default function EditJobPage() {
       // Fetch all categories
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('categories')
-        .select('id, name, slug, icon')
+        .select('id, name, slug, icon, parent_id')
         .eq('is_active', true)
         .order('name');
 
@@ -631,6 +672,16 @@ export default function EditJobPage() {
       errors.employment_type = 'Employment type is required';
     }
 
+    // Validate at least one category is selected
+    if (formData.category_ids.length === 0) {
+      errors.category_ids = 'Please select at least one category';
+    }
+
+    // Validate at least one country is selected
+    if (formData.countries.length === 0) {
+      errors.countries = 'Please select at least one country';
+    }
+
     if (formData.salary_min && formData.salary_max && formData.salary_min > formData.salary_max) {
       errors.salary_min = 'Minimum salary cannot exceed maximum salary';
       errors.salary_max = 'Maximum salary must be greater than minimum';
@@ -651,6 +702,20 @@ export default function EditJobPage() {
     setIsSubmitting(true);
 
     try {
+      // Check if slug already exists (and is not this job)
+      const { data: existingJob } = await supabase
+        .from('jobs')
+        .select('id, slug')
+        .eq('slug', formData.slug)
+        .neq('id', jobId)
+        .maybeSingle();
+
+      if (existingJob) {
+        addError('A job with this slug already exists. Please change the title.');
+        setIsSubmitting(false);
+        return;
+      }
+
       // Prepare update data
       const updateData = {
         title: formData.title.trim(),
@@ -668,7 +733,7 @@ export default function EditJobPage() {
         salary_min: formData.salary_min,
         salary_max: formData.salary_max,
         salary_currency: formData.salary_currency,
-        salary_type: formData.salary_type, // ✅ Ensure salary_type is saved
+        salary_type: formData.salary_type,
         status: formData.status,
         is_featured: formData.is_featured,
         is_urgent: formData.is_urgent,
@@ -727,19 +792,19 @@ export default function EditJobPage() {
         }
       }
 
-      addSuccess('✅ Job updated successfully!');
+      addSuccess('✅ Job and categories updated successfully!');
       router.push('/admin/jobs');
 
     } catch (error: any) {
       console.error('❌ Error updating job:', error);
-      
+
       let errorMessage = 'Failed to update job';
       if (error.code === '23505') {
         errorMessage = 'A job with this slug already exists. Please change the title.';
       } else if (error.message) {
         errorMessage = error.message;
       }
-      
+
       addError(errorMessage);
     } finally {
       setIsSubmitting(false);
@@ -904,14 +969,19 @@ export default function EditJobPage() {
 
           {/* Progress Bar */}
           <div className="w-full h-1.5 bg-muted/30 rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-gradient-to-r from-primary to-primary/70 transition-all duration-500 rounded-full"
+            <div
+              className={cn(
+                "h-full transition-all duration-500 rounded-full",
+                formProgress === 100
+                  ? "bg-gradient-to-r from-emerald-500 to-emerald-400"
+                  : "bg-gradient-to-r from-primary to-primary/70"
+              )}
               style={{ width: `${formProgress}%` }}
             />
           </div>
 
           {isPreviewMode ? (
-            // Preview Mode - Updated with salary suffix
+            // Preview Mode
             <Card className="p-8 rounded-3xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl">
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
@@ -1469,7 +1539,7 @@ export default function EditJobPage() {
                               Add
                             </Button>
                           </div>
-                          
+
                           <button
                             type="button"
                             onClick={() => setShowSuggestions(!showSuggestions)}
@@ -1496,8 +1566,14 @@ export default function EditJobPage() {
 
                         <div>
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Categories
+                            Categories <span className="text-destructive">*</span>
                           </label>
+                          {formErrors.category_ids && (
+                            <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                              <AlertCircle className="h-3 w-3" />
+                              {formErrors.category_ids}
+                            </p>
+                          )}
                           <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-muted/20 border border-border/50 mt-1.5">
                             {categories.map((category) => {
                               const isSelected = formData.category_ids.includes(category.id);
@@ -1535,8 +1611,14 @@ export default function EditJobPage() {
 
                         <div>
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Countries Hiring From
+                            Countries Hiring From <span className="text-destructive">*</span>
                           </label>
+                          {formErrors.countries && (
+                            <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                              <AlertCircle className="h-3 w-3" />
+                              {formErrors.countries}
+                            </p>
+                          )}
                           <div className="flex flex-wrap gap-1.5 mt-2 p-3 rounded-xl bg-muted/20 border border-border/50 min-h-[40px]">
                             {formData.countries.map((country) => (
                               <span
@@ -2057,5 +2139,17 @@ export default function EditJobPage() {
         </DialogContent>
       </Dialog>
     </TooltipProvider>
+  );
+}
+
+// ============================================
+// EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function EditJobPage() {
+  return (
+    <ErrorBoundary variant="default" showReport>
+      <EditJobPageContent />
+    </ErrorBoundary>
   );
 }

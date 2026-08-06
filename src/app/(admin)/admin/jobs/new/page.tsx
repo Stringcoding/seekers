@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -73,7 +73,6 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
-// ✅ Use ChoicesSelect instead of shadcn Select
 import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Tabs,
@@ -99,6 +98,7 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+import ErrorBoundary from '@/components/shared/error-boundary';
 
 // ============================================
 // TYPES - MATCHING YOUR EXACT SCHEMA
@@ -315,7 +315,7 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
 // COMPONENT
 // ============================================
 
-export default function NewJobPage() {
+function NewJobPageContent() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -334,6 +334,7 @@ export default function NewJobPage() {
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [showHelp, setShowHelp] = useState<Record<string, boolean>>({});
   const [formProgress, setFormProgress] = useState(0);
+  const [isDirty, setIsDirty] = useState(false);
 
   const [formData, setFormData] = useState<JobFormData>({
     title: '',
@@ -401,6 +402,68 @@ export default function NewJobPage() {
     const filledCount = requiredFields.filter(f => f && f.trim && f.trim().length > 0).length;
     const progress = Math.round((filledCount / requiredFields.length) * 100);
     setFormProgress(progress);
+  }, [formData]);
+
+  // ============================================
+  // UNSAVED CHANGES WARNING
+  // ============================================
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty) {
+        e.preventDefault();
+        e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
+  // Track form changes
+  useEffect(() => {
+    const initialData = {
+      title: '',
+      slug: '',
+      description: '',
+      requirements: '',
+      responsibilities: '',
+      benefits: '',
+      company_id: '',
+      location: '',
+      is_remote: true,
+      countries: ['Worldwide'],
+      employment_type: 'contract',
+      experience_level: '',
+      salary_min: null,
+      salary_max: null,
+      salary_currency: 'USD',
+      salary_type: 'hourly',
+      status: 'draft',
+      is_featured: false,
+      is_urgent: false,
+      expires_at: null,
+      application_deadline: null,
+      application_url: '',
+      referral_url: '',
+      reference_id: '',
+      estimated_application_time: null,
+      payment_type: 'fixed',
+      project_type: 'one-time',
+      duration: '',
+      required_skills: [],
+      category: [],
+      category_ids: [],
+      job_type: '',
+      min_education: '',
+      visa_sponsorship: false,
+      team_size: '',
+      reporting_to: '',
+      interview_process: '',
+    };
+
+    const hasChanges = JSON.stringify(formData) !== JSON.stringify(initialData);
+    setIsDirty(hasChanges);
   }, [formData]);
 
   const fetchData = async () => {
@@ -551,11 +614,12 @@ export default function NewJobPage() {
   };
 
   // ============================================
-  // 🚀 handleSubmit WITH DATABASE FUNCTIONS
+  // SUBMIT JOB - FIXED: Removed RPC calls
   // ============================================
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitJob = async (data: JobFormData, publish: boolean = false) => {
+    const status = publish ? 'published' : 'draft';
+    const submitData = { ...data, status };
 
     if (!validateForm()) {
       addError('Please fix the errors before submitting');
@@ -565,104 +629,60 @@ export default function NewJobPage() {
     setIsSubmitting(true);
 
     try {
-      // ✅ 1. Check if slug exists using database function
-      const { data: isAvailable, error: slugError } = await supabase
-        .rpc('is_job_slug_available', {
-          slug_text: formData.slug,
-          exclude_job_id: null
-        });
+      // ✅ Check if slug exists using direct query (removed RPC)
+      const { data: existing, error: checkError } = await supabase
+        .from('jobs')
+        .select('slug')
+        .eq('slug', submitData.slug)
+        .maybeSingle();
 
-      if (slugError) {
-        console.error('Slug check error:', slugError);
-        const { data: existing, error: checkError } = await supabase
-          .from('jobs')
-          .select('slug')
-          .eq('slug', formData.slug)
-          .maybeSingle();
+      if (checkError) throw checkError;
 
-        if (checkError) throw checkError;
-
-        if (existing) {
-          setFormErrors({ slug: 'A job with this slug already exists' });
-          setIsSubmitting(false);
-          return;
-        }
-      } else if (!isAvailable) {
+      if (existing) {
         setFormErrors({ slug: 'A job with this slug already exists' });
         setIsSubmitting(false);
         return;
       }
 
-      // ✅ 2. Validate categories if selected
-      if (formData.category_ids.length > 0) {
-        const { data: isValid, error: validateError } = await supabase
-          .rpc('validate_job_categories', {
-            category_ids: formData.category_ids
-          });
-
-        if (validateError) {
-          console.warn('Category validation error:', validateError);
-        } else if (!isValid) {
-          addError('One or more selected categories are invalid');
-          setIsSubmitting(false);
-          return;
-        }
-      }
-
-      // ✅ 3. Validate status transition
-      const { data: isValidTransition, error: transitionError } = await supabase
-        .rpc('validate_job_status_transition', {
-          old_status: 'draft',
-          new_status: formData.status
-        });
-
-      if (transitionError) {
-        console.warn('Status transition validation error:', transitionError);
-      } else if (!isValidTransition) {
-        addError('Invalid status transition');
-        setIsSubmitting(false);
-        return;
-      }
-
       const jobData = {
-        title: formData.title.trim(),
-        slug: formData.slug.trim(),
-        description: formData.description.trim() || null,
-        requirements: formData.requirements.trim() || null,
-        responsibilities: formData.responsibilities.trim() || null,
-        benefits: formData.benefits.trim() || null,
-        company_id: formData.company_id,
-        location: formData.location.trim() || null,
-        is_remote: formData.is_remote,
-        countries: formData.countries.length > 0 ? formData.countries : ['Worldwide'],
-        employment_type: formData.employment_type,
-        experience_level: formData.experience_level || null,
-        salary_min: formData.salary_min,
-        salary_max: formData.salary_max,
-        salary_currency: formData.salary_currency,
-        salary_type: formData.salary_type,
-        status: formData.status,
-        is_featured: formData.is_featured,
-        is_urgent: formData.is_urgent,
-        is_active: formData.status === 'published' || formData.status === 'pending',
+        title: submitData.title.trim(),
+        slug: submitData.slug.trim(),
+        description: submitData.description.trim() || null,
+        requirements: submitData.requirements.trim() || null,
+        responsibilities: submitData.responsibilities.trim() || null,
+        benefits: submitData.benefits.trim() || null,
+        company_id: submitData.company_id,
+        location: submitData.location.trim() || null,
+        is_remote: submitData.is_remote,
+        countries: submitData.countries.length > 0 ? submitData.countries : ['Worldwide'],
+        employment_type: submitData.employment_type,
+        experience_level: submitData.experience_level || null,
+        salary_min: submitData.salary_min,
+        salary_max: submitData.salary_max,
+        salary_currency: submitData.salary_currency,
+        salary_type: submitData.salary_type,
+        status: submitData.status,
+        is_featured: submitData.is_featured,
+        is_urgent: submitData.is_urgent,
+        is_active: submitData.status === 'published' || submitData.status === 'pending',
         posted_at: new Date().toISOString(),
-        expires_at: formData.expires_at || null,
-        application_deadline: formData.application_deadline || null,
-        application_url: formData.application_url.trim() || null,
-        referral_url: formData.referral_url.trim() || null,
-        reference_id: formData.reference_id.trim() || null,
-        estimated_application_time: formData.estimated_application_time,
-        payment_type: formData.payment_type || null,
-        project_type: formData.project_type || null,
-        duration: formData.duration || null,
-        required_skills: formData.required_skills.length > 0 ? formData.required_skills : null,
-        category: formData.category.length > 0 ? formData.category : null,
+        expires_at: submitData.expires_at || null,
+        application_deadline: submitData.application_deadline || null,
+        application_url: submitData.application_url.trim() || null,
+        referral_url: submitData.referral_url.trim() || null,
+        reference_id: submitData.reference_id.trim() || null,
+        estimated_application_time: submitData.estimated_application_time,
+        payment_type: submitData.payment_type || null,
+        project_type: submitData.project_type || null,
+        duration: submitData.duration || null,
+        required_skills: submitData.required_skills.length > 0 ? submitData.required_skills : null,
+        category: submitData.category.length > 0 ? submitData.category : null,
         posted_by: user?.id,
         views_count: 0,
         applications_count: 0,
       };
 
-      const { data, error } = await supabase
+      const { data: result, error } = await supabase
         .from('jobs')
         .insert(jobData)
         .select()
@@ -673,9 +693,10 @@ export default function NewJobPage() {
         throw error;
       }
 
-      if (formData.category_ids.length > 0 && data) {
-        const categoryLinks = formData.category_ids.map(categoryId => ({
-          job_id: data.id,
+      // Link categories
+      if (submitData.category_ids.length > 0 && result) {
+        const categoryLinks = submitData.category_ids.map(categoryId => ({
+          job_id: result.id,
           category_id: categoryId
         }));
 
@@ -688,7 +709,7 @@ export default function NewJobPage() {
         }
       }
 
-      addSuccess('✅ Job created successfully!');
+      addSuccess(`✅ Job ${status === 'published' ? 'published' : 'created as draft'} successfully!`);
       router.push('/admin/jobs');
 
     } catch (error: any) {
@@ -707,13 +728,24 @@ export default function NewJobPage() {
     }
   };
 
+  // ============================================
+  // HANDLE SUBMIT - FIXED: Proper form submission
+  // ============================================
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const isPublish = formData.status === 'published';
+    await submitJob(formData, isPublish);
+  };
+
+  // ============================================
+  // HANDLE SAVE DRAFT - FIXED: No setTimeout hack
+  // ============================================
+
   const handleSaveDraft = async () => {
-    setFormData(prev => ({ ...prev, status: 'draft' }));
-    const draftEvent = new Event('submit') as any;
-    draftEvent.preventDefault = () => { };
-    setTimeout(() => {
-      handleSubmit(draftEvent);
-    }, 100);
+    // Update status to draft and submit
+    const draftData = { ...formData, status: 'draft' };
+    await submitJob(draftData, false);
   };
 
   // Loading state
@@ -801,6 +833,11 @@ export default function NewJobPage() {
                     )} />
                     {formProgress}% complete
                   </Badge>
+                  {isDirty && (
+                    <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-500 border-amber-500/20">
+                      Unsaved changes
+                    </Badge>
+                  )}
                 </p>
               </div>
             </div>
@@ -1035,7 +1072,6 @@ export default function NewJobPage() {
                                 Select the organization responsible for publishing this job listing.
                               </p>
                             )}
-                            {/* Native Select enhanced with explicit styling and high contrast options */}
                             <select
                               value={formData.company_id}
                               onChange={(e) => handleFormChange('company_id', e.target.value)}
@@ -1164,7 +1200,6 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Listing Status
                             </label>
-                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
                               value={formData.status}
                               onChange={(value) => handleFormChange('status', value)}
@@ -1247,7 +1282,6 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Employment Type <span className="text-destructive">*</span>
                             </label>
-                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
                               value={formData.employment_type}
                               onChange={(value) => handleFormChange('employment_type', value)}
@@ -1267,7 +1301,6 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Experience Level
                             </label>
-                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
                               value={formData.experience_level}
                               onChange={(value) => handleFormChange('experience_level', value)}
@@ -1507,7 +1540,6 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Payment Type
                             </label>
-                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
                               value={formData.payment_type}
                               onChange={(value) => handleFormChange('payment_type', value)}
@@ -1524,7 +1556,6 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Project Type
                             </label>
-                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
                               value={formData.project_type}
                               onChange={(value) => handleFormChange('project_type', value)}
@@ -1541,7 +1572,6 @@ export default function NewJobPage() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Estimated Duration
                             </label>
-                            {/* ✅ REPLACED with ChoicesSelect */}
                             <ChoicesSelect
                               value={formData.duration}
                               onChange={(value) => handleFormChange('duration', value)}
@@ -1594,7 +1624,6 @@ export default function NewJobPage() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Currency
                           </label>
-                          {/* ✅ REPLACED with ChoicesSelect */}
                           <ChoicesSelect
                             value={formData.salary_currency}
                             onChange={(value) => handleFormChange('salary_currency', value)}
@@ -1622,7 +1651,7 @@ export default function NewJobPage() {
                               )}
                               placeholder="30"
                               min="0"
-                              step="1"  // ✅ Allows any number
+                              step="1"
                             />
                           </div>
                           <div>
@@ -1651,7 +1680,6 @@ export default function NewJobPage() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Pay Period / Type
                           </label>
-                          {/* ✅ REPLACED with ChoicesSelect */}
                           <ChoicesSelect
                             value={formData.salary_type}
                             onChange={(value) => handleFormChange('salary_type', value)}
@@ -1686,7 +1714,6 @@ export default function NewJobPage() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Minimum Education Level
                           </label>
-                          {/* ✅ REPLACED with ChoicesSelect */}
                           <ChoicesSelect
                             value={formData.min_education}
                             onChange={(value) => handleFormChange('min_education', value)}
@@ -1703,7 +1730,6 @@ export default function NewJobPage() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Team Size
                           </label>
-                          {/* ✅ REPLACED with ChoicesSelect */}
                           <ChoicesSelect
                             value={formData.team_size}
                             onChange={(value) => handleFormChange('team_size', value)}
@@ -1852,6 +1878,11 @@ export default function NewJobPage() {
                       Ready to Publish
                     </Badge>
                   )}
+                  {isDirty && (
+                    <Badge variant="outline" className="text-xs px-3 py-1 rounded-full bg-amber-500/10 text-amber-500 border-amber-500/20">
+                      Unsaved changes
+                    </Badge>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
@@ -1894,5 +1925,17 @@ export default function NewJobPage() {
         </div>
       </div>
     </TooltipProvider>
+  );
+}
+
+// ============================================
+// EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function NewJobPage() {
+  return (
+    <ErrorBoundary variant="default" showReport>
+      <NewJobPageContent />
+    </ErrorBoundary>
   );
 }

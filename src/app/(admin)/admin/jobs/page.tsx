@@ -46,8 +46,8 @@ import {
   Link2,
   Tags,
   Bookmark,
-Archive,
-Settings
+  Archive,
+  Settings
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -79,6 +79,7 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+import ErrorBoundary from '@/components/shared/error-boundary';
 
 // ============================================
 // TYPES
@@ -220,7 +221,7 @@ const getSalaryTypeLabel = (type?: string | null): string => {
 
 const formatSalary = (job: Job) => {
   let salaryDisplay = 'Competitive';
-  
+
   if (job.salary_min && job.salary_max) {
     const currency = job.salary_currency || '$';
     salaryDisplay = `${currency} ${job.salary_min.toLocaleString()} - ${currency} ${job.salary_max.toLocaleString()}`;
@@ -231,7 +232,7 @@ const formatSalary = (job: Job) => {
     const currency = job.salary_currency || '$';
     salaryDisplay = `Up to ${currency} ${job.salary_max.toLocaleString()}`;
   }
-  
+
   const suffix = getSalaryTypeLabel(job.salary_type);
   return suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
 };
@@ -240,7 +241,7 @@ const formatSalary = (job: Job) => {
 // COMPONENT
 // ============================================
 
-export default function AdminJobsPage() {
+function AdminJobsPageContent() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -330,6 +331,22 @@ export default function AdminJobsPage() {
     fetchCountries();
   }, [isAdmin]);
 
+  // ============================================
+  // UNSAVED CHANGES WARNING
+  // ============================================
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (editingId) {
+        e.preventDefault();
+        e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [editingId]);
+
   const fetchCountries = async () => {
     try {
       const { data, error } = await supabase
@@ -380,7 +397,7 @@ export default function AdminJobsPage() {
         total_views: data.reduce((sum: number, j: any) => sum + (j.views_count || 0), 0),
         new_today: data.filter((j: any) => new Date(j.posted_at) >= today).length,
         new_this_week: data.filter((j: any) => new Date(j.posted_at) >= weekAgo).length,
-        expiring_soon: data.filter((j: any) => 
+        expiring_soon: data.filter((j: any) =>
           j.expires_at && new Date(j.expires_at) <= threeDaysFromNow && new Date(j.expires_at) >= now
         ).length,
         expired: data.filter((j: any) => j.expires_at && new Date(j.expires_at) < now).length,
@@ -389,6 +406,7 @@ export default function AdminJobsPage() {
       setStats(statsData);
     } catch (error) {
       console.error('Error fetching stats:', error);
+      // Silent fail for stats - non-critical
     }
   }, [supabase]);
 
@@ -476,7 +494,7 @@ export default function AdminJobsPage() {
         }
       }
 
-      // Apply sorting - FIXED: removed nullsLast
+      // Apply sorting
       switch (sortBy) {
         case 'newest':
           query = query.order('posted_at', { ascending: sortOrder === 'asc' });
@@ -554,7 +572,7 @@ export default function AdminJobsPage() {
     addSuccess('Jobs refreshed');
   };
 
-  // Handle CSV Export
+  // Handle CSV Export - ✅ FIXED: added salary_type
   const handleExportCSV = async () => {
     setIsExporting(true);
     try {
@@ -568,6 +586,7 @@ export default function AdminJobsPage() {
           salary_min,
           salary_max,
           salary_currency,
+          salary_type,
           is_remote,
           status,
           posted_at,
@@ -578,13 +597,14 @@ export default function AdminJobsPage() {
 
       if (error) throw error;
 
-      const headers = ['Title', 'Company', 'Location', 'Type', 'Salary', 'Remote', 'Status', 'Posted', 'Applications', 'Views', 'Has Referral'];
+      const headers = ['Title', 'Company', 'Location', 'Type', 'Salary', 'Salary Type', 'Remote', 'Status', 'Posted', 'Applications', 'Views', 'Has Referral'];
       const rows = (data || []).map((job: any) => [
         job.title,
         job.companies?.name || 'Unknown',
         job.location || 'Remote',
         job.employment_type || 'N/A',
         job.salary_min && job.salary_max ? `${job.salary_currency}${job.salary_min}-${job.salary_max}` : 'Competitive',
+        job.salary_type || 'hourly',
         job.is_remote ? 'Yes' : 'No',
         job.status || 'draft',
         new Date(job.posted_at).toLocaleDateString(),
@@ -711,7 +731,7 @@ export default function AdminJobsPage() {
     return Object.keys(errors).length === 0;
   };
 
-  // Handle update job
+  // Handle update job - ✅ FIXED: added salary_type
   const handleUpdate = async (id: string) => {
     if (!validateForm()) return;
     setIsSubmitting(true);
@@ -739,6 +759,7 @@ export default function AdminJobsPage() {
         company_id: formData.company_id,
         employment_type: formData.employment_type,
         status: formData.status,
+        salary_type: formData.salary_type || 'hourly',
         is_active: formData.status === 'published',
         updated_at: new Date().toISOString(),
       };
@@ -881,6 +902,7 @@ export default function AdminJobsPage() {
     setFormErrors({});
   };
 
+  // ✅ FIXED: startEditing now includes salary_type
   const startEditing = (job: Job) => {
     setEditingId(job.id);
     setFormData({
@@ -889,6 +911,7 @@ export default function AdminJobsPage() {
       company_id: job.company_id,
       employment_type: job.employment_type,
       status: job.status,
+      salary_type: job.salary_type || 'hourly',
     });
     setFormErrors({});
   };
@@ -953,10 +976,9 @@ export default function AdminJobsPage() {
     return found?.label || level;
   };
 
-  // ✅ UPDATED: formatSalary now includes suffix
   const formatSalaryWithSuffix = (job: Job) => {
     let salaryDisplay = 'Competitive';
-    
+
     if (job.salary_min && job.salary_max) {
       const currency = job.salary_currency || '$';
       salaryDisplay = `${currency} ${job.salary_min.toLocaleString()} - ${currency} ${job.salary_max.toLocaleString()}`;
@@ -967,7 +989,7 @@ export default function AdminJobsPage() {
       const currency = job.salary_currency || '$';
       salaryDisplay = `Up to ${currency} ${job.salary_max.toLocaleString()}`;
     }
-    
+
     const suffix = getSalaryTypeLabel(job.salary_type);
     return suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
   };
@@ -1200,7 +1222,7 @@ export default function AdminJobsPage() {
                   <RefreshCw className="h-3.5 w-3.5 mr-2" />
                   Restore
                 </DropdownMenuItem>
-                <DropdownMenuItem 
+                <DropdownMenuItem
                   onClick={() => handleBulkAction('delete')}
                   className="text-destructive focus:text-destructive"
                 >
@@ -1410,7 +1432,7 @@ export default function AdminJobsPage() {
               </div>
 
               {editingId === job.id ? (
-                /* Edit Mode */
+                /* Edit Mode - ✅ FIXED: added salary_type */
                 <div className="space-y-4">
                   <div className="text-xs font-bold text-primary flex items-center gap-1 pb-2 border-b border-white/10">
                     <Edit className="h-3.5 w-3.5" /> Editing Job
@@ -1447,7 +1469,7 @@ export default function AdminJobsPage() {
                     </select>
                     {formErrors.company_id && <p className="text-[11px] text-destructive mt-1">{formErrors.company_id}</p>}
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     <div>
                       <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Type</label>
                       <select
@@ -1470,6 +1492,20 @@ export default function AdminJobsPage() {
                         {JOB_STATUSES.map((s) => (
                           <option key={s.value} value={s.value}>{s.label}</option>
                         ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Salary Type</label>
+                      <select
+                        value={formData.salary_type || 'hourly'}
+                        onChange={(e) => handleFormChange('salary_type', e.target.value)}
+                        className="w-full rounded-xl border border-white/10 bg-background/50 px-2 py-1.5 text-xs"
+                      >
+                        <option value="hourly">Hourly (/hr)</option>
+                        <option value="yearly">Yearly (/yr)</option>
+                        <option value="monthly">Monthly (/mo)</option>
+                        <option value="per-project">Per Project</option>
+                        <option value="per-task">Per Task</option>
                       </select>
                     </div>
                   </div>
@@ -1558,7 +1594,7 @@ export default function AdminJobsPage() {
                       )}
                     </div>
 
-                    {/* Meta Info - UPDATED with salary suffix */}
+                    {/* Meta Info */}
                     <div className="grid grid-cols-2 gap-1 text-xs text-muted-foreground">
                       <div className="flex items-center gap-1.5 truncate">
                         <MapPin className="h-3.5 w-3.5 text-primary/70 flex-shrink-0" />
@@ -1990,5 +2026,17 @@ export default function AdminJobsPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// ============================================
+// EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function AdminJobsPage() {
+  return (
+    <ErrorBoundary variant="default" showReport>
+      <AdminJobsPageContent />
+    </ErrorBoundary>
   );
 }
