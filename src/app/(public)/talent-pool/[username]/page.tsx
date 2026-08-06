@@ -35,10 +35,13 @@ import {
   AtSign,
   Hash,
   Link as LinkIcon,
+  Send,
 
 } from 'lucide-react';
-import {   FaLinkedin,
-  FaGithub, FaTwitter, FaInstagram, FaYoutube, } from 'react-icons/fa'
+import {
+  FaLinkedin,
+  FaGithub, FaTwitter, FaInstagram, FaYoutube,
+} from 'react-icons/fa'
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -683,7 +686,7 @@ function TalentProfileContent() {
                               rel="noopener noreferrer"
                               className="p-2 rounded-xl bg-muted/30 border border-border/60 hover:bg-primary/10 hover:border-primary/30 transition-all text-muted-foreground hover:text-primary"
                             >
-                              <Linkedin className="h-4 w-4" />
+                              <FaLinkedin className="h-4 w-4" />
                             </a>
                           </TooltipTrigger>
                           <TooltipContent>LinkedIn</TooltipContent>
@@ -698,7 +701,7 @@ function TalentProfileContent() {
                               rel="noopener noreferrer"
                               className="p-2 rounded-xl bg-muted/30 border border-border/60 hover:bg-primary/10 hover:border-primary/30 transition-all text-muted-foreground hover:text-primary"
                             >
-                              <Github className="h-4 w-4" />
+                              <FaGithub className="h-4 w-4" />
                             </a>
                           </TooltipTrigger>
                           <TooltipContent>GitHub</TooltipContent>
@@ -1043,7 +1046,7 @@ function TalentProfileContent() {
                 <Input
                   placeholder="e.g. Opportunity at [Company]"
                   value={contactSubject}
-                  onChange={(e) => setContactSubject(e.target.value)}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setContactSubject(e.target.value)}
                   className="rounded-xl bg-background/50 border-border/60"
                 />
               </div>

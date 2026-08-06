@@ -4,10 +4,12 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  List,
   MoreVertical,
   Trash2,
   // ✅ CORRECT
   Users as UsersIcon,
+  Grid3x3,
   Search,
   Filter,
   Download,
@@ -769,7 +771,7 @@ function AdminTalentPoolContent() {
             <Card className="p-4 bg-card/60 backdrop-blur-xl border border-border/40 rounded-2xl shadow-xl shadow-black/5 flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold text-muted-foreground">Total</p>
-                <Users className="h-4 w-4 text-muted-foreground" />
+                <UsersIcon className="h-4 w-4 text-muted-foreground" />
               </div>
               <p className="text-xl sm:text-2xl font-extrabold mt-2">{stats.total}</p>
             </Card>
@@ -1416,7 +1418,7 @@ function TalentPoolTableView({
               <tr>
                 <td colSpan={9} className="px-4 py-16 text-center">
                   <div className="flex flex-col items-center gap-2">
-                    <Users className="h-10 w-10 text-muted-foreground/40" />
+                    <UsersIcon className="h-10 w-10 text-muted-foreground/40" />
                     <p className="text-sm font-bold">No talent pool entries found</p>
                     <p className="text-xs text-muted-foreground">Try adjusting your filters or search criteria</p>
                   </div>
@@ -1547,7 +1549,7 @@ function TalentPoolGridView({
         ))
       ) : (
         <div className="col-span-full py-16 text-center">
-          <Users className="h-10 w-10 text-muted-foreground/40 mx-auto" />
+          <UsersIcon className="h-10 w-10 text-muted-foreground/40 mx-auto" />
           <p className="text-sm font-bold mt-2">No entries found</p>
           <p className="text-xs text-muted-foreground">Try adjusting your filters or search terms</p>
         </div>
