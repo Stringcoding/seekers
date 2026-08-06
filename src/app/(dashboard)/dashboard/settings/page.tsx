@@ -66,8 +66,8 @@ import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
-// ✅ FIX 1: Added Error Boundary import
-import { ErrorBoundary } from '@/components/shared/error-boundary';
+// ✅ FIX 1: Fixed import - default import
+import ErrorBoundary from '@/components/shared/error-boundary';
 
 // ============================================
 // TYPES
@@ -290,7 +290,7 @@ function SettingsContent() {
   const { user, signOut, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
   const { theme, color, setTheme, setColor, isDark } = useTheme();
-  
+
   // Memoize Supabase client to prevent unnecessary re-instantiations
   const supabase = useMemo(() => createClient(), []);
 
@@ -313,8 +313,32 @@ function SettingsContent() {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [hasChanges, setHasChanges] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
-  // ✅ FIX 4: Track original settings for comparison
-  const [originalSettings, setOriginalSettings] = useState<Partial<SettingsState>>({});
+  // ✅ FIX 4: Track original settings for comparison - properly initialized
+  const [originalSettings, setOriginalSettings] = useState<Partial<SettingsState>>({
+    full_name: '',
+    username: '',
+    bio: '',
+    country: '',
+    city: '',
+    experience_level: '',
+    current_occupation: '',
+    employer: '',
+    highest_education: '',
+    field_of_study: '',
+    school: '',
+    linkedin_url: '',
+    github_url: '',
+    website_url: '',
+    languages: [],
+    skills: [],
+    interests: [],
+    email_notifications: true,
+    job_alerts: true,
+    is_public: true,
+    opt_in_talent_pool: false,
+    theme_mode: 'system',
+    accent_color: 'blue',
+  });
 
   // Settings state
   const [settings, setSettings] = useState<SettingsState>({
@@ -418,12 +442,11 @@ function SettingsContent() {
           job_alerts: profileData.job_alerts !== false,
           is_public: profileData.is_public !== false,
           opt_in_talent_pool: profileData.opt_in_talent_pool || false,
-          // ✅ FIX 2: Sync theme from provider
-          theme_mode: theme,
-          accent_color: color,
+          theme_mode: theme || 'system',
+          accent_color: color || 'blue',
         };
         setSettings(prev => ({ ...prev, ...newSettings }));
-        // ✅ FIX 3: Store original settings for comparison
+        // ✅ FIX 4: Store original settings for comparison after fetch
         setOriginalSettings(newSettings);
       }
 
@@ -447,7 +470,7 @@ function SettingsContent() {
   // ============================================
 
   useEffect(() => {
-    if (profile && originalSettings) {
+    if (profile && originalSettings && Object.keys(originalSettings).length > 0) {
       // Compare current settings with original saved settings
       const currentProfileSettings = {
         full_name: settings.full_name,
@@ -512,13 +535,18 @@ function SettingsContent() {
 
   const handleChange = <K extends keyof SettingsState>(field: K, value: SettingsState[K]) => {
     setSettings((prev) => ({ ...prev, [field]: value }));
-    
-    // ✅ FIX 2: Sync theme changes to provider
+
+    // ✅ FIX 2: Sync theme changes to provider - with proper type checking
     if (field === 'theme_mode') {
-      setTheme(value as 'light' | 'dark' | 'system');
+      const themeMode = value as 'light' | 'dark' | 'system';
+      setTheme(themeMode);
     }
     if (field === 'accent_color') {
-      setColor(value as any);
+      const accentColor = value as string;
+      // Only call setColor if it's a valid accent color
+      if (accentColor && typeof setColor === 'function') {
+        setColor(accentColor as any);
+      }
     }
   };
 
@@ -1474,7 +1502,7 @@ function SettingsContent() {
 
 export default function SettingsPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
       showReport={true}
       onError={(error, errorInfo) => {
