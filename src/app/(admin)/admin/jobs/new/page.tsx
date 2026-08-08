@@ -73,7 +73,6 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Tabs,
   TabsContent,
@@ -1072,23 +1071,22 @@ function NewJobPageContent() {
                                 Select the organization responsible for publishing this job listing.
                               </p>
                             )}
-                            {/* ✅ REPLACED WITH CHOICESSELECT */}
-                            <ChoicesSelect
+                            {/* ✅ NATIVE SELECT - Matching Edit Job style */}
+                            <select
                               value={formData.company_id}
-                              onChange={(value) => handleFormChange('company_id', value)}
-                              options={[
-                                { value: '', label: 'Select a company...' },
-                                ...companies.map((company) => ({
-                                  value: company.id,
-                                  label: company.is_verified ? `✓ ${company.name}` : company.name,
-                                })),
-                              ]}
-                              placeholder="Select a company..."
+                              onChange={(e) => handleFormChange('company_id', e.target.value)}
                               className={cn(
-                                'h-12 w-full rounded-2xl bg-background/60 border-white/10 text-sm font-medium',
+                                'mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer',
                                 formErrors.company_id && 'border-destructive'
                               )}
-                            />
+                            >
+                              <option value="">Select a company...</option>
+                              {companies.map((company) => (
+                                <option key={company.id} value={company.id}>
+                                  {company.is_verified ? '✓ ' : ''}{company.name}
+                                </option>
+                              ))}
+                            </select>
                             {formErrors.company_id && (
                               <p className="text-xs text-destructive mt-1.5 flex items-center gap-1 font-medium">
                                 <AlertCircle className="h-3.5 w-3.5" />
@@ -1202,17 +1200,18 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Listing Status
                             </label>
-                            {/* ✅ ALREADY USING CHOICESSELECT */}
-                            <ChoicesSelect
+                            {/* ✅ NATIVE SELECT */}
+                            <select
                               value={formData.status}
-                              onChange={(value) => handleFormChange('status', value)}
-                              options={JOB_STATUSES.map((s) => ({
-                                value: s.value,
-                                label: `${s.icon} ${s.label}`,
-                              }))}
-                              placeholder="Select status..."
-                              className="h-12 w-full"
-                            />
+                              onChange={(e) => handleFormChange('status', e.target.value)}
+                              className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                            >
+                              {JOB_STATUSES.map((status) => (
+                                <option key={status.value} value={status.value}>
+                                  {status.icon} {status.label}
+                                </option>
+                              ))}
+                            </select>
                           </div>
 
                           <div>
@@ -1285,17 +1284,21 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Employment Type <span className="text-destructive">*</span>
                             </label>
-                            {/* ✅ ALREADY USING CHOICESSELECT */}
-                            <ChoicesSelect
+                            {/* ✅ NATIVE SELECT */}
+                            <select
                               value={formData.employment_type}
-                              onChange={(value) => handleFormChange('employment_type', value)}
-                              options={EMPLOYMENT_TYPES.map((t) => ({
-                                value: t.value,
-                                label: `${t.icon} ${t.label}`,
-                              }))}
-                              placeholder="Select employment type..."
-                              className="h-12 w-full"
-                            />
+                              onChange={(e) => handleFormChange('employment_type', e.target.value)}
+                              className={cn(
+                                'mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer',
+                                formErrors.employment_type && 'border-destructive'
+                              )}
+                            >
+                              {EMPLOYMENT_TYPES.map((type) => (
+                                <option key={type.value} value={type.value}>
+                                  {type.icon} {type.label}
+                                </option>
+                              ))}
+                            </select>
                             {formErrors.employment_type && (
                               <p className="text-xs text-destructive mt-1 font-medium">{formErrors.employment_type}</p>
                             )}
@@ -1305,17 +1308,19 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Experience Level
                             </label>
-                            {/* ✅ ALREADY USING CHOICESSELECT */}
-                            <ChoicesSelect
+                            {/* ✅ NATIVE SELECT */}
+                            <select
                               value={formData.experience_level}
-                              onChange={(value) => handleFormChange('experience_level', value)}
-                              options={EXPERIENCE_LEVELS.map((l) => ({
-                                value: l.value,
-                                label: `${l.icon} ${l.label}`,
-                              }))}
-                              placeholder="Select experience level..."
-                              className="h-12 w-full"
-                            />
+                              onChange={(e) => handleFormChange('experience_level', e.target.value)}
+                              className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                            >
+                              <option value="">Select experience level...</option>
+                              {EXPERIENCE_LEVELS.map((level) => (
+                                <option key={level.value} value={level.value}>
+                                  {level.icon} {level.label}
+                                </option>
+                              ))}
+                            </select>
                           </div>
 
                           <div>
@@ -1545,51 +1550,55 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Payment Type
                             </label>
-                            {/* ✅ ALREADY USING CHOICESSELECT */}
-                            <ChoicesSelect
+                            {/* ✅ NATIVE SELECT */}
+                            <select
                               value={formData.payment_type}
-                              onChange={(value) => handleFormChange('payment_type', value)}
-                              options={PAYMENT_TYPES.map((t) => ({
-                                value: t.value,
-                                label: `${t.icon} ${t.label}`,
-                              }))}
-                              placeholder="Select payment type..."
-                              className="h-12 w-full"
-                            />
+                              onChange={(e) => handleFormChange('payment_type', e.target.value)}
+                              className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                            >
+                              {PAYMENT_TYPES.map((type) => (
+                                <option key={type.value} value={type.value}>
+                                  {type.icon} {type.label}
+                                </option>
+                              ))}
+                            </select>
                           </div>
 
                           <div>
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Project Type
                             </label>
-                            {/* ✅ ALREADY USING CHOICESSELECT */}
-                            <ChoicesSelect
+                            {/* ✅ NATIVE SELECT */}
+                            <select
                               value={formData.project_type}
-                              onChange={(value) => handleFormChange('project_type', value)}
-                              options={PROJECT_TYPES.map((t) => ({
-                                value: t.value,
-                                label: `${t.icon} ${t.label}`,
-                              }))}
-                              placeholder="Select project type..."
-                              className="h-12 w-full"
-                            />
+                              onChange={(e) => handleFormChange('project_type', e.target.value)}
+                              className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                            >
+                              {PROJECT_TYPES.map((type) => (
+                                <option key={type.value} value={type.value}>
+                                  {type.icon} {type.label}
+                                </option>
+                              ))}
+                            </select>
                           </div>
 
                           <div>
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Estimated Duration
                             </label>
-                            {/* ✅ ALREADY USING CHOICESSELECT */}
-                            <ChoicesSelect
+                            {/* ✅ NATIVE SELECT */}
+                            <select
                               value={formData.duration}
-                              onChange={(value) => handleFormChange('duration', value)}
-                              options={DURATION_OPTIONS.map((d) => ({
-                                value: d.value,
-                                label: d.label,
-                              }))}
-                              placeholder="Select duration..."
-                              className="h-12 w-full"
-                            />
+                              onChange={(e) => handleFormChange('duration', e.target.value)}
+                              className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                            >
+                              <option value="">Select duration...</option>
+                              {DURATION_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
                           </div>
 
                           <div>
@@ -1632,17 +1641,18 @@ function NewJobPageContent() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Currency
                           </label>
-                          {/* ✅ ALREADY USING CHOICESSELECT */}
-                          <ChoicesSelect
+                          {/* ✅ NATIVE SELECT */}
+                          <select
                             value={formData.salary_currency}
-                            onChange={(value) => handleFormChange('salary_currency', value)}
-                            options={CURRENCIES.map((c) => ({
-                              value: c.value,
-                              label: `${c.symbol} ${c.label}`,
-                            }))}
-                            placeholder="Select currency..."
-                            className="h-12 w-full"
-                          />
+                            onChange={(e) => handleFormChange('salary_currency', e.target.value)}
+                            className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                          >
+                            {CURRENCIES.map((currency) => (
+                              <option key={currency.value} value={currency.value}>
+                                {currency.symbol} {currency.label}
+                              </option>
+                            ))}
+                          </select>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
@@ -1689,17 +1699,18 @@ function NewJobPageContent() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Pay Period / Type
                           </label>
-                          {/* ✅ ALREADY USING CHOICESSELECT */}
-                          <ChoicesSelect
+                          {/* ✅ NATIVE SELECT */}
+                          <select
                             value={formData.salary_type}
-                            onChange={(value) => handleFormChange('salary_type', value)}
-                            options={SALARY_TYPES.map((t) => ({
-                              value: t.value,
-                              label: `${t.icon} ${t.label} (${t.suffix})`,
-                            }))}
-                            placeholder="Select salary type..."
-                            className="h-12 w-full"
-                          />
+                            onChange={(e) => handleFormChange('salary_type', e.target.value)}
+                            className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                          >
+                            {SALARY_TYPES.map((type) => (
+                              <option key={type.value} value={type.value}>
+                                {type.icon} {type.label} ({type.suffix})
+                              </option>
+                            ))}
+                          </select>
                           <p className="text-xs text-muted-foreground mt-2 font-medium">
                             Determines display suffix across job cards (e.g. $40/hr vs $50,000/yr)
                           </p>
@@ -1724,34 +1735,38 @@ function NewJobPageContent() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Minimum Education Level
                           </label>
-                          {/* ✅ ALREADY USING CHOICESSELECT */}
-                          <ChoicesSelect
+                          {/* ✅ NATIVE SELECT */}
+                          <select
                             value={formData.min_education}
-                            onChange={(value) => handleFormChange('min_education', value)}
-                            options={EDUCATION_LEVELS.map((l) => ({
-                              value: l.value,
-                              label: l.label,
-                            }))}
-                            placeholder="Select education level..."
-                            className="h-12 w-full"
-                          />
+                            onChange={(e) => handleFormChange('min_education', e.target.value)}
+                            className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                          >
+                            <option value="">Select education level...</option>
+                            {EDUCATION_LEVELS.map((level) => (
+                              <option key={level.value} value={level.value}>
+                                {level.label}
+                              </option>
+                            ))}
+                          </select>
                         </div>
 
                         <div>
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Team Size
                           </label>
-                          {/* ✅ ALREADY USING CHOICESSELECT */}
-                          <ChoicesSelect
+                          {/* ✅ NATIVE SELECT */}
+                          <select
                             value={formData.team_size}
-                            onChange={(value) => handleFormChange('team_size', value)}
-                            options={TEAM_SIZES.map((s) => ({
-                              value: s.value,
-                              label: `${s.label} members`,
-                            }))}
-                            placeholder="Select team size..."
-                            className="h-12 w-full"
-                          />
+                            onChange={(e) => handleFormChange('team_size', e.target.value)}
+                            className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                          >
+                            <option value="">Select team size...</option>
+                            {TEAM_SIZES.map((size) => (
+                              <option key={size.value} value={size.value}>
+                                {size.label} members
+                              </option>
+                            ))}
+                          </select>
                         </div>
 
                         <div className="pt-2">
