@@ -1,4 +1,4 @@
-// app/(admin)/admin/companies/[id]/edit/page.tsx
+// src/app/(admin)/admin/companies/[id]/edit/page.tsx
 
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -6,33 +6,49 @@ import { CompanyEditForm } from '@/components/admin/companies/company-edit-form'
 import { createClient } from '@/lib/supabase/server';
 
 // ============================================
-// METADATA - Dynamic based on company name
+// TYPES
 // ============================================
 
 interface EditCompanyPageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
-export async function generateMetadata({ params }: EditCompanyPageProps): Promise<Metadata> {
-  const supabase = await createClient(); // ✅ FIX: Added await
-  
+// ============================================
+// METADATA
+// ============================================
+
+export async function generateMetadata({
+  params,
+}: EditCompanyPageProps): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+
   try {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('companies')
       .select('name')
-      .eq('id', params.id)
+      .eq('id', id)
       .single();
 
+    if (error || !data) {
+      return {
+        title: 'Edit Company | Admin Dashboard',
+        description:
+          'Edit company details, verification status, and brand metadata.',
+      };
+    }
+
     return {
-      title: `Edit ${data?.name || 'Company'} | Admin Dashboard`,
-      description: `Edit ${data?.name || 'company'} details, verification status, and brand metadata.`,
+      title: `Edit ${data.name} | Admin Dashboard`,
+      description: `Edit ${data.name} details, verification status, and brand metadata.`,
     };
   } catch {
     return {
       title: 'Edit Company | Admin Dashboard',
-      description: 'Edit company details, verification status, and brand metadata.',
+      description:
+        'Edit company details, verification status, and brand metadata.',
     };
   }
 }
@@ -41,20 +57,34 @@ export async function generateMetadata({ params }: EditCompanyPageProps): Promis
 // PAGE COMPONENT
 // ============================================
 
-export default async function EditCompanyPage({ params }: EditCompanyPageProps) {
-  const supabase = await createClient(); // ✅ FIX: Added await
-  
-  // Verify company exists before rendering
-  const { data, error } = await supabase
+export default async function EditCompanyPage({
+  params,
+}: EditCompanyPageProps) {
+  const { id } = await params;
+
+  const supabase = await createClient();
+
+  // ============================================
+  // VERIFY COMPANY EXISTS
+  // ============================================
+
+  const { data: company, error } = await supabase
     .from('companies')
     .select('id, name')
-    .eq('id', params.id)
+    .eq('id', id)
     .single();
 
-  // If company not found, return 404
-  if (error || !data) {
+  // ============================================
+  // COMPANY NOT FOUND
+  // ============================================
+
+  if (error || !company) {
     notFound();
   }
 
-  return <CompanyEditForm companyId={params.id} />;
+  // ============================================
+  // RENDER EDIT FORM
+  // ============================================
+
+  return <CompanyEditForm companyId={company.id} />;
 }
