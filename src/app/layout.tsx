@@ -3,34 +3,36 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
+
 import { ThemeProvider } from '@/providers/theme-provider';
 import { AuthProvider } from '@/providers/auth-provider';
 import { CountryProvider } from '@/providers/country-provider';
 import { ToastProvider } from '@/providers/toast-provider';
-import { cn } from '@/lib/utils/cn';
 import { LayoutContent } from '@/components/layout/layout-content';
-import { Suspense } from 'react';
+import { cn } from '@/lib/utils/cn';
 
-// Primary font - Inter for body
+// Primary font
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
   display: 'swap',
 });
 
-// Secondary font - Plus Jakarta Sans for headings
+// Secondary font
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
   variable: '--font-plus-jakarta',
   display: 'swap',
 });
 
-// Advanced Metadata for SEO and Social Sharing
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://aiseeker.com'),
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || 'https://aiseeker.com'
+  ),
 
   title: {
-    default: 'AI Seeker - Find Premium Remote AI Training & Data Annotation Jobs',
+    default:
+      'AI Seeker - Find Premium Remote AI Training & Data Annotation Jobs',
     template: '%s | AI Seeker',
   },
 
@@ -61,6 +63,7 @@ export const metadata: Metadata = {
     ],
     apple: '/apple-touch-icon.png',
   },
+
   manifest: '/manifest.json',
 
   robots: {
@@ -115,11 +118,16 @@ export const metadata: Metadata = {
   },
 };
 
-// Viewport configuration for responsive design
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
+    {
+      media: '(prefers-color-scheme: light)',
+      color: '#ffffff',
+    },
+    {
+      media: '(prefers-color-scheme: dark)',
+      color: '#0a0a0a',
+    },
   ],
   width: 'device-width',
   initialScale: 1,
@@ -127,7 +135,6 @@ export const viewport: Viewport = {
   userScalable: true,
 };
 
-// JSON-LD Structured Data for Job Board
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
@@ -139,7 +146,8 @@ const jsonLd = {
     '@type': 'SearchAction',
     target: {
       '@type': 'EntryPoint',
-      urlTemplate: 'https://aiseeker.com/jobs?search={search_term_string}',
+      urlTemplate:
+        'https://aiseeker.com/jobs?search={search_term_string}',
     },
     'query-input': 'required name=search_term_string',
   },
@@ -150,18 +158,6 @@ const jsonLd = {
   ],
 };
 
-// ✅ FIX: Loading fallback for Suspense
-function RootLoadingFallback() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="flex flex-col items-center gap-4">
-        <div className="w-12 h-12 rounded-full border-4 border-primary/30 border-t-primary animate-spin" />
-        <p className="text-sm text-muted-foreground animate-pulse">Loading...</p>
-      </div>
-    </div>
-  );
-}
-
 export default function RootLayout({
   children,
 }: {
@@ -171,32 +167,36 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn(inter.variable, plusJakarta.variable, 'antialiased')}
+      className={cn(
+        inter.variable,
+        plusJakarta.variable,
+        'antialiased'
+      )}
     >
       <head>
-        {/* Structured Data */}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLd),
+          }}
         />
       </head>
 
       <body className="min-h-screen bg-background font-sans antialiased">
-        {/* ✅ FIX 1: Wrap everything in Suspense to prevent full page reloads */}
-        <Suspense fallback={<RootLoadingFallback />}>
-          {/* ✅ FIX 2: Key prop prevents re-mounting on navigation */}
-          <div key="app-root" className="min-h-screen">
-            <ThemeProvider defaultTheme="light" enableSystem={false}>
-              <AuthProvider>
-                <CountryProvider>
-                  <ToastProvider>
-                    <LayoutContent>{children}</LayoutContent>
-                  </ToastProvider>
-                </CountryProvider>
-              </AuthProvider>
-            </ThemeProvider>
-          </div>
-        </Suspense>
+        <ThemeProvider
+          defaultTheme="light"
+          enableSystem={false}
+        >
+          <AuthProvider>
+            <CountryProvider>
+              <ToastProvider>
+                <LayoutContent>
+                  {children}
+                </LayoutContent>
+              </ToastProvider>
+            </CountryProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
