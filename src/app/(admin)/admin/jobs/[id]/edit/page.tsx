@@ -77,13 +77,6 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Tabs,
   TabsContent,
   TabsList,
@@ -890,7 +883,7 @@ function EditJobPageContent() {
   }
 
   // ============================================
-  // MAIN RENDER - FULL COMPLETE FORM
+  // MAIN RENDER - FULL COMPLETE FORM WITH NATIVE SELECTS
   // ============================================
 
   return (
@@ -1072,7 +1065,7 @@ function EditJobPageContent() {
               </div>
             </Card>
           ) : (
-            // FULL FORM MODE - ALL TABS
+            // FULL FORM MODE - ALL TABS WITH NATIVE SELECTS
             <form onSubmit={handleSubmit} className="space-y-6">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <TabsList className="grid grid-cols-4 gap-2 p-1 bg-muted/30 rounded-2xl mb-6">
@@ -1189,27 +1182,22 @@ function EditJobPageContent() {
                             {showHelp.company && (
                               <p className="text-[10px] text-muted-foreground mt-0.5">Select the company hiring for this role</p>
                             )}
-                            <Select
+                            {/* ✅ NATIVE SELECT */}
+                            <select
                               value={formData.company_id}
-                              onValueChange={(value) => handleFormChange('company_id', value)}
-                            >
-                              <SelectTrigger className={cn(
-                                'mt-1.5 rounded-xl bg-background/50 border-white/10',
+                              onChange={(e) => handleFormChange('company_id', e.target.value)}
+                              className={cn(
+                                'mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer',
                                 formErrors.company_id && 'border-destructive'
-                              )}>
-                                <SelectValue placeholder="Select a company..." />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {companies.map((company) => (
-                                  <SelectItem key={company.id} value={company.id}>
-                                    <span className="flex items-center gap-2">
-                                      {company.is_verified && <BadgeCheck className="h-4 w-4 text-emerald-500" />}
-                                      {company.name}
-                                    </span>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              )}
+                            >
+                              <option value="">Select a company...</option>
+                              {companies.map((company) => (
+                                <option key={company.id} value={company.id}>
+                                  {company.is_verified ? '✓ ' : ''}{company.name}
+                                </option>
+                              ))}
+                            </select>
                             {formErrors.company_id && (
                               <p className="text-xs text-destructive mt-1">{formErrors.company_id}</p>
                             )}
@@ -1315,24 +1303,18 @@ function EditJobPageContent() {
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Status
                           </label>
-                          <Select
+                          {/* ✅ NATIVE SELECT */}
+                          <select
                             value={formData.status}
-                            onValueChange={(value) => handleFormChange('status', value)}
+                            onChange={(e) => handleFormChange('status', e.target.value)}
+                            className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                           >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {JOB_STATUSES.map((status) => (
-                                <SelectItem key={status.value} value={status.value}>
-                                  <span className="flex items-center gap-2">
-                                    <span>{status.icon}</span>
-                                    {status.label}
-                                  </span>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            {JOB_STATUSES.map((status) => (
+                              <option key={status.value} value={status.value}>
+                                {status.icon} {status.label}
+                              </option>
+                            ))}
+                          </select>
                         </div>
 
                         <div>
@@ -1401,24 +1383,21 @@ function EditJobPageContent() {
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Employment Type <span className="text-destructive">*</span>
                           </label>
-                          <Select
+                          {/* ✅ NATIVE SELECT */}
+                          <select
                             value={formData.employment_type}
-                            onValueChange={(value) => handleFormChange('employment_type', value)}
+                            onChange={(e) => handleFormChange('employment_type', e.target.value)}
+                            className={cn(
+                              'mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer',
+                              formErrors.employment_type && 'border-destructive'
+                            )}
                           >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {EMPLOYMENT_TYPES.map((type) => (
-                                <SelectItem key={type.value} value={type.value}>
-                                  <span className="flex items-center gap-2">
-                                    <span>{type.icon}</span>
-                                    {type.label}
-                                  </span>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            {EMPLOYMENT_TYPES.map((type) => (
+                              <option key={type.value} value={type.value}>
+                                {type.icon} {type.label}
+                              </option>
+                            ))}
+                          </select>
                           {formErrors.employment_type && (
                             <p className="text-xs text-destructive mt-1">{formErrors.employment_type}</p>
                           )}
@@ -1428,24 +1407,19 @@ function EditJobPageContent() {
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Experience Level
                           </label>
-                          <Select
+                          {/* ✅ NATIVE SELECT */}
+                          <select
                             value={formData.experience_level}
-                            onValueChange={(value) => handleFormChange('experience_level', value)}
+                            onChange={(e) => handleFormChange('experience_level', e.target.value)}
+                            className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                           >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue placeholder="Select experience level..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {EXPERIENCE_LEVELS.map((level) => (
-                                <SelectItem key={level.value} value={level.value}>
-                                  <span className="flex items-center gap-2">
-                                    <span>{level.icon}</span>
-                                    {level.label}
-                                  </span>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            <option value="">Select experience level...</option>
+                            {EXPERIENCE_LEVELS.map((level) => (
+                              <option key={level.value} value={level.value}>
+                                {level.icon} {level.label}
+                              </option>
+                            ))}
+                          </select>
                         </div>
 
                         <div>
@@ -1675,63 +1649,55 @@ function EditJobPageContent() {
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Payment Type
                           </label>
-                          <Select
+                          {/* ✅ NATIVE SELECT */}
+                          <select
                             value={formData.payment_type}
-                            onValueChange={(value) => handleFormChange('payment_type', value)}
+                            onChange={(e) => handleFormChange('payment_type', e.target.value)}
+                            className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                           >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {PAYMENT_TYPES.map((type) => (
-                                <SelectItem key={type.value} value={type.value}>
-                                  {type.icon} {type.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            {PAYMENT_TYPES.map((type) => (
+                              <option key={type.value} value={type.value}>
+                                {type.icon} {type.label}
+                              </option>
+                            ))}
+                          </select>
                         </div>
 
                         <div>
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Project Type
                           </label>
-                          <Select
+                          {/* ✅ NATIVE SELECT */}
+                          <select
                             value={formData.project_type}
-                            onValueChange={(value) => handleFormChange('project_type', value)}
+                            onChange={(e) => handleFormChange('project_type', e.target.value)}
+                            className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                           >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {PROJECT_TYPES.map((type) => (
-                                <SelectItem key={type.value} value={type.value}>
-                                  {type.icon} {type.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            {PROJECT_TYPES.map((type) => (
+                              <option key={type.value} value={type.value}>
+                                {type.icon} {type.label}
+                              </option>
+                            ))}
+                          </select>
                         </div>
 
                         <div>
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Duration
                           </label>
-                          <Select
+                          {/* ✅ NATIVE SELECT */}
+                          <select
                             value={formData.duration}
-                            onValueChange={(value) => handleFormChange('duration', value)}
+                            onChange={(e) => handleFormChange('duration', e.target.value)}
+                            className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                           >
-                            <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                              <SelectValue placeholder="Select duration..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {DURATION_OPTIONS.map((option) => (
-                                <SelectItem key={option.value} value={option.value}>
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            <option value="">Select duration...</option>
+                            {DURATION_OPTIONS.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
                         </div>
 
                         <div>
@@ -1799,21 +1765,18 @@ function EditJobPageContent() {
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           Currency
                         </label>
-                        <Select
+                        {/* ✅ NATIVE SELECT */}
+                        <select
                           value={formData.salary_currency}
-                          onValueChange={(value) => handleFormChange('salary_currency', value)}
+                          onChange={(e) => handleFormChange('salary_currency', e.target.value)}
+                          className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                         >
-                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {CURRENCIES.map((currency) => (
-                              <SelectItem key={currency.value} value={currency.value}>
-                                {currency.symbol} {currency.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          {CURRENCIES.map((currency) => (
+                            <option key={currency.value} value={currency.value}>
+                              {currency.symbol} {currency.label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       <div className="grid grid-cols-2 gap-3">
@@ -1860,25 +1823,18 @@ function EditJobPageContent() {
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           Salary Type
                         </label>
-                        <Select
+                        {/* ✅ NATIVE SELECT */}
+                        <select
                           value={formData.salary_type}
-                          onValueChange={(value) => handleFormChange('salary_type', value)}
+                          onChange={(e) => handleFormChange('salary_type', e.target.value)}
+                          className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                         >
-                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {SALARY_TYPES.map((type) => (
-                              <SelectItem key={type.value} value={type.value}>
-                                <span className="flex items-center gap-2">
-                                  <span>{type.icon}</span>
-                                  <span>{type.label}</span>
-                                  <span className="text-[10px] text-muted-foreground">({type.suffix})</span>
-                                </span>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          {SALARY_TYPES.map((type) => (
+                            <option key={type.value} value={type.value}>
+                              {type.icon} {type.label} ({type.suffix})
+                            </option>
+                          ))}
+                        </select>
                         <p className="text-[10px] text-muted-foreground mt-1">
                           This determines how the salary is displayed (e.g., /hr, /yr, /mo)
                         </p>
@@ -1895,42 +1851,38 @@ function EditJobPageContent() {
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           Minimum Education
                         </label>
-                        <Select
+                        {/* ✅ NATIVE SELECT */}
+                        <select
                           value={formData.min_education}
-                          onValueChange={(value) => handleFormChange('min_education', value)}
+                          onChange={(e) => handleFormChange('min_education', e.target.value)}
+                          className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                         >
-                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                            <SelectValue placeholder="Select education level..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {EDUCATION_LEVELS.map((level) => (
-                              <SelectItem key={level.value} value={level.value}>
-                                {level.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          <option value="">Select education level...</option>
+                          {EDUCATION_LEVELS.map((level) => (
+                            <option key={level.value} value={level.value}>
+                              {level.label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       <div>
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           Team Size
                         </label>
-                        <Select
+                        {/* ✅ NATIVE SELECT */}
+                        <select
                           value={formData.team_size}
-                          onValueChange={(value) => handleFormChange('team_size', value)}
+                          onChange={(e) => handleFormChange('team_size', e.target.value)}
+                          className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                         >
-                          <SelectTrigger className="mt-1.5 rounded-xl bg-background/50 border-white/10">
-                            <SelectValue placeholder="Select team size..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {TEAM_SIZES.map((size) => (
-                              <SelectItem key={size.value} value={size.value}>
-                                {size.label} members
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          <option value="">Select team size...</option>
+                          {TEAM_SIZES.map((size) => (
+                            <option key={size.value} value={size.value}>
+                              {size.label} members
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       <div>
