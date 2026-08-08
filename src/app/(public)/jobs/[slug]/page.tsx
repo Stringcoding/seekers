@@ -97,6 +97,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
+import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -204,6 +205,12 @@ interface RelatedJob {
   posted_at: string;
   application_count: number;
   categories: string[];
+}
+
+// ✅ FIX: Added ActivityLog interface
+interface ActivityLog {
+  action_type: string;
+  created_at: string;
 }
 
 // ============================================
@@ -675,40 +682,38 @@ function JobDetailContent() {
     }
   };
 
+  // ✅ FIXED: No login required for apply
   const handleApply = () => {
-    if (!user) {
-      addError('Please sign in to apply for this role');
-      router.push('/sign-in');
-      return;
-    }
-
     if (!job) return;
 
     setIsApplying(true);
     
-    supabase.from('user_activity').insert({
-      user_id: user.id,
-      action_type: 'applied_job',
-      entity_type: 'job',
-      entity_id: job.id,
-      metadata: {
-        has_referral: !!job.referral_url,
-        source: 'job_detail',
-        timestamp: new Date().toISOString(),
-        country: countryCode,
-      },
-    });
-
-    if (job.referral_url) {
-      supabase.from('referral_clicks').insert({
-        job_id: job.id,
+    // ✅ Track activity only if logged in
+    if (user) {
+      supabase.from('user_activity').insert({
         user_id: user.id,
-        country: countryCode || '',
-        user_agent: navigator.userAgent,
-        clicked_at: new Date().toISOString(),
-      }).then(() => {
-        addInfo('Applying via referral link - supports this platform');
+        action_type: 'applied_job',
+        entity_type: 'job',
+        entity_id: job.id,
+        metadata: {
+          has_referral: !!job.referral_url,
+          source: 'job_detail',
+          timestamp: new Date().toISOString(),
+          country: countryCode,
+        },
       });
+
+      if (job.referral_url) {
+        supabase.from('referral_clicks').insert({
+          job_id: job.id,
+          user_id: user.id,
+          country: countryCode || '',
+          user_agent: navigator.userAgent,
+          clicked_at: new Date().toISOString(),
+        }).then(() => {
+          addInfo('Applying via referral link - supports this platform');
+        });
+      }
     }
 
     setTimeout(() => {
