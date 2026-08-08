@@ -39,7 +39,6 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-import { ChoicesSelect } from '@/components/ui/choices-select';
 import {
   Dialog,
   DialogContent,
@@ -59,7 +58,6 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
-// ✅ FIX 1: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
@@ -140,7 +138,7 @@ interface ProfileStats {
 }
 
 // ============================================
-// CONSTANTS - For Choices.js
+// CONSTANTS
 // ============================================
 
 const EXPERIENCE_LEVEL_OPTIONS = [
@@ -158,6 +156,20 @@ const EDUCATION_OPTIONS = [
   { value: 'master', label: "Master's Degree" },
   { value: 'phd', label: 'PhD / Doctorate' },
   { value: 'certification', label: 'Professional Certification' },
+];
+
+const COUNTRY_OPTIONS = [
+  'Nigeria', 'United States', 'United Kingdom', 'Canada', 'India',
+  'Germany', 'Philippines', 'Brazil', 'Australia', 'Kenya',
+  'South Africa', 'Mexico', 'Spain', 'France', 'Italy',
+  'Netherlands', 'Sweden', 'Norway', 'Denmark', 'Finland',
+  'Poland', 'Ukraine', 'Romania', 'Bulgaria', 'Greece',
+  'Turkey', 'Israel', 'United Arab Emirates', 'Saudi Arabia',
+  'Singapore', 'Malaysia', 'Indonesia', 'Vietnam', 'Thailand',
+  'Pakistan', 'Bangladesh', 'Egypt', 'Morocco', 'Tunisia',
+  'Algeria', 'Ghana', 'Cameroon', 'Uganda', 'Tanzania',
+  'Zimbabwe', 'New Zealand', 'Ireland', 'Portugal', 'Switzerland',
+  'Austria', 'Belgium', 'Czech Republic', 'Hungary', 'Slovakia',
 ];
 
 // ============================================
@@ -182,8 +194,6 @@ function StatCard({ label, value, icon, color, onClick }: StatCardProps) {
       )}
       onClick={onClick}
     >
-      <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-      
       <div className="relative z-10">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -309,7 +319,7 @@ function ProfileContent() {
       setProfile(profileData || null);
       setUserPlatforms(platformsData?.map((p: any) => p.platform_name) || []);
 
-      // 🚀 OPTIMIZED: Use RPC for stats
+      // Fetch stats with RPC
       const { data: statsData, error: statsError } = await supabase
         .rpc('get_profile_stats', { p_user_id: user.id });
 
@@ -490,7 +500,6 @@ function ProfileContent() {
   };
 
   const copyProfileLink = async () => {
-    // ✅ FIX 2: Use correct profile URL format
     const url = `${window.location.origin}/profile/${profile?.username || user?.id}`;
     await navigator.clipboard.writeText(url);
     addSuccess('Profile link copied to clipboard!');
@@ -834,17 +843,24 @@ function ProfileContent() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">Country</label>
-                      <Input
+                      {/* ✅ NATIVE SELECT */}
+                      <select
                         value={formData.country}
                         onChange={(e) => handleInputChange('country', e.target.value)}
-                        className="mt-1"
-                      />
+                        className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                      >
+                        <option value="">Select country...</option>
+                        {COUNTRY_OPTIONS.map((country) => (
+                          <option key={country} value={country}>{country}</option>
+                        ))}
+                      </select>
                     </div>
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">City</label>
                       <Input
                         value={formData.city}
                         onChange={(e) => handleInputChange('city', e.target.value)}
+                        placeholder="e.g., Lagos, San Francisco"
                         className="mt-1"
                       />
                     </div>
@@ -877,13 +893,17 @@ function ProfileContent() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Experience Level</label>
-                    <ChoicesSelect
+                    {/* ✅ NATIVE SELECT */}
+                    <select
                       value={formData.experience_level}
-                      onChange={(value) => handleInputChange('experience_level', value)}
-                      options={EXPERIENCE_LEVEL_OPTIONS}
-                      placeholder="Select level..."
-                      className="mt-1 h-11"
-                    />
+                      onChange={(e) => handleInputChange('experience_level', e.target.value)}
+                      className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                    >
+                      <option value="">Select level...</option>
+                      {EXPERIENCE_LEVEL_OPTIONS.map((level) => (
+                        <option key={level.value} value={level.value}>{level.label}</option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Current Occupation</label>
@@ -905,13 +925,17 @@ function ProfileContent() {
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Highest Education</label>
-                    <ChoicesSelect
+                    {/* ✅ NATIVE SELECT */}
+                    <select
                       value={formData.highest_education}
-                      onChange={(value) => handleInputChange('highest_education', value)}
-                      options={EDUCATION_OPTIONS}
-                      placeholder="Select degree..."
-                      className="mt-1 h-11"
-                    />
+                      onChange={(e) => handleInputChange('highest_education', e.target.value)}
+                      className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                    >
+                      <option value="">Select degree...</option>
+                      {EDUCATION_OPTIONS.map((edu) => (
+                        <option key={edu.value} value={edu.value}>{edu.label}</option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Field of Study</label>
@@ -1263,7 +1287,7 @@ function ProfileContent() {
 }
 
 // ============================================
-// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================
 
 export default function ProfilePage() {
