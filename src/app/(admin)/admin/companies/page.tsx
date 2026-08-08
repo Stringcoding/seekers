@@ -3,23 +3,17 @@
 import { Metadata } from 'next';
 import { Suspense } from 'react';
 import AdminCompaniesPage from '@/components/admin/companies/company-management';
-import { headers } from 'next/headers';
 
 export const metadata: Metadata = {
   title: 'Company Management | Admin Dashboard',
   description: 'Manage AI companies, verification badges, and platform listings',
 };
 
-// ✅ FIX 1: Remove revalidate - we'll handle caching differently
-// export const revalidate = 300; // ❌ REMOVE THIS
-
-// ✅ FIX 2: Add dynamic = 'force-dynamic' or use 'auto' (default)
 export const dynamic = 'auto';
-
-// ✅ FIX 3: Optionally add fetch cache control
 export const fetchCache = 'default-cache';
 
 function CompaniesLoading() {
+  // ... loading skeleton (same as before)
   return (
     <div className="min-h-screen px-4 sm:px-6 lg:px-8 py-6 md:py-10 space-y-8 max-w-7xl mx-auto">
       {/* Header Skeleton */}
