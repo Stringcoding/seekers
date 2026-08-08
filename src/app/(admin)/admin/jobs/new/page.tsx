@@ -1072,21 +1072,23 @@ function NewJobPageContent() {
                                 Select the organization responsible for publishing this job listing.
                               </p>
                             )}
-                            <select
+                            {/* ✅ REPLACED WITH CHOICESSELECT */}
+                            <ChoicesSelect
                               value={formData.company_id}
-                              onChange={(e) => handleFormChange('company_id', e.target.value)}
+                              onChange={(value) => handleFormChange('company_id', value)}
+                              options={[
+                                { value: '', label: 'Select a company...' },
+                                ...companies.map((company) => ({
+                                  value: company.id,
+                                  label: company.is_verified ? `✓ ${company.name}` : company.name,
+                                })),
+                              ]}
+                              placeholder="Select a company..."
                               className={cn(
-                                'w-full h-12 rounded-2xl border bg-background/60 text-foreground px-4 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all cursor-pointer border-white/10',
+                                'h-12 w-full rounded-2xl bg-background/60 border-white/10 text-sm font-medium',
                                 formErrors.company_id && 'border-destructive'
                               )}
-                            >
-                              <option value="" className="bg-background text-muted-foreground">Select a company...</option>
-                              {companies.map((company) => (
-                                <option key={company.id} value={company.id} className="bg-background text-foreground py-2">
-                                  {company.is_verified ? '✓ ' : ''}{company.name}
-                                </option>
-                              ))}
-                            </select>
+                            />
                             {formErrors.company_id && (
                               <p className="text-xs text-destructive mt-1.5 flex items-center gap-1 font-medium">
                                 <AlertCircle className="h-3.5 w-3.5" />
@@ -1200,6 +1202,7 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Listing Status
                             </label>
+                            {/* ✅ ALREADY USING CHOICESSELECT */}
                             <ChoicesSelect
                               value={formData.status}
                               onChange={(value) => handleFormChange('status', value)}
@@ -1282,6 +1285,7 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Employment Type <span className="text-destructive">*</span>
                             </label>
+                            {/* ✅ ALREADY USING CHOICESSELECT */}
                             <ChoicesSelect
                               value={formData.employment_type}
                               onChange={(value) => handleFormChange('employment_type', value)}
@@ -1301,6 +1305,7 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Experience Level
                             </label>
+                            {/* ✅ ALREADY USING CHOICESSELECT */}
                             <ChoicesSelect
                               value={formData.experience_level}
                               onChange={(value) => handleFormChange('experience_level', value)}
@@ -1540,6 +1545,7 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Payment Type
                             </label>
+                            {/* ✅ ALREADY USING CHOICESSELECT */}
                             <ChoicesSelect
                               value={formData.payment_type}
                               onChange={(value) => handleFormChange('payment_type', value)}
@@ -1556,6 +1562,7 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Project Type
                             </label>
+                            {/* ✅ ALREADY USING CHOICESSELECT */}
                             <ChoicesSelect
                               value={formData.project_type}
                               onChange={(value) => handleFormChange('project_type', value)}
@@ -1572,6 +1579,7 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Estimated Duration
                             </label>
+                            {/* ✅ ALREADY USING CHOICESSELECT */}
                             <ChoicesSelect
                               value={formData.duration}
                               onChange={(value) => handleFormChange('duration', value)}
@@ -1624,6 +1632,7 @@ function NewJobPageContent() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Currency
                           </label>
+                          {/* ✅ ALREADY USING CHOICESSELECT */}
                           <ChoicesSelect
                             value={formData.salary_currency}
                             onChange={(value) => handleFormChange('salary_currency', value)}
@@ -1680,6 +1689,7 @@ function NewJobPageContent() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Pay Period / Type
                           </label>
+                          {/* ✅ ALREADY USING CHOICESSELECT */}
                           <ChoicesSelect
                             value={formData.salary_type}
                             onChange={(value) => handleFormChange('salary_type', value)}
@@ -1714,6 +1724,7 @@ function NewJobPageContent() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Minimum Education Level
                           </label>
+                          {/* ✅ ALREADY USING CHOICESSELECT */}
                           <ChoicesSelect
                             value={formData.min_education}
                             onChange={(value) => handleFormChange('min_education', value)}
@@ -1730,6 +1741,7 @@ function NewJobPageContent() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Team Size
                           </label>
+                          {/* ✅ ALREADY USING CHOICESSELECT */}
                           <ChoicesSelect
                             value={formData.team_size}
                             onChange={(value) => handleFormChange('team_size', value)}
