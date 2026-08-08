@@ -1,3 +1,5 @@
+// src/app/(admin)/admin/jobs/[id]/edit/page.tsx
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -442,12 +444,10 @@ function EditJobPageContent() {
   useEffect(() => {
     const handleRouteChange = (url: string) => {
       if (isDirty && !confirm('You have unsaved changes. Are you sure you want to leave?')) {
-        // Prevent navigation - this works with Next.js App Router
         window.history.pushState(null, '', window.location.pathname);
       }
     };
 
-    // Listen for popstate (back/forward navigation)
     const handlePopState = () => {
       if (isDirty && !confirm('You have unsaved changes. Are you sure you want to leave?')) {
         window.history.pushState(null, '', window.location.pathname);
@@ -464,7 +464,6 @@ function EditJobPageContent() {
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      // Fetch job details
       const { data: jobData, error: jobError } = await supabase
         .from('jobs')
         .select(`
@@ -482,7 +481,6 @@ function EditJobPageContent() {
 
       if (jobError) throw jobError;
 
-      // Fetch job categories
       const { data: jobCategories, error: catError } = await supabase
         .from('job_categories')
         .select('category_id')
@@ -492,7 +490,6 @@ function EditJobPageContent() {
 
       const categoryIds = jobCategories?.map((item: any) => item.category_id) || [];
 
-      // Fetch all companies
       const { data: companiesData, error: companiesError } = await supabase
         .from('companies')
         .select('id, name, slug, logo_url, is_verified')
@@ -501,7 +498,6 @@ function EditJobPageContent() {
       if (companiesError) throw companiesError;
       setCompanies(companiesData || []);
 
-      // Fetch all categories
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('categories')
         .select('id, name, slug, icon, parent_id')
@@ -511,7 +507,6 @@ function EditJobPageContent() {
       if (categoriesError) throw categoriesError;
       setCategories(categoriesData || []);
 
-      // Populate form data
       const populatedData: JobFormData = {
         title: jobData.title || '',
         slug: jobData.slug || '',
@@ -672,12 +667,10 @@ function EditJobPageContent() {
       errors.employment_type = 'Employment type is required';
     }
 
-    // Validate at least one category is selected
     if (formData.category_ids.length === 0) {
       errors.category_ids = 'Please select at least one category';
     }
 
-    // Validate at least one country is selected
     if (formData.countries.length === 0) {
       errors.countries = 'Please select at least one country';
     }
@@ -702,7 +695,6 @@ function EditJobPageContent() {
     setIsSubmitting(true);
 
     try {
-      // Check if slug already exists (and is not this job)
       const { data: existingJob } = await supabase
         .from('jobs')
         .select('id, slug')
@@ -716,7 +708,6 @@ function EditJobPageContent() {
         return;
       }
 
-      // Prepare update data
       const updateData = {
         title: formData.title.trim(),
         slug: formData.slug.trim(),
@@ -758,7 +749,6 @@ function EditJobPageContent() {
         updated_at: new Date().toISOString(),
       };
 
-      // Update job
       const { error } = await supabase
         .from('jobs')
         .update(updateData)
@@ -769,14 +759,11 @@ function EditJobPageContent() {
         throw error;
       }
 
-      // Update categories
-      // First delete existing category links
       await supabase
         .from('job_categories')
         .delete()
         .eq('job_id', jobId);
 
-      // Then insert new category links
       if (formData.category_ids.length > 0) {
         const categoryLinks = formData.category_ids.map(categoryId => ({
           job_id: jobId,
@@ -902,10 +889,13 @@ function EditJobPageContent() {
     );
   }
 
+  // ============================================
+  // MAIN RENDER - FULL COMPLETE FORM
+  // ============================================
+
   return (
     <TooltipProvider>
       <div className="relative min-h-screen p-4 md:p-8">
-        {/* Background Ambient Glows */}
         <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
           <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/10 blur-[120px] rounded-full" />
           <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/10 blur-[100px] rounded-full" />
@@ -981,7 +971,7 @@ function EditJobPageContent() {
           </div>
 
           {isPreviewMode ? (
-            // Preview Mode
+            // PREVIEW MODE
             <Card className="p-8 rounded-3xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl">
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
@@ -1082,7 +1072,7 @@ function EditJobPageContent() {
               </div>
             </Card>
           ) : (
-            // Form Mode
+            // FULL FORM MODE - ALL TABS
             <form onSubmit={handleSubmit} className="space-y-6">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <TabsList className="grid grid-cols-4 gap-2 p-1 bg-muted/30 rounded-2xl mb-6">
@@ -1104,10 +1094,13 @@ function EditJobPageContent() {
                   </TabsTrigger>
                 </TabsList>
 
-                {/* BASIC TAB */}
+                {/* ============================================
+                    TAB 1: BASIC INFORMATION (FULL)
+                ============================================ */}
                 <TabsContent value="basic" className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="lg:col-span-2 space-y-6">
+                      {/* Basic Information Card */}
                       <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
                         <div className="flex items-center justify-between pb-3 border-b border-white/10">
                           <div className="flex items-center gap-2">
@@ -1230,6 +1223,7 @@ function EditJobPageContent() {
                         </div>
                       </Card>
 
+                      {/* Description & Requirements Card */}
                       <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
                         <div className="flex items-center justify-between pb-3 border-b border-white/10">
                           <div className="flex items-center gap-2">
@@ -1310,6 +1304,7 @@ function EditJobPageContent() {
                     </div>
 
                     <div className="space-y-6">
+                      {/* Status & Visibility Card */}
                       <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-4">
                         <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                           <Clock className="h-5 w-5 text-primary" />
@@ -1395,6 +1390,7 @@ function EditJobPageContent() {
                         </div>
                       </Card>
 
+                      {/* Employment & Location Card */}
                       <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-4">
                         <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                           <Building2 className="h-5 w-5 text-primary" />
@@ -1482,7 +1478,9 @@ function EditJobPageContent() {
                   </div>
                 </TabsContent>
 
-                {/* DETAILS TAB */}
+                {/* ============================================
+                    TAB 2: DETAILS (FULL)
+                ============================================ */}
                 <TabsContent value="details" className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="lg:col-span-2 space-y-6">
@@ -1786,7 +1784,9 @@ function EditJobPageContent() {
                   </div>
                 </TabsContent>
 
-                {/* COMPENSATION TAB */}
+                {/* ============================================
+                    TAB 3: COMPENSATION (FULL)
+                ============================================ */}
                 <TabsContent value="compensation" className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
@@ -1951,7 +1951,9 @@ function EditJobPageContent() {
                   </div>
                 </TabsContent>
 
-                {/* ADVANCED TAB */}
+                {/* ============================================
+                    TAB 4: ADVANCED (FULL)
+                ============================================ */}
                 <TabsContent value="advanced" className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
@@ -2041,7 +2043,7 @@ function EditJobPageContent() {
                 </TabsContent>
               </Tabs>
 
-              {/* Form Actions */}
+              {/* Form Actions Footer */}
               <div className="flex items-center justify-between gap-3 pt-4 border-t border-white/10">
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="text-[10px]">
