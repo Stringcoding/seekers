@@ -218,6 +218,7 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
 
   const supabase = await createClient();
 
+  // ✅ FIX: Added job_categories join with nested categories
   let jobsQuery = supabase
     .from('jobs')
     .select(`
@@ -239,6 +240,14 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
         slug,
         logo_url,
         is_verified
+      ),
+      job_categories (
+        categories (
+          id,
+          name,
+          slug,
+          icon
+        )
       )
     `, { count: 'exact' })
     .eq('is_active', true);
@@ -410,6 +419,26 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
                         </span>
                       )}
                     </div>
+
+                    {/* ✅ FIX: Added Categories Display */}
+                    {job.job_categories && job.job_categories.length > 0 && (
+                      <div className="flex items-center gap-1.5 flex-wrap mt-2.5">
+                        {job.job_categories.slice(0, 3).map((jc: any) => (
+                          <span 
+                            key={jc.categories.id} 
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/20 text-[10px] font-semibold text-primary"
+                          >
+                            {jc.categories.icon && <span>{jc.categories.icon}</span>}
+                            {jc.categories.name}
+                          </span>
+                        ))}
+                        {job.job_categories.length > 3 && (
+                          <span className="text-[10px] text-muted-foreground font-medium">
+                            +{job.job_categories.length - 3} more
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
