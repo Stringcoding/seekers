@@ -294,143 +294,6 @@ export default function AdminCompaniesPage() {
   // FETCH DATA
   // ============================================
 
-  useEffect(() => {
-    if (!isAdmin) return;
-
-    fetchData();
-  }, [isAdmin, debouncedSearch, filters, sortBy, sortOrder]);
-
-  // ============================================
-  // RESET PAGE
-  // ============================================
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [debouncedSearch, filters, sortBy, sortOrder]);
-
-  // ============================================
-  // FILTER / SORT
-  // ============================================
-
-  useEffect(() => {
-    let result = [...companies];
-
-    if (debouncedSearch) {
-      const searchLower = debouncedSearch.toLowerCase();
-
-      result = result.filter(
-        (c) =>
-          c.name.toLowerCase().includes(searchLower) ||
-          c.slug.toLowerCase().includes(searchLower) ||
-          c.description?.toLowerCase().includes(searchLower) ||
-          c.headquarters?.toLowerCase().includes(searchLower) ||
-          c.industry?.toLowerCase().includes(searchLower)
-      );
-    }
-
-    if (filters.verified === 'verified') {
-      result = result.filter((c) => c.is_verified);
-    } else if (filters.verified === 'unverified') {
-      result = result.filter((c) => !c.is_verified);
-    }
-
-    if (filters.featured === 'featured') {
-      result = result.filter((c) => c.is_featured);
-    } else if (filters.featured === 'unfeatured') {
-      result = result.filter((c) => !c.is_featured);
-    }
-
-    if (filters.hasJobs === 'has-jobs') {
-      result = result.filter((c) => c.job_count > 0);
-    } else if (filters.hasJobs === 'no-jobs') {
-      result = result.filter((c) => c.job_count === 0);
-    }
-
-    if (filters.industry !== 'all') {
-      result = result.filter((c) => c.industry === filters.industry);
-    }
-
-    switch (sortBy) {
-      case 'name':
-        result.sort((a, b) =>
-          sortOrder === 'asc'
-            ? a.name.localeCompare(b.name)
-            : b.name.localeCompare(a.name)
-        );
-        break;
-
-      case 'newest':
-        result.sort((a, b) =>
-          sortOrder === 'asc'
-            ? new Date(a.created_at || 0).getTime() -
-              new Date(b.created_at || 0).getTime()
-            : new Date(b.created_at || 0).getTime() -
-              new Date(a.created_at || 0).getTime()
-        );
-        break;
-
-      case 'oldest':
-        result.sort((a, b) =>
-          sortOrder === 'asc'
-            ? new Date(b.created_at || 0).getTime() -
-              new Date(a.created_at || 0).getTime()
-            : new Date(a.created_at || 0).getTime() -
-              new Date(b.created_at || 0).getTime()
-        );
-        break;
-
-      case 'jobs':
-        result.sort((a, b) =>
-          sortOrder === 'asc'
-            ? a.job_count - b.job_count
-            : b.job_count - a.job_count
-        );
-        break;
-
-      case 'applications':
-        result.sort((a, b) =>
-          sortOrder === 'asc'
-            ? a.total_applications - b.total_applications
-            : b.total_applications - a.total_applications
-        );
-        break;
-
-      case 'views':
-        result.sort((a, b) =>
-          sortOrder === 'asc'
-            ? a.total_views - b.total_views
-            : b.total_views - a.total_views
-        );
-        break;
-
-      case 'engagement':
-        result.sort((a, b) =>
-          sortOrder === 'asc'
-            ? a.total_applications +
-              a.total_views -
-              (b.total_applications + b.total_views)
-            : b.total_applications +
-              b.total_views -
-              (a.total_applications + a.total_views)
-        );
-        break;
-
-      case 'growth':
-        result.sort((a, b) =>
-          sortOrder === 'asc'
-            ? a.jobs_last_30_days - b.jobs_last_30_days
-            : b.jobs_last_30_days - a.jobs_last_30_days
-        );
-        break;
-    }
-
-    setFilteredCompanies(result);
-  }, [companies, debouncedSearch, filters, sortBy, sortOrder]);
-
-  // ============================================
-  // FETCH DATA
-  // ============================================
-
   const fetchData = useCallback(async () => {
     setIsLoading(true);
 
@@ -620,10 +483,142 @@ export default function AdminCompaniesPage() {
     } catch (error: any) {
       console.error('Error fetching data:', error);
       addError('Failed to load companies and stats');
-    } finally {
+    } fontFinally: {
       setIsLoading(false);
     }
   }, [supabase, addError]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    fetchData();
+  }, [isAdmin, debouncedSearch, filters, sortBy, sortOrder, fetchData]);
+
+  // ============================================
+  // RESET PAGE
+  // ============================================
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [debouncedSearch, filters, sortBy, sortOrder]);
+
+  // ============================================
+  // FILTER / SORT
+  // ============================================
+
+  useEffect(() => {
+    let result = [...companies];
+
+    if (debouncedSearch) {
+      const searchLower = debouncedSearch.toLowerCase();
+
+      result = result.filter(
+        (c) =>
+          c.name.toLowerCase().includes(searchLower) ||
+          c.slug.toLowerCase().includes(searchLower) ||
+          c.description?.toLowerCase().includes(searchLower) ||
+          c.headquarters?.toLowerCase().includes(searchLower) ||
+          c.industry?.toLowerCase().includes(searchLower)
+      );
+    }
+
+    if (filters.verified === 'verified') {
+      result = result.filter((c) => c.is_verified);
+    } else if (filters.verified === 'unverified') {
+      result = result.filter((c) => !c.is_verified);
+    }
+
+    if (filters.featured === 'featured') {
+      result = result.filter((c) => c.is_featured);
+    } else if (filters.featured === 'unfeatured') {
+      result = result.filter((c) => !c.is_featured);
+    }
+
+    if (filters.hasJobs === 'has-jobs') {
+      result = result.filter((c) => c.job_count > 0);
+    } else if (filters.hasJobs === 'no-jobs') {
+      result = result.filter((c) => c.job_count === 0);
+    }
+
+    if (filters.industry !== 'all') {
+      result = result.filter((c) => c.industry === filters.industry);
+    }
+
+    switch (sortBy) {
+      case 'name':
+        result.sort((a, b) =>
+          sortOrder === 'asc'
+            ? a.name.localeCompare(b.name)
+            : b.name.localeCompare(a.name)
+        );
+        break;
+
+      case 'newest':
+        result.sort((a, b) =>
+          sortOrder === 'asc'
+            ? new Date(a.created_at || 0).getTime() -
+              new Date(b.created_at || 0).getTime()
+            : new Date(b.created_at || 0).getTime() -
+              new Date(a.created_at || 0).getTime()
+        );
+        break;
+
+      case 'oldest':
+        result.sort((a, b) =>
+          sortOrder === 'asc'
+            ? new Date(b.created_at || 0).getTime() -
+              new Date(a.created_at || 0).getTime()
+            : new Date(a.created_at || 0).getTime() -
+              new Date(b.created_at || 0).getTime()
+        );
+        break;
+
+      case 'jobs':
+        result.sort((a, b) =>
+          sortOrder === 'asc'
+            ? a.job_count - b.job_count
+            : b.job_count - a.job_count
+        );
+        break;
+
+      case 'applications':
+        result.sort((a, b) =>
+          sortOrder === 'asc'
+            ? a.total_applications - b.total_applications
+            : b.total_applications - a.total_applications
+        );
+        break;
+
+      case 'views':
+        result.sort((a, b) =>
+          sortOrder === 'asc'
+            ? a.total_views - b.total_views
+            : b.total_views - a.total_views
+        );
+        break;
+
+      case 'engagement':
+        result.sort((a, b) =>
+          sortOrder === 'asc'
+            ? a.total_applications +
+              a.total_views -
+              (b.total_applications + b.total_views)
+            : b.total_applications +
+              b.total_views -
+              (a.total_applications + a.total_views)
+        );
+        break;
+
+      case 'growth':
+        result.sort((a, b) =>
+          sortOrder === 'asc'
+            ? a.jobs_last_30_days - b.jobs_last_30_days
+            : b.jobs_last_30_days - a.jobs_last_30_days
+        );
+        break;
+    }
+
+    setFilteredCompanies(result);
+  }, [companies, debouncedSearch, filters, sortBy, sortOrder]);
 
   // ============================================
   // REFRESH
@@ -631,11 +626,8 @@ export default function AdminCompaniesPage() {
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-
     await fetchData();
-
     setIsRefreshing(false);
-
     addSuccess('Companies refreshed successfully');
   };
 
@@ -817,10 +809,6 @@ export default function AdminCompaniesPage() {
         industry: formData.industry || null,
       };
 
-      // ==========================================
-      // EDIT EXISTING COMPANY
-      // ==========================================
-
       if (editingCompany) {
         const { data: existing } = await supabase
           .from('companies')
@@ -833,9 +821,7 @@ export default function AdminCompaniesPage() {
           setFormErrors({
             slug: 'A company with this slug already exists',
           });
-
           setIsSubmitting(false);
-
           return;
         }
 
@@ -850,13 +836,7 @@ export default function AdminCompaniesPage() {
         if (error) throw error;
 
         addSuccess('Company updated successfully');
-      }
-
-      // ==========================================
-      // CREATE NEW COMPANY
-      // ==========================================
-
-      else {
+      } else {
         const { data: existing } = await supabase
           .from('companies')
           .select('id, name, slug')
@@ -880,7 +860,6 @@ export default function AdminCompaniesPage() {
           }
 
           setIsSubmitting(false);
-
           return;
         }
 
@@ -894,11 +873,9 @@ export default function AdminCompaniesPage() {
       }
 
       closeModal();
-
       await fetchData();
     } catch (error: any) {
       console.error('Save error:', error);
-
       addError(error.message || 'Failed to save company');
     } finally {
       setIsSubmitting(false);
@@ -923,7 +900,6 @@ export default function AdminCompaniesPage() {
         addError(
           'Cannot delete company with active jobs. Remove jobs first.'
         );
-
         return;
       }
 
@@ -943,7 +919,6 @@ export default function AdminCompaniesPage() {
       addSuccess('Company deleted successfully');
     } catch (error: any) {
       console.error('Delete error:', error);
-
       addError(error.message || 'Failed to delete company');
     }
   };
@@ -971,7 +946,7 @@ export default function AdminCompaniesPage() {
   };
 
   // ============================================
-  // BULK VERIFY
+  // BULK ACTIONS
   // ============================================
 
   const handleBulkVerify = async (verifiedState: boolean) => {
@@ -997,20 +972,14 @@ export default function AdminCompaniesPage() {
       );
 
       setSelectedCompanies([]);
-
       await fetchData();
     } catch (error: any) {
       console.error(error);
-
       addError('Failed to execute bulk update');
     } finally {
       setIsBulkActionLoading(false);
     }
   };
-
-  // ============================================
-  // BULK DELETE
-  // ============================================
 
   const handleBulkDelete = async () => {
     if (selectedCompanies.length === 0) return;
@@ -1025,7 +994,6 @@ export default function AdminCompaniesPage() {
       addError(
         'Some selected companies have active jobs. Remove jobs first.'
       );
-
       return;
     }
 
@@ -1044,21 +1012,15 @@ export default function AdminCompaniesPage() {
       );
 
       setSelectedCompanies([]);
-
       await fetchData();
     } catch (error: any) {
       console.error(error);
-
       addError('Failed to delete selected companies');
     } finally {
       setIsBulkActionLoading(false);
       setIsBulkDeleteDialogOpen(false);
     }
   };
-
-  // ============================================
-  // BULK FEATURE
-  // ============================================
 
   const handleBulkFeature = async (featuredState: boolean) => {
     if (selectedCompanies.length === 0) return;
@@ -1083,11 +1045,9 @@ export default function AdminCompaniesPage() {
       );
 
       setSelectedCompanies([]);
-
       await fetchData();
     } catch (error: any) {
       console.error(error);
-
       addError('Failed to execute bulk update');
     } finally {
       setIsBulkActionLoading(false);
@@ -1176,7 +1136,6 @@ export default function AdminCompaniesPage() {
       );
     } catch (error) {
       console.error(error);
-
       addError('Failed to export CSV');
     } finally {
       setIsExporting(false);
@@ -1228,7 +1187,6 @@ export default function AdminCompaniesPage() {
     });
 
     setFormErrors({});
-
     setIsModalOpen(true);
   };
 
@@ -1857,12 +1815,7 @@ export default function AdminCompaniesPage() {
                               type="button"
                               variant="ghost"
                               size="icon"
-                              onPointerDown={(e) =>
-                                e.stopPropagation()
-                              }
-                              onClick={(e) =>
-                                e.stopPropagation()
-                              }
+                              onClick={(e) => e.stopPropagation()}
                               className="relative z-20 h-9 w-9 rounded-xl opacity-70 group-hover:opacity-100 transition-all hover:bg-muted/80 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40"
                               aria-label={`Actions for ${company.name}`}
                             >
@@ -1875,16 +1828,15 @@ export default function AdminCompaniesPage() {
                             align="end"
                             sideOffset={8}
                             className="z-[100] w-52 rounded-2xl p-1.5 bg-popover/95 backdrop-blur-xl border-border/60 shadow-2xl"
-                            onClick={(e) =>
-                              e.stopPropagation()
-                            }
+                            onClick={(e) => e.stopPropagation()}
                           >
 
                             <DropdownMenuItem
                               className="cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium focus:bg-primary/10 focus:text-primary"
-                              onSelect={() =>
-                                openEditModal(company)
-                              }
+                              onClick={(e) => {
+                                e.preventDefault();
+                                openEditModal(company);
+                              }}
                             >
                               <Pencil className="h-4 w-4 mr-2.5 text-primary" />
                               Edit details
@@ -1892,14 +1844,10 @@ export default function AdminCompaniesPage() {
 
                             <DropdownMenuItem
                               className="cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium"
-                              onSelect={() => {
-                                navigator.clipboard.writeText(
-                                  company.slug
-                                );
-
-                                addSuccess(
-                                  'Slug copied to clipboard'
-                                );
+                              onClick={(e) => {
+                                e.preventDefault();
+                                navigator.clipboard.writeText(company.slug);
+                                addSuccess('Slug copied to clipboard');
                               }}
                             >
                               <CopyIcon className="h-4 w-4 mr-2.5 text-muted-foreground" />
@@ -1910,11 +1858,9 @@ export default function AdminCompaniesPage() {
 
                             <DropdownMenuItem
                               className="text-destructive focus:text-destructive cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium"
-                              onSelect={() => {
-                                setCompanyToDelete(
-                                  company.id
-                                );
-
+                              onClick={(e) => {
+                                e.preventDefault();
+                                setCompanyToDelete(company.id);
                                 setIsDeleteDialogOpen(true);
                               }}
                             >
@@ -2243,12 +2189,7 @@ export default function AdminCompaniesPage() {
                               type="button"
                               variant="ghost"
                               size="icon"
-                              onPointerDown={(e) =>
-                                e.stopPropagation()
-                              }
-                              onClick={(e) =>
-                                e.stopPropagation()
-                              }
+                              onClick={(e) => e.stopPropagation()}
                               className="relative z-20 h-9 w-9 rounded-xl hover:bg-muted/80 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40"
                               aria-label={`Actions for ${company.name}`}
                             >
@@ -2261,16 +2202,15 @@ export default function AdminCompaniesPage() {
                             align="end"
                             sideOffset={8}
                             className="z-[100] w-52 rounded-2xl p-1.5 bg-popover/95 backdrop-blur-xl border-border/60 shadow-2xl"
-                            onClick={(e) =>
-                              e.stopPropagation()
-                            }
+                            onClick={(e) => e.stopPropagation()}
                           >
 
                             <DropdownMenuItem
                               className="cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium focus:bg-primary/10 focus:text-primary"
-                              onSelect={() =>
-                                openEditModal(company)
-                              }
+                              onClick={(e) => {
+                                e.preventDefault();
+                                openEditModal(company);
+                              }}
                             >
                               <Pencil className="h-4 w-4 mr-2.5 text-primary" />
                               Edit details
@@ -2278,14 +2218,10 @@ export default function AdminCompaniesPage() {
 
                             <DropdownMenuItem
                               className="cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium"
-                              onSelect={() => {
-                                navigator.clipboard.writeText(
-                                  company.slug
-                                );
-
-                                addSuccess(
-                                  'Slug copied to clipboard'
-                                );
+                              onClick={(e) => {
+                                e.preventDefault();
+                                navigator.clipboard.writeText(company.slug);
+                                addSuccess('Slug copied to clipboard');
                               }}
                             >
                               <CopyIcon className="h-4 w-4 mr-2.5 text-muted-foreground" />
@@ -2296,11 +2232,9 @@ export default function AdminCompaniesPage() {
 
                             <DropdownMenuItem
                               className="text-destructive focus:text-destructive cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium"
-                              onSelect={() => {
-                                setCompanyToDelete(
-                                  company.id
-                                );
-
+                              onClick={(e) => {
+                                e.preventDefault();
+                                setCompanyToDelete(company.id);
                                 setIsDeleteDialogOpen(true);
                               }}
                             >
@@ -2454,7 +2388,7 @@ export default function AdminCompaniesPage() {
           }}
         >
 
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 border-border/60 shadow-2xl backdrop-blur-2xl bg-card/95">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 border-border/60 shadow-2xl backdrop-blur-2xl bg-card/95 z-[150]">
 
             <DialogHeader className="space-y-2">
 
@@ -2916,7 +2850,7 @@ export default function AdminCompaniesPage() {
           onOpenChange={setIsDeleteDialogOpen}
         >
 
-          <AlertDialogContent className="rounded-3xl p-6 sm:p-8 backdrop-blur-2xl bg-card/95 border-border/60 shadow-2xl">
+          <AlertDialogContent className="rounded-3xl p-6 sm:p-8 backdrop-blur-2xl bg-card/95 border-border/60 shadow-2xl z-[150]">
 
             <AlertDialogHeader className="space-y-3">
 
@@ -2966,7 +2900,7 @@ export default function AdminCompaniesPage() {
           onOpenChange={setIsBulkDeleteDialogOpen}
         >
 
-          <AlertDialogContent className="rounded-3xl p-6 sm:p-8 backdrop-blur-2xl bg-card/95 border-border/60 shadow-2xl">
+          <AlertDialogContent className="rounded-3xl p-6 sm:p-8 backdrop-blur-2xl bg-card/95 border-border/60 shadow-2xl z-[150]">
 
             <AlertDialogHeader className="space-y-3">
 
