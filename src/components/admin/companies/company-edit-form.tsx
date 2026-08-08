@@ -23,7 +23,6 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -374,7 +373,7 @@ export function CompanyEditForm({ companyId }: CompanyEditFormProps) {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <Card className="p-6 space-y-6 bg-card/60 backdrop-blur-xl border-border/50 rounded-3xl">
-          {/* Logo Upload - Same as create form */}
+          {/* Logo Upload */}
           <div className="space-y-3">
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Company Logo
@@ -422,7 +421,7 @@ export function CompanyEditForm({ companyId }: CompanyEditFormProps) {
             </div>
           </div>
 
-          {/* Name & Slug - Same as create but slug is disabled */}
+          {/* Name & Slug */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -454,7 +453,7 @@ export function CompanyEditForm({ companyId }: CompanyEditFormProps) {
             </div>
           </div>
 
-          {/* Description, Website, Industry, Size, Headquarters, Founded, Referral - Same as create */}
+          {/* Description */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Description
@@ -468,6 +467,7 @@ export function CompanyEditForm({ companyId }: CompanyEditFormProps) {
             />
           </div>
 
+          {/* Website & Industry */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -502,6 +502,7 @@ export function CompanyEditForm({ companyId }: CompanyEditFormProps) {
             </div>
           </div>
 
+          {/* Size, Headquarters, Founded */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -547,6 +548,7 @@ export function CompanyEditForm({ companyId }: CompanyEditFormProps) {
             </div>
           </div>
 
+          {/* Referral Program */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Referral Program
@@ -559,22 +561,45 @@ export function CompanyEditForm({ companyId }: CompanyEditFormProps) {
             />
           </div>
 
-          {/* Toggles */}
+          {/* ✅ FIXED: Native Checkboxes for Toggles */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 p-4 rounded-2xl bg-muted/30 border border-border/40">
             <label className="flex items-center gap-3 cursor-pointer select-none">
-              <Switch
+              <input
+                type="checkbox"
                 checked={formData.is_verified}
-                onCheckedChange={(checked) => handleFormChange('is_verified', checked)}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setFormData(prev => ({
+                    ...prev,
+                    is_verified: checked
+                  }));
+                  if (formErrors.is_verified) {
+                    setFormErrors(prev => ({ ...prev, is_verified: '' }));
+                  }
+                }}
+                className="w-5 h-5 rounded border-border text-primary focus:ring-primary/40 focus:ring-2 transition-all cursor-pointer"
               />
               <div>
                 <span className="text-sm font-semibold block">Verified Company</span>
                 <span className="text-xs text-muted-foreground">Display verified checkmark badge</span>
               </div>
             </label>
+
             <label className="flex items-center gap-3 cursor-pointer select-none">
-              <Switch
+              <input
+                type="checkbox"
                 checked={formData.is_featured}
-                onCheckedChange={(checked) => handleFormChange('is_featured', checked)}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setFormData(prev => ({
+                    ...prev,
+                    is_featured: checked
+                  }));
+                  if (formErrors.is_featured) {
+                    setFormErrors(prev => ({ ...prev, is_featured: '' }));
+                  }
+                }}
+                className="w-5 h-5 rounded border-border text-primary focus:ring-primary/40 focus:ring-2 transition-all cursor-pointer"
               />
               <div>
                 <span className="text-sm font-semibold block">Featured Company</span>
