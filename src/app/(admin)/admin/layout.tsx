@@ -125,6 +125,20 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Companies',
     href: '/admin/companies',
     icon: <Building2 className="h-4 w-4" />,
+    badge: 'Manage',
+    badgeColor: 'primary',
+    children: [
+      {
+        label: 'All Companies',
+        href: '/admin/companies',
+        icon: <Building2 className="h-3.5 w-3.5" />,
+      },
+      {
+        label: 'Create Company',
+        href: '/admin/companies/new',
+        icon: <Plus className="h-3.5 w-3.5" />,
+      },
+    ],
   },
   {
     label: 'Users',
