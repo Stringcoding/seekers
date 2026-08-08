@@ -1,3 +1,5 @@
+// components/jobs/job-save-button.tsx
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -89,8 +91,7 @@ export const JobSaveButton = ({
 }: JobSaveButtonProps) => {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  // Fixed: Changed to Option 2 for consistency
-  const { addSuccess, addError } = useToast(); // Option 2: Direct method destructuring
+  const { addSuccess, addError, addInfo } = useToast();
   const supabase = createClient();
 
   // State
@@ -199,7 +200,8 @@ export const JobSaveButton = ({
 
   const handleToggle = async () => {
     if (!user) {
-      router.push(`/sign-in?redirect=${window.location.pathname}`);
+      addInfo('Please sign in to save jobs');
+      router.push(`/sign-in?redirect=${encodeURIComponent(window.location.pathname)}`);
       return;
     }
 
@@ -227,7 +229,7 @@ export const JobSaveButton = ({
             .from('user_activity')
             .insert({
               user_id: user.id,
-              action_type: 'saved_job',
+              action_type: 'unsaved_job',
               entity_type: 'job',
               entity_id: jobId,
               metadata: { job_title: jobTitle, company: companyName },
@@ -236,7 +238,6 @@ export const JobSaveButton = ({
           console.warn('Activity tracking failed:', activityError);
         }
 
-        // Fixed: Using Option 2
         addSuccess('Job removed from saved list');
       } else {
         const { error } = await supabase
@@ -267,7 +268,6 @@ export const JobSaveButton = ({
           console.warn('Activity tracking failed:', activityError);
         }
 
-        // Fixed: Using Option 2
         addSuccess('Job saved successfully! 🎉');
       }
 
@@ -278,7 +278,6 @@ export const JobSaveButton = ({
 
     } catch (error: any) {
       console.error('Error toggling saved status:', error);
-      // Fixed: Using Option 2
       addError(error.message || 'Failed to update saved status');
       onError?.(error.message || 'Failed to update saved status');
     } finally {
@@ -320,52 +319,50 @@ export const JobSaveButton = ({
   }
 
   return (
-    <div className="relative inline-block">
-      <Button
-        onClick={handleToggle}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-        variant="ghost"
-        size={size}
-        className={cn(
-          'transition-all duration-300 font-medium',
-          variantStyles[variant],
-          sizeStyles[size],
-          fullWidth && 'w-full',
-          isLoading && 'opacity-70 pointer-events-none',
-          isHovered && 'shadow-md scale-[1.01]',
-          className
-        )}
-        disabled={isLoading || authLoading}
-      >
-        {isLoading ? (
-          <>
-            <Loader2 className={cn('animate-spin text-primary', iconSizeStyles[size])} />
-            <span>Updating...</span>
-          </>
-        ) : (
-          <>
-            {labelPosition === 'left' && showLabel && (
-              <span className={getAnimationClass()}>{getLabel()}</span>
-            )}
+    <Button
+      onClick={handleToggle}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      variant="ghost"
+      size={size}
+      className={cn(
+        'transition-all duration-300 font-medium',
+        variantStyles[variant],
+        sizeStyles[size],
+        fullWidth && 'w-full',
+        isLoading && 'opacity-70 pointer-events-none',
+        isHovered && 'shadow-md scale-[1.01]',
+        className
+      )}
+      disabled={isLoading || authLoading}
+    >
+      {isLoading ? (
+        <>
+          <Loader2 className={cn('animate-spin text-primary', iconSizeStyles[size])} />
+          <span>Updating...</span>
+        </>
+      ) : (
+        <>
+          {labelPosition === 'left' && showLabel && (
+            <span className={getAnimationClass()}>{getLabel()}</span>
+          )}
 
-            <span className={getAnimationClass()}>
-              {isSaved ? icons.saved : icons.unsaved}
+          <span className={getAnimationClass()}>
+            {isSaved ? icons.saved : icons.unsaved}
+          </span>
+
+          {labelPosition === 'right' && showLabel && (
+            <span className={getAnimationClass()}>{getLabel()}</span>
+          )}
+
+          {showCount && saveCount > 0 && (
+            <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-white/10 text-xs font-mono">
+              {saveCount}
             </span>
-
-            {labelPosition === 'right' && showLabel && (
-              <span className={getAnimationClass()}>{getLabel()}</span>
-            )}
-
-            {showCount && saveCount > 0 && (
-              <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-white/10 text-xs font-mono">
-                {saveCount}
-              </span>
-            )}
-          </>
-        )}
-      </Button>
-    </div>
+          )}
+        </>
+      )}
+    </Button>
   );
 };
 
