@@ -124,7 +124,6 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
-// ✅ FIX 1: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
@@ -435,11 +434,9 @@ function DashboardContent() {
 
       if (recommendedError) throw recommendedError;
       
-      // ✅ FIX 2: Removed hardcoded fallback - show empty state instead
       if (recommendedData && recommendedData.length > 0) {
         setRecommendedJobs(recommendedData);
       } else {
-        // Don't set hardcoded jobs - let the UI show empty state
         setRecommendedJobs([]);
       }
 
@@ -1081,7 +1078,6 @@ function DashboardContent() {
                                 </Button>
                               </Link>
                             )}
-                            {/* ✅ FIX 3: Apply button now navigates to job page */}
                             {job?.slug && (
                               <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
                                 <Button size="sm" variant="outline" className="w-full sm:w-auto rounded-xl h-8 text-xs gap-1 border-border/60">
@@ -1369,7 +1365,7 @@ function DashboardContent() {
 }
 
 // ============================================
-// ✅ FIX 4: MAIN EXPORT WITH ERROR BOUNDARY
+// MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================
 
 export default function DashboardPage() {
@@ -1379,14 +1375,11 @@ export default function DashboardPage() {
       showReport={true}
       onError={(error, errorInfo) => {
         console.error('Dashboard error:', error);
-        // Send to Sentry or other error tracking in production
         if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
           // Send to your error tracking service
-          // Example: Sentry.captureException(error, { extra: { component: 'DashboardPage', errorInfo } });
         }
       }}
       onReset={() => {
-        // Refresh the page to reset state
         window.location.reload();
       }}
     >
