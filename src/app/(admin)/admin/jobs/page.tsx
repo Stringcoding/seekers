@@ -55,13 +55,6 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -75,6 +68,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { ChoicesSelect } from '@/components/ui/choices-select';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
@@ -268,52 +262,12 @@ function AdminJobsPageContent() {
   });
   const [sortBy, setSortBy] = useState('newest');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedJobs, setSelectedJobs] = useState<string[]>([]);
   const [isBulkAction, setIsBulkAction] = useState(false);
   const [viewingJob, setViewingJob] = useState<Job | null>(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [availableCountries, setAvailableCountries] = useState<string[]>([]);
-
-  // Form state
-  const [formData, setFormData] = useState<Partial<Job>>({
-    title: '',
-    slug: '',
-    company_id: '',
-    description: '',
-    requirements: '',
-    responsibilities: '',
-    benefits: '',
-    location: '',
-    is_remote: true,
-    countries: [],
-    employment_type: 'contract',
-    salary_min: null,
-    salary_max: null,
-    salary_currency: 'USD',
-    salary_type: 'hourly',
-    experience_level: 'mid',
-    application_url: '',
-    referral_url: '',
-    reference_id: '',
-    is_featured: false,
-    is_urgent: false,
-    is_active: true,
-    status: 'draft',
-    expires_at: null,
-    posted_at: new Date().toISOString(),
-    estimated_application_time: null,
-    application_deadline: null,
-    required_skills: [],
-    payment_type: null,
-    project_type: null,
-    duration: null,
-    category: [],
-  });
-
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Check admin access
   useEffect(() => {
@@ -330,22 +284,6 @@ function AdminJobsPageContent() {
     fetchStats();
     fetchCountries();
   }, [isAdmin]);
-
-  // ============================================
-  // UNSAVED CHANGES WARNING
-  // ============================================
-
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (editingId) {
-        e.preventDefault();
-        e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [editingId]);
 
   const fetchCountries = async () => {
     try {
@@ -572,7 +510,7 @@ function AdminJobsPageContent() {
     addSuccess('Jobs refreshed');
   };
 
-  // Handle CSV Export - ✅ FIXED: added salary_type
+  // Handle CSV Export
   const handleExportCSV = async () => {
     setIsExporting(true);
     try {
@@ -695,230 +633,6 @@ function AdminJobsPageContent() {
     } finally {
       setIsBulkAction(false);
     }
-  };
-
-  // Auto-generate slug from title
-  const generateSlug = (title: string) => {
-    return title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  };
-
-  // Handle form changes
-  const handleFormChange = (field: string, value: any) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-    if (field === 'title') {
-      setFormData(prev => ({ ...prev, slug: generateSlug(value) }));
-    }
-    if (formErrors[field]) {
-      setFormErrors(prev => ({ ...prev, [field]: '' }));
-    }
-  };
-
-  // Validate quick form
-  const validateForm = () => {
-    const errors: Record<string, string> = {};
-    if (!formData.title?.trim()) errors.title = 'Job title is required';
-    if (!formData.slug?.trim()) {
-      errors.slug = 'Slug is required';
-    } else if (!/^[a-z0-9-]+$/.test(formData.slug)) {
-      errors.slug = 'Slug can only contain lowercase letters, numbers, and hyphens';
-    }
-    if (!formData.company_id) errors.company_id = 'Please select a company';
-
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  // Handle update job - ✅ FIXED: added salary_type
-  const handleUpdate = async (id: string) => {
-    if (!validateForm()) return;
-    setIsSubmitting(true);
-
-    try {
-      // Check if slug exists for other jobs
-      const { data: existing, error: checkError } = await supabase
-        .from('jobs')
-        .select('slug')
-        .eq('slug', formData.slug)
-        .neq('id', id)
-        .maybeSingle();
-
-      if (checkError) throw checkError;
-
-      if (existing) {
-        setFormErrors({ slug: 'A job with this slug already exists' });
-        setIsSubmitting(false);
-        return;
-      }
-
-      const updateData = {
-        title: formData.title,
-        slug: formData.slug,
-        company_id: formData.company_id,
-        employment_type: formData.employment_type,
-        status: formData.status,
-        salary_type: formData.salary_type || 'hourly',
-        is_active: formData.status === 'published',
-        updated_at: new Date().toISOString(),
-      };
-
-      const { data, error } = await supabase
-        .from('jobs')
-        .update(updateData)
-        .eq('id', id)
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      setJobs(prev => prev.map(j =>
-        j.id === id ? { ...data, companies: companies.find(c => c.id === data.company_id) } : j
-      ));
-      setEditingId(null);
-      resetForm();
-      fetchStats();
-      addSuccess('Job updated successfully');
-
-    } catch (error: any) {
-      console.error('Error updating job:', error);
-      addError('Failed to update job');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // Handle delete job
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this job? This action cannot be undone.')) return;
-
-    try {
-      const { error } = await supabase
-        .from('jobs')
-        .delete()
-        .eq('id', id);
-
-      if (error) throw error;
-
-      setJobs(prev => prev.filter(j => j.id !== id));
-      fetchStats();
-      addSuccess('Job deleted successfully');
-
-    } catch (error: any) {
-      console.error('Error deleting job:', error);
-      addError('Failed to delete job');
-    }
-  };
-
-  // Toggle status
-  const handleToggleStatus = async (id: string, currentStatus: string) => {
-    const newStatus = currentStatus === 'published' ? 'draft' : 'published';
-
-    try {
-      const { error } = await supabase
-        .from('jobs')
-        .update({
-          status: newStatus,
-          is_active: newStatus === 'published',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', id);
-
-      if (error) throw error;
-
-      setJobs(prev => prev.map(j =>
-        j.id === id ? { ...j, status: newStatus, is_active: newStatus === 'published' } : j
-      ));
-      fetchStats();
-      addSuccess(`Job ${newStatus === 'published' ? 'published' : 'unpublished'}`);
-
-    } catch (error: any) {
-      console.error('Error toggling job status:', error);
-      addError('Failed to update job status');
-    }
-  };
-
-  // Toggle featured
-  const handleToggleFeatured = async (id: string, currentStatus: boolean) => {
-    try {
-      const { error } = await supabase
-        .from('jobs')
-        .update({
-          is_featured: !currentStatus,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', id);
-
-      if (error) throw error;
-
-      setJobs(prev => prev.map(j =>
-        j.id === id ? { ...j, is_featured: !currentStatus } : j
-      ));
-      fetchStats();
-      addSuccess(`Job ${!currentStatus ? 'featured' : 'unfeatured'}`);
-
-    } catch (error: any) {
-      console.error('Error toggling featured:', error);
-      addError('Failed to update featured status');
-    }
-  };
-
-  const resetForm = () => {
-    setFormData({
-      title: '',
-      slug: '',
-      company_id: '',
-      description: '',
-      requirements: '',
-      responsibilities: '',
-      benefits: '',
-      location: '',
-      is_remote: true,
-      countries: [],
-      employment_type: 'contract',
-      salary_min: null,
-      salary_max: null,
-      salary_currency: 'USD',
-      salary_type: 'hourly',
-      experience_level: 'mid',
-      application_url: '',
-      referral_url: '',
-      reference_id: '',
-      is_featured: false,
-      is_urgent: false,
-      is_active: true,
-      status: 'draft',
-      expires_at: null,
-      posted_at: new Date().toISOString(),
-      estimated_application_time: null,
-      application_deadline: null,
-      required_skills: [],
-      payment_type: null,
-      project_type: null,
-      duration: null,
-      category: [],
-    });
-    setFormErrors({});
-  };
-
-  // ✅ FIXED: startEditing now includes salary_type
-  const startEditing = (job: Job) => {
-    setEditingId(job.id);
-    setFormData({
-      title: job.title,
-      slug: job.slug,
-      company_id: job.company_id,
-      employment_type: job.employment_type,
-      status: job.status,
-      salary_type: job.salary_type || 'hourly',
-    });
-    setFormErrors({});
-  };
-
-  const cancelEditing = () => {
-    setEditingId(null);
-    resetForm();
   };
 
   // Toggle selection
@@ -1250,44 +964,46 @@ function AdminJobsPageContent() {
               />
             </div>
 
-            {/* Status Filter */}
-            <select
+            {/* Status Filter - Using ChoicesSelect */}
+            <ChoicesSelect
               value={filters.status}
-              onChange={(e) => setFilters(prev => ({ ...prev, status: e.target.value }))}
-              className="h-10 px-4 rounded-xl border border-border/60 bg-background/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-            >
-              <option value="all">All Status</option>
-              {JOB_STATUSES.map((s) => (
-                <option key={s.value} value={s.value}>{s.label}</option>
-              ))}
-            </select>
+              onChange={(value) => setFilters(prev => ({ ...prev, status: value }))}
+              options={[
+                { value: 'all', label: 'All Status' },
+                ...JOB_STATUSES.map(s => ({ value: s.value, label: s.label })),
+              ]}
+              placeholder="All Status"
+              className="h-10 min-w-[140px]"
+            />
 
-            {/* Type Filter */}
-            <select
+            {/* Type Filter - Using ChoicesSelect */}
+            <ChoicesSelect
               value={filters.type}
-              onChange={(e) => setFilters(prev => ({ ...prev, type: e.target.value }))}
-              className="h-10 px-4 rounded-xl border border-border/60 bg-background/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-            >
-              <option value="all">All Types</option>
-              {EMPLOYMENT_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>{t.label}</option>
-              ))}
-            </select>
+              onChange={(value) => setFilters(prev => ({ ...prev, type: value }))}
+              options={[
+                { value: 'all', label: 'All Types' },
+                ...EMPLOYMENT_TYPES.map(t => ({ value: t.value, label: t.label })),
+              ]}
+              placeholder="All Types"
+              className="h-10 min-w-[140px]"
+            />
 
-            {/* Sort */}
-            <select
+            {/* Sort - Using ChoicesSelect */}
+            <ChoicesSelect
               value={sortBy}
-              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortBy(e.target.value)}
-              className="h-10 px-4 rounded-xl border border-border/60 bg-background/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-            >
-              <option value="newest">Newest</option>
-              <option value="oldest">Oldest</option>
-              <option value="title">Title</option>
-              <option value="applications">Applications</option>
-              <option value="views">Views</option>
-              <option value="salary">Salary</option>
-              <option value="expires">Expires</option>
-            </select>
+              onChange={(value) => setSortBy(value)}
+              options={[
+                { value: 'newest', label: 'Newest' },
+                { value: 'oldest', label: 'Oldest' },
+                { value: 'title', label: 'Title' },
+                { value: 'applications', label: 'Applications' },
+                { value: 'views', label: 'Views' },
+                { value: 'salary', label: 'Salary' },
+                { value: 'expires', label: 'Expires' },
+              ]}
+              placeholder="Sort by"
+              className="h-10 min-w-[140px]"
+            />
 
             <Button
               variant="outline"
@@ -1321,66 +1037,78 @@ function AdminJobsPageContent() {
 
           {/* Advanced Filters */}
           <div className="flex flex-wrap gap-3 pt-2 border-t border-border/30">
-            <select
+            {/* Remote Filter - Using ChoicesSelect */}
+            <ChoicesSelect
               value={filters.remote}
-              onChange={(e) => setFilters(prev => ({ ...prev, remote: e.target.value }))}
-              className="h-9 px-3 rounded-lg border border-border/60 bg-background/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-            >
-              <option value="all">All Locations</option>
-              <option value="true">Remote Only</option>
-              <option value="false">On-site Only</option>
-            </select>
+              onChange={(value) => setFilters(prev => ({ ...prev, remote: value }))}
+              options={[
+                { value: 'all', label: 'All Locations' },
+                { value: 'true', label: 'Remote Only' },
+                { value: 'false', label: 'On-site Only' },
+              ]}
+              placeholder="All Locations"
+              className="h-9 min-w-[120px]"
+            />
 
-            <select
+            {/* Featured Filter - Using ChoicesSelect */}
+            <ChoicesSelect
               value={filters.featured}
-              onChange={(e) => setFilters(prev => ({ ...prev, featured: e.target.value }))}
-              className="h-9 px-3 rounded-lg border border-border/60 bg-background/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-            >
-              <option value="all">All Featured</option>
-              <option value="true">Featured Only</option>
-              <option value="false">Not Featured</option>
-            </select>
+              onChange={(value) => setFilters(prev => ({ ...prev, featured: value }))}
+              options={[
+                { value: 'all', label: 'All Featured' },
+                { value: 'true', label: 'Featured Only' },
+                { value: 'false', label: 'Not Featured' },
+              ]}
+              placeholder="All Featured"
+              className="h-9 min-w-[120px]"
+            />
 
-            <select
+            {/* Urgent Filter - Using ChoicesSelect */}
+            <ChoicesSelect
               value={filters.urgent}
-              onChange={(e) => setFilters(prev => ({ ...prev, urgent: e.target.value }))}
-              className="h-9 px-3 rounded-lg border border-border/60 bg-background/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-            >
-              <option value="all">All Urgency</option>
-              <option value="true">Urgent Only</option>
-              <option value="false">Not Urgent</option>
-            </select>
+              onChange={(value) => setFilters(prev => ({ ...prev, urgent: value }))}
+              options={[
+                { value: 'all', label: 'All Urgency' },
+                { value: 'true', label: 'Urgent Only' },
+                { value: 'false', label: 'Not Urgent' },
+              ]}
+              placeholder="All Urgency"
+              className="h-9 min-w-[120px]"
+            />
 
-            <select
+            {/* Experience Filter - Using ChoicesSelect */}
+            <ChoicesSelect
               value={filters.experience}
-              onChange={(e) => setFilters(prev => ({ ...prev, experience: e.target.value }))}
-              className="h-9 px-3 rounded-lg border border-border/60 bg-background/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-            >
-              <option value="all">All Experience</option>
-              {EXPERIENCE_LEVELS.map((l) => (
-                <option key={l.value} value={l.value}>{l.label}</option>
-              ))}
-            </select>
+              onChange={(value) => setFilters(prev => ({ ...prev, experience: value }))}
+              options={[
+                { value: 'all', label: 'All Experience' },
+                ...EXPERIENCE_LEVELS.map(l => ({ value: l.value, label: l.label })),
+              ]}
+              placeholder="All Experience"
+              className="h-9 min-w-[120px]"
+            />
 
-            <select
+            {/* Referral Filter - Using ChoicesSelect */}
+            <ChoicesSelect
               value={filters.hasReferral}
-              onChange={(e) => setFilters(prev => ({ ...prev, hasReferral: e.target.value }))}
-              className="h-9 px-3 rounded-lg border border-border/60 bg-background/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-            >
-              <option value="all">All Referrals</option>
-              <option value="yes">Has Referral</option>
-              <option value="no">No Referral</option>
-            </select>
+              onChange={(value) => setFilters(prev => ({ ...prev, hasReferral: value }))}
+              options={[
+                { value: 'all', label: 'All Referrals' },
+                { value: 'yes', label: 'Has Referral' },
+                { value: 'no', label: 'No Referral' },
+              ]}
+              placeholder="All Referrals"
+              className="h-9 min-w-[120px]"
+            />
 
-            <select
+            {/* Date Range Filter - Using ChoicesSelect */}
+            <ChoicesSelect
               value={filters.dateRange}
-              onChange={(e) => setFilters(prev => ({ ...prev, dateRange: e.target.value }))}
-              className="h-9 px-3 rounded-lg border border-border/60 bg-background/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-            >
-              {DATE_RANGE_OPTIONS.map((d) => (
-                <option key={d.value} value={d.value}>{d.label}</option>
-              ))}
-            </select>
+              onChange={(value) => setFilters(prev => ({ ...prev, dateRange: value }))}
+              options={DATE_RANGE_OPTIONS.map(d => ({ value: d.value, label: d.label }))}
+              placeholder="All Time"
+              className="h-9 min-w-[120px]"
+            />
 
             <Button
               variant="ghost"
@@ -1431,261 +1159,160 @@ function AdminJobsPageContent() {
                 />
               </div>
 
-              {editingId === job.id ? (
-                /* Edit Mode - ✅ FIXED: added salary_type */
-                <div className="space-y-4">
-                  <div className="text-xs font-bold text-primary flex items-center gap-1 pb-2 border-b border-white/10">
-                    <Edit className="h-3.5 w-3.5" /> Editing Job
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Title</label>
-                    <Input
-                      value={formData.title || ''}
-                      onChange={(e) => handleFormChange('title', e.target.value)}
-                      className="rounded-xl bg-background/50 border-white/10 text-xs"
-                    />
-                    {formErrors.title && <p className="text-[11px] text-destructive mt-1">{formErrors.title}</p>}
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Slug</label>
-                    <Input
-                      value={formData.slug || ''}
-                      onChange={(e) => handleFormChange('slug', e.target.value)}
-                      className="rounded-xl bg-background/50 border-white/10 text-xs"
-                    />
-                    {formErrors.slug && <p className="text-[11px] text-destructive mt-1">{formErrors.slug}</p>}
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Company</label>
-                    <select
-                      value={formData.company_id || ''}
-                      onChange={(e) => handleFormChange('company_id', e.target.value)}
-                      className="w-full rounded-xl border border-white/10 bg-background/50 px-3 py-2 text-xs"
-                    >
-                      <option value="">Select company...</option>
-                      {companies.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
-                    {formErrors.company_id && <p className="text-[11px] text-destructive mt-1">{formErrors.company_id}</p>}
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Type</label>
-                      <select
-                        value={formData.employment_type}
-                        onChange={(e) => handleFormChange('employment_type', e.target.value)}
-                        className="w-full rounded-xl border border-white/10 bg-background/50 px-2 py-1.5 text-xs"
-                      >
-                        {EMPLOYMENT_TYPES.map((t) => (
-                          <option key={t.value} value={t.value}>{t.label}</option>
-                        ))}
-                      </select>
+              {/* Card Display */}
+              <div className="space-y-3">
+                {/* Top Row */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-primary text-sm flex-shrink-0">
+                      {job.companies?.name?.charAt(0) || 'J'}
                     </div>
-                    <div>
-                      <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Status</label>
-                      <select
-                        value={formData.status}
-                        onChange={(e) => handleFormChange('status', e.target.value)}
-                        className="w-full rounded-xl border border-white/10 bg-background/50 px-2 py-1.5 text-xs"
-                      >
-                        {JOB_STATUSES.map((s) => (
-                          <option key={s.value} value={s.value}>{s.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-semibold uppercase text-muted-foreground mb-1 block">Salary Type</label>
-                      <select
-                        value={formData.salary_type || 'hourly'}
-                        onChange={(e) => handleFormChange('salary_type', e.target.value)}
-                        className="w-full rounded-xl border border-white/10 bg-background/50 px-2 py-1.5 text-xs"
-                      >
-                        <option value="hourly">Hourly (/hr)</option>
-                        <option value="yearly">Yearly (/yr)</option>
-                        <option value="monthly">Monthly (/mo)</option>
-                        <option value="per-project">Per Project</option>
-                        <option value="per-task">Per Task</option>
-                      </select>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-base line-clamp-1">{job.title}</h3>
+                      <p className="text-xs text-muted-foreground line-clamp-1 flex items-center gap-1">
+                        <Building2 className="h-3 w-3" />
+                        {job.companies?.name || 'Unassigned'}
+                      </p>
                     </div>
                   </div>
-                  <div className="flex gap-2 pt-2">
-                    <Button
-                      size="sm"
-                      onClick={() => handleUpdate(job.id)}
-                      disabled={isSubmitting}
-                      className="rounded-xl flex-1 gap-1"
-                    >
-                      {isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                      Save
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={cancelEditing}
-                      className="rounded-xl border-white/10 gap-1"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      Cancel
-                    </Button>
+                  <div className="flex items-center gap-0.5 flex-shrink-0">
+                    {job.is_featured && (
+                      <Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/20 p-1 rounded-lg">
+                        <Star className="h-3 w-3 fill-amber-500" />
+                      </Badge>
+                    )}
+                    {job.is_urgent && (
+                      <Badge variant="outline" className="bg-rose-500/10 text-rose-500 border-rose-500/20 p-1 rounded-lg">
+                        <Zap className="h-3 w-3 fill-rose-500" />
+                      </Badge>
+                    )}
+                    {job.referral_url && (
+                      <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 p-1 rounded-lg">
+                        <Link2 className="h-3 w-3" />
+                      </Badge>
+                    )}
                   </div>
                 </div>
-              ) : (
-                /* Card Display */
-                <>
-                  <div className="space-y-3">
-                    {/* Top Row */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-primary text-sm flex-shrink-0">
-                          {job.companies?.name?.charAt(0) || 'J'}
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="font-bold text-base line-clamp-1">{job.title}</h3>
-                          <p className="text-xs text-muted-foreground line-clamp-1 flex items-center gap-1">
-                            <Building2 className="h-3 w-3" />
-                            {job.companies?.name || 'Unassigned'}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-0.5 flex-shrink-0">
-                        {job.is_featured && (
-                          <Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/20 p-1 rounded-lg">
-                            <Star className="h-3 w-3 fill-amber-500" />
-                          </Badge>
-                        )}
-                        {job.is_urgent && (
-                          <Badge variant="outline" className="bg-rose-500/10 text-rose-500 border-rose-500/20 p-1 rounded-lg">
-                            <Zap className="h-3 w-3 fill-rose-500" />
-                          </Badge>
-                        )}
-                        {job.referral_url && (
-                          <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 p-1 rounded-lg">
-                            <Link2 className="h-3 w-3" />
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
 
-                    {/* Badges */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge className={cn('text-[11px] font-medium border rounded-lg px-2 py-0.5', getStatusColor(job.status))}>
-                        {getStatusLabel(job.status)}
-                      </Badge>
-                      <Badge className={cn('text-[11px] font-medium border rounded-lg px-2 py-0.5', getTypeColor(job.employment_type))}>
-                        {getEmploymentTypeLabel(job.employment_type)}
-                      </Badge>
-                      {job.is_remote && (
-                        <Badge variant="outline" className="text-[11px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20 rounded-lg px-2 py-0.5 gap-1">
-                          <Globe className="h-3 w-3" />
-                          Remote
-                        </Badge>
-                      )}
-                      {isExpiringSoon(job.expires_at) && !isExpired(job.expires_at) && (
-                        <Badge className="text-[11px] bg-orange-500/10 text-orange-500 border-orange-500/20 rounded-lg px-2 py-0.5 gap-1">
-                          <AlertCircle className="h-3 w-3" />
-                          Expiring Soon
-                        </Badge>
-                      )}
-                      {isExpired(job.expires_at) && (
-                        <Badge className="text-[11px] bg-destructive/10 text-destructive border-destructive/20 rounded-lg px-2 py-0.5 gap-1">
-                          Expired
-                        </Badge>
-                      )}
-                    </div>
+                {/* Badges */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge className={cn('text-[11px] font-medium border rounded-lg px-2 py-0.5', getStatusColor(job.status))}>
+                    {getStatusLabel(job.status)}
+                  </Badge>
+                  <Badge className={cn('text-[11px] font-medium border rounded-lg px-2 py-0.5', getTypeColor(job.employment_type))}>
+                    {getEmploymentTypeLabel(job.employment_type)}
+                  </Badge>
+                  {job.is_remote && (
+                    <Badge variant="outline" className="text-[11px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20 rounded-lg px-2 py-0.5 gap-1">
+                      <Globe className="h-3 w-3" />
+                      Remote
+                    </Badge>
+                  )}
+                  {isExpiringSoon(job.expires_at) && !isExpired(job.expires_at) && (
+                    <Badge className="text-[11px] bg-orange-500/10 text-orange-500 border-orange-500/20 rounded-lg px-2 py-0.5 gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      Expiring Soon
+                    </Badge>
+                  )}
+                  {isExpired(job.expires_at) && (
+                    <Badge className="text-[11px] bg-destructive/10 text-destructive border-destructive/20 rounded-lg px-2 py-0.5 gap-1">
+                      Expired
+                    </Badge>
+                  )}
+                </div>
 
-                    {/* Meta Info */}
-                    <div className="grid grid-cols-2 gap-1 text-xs text-muted-foreground">
-                      <div className="flex items-center gap-1.5 truncate">
-                        <MapPin className="h-3.5 w-3.5 text-primary/70 flex-shrink-0" />
-                        <span className="truncate">{job.is_remote ? 'Remote' : (job.location || 'N/A')}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 truncate">
-                        <DollarSign className="h-3.5 w-3.5 text-emerald-500/70 flex-shrink-0" />
-                        <span className="truncate">{formatSalaryWithSuffix(job)}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Users className="h-3.5 w-3.5 text-sky-500/70 flex-shrink-0" />
-                        <span>{job.applications_count || 0} apps</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Eye className="h-3.5 w-3.5 text-purple-500/70 flex-shrink-0" />
-                        <span>{job.views_count || 0} views</span>
-                      </div>
-                      {job.experience_level && (
-                        <div className="flex items-center gap-1.5 col-span-2">
-                          <Award className="h-3.5 w-3.5 text-amber-500/70 flex-shrink-0" />
-                          <span>{getExperienceLabel(job.experience_level)}</span>
-                        </div>
-                      )}
-                      {job.countries && job.countries.length > 0 && !job.is_remote && (
-                        <div className="flex items-center gap-1.5 col-span-2">
-                          <Globe className="h-3.5 w-3.5 text-blue-500/70 flex-shrink-0" />
-                          <span className="truncate">{job.countries.join(', ')}</span>
-                        </div>
-                      )}
-                    </div>
+                {/* Meta Info */}
+                <div className="grid grid-cols-2 gap-1 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <MapPin className="h-3.5 w-3.5 text-primary/70 flex-shrink-0" />
+                    <span className="truncate">{job.is_remote ? 'Remote' : (job.location || 'N/A')}</span>
                   </div>
-
-                  {/* Footer Actions */}
-                  <div className="flex items-center justify-between pt-3 border-t border-white/10 dark:border-white/5">
-                    <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {getTimeAgo(job.posted_at)}
-                    </span>
-
-                    <div className="flex items-center gap-0.5">
-                      <button
-                        onClick={() => {
-                          setViewingJob(job);
-                          setIsViewModalOpen(true);
-                        }}
-                        className="p-1.5 rounded-lg hover:bg-background/80 transition-colors"
-                        title="View Details"
-                      >
-                        <Eye className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-                      </button>
-                      <button
-                        onClick={() => handleToggleStatus(job.id, job.status)}
-                        className="p-1.5 rounded-lg hover:bg-background/80 transition-colors"
-                        title={job.status === 'published' ? 'Unpublish' : 'Publish'}
-                      >
-                        {job.status === 'published' ? (
-                          <EyeOff className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-                        ) : (
-                          <Eye className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-                        )}
-                      </button>
-                      <button
-                        onClick={() => handleToggleFeatured(job.id, job.is_featured)}
-                        className="p-1.5 rounded-lg hover:bg-background/80 transition-colors"
-                        title={job.is_featured ? 'Unfeature' : 'Feature'}
-                      >
-                        <Star className={cn("h-4 w-4", job.is_featured ? "text-amber-500 fill-amber-500" : "text-muted-foreground")} />
-                      </button>
-                      <button
-                        onClick={() => startEditing(job)}
-                        className="p-1.5 rounded-lg hover:bg-background/80 transition-colors"
-                        title="Edit"
-                      >
-                        <Edit className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-                      </button>
-                      <Link href={`/jobs/${job.slug}`} target="_blank">
-                        <button className="p-1.5 rounded-lg hover:bg-background/80 transition-colors" title="View Public">
-                          <ExternalLink className="h-4 w-4 text-muted-foreground hover:text-primary" />
-                        </button>
-                      </Link>
-                      <button
-                        onClick={() => handleDelete(job.id)}
-                        className="p-1.5 rounded-lg hover:bg-destructive/10 transition-colors"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive" />
-                      </button>
-                    </div>
+                  <div className="flex items-center gap-1.5 truncate">
+                    <DollarSign className="h-3.5 w-3.5 text-emerald-500/70 flex-shrink-0" />
+                    <span className="truncate">{formatSalaryWithSuffix(job)}</span>
                   </div>
-                </>
-              )}
+                  <div className="flex items-center gap-1.5">
+                    <Users className="h-3.5 w-3.5 text-sky-500/70 flex-shrink-0" />
+                    <span>{job.applications_count || 0} apps</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Eye className="h-3.5 w-3.5 text-purple-500/70 flex-shrink-0" />
+                    <span>{job.views_count || 0} views</span>
+                  </div>
+                  {job.experience_level && (
+                    <div className="flex items-center gap-1.5 col-span-2">
+                      <Award className="h-3.5 w-3.5 text-amber-500/70 flex-shrink-0" />
+                      <span>{getExperienceLabel(job.experience_level)}</span>
+                    </div>
+                  )}
+                  {job.countries && job.countries.length > 0 && !job.is_remote && (
+                    <div className="flex items-center gap-1.5 col-span-2">
+                      <Globe className="h-3.5 w-3.5 text-blue-500/70 flex-shrink-0" />
+                      <span className="truncate">{job.countries.join(', ')}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="flex items-center justify-between pt-3 border-t border-white/10 dark:border-white/5">
+                <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  {getTimeAgo(job.posted_at)}
+                </span>
+
+                <div className="flex items-center gap-0.5">
+                  <button
+                    onClick={() => {
+                      setViewingJob(job);
+                      setIsViewModalOpen(true);
+                    }}
+                    className="p-1.5 rounded-lg hover:bg-background/80 transition-colors"
+                    title="View Details"
+                  >
+                    <Eye className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+                  </button>
+                  <button
+                    onClick={() => handleToggleStatus(job.id, job.status)}
+                    className="p-1.5 rounded-lg hover:bg-background/80 transition-colors"
+                    title={job.status === 'published' ? 'Unpublish' : 'Publish'}
+                  >
+                    {job.status === 'published' ? (
+                      <EyeOff className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+                    ) : (
+                      <Eye className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+                    )}
+                  </button>
+                  <button
+                    onClick={() => handleToggleFeatured(job.id, job.is_featured)}
+                    className="p-1.5 rounded-lg hover:bg-background/80 transition-colors"
+                    title={job.is_featured ? 'Unfeature' : 'Feature'}
+                  >
+                    <Star className={cn("h-4 w-4", job.is_featured ? "text-amber-500 fill-amber-500" : "text-muted-foreground")} />
+                  </button>
+                  {/* ✅ FIXED: Direct link to full edit page */}
+                  <Link href={`/admin/jobs/${job.id}/edit`}>
+                    <button
+                      className="p-1.5 rounded-lg hover:bg-background/80 transition-colors"
+                      title="Edit"
+                    >
+                      <Edit className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+                    </button>
+                  </Link>
+                  <Link href={`/jobs/${job.slug}`} target="_blank">
+                    <button className="p-1.5 rounded-lg hover:bg-background/80 transition-colors" title="View Public">
+                      <ExternalLink className="h-4 w-4 text-muted-foreground hover:text-primary" />
+                    </button>
+                  </Link>
+                  <button
+                    onClick={() => handleDelete(job.id)}
+                    className="p-1.5 rounded-lg hover:bg-destructive/10 transition-colors"
+                    title="Delete"
+                  >
+                    <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive" />
+                  </button>
+                </div>
+              </div>
             </Card>
           ))}
         </div>
@@ -1837,13 +1464,15 @@ function AdminJobsPageContent() {
                           >
                             <Star className={cn("h-4 w-4", job.is_featured ? "text-amber-500 fill-amber-500" : "text-muted-foreground")} />
                           </button>
-                          <button
-                            onClick={() => startEditing(job)}
-                            className="p-1.5 rounded-lg hover:bg-background/80 transition-colors"
-                            title="Edit"
-                          >
-                            <Edit className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-                          </button>
+                          {/* ✅ FIXED: Direct link to full edit page */}
+                          <Link href={`/admin/jobs/${job.id}/edit`}>
+                            <button
+                              className="p-1.5 rounded-lg hover:bg-background/80 transition-colors"
+                              title="Edit"
+                            >
+                              <Edit className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+                            </button>
+                          </Link>
                           <Link href={`/jobs/${job.slug}`} target="_blank">
                             <button className="p-1.5 rounded-lg hover:bg-background/80 transition-colors" title="View">
                               <ExternalLink className="h-4 w-4 text-muted-foreground hover:text-primary" />
