@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   Building2,
   Plus,
@@ -44,14 +45,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu';
 
 import {
   AlertDialog,
@@ -207,8 +200,6 @@ export default function AdminCompaniesPage() {
 
   const supabase = createClient();
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   const [companies, setCompanies] = useState<Company[]>([]);
   const [filteredCompanies, setFilteredCompanies] = useState<Company[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -239,33 +230,13 @@ export default function AdminCompaniesPage() {
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
   const [isBulkActionLoading, setIsBulkActionLoading] = useState(false);
 
-  const [editingCompany, setEditingCompany] = useState<Company | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  // ✅ REMOVED: editingCompany, isModalOpen, formData, formErrors, isSubmitting, isUploadingLogo
+  // These are now handled by the standalone edit/create pages
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [companyToDelete, setCompanyToDelete] = useState<string | null>(null);
 
   const [isBulkDeleteDialogOpen, setIsBulkDeleteDialogOpen] = useState(false);
-
-  const [formData, setFormData] = useState<Partial<Company>>({
-    name: '',
-    slug: '',
-    description: '',
-    logo_url: '',
-    website_url: '',
-    referral_program: '',
-    is_verified: false,
-    is_featured: false,
-    founded_year: null,
-    headquarters: '',
-    company_size: '',
-    industry: '',
-  });
-
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // ============================================
   // SEARCH DEBOUNCE
@@ -483,7 +454,7 @@ export default function AdminCompaniesPage() {
     } catch (error: any) {
       console.error('Error fetching data:', error);
       addError('Failed to load companies and stats');
-    } fontFinally: {
+    } finally {
       setIsLoading(false);
     }
   }, [supabase, addError]);
@@ -629,257 +600,6 @@ export default function AdminCompaniesPage() {
     await fetchData();
     setIsRefreshing(false);
     addSuccess('Companies refreshed successfully');
-  };
-
-  // ============================================
-  // SLUG
-  // ============================================
-
-  const generateSlug = (name: string) => {
-    return name
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  };
-
-  // ============================================
-  // FORM
-  // ============================================
-
-  const handleFormChange = (field: string, value: any) => {
-    setFormData((prev) => {
-      const updated = {
-        ...prev,
-        [field]: value,
-      };
-
-      if (field === 'name' && !editingCompany) {
-        updated.slug = generateSlug(value);
-      }
-
-      return updated;
-    });
-
-    if (formErrors[field]) {
-      setFormErrors((prev) => ({
-        ...prev,
-        [field]: '',
-      }));
-    }
-  };
-
-  // ============================================
-  // LOGO UPLOAD
-  // ============================================
-
-  const handleLogoUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      addError('Please upload an image file');
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      addError('File size must be less than 5MB');
-      return;
-    }
-
-    setIsUploadingLogo(true);
-
-    try {
-      const fileExt = file.name.split('.').pop();
-
-      const fileName = `${Math.random()
-        .toString(36)
-        .substring(2)}_${Date.now()}.${fileExt}`;
-
-      const filePath = `company-logos/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('company-logos')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false,
-        });
-
-      if (uploadError) {
-        const { error: fallbackError } =
-          await supabase.storage
-            .from('public')
-            .upload(filePath, file);
-
-        if (fallbackError) throw uploadError;
-
-        const {
-          data: { publicUrl },
-        } = supabase.storage
-          .from('public')
-          .getPublicUrl(filePath);
-
-        handleFormChange('logo_url', publicUrl);
-      } else {
-        const {
-          data: { publicUrl },
-        } = supabase.storage
-          .from('company-logos')
-          .getPublicUrl(filePath);
-
-        handleFormChange('logo_url', publicUrl);
-      }
-
-      addSuccess('Logo uploaded successfully');
-    } catch (error: any) {
-      console.error('Error uploading logo:', error);
-
-      addError(
-        error.message ||
-          'Failed to upload logo. You can also paste an image URL directly.'
-      );
-    } finally {
-      setIsUploadingLogo(false);
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    }
-  };
-
-  // ============================================
-  // VALIDATE
-  // ============================================
-
-  const validateForm = () => {
-    const errors: Record<string, string> = {};
-
-    if (!formData.name?.trim()) {
-      errors.name = 'Company name is required';
-    }
-
-    if (!formData.slug?.trim()) {
-      errors.slug = 'Slug is required';
-    } else if (!/^[a-z0-9-]+$/.test(formData.slug)) {
-      errors.slug =
-        'Slug can only contain lowercase letters, numbers, and hyphens';
-    }
-
-    if (
-      formData.website_url &&
-      !/^https?:\/\/.+/.test(formData.website_url)
-    ) {
-      errors.website_url =
-        'Please enter a valid URL (e.g., https://example.com)';
-    }
-
-    setFormErrors(errors);
-
-    return Object.keys(errors).length === 0;
-  };
-
-  // ============================================
-  // SAVE COMPANY
-  // ============================================
-
-  const handleSave = async () => {
-    if (!validateForm()) return;
-
-    setIsSubmitting(true);
-
-    try {
-      const payload = {
-        name: formData.name?.trim(),
-        slug: formData.slug?.trim().toLowerCase(),
-        description: formData.description?.trim() || null,
-        logo_url: formData.logo_url?.trim() || null,
-        website_url: formData.website_url?.trim() || null,
-        referral_program:
-          formData.referral_program?.trim() || null,
-        is_verified: formData.is_verified || false,
-        is_featured: formData.is_featured || false,
-        founded_year: formData.founded_year
-          ? Number(formData.founded_year)
-          : null,
-        headquarters: formData.headquarters?.trim() || null,
-        company_size: formData.company_size || null,
-        industry: formData.industry || null,
-      };
-
-      if (editingCompany) {
-        const { data: existing } = await supabase
-          .from('companies')
-          .select('id')
-          .eq('slug', payload.slug)
-          .neq('id', editingCompany.id)
-          .maybeSingle();
-
-        if (existing) {
-          setFormErrors({
-            slug: 'A company with this slug already exists',
-          });
-          setIsSubmitting(false);
-          return;
-        }
-
-        const { error } = await supabase
-          .from('companies')
-          .update({
-            ...payload,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', editingCompany.id);
-
-        if (error) throw error;
-
-        addSuccess('Company updated successfully');
-      } else {
-        const { data: existing } = await supabase
-          .from('companies')
-          .select('id, name, slug')
-          .or(
-            `name.ilike.${payload.name},slug.eq.${payload.slug}`
-          )
-          .maybeSingle();
-
-        if (existing) {
-          if (
-            existing.name.toLowerCase() ===
-            payload.name?.toLowerCase()
-          ) {
-            setFormErrors({
-              name: 'A company with this name already exists',
-            });
-          } else {
-            setFormErrors({
-              slug: 'A company with this slug already exists',
-            });
-          }
-
-          setIsSubmitting(false);
-          return;
-        }
-
-        const { error } = await supabase
-          .from('companies')
-          .insert(payload);
-
-        if (error) throw error;
-
-        addSuccess('Company created successfully');
-      }
-
-      closeModal();
-      await fetchData();
-    } catch (error: any) {
-      console.error('Save error:', error);
-      addError(error.message || 'Failed to save company');
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   // ============================================
@@ -1143,77 +863,6 @@ export default function AdminCompaniesPage() {
   };
 
   // ============================================
-  // MODAL
-  // ============================================
-
-  const openCreateModal = () => {
-    setEditingCompany(null);
-
-    setFormData({
-      name: '',
-      slug: '',
-      description: '',
-      logo_url: '',
-      website_url: '',
-      referral_program: '',
-      is_verified: false,
-      is_featured: false,
-      founded_year: null,
-      headquarters: '',
-      company_size: '',
-      industry: '',
-    });
-
-    setFormErrors({});
-    setIsModalOpen(true);
-  };
-
-  const openEditModal = (company: Company) => {
-    setEditingCompany(company);
-
-    setFormData({
-      name: company.name || '',
-      slug: company.slug || '',
-      description: company.description || '',
-      logo_url: company.logo_url || '',
-      website_url: company.website_url || '',
-      referral_program: company.referral_program || '',
-      is_verified: company.is_verified || false,
-      is_featured: company.is_featured || false,
-      founded_year: company.founded_year || null,
-      headquarters: company.headquarters || '',
-      company_size: company.company_size || '',
-      industry: company.industry || '',
-    });
-
-    setFormErrors({});
-    setIsModalOpen(true);
-  };
-
-  const closeModal = () => {
-    setIsModalOpen(false);
-
-    setEditingCompany(null);
-
-    setFormData({
-      name: '',
-      slug: '',
-      description: '',
-      logo_url: '',
-      website_url: '',
-      referral_program: '',
-      is_verified: false,
-      is_featured: false,
-      founded_year: null,
-      headquarters: '',
-      company_size: '',
-      industry: '',
-    });
-
-    setFormErrors({});
-  };
-
-  // ============================================
   // PAGINATION
   // ============================================
 
@@ -1339,16 +988,17 @@ export default function AdminCompaniesPage() {
               </span>
             </Button>
 
-            <Button
-              onClick={openCreateModal}
-              className="rounded-xl gap-2 h-11 px-5 shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all font-semibold"
-            >
-              <Plus className="h-4 w-4" />
+            <Link href="/admin/companies/new">
+              <Button
+                className="rounded-xl gap-2 h-11 px-5 shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all font-semibold"
+              >
+                <Plus className="h-4 w-4" />
 
-              <span className="text-xs sm:text-sm">
-                Add Company
-              </span>
-            </Button>
+                <span className="text-xs sm:text-sm">
+                  Add Company
+                </span>
+              </Button>
+            </Link>
 
           </div>
         </header>
@@ -1805,72 +1455,72 @@ export default function AdminCompaniesPage() {
                           className="rounded border-border/60 text-primary focus:ring-primary h-4 w-4 cursor-pointer mt-1"
                         />
 
-                        {/* FIXED GRID DROPDOWN */}
+                        {/* ✅ FIXED: Direct action buttons - NO DROPDOWN */}
 
-                        <DropdownMenu>
+                        <div className="flex items-center gap-1">
 
-                          <DropdownMenuTrigger asChild>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Link href={`/admin/companies/${company.id}/edit`}>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="relative z-20 h-9 w-9 rounded-xl opacity-70 group-hover:opacity-100 transition-all hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+                                  aria-label={`Edit ${company.name}`}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                              </Link>
+                            </TooltipTrigger>
+                            <TooltipContent className="rounded-xl">
+                              Edit {company.name}
+                            </TooltipContent>
+                          </Tooltip>
 
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={(e) => e.stopPropagation()}
-                              className="relative z-20 h-9 w-9 rounded-xl opacity-70 group-hover:opacity-100 transition-all hover:bg-muted/80 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40"
-                              aria-label={`Actions for ${company.name}`}
-                            >
-                              <MoreHorizontal className="h-5 w-5" />
-                            </Button>
-
-                          </DropdownMenuTrigger>
-
-                          <DropdownMenuContent
-                            align="end"
-                            sideOffset={8}
-                            className="z-[100] w-52 rounded-2xl p-1.5 bg-popover/95 backdrop-blur-xl border-border/60 shadow-2xl"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-
-                            <DropdownMenuItem
-                              className="cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium focus:bg-primary/10 focus:text-primary"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                openEditModal(company);
-                              }}
-                            >
-                              <Pencil className="h-4 w-4 mr-2.5 text-primary" />
-                              Edit details
-                            </DropdownMenuItem>
-
-                            <DropdownMenuItem
-                              className="cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                navigator.clipboard.writeText(company.slug);
-                                addSuccess('Slug copied to clipboard');
-                              }}
-                            >
-                              <CopyIcon className="h-4 w-4 mr-2.5 text-muted-foreground" />
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(company.slug);
+                                  addSuccess('Slug copied to clipboard');
+                                }}
+                                className="relative z-20 h-9 w-9 rounded-xl opacity-70 group-hover:opacity-100 transition-all hover:bg-muted/80 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40"
+                                aria-label={`Copy slug for ${company.name}`}
+                              >
+                                <CopyIcon className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent className="rounded-xl">
                               Copy slug
-                            </DropdownMenuItem>
+                            </TooltipContent>
+                          </Tooltip>
 
-                            <DropdownMenuSeparator className="my-1 border-border/50" />
-
-                            <DropdownMenuItem
-                              className="text-destructive focus:text-destructive cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                setCompanyToDelete(company.id);
-                                setIsDeleteDialogOpen(true);
-                              }}
-                            >
-                              <Trash className="h-4 w-4 mr-2.5 text-destructive" />
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setCompanyToDelete(company.id);
+                                  setIsDeleteDialogOpen(true);
+                                }}
+                                className="relative z-20 h-9 w-9 rounded-xl opacity-70 group-hover:opacity-100 transition-all hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-destructive/40"
+                                aria-label={`Delete ${company.name}`}
+                              >
+                                <Trash className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent className="rounded-xl">
                               Delete company
-                            </DropdownMenuItem>
+                            </TooltipContent>
+                          </Tooltip>
 
-                          </DropdownMenuContent>
-
-                        </DropdownMenu>
+                        </div>
 
                       </div>
 
@@ -2179,72 +1829,72 @@ export default function AdminCompaniesPage() {
 
                         </div>
 
-                        {/* FIXED LIST DROPDOWN */}
+                        {/* ✅ FIXED: Direct action buttons - NO DROPDOWN */}
 
-                        <DropdownMenu>
+                        <div className="flex items-center gap-1 border-l border-border/40 pl-3">
 
-                          <DropdownMenuTrigger asChild>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Link href={`/admin/companies/${company.id}/edit`}>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-9 w-9 rounded-xl hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+                                  aria-label={`Edit ${company.name}`}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                              </Link>
+                            </TooltipTrigger>
+                            <TooltipContent className="rounded-xl">
+                              Edit {company.name}
+                            </TooltipContent>
+                          </Tooltip>
 
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={(e) => e.stopPropagation()}
-                              className="relative z-20 h-9 w-9 rounded-xl hover:bg-muted/80 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40"
-                              aria-label={`Actions for ${company.name}`}
-                            >
-                              <MoreHorizontal className="h-5 w-5" />
-                            </Button>
-
-                          </DropdownMenuTrigger>
-
-                          <DropdownMenuContent
-                            align="end"
-                            sideOffset={8}
-                            className="z-[100] w-52 rounded-2xl p-1.5 bg-popover/95 backdrop-blur-xl border-border/60 shadow-2xl"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-
-                            <DropdownMenuItem
-                              className="cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium focus:bg-primary/10 focus:text-primary"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                openEditModal(company);
-                              }}
-                            >
-                              <Pencil className="h-4 w-4 mr-2.5 text-primary" />
-                              Edit details
-                            </DropdownMenuItem>
-
-                            <DropdownMenuItem
-                              className="cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                navigator.clipboard.writeText(company.slug);
-                                addSuccess('Slug copied to clipboard');
-                              }}
-                            >
-                              <CopyIcon className="h-4 w-4 mr-2.5 text-muted-foreground" />
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(company.slug);
+                                  addSuccess('Slug copied to clipboard');
+                                }}
+                                className="h-9 w-9 rounded-xl hover:bg-muted/80 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40"
+                                aria-label={`Copy slug for ${company.name}`}
+                              >
+                                <CopyIcon className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent className="rounded-xl">
                               Copy slug
-                            </DropdownMenuItem>
+                            </TooltipContent>
+                          </Tooltip>
 
-                            <DropdownMenuSeparator className="my-1 border-border/50" />
-
-                            <DropdownMenuItem
-                              className="text-destructive focus:text-destructive cursor-pointer rounded-xl py-2.5 px-3 text-sm font-medium"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                setCompanyToDelete(company.id);
-                                setIsDeleteDialogOpen(true);
-                              }}
-                            >
-                              <Trash className="h-4 w-4 mr-2.5 text-destructive" />
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setCompanyToDelete(company.id);
+                                  setIsDeleteDialogOpen(true);
+                                }}
+                                className="h-9 w-9 rounded-xl hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-destructive/40"
+                                aria-label={`Delete ${company.name}`}
+                              >
+                                <Trash className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent className="rounded-xl">
                               Delete company
-                            </DropdownMenuItem>
+                            </TooltipContent>
+                          </Tooltip>
 
-                          </DropdownMenuContent>
-
-                        </DropdownMenu>
+                        </div>
 
                       </div>
 
@@ -2281,13 +1931,14 @@ export default function AdminCompaniesPage() {
 
             </div>
 
-            <Button
-              onClick={openCreateModal}
-              className="rounded-2xl gap-2 px-6 h-11 font-semibold shadow-lg shadow-primary/25"
-            >
-              <Plus className="h-4 w-4" />
-              Add Company
-            </Button>
+            <Link href="/admin/companies/new">
+              <Button
+                className="rounded-2xl gap-2 px-6 h-11 font-semibold shadow-lg shadow-primary/25"
+              >
+                <Plus className="h-4 w-4" />
+                Add Company
+              </Button>
+            </Link>
 
           </div>
         )}
@@ -2372,474 +2023,6 @@ export default function AdminCompaniesPage() {
             </div>
           </div>
         )}
-
-        {/* ==========================================
-            CREATE / EDIT MODAL
-        ========================================== */}
-
-        <Dialog
-          open={isModalOpen}
-          onOpenChange={(open) => {
-            if (!open) {
-              closeModal();
-            } else {
-              setIsModalOpen(true);
-            }
-          }}
-        >
-
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 border-border/60 shadow-2xl backdrop-blur-2xl bg-card/95 z-[150]">
-
-            <DialogHeader className="space-y-2">
-
-              <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight">
-                {editingCompany
-                  ? `Edit ${editingCompany.name}`
-                  : 'Create New Company'}
-              </DialogTitle>
-
-              <DialogDescription className="text-sm text-muted-foreground">
-                {editingCompany
-                  ? 'Update company details, verification status, and brand metadata.'
-                  : 'Configure platform settings, verification status, and brand metadata.'}
-              </DialogDescription>
-
-            </DialogHeader>
-
-            <div className="space-y-6 py-4">
-
-              {/* LOGO */}
-
-              <div className="space-y-3">
-
-                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Company Logo
-                </Label>
-
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-2xl bg-muted/30 border border-border/40">
-
-                  <div className="w-16 h-16 rounded-2xl bg-background border border-border/60 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
-
-                    {formData.logo_url ? (
-                      <img
-                        src={formData.logo_url}
-                        alt="Logo preview"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <ImageIcon className="h-6 w-6 text-muted-foreground" />
-                    )}
-
-                  </div>
-
-                  <div className="flex-1 space-y-2.5 w-full">
-
-                    <div className="flex items-center gap-2">
-
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleLogoUpload}
-                        className="hidden"
-                      />
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isUploadingLogo}
-                        onClick={() =>
-                          fileInputRef.current?.click()
-                        }
-                        className="rounded-xl h-10 px-4 bg-background border-border/60 shadow-xs font-medium"
-                      >
-                        {isUploadingLogo ? (
-                          <Loader2 className="h-4 w-4 animate-spin mr-2 text-primary" />
-                        ) : (
-                          <Upload className="h-4 w-4 mr-2 text-muted-foreground" />
-                        )}
-
-                        Upload Logo File
-                      </Button>
-
-                    </div>
-
-                    <Input
-                      placeholder="Or paste direct image URL (https://...)"
-                      value={formData.logo_url || ''}
-                      onChange={(e) =>
-                        handleFormChange(
-                          'logo_url',
-                          e.target.value
-                        )
-                      }
-                      className="rounded-xl h-11 text-xs bg-background border-border/60 shadow-xs"
-                    />
-
-                  </div>
-                </div>
-              </div>
-
-              {/* NAME / SLUG */}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-                <div className="space-y-1.5">
-
-                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Company Name *
-                  </Label>
-
-                  <Input
-                    value={formData.name || ''}
-                    onChange={(e) =>
-                      handleFormChange(
-                        'name',
-                        e.target.value
-                      )
-                    }
-                    placeholder="e.g. Scale AI"
-                    className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
-                  />
-
-                  {formErrors.name && (
-                    <p className="text-xs text-destructive font-medium mt-1">
-                      {formErrors.name}
-                    </p>
-                  )}
-
-                </div>
-
-                <div className="space-y-1.5">
-
-                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Slug *
-                  </Label>
-
-                  <Input
-                    value={formData.slug || ''}
-                    onChange={(e) =>
-                      handleFormChange(
-                        'slug',
-                        e.target.value
-                      )
-                    }
-                    placeholder="e.g. scale-ai"
-                    className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
-                    disabled={!!editingCompany}
-                  />
-
-                  {formErrors.slug && (
-                    <p className="text-xs text-destructive font-medium mt-1">
-                      {formErrors.slug}
-                    </p>
-                  )}
-
-                  {editingCompany && (
-                    <p className="text-[11px] text-muted-foreground mt-1">
-                      Slug cannot be changed after creation
-                    </p>
-                  )}
-
-                </div>
-
-              </div>
-
-              {/* DESCRIPTION */}
-
-              <div className="space-y-1.5">
-
-                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Description
-                </Label>
-
-                <Textarea
-                  value={formData.description || ''}
-                  onChange={(e) =>
-                    handleFormChange(
-                      'description',
-                      e.target.value
-                    )
-                  }
-                  placeholder="Brief overview of the company mission and focus..."
-                  className="rounded-2xl bg-background border-border/60 shadow-xs text-sm resize-none"
-                  rows={3}
-                />
-
-              </div>
-
-              {/* WEBSITE / INDUSTRY */}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-                <div className="space-y-1.5">
-
-                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Website URL
-                  </Label>
-
-                  <Input
-                    value={formData.website_url || ''}
-                    onChange={(e) =>
-                      handleFormChange(
-                        'website_url',
-                        e.target.value
-                      )
-                    }
-                    placeholder="https://company.com"
-                    className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
-                  />
-
-                  {formErrors.website_url && (
-                    <p className="text-xs text-destructive font-medium mt-1">
-                      {formErrors.website_url}
-                    </p>
-                  )}
-
-                </div>
-
-                <div className="space-y-1.5">
-
-                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Industry
-                  </Label>
-
-                  <select
-                    value={formData.industry || ''}
-                    onChange={(e) =>
-                      handleFormChange(
-                        'industry',
-                        e.target.value
-                      )
-                    }
-                    className="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all appearance-none cursor-pointer shadow-xs font-medium"
-                  >
-                    <option value="">
-                      Select Industry
-                    </option>
-
-                    {INDUSTRY_OPTIONS.map(
-                      (industry) => (
-                        <option
-                          key={industry.value}
-                          value={industry.value}
-                        >
-                          {industry.label}
-                        </option>
-                      )
-                    )}
-
-                  </select>
-
-                </div>
-
-              </div>
-
-              {/* SIZE / HEADQUARTERS / FOUNDED */}
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
-                <div className="space-y-1.5">
-
-                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Company Size
-                  </Label>
-
-                  <select
-                    value={
-                      formData.company_size || ''
-                    }
-                    onChange={(e) =>
-                      handleFormChange(
-                        'company_size',
-                        e.target.value
-                      )
-                    }
-                    className="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all appearance-none cursor-pointer shadow-xs font-medium"
-                  >
-                    <option value="">
-                      Select Size
-                    </option>
-
-                    {COMPANY_SIZE_OPTIONS.map(
-                      (size) => (
-                        <option
-                          key={size.value}
-                          value={size.value}
-                        >
-                          {size.label}
-                        </option>
-                      )
-                    )}
-
-                  </select>
-
-                </div>
-
-                <div className="space-y-1.5">
-
-                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Headquarters
-                  </Label>
-
-                  <Input
-                    value={
-                      formData.headquarters || ''
-                    }
-                    onChange={(e) =>
-                      handleFormChange(
-                        'headquarters',
-                        e.target.value
-                      )
-                    }
-                    placeholder="e.g. San Francisco, CA"
-                    className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
-                  />
-
-                </div>
-
-                <div className="space-y-1.5">
-
-                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Founded Year
-                  </Label>
-
-                  <Input
-                    type="number"
-                    value={
-                      formData.founded_year || ''
-                    }
-                    onChange={(e) =>
-                      handleFormChange(
-                        'founded_year',
-                        e.target.value
-                      )
-                    }
-                    placeholder="e.g. 2020"
-                    className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
-                    min={1900}
-                    max={new Date().getFullYear()}
-                  />
-
-                </div>
-
-              </div>
-
-              {/* REFERRAL */}
-
-              <div className="space-y-1.5">
-
-                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Referral Program
-                </Label>
-
-                <Input
-                  value={
-                    formData.referral_program || ''
-                  }
-                  onChange={(e) =>
-                    handleFormChange(
-                      'referral_program',
-                      e.target.value
-                    )
-                  }
-                  placeholder="e.g. $500 referral bonus for successful hires"
-                  className="rounded-xl h-12 bg-background border-border/60 shadow-xs text-sm"
-                />
-
-              </div>
-
-              {/* TOGGLES */}
-
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 p-4 rounded-2xl bg-muted/30 border border-border/40">
-
-                <label className="flex items-center gap-3 cursor-pointer select-none">
-
-                  <Switch
-                    checked={
-                      formData.is_verified || false
-                    }
-                    onCheckedChange={(checked) =>
-                      handleFormChange(
-                        'is_verified',
-                        checked
-                      )
-                    }
-                  />
-
-                  <div>
-                    <span className="text-sm font-semibold block">
-                      Verified Company
-                    </span>
-
-                    <span className="text-xs text-muted-foreground">
-                      Display verified checkmark badge
-                    </span>
-                  </div>
-
-                </label>
-
-                <label className="flex items-center gap-3 cursor-pointer select-none">
-
-                  <Switch
-                    checked={
-                      formData.is_featured || false
-                    }
-                    onCheckedChange={(checked) =>
-                      handleFormChange(
-                        'is_featured',
-                        checked
-                      )
-                    }
-                  />
-
-                  <div>
-                    <span className="text-sm font-semibold block">
-                      Featured Company
-                    </span>
-
-                    <span className="text-xs text-muted-foreground">
-                      Highlight in directory and featured lists
-                    </span>
-                  </div>
-
-                </label>
-
-              </div>
-
-            </div>
-
-            <DialogFooter className="gap-3 sm:gap-0 pt-2 border-t border-border/40">
-
-              <Button
-                variant="ghost"
-                onClick={closeModal}
-                className="rounded-xl h-11 px-5 font-semibold"
-              >
-                Cancel
-              </Button>
-
-              <Button
-                onClick={handleSave}
-                disabled={isSubmitting}
-                className="rounded-xl h-11 px-6 shadow-lg shadow-primary/25 font-semibold"
-              >
-
-                {isSubmitting && (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                )}
-
-                {editingCompany
-                  ? 'Save Changes'
-                  : 'Create Company'}
-
-              </Button>
-
-            </DialogFooter>
-
-          </DialogContent>
-        </Dialog>
 
         {/* ==========================================
             DELETE DIALOG
