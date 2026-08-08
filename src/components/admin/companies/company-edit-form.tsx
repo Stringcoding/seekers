@@ -1,8 +1,8 @@
-// components/admin/companies/company-create-form.tsx
+// components/admin/companies/company-edit-form.tsx
 
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -15,19 +15,31 @@ import {
   Image as ImageIcon,
   ShieldCheck,
   Star,
+  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils/cn';
 
-// Constants
+// Constants (same as create form)
 const COMPANY_SIZE_OPTIONS = [
   { value: '1-10', label: '1-10 employees' },
   { value: '11-50', label: '11-50 employees' },
@@ -53,6 +65,7 @@ const INDUSTRY_OPTIONS = [
 ];
 
 interface CompanyFormData {
+  id: string;
   name: string;
   slug: string;
   description: string;
@@ -67,17 +80,25 @@ interface CompanyFormData {
   industry: string;
 }
 
-export function CompanyCreateForm() {
+interface CompanyEditFormProps {
+  companyId: string;
+}
+
+export function CompanyEditForm({ companyId }: CompanyEditFormProps) {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
   const supabase = createClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [formData, setFormData] = useState<CompanyFormData>({
+    id: '',
     name: '',
     slug: '',
     description: '',
@@ -92,22 +113,54 @@ export function CompanyCreateForm() {
     industry: '',
   });
 
-  const generateSlug = (name: string) => {
-    return name
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+  useEffect(() => {
+    if (companyId) {
+      fetchCompany();
+    }
+  }, [companyId]);
+
+  const fetchCompany = async () => {
+    setIsLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('companies')
+        .select('*')
+        .eq('id', companyId)
+        .single();
+
+      if (error) throw error;
+      if (!data) {
+        addError('Company not found');
+        router.push('/admin/companies');
+        return;
+      }
+
+      setFormData({
+        id: data.id,
+        name: data.name || '',
+        slug: data.slug || '',
+        description: data.description || '',
+        logo_url: data.logo_url || '',
+        website_url: data.website_url || '',
+        referral_program: data.referral_program || '',
+        is_verified: data.is_verified || false,
+        is_featured: data.is_featured || false,
+        founded_year: data.founded_year || null,
+        headquarters: data.headquarters || '',
+        company_size: data.company_size || '',
+        industry: data.industry || '',
+      });
+    } catch (error: any) {
+      console.error('Error fetching company:', error);
+      addError('Failed to load company data');
+      router.push('/admin/companies');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleFormChange = (field: keyof CompanyFormData, value: any) => {
-    setFormData((prev) => {
-      const updated = { ...prev, [field]: value };
-      if (field === 'name') {
-        updated.slug = generateSlug(value);
-      }
-      return updated;
-    });
+    setFormData((prev) => ({ ...prev, [field]: value }));
     if (formErrors[field]) {
       setFormErrors((prev) => ({ ...prev, [field]: '' }));
     }
@@ -186,6 +239,20 @@ export function CompanyCreateForm() {
 
     setIsSubmitting(true);
     try {
+      // Check slug uniqueness
+      const { data: existing } = await supabase
+        .from('companies')
+        .select('id')
+        .eq('slug', formData.slug.trim().toLowerCase())
+        .neq('id', formData.id)
+        .maybeSingle();
+
+      if (existing) {
+        setFormErrors({ slug: 'A company with this slug already exists' });
+        setIsSubmitting(false);
+        return;
+      }
+
       const payload = {
         name: formData.name.trim(),
         slug: formData.slug.trim().toLowerCase(),
@@ -199,35 +266,59 @@ export function CompanyCreateForm() {
         headquarters: formData.headquarters.trim() || null,
         company_size: formData.company_size || null,
         industry: formData.industry || null,
+        updated_at: new Date().toISOString(),
       };
 
-      // Check if company already exists
-      const { data: existing } = await supabase
+      const { error } = await supabase
         .from('companies')
-        .select('id, name, slug')
-        .or(`name.ilike.${payload.name},slug.eq.${payload.slug}`)
-        .maybeSingle();
+        .update(payload)
+        .eq('id', formData.id);
 
-      if (existing) {
-        if (existing.name.toLowerCase() === payload.name?.toLowerCase()) {
-          setFormErrors({ name: 'A company with this name already exists' });
-        } else {
-          setFormErrors({ slug: 'A company with this slug already exists' });
-        }
-        setIsSubmitting(false);
-        return;
-      }
-
-      const { error } = await supabase.from('companies').insert(payload);
       if (error) throw error;
 
-      addSuccess('Company created successfully');
+      addSuccess('Company updated successfully');
       router.push('/admin/companies');
     } catch (error: any) {
       console.error('Save error:', error);
-      addError(error.message || 'Failed to create company');
+      addError(error.message || 'Failed to update company');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      // Check if company has jobs
+      const { data: jobs, error: jobsError } = await supabase
+        .from('jobs')
+        .select('id')
+        .eq('company_id', formData.id)
+        .limit(1);
+
+      if (jobsError) throw jobsError;
+      if (jobs && jobs.length > 0) {
+        addError('Cannot delete company with active jobs. Remove jobs first.');
+        setIsDeleting(false);
+        setIsDeleteDialogOpen(false);
+        return;
+      }
+
+      const { error } = await supabase
+        .from('companies')
+        .delete()
+        .eq('id', formData.id);
+
+      if (error) throw error;
+
+      addSuccess('Company deleted successfully');
+      router.push('/admin/companies');
+    } catch (error: any) {
+      console.error('Delete error:', error);
+      addError(error.message || 'Failed to delete company');
+    } finally {
+      setIsDeleting(false);
+      setIsDeleteDialogOpen(false);
     }
   };
 
@@ -235,24 +326,55 @@ export function CompanyCreateForm() {
     router.push('/admin/companies');
   };
 
+  if (isLoading || authLoading) {
+    return (
+      <div className="max-w-3xl mx-auto space-y-6">
+        <div className="flex items-center gap-4">
+          <Skeleton className="h-10 w-10 rounded-xl" />
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-32" />
+          </div>
+        </div>
+        <Card className="p-6 space-y-6">
+          <Skeleton className="h-32 w-full rounded-2xl" />
+          <Skeleton className="h-12 w-full rounded-xl" />
+          <Skeleton className="h-12 w-full rounded-xl" />
+          <Skeleton className="h-32 w-full rounded-2xl" />
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
-        <Link href="/admin/companies">
-          <Button variant="ghost" size="icon" className="rounded-xl">
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Create New Company</h1>
-          <p className="text-sm text-muted-foreground">Add a new company to the platform</p>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link href="/admin/companies">
+            <Button variant="ghost" size="icon" className="rounded-xl">
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Edit Company</h1>
+            <p className="text-sm text-muted-foreground">Update {formData.name || 'company'} details</p>
+          </div>
         </div>
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={() => setIsDeleteDialogOpen(true)}
+          className="gap-2 rounded-xl"
+        >
+          <Trash2 className="h-4 w-4" />
+          Delete
+        </Button>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <Card className="p-6 space-y-6 bg-card/60 backdrop-blur-xl border-border/50 rounded-3xl">
-          {/* Logo Upload */}
+          {/* Logo Upload - Same as create form */}
           <div className="space-y-3">
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Company Logo
@@ -300,7 +422,7 @@ export function CompanyCreateForm() {
             </div>
           </div>
 
-          {/* Name & Slug */}
+          {/* Name & Slug - Same as create but slug is disabled */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -318,21 +440,21 @@ export function CompanyCreateForm() {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Slug *
+                Slug
               </Label>
               <Input
                 value={formData.slug}
-                onChange={(e) => handleFormChange('slug', e.target.value)}
-                placeholder="e.g. scale-ai"
-                className={cn('rounded-xl h-12', formErrors.slug && 'border-destructive')}
+                disabled
+                className="rounded-xl h-12 bg-muted/40 text-muted-foreground cursor-not-allowed"
               />
+              <p className="text-[11px] text-muted-foreground">Slug cannot be changed after creation</p>
               {formErrors.slug && (
                 <p className="text-xs text-destructive font-medium mt-1">{formErrors.slug}</p>
               )}
             </div>
           </div>
 
-          {/* Description */}
+          {/* Description, Website, Industry, Size, Headquarters, Founded, Referral - Same as create */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Description
@@ -346,7 +468,6 @@ export function CompanyCreateForm() {
             />
           </div>
 
-          {/* Website & Industry */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -381,7 +502,6 @@ export function CompanyCreateForm() {
             </div>
           </div>
 
-          {/* Size, Headquarters, Founded */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -427,7 +547,6 @@ export function CompanyCreateForm() {
             </div>
           </div>
 
-          {/* Referral Program */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Referral Program
@@ -482,18 +601,54 @@ export function CompanyCreateForm() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Creating...
+                  Saving...
                 </>
               ) : (
                 <>
                   <Save className="h-4 w-4 mr-2" />
-                  Create Company
+                  Save Changes
                 </>
               )}
             </Button>
           </div>
         </Card>
       </form>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent className="rounded-3xl p-6 sm:p-8 backdrop-blur-2xl bg-card/95 border-border/60 shadow-2xl z-[150]">
+          <AlertDialogHeader className="space-y-3">
+            <AlertDialogTitle className="text-xl font-bold">
+              Delete Company Record
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-muted-foreground leading-relaxed">
+              This action cannot be undone. This will permanently delete "{formData.name}" and remove it from our platform database.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-3 sm:gap-0 mt-4">
+            <AlertDialogCancel className="rounded-xl h-11 px-5">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-xl h-11 px-6 bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-lg shadow-destructive/25 font-semibold"
+              onClick={handleDelete}
+              disabled={isDeleting}
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  Deleting...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete Company
+                </>
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
