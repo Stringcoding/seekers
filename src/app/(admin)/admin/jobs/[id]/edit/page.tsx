@@ -1182,7 +1182,6 @@ function EditJobPageContent() {
                             {showHelp.company && (
                               <p className="text-[10px] text-muted-foreground mt-0.5">Select the company hiring for this role</p>
                             )}
-                            {/* ✅ NATIVE SELECT */}
                             <select
                               value={formData.company_id}
                               onChange={(e) => handleFormChange('company_id', e.target.value)}
@@ -1303,7 +1302,6 @@ function EditJobPageContent() {
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Status
                           </label>
-                          {/* ✅ NATIVE SELECT */}
                           <select
                             value={formData.status}
                             onChange={(e) => handleFormChange('status', e.target.value)}
@@ -1383,7 +1381,6 @@ function EditJobPageContent() {
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Employment Type <span className="text-destructive">*</span>
                           </label>
-                          {/* ✅ NATIVE SELECT */}
                           <select
                             value={formData.employment_type}
                             onChange={(e) => handleFormChange('employment_type', e.target.value)}
@@ -1407,7 +1404,6 @@ function EditJobPageContent() {
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Experience Level
                           </label>
-                          {/* ✅ NATIVE SELECT */}
                           <select
                             value={formData.experience_level}
                             onChange={(e) => handleFormChange('experience_level', e.target.value)}
@@ -1649,7 +1645,6 @@ function EditJobPageContent() {
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Payment Type
                           </label>
-                          {/* ✅ NATIVE SELECT */}
                           <select
                             value={formData.payment_type}
                             onChange={(e) => handleFormChange('payment_type', e.target.value)}
@@ -1667,7 +1662,6 @@ function EditJobPageContent() {
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Project Type
                           </label>
-                          {/* ✅ NATIVE SELECT */}
                           <select
                             value={formData.project_type}
                             onChange={(e) => handleFormChange('project_type', e.target.value)}
@@ -1685,7 +1679,6 @@ function EditJobPageContent() {
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Duration
                           </label>
-                          {/* ✅ NATIVE SELECT */}
                           <select
                             value={formData.duration}
                             onChange={(e) => handleFormChange('duration', e.target.value)}
@@ -1765,7 +1758,6 @@ function EditJobPageContent() {
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           Currency
                         </label>
-                        {/* ✅ NATIVE SELECT */}
                         <select
                           value={formData.salary_currency}
                           onChange={(e) => handleFormChange('salary_currency', e.target.value)}
@@ -1823,7 +1815,6 @@ function EditJobPageContent() {
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           Salary Type
                         </label>
-                        {/* ✅ NATIVE SELECT */}
                         <select
                           value={formData.salary_type}
                           onChange={(e) => handleFormChange('salary_type', e.target.value)}
@@ -1851,7 +1842,6 @@ function EditJobPageContent() {
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           Minimum Education
                         </label>
-                        {/* ✅ NATIVE SELECT */}
                         <select
                           value={formData.min_education}
                           onChange={(e) => handleFormChange('min_education', e.target.value)}
@@ -1870,7 +1860,6 @@ function EditJobPageContent() {
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           Team Size
                         </label>
-                        {/* ✅ NATIVE SELECT */}
                         <select
                           value={formData.team_size}
                           onChange={(e) => handleFormChange('team_size', e.target.value)}
@@ -1995,7 +1984,9 @@ function EditJobPageContent() {
                 </TabsContent>
               </Tabs>
 
-              {/* Form Actions Footer */}
+              {/* ============================================
+                  FORM ACTIONS FOOTER - SAVE CHANGES BUTTON
+              ============================================ */}
               <div className="flex items-center justify-between gap-3 pt-4 border-t border-white/10">
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="text-[10px]">
