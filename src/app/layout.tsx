@@ -1,3 +1,5 @@
+// app/layout.tsx
+
 import type { Metadata, Viewport } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
@@ -5,12 +7,9 @@ import { ThemeProvider } from '@/providers/theme-provider';
 import { AuthProvider } from '@/providers/auth-provider';
 import { CountryProvider } from '@/providers/country-provider';
 import { ToastProvider } from '@/providers/toast-provider';
-// ✅ Remove these imports - they're now handled by LayoutContent
-// import { Header } from '@/components/layout/header';
-// import { Footer } from '@/components/layout/footer';
 import { cn } from '@/lib/utils/cn';
-// ✅ Import LayoutContent from separate file
 import { LayoutContent } from '@/components/layout/layout-content';
+import { Suspense } from 'react';
 
 // Primary font - Inter for body
 const inter = Inter({
@@ -151,6 +150,18 @@ const jsonLd = {
   ],
 };
 
+// ✅ FIX: Loading fallback for Suspense
+function RootLoadingFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-12 h-12 rounded-full border-4 border-primary/30 border-t-primary animate-spin" />
+        <p className="text-sm text-muted-foreground animate-pulse">Loading...</p>
+      </div>
+    </div>
+  );
+}
+
 export default function RootLayout({
   children,
 }: {
@@ -171,15 +182,21 @@ export default function RootLayout({
       </head>
 
       <body className="min-h-screen bg-background font-sans antialiased">
-        <ThemeProvider defaultTheme="light" enableSystem={false}>
-          <AuthProvider>
-            <CountryProvider>
-              <ToastProvider>
-                <LayoutContent>{children}</LayoutContent>
-              </ToastProvider>
-            </CountryProvider>
-          </AuthProvider>
-        </ThemeProvider>
+        {/* ✅ FIX 1: Wrap everything in Suspense to prevent full page reloads */}
+        <Suspense fallback={<RootLoadingFallback />}>
+          {/* ✅ FIX 2: Key prop prevents re-mounting on navigation */}
+          <div key="app-root" className="min-h-screen">
+            <ThemeProvider defaultTheme="light" enableSystem={false}>
+              <AuthProvider>
+                <CountryProvider>
+                  <ToastProvider>
+                    <LayoutContent>{children}</LayoutContent>
+                  </ToastProvider>
+                </CountryProvider>
+              </AuthProvider>
+            </ThemeProvider>
+          </div>
+        </Suspense>
       </body>
     </html>
   );
