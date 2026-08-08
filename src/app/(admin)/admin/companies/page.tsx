@@ -2,6 +2,9 @@ import { Metadata } from 'next';
 import { Suspense } from 'react';
 import AdminCompaniesPage from '@/components/admin/companies/company-management';
 
+// Revalidate page data every 300 seconds (5 minutes)
+export const revalidate = 300;
+
 export const metadata: Metadata = {
   title: 'Company Management | Admin Dashboard',
   description: 'Manage AI companies, verification badges, and platform listings',
