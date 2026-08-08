@@ -1,14 +1,23 @@
+// app/(admin)/admin/companies/page.tsx
+
 import { Metadata } from 'next';
 import { Suspense } from 'react';
 import AdminCompaniesPage from '@/components/admin/companies/company-management';
-
-// Revalidate page data every 300 seconds (5 minutes)
-export const revalidate = 300;
+import { headers } from 'next/headers';
 
 export const metadata: Metadata = {
   title: 'Company Management | Admin Dashboard',
   description: 'Manage AI companies, verification badges, and platform listings',
 };
+
+// ✅ FIX 1: Remove revalidate - we'll handle caching differently
+// export const revalidate = 300; // ❌ REMOVE THIS
+
+// ✅ FIX 2: Add dynamic = 'force-dynamic' or use 'auto' (default)
+export const dynamic = 'auto';
+
+// ✅ FIX 3: Optionally add fetch cache control
+export const fetchCache = 'default-cache';
 
 function CompaniesLoading() {
   return (
