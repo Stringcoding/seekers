@@ -16,7 +16,7 @@ interface EditCompanyPageProps {
 }
 
 export async function generateMetadata({ params }: EditCompanyPageProps): Promise<Metadata> {
-  const supabase = createClient();
+  const supabase = await createClient(); // ✅ FIX: Added await
   
   try {
     const { data } = await supabase
@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: EditCompanyPageProps): Promis
 // ============================================
 
 export default async function EditCompanyPage({ params }: EditCompanyPageProps) {
-  const supabase = createClient();
+  const supabase = await createClient(); // ✅ FIX: Added await
   
   // Verify company exists before rendering
   const { data, error } = await supabase
