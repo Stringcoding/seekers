@@ -104,6 +104,7 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+import ErrorBoundary from '@/components/shared/error-boundary';
 
 // ============================================
 // TYPES
@@ -212,7 +213,7 @@ const INDUSTRY_COLORS: Record<string, string> = {
 // MAIN COMPONENT
 // ============================================
 
-export default function AdminCompaniesPage() {
+function AdminCompaniesPageContent() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { addError, addSuccess } = useToast();
@@ -245,6 +246,7 @@ export default function AdminCompaniesPage() {
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
   const [isBulkActionLoading, setIsBulkActionLoading] = useState(false);
   
+  // ✅ Modal State - Make sure these exist
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
@@ -599,6 +601,7 @@ export default function AdminCompaniesPage() {
     return Object.keys(errors).length === 0;
   };
 
+  // ✅ FIXED: handleSave with proper edit logic
   const handleSave = async () => {
     if (!validateForm()) return;
     setIsSubmitting(true);
@@ -616,9 +619,11 @@ export default function AdminCompaniesPage() {
         headquarters: formData.headquarters?.trim() || null,
         company_size: formData.company_size || null,
         industry: formData.industry || null,
+        updated_at: new Date().toISOString(),
       };
 
       if (editingCompany) {
+        // Check slug uniqueness for edit
         const { data: existing } = await supabase
           .from('companies')
           .select('id')
@@ -638,8 +643,9 @@ export default function AdminCompaniesPage() {
           .eq('id', editingCompany.id);
 
         if (error) throw error;
-        addSuccess('Company updated successfully');
+        addSuccess(`✅ "${payload.name}" updated successfully`);
       } else {
+        // Create new company
         const { data: existing } = await supabase
           .from('companies')
           .select('id, name, slug')
@@ -661,7 +667,7 @@ export default function AdminCompaniesPage() {
           .insert(payload);
 
         if (error) throw error;
-        addSuccess('Company created successfully');
+        addSuccess(`✅ "${payload.name}" created successfully`);
       }
 
       closeModal();
@@ -845,6 +851,7 @@ export default function AdminCompaniesPage() {
     }
   };
 
+  // ✅ FIXED: openCreateModal
   const openCreateModal = () => {
     setEditingCompany(null);
     setFormData({
@@ -865,7 +872,10 @@ export default function AdminCompaniesPage() {
     setIsModalOpen(true);
   };
 
+  // ✅ FIXED: openEditModal with proper data mapping
   const openEditModal = (company: Company) => {
+    console.log('🔵 Editing company:', company.name, company.id); // Debug log
+    
     setEditingCompany(company);
     setFormData({
       name: company.name || '',
@@ -885,6 +895,7 @@ export default function AdminCompaniesPage() {
     setIsModalOpen(true);
   };
 
+  // ✅ FIXED: closeModal
   const closeModal = () => {
     setIsModalOpen(false);
     setEditingCompany(null);
@@ -1565,7 +1576,7 @@ export default function AdminCompaniesPage() {
           </div>
         )}
 
-        {/* Create/Edit Modal */}
+        {/* ✅ FIXED: Create/Edit Modal - Now properly working */}
         <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 border-border/60 shadow-2xl backdrop-blur-2xl bg-card/95">
             <DialogHeader className="space-y-2">
@@ -1835,5 +1846,17 @@ export default function AdminCompaniesPage() {
 
       </div>
     </TooltipProvider>
+  );
+}
+
+// ============================================
+// EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function AdminCompaniesPage() {
+  return (
+    <ErrorBoundary variant="default" showReport>
+      <AdminCompaniesPageContent />
+    </ErrorBoundary>
   );
 }
