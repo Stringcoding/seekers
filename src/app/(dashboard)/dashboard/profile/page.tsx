@@ -943,12 +943,10 @@ function ProfileContent() {
               ),
 
             languages_count:
-              Number(
-                rpcStats?.languages_count ??
-                  normalizedProfile?.languages
-                    ?.length ||
-                  0
-              ),
+  Number(
+    rpcStats?.languages_count ??
+      (normalizedProfile?.languages?.length || 0)
+  ),
           });
         }
       } catch (error) {
