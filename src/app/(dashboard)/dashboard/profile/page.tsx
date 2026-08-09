@@ -935,12 +935,12 @@ function ProfileContent() {
               ),
 
             skills_count:
-              Number(
-                rpcStats?.skills_count ??
-                  normalizedProfile?.skills
-                    ?.length ||
-                  0
-              ),
+  Number(
+    rpcStats?.skills_count ??
+      normalizedProfile?.skills
+        ?.length ||
+      0
+  ),
 
             languages_count:
   Number(
