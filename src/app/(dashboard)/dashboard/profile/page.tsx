@@ -944,8 +944,8 @@ function ProfileContent() {
 
             languages_count:
   Number(
-    rpcStats?.languages_count ??
-      (normalizedProfile?.languages?.length || 0)
+    rpcStats?.skills_count ??
+  (normalizedProfile?.skills?.length || 0)
   ),
           });
         }
