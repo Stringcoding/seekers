@@ -2,7 +2,7 @@
 
 'use client';
 
-import { Link } from 'next/link';
+import Link from 'next/link';
 import { Target, Edit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -16,7 +16,7 @@ interface ProfileCompletionProps {
 }
 
 export function ProfileCompletion({ showUpdateButton = true, className }: ProfileCompletionProps) {
-  const { stats, profile } = useProfile();
+  const { stats } = useProfile();
   const completion = stats?.profile_completion || 0;
 
   const getMessage = () => {
