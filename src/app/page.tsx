@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { JobSearch } from '@/components/jobs/job-search';
+import { JobCard } from '@/components/jobs/job-card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
@@ -274,7 +275,7 @@ function TalentPoolTeaser({ count }: { count: number }) {
 }
 
 /* ============================================================
-   PRODUCTION JOB FEED
+   PRODUCTION JOB FEED - Using JobCard Component
 ============================================================ */
 
 async function JobFeed({
@@ -477,6 +478,53 @@ async function JobFeed({
     return query ? `/?${query}` : '/';
   };
 
+  // Transform job data to match JobCard component props
+  const transformJobForCard = (job: any) => {
+    const salaryMin = job.salary_min;
+    const salaryMax = job.salary_max;
+    const salaryCurrency = job.salary_currency || '$';
+    const salaryType = job.salary_type as 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task' | undefined;
+    
+    let salaryDisplay = 'Competitive';
+    if (salaryMin && salaryMax) {
+      salaryDisplay = `${salaryCurrency}${salaryMin.toLocaleString()} - ${salaryCurrency}${salaryMax.toLocaleString()}`;
+    } else if (salaryMin) {
+      salaryDisplay = `${salaryCurrency}${salaryMin.toLocaleString()}+`;
+    } else if (salaryMax) {
+      salaryDisplay = `Up to ${salaryCurrency}${salaryMax.toLocaleString()}`;
+    }
+
+    if (salaryType) {
+      const suffix = SALARY_TYPE_SUFFIX[salaryType] || '';
+      salaryDisplay = `${salaryDisplay} ${suffix}`;
+    }
+
+    return {
+      id: job.id,
+      title: job.title,
+      slug: job.slug,
+      company: job.companies?.name || 'Partner Company',
+      companyLogo: job.companies?.logo_url || undefined,
+      companyVerified: job.companies?.is_verified || false,
+      location: job.location || 'Remote',
+      salary: salaryDisplay,
+      salaryMin: salaryMin || undefined,
+      salaryMax: salaryMax || undefined,
+      salaryCurrency: salaryCurrency,
+      salaryType: salaryType,
+      postedAt: job.posted_at,
+      postedTime: formatPostedDate(job.posted_at),
+      type: job.employment_type as 'contract' | 'full-time' | 'one-time-gig' | 'part-time' | 'freelance',
+      category: ['AI Training'], // Default category since we don't fetch categories here
+      isFeatured: job.is_featured || false,
+      isRemote: job.is_remote || false,
+      isUrgent: job.is_urgent || false,
+      experienceLevel: undefined,
+    };
+  };
+
+  const transformedJobs = jobsList?.map(transformJobForCard) || [];
+
   return (
     <div>
       {/* FEED HEADER */}
@@ -528,157 +576,16 @@ async function JobFeed({
         </div>
       </div>
 
-      {/* JOB CARDS */}
-      {jobsList && jobsList.length > 0 ? (
+      {/* JOB CARDS - Using JobCard Component */}
+      {transformedJobs.length > 0 ? (
         <div className="space-y-3.5">
-          {jobsList.map((job: any) => (
-            <Link
+          {transformedJobs.map((job) => (
+            <JobCard
               key={job.id}
-              href={`/jobs/${job.slug}`}
-              className="block"
-            >
-              <article className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-4.5 sm:p-5 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5">
-                {/* BLUE ACCENT */}
-                <div className="absolute inset-y-0 left-0 w-1 bg-primary opacity-0 transition-opacity group-hover:opacity-100" />
-
-                <div className="flex items-start justify-between gap-4 pl-1">
-                  {/* LEFT */}
-                  <div className="flex min-w-0 gap-3.5">
-                    {/* COMPANY LOGO */}
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/40 text-base font-black text-primary">
-                      {job.companies?.logo_url ? (
-                        <img
-                          src={job.companies.logo_url}
-                          alt={job.companies.name || 'Company'}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        job.companies?.name?.charAt(0)?.toUpperCase() ||
-                        'C'
-                      )}
-                    </div>
-
-                    <div className="min-w-0">
-                      {/* TITLE */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="line-clamp-2 text-base font-black leading-tight tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-lg">
-                          {job.title}
-                        </h3>
-
-                        {job.is_featured && (
-                          <Badge className="shrink-0 rounded-md border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-black text-amber-500">
-                            Featured
-                          </Badge>
-                        )}
-
-                        {job.is_urgent && (
-                          <Badge className="shrink-0 rounded-md border-red-500/20 bg-red-500/10 px-2 py-0.5 text-[10px] font-black text-red-500">
-                            Urgent
-                          </Badge>
-                        )}
-                      </div>
-
-                      {/* COMPANY */}
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-muted-foreground">
-                        <Building2 className="h-4 w-4 text-primary/70" />
-
-                        <span className="font-bold text-foreground">
-                          {job.companies?.name ||
-                            'Partner Company'}
-                        </span>
-
-                        {job.companies?.is_verified && (
-                          <BadgeCheck className="h-4 w-4 text-blue-500" />
-                        )}
-
-                        <span className="text-border">•</span>
-
-                        <span>
-                          {formatPostedDate(job.posted_at)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* SALARY */}
-                  <div className="hidden shrink-0 text-right sm:block">
-                    {job.salary_min != null &&
-                    job.salary_max != null ? (
-                      <>
-                        <div className="text-sm font-black text-primary sm:text-base">
-                          {formatSalary(
-                            job.salary_currency,
-                            job.salary_min,
-                            job.salary_max,
-                            job.salary_type,
-                          )}
-                        </div>
-
-                        <span className="text-xs font-medium text-muted-foreground">
-                          Estimated compensation
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-xs font-bold text-muted-foreground">
-                        Competitive
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* META */}
-                <div className="mt-4 flex flex-wrap gap-2 pl-1">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-primary/15 bg-primary/5 px-2.5 py-1 text-xs font-extrabold text-primary">
-                    {job.is_remote ? (
-                      <>
-                        <Globe className="h-3.5 w-3.5" />
-                        Remote
-                      </>
-                    ) : (
-                      <>
-                        <MapPin className="h-3.5 w-3.5" />
-                        {job.location || 'On-site'}
-                      </>
-                    )}
-                  </span>
-
-                  <span className="inline-flex items-center rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1 text-xs font-extrabold capitalize text-muted-foreground">
-                    <Briefcase className="mr-1.5 h-3.5 w-3.5" />
-                    {job.employment_type?.replace(
-                      /-/g,
-                      ' ',
-                    ) || 'Contract'}
-                  </span>
-
-                  {job.salary_min != null &&
-                    job.salary_max != null && (
-                      <span className="inline-flex items-center rounded-lg border border-blue-500/15 bg-blue-500/5 px-2.5 py-1 text-xs font-extrabold text-blue-500 sm:hidden">
-                        <DollarSign className="mr-1 h-3.5 w-3.5" />
-                        {formatSalary(
-                          job.salary_currency,
-                          job.salary_min,
-                          job.salary_max,
-                          job.salary_type,
-                        )}
-                      </span>
-                    )}
-                </div>
-
-                {/* MOBILE APPLY */}
-                <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-3 sm:hidden">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {job.is_remote
-                      ? 'Remote opportunity'
-                      : job.location || 'On-site opportunity'}
-                  </span>
-
-                  <span className="inline-flex items-center gap-1 text-xs font-black text-primary">
-                    View & Apply
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-              </article>
-            </Link>
+              job={job}
+              viewMode="list"
+              className="shadow-sm"
+            />
           ))}
         </div>
       ) : (
@@ -1727,7 +1634,7 @@ export default async function HomePage({
         )}
 
       {/* =====================================================
-          MAIN PRODUCTION FEED
+          MAIN PRODUCTION FEED - Using JobCard
       ===================================================== */}
 
       <section className="py-8">
