@@ -5,6 +5,7 @@ import {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
   type ReactNode,
   type ChangeEvent,
 } from 'react';
@@ -41,7 +42,11 @@ import {
   Mail,
 } from 'lucide-react';
 
-import { FaGithub, FaLinkedin, FaTwitter } from 'react-icons/fa';
+import {
+  FaGithub,
+  FaLinkedin,
+  FaTwitter,
+} from 'react-icons/fa';
 
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -126,6 +131,30 @@ type TabKey =
   | 'skills'
   | 'settings';
 
+interface FormData {
+  full_name: string;
+  username: string;
+  bio: string;
+  country: string;
+  city: string;
+  experience_level: string;
+  current_occupation: string;
+  employer: string;
+  highest_education: string;
+  field_of_study: string;
+  school: string;
+  linkedin_url: string;
+  github_url: string;
+  website_url: string;
+  languages: string[];
+  skills: string[];
+  interests: string[];
+  email_notifications: boolean;
+  job_alerts: boolean;
+  is_public: boolean;
+  opt_in_talent_pool: boolean;
+}
+
 /* =========================================================
    CONSTANTS
 ========================================================= */
@@ -139,12 +168,30 @@ const EXPERIENCE_LEVEL_OPTIONS = [
 ];
 
 const EDUCATION_OPTIONS = [
-  { value: 'high_school', label: 'High School Diploma' },
-  { value: 'associate', label: 'Associate Degree' },
-  { value: 'bachelor', label: "Bachelor's Degree" },
-  { value: 'master', label: "Master's Degree" },
-  { value: 'phd', label: 'PhD / Doctorate' },
-  { value: 'certification', label: 'Professional Certification' },
+  {
+    value: 'high_school',
+    label: 'High School Diploma',
+  },
+  {
+    value: 'associate',
+    label: 'Associate Degree',
+  },
+  {
+    value: 'bachelor',
+    label: "Bachelor's Degree",
+  },
+  {
+    value: 'master',
+    label: "Master's Degree",
+  },
+  {
+    value: 'phd',
+    label: 'PhD / Doctorate',
+  },
+  {
+    value: 'certification',
+    label: 'Professional Certification',
+  },
 ];
 
 const COUNTRY_OPTIONS = [
@@ -205,8 +252,85 @@ const COUNTRY_OPTIONS = [
 ];
 
 /* =========================================================
-   UTILITY FUNCTIONS
+   HELPERS
 ========================================================= */
+
+function createEmptyFormData(
+  defaultCountry = ''
+): FormData {
+  return {
+    full_name: '',
+    username: '',
+    bio: '',
+    country: defaultCountry,
+    city: '',
+    experience_level: '',
+    current_occupation: '',
+    employer: '',
+    highest_education: '',
+    field_of_study: '',
+    school: '',
+    linkedin_url: '',
+    github_url: '',
+    website_url: '',
+    languages: [],
+    skills: [],
+    interests: [],
+    email_notifications: true,
+    job_alerts: true,
+    is_public: true,
+    opt_in_talent_pool: false,
+  };
+}
+
+function profileToFormData(
+  profile: Profile,
+  defaultCountry = ''
+): FormData {
+  return {
+    full_name: profile.full_name || '',
+    username: profile.username || '',
+    bio: profile.bio || '',
+    country:
+      profile.country ||
+      defaultCountry ||
+      '',
+    city: profile.city || '',
+    experience_level:
+      profile.experience_level || '',
+    current_occupation:
+      profile.current_occupation || '',
+    employer: profile.employer || '',
+    highest_education:
+      profile.highest_education || '',
+    field_of_study:
+      profile.field_of_study || '',
+    school: profile.school || '',
+    linkedin_url:
+      profile.linkedin_url || '',
+    github_url:
+      profile.github_url || '',
+    website_url:
+      profile.website_url || '',
+    languages: Array.isArray(profile.languages)
+      ? profile.languages
+      : [],
+    skills: Array.isArray(profile.skills)
+      ? profile.skills
+      : [],
+    interests: Array.isArray(profile.interests)
+      ? profile.interests
+      : [],
+    email_notifications:
+      profile.email_notifications !== false,
+    job_alerts:
+      profile.job_alerts !== false,
+    is_public:
+      profile.is_public !== false,
+    opt_in_talent_pool:
+      profile.opt_in_talent_pool === true,
+  };
+}
 
 function formatDate(
   date: string | Date | null | undefined
@@ -214,18 +338,22 @@ function formatDate(
   if (!date) return 'Recently';
 
   try {
-    const d = typeof date === 'string'
-      ? new Date(date)
-      : date;
+    const parsed =
+      typeof date === 'string'
+        ? new Date(date)
+        : date;
 
-    if (Number.isNaN(d.getTime())) {
+    if (Number.isNaN(parsed.getTime())) {
       return 'Recently';
     }
 
-    return new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      month: 'long',
-    }).format(d);
+    return new Intl.DateTimeFormat(
+      'en-US',
+      {
+        year: 'numeric',
+        month: 'long',
+      }
+    ).format(parsed);
   } catch {
     return 'Recently';
   }
@@ -245,8 +373,55 @@ function getInitials(
     .slice(0, 2);
 }
 
+function getExperienceYears(
+  experienceLevel: string | null | undefined
+): number {
+  const map: Record<string, number> = {
+    entry: 1,
+    mid: 3,
+    senior: 6,
+    lead: 9,
+    director: 12,
+  };
+
+  if (!experienceLevel) return 0;
+
+  return map[experienceLevel] || 0;
+}
+
+function calculateProfileCompletion(
+  profile: Profile | null
+): number {
+  if (!profile) return 0;
+
+  const fields = [
+    profile.full_name,
+    profile.username,
+    profile.bio,
+    profile.country,
+    profile.city,
+    profile.experience_level,
+    profile.current_occupation,
+    profile.highest_education,
+    profile.linkedin_url ||
+      profile.github_url ||
+      profile.website_url,
+  ];
+
+  const filled = fields.filter(
+    (field) =>
+      typeof field === 'string'
+        ? field.trim().length > 0
+        : Boolean(field)
+  ).length;
+
+  return Math.round(
+    (filled / fields.length) * 100
+  );
+}
+
 /* =========================================================
-   REUSABLE UI COMPONENTS
+   REUSABLE COMPONENTS
 ========================================================= */
 
 interface SectionHeaderProps {
@@ -263,19 +438,19 @@ function SectionHeader({
   action,
 }: SectionHeaderProps) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex items-start gap-3">
-        <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           {icon}
         </div>
 
-        <div>
-          <h2 className="text-lg sm:text-xl font-bold tracking-tight">
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold tracking-tight sm:text-xl">
             {title}
           </h2>
 
           {description && (
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="mt-1 text-sm text-muted-foreground">
               {description}
             </p>
           )}
@@ -310,25 +485,24 @@ function StatCard({
         'bg-card/80 backdrop-blur-xl',
         'border-border/50',
         'shadow-sm transition-all duration-300',
-        'hover:-translate-y-1 hover:shadow-lg hover:border-primary/20',
+        'hover:-translate-y-1 hover:border-primary/20 hover:shadow-lg',
         onClick && 'cursor-pointer'
       )}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground font-medium truncate">
+          <p className="truncate text-xs font-medium text-muted-foreground">
             {label}
           </p>
 
-          <p className="text-xl sm:text-2xl font-bold mt-1">
+          <p className="mt-1 text-xl font-bold sm:text-2xl">
             {value}
           </p>
         </div>
 
         <div
           className={cn(
-            'h-10 w-10 sm:h-11 sm:w-11 rounded-xl',
-            'flex items-center justify-center shrink-0',
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11',
             color
           )}
         >
@@ -341,7 +515,7 @@ function StatCard({
 
 interface InfoRowProps {
   label: string;
-  value: string | null;
+  value: string | null | undefined;
   icon?: ReactNode;
 }
 
@@ -353,13 +527,15 @@ function InfoRow({
   if (!value) return null;
 
   return (
-    <div className="flex items-center justify-between gap-4 py-3 border-b border-border/30 last:border-0">
-      <span className="flex items-center gap-2 text-sm text-muted-foreground min-w-0">
+    <div className="flex items-center justify-between gap-4 border-b border-border/30 py-3 last:border-0">
+      <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
         {icon}
-        <span className="truncate">{label}</span>
+        <span className="truncate">
+          {label}
+        </span>
       </span>
 
-      <span className="text-sm font-medium text-foreground text-right truncate">
+      <span className="max-w-[55%] truncate text-right text-sm font-medium text-foreground">
         {value}
       </span>
     </div>
@@ -379,7 +555,7 @@ function TagList({
 }: TagListProps) {
   if (!items.length) {
     return (
-      <p className="text-sm text-muted-foreground italic">
+      <p className="text-sm italic text-muted-foreground">
         Nothing added yet.
       </p>
     );
@@ -390,11 +566,15 @@ function TagList({
       {items.map((item) => (
         <Badge
           key={item}
-          variant={variant === 'outline' ? 'outline' : 'secondary'}
+          variant={
+            variant === 'outline'
+              ? 'outline'
+              : 'secondary'
+          }
           className={cn(
             'px-3 py-1.5 text-sm font-medium',
             variant === 'primary' &&
-              'bg-primary/10 text-primary border-primary/20',
+              'border-primary/20 bg-primary/10 text-primary',
             variant === 'muted' &&
               'bg-muted/50 text-foreground'
           )}
@@ -408,7 +588,7 @@ function TagList({
 }
 
 /* =========================================================
-   PROFILE PAGE CONTENT
+   PROFILE CONTENT
 ========================================================= */
 
 function ProfileContent() {
@@ -430,14 +610,38 @@ function ProfileContent() {
 
   /*
    * IMPORTANT:
-   * Keep the Supabase client stable.
-   * This prevents fetchProfileData from being recreated
-   * on every render.
+   *
+   * The Supabase client must never be recreated
+   * during renders.
    */
   const supabase = useMemo(
     () => createClient(),
     []
   );
+
+  /*
+   * Keep toast functions in refs.
+   *
+   * Some provider implementations recreate these
+   * functions when their provider state changes.
+   *
+   * Keeping them in refs prevents them from becoming
+   * dependencies of the profile fetching callback.
+   */
+  const addErrorRef =
+    useRef(addError);
+
+  const addSuccessRef =
+    useRef(addSuccess);
+
+  useEffect(() => {
+    addErrorRef.current = addError;
+  }, [addError]);
+
+  useEffect(() => {
+    addSuccessRef.current =
+      addSuccess;
+  }, [addSuccess]);
 
   /* =======================================================
      STATE
@@ -467,33 +671,10 @@ function ProfileContent() {
   const [showShareDialog, setShowShareDialog] =
     useState(false);
 
-  /* =======================================================
-     FORM
-  ======================================================= */
-
-  const [formData, setFormData] = useState({
-    full_name: '',
-    username: '',
-    bio: '',
-    country: '',
-    city: '',
-    experience_level: '',
-    current_occupation: '',
-    employer: '',
-    highest_education: '',
-    field_of_study: '',
-    school: '',
-    linkedin_url: '',
-    github_url: '',
-    website_url: '',
-    languages: [] as string[],
-    skills: [] as string[],
-    interests: [] as string[],
-    email_notifications: true,
-    job_alerts: true,
-    is_public: true,
-    opt_in_talent_pool: false,
-  });
+  const [formData, setFormData] =
+    useState<FormData>(() =>
+      createEmptyFormData(defaultCountry || '')
+    );
 
   const [skillInput, setSkillInput] =
     useState('');
@@ -510,11 +691,11 @@ function ProfileContent() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      router.push('/sign-in');
+      router.replace('/sign-in');
     }
   }, [
-    user,
     authLoading,
+    user,
     router,
   ]);
 
@@ -522,44 +703,106 @@ function ProfileContent() {
      FETCH PROFILE
   ======================================================= */
 
-  const fetchProfileData = useCallback(
-    async () => {
-      if (!user) return;
+  const fetchProfileData =
+    useCallback(async () => {
+      const userId = user?.id;
+
+      if (!userId) {
+        return;
+      }
 
       setIsLoading(true);
 
       try {
+        /*
+         * ---------------------------------------------------
+         * PROFILE
+         * ---------------------------------------------------
+         */
+
         const {
           data: profileData,
           error: profileError,
         } = await supabase
           .from('profiles')
           .select('*')
-          .eq('id', user.id)
-          .single();
+          .eq('id', userId)
+          .maybeSingle();
 
-        if (
-          profileError &&
-          profileError.code !== 'PGRST116'
-        ) {
+        if (profileError) {
           throw profileError;
         }
 
+        const normalizedProfile =
+          profileData as Profile | null;
+
+        setProfile(normalizedProfile);
+
+        /*
+         * ---------------------------------------------------
+         * FORM
+         * ---------------------------------------------------
+         */
+
+        if (normalizedProfile) {
+          setFormData(
+            profileToFormData(
+              normalizedProfile,
+              defaultCountry || ''
+            )
+          );
+        } else {
+          setFormData(
+            createEmptyFormData(
+              defaultCountry || ''
+            )
+          );
+        }
+
+        /*
+         * ---------------------------------------------------
+         * USER PLATFORMS
+         * ---------------------------------------------------
+         */
+
         const {
           data: platformsData,
+          error: platformsError,
         } = await supabase
           .from('user_platforms')
           .select('platform_name')
-          .eq('user_id', user.id);
+          .eq('user_id', userId);
 
-        setProfile(profileData || null);
+        if (platformsError) {
+          console.warn(
+            'Could not load user platforms:',
+            platformsError
+          );
 
-        setUserPlatforms(
-          platformsData?.map(
-            (platform: { platform_name: string }) =>
-              platform.platform_name
-          ) || []
-        );
+          setUserPlatforms([]);
+        } else {
+          setUserPlatforms(
+            (platformsData || [])
+              .map(
+                (platform: {
+                  platform_name: string | null;
+                }) =>
+                  platform.platform_name
+              )
+              .filter(
+                (
+                  platform
+                ): platform is string =>
+                  Boolean(platform)
+              )
+          );
+        }
+
+        /*
+         * ---------------------------------------------------
+         * PROFILE STATS RPC
+         * ---------------------------------------------------
+         */
 
         const {
           data: statsData,
@@ -567,20 +810,35 @@ function ProfileContent() {
         } = await supabase.rpc(
           'get_profile_stats',
           {
-            p_user_id: user.id,
+            p_user_id: userId,
           }
         );
 
-        if (statsError) {
-          console.warn(
-            'RPC stats failed, using fallback:',
-            statsError
-          );
+        /*
+         * ---------------------------------------------------
+         * RPC FALLBACK
+         *
+         * If the RPC isn't available or fails, the profile
+         * page still works.
+         * ---------------------------------------------------
+         */
+
+        if (
+          statsError ||
+          !statsData ||
+          statsData.length === 0
+        ) {
+          if (statsError) {
+            console.warn(
+              'get_profile_stats RPC failed. Using fallback:',
+              statsError
+            );
+          }
 
           const [
-            applicationsCount,
-            savedJobsCount,
-            certificatesCount,
+            applicationsResult,
+            savedJobsResult,
+            certificatesResult,
           ] = await Promise.all([
             supabase
               .from('applications')
@@ -588,7 +846,7 @@ function ProfileContent() {
                 count: 'exact',
                 head: true,
               })
-              .eq('user_id', user.id),
+              .eq('user_id', userId),
 
             supabase
               .from('saved_jobs')
@@ -596,7 +854,7 @@ function ProfileContent() {
                 count: 'exact',
                 head: true,
               })
-              .eq('user_id', user.id),
+              .eq('user_id', userId),
 
             supabase
               .from('academy_certificates')
@@ -604,150 +862,93 @@ function ProfileContent() {
                 count: 'exact',
                 head: true,
               })
-              .eq('user_id', user.id),
+              .eq('user_id', userId),
           ]);
 
-          const fields = [
-            profileData?.full_name,
-            profileData?.username,
-            profileData?.bio,
-            profileData?.country,
-            profileData?.city,
-            profileData?.experience_level,
-            profileData?.current_occupation,
-            profileData?.highest_education,
-            profileData?.linkedin_url ||
-              profileData?.github_url ||
-              profileData?.website_url,
-          ];
-
-          const filled = fields.filter(
-            (field) =>
-              field &&
-              field.length > 0
-          ).length;
-
-          const completion = Math.round(
-            (filled / fields.length) * 100
-          );
-
-          const expMap: Record<
-            string,
-            number
-          > = {
-            entry: 1,
-            mid: 3,
-            senior: 6,
-            lead: 9,
-            director: 12,
-          };
-
-          const experienceYears =
-            profileData?.experience_level
-              ? expMap[
-                  profileData.experience_level
-                ] || 0
-              : 0;
+          const completion =
+            calculateProfileCompletion(
+              normalizedProfile
+            );
 
           setStats({
             total_applications:
-              applicationsCount.count || 0,
+              applicationsResult.count || 0,
 
             total_saved_jobs:
-              savedJobsCount.count || 0,
+              savedJobsResult.count || 0,
 
             total_certificates:
-              certificatesCount.count || 0,
+              certificatesResult.count || 0,
 
             profile_completion:
               completion,
 
             experience_years:
-              experienceYears,
+              getExperienceYears(
+                normalizedProfile?.experience_level
+              ),
 
             skills_count:
-              profileData?.skills?.length || 0,
+              normalizedProfile?.skills
+                ?.length || 0,
 
             languages_count:
-              profileData?.languages?.length || 0,
+              normalizedProfile?.languages
+                ?.length || 0,
           });
-        } else if (
-          statsData &&
-          statsData.length > 0
-        ) {
-          setStats(statsData[0]);
-        }
+        } else {
+          const rpcStats =
+            Array.isArray(statsData)
+              ? statsData[0]
+              : statsData;
 
-        if (profileData) {
-          setFormData({
-            full_name:
-              profileData.full_name || '',
+          setStats({
+            total_applications:
+              Number(
+                rpcStats?.total_applications || 0
+              ),
 
-            username:
-              profileData.username || '',
+            total_saved_jobs:
+              Number(
+                rpcStats?.total_saved_jobs || 0
+              ),
 
-            bio:
-              profileData.bio || '',
+            total_certificates:
+              Number(
+                rpcStats?.total_certificates || 0
+              ),
 
-            country:
-              profileData.country ||
-              defaultCountry ||
-              '',
+            profile_completion:
+              Number(
+                rpcStats?.profile_completion ??
+                  calculateProfileCompletion(
+                    normalizedProfile
+                  )
+              ),
 
-            city:
-              profileData.city || '',
+            experience_years:
+              Number(
+                rpcStats?.experience_years ??
+                  getExperienceYears(
+                    normalizedProfile?.experience_level
+                  )
+              ),
 
-            experience_level:
-              profileData.experience_level ||
-              '',
+            skills_count:
+              Number(
+                rpcStats?.skills_count ??
+                  normalizedProfile?.skills
+                    ?.length ||
+                  0
+              ),
 
-            current_occupation:
-              profileData.current_occupation ||
-              '',
-
-            employer:
-              profileData.employer || '',
-
-            highest_education:
-              profileData.highest_education ||
-              '',
-
-            field_of_study:
-              profileData.field_of_study ||
-              '',
-
-            school:
-              profileData.school || '',
-
-            linkedin_url:
-              profileData.linkedin_url || '',
-
-            github_url:
-              profileData.github_url || '',
-
-            website_url:
-              profileData.website_url || '',
-
-            languages:
-              profileData.languages || [],
-
-            skills:
-              profileData.skills || [],
-
-            interests:
-              profileData.interests || [],
-
-            email_notifications:
-              profileData.email_notifications !== false,
-
-            job_alerts:
-              profileData.job_alerts !== false,
-
-            is_public:
-              profileData.is_public !== false,
-
-            opt_in_talent_pool:
-              profileData.opt_in_talent_pool || false,
+            languages_count:
+              Number(
+                rpcStats?.languages_count ??
+                  normalizedProfile?.languages
+                    ?.length ||
+                  0
+              ),
           });
         }
       } catch (error) {
@@ -756,76 +957,111 @@ function ProfileContent() {
           error
         );
 
-        addError(
-          'Failed to load profile'
+        addErrorRef.current(
+          'Failed to load profile. Please try again.'
         );
       } finally {
         setIsLoading(false);
       }
-    },
-    [
-      user,
+    }, [
+      user?.id,
       supabase,
       defaultCountry,
-      addError,
-    ]
-  );
+    ]);
 
+  /*
+   * IMPORTANT:
+   *
+   * This effect depends ONLY on the stable profile
+   * dependencies above.
+   *
+   * It does NOT depend on toast functions.
+   *
+   * This prevents the repeated fetch/render cycle.
+   */
   useEffect(() => {
+    if (authLoading) return;
+
+    if (!user?.id) {
+      setIsLoading(false);
+      return;
+    }
+
     fetchProfileData();
-  }, [fetchProfileData]);
+  }, [
+    authLoading,
+    user?.id,
+    fetchProfileData,
+  ]);
 
   /* =======================================================
      FORM HANDLERS
   ======================================================= */
 
   const handleInputChange = <
-    K extends keyof typeof formData
+    K extends keyof FormData
   >(
     field: K,
-    value: typeof formData[K]
+    value: FormData[K]
   ) => {
-    setFormData((prev) => ({
-      ...prev,
+    setFormData((previous) => ({
+      ...previous,
       [field]: value,
     }));
   };
 
   const handleAddTag = (
-    field: keyof typeof formData,
-    inputVal: string,
-    setInputVal: (value: string) => void
+    field:
+      | 'skills'
+      | 'languages'
+      | 'interests',
+    inputValue: string,
+    clearInput: (
+      value: string
+    ) => void
   ) => {
     const trimmed =
-      inputVal.trim();
+      inputValue.trim();
 
     if (!trimmed) return;
 
-    const current =
-      formData[field] as string[];
+    setFormData((previous) => {
+      const current =
+        previous[field];
 
-    if (!current.includes(trimmed)) {
-      setFormData((prev) => ({
-        ...prev,
+      const alreadyExists =
+        current.some(
+          (item) =>
+            item.toLowerCase() ===
+            trimmed.toLowerCase()
+        );
+
+      if (alreadyExists) {
+        return previous;
+      }
+
+      return {
+        ...previous,
         [field]: [
           ...current,
           trimmed,
         ],
-      }));
-    }
+      };
+    });
 
-    setInputVal('');
+    clearInput('');
   };
 
   const handleRemoveTag = (
-    field: keyof typeof formData,
+    field:
+      | 'skills'
+      | 'languages'
+      | 'interests',
     tagToRemove: string
   ) => {
-    setFormData((prev) => ({
-      ...prev,
-      [field]: (
-        prev[field] as string[]
-      ).filter(
+    setFormData((previous) => ({
+      ...previous,
+      [field]: previous[field].filter(
         (tag) =>
           tag !== tagToRemove
       ),
@@ -833,12 +1069,75 @@ function ProfileContent() {
   };
 
   /* =======================================================
+     START EDITING
+  ======================================================= */
+
+  const handleStartEditing =
+    () => {
+      /*
+       * Always rebuild the form from the currently
+       * loaded profile before entering edit mode.
+       *
+       * This prevents stale form data.
+       */
+      if (profile) {
+        setFormData(
+          profileToFormData(
+            profile,
+            defaultCountry || ''
+          )
+        );
+      }
+
+      setIsEditing(true);
+    };
+
+  /* =======================================================
+     CANCEL EDITING
+  ======================================================= */
+
+  const handleCancelEditing =
+    () => {
+      /*
+       * Restore the form to the database-backed profile.
+       */
+      if (profile) {
+        setFormData(
+          profileToFormData(
+            profile,
+            defaultCountry || ''
+          )
+        );
+      } else {
+        setFormData(
+          createEmptyFormData(
+            defaultCountry || ''
+          )
+        );
+      }
+
+      setSkillInput('');
+      setLanguageInput('');
+      setInterestInput('');
+
+      setIsEditing(false);
+    };
+
+  /* =======================================================
      SAVE PROFILE
   ======================================================= */
 
   const handleSaveProfile =
     async () => {
-      if (!user) return;
+      if (!user?.id) {
+        addErrorRef.current(
+          'You must be signed in to update your profile.'
+        );
+
+        return;
+      }
+
+      if (isSaving) return;
 
       setIsSaving(true);
 
@@ -847,46 +1146,60 @@ function ProfileContent() {
           id: user.id,
 
           full_name:
-            formData.full_name,
+            formData.full_name.trim() ||
+            null,
 
           username:
-            formData.username,
+            formData.username.trim() ||
+            null,
 
           bio:
-            formData.bio,
+            formData.bio.trim() ||
+            null,
 
           country:
-            formData.country,
+            formData.country.trim() ||
+            null,
 
           city:
-            formData.city,
+            formData.city.trim() ||
+            null,
 
           experience_level:
-            formData.experience_level,
+            formData.experience_level ||
+            null,
 
           current_occupation:
-            formData.current_occupation,
+            formData.current_occupation.trim() ||
+            null,
 
           employer:
-            formData.employer,
+            formData.employer.trim() ||
+            null,
 
           highest_education:
-            formData.highest_education,
+            formData.highest_education ||
+            null,
 
           field_of_study:
-            formData.field_of_study,
+            formData.field_of_study.trim() ||
+            null,
 
           school:
-            formData.school,
+            formData.school.trim() ||
+            null,
 
           linkedin_url:
-            formData.linkedin_url,
+            formData.linkedin_url.trim() ||
+            null,
 
           github_url:
-            formData.github_url,
+            formData.github_url.trim() ||
+            null,
 
           website_url:
-            formData.website_url,
+            formData.website_url.trim() ||
+            null,
 
           languages:
             formData.languages,
@@ -914,38 +1227,66 @@ function ProfileContent() {
         };
 
         const {
+          data: savedProfile,
           error,
         } = await supabase
           .from('profiles')
-          .upsert(payload);
+          .upsert(payload, {
+            onConflict: 'id',
+          })
+          .select('*')
+          .single();
 
         if (error) {
           throw error;
         }
 
+        /*
+         * Immediately update local profile state using
+         * the exact row returned by Supabase.
+         */
         setProfile(
-          (prev) =>
-            ({
-              ...(prev || {}),
-              ...payload,
-            }) as Profile
+          savedProfile as Profile
+        );
+
+        /*
+         * Synchronize the form with the saved database row.
+         */
+        setFormData(
+          profileToFormData(
+            savedProfile as Profile,
+            defaultCountry || ''
+          )
         );
 
         setIsEditing(false);
 
-        addSuccess(
+        /*
+         * Refresh statistics and related profile data.
+         */
+        await fetchProfileData();
+
+        addSuccessRef.current(
           'Profile updated successfully! 🎉'
         );
-
-        await fetchProfileData();
       } catch (error) {
         console.error(
           'Error saving profile:',
           error
         );
 
-        addError(
-          'Failed to save profile'
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Failed to save profile';
+
+        console.error(
+          'Profile save details:',
+          message
+        );
+
+        addErrorRef.current(
+          'Failed to save profile. Please check your profile fields and try again.'
         );
       } finally {
         setIsSaving(false);
@@ -956,148 +1297,165 @@ function ProfileContent() {
      AVATAR UPLOAD
   ======================================================= */
 
-  const handleAvatarUpload = async (
-    e: ChangeEvent<HTMLInputElement>
-  ) => {
-    const file =
-      e.target.files?.[0];
+  const handleAvatarUpload =
+    async (
+      event: ChangeEvent<HTMLInputElement>
+    ) => {
+      const file =
+        event.target.files?.[0];
 
-    if (!file) return;
-
-    const validTypes = [
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-      'image/gif',
-    ];
-
-    if (!validTypes.includes(file.type)) {
-      addError(
-        'Please upload a valid image (JPEG, PNG, WebP, or GIF)'
-      );
-
-      return;
-    }
-
-    const maxSize =
-      5 * 1024 * 1024;
-
-    if (file.size > maxSize) {
-      addError(
-        'Image must be less than 5MB'
-      );
-
-      return;
-    }
-
-    setIsSaving(true);
-
-    try {
-      const bucketName =
-        'avatars';
-
-      const fileExt =
-        file.name
-          .split('.')
-          .pop();
-
-      const fileName =
-        `${user?.id}-${Date.now()}.${fileExt}`;
-
-      const filePath =
-        `avatars/${fileName}`;
-
-      const {
-        error: uploadError,
-      } = await supabase.storage
-        .from(bucketName)
-        .upload(
-          filePath,
-          file,
-          {
-            cacheControl:
-              '3600',
-            upsert: true,
-          }
-        );
-
-      if (uploadError) {
-        console.error(
-          'Upload error:',
-          uploadError
-        );
-
-        addError(
-          'Failed to upload image. Please try again.'
-        );
-
+      if (!file || !user?.id) {
         return;
       }
 
-      const {
-        data: urlData,
-      } = supabase.storage
-        .from(bucketName)
-        .getPublicUrl(
-          filePath
+      const validTypes = [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'image/gif',
+      ];
+
+      if (
+        !validTypes.includes(
+          file.type
+        )
+      ) {
+        addErrorRef.current(
+          'Please upload a valid image (JPEG, PNG, WebP, or GIF).'
         );
 
-      const avatarUrl =
-        urlData.publicUrl;
-
-      const {
-        error: updateError,
-      } = await supabase
-        .from('profiles')
-        .update({
-          avatar_url:
-            avatarUrl,
-
-          updated_at:
-            new Date().toISOString(),
-        })
-        .eq(
-          'id',
-          user?.id
-        );
-
-      if (updateError) {
-        console.error(
-          'Update error:',
-          updateError
-        );
-
-        addError(
-          'Failed to update profile with new avatar'
-        );
-
+        event.target.value = '';
         return;
       }
 
-      await fetchProfileData();
+      const maxSize =
+        5 * 1024 * 1024;
 
-      addSuccess(
-        'Profile photo updated successfully! 🎉'
-      );
-    } catch (error: any) {
-      console.error(
-        'Error uploading avatar:',
-        error
-      );
+      if (file.size > maxSize) {
+        addErrorRef.current(
+          'Image must be less than 5MB.'
+        );
 
-      addError(
-        error.message ||
-          'Failed to upload avatar'
-      );
-    } finally {
-      setIsSaving(false);
-      e.target.value = '';
-    }
-  };
+        event.target.value = '';
+        return;
+      }
+
+      setIsSaving(true);
+
+      try {
+        const bucketName =
+          'avatars';
+
+        const extension =
+          file.name
+            .split('.')
+            .pop()
+            ?.toLowerCase() ||
+          'jpg';
+
+        const filePath =
+          `${user.id}/${Date.now()}.${extension}`;
+
+        /*
+         * Upload directly under the authenticated
+         * user's folder.
+         */
+        const {
+          error: uploadError,
+        } = await supabase.storage
+          .from(bucketName)
+          .upload(
+            filePath,
+            file,
+            {
+              cacheControl: '3600',
+              upsert: true,
+            }
+          );
+
+        if (uploadError) {
+          throw uploadError;
+        }
+
+        const {
+          data: publicUrlData,
+        } = supabase.storage
+          .from(bucketName)
+          .getPublicUrl(
+            filePath
+          );
+
+        const avatarUrl =
+          publicUrlData.publicUrl;
+
+        const {
+          error: updateError,
+        } = await supabase
+          .from('profiles')
+          .update({
+            avatar_url:
+              avatarUrl,
+
+            updated_at:
+              new Date().toISOString(),
+          })
+          .eq(
+            'id',
+            user.id
+          );
+
+        if (updateError) {
+          throw updateError;
+        }
+
+        /*
+         * Refresh profile from Supabase so every displayed
+         * field is guaranteed to be synchronized.
+         */
+        await fetchProfileData();
+
+        addSuccessRef.current(
+          'Profile photo updated successfully! 🎉'
+        );
+      } catch (error) {
+        console.error(
+          'Error uploading avatar:',
+          error
+        );
+
+        addErrorRef.current(
+          error instanceof Error
+            ? error.message
+            : 'Failed to upload avatar.'
+        );
+      } finally {
+        setIsSaving(false);
+        event.target.value = '';
+      }
+    };
 
   /* =======================================================
      SHARE
   ======================================================= */
+
+  const getProfileUrl =
+    useCallback(() => {
+      if (
+        typeof window ===
+        'undefined'
+      ) {
+        return '';
+      }
+
+      return `${window.location.origin}/profile/${
+        profile?.username ||
+        user?.id ||
+        ''
+      }`;
+    }, [
+      profile?.username,
+      user?.id,
+    ]);
 
   const handleShare = () => {
     setShowShareDialog(true);
@@ -1105,40 +1463,85 @@ function ProfileContent() {
 
   const copyProfileLink =
     async () => {
-      const url =
-        `${window.location.origin}/profile/${profile?.username || user?.id}`;
+      try {
+        const url =
+          getProfileUrl();
 
-      await navigator.clipboard.writeText(
-        url
-      );
+        if (!url) return;
 
-      addSuccess(
-        'Profile link copied to clipboard!'
-      );
+        await navigator.clipboard.writeText(
+          url
+        );
 
-      setShowShareDialog(false);
+        addSuccessRef.current(
+          'Profile link copied to clipboard!'
+        );
+
+        setShowShareDialog(false);
+      } catch (error) {
+        console.error(
+          'Copy profile link failed:',
+          error
+        );
+
+        addErrorRef.current(
+          'Unable to copy the profile link.'
+        );
+      }
     };
+
+  /* =======================================================
+     TABS
+  ======================================================= */
+
+  const tabs = [
+    {
+      key: 'overview' as TabKey,
+      label: 'Overview',
+      icon: User,
+    },
+    {
+      key: 'professional' as TabKey,
+      label: 'Experience',
+      icon: Briefcase,
+    },
+    {
+      key: 'skills' as TabKey,
+      label: 'Skills',
+      icon: Code2,
+    },
+    {
+      key: 'settings' as TabKey,
+      label: 'Settings',
+      icon: Sliders,
+    },
+  ];
 
   /* =======================================================
      LOADING
   ======================================================= */
 
   if (
-    isLoading ||
-    authLoading
+    authLoading ||
+    isLoading
   ) {
     return (
       <div className="min-h-screen bg-background">
-        <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
+        <div className="container mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
           <Skeleton className="h-72 w-full rounded-3xl" />
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <Skeleton className="h-[420px] lg:col-span-4 rounded-2xl" />
-            <Skeleton className="h-[620px] lg:col-span-8 rounded-2xl" />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <Skeleton className="h-[420px] rounded-2xl lg:col-span-4" />
+
+            <Skeleton className="h-[620px] rounded-2xl lg:col-span-8" />
           </div>
         </div>
       </div>
     );
+  }
+
+  if (!user) {
+    return null;
   }
 
   /* =======================================================
@@ -1147,22 +1550,22 @@ function ProfileContent() {
 
   return (
     <main className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+      <div className="container mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
 
         {/* =================================================
             PROFILE HERO
         ================================================= */}
 
-        <Card className="relative overflow-hidden rounded-3xl border-border/50 bg-card/80 backdrop-blur-xl shadow-xl">
+        <Card className="relative overflow-hidden rounded-3xl border-border/50 bg-card/80 shadow-xl backdrop-blur-xl">
 
-          {/* Decorative background */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
-            <div className="absolute -left-24 -bottom-24 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
+
+            <div className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
           </div>
 
-          {/* Cover */}
-          <div className="relative h-32 sm:h-44 md:h-52 overflow-hidden">
+          {/* COVER */}
+          <div className="relative h-32 overflow-hidden sm:h-44 md:h-52">
             <div className="absolute inset-0 bg-gradient-to-br from-primary/25 via-primary/10 to-amber-500/10" />
 
             <div className="absolute inset-0 opacity-40">
@@ -1170,21 +1573,22 @@ function ProfileContent() {
             </div>
           </div>
 
-          {/* Hero content */}
-          <div className="relative px-5 sm:px-7 lg:px-8 pb-7">
+          {/* HERO CONTENT */}
+          <div className="relative px-5 pb-7 sm:px-7 lg:px-8">
             <div className="-mt-16 sm:-mt-20">
+              <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
 
-              <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+                {/* IDENTITY */}
+                <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-left">
 
-                {/* Profile identity */}
-                <div className="flex flex-col sm:flex-row items-center sm:items-end gap-5 text-center sm:text-left">
-
-                  {/* Avatar */}
-                  <div className="relative group shrink-0">
-                    <div className="h-28 w-28 sm:h-32 sm:w-32 rounded-3xl overflow-hidden border-4 border-background bg-gradient-to-br from-primary to-primary/70 text-primary-foreground flex items-center justify-center text-3xl sm:text-4xl font-bold shadow-2xl">
+                  {/* AVATAR */}
+                  <div className="group relative shrink-0">
+                    <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-3xl border-4 border-background bg-gradient-to-br from-primary to-primary/70 text-3xl font-bold text-primary-foreground shadow-2xl sm:h-32 sm:w-32 sm:text-4xl">
                       {profile?.avatar_url ? (
                         <img
-                          src={profile.avatar_url}
+                          src={
+                            profile.avatar_url
+                          }
                           alt={
                             profile.full_name ||
                             'Profile avatar'
@@ -1194,16 +1598,15 @@ function ProfileContent() {
                       ) : (
                         getInitials(
                           profile?.full_name ||
-                            user?.email ||
+                            user.email ||
                             'U'
                         )
                       )}
                     </div>
 
-                    {/* Camera */}
                     <label
                       htmlFor="avatar-upload"
-                      className="absolute -right-1 -bottom-1 h-9 w-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-lg cursor-pointer transition-transform hover:scale-105"
+                      className="absolute -bottom-1 -right-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105"
                     >
                       {isSaving ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -1224,23 +1627,23 @@ function ProfileContent() {
                     />
 
                     {profile?.is_verified && (
-                      <span className="absolute top-2 right-2 h-6 w-6 rounded-full bg-emerald-500 border-2 border-background flex items-center justify-center shadow-md">
+                      <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-emerald-500 shadow-md">
                         <Check className="h-3.5 w-3.5 text-white" />
                       </span>
                     )}
                   </div>
 
-                  {/* Identity details */}
+                  {/* DETAILS */}
                   <div className="min-w-0 pb-1">
-                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                    <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                         {profile?.full_name ||
                           'Anonymous User'}
                       </h1>
 
                       {profile?.is_verified && (
-                        <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                          <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                        <Badge className="border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
+                          <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
                           Verified
                         </Badge>
                       )}
@@ -1248,24 +1651,27 @@ function ProfileContent() {
                       {profile?.opt_in_talent_pool && (
                         <Badge
                           variant="secondary"
-                          className="bg-primary/10 text-primary border-primary/20"
+                          className="border-primary/20 bg-primary/10 text-primary"
                         >
-                          <Sparkles className="h-3.5 w-3.5 mr-1" />
+                          <Sparkles className="mr-1 h-3.5 w-3.5" />
                           Talent Pool
                         </Badge>
                       )}
                     </div>
 
-                    <p className="text-sm text-muted-foreground mt-1">
-                      @{profile?.username ||
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      @
+                      {profile?.username ||
                         'username'}
                     </p>
 
-                    <div className="flex flex-wrap justify-center sm:justify-start gap-x-4 gap-y-2 mt-3 text-xs text-muted-foreground">
+                    <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground sm:justify-start">
                       {profile?.current_occupation && (
                         <span className="flex items-center gap-1.5">
                           <Briefcase className="h-3.5 w-3.5 text-primary" />
-                          {profile.current_occupation}
+                          {
+                            profile.current_occupation
+                          }
                         </span>
                       )}
 
@@ -1275,7 +1681,9 @@ function ProfileContent() {
                           {profile.city
                             ? `${profile.city}, `
                             : ''}
-                          {profile.country}
+                          {
+                            profile.country
+                          }
                         </span>
                       )}
 
@@ -1284,21 +1692,25 @@ function ProfileContent() {
                           0 && (
                           <span className="flex items-center gap-1.5">
                             <Clock className="h-3.5 w-3.5 text-primary" />
-                            {stats.experience_years}+
-                            years experience
+                            {
+                              stats.experience_years
+                            }
+                            + years experience
                           </span>
                         )}
                     </div>
 
-                    <div className="flex items-center justify-center sm:justify-start gap-1.5 mt-2 text-xs text-muted-foreground">
+                    <div className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground sm:justify-start">
                       <Mail className="h-3.5 w-3.5" />
-                      {user?.email}
+                      <span className="max-w-[280px] truncate">
+                        {user.email}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Actions */}
-                <div className="flex items-center justify-center lg:justify-end gap-2.5 w-full lg:w-auto">
+                {/* ACTIONS */}
+                <div className="flex w-full items-center justify-center gap-2.5 lg:w-auto lg:justify-end">
                   {!isEditing ? (
                     <>
                       <TooltipProvider>
@@ -1312,6 +1724,7 @@ function ProfileContent() {
                               className="gap-2"
                             >
                               <Share2 className="h-4 w-4" />
+
                               <span className="hidden sm:inline">
                                 Share
                               </span>
@@ -1325,22 +1738,28 @@ function ProfileContent() {
                       </TooltipProvider>
 
                       <Button
-                        onClick={() =>
-                          setIsEditing(true)
+                        onClick={
+                          handleStartEditing
                         }
                         className="gap-2"
                       >
                         <Edit3 className="h-4 w-4" />
-                        Edit Profile
+                        <span className="hidden xs:inline">
+                          Edit Profile
+                        </span>
+                        <span className="xs:hidden">
+                          Edit
+                        </span>
                       </Button>
                     </>
                   ) : (
                     <>
                       <Button
                         variant="outline"
-                        onClick={() =>
-                          setIsEditing(false)
+                        onClick={
+                          handleCancelEditing
                         }
+                        disabled={isSaving}
                         className="gap-2"
                       >
                         <X className="h-4 w-4" />
@@ -1359,7 +1778,12 @@ function ProfileContent() {
                         ) : (
                           <Save className="h-4 w-4" />
                         )}
-                        Save Changes
+
+                        <span>
+                          {isSaving
+                            ? 'Saving...'
+                            : 'Save Changes'}
+                        </span>
                       </Button>
                     </>
                   )}
@@ -1375,7 +1799,7 @@ function ProfileContent() {
 
         {stats && (
           <section className="mt-6">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
               <StatCard
                 label="Applications"
                 value={
@@ -1471,93 +1895,91 @@ function ProfileContent() {
             MAIN CONTENT
         ================================================= */}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
 
           {/* =================================================
-              LEFT SIDEBAR
+              SIDEBAR
           ================================================= */}
 
-          <aside className="lg:col-span-4 space-y-6">
+          <aside className="space-y-6 lg:col-span-4">
 
-            {/* Account overview */}
-            <Card className="p-5 sm:p-6 bg-card/80 backdrop-blur-xl border-border/50 shadow-sm rounded-2xl">
+            {/* ACCOUNT */}
+            <Card className="rounded-2xl border-border/50 bg-card/80 p-5 shadow-sm backdrop-blur-xl sm:p-6">
               <div className="mb-4">
                 <h3 className="font-semibold">
                   Account Overview
                 </h3>
 
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Your account and profile status
                 </p>
               </div>
 
-              <div>
-                <InfoRow
-                  label="Joined"
-                  value={
-                    profile?.created_at
-                      ? formatDate(
-                          profile.created_at
-                        )
-                      : 'Recently'
-                  }
-                  icon={
-                    <Calendar className="h-4 w-4" />
-                  }
-                />
+              <InfoRow
+                label="Joined"
+                value={
+                  profile?.created_at
+                    ? formatDate(
+                        profile.created_at
+                      )
+                    : 'Recently'
+                }
+                icon={
+                  <Calendar className="h-4 w-4" />
+                }
+              />
 
-                <InfoRow
-                  label="Experience"
-                  value={
-                    profile?.experience_level
-                      ? EXPERIENCE_LEVEL_OPTIONS.find(
-                          (item) =>
-                            item.value ===
-                            profile.experience_level
-                        )?.label ||
-                        profile.experience_level
-                      : 'Not specified'
-                  }
-                  icon={
-                    <Briefcase className="h-4 w-4" />
-                  }
-                />
+              <InfoRow
+                label="Experience"
+                value={
+                  profile?.experience_level
+                    ? EXPERIENCE_LEVEL_OPTIONS.find(
+                        (item) =>
+                          item.value ===
+                          profile.experience_level
+                      )?.label ||
+                      profile.experience_level
+                    : 'Not specified'
+                }
+                icon={
+                  <Briefcase className="h-4 w-4" />
+                }
+              />
 
-                <InfoRow
-                  label="Visibility"
-                  value={
-                    profile?.is_public !==
-                    false
-                      ? 'Public'
-                      : 'Private'
-                  }
-                  icon={
-                    <Shield className="h-4 w-4" />
-                  }
-                />
+              <InfoRow
+                label="Visibility"
+                value={
+                  profile?.is_public !==
+                  false
+                    ? 'Public'
+                    : 'Private'
+                }
+                icon={
+                  <Shield className="h-4 w-4" />
+                }
+              />
 
-                <InfoRow
-                  label="Talent Pool"
-                  value={
-                    profile?.opt_in_talent_pool
-                      ? 'Opted In'
-                      : 'Opted Out'
-                  }
-                  icon={
-                    <Sparkles className="h-4 w-4" />
-                  }
-                />
-              </div>
+              <InfoRow
+                label="Talent Pool"
+                value={
+                  profile?.opt_in_talent_pool
+                    ? 'Opted In'
+                    : 'Opted Out'
+                }
+                icon={
+                  <Sparkles className="h-4 w-4" />
+                }
+              />
             </Card>
 
-            {/* Social */}
-            <Card className="p-5 sm:p-6 bg-card/80 backdrop-blur-xl border-border/50 shadow-sm rounded-2xl">
+            {/* SOCIAL */}
+            <Card className="rounded-2xl border-border/50 bg-card/80 p-5 shadow-sm backdrop-blur-xl sm:p-6">
               <div className="mb-4">
                 <h3 className="font-semibold">
                   Social Presence
                 </h3>
 
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Connect your professional profiles
                 </p>
               </div>
@@ -1569,9 +1991,10 @@ function ProfileContent() {
                       profile.linkedin_url
                     }
                     target="_blank"
-                    className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-background/40 hover:bg-muted/50 transition-colors"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between rounded-xl border border-border/50 bg-background/40 p-3 transition-colors hover:bg-muted/50"
                   >
-                    <span className="flex items-center gap-2.5 font-medium text-sm">
+                    <span className="flex items-center gap-2.5 text-sm font-medium">
                       <FaLinkedin className="h-4 w-4 text-blue-600" />
                       LinkedIn
                     </span>
@@ -1579,7 +2002,7 @@ function ProfileContent() {
                     <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                   </Link>
                 ) : (
-                  <p className="text-xs text-muted-foreground italic">
+                  <p className="text-xs italic text-muted-foreground">
                     No LinkedIn profile linked
                   </p>
                 )}
@@ -1590,9 +2013,10 @@ function ProfileContent() {
                       profile.github_url
                     }
                     target="_blank"
-                    className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-background/40 hover:bg-muted/50 transition-colors"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between rounded-xl border border-border/50 bg-background/40 p-3 transition-colors hover:bg-muted/50"
                   >
-                    <span className="flex items-center gap-2.5 font-medium text-sm">
+                    <span className="flex items-center gap-2.5 text-sm font-medium">
                       <FaGithub className="h-4 w-4" />
                       GitHub
                     </span>
@@ -1600,7 +2024,7 @@ function ProfileContent() {
                     <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                   </Link>
                 ) : (
-                  <p className="text-xs text-muted-foreground italic">
+                  <p className="text-xs italic text-muted-foreground">
                     No GitHub profile linked
                   </p>
                 )}
@@ -1611,9 +2035,10 @@ function ProfileContent() {
                       profile.website_url
                     }
                     target="_blank"
-                    className="flex items-center justify-between p-3 rounded-xl border border-border/50 bg-background/40 hover:bg-muted/50 transition-colors"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between rounded-xl border border-border/50 bg-background/40 p-3 transition-colors hover:bg-muted/50"
                   >
-                    <span className="flex items-center gap-2.5 font-medium text-sm">
+                    <span className="flex items-center gap-2.5 text-sm font-medium">
                       <Globe className="h-4 w-4 text-emerald-600" />
                       Portfolio
                     </span>
@@ -1621,21 +2046,21 @@ function ProfileContent() {
                     <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
                   </Link>
                 ) : (
-                  <p className="text-xs text-muted-foreground italic">
+                  <p className="text-xs italic text-muted-foreground">
                     No website linked
                   </p>
                 )}
               </div>
             </Card>
 
-            {/* Platforms */}
-            <Card className="p-5 sm:p-6 bg-card/80 backdrop-blur-xl border-border/50 shadow-sm rounded-2xl">
+            {/* PLATFORMS */}
+            <Card className="rounded-2xl border-border/50 bg-card/80 p-5 shadow-sm backdrop-blur-xl sm:p-6">
               <div className="mb-4">
                 <h3 className="font-semibold">
                   Platforms Worked On
                 </h3>
 
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Your connected work platforms
                 </p>
               </div>
@@ -1644,13 +2069,11 @@ function ProfileContent() {
               0 ? (
                 <div className="flex flex-wrap gap-2">
                   {userPlatforms.map(
-                    (
-                      platform
-                    ) => (
+                    (platform) => (
                       <Badge
                         key={platform}
                         variant="outline"
-                        className="px-3 py-1.5 gap-2 bg-background/50"
+                        className="gap-2 bg-background/50 px-3 py-1.5"
                       >
                         <span className="h-1.5 w-1.5 rounded-full bg-primary" />
                         {platform}
@@ -1659,7 +2082,7 @@ function ProfileContent() {
                   )}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground italic">
+                <p className="text-xs italic text-muted-foreground">
                   No platforms listed yet.
                 </p>
               )}
@@ -1670,41 +2093,18 @@ function ProfileContent() {
               RIGHT CONTENT
           ================================================= */}
 
-          <section className="lg:col-span-8 space-y-6">
+          <section className="space-y-6 lg:col-span-8">
 
-            {/* Tabs */}
+            {/* TABS */}
             <div className="sticky top-2 z-20">
-              <div className="flex gap-1 p-1.5 bg-muted/80 backdrop-blur-xl rounded-2xl border border-border/50 shadow-sm overflow-x-auto">
-                {[
-                  {
-                    key: 'overview' as TabKey,
-                    label: 'Overview',
-                    icon: User,
-                  },
-                  {
-                    key: 'professional' as TabKey,
-                    label: 'Experience',
-                    icon: Briefcase,
-                  },
-                  {
-                    key: 'skills' as TabKey,
-                    label: 'Skills',
-                    icon: Code2,
-                  },
-                  {
-                    key: 'settings' as TabKey,
-                    label: 'Settings',
-                    icon: Sliders,
-                  },
-                ].map((tab) => {
+              <div className="flex gap-1 overflow-x-auto rounded-2xl border border-border/50 bg-muted/80 p-1.5 shadow-sm backdrop-blur-xl">
+                {tabs.map((tab) => {
                   const Icon =
                     tab.icon;
 
                   return (
                     <button
-                      key={
-                        tab.key
-                      }
+                      key={tab.key}
                       type="button"
                       onClick={() =>
                         setActiveTab(
@@ -1712,15 +2112,18 @@ function ProfileContent() {
                         )
                       }
                       className={cn(
-                        'flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all min-w-[110px] flex-1',
+                        'flex min-w-[105px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-all sm:px-4',
                         activeTab ===
                           tab.key
                           ? 'bg-background text-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
+                          : 'text-muted-foreground hover:bg-background/50 hover:text-foreground'
                       )}
                     >
                       <Icon className="h-4 w-4" />
-                      {tab.label}
+
+                      <span>
+                        {tab.label}
+                      </span>
                     </button>
                   );
                 })}
@@ -1728,12 +2131,12 @@ function ProfileContent() {
             </div>
 
             {/* =================================================
-                OVERVIEW TAB
+                OVERVIEW
             ================================================= */}
 
             {activeTab ===
               'overview' && (
-              <Card className="p-6 sm:p-8 bg-card/80 backdrop-blur-xl border-border/50 shadow-sm rounded-2xl">
+              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
                 <SectionHeader
                   icon={
                     <User className="h-5 w-5" />
@@ -1747,7 +2150,7 @@ function ProfileContent() {
                 {isEditing ? (
                   <div className="space-y-6">
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
                         <label className="text-xs font-medium text-muted-foreground">
                           Full Name
@@ -1757,10 +2160,10 @@ function ProfileContent() {
                           value={
                             formData.full_name
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             handleInputChange(
                               'full_name',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           className="mt-1.5"
@@ -1776,10 +2179,10 @@ function ProfileContent() {
                           value={
                             formData.username
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             handleInputChange(
                               'username',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           className="mt-1.5"
@@ -1796,18 +2199,18 @@ function ProfileContent() {
                         value={
                           formData.bio
                         }
-                        onChange={(e) =>
+                        onChange={(event) =>
                           handleInputChange(
                             'bio',
-                            e.target.value
+                            event.target.value
                           )
                         }
-                        className="mt-1.5 min-h-[150px] w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-y"
+                        className="mt-1.5 min-h-[150px] w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                         placeholder="Tell recruiters and other professionals about yourself..."
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
                         <label className="text-xs font-medium text-muted-foreground">
                           Country
@@ -1817,10 +2220,10 @@ function ProfileContent() {
                           value={
                             formData.country
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             handleInputChange(
                               'country',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
@@ -1830,9 +2233,7 @@ function ProfileContent() {
                           </option>
 
                           {COUNTRY_OPTIONS.map(
-                            (
-                              country
-                            ) => (
+                            (country) => (
                               <option
                                 key={
                                   country
@@ -1841,9 +2242,7 @@ function ProfileContent() {
                                   country
                                 }
                               >
-                                {
-                                  country
-                                }
+                                {country}
                               </option>
                             )
                           )}
@@ -1859,10 +2258,10 @@ function ProfileContent() {
                           value={
                             formData.city
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             handleInputChange(
                               'city',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           placeholder="e.g. Lagos"
@@ -1872,10 +2271,10 @@ function ProfileContent() {
                     </div>
                   </div>
                 ) : (
-                  <>
+                  <div className="space-y-5">
                     {profile?.bio ? (
-                      <div className="rounded-2xl bg-muted/30 border border-border/40 p-5 sm:p-6">
-                        <p className="text-sm sm:text-base leading-7 text-muted-foreground whitespace-pre-line">
+                      <div className="rounded-2xl border border-border/40 bg-muted/30 p-5 sm:p-6">
+                        <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground sm:text-base">
                           {
                             profile.bio
                           }
@@ -1883,29 +2282,62 @@ function ProfileContent() {
                       </div>
                     ) : (
                       <div className="rounded-2xl border border-dashed border-border p-8 text-center">
-                        <User className="h-8 w-8 mx-auto text-muted-foreground/50" />
+                        <User className="mx-auto h-8 w-8 text-muted-foreground/50" />
 
-                        <p className="text-sm text-muted-foreground mt-3">
+                        <p className="mt-3 text-sm text-muted-foreground">
                           No bio added yet.
                         </p>
 
-                        <p className="text-xs text-muted-foreground mt-1">
+                        <p className="mt-1 text-xs text-muted-foreground">
                           Add a short introduction to make your profile stronger.
                         </p>
                       </div>
                     )}
-                  </>
+
+                    {(profile?.country ||
+                      profile?.city) && (
+                      <div className="flex flex-wrap gap-3">
+                        {profile?.country && (
+                          <Badge
+                            variant="outline"
+                            className="gap-2 px-3 py-2"
+                          >
+                            <MapPin className="h-3.5 w-3.5 text-primary" />
+
+                            {profile.city
+                              ? `${profile.city}, `
+                              : ''}
+                            {
+                              profile.country
+                            }
+                          </Badge>
+                        )}
+
+                        {profile?.timezone && (
+                          <Badge
+                            variant="outline"
+                            className="gap-2 px-3 py-2"
+                          >
+                            <Clock className="h-3.5 w-3.5 text-primary" />
+                            {
+                              profile.timezone
+                            }
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 )}
               </Card>
             )}
 
             {/* =================================================
-                PROFESSIONAL TAB
+                PROFESSIONAL
             ================================================= */}
 
             {activeTab ===
               'professional' && (
-              <Card className="p-6 sm:p-8 bg-card/80 backdrop-blur-xl border-border/50 shadow-sm rounded-2xl">
+              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
                 <SectionHeader
                   icon={
                     <Briefcase className="h-5 w-5" />
@@ -1919,7 +2351,8 @@ function ProfileContent() {
                 {isEditing ? (
                   <div className="space-y-7">
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+
                       <div>
                         <label className="text-xs font-medium text-muted-foreground">
                           Experience Level
@@ -1929,10 +2362,10 @@ function ProfileContent() {
                           value={
                             formData.experience_level
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             handleInputChange(
                               'experience_level',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
@@ -1942,9 +2375,7 @@ function ProfileContent() {
                           </option>
 
                           {EXPERIENCE_LEVEL_OPTIONS.map(
-                            (
-                              level
-                            ) => (
+                            (level) => (
                               <option
                                 key={
                                   level.value
@@ -1971,10 +2402,10 @@ function ProfileContent() {
                           value={
                             formData.current_occupation
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             handleInputChange(
                               'current_occupation',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           placeholder="e.g. AI Data Trainer"
@@ -1991,10 +2422,10 @@ function ProfileContent() {
                           value={
                             formData.employer
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             handleInputChange(
                               'employer',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           placeholder="Company name"
@@ -2011,10 +2442,10 @@ function ProfileContent() {
                           value={
                             formData.highest_education
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             handleInputChange(
                               'highest_education',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
@@ -2024,9 +2455,7 @@ function ProfileContent() {
                           </option>
 
                           {EDUCATION_OPTIONS.map(
-                            (
-                              education
-                            ) => (
+                            (education) => (
                               <option
                                 key={
                                   education.value
@@ -2053,10 +2482,10 @@ function ProfileContent() {
                           value={
                             formData.field_of_study
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             handleInputChange(
                               'field_of_study',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           placeholder="e.g. Computer Science"
@@ -2073,10 +2502,10 @@ function ProfileContent() {
                           value={
                             formData.school
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             handleInputChange(
                               'school',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           placeholder="University name"
@@ -2085,13 +2514,13 @@ function ProfileContent() {
                       </div>
                     </div>
 
-                    <div className="pt-6 border-t border-border/50">
+                    <div className="border-t border-border/50 pt-6">
                       <div className="mb-4">
                         <h3 className="text-sm font-semibold">
                           Social & Professional Links
                         </h3>
 
-                        <p className="text-xs text-muted-foreground mt-1">
+                        <p className="mt-1 text-xs text-muted-foreground">
                           Add links recruiters can use to learn more about you.
                         </p>
                       </div>
@@ -2106,10 +2535,10 @@ function ProfileContent() {
                             value={
                               formData.linkedin_url
                             }
-                            onChange={(e) =>
+                            onChange={(event) =>
                               handleInputChange(
                                 'linkedin_url',
-                                e.target.value
+                                event.target.value
                               )
                             }
                             placeholder="https://linkedin.com/in/username"
@@ -2126,10 +2555,10 @@ function ProfileContent() {
                             value={
                               formData.github_url
                             }
-                            onChange={(e) =>
+                            onChange={(event) =>
                               handleInputChange(
                                 'github_url',
-                                e.target.value
+                                event.target.value
                               )
                             }
                             placeholder="https://github.com/username"
@@ -2146,10 +2575,10 @@ function ProfileContent() {
                             value={
                               formData.website_url
                             }
-                            onChange={(e) =>
+                            onChange={(event) =>
                               handleInputChange(
                                 'website_url',
-                                e.target.value
+                                event.target.value
                               )
                             }
                             placeholder="https://yourwebsite.com"
@@ -2160,33 +2589,33 @@ function ProfileContent() {
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 
-                    <div className="p-5 rounded-2xl border border-border/50 bg-background/40">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider">
+                    <div className="rounded-2xl border border-border/50 bg-background/40 p-5">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
                         <Briefcase className="h-3.5 w-3.5" />
                         Occupation
                       </div>
 
-                      <p className="font-semibold mt-2">
+                      <p className="mt-2 font-semibold">
                         {profile?.current_occupation ||
                           'Not specified'}
                       </p>
 
-                      <p className="text-xs text-muted-foreground mt-1">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {profile?.employer
                           ? `@ ${profile.employer}`
                           : 'Independent'}
                       </p>
                     </div>
 
-                    <div className="p-5 rounded-2xl border border-border/50 bg-background/40">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider">
+                    <div className="rounded-2xl border border-border/50 bg-background/40 p-5">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
                         <Clock className="h-3.5 w-3.5" />
                         Experience
                       </div>
 
-                      <p className="font-semibold mt-2">
+                      <p className="mt-2 font-semibold">
                         {profile?.experience_level
                           ? EXPERIENCE_LEVEL_OPTIONS.find(
                               (item) =>
@@ -2198,13 +2627,13 @@ function ProfileContent() {
                       </p>
                     </div>
 
-                    <div className="p-5 rounded-2xl border border-border/50 bg-background/40">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider">
+                    <div className="rounded-2xl border border-border/50 bg-background/40 p-5">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
                         <GraduationCap className="h-3.5 w-3.5" />
                         Education
                       </div>
 
-                      <p className="font-semibold mt-2">
+                      <p className="mt-2 font-semibold">
                         {profile?.highest_education
                           ? EDUCATION_OPTIONS.find(
                               (item) =>
@@ -2215,19 +2644,19 @@ function ProfileContent() {
                           : 'Not specified'}
                       </p>
 
-                      <p className="text-xs text-muted-foreground mt-1">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {profile?.field_of_study ||
                           'General Studies'}
                       </p>
                     </div>
 
-                    <div className="p-5 rounded-2xl border border-border/50 bg-background/40">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider">
+                    <div className="rounded-2xl border border-border/50 bg-background/40 p-5">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
                         <GraduationCap className="h-3.5 w-3.5" />
                         Institution
                       </div>
 
-                      <p className="font-semibold mt-2">
+                      <p className="mt-2 font-semibold">
                         {profile?.school ||
                           'Not specified'}
                       </p>
@@ -2238,12 +2667,12 @@ function ProfileContent() {
             )}
 
             {/* =================================================
-                SKILLS TAB
+                SKILLS
             ================================================= */}
 
             {activeTab ===
               'skills' && (
-              <Card className="p-6 sm:p-8 bg-card/80 backdrop-blur-xl border-border/50 shadow-sm rounded-2xl">
+              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
                 <SectionHeader
                   icon={
                     <Code2 className="h-5 w-5" />
@@ -2257,28 +2686,28 @@ function ProfileContent() {
                 {isEditing ? (
                   <div className="space-y-7">
 
-                    {/* Skills */}
+                    {/* SKILLS */}
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">
                         Skills
                       </label>
 
-                      <div className="flex gap-2 mt-1.5">
+                      <div className="mt-1.5 flex gap-2">
                         <Input
                           value={
                             skillInput
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             setSkillInput(
-                              e.target.value
+                              event.target.value
                             )
                           }
-                          onKeyDown={(e) => {
+                          onKeyDown={(event) => {
                             if (
-                              e.key ===
+                              event.key ===
                               'Enter'
                             ) {
-                              e.preventDefault();
+                              event.preventDefault();
 
                               handleAddTag(
                                 'skills',
@@ -2306,7 +2735,7 @@ function ProfileContent() {
                         </Button>
                       </div>
 
-                      <div className="flex flex-wrap gap-2 mt-3">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         {formData.skills.map(
                           (skill) => (
                             <Badge
@@ -2314,7 +2743,7 @@ function ProfileContent() {
                                 skill
                               }
                               variant="secondary"
-                              className="gap-1.5 px-3 py-1.5 bg-primary/10 text-primary border-primary/20"
+                              className="gap-1.5 border-primary/20 bg-primary/10 px-3 py-1.5 text-primary"
                             >
                               {skill}
 
@@ -2327,6 +2756,7 @@ function ProfileContent() {
                                   )
                                 }
                                 className="hover:text-destructive"
+                                aria-label={`Remove ${skill}`}
                               >
                                 <X className="h-3 w-3" />
                               </button>
@@ -2336,28 +2766,28 @@ function ProfileContent() {
                       </div>
                     </div>
 
-                    {/* Languages */}
+                    {/* LANGUAGES */}
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">
                         Languages
                       </label>
 
-                      <div className="flex gap-2 mt-1.5">
+                      <div className="mt-1.5 flex gap-2">
                         <Input
                           value={
                             languageInput
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             setLanguageInput(
-                              e.target.value
+                              event.target.value
                             )
                           }
-                          onKeyDown={(e) => {
+                          onKeyDown={(event) => {
                             if (
-                              e.key ===
+                              event.key ===
                               'Enter'
                             ) {
-                              e.preventDefault();
+                              event.preventDefault();
 
                               handleAddTag(
                                 'languages',
@@ -2385,7 +2815,7 @@ function ProfileContent() {
                         </Button>
                       </div>
 
-                      <div className="flex flex-wrap gap-2 mt-3">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         {formData.languages.map(
                           (language) => (
                             <Badge
@@ -2405,6 +2835,7 @@ function ProfileContent() {
                                     language
                                   )
                                 }
+                                aria-label={`Remove ${language}`}
                               >
                                 <X className="h-3 w-3" />
                               </button>
@@ -2414,28 +2845,28 @@ function ProfileContent() {
                       </div>
                     </div>
 
-                    {/* Interests */}
+                    {/* INTERESTS */}
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">
                         Interests
                       </label>
 
-                      <div className="flex gap-2 mt-1.5">
+                      <div className="mt-1.5 flex gap-2">
                         <Input
                           value={
                             interestInput
                           }
-                          onChange={(e) =>
+                          onChange={(event) =>
                             setInterestInput(
-                              e.target.value
+                              event.target.value
                             )
                           }
-                          onKeyDown={(e) => {
+                          onKeyDown={(event) => {
                             if (
-                              e.key ===
+                              event.key ===
                               'Enter'
                             ) {
-                              e.preventDefault();
+                              event.preventDefault();
 
                               handleAddTag(
                                 'interests',
@@ -2463,7 +2894,7 @@ function ProfileContent() {
                         </Button>
                       </div>
 
-                      <div className="flex flex-wrap gap-2 mt-3">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         {formData.interests.map(
                           (interest) => (
                             <Badge
@@ -2471,7 +2902,7 @@ function ProfileContent() {
                                 interest
                               }
                               variant="secondary"
-                              className="gap-1.5 px-3 py-1.5 bg-muted/60"
+                              className="gap-1.5 bg-muted/60 px-3 py-1.5"
                             >
                               {interest}
 
@@ -2483,6 +2914,7 @@ function ProfileContent() {
                                     interest
                                   )
                                 }
+                                aria-label={`Remove ${interest}`}
                               >
                                 <X className="h-3 w-3" />
                               </button>
@@ -2496,7 +2928,7 @@ function ProfileContent() {
                   <div className="space-y-7">
 
                     <div>
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Core Skills
                       </h3>
 
@@ -2511,7 +2943,7 @@ function ProfileContent() {
                     <Separator />
 
                     <div>
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Languages
                       </h3>
 
@@ -2522,7 +2954,7 @@ function ProfileContent() {
                         }
                         variant="outline"
                         icon={
-                          <Languages className="h-3.5 w-3.5 mr-1.5 text-primary" />
+                          <Languages className="mr-1.5 h-3.5 w-3.5 text-primary" />
                         }
                       />
                     </div>
@@ -2530,7 +2962,7 @@ function ProfileContent() {
                     <Separator />
 
                     <div>
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Interests
                       </h3>
 
@@ -2548,12 +2980,12 @@ function ProfileContent() {
             )}
 
             {/* =================================================
-                SETTINGS TAB
+                SETTINGS
             ================================================= */}
 
             {activeTab ===
               'settings' && (
-              <Card className="p-6 sm:p-8 bg-card/80 backdrop-blur-xl border-border/50 shadow-sm rounded-2xl">
+              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
                 <SectionHeader
                   icon={
                     <Sliders className="h-5 w-5" />
@@ -2565,11 +2997,10 @@ function ProfileContent() {
                 <Separator className="my-6" />
 
                 <div className="space-y-3">
-
                   {[
                     {
                       key:
-                        'opt_in_talent_pool',
+                        'opt_in_talent_pool' as const,
                       label:
                         'Talent Pool Opt-In',
                       description:
@@ -2577,12 +3008,13 @@ function ProfileContent() {
                       value:
                         isEditing
                           ? formData.opt_in_talent_pool
-                          : profile?.opt_in_talent_pool ||
-                            false,
+                          : profile?.opt_in_talent_pool ===
+                            true,
                     },
+
                     {
                       key:
-                        'email_notifications',
+                        'email_notifications' as const,
                       label:
                         'Email Notifications',
                       description:
@@ -2593,9 +3025,10 @@ function ProfileContent() {
                           : profile?.email_notifications !==
                             false,
                     },
+
                     {
                       key:
-                        'job_alerts',
+                        'job_alerts' as const,
                       label:
                         'Job Alerts',
                       description:
@@ -2606,9 +3039,10 @@ function ProfileContent() {
                           : profile?.job_alerts !==
                             false,
                     },
+
                     {
                       key:
-                        'is_public',
+                        'is_public' as const,
                       label:
                         'Public Profile',
                       description:
@@ -2619,63 +3053,58 @@ function ProfileContent() {
                           : profile?.is_public !==
                             false,
                     },
-                  ].map(
-                    (item) => (
-                      <div
-                        key={
-                          item.key
-                        }
-                        className="flex items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl border border-border/50 bg-background/40"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold">
-                            {
-                              item.label
-                            }
-                          </p>
+                  ].map((item) => (
+                    <div
+                      key={item.key}
+                      className="flex items-center justify-between gap-4 rounded-2xl border border-border/50 bg-background/40 p-4 sm:p-5"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">
+                          {item.label}
+                        </p>
 
-                          <p className="text-xs text-muted-foreground mt-1 leading-5">
-                            {
-                              item.description
-                            }
-                          </p>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={
-                            !isEditing
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                          {
+                            item.description
                           }
-                          onClick={() =>
-                            handleInputChange(
-                              item.key as keyof typeof formData,
-                              !item.value
-                            )
-                          }
-                          className={cn(
-                            'relative h-6 w-11 rounded-full shrink-0 transition-colors',
-                            item.value
-                              ? 'bg-primary'
-                              : 'bg-muted',
-                            !isEditing &&
-                              'opacity-60 cursor-not-allowed'
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
-                              item.value &&
-                                'translate-x-5'
-                            )}
-                          />
-                        </button>
+                        </p>
                       </div>
-                    )
-                  )}
+
+                      <button
+                        type="button"
+                        disabled={
+                          !isEditing
+                        }
+                        onClick={() =>
+                          handleInputChange(
+                            item.key,
+                            !item.value
+                          )
+                        }
+                        className={cn(
+                          'relative h-6 w-11 shrink-0 rounded-full transition-colors',
+                          item.value
+                            ? 'bg-primary'
+                            : 'bg-muted',
+                          !isEditing &&
+                            'cursor-not-allowed opacity-60'
+                        )}
+                        aria-label={`Toggle ${item.label}`}
+                      >
+                        <span
+                          className={cn(
+                            'absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
+                            item.value &&
+                              'translate-x-5'
+                          )}
+                        />
+                      </button>
+                    </div>
+                  ))}
                 </div>
 
                 {!isEditing && (
-                  <div className="mt-6 rounded-2xl bg-muted/40 border border-border/50 p-5 text-center">
+                  <div className="mt-6 rounded-2xl border border-border/50 bg-muted/40 p-5 text-center">
                     <p className="text-xs text-muted-foreground">
                       Click{' '}
                       <strong className="text-foreground">
@@ -2696,14 +3125,12 @@ function ProfileContent() {
       ===================================================== */}
 
       <Dialog
-        open={
-          showShareDialog
-        }
+        open={showShareDialog}
         onOpenChange={
           setShowShareDialog
         }
       >
-        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-border/60">
+        <DialogContent className="rounded-3xl border-border/60 bg-card/95 backdrop-blur-2xl sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2.5">
               <Share2 className="h-5 w-5 text-primary" />
@@ -2716,22 +3143,14 @@ function ProfileContent() {
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            <div className="p-4 rounded-2xl bg-background/60 border border-border/60">
-              <p className="text-xs text-muted-foreground mb-2">
+            <div className="rounded-2xl border border-border/60 bg-background/60 p-4">
+              <p className="mb-2 text-xs text-muted-foreground">
                 Profile URL
               </p>
 
               <div className="flex items-center gap-2">
-                <p className="text-sm font-mono truncate flex-1">
-                  {`${
-                    typeof window !==
-                    'undefined'
-                      ? window.location.origin
-                      : ''
-                  }/profile/${
-                    profile?.username ||
-                    user?.id
-                  }`}
+                <p className="flex-1 truncate font-mono text-sm">
+                  {getProfileUrl()}
                 </p>
 
                 <Button
@@ -2750,16 +3169,17 @@ function ProfileContent() {
             <div className="space-y-2.5">
               <Button
                 variant="outline"
-                className="w-full justify-start gap-3 h-11"
+                className="h-11 w-full justify-start gap-3"
                 onClick={() => {
                   const url =
-                    `${window.location.origin}/profile/${profile?.username || user?.id}`;
+                    getProfileUrl();
 
                   window.open(
                     `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
                       url
                     )}`,
-                    '_blank'
+                    '_blank',
+                    'noopener,noreferrer'
                   );
                 }}
               >
@@ -2769,10 +3189,10 @@ function ProfileContent() {
 
               <Button
                 variant="outline"
-                className="w-full justify-start gap-3 h-11"
+                className="h-11 w-full justify-start gap-3"
                 onClick={() => {
                   const url =
-                    `${window.location.origin}/profile/${profile?.username || user?.id}`;
+                    getProfileUrl();
 
                   window.open(
                     `https://twitter.com/intent/tweet?text=${encodeURIComponent(
@@ -2780,7 +3200,8 @@ function ProfileContent() {
                     )}&url=${encodeURIComponent(
                       url
                     )}`,
-                    '_blank'
+                    '_blank',
+                    'noopener,noreferrer'
                   );
                 }}
               >
@@ -2790,7 +3211,7 @@ function ProfileContent() {
 
               <Button
                 variant="outline"
-                className="w-full justify-start gap-3 h-11"
+                className="h-11 w-full justify-start gap-3"
                 onClick={
                   copyProfileLink
                 }
