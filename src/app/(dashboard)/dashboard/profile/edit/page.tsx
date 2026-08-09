@@ -155,6 +155,7 @@ interface FormData {
   linkedin_url: string;
   github_url: string;
   website_url: string;
+  avatar_url: string | null; // ✅ ADDED: avatar_url
   languages: string[];
   skills: string[];
   interests: string[];
@@ -413,6 +414,7 @@ function EditProfileContent() {
     linkedin_url: '',
     github_url: '',
     website_url: '',
+    avatar_url: null, // ✅ ADDED: avatar_url
     languages: [],
     skills: [],
     interests: [],
@@ -470,6 +472,7 @@ function EditProfileContent() {
           linkedin_url: profileData.linkedin_url || '',
           github_url: profileData.github_url || '',
           website_url: profileData.website_url || '',
+          avatar_url: profileData.avatar_url || null, // ✅ ADDED: avatar_url
           languages: profileData.languages || [],
           skills: profileData.skills || [],
           interests: profileData.interests || [],
@@ -661,6 +664,7 @@ function EditProfileContent() {
           linkedin_url: formData.linkedin_url,
           github_url: formData.github_url,
           website_url: formData.website_url,
+          avatar_url: formData.avatar_url, // ✅ ADDED: avatar_url
           languages: formData.languages,
           skills: formData.skills,
           interests: formData.interests,
@@ -691,6 +695,87 @@ function EditProfileContent() {
       addError('Failed to update profile');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // ============================================
+  // HANDLE AVATAR UPLOAD
+  // ============================================
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!validTypes.includes(file.type)) {
+      addError('Please upload a valid image (JPEG, PNG, WebP, or GIF)');
+      return;
+    }
+
+    const maxSize = 5 * 1024 * 1024; // 5MB
+    if (file.size > maxSize) {
+      addError('Image must be less than 5MB');
+      return;
+    }
+
+    setIsSaving(true);
+
+    try {
+      // Use the 'avatars' bucket
+      const bucketName = 'avatars';
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user?.id}-${Date.now()}.${fileExt}`;
+      const filePath = `avatars/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from(bucketName)
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: true,
+        });
+
+      if (uploadError) {
+        console.error('Upload error:', uploadError);
+        addError('Failed to upload image. Please try again.');
+        return;
+      }
+
+      // Get public URL
+      const { data: urlData } = supabase.storage
+        .from(bucketName)
+        .getPublicUrl(filePath);
+
+      const avatarUrl = urlData.publicUrl;
+
+      // Update form data with new avatar URL
+      handleChange('avatar_url', avatarUrl);
+
+      // Update profile in database immediately
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({
+          avatar_url: avatarUrl,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', user?.id);
+
+      if (updateError) {
+        console.error('Update error:', updateError);
+        addError('Failed to update profile with new avatar');
+        return;
+      }
+
+      // Refresh profile data
+      await fetchProfile();
+      addSuccess('Profile photo updated successfully! 🎉');
+
+    } catch (error: any) {
+      console.error('Error uploading avatar:', error);
+      addError(error.message || 'Failed to upload avatar');
+    } finally {
+      setIsSaving(false);
+      e.target.value = '';
     }
   };
 
@@ -808,7 +893,7 @@ function EditProfileContent() {
         {/* Basic Info Tab */}
         <TabsContent value="basic" className="mt-6 space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Avatar Card */}
+            {/* Avatar Card - WITH IMAGE DISPLAY */}
             <ProfileSection
               title="Profile Photo"
               description="Upload a professional photo"
@@ -816,16 +901,37 @@ function EditProfileContent() {
             >
               <div className="flex flex-col items-center">
                 <div className="relative">
-                  <div className="w-32 h-32 rounded-2xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground font-bold text-5xl flex items-center justify-center border-4 border-background shadow-xl">
-                    {getInitials(formData.full_name || user?.email || 'U')}
+                  <div className="w-32 h-32 rounded-2xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground font-bold text-5xl flex items-center justify-center border-4 border-background shadow-xl overflow-hidden">
+                    {formData.avatar_url ? (
+                      <img 
+                        src={formData.avatar_url} 
+                        alt={formData.full_name || 'Avatar'} 
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      getInitials(formData.full_name || user?.email || 'U')
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    className="absolute -bottom-1 -right-1 p-2 rounded-xl bg-primary text-primary-foreground hover:scale-105 transition-transform shadow-md"
+                  {/* ✅ Camera button with file input */}
+                  <label
+                    htmlFor="avatar-upload-edit"
+                    className="absolute -bottom-1 -right-1 p-2 rounded-xl bg-primary text-primary-foreground hover:scale-105 transition-transform shadow-md cursor-pointer"
                     aria-label="Upload profile photo"
                   >
-                    <Camera className="h-4 w-4" />
-                  </button>
+                    {isSaving ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Camera className="h-4 w-4" />
+                    )}
+                  </label>
+                  <input
+                    id="avatar-upload-edit"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    onChange={handleAvatarUpload}
+                    disabled={isSaving}
+                  />
                 </div>
                 <p className="text-xs text-muted-foreground mt-2">
                   PNG, JPG or WebP (Max 5MB)
@@ -890,7 +996,6 @@ function EditProfileContent() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-muted-foreground">Country</label>
-                    {/* ✅ NATIVE SELECT */}
                     <select
                       value={formData.country}
                       onChange={(e) => handleChange('country', e.target.value)}
@@ -928,7 +1033,6 @@ function EditProfileContent() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground">Experience Level</label>
-                {/* ✅ NATIVE SELECT */}
                 <select
                   value={formData.experience_level}
                   onChange={(e) => handleChange('experience_level', e.target.value)}
@@ -965,7 +1069,6 @@ function EditProfileContent() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground">Highest Education</label>
-                {/* ✅ NATIVE SELECT */}
                 <select
                   value={formData.highest_education}
                   onChange={(e) => handleChange('highest_education', e.target.value)}
