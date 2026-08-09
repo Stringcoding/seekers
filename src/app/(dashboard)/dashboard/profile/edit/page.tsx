@@ -882,7 +882,7 @@ function EditProfileContent() {
           const newForm: FormData = {
             ...EMPTY_FORM,
             country:
-              userCountry || '',
+              country: userCountry?.name || '',
           };
 
           setFormData(newForm);
