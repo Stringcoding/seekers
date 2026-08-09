@@ -493,7 +493,7 @@ function ProfileContent() {
   };
 
   // ============================================
-  // HANDLE AVATAR UPLOAD
+  // HANDLE AVATAR UPLOAD - FIXED: Uses 'avatars' bucket
   // ============================================
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -516,30 +516,14 @@ function ProfileContent() {
     setIsSaving(true);
 
     try {
-      // Upload to Supabase Storage
+      // ✅ Use the 'avatars' bucket (which has 3 policies configured)
+      const bucketName = 'avatars';
       const fileExt = file.name.split('.').pop();
       const fileName = `${user?.id}-${Date.now()}.${fileExt}`;
       const filePath = `avatars/${fileName}`;
 
-      // Check if bucket exists, if not create it
-      const { data: buckets } = await supabase.storage.listBuckets();
-      const bucketExists = buckets?.some(b => b.name === 'user-avatars');
-      
-      if (!bucketExists) {
-        const { error: createBucketError } = await supabase.storage.createBucket('user-avatars', {
-          public: true,
-          fileSizeLimit: 5242880,
-          allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-        });
-        if (createBucketError) {
-          console.error('Error creating bucket:', createBucketError);
-          addError('Failed to create upload bucket');
-          return;
-        }
-      }
-
       const { error: uploadError } = await supabase.storage
-        .from('user-avatars')
+        .from(bucketName)
         .upload(filePath, file, {
           cacheControl: '3600',
           upsert: true,
@@ -547,13 +531,13 @@ function ProfileContent() {
 
       if (uploadError) {
         console.error('Upload error:', uploadError);
-        addError('Failed to upload image');
+        addError('Failed to upload image. Please try again.');
         return;
       }
 
       // Get public URL
       const { data: urlData } = supabase.storage
-        .from('user-avatars')
+        .from(bucketName)
         .getPublicUrl(filePath);
 
       const avatarUrl = urlData.publicUrl;
@@ -582,7 +566,6 @@ function ProfileContent() {
       addError(error.message || 'Failed to upload avatar');
     } finally {
       setIsSaving(false);
-      // Reset input
       e.target.value = '';
     }
   };
