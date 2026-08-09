@@ -178,7 +178,7 @@ interface Profile {
   id: string;
   full_name: string | null;
   username: string | null;
-  avatar_url: string | null;
+  avatar_url: string | null; // ✅ ADDED: avatar_url
   country: string | null;
   city: string | null;
   experience_level: string | null;
@@ -867,7 +867,7 @@ function DashboardContent() {
           />
         </div>
 
-        {/* Profile Completion - Update button already goes to /dashboard/profile/edit */}
+        {/* Profile Completion */}
         <Card className="p-4 bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 border-primary/20">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -1025,10 +1025,6 @@ function DashboardContent() {
                     )}
                   </div>
                 </Card>
-
-                {/* ✅ REMOVED: Duplicate Profile Card - was here */}
-                {/* The profile card in the sidebar (right column) is the only one that should stay */}
-
               </div>
             )}
 
@@ -1177,11 +1173,19 @@ function DashboardContent() {
           {/* Right Column - Sidebar */}
           <div className="space-y-6">
 
-            {/* ✅ Profile Card - KEEP THIS ONE */}
+            {/* ✅ Profile Card - WITH AVATAR SUPPORT */}
             <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl text-center relative overflow-hidden">
               <div className="relative inline-block mb-2">
-                <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-primary/30 to-purple-500/30 border border-primary/30 flex items-center justify-center text-2xl font-bold text-primary mx-auto shadow-inner">
-                  {getInitials(profile?.full_name || 'U')}
+                <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-primary/30 to-purple-500/30 border border-primary/30 flex items-center justify-center text-2xl font-bold text-primary mx-auto shadow-inner overflow-hidden">
+                  {profile?.avatar_url ? (
+                    <img 
+                      src={profile.avatar_url} 
+                      alt={profile.full_name || 'Avatar'} 
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    getInitials(profile?.full_name || 'U')
+                  )}
                 </div>
                 {profile?.is_verified && (
                   <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full border-2 border-background flex items-center justify-center">
