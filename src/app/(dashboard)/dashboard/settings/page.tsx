@@ -36,6 +36,14 @@ import {
   AlertCircle,
   MapPin,
   Briefcase,
+  ChevronRight,
+  CheckCircle2,
+  CircleUserRound,
+  Mail,
+  Sparkles,
+  LayoutDashboard,
+  GraduationCap,
+  ExternalLink,
 } from 'lucide-react';
 import { FaGithub, FaLinkedin } from 'react-icons/fa';
 
@@ -79,9 +87,9 @@ import { createClient } from '@/lib/supabase/client';
 
 import ErrorBoundary from '@/components/shared/error-boundary';
 
-// ============================================
+// ============================================================
 // TYPES
-// ============================================
+// ============================================================
 
 interface SettingsState {
   full_name: string;
@@ -170,9 +178,9 @@ interface PasswordData {
   confirm_password: string;
 }
 
-// ============================================
+// ============================================================
 // CONSTANTS
-// ============================================
+// ============================================================
 
 const LANGUAGES = [
   { value: 'en', label: 'English (US)' },
@@ -216,9 +224,9 @@ const CURRENCIES = [
   { value: 'ZAR', label: 'ZAR (R)' },
 ];
 
-// ============================================
-// REUSABLE UI COMPONENTS
-// ============================================
+// ============================================================
+// REUSABLE COMPONENTS
+// ============================================================
 
 interface SectionNavProps {
   sections: {
@@ -236,147 +244,122 @@ function SectionNav({
   activeSection,
   onSectionChange,
 }: SectionNavProps) {
-  return (
-    <>
-      {/* Desktop Navigation */}
-      <div className="hidden lg:block lg:sticky lg:top-24">
-        <div className="rounded-2xl border border-border/40 bg-card/50 p-2.5 shadow-xl shadow-black/5 backdrop-blur-xl">
-          <div className="px-3.5 py-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-              Settings
-            </p>
-
-            <p className="mt-1 text-xs text-muted-foreground/70">
-              Manage your account
-            </p>
-          </div>
-
-          <nav className="space-y-1">
-            {sections.map((section) => {
-              const isActive =
-                activeSection === section.id;
-
-              return (
-                <button
-                  key={section.id}
-                  type="button"
-                  onClick={() =>
-                    onSectionChange(section.id)
-                  }
-                  className={cn(
-                    'group relative flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-all duration-200',
-                    isActive
-                      ? 'bg-primary/10 text-primary shadow-sm'
-                      : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
-                  )}
-                >
-                  <div
-                    className={cn(
-                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-all',
-                      isActive
-                        ? 'bg-primary/15 text-primary'
-                        : 'bg-muted/50 text-muted-foreground group-hover:bg-muted'
-                    )}
-                  >
-                    {section.icon}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={cn(
-                        'truncate text-sm',
-                        isActive
-                          ? 'font-semibold'
-                          : 'font-medium'
-                      )}
-                    >
-                      {section.label}
-                    </p>
-
-                    <p className="mt-0.5 truncate text-[10px] text-muted-foreground/70">
-                      {section.description}
-                    </p>
-                  </div>
-
-                  {isActive && (
-                    <span className="absolute right-0 top-1/2 h-7 w-0.5 -translate-y-1/2 rounded-l-full bg-primary" />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-      </div>
-
-      {/* Mobile Navigation */}
-      <div className="lg:hidden">
-        <div className="rounded-2xl border border-border/40 bg-card/50 p-2.5 shadow-lg shadow-black/5 backdrop-blur-xl">
-          <div className="mb-2 flex items-center justify-between px-2">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                Settings
-              </p>
-
-              <p className="mt-0.5 text-[11px] text-muted-foreground/70">
-                Choose a section
-              </p>
-            </div>
-
-            <Badge
-              variant="outline"
-              className="border-primary/20 bg-primary/5 text-primary"
-            >
-              {
-                sections.find(
-                  (section) =>
-                    section.id === activeSection
-                )?.label
-              }
-            </Badge>
-          </div>
-
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-            {sections.map((section) => {
-              const isActive =
-                activeSection === section.id;
-
-              return (
-                <button
-                  key={section.id}
-                  type="button"
-                  onClick={() =>
-                    onSectionChange(section.id)
-                  }
-                  className={cn(
-                    'flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-all',
-                    isActive
-                      ? 'border-primary/30 bg-primary/10 text-primary shadow-sm'
-                      : 'border-border/40 bg-background/30 text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {section.icon}
-                  <span>{section.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </>
+  const active = sections.find(
+    (section) => section.id === activeSection
   );
-}
 
-interface GlassSwitchProps {
-  checked: boolean;
-  onChange: () => void;
-  disabled?: boolean;
+  return (
+    <div className="rounded-3xl border border-border/40 bg-card/60 p-2 shadow-xl shadow-black/5 backdrop-blur-2xl">
+      <div className="mb-2 hidden px-3 py-3 lg:block">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Settings className="h-4 w-4" />
+          </div>
+
+          <div>
+            <p className="text-xs font-bold">Account Settings</p>
+            <p className="text-[10px] text-muted-foreground">
+              Manage your preferences
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mb-2 flex items-center justify-between px-3 py-2 lg:hidden">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+            Settings
+          </p>
+
+          <p className="mt-0.5 text-xs font-medium">
+            {active?.label}
+          </p>
+        </div>
+
+        <Badge
+          variant="outline"
+          className="border-primary/20 bg-primary/5 text-primary"
+        >
+          Active
+        </Badge>
+      </div>
+
+      <nav className="flex gap-2 overflow-x-auto scrollbar-hide lg:block lg:space-y-1">
+        {sections.map((section) => {
+          const isActive =
+            activeSection === section.id;
+
+          return (
+            <button
+              key={section.id}
+              type="button"
+              onClick={() =>
+                onSectionChange(section.id)
+              }
+              className={cn(
+                'group relative flex shrink-0 items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-all duration-200 lg:w-full lg:border-transparent',
+                isActive
+                  ? 'border-primary/20 bg-primary/10 text-primary shadow-sm lg:border-primary/10'
+                  : 'border-border/30 bg-background/20 text-muted-foreground hover:bg-muted/40 hover:text-foreground'
+              )}
+            >
+              <div
+                className={cn(
+                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all',
+                  isActive
+                    ? 'bg-primary/15 text-primary'
+                    : 'bg-muted/40 text-muted-foreground group-hover:bg-muted'
+                )}
+              >
+                {section.icon}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p
+                  className={cn(
+                    'whitespace-nowrap text-xs font-semibold lg:text-sm',
+                    isActive
+                      ? 'text-primary'
+                      : 'text-foreground'
+                  )}
+                >
+                  {section.label}
+                </p>
+
+                <p className="mt-0.5 hidden truncate text-[10px] text-muted-foreground lg:block">
+                  {section.description}
+                </p>
+              </div>
+
+              <ChevronRight
+                className={cn(
+                  'hidden h-4 w-4 shrink-0 transition-transform lg:block',
+                  isActive
+                    ? 'text-primary'
+                    : 'text-muted-foreground/40'
+                )}
+              />
+
+              {isActive && (
+                <span className="absolute bottom-1 left-1 right-1 h-0.5 rounded-full bg-primary lg:bottom-auto lg:left-auto lg:right-0 lg:top-1/2 lg:h-7 lg:w-0.5 lg:-translate-y-1/2" />
+              )}
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
 }
 
 function GlassSwitch({
   checked,
   onChange,
   disabled = false,
-}: GlassSwitchProps) {
+}: {
+  checked: boolean;
+  onChange: () => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
@@ -385,18 +368,18 @@ function GlassSwitch({
       onClick={onChange}
       disabled={disabled}
       className={cn(
-        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out',
+        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-all duration-200',
         'focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2 focus:ring-offset-background',
         checked
           ? 'bg-primary shadow-lg shadow-primary/25'
-          : 'bg-muted/80 backdrop-blur-md',
+          : 'bg-muted/80',
         disabled &&
           'cursor-not-allowed opacity-50'
       )}
     >
       <span
         className={cn(
-          'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out',
+          'pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-md transition-transform duration-200',
           checked
             ? 'translate-x-5'
             : 'translate-x-0'
@@ -422,23 +405,23 @@ function SettingsCard({
   return (
     <Card
       className={cn(
-        'relative overflow-hidden rounded-2xl border border-border/40 bg-card/50 p-5 shadow-xl shadow-black/5 backdrop-blur-xl sm:p-6',
+        'relative overflow-hidden rounded-3xl border border-border/40 bg-card/60 p-5 shadow-xl shadow-black/5 backdrop-blur-2xl sm:p-7',
         className
       )}
     >
-      <div className="pointer-events-none absolute -right-16 -top-16 h-32 w-32 rounded-full bg-primary/5 blur-3xl" />
+      <div className="pointer-events-none absolute -right-24 -top-24 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
 
-      <div className="relative mb-6 flex items-start gap-3 border-b border-border/30 pb-5">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+      <div className="relative mb-7 flex items-start gap-4 border-b border-border/30 pb-6">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-primary/10 text-primary shadow-sm">
           {icon}
         </div>
 
-        <div className="min-w-0">
-          <h2 className="text-base font-bold sm:text-lg">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-bold tracking-tight">
             {title}
           </h2>
 
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
             {description}
           </p>
         </div>
@@ -455,7 +438,7 @@ function FieldLabel({
   children: React.ReactNode;
 }) {
   return (
-    <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+    <label className="text-[10px] font-bold uppercase tracking-[0.13em] text-muted-foreground">
       {children}
     </label>
   );
@@ -471,13 +454,13 @@ function SettingRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl px-2 py-4 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between sm:px-3">
+    <div className="group flex flex-col gap-4 rounded-2xl border border-transparent px-3 py-4 transition-all hover:border-border/30 hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="text-sm font-semibold">
           {title}
         </p>
 
-        <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+        <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
           {description}
         </p>
       </div>
@@ -489,9 +472,26 @@ function SettingRow({
   );
 }
 
-// ============================================
-// CONTENT
-// ============================================
+function ProfileField({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn('space-y-2', className)}>
+      <FieldLabel>{label}</FieldLabel>
+      {children}
+    </div>
+  );
+}
+
+// ============================================================
+// MAIN CONTENT
+// ============================================================
 
 function SettingsContent() {
   const router = useRouter();
@@ -505,19 +505,6 @@ function SettingsContent() {
   const { addError, addSuccess } =
     useToast();
 
-  /*
-   * IMPORTANT:
-   *
-   * We intentionally do NOT use the current `theme`
-   * or `color` values to initialize the settings after
-   * fetching the profile.
-   *
-   * This prevents this page from forcing the application
-   * into dark mode during page initialization.
-   *
-   * Theme/color are only changed when the user explicitly
-   * clicks a theme or accent option.
-   */
   const {
     setTheme,
     setColor,
@@ -528,9 +515,9 @@ function SettingsContent() {
     []
   );
 
-  // ============================================
+  // ==========================================================
   // STATE
-  // ============================================
+  // ==========================================================
 
   const [profile, setProfile] =
     useState<Profile | null>(null);
@@ -604,12 +591,6 @@ function SettingsContent() {
       job_alerts: true,
       is_public: true,
       opt_in_talent_pool: false,
-
-      /*
-       * IMPORTANT:
-       * These are local UI defaults only.
-       * They do NOT automatically change the global theme.
-       */
       theme_mode: 'system',
       accent_color: 'blue',
     });
@@ -655,10 +636,6 @@ function SettingsContent() {
       login_alerts: true,
       device_management: true,
 
-      /*
-       * These are intentionally neutral defaults.
-       * No theme is applied here.
-       */
       theme_mode: 'system',
       accent_color: 'blue',
 
@@ -671,9 +648,9 @@ function SettingsContent() {
       currency: 'USD',
     });
 
-  // ============================================
+  // ==========================================================
   // NAVIGATION
-  // ============================================
+  // ==========================================================
 
   const sections = useMemo(
     () => [
@@ -681,7 +658,7 @@ function SettingsContent() {
         id: 'profile',
         label: 'Profile',
         icon: <User className="h-4 w-4" />,
-        description: 'Personal details & links',
+        description: 'Personal details & professional links',
       },
       {
         id: 'notifications',
@@ -705,13 +682,13 @@ function SettingsContent() {
         id: 'appearance',
         label: 'Appearance',
         icon: <Palette className="h-4 w-4" />,
-        description: 'Themes & layouts',
+        description: 'Theme & interface',
       },
       {
         id: 'language',
-        label: 'Language & Region',
+        label: 'Language',
         icon: <Globe className="h-4 w-4" />,
-        description: 'Timezone & formatting',
+        description: 'Language & regional settings',
       },
       {
         id: 'danger',
@@ -725,9 +702,9 @@ function SettingsContent() {
     []
   );
 
-  // ============================================
+  // ==========================================================
   // FETCH PROFILE
-  // ============================================
+  // ==========================================================
 
   const fetchProfile = useCallback(
     async () => {
@@ -752,24 +729,6 @@ function SettingsContent() {
         setProfile(profileData);
 
         if (profileData) {
-          /*
-           * IMPORTANT FIX:
-           *
-           * Do NOT use `theme` or `color` from the theme
-           * provider here.
-           *
-           * Previously:
-           *
-           * theme_mode: theme || 'system'
-           * accent_color: color || 'blue'
-           *
-           * That could cause the settings page to adopt
-           * the provider's dark state while loading.
-           *
-           * We now preserve the current local settings
-           * for theme/accent.
-           */
-
           setSettings((prev) => ({
             ...prev,
 
@@ -819,7 +778,9 @@ function SettingsContent() {
               profileData.website_url || '',
 
             languages:
-              Array.isArray(profileData.languages)
+              Array.isArray(
+                profileData.languages
+              )
                 ? profileData.languages
                 : [],
 
@@ -829,31 +790,29 @@ function SettingsContent() {
                 : [],
 
             interests:
-              Array.isArray(profileData.interests)
+              Array.isArray(
+                profileData.interests
+              )
                 ? profileData.interests
                 : [],
 
             email_notifications:
-              profileData.email_notifications !== false,
+              profileData.email_notifications !==
+              false,
 
             job_alerts:
-              profileData.job_alerts !== false,
+              profileData.job_alerts !==
+              false,
 
             is_public:
-              profileData.is_public !== false,
+              profileData.is_public !==
+              false,
 
             opt_in_talent_pool:
-              profileData.opt_in_talent_pool === true,
+              profileData.opt_in_talent_pool ===
+              true,
           }));
 
-          /*
-           * Only store actual profile data in the
-           * original snapshot.
-           *
-           * Theme/accent are deliberately NOT included
-           * here because they belong to the UI/theme
-           * provider rather than profile data.
-           */
           setOriginalSettings({
             full_name:
               profileData.full_name || '',
@@ -898,7 +857,9 @@ function SettingsContent() {
               profileData.website_url || '',
 
             languages:
-              Array.isArray(profileData.languages)
+              Array.isArray(
+                profileData.languages
+              )
                 ? profileData.languages
                 : [],
 
@@ -908,21 +869,27 @@ function SettingsContent() {
                 : [],
 
             interests:
-              Array.isArray(profileData.interests)
+              Array.isArray(
+                profileData.interests
+              )
                 ? profileData.interests
                 : [],
 
             email_notifications:
-              profileData.email_notifications !== false,
+              profileData.email_notifications !==
+              false,
 
             job_alerts:
-              profileData.job_alerts !== false,
+              profileData.job_alerts !==
+              false,
 
             is_public:
-              profileData.is_public !== false,
+              profileData.is_public !==
+              false,
 
             opt_in_talent_pool:
-              profileData.opt_in_talent_pool === true,
+              profileData.opt_in_talent_pool ===
+              true,
           });
         }
       } catch (error: unknown) {
@@ -946,28 +913,15 @@ function SettingsContent() {
     ]
   );
 
-  /*
-   * IMPORTANT:
-   *
-   * fetchProfile has a stable dependency list.
-   *
-   * We deliberately do NOT include:
-   *
-   * theme
-   * color
-   *
-   * This prevents theme changes from causing
-   * profile refetches and reinitialization.
-   */
   useEffect(() => {
     if (user) {
       fetchProfile();
     }
   }, [user, fetchProfile]);
 
-  // ============================================
+  // ==========================================================
   // TRACK CHANGES
-  // ============================================
+  // ==========================================================
 
   useEffect(() => {
     if (
@@ -1016,90 +970,69 @@ function SettingsContent() {
     const originalProfileSettings = {
       full_name:
         originalSettings.full_name || '',
-
       username:
         originalSettings.username || '',
-
       bio:
         originalSettings.bio || '',
-
       country:
         originalSettings.country || '',
-
       city:
         originalSettings.city || '',
-
       experience_level:
         originalSettings.experience_level || '',
-
       current_occupation:
         originalSettings.current_occupation || '',
-
       employer:
         originalSettings.employer || '',
-
       highest_education:
         originalSettings.highest_education || '',
-
       field_of_study:
         originalSettings.field_of_study || '',
-
       school:
         originalSettings.school || '',
-
       linkedin_url:
         originalSettings.linkedin_url || '',
-
       github_url:
         originalSettings.github_url || '',
-
       website_url:
         originalSettings.website_url || '',
-
       languages:
         originalSettings.languages || [],
-
       skills:
         originalSettings.skills || [],
-
       interests:
         originalSettings.interests || [],
-
       email_notifications:
         originalSettings.email_notifications ??
         true,
-
       job_alerts:
         originalSettings.job_alerts ??
         true,
-
       is_public:
         originalSettings.is_public ??
         true,
-
       opt_in_talent_pool:
         originalSettings.opt_in_talent_pool ??
         false,
     };
 
-    const changes =
+    setHasChanges(
       JSON.stringify(
         currentProfileSettings
       ) !==
-      JSON.stringify(
-        originalProfileSettings
-      );
-
-    setHasChanges(changes);
+        JSON.stringify(
+          originalProfileSettings
+        )
+    );
   }, [
     settings,
     profile,
     originalSettings,
   ]);
 
-  // ============================================
+  // ==========================================================
   // HANDLE CHANGES
-  // ============================================
+  // ==========================================================
 
   const handleChange = <
     K extends keyof SettingsState
@@ -1112,10 +1045,6 @@ function SettingsContent() {
       [field]: value,
     }));
 
-    /*
-     * Theme is changed ONLY after the user
-     * explicitly selects a theme.
-     */
     if (field === 'theme_mode') {
       const themeMode =
         value as
@@ -1126,10 +1055,6 @@ function SettingsContent() {
       setTheme(themeMode);
     }
 
-    /*
-     * Accent is changed ONLY after the user
-     * explicitly selects an accent.
-     */
     if (field === 'accent_color') {
       const accentColor =
         value as string;
@@ -1143,9 +1068,9 @@ function SettingsContent() {
     }
   };
 
-  // ============================================
+  // ==========================================================
   // SAVE SETTINGS
-  // ============================================
+  // ==========================================================
 
   const handleSaveSettings =
     async () => {
@@ -1161,67 +1086,46 @@ function SettingsContent() {
             .update({
               full_name:
                 settings.full_name,
-
               username:
                 settings.username,
-
               bio:
                 settings.bio,
-
               country:
                 settings.country,
-
               city:
                 settings.city,
-
               experience_level:
                 settings.experience_level,
-
               current_occupation:
                 settings.current_occupation,
-
               employer:
                 settings.employer,
-
               highest_education:
                 settings.highest_education,
-
               field_of_study:
                 settings.field_of_study,
-
               school:
                 settings.school,
-
               linkedin_url:
                 settings.linkedin_url,
-
               github_url:
                 settings.github_url,
-
               website_url:
                 settings.website_url,
-
               languages:
                 settings.languages,
-
               skills:
                 settings.skills,
-
               interests:
                 settings.interests,
-
               email_notifications:
                 settings.email_notifications,
-
               job_alerts:
                 settings.job_alerts,
-
               is_public:
                 settings.is_public,
-
               opt_in_talent_pool:
                 settings.opt_in_talent_pool,
-
               updated_at:
                 new Date().toISOString(),
             })
@@ -1231,73 +1135,47 @@ function SettingsContent() {
           throw error;
         }
 
-        /*
-         * Update only the profile snapshot.
-         *
-         * Theme/accent are managed separately by
-         * the theme provider.
-         */
         setOriginalSettings({
           full_name:
             settings.full_name,
-
           username:
             settings.username,
-
           bio:
             settings.bio,
-
           country:
             settings.country,
-
           city:
             settings.city,
-
           experience_level:
             settings.experience_level,
-
           current_occupation:
             settings.current_occupation,
-
           employer:
             settings.employer,
-
           highest_education:
             settings.highest_education,
-
           field_of_study:
             settings.field_of_study,
-
           school:
             settings.school,
-
           linkedin_url:
             settings.linkedin_url,
-
           github_url:
             settings.github_url,
-
           website_url:
             settings.website_url,
-
           languages:
             settings.languages,
-
           skills:
             settings.skills,
-
           interests:
             settings.interests,
-
           email_notifications:
             settings.email_notifications,
-
           job_alerts:
             settings.job_alerts,
-
           is_public:
             settings.is_public,
-
           opt_in_talent_pool:
             settings.opt_in_talent_pool,
         });
@@ -1305,70 +1183,48 @@ function SettingsContent() {
         if (profile) {
           setProfile({
             ...profile,
-
             full_name:
               settings.full_name,
-
             username:
               settings.username,
-
             bio:
               settings.bio,
-
             country:
               settings.country,
-
             city:
               settings.city,
-
             experience_level:
               settings.experience_level,
-
             current_occupation:
               settings.current_occupation,
-
             employer:
               settings.employer,
-
             highest_education:
               settings.highest_education,
-
             field_of_study:
               settings.field_of_study,
-
             school:
               settings.school,
-
             linkedin_url:
               settings.linkedin_url,
-
             github_url:
               settings.github_url,
-
             website_url:
               settings.website_url,
-
             languages:
               settings.languages,
-
             skills:
               settings.skills,
-
             interests:
               settings.interests,
-
             email_notifications:
               settings.email_notifications,
-
             job_alerts:
               settings.job_alerts,
-
             is_public:
               settings.is_public,
-
             opt_in_talent_pool:
               settings.opt_in_talent_pool,
-
             updated_at:
               new Date().toISOString(),
           });
@@ -1393,9 +1249,9 @@ function SettingsContent() {
       }
     };
 
-  // ============================================
-  // PASSWORD CHANGE
-  // ============================================
+  // ==========================================================
+  // PASSWORD
+  // ==========================================================
 
   const handlePasswordChange =
     async (
@@ -1463,9 +1319,9 @@ function SettingsContent() {
       }
     };
 
-  // ============================================
-  // ACCOUNT DELETION
-  // ============================================
+  // ==========================================================
+  // DELETE ACCOUNT
+  // ==========================================================
 
   const handleDeleteAccount =
     async () => {
@@ -1514,59 +1370,68 @@ function SettingsContent() {
       }
     };
 
-  // ============================================
-  // LOADING STATE
-  // ============================================
+  // ==========================================================
+  // LOADING
+  // ==========================================================
 
   if (
     isLoading ||
     authLoading
   ) {
     return (
-      <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
+      <div className="min-h-screen px-4 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl space-y-6">
-          <div className="flex flex-col gap-4 border-b border-border/30 pb-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-3">
-              <Skeleton className="h-9 w-56 rounded-xl bg-card/60" />
+          <div className="rounded-3xl border border-border/30 bg-card/40 p-6 backdrop-blur-xl">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4">
+                <Skeleton className="h-12 w-12 rounded-2xl" />
 
-              <Skeleton className="h-4 w-80 rounded-lg bg-card/40" />
+                <div className="space-y-2">
+                  <Skeleton className="h-8 w-56 rounded-xl" />
+                  <Skeleton className="h-4 w-80 rounded-lg" />
+                </div>
+              </div>
+
+              <Skeleton className="h-10 w-32 rounded-xl" />
             </div>
-
-            <Skeleton className="h-10 w-32 rounded-xl bg-card/60" />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-4">
-            <Skeleton className="hidden h-[500px] rounded-2xl bg-card/40 lg:block" />
-
-            <Skeleton className="h-[650px] rounded-2xl bg-card/40 lg:col-span-3" />
+            <Skeleton className="hidden h-[620px] rounded-3xl lg:block" />
+            <Skeleton className="h-[700px] rounded-3xl lg:col-span-3" />
           </div>
         </div>
       </div>
     );
   }
 
-  // ============================================
-  // MAIN RENDER
-  // ============================================
+  // ==========================================================
+  // RENDER
+  // ==========================================================
 
   return (
-    <div className="relative min-h-screen overflow-hidden pb-16">
-      {/* Ambient background */}
+    <div className="relative min-h-screen overflow-hidden pb-20">
+      {/* Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -right-40 -top-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -right-48 -top-48 h-[34rem] w-[34rem] rounded-full bg-primary/10 blur-3xl" />
 
-        <div className="absolute -left-40 top-1/3 h-96 w-96 rounded-full bg-accent/10 blur-3xl" />
+        <div className="absolute -left-48 top-1/3 h-[30rem] w-[30rem] rounded-full bg-accent/10 blur-3xl" />
 
-        <div className="absolute bottom-[-12rem] right-1/3 h-96 w-96 rounded-full bg-primary/5 blur-3xl" />
+        <div className="absolute bottom-[-18rem] right-1/4 h-[34rem] w-[34rem] rounded-full bg-primary/5 blur-3xl" />
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        {/* HEADER */}
-        <header className="relative mb-6 rounded-2xl border border-border/30 bg-card/30 p-5 backdrop-blur-xl sm:mb-8 sm:p-6">
-          <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-lg shadow-primary/5">
-                <Settings className="h-5 w-5" />
+      <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        {/* ====================================================
+            HEADER
+        ==================================================== */}
+
+        <header className="relative mb-6 overflow-hidden rounded-3xl border border-border/40 bg-card/60 p-5 shadow-xl shadow-black/5 backdrop-blur-2xl sm:mb-8 sm:p-7">
+          <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-primary/10 blur-3xl" />
+
+          <div className="relative flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex min-w-0 items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary shadow-lg shadow-primary/10">
+                <Settings className="h-6 w-6" />
               </div>
 
               <div className="min-w-0">
@@ -1580,21 +1445,23 @@ function SettingsContent() {
                       variant="outline"
                       className="border-amber-500/30 bg-amber-500/5 text-amber-500"
                     >
+                      <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-amber-500" />
                       Unsaved changes
                     </Badge>
                   )}
                 </div>
 
-                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                  Customize your profile,
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                  Manage your profile,
                   notifications, privacy,
-                  security, appearance, and
-                  regional preferences.
+                  security, appearance,
+                  and regional preferences
+                  from one place.
                 </p>
               </div>
             </div>
 
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <div className="flex w-full flex-col gap-2 sm:flex-row xl:w-auto">
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -1609,14 +1476,13 @@ function SettingsContent() {
                         );
                       }}
                       disabled={isRefreshing}
-                      className="h-10 w-full gap-2 rounded-xl sm:w-auto"
+                      className="h-11 w-full gap-2 rounded-xl bg-background/30 sm:w-auto"
                     >
                       {isRefreshing ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
                         <RefreshCw className="h-4 w-4" />
                       )}
-
                       Refresh
                     </Button>
                   </TooltipTrigger>
@@ -1635,7 +1501,7 @@ function SettingsContent() {
                   isSaving ||
                   !hasChanges
                 }
-                className="h-10 w-full rounded-xl px-5 shadow-lg shadow-primary/20 transition-all hover:shadow-primary/30 sm:w-auto"
+                className="h-11 w-full rounded-xl px-6 shadow-lg shadow-primary/20 sm:w-auto"
               >
                 {isSaving ? (
                   <>
@@ -1651,23 +1517,75 @@ function SettingsContent() {
               </Button>
             </div>
           </div>
+
+          {/* Quick account summary */}
+          <div className="relative mt-6 grid gap-3 border-t border-border/30 pt-5 sm:grid-cols-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-border/30 bg-background/20 p-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <CircleUserRound className="h-4 w-4" />
+              </div>
+
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Account
+                </p>
+
+                <p className="truncate text-xs font-semibold">
+                  {settings.full_name ||
+                    settings.username ||
+                    'Your Profile'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-2xl border border-border/30 bg-background/20 p-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Mail className="h-4 w-4" />
+              </div>
+
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Email
+                </p>
+
+                <p className="truncate text-xs font-semibold">
+                  {settings.email ||
+                    'Not available'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-2xl border border-border/30 bg-background/20 p-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Sparkles className="h-4 w-4" />
+              </div>
+
+              <div>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Preferences
+                </p>
+
+                <p className="text-xs font-semibold">
+                  {settings.theme_mode ===
+                  'system'
+                    ? 'System theme'
+                    : settings.theme_mode ===
+                      'dark'
+                    ? 'Dark theme'
+                    : 'Light theme'}
+                </p>
+              </div>
+            </div>
+          </div>
         </header>
 
-        {/* MOBILE NAV */}
-        <div className="mb-6 lg:hidden">
-          <SectionNav
-            sections={sections}
-            activeSection={activeSection}
-            onSectionChange={
-              setActiveSection
-            }
-          />
-        </div>
+        {/* ====================================================
+            LAYOUT
+        ==================================================== */}
 
-        {/* MAIN LAYOUT */}
         <div className="grid items-start gap-6 lg:grid-cols-4 xl:gap-8">
-          {/* DESKTOP SIDEBAR */}
-          <aside className="hidden lg:col-span-1 lg:block">
+          {/* SIDEBAR */}
+          <aside className="lg:sticky lg:top-24">
             <SectionNav
               sections={sections}
               activeSection={activeSection}
@@ -1677,29 +1595,25 @@ function SettingsContent() {
             />
           </aside>
 
-          {/* MAIN CONTENT */}
+          {/* CONTENT */}
           <main className="min-w-0 lg:col-span-3">
-            {/* ============================================
+            {/* =================================================
                 PROFILE
-            ============================================ */}
+            ================================================= */}
 
             {activeSection ===
               'profile' && (
               <div className="space-y-6">
                 <SettingsCard
                   icon={
-                    <User className="h-5 w-5" />
+                    <CircleUserRound className="h-5 w-5" />
                   }
                   title="Personal Information"
-                  description="Manage your identity and the professional information associated with your account."
+                  description="Keep your identity and professional profile information up to date."
                 >
                   <div className="space-y-5">
                     <div className="grid gap-4 md:grid-cols-2">
-                      <div className="space-y-2">
-                        <FieldLabel>
-                          Full Name
-                        </FieldLabel>
-
+                      <ProfileField label="Full Name">
                         <Input
                           value={
                             settings.full_name
@@ -1711,15 +1625,11 @@ function SettingsContent() {
                             )
                           }
                           placeholder="Your full name"
-                          className="h-11 rounded-xl border-border/50 bg-background/50 backdrop-blur-md"
+                          className="h-11 rounded-xl border-border/50 bg-background/50"
                         />
-                      </div>
+                      </ProfileField>
 
-                      <div className="space-y-2">
-                        <FieldLabel>
-                          Username
-                        </FieldLabel>
-
+                      <ProfileField label="Username">
                         <Input
                           value={
                             settings.username
@@ -1731,36 +1641,33 @@ function SettingsContent() {
                             )
                           }
                           placeholder="username"
-                          className="h-11 rounded-xl border-border/50 bg-background/50 backdrop-blur-md"
+                          className="h-11 rounded-xl border-border/50 bg-background/50"
+                        />
+                      </ProfileField>
+                    </div>
+
+                    <ProfileField label="Email Address">
+                      <div className="relative">
+                        <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+                        <Input
+                          value={
+                            settings.email
+                          }
+                          disabled
+                          className="h-11 cursor-not-allowed rounded-xl border-border/40 bg-muted/40 pl-9 text-muted-foreground"
                         />
                       </div>
-                    </div>
 
-                    <div className="space-y-2">
-                      <FieldLabel>
-                        Email Address
-                      </FieldLabel>
-
-                      <Input
-                        value={
-                          settings.email
-                        }
-                        disabled
-                        className="h-11 cursor-not-allowed rounded-xl border-border/40 bg-muted/40 text-muted-foreground"
-                      />
-
-                      <p className="text-[11px] leading-relaxed text-muted-foreground/70">
-                        Email addresses are tied
-                        to your primary
-                        authentication provider.
+                      <p className="text-[11px] text-muted-foreground/70">
+                        Your email is managed
+                        through your
+                        authentication
+                        provider.
                       </p>
-                    </div>
+                    </ProfileField>
 
-                    <div className="space-y-2">
-                      <FieldLabel>
-                        Bio
-                      </FieldLabel>
-
+                    <ProfileField label="Professional Bio">
                       <textarea
                         value={
                           settings.bio
@@ -1771,17 +1678,13 @@ function SettingsContent() {
                             e.target.value
                           )
                         }
-                        className="min-h-[120px] w-full resize-y rounded-xl border border-border/50 bg-background/50 px-3.5 py-3 text-sm outline-none transition-all placeholder:text-muted-foreground/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
-                        placeholder="Share a short bio about your professional focus and achievements..."
+                        className="min-h-[130px] w-full resize-y rounded-2xl border border-border/50 bg-background/50 px-4 py-3 text-sm outline-none transition-all placeholder:text-muted-foreground/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+                        placeholder="Tell employers and recruiters about your professional background, strengths, and career goals..."
                       />
-                    </div>
+                    </ProfileField>
 
                     <div className="grid gap-4 md:grid-cols-2">
-                      <div className="space-y-2">
-                        <FieldLabel>
-                          Country
-                        </FieldLabel>
-
+                      <ProfileField label="Country">
                         <div className="relative">
                           <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
@@ -1799,13 +1702,9 @@ function SettingsContent() {
                             className="h-11 rounded-xl border-border/50 bg-background/50 pl-9"
                           />
                         </div>
-                      </div>
+                      </ProfileField>
 
-                      <div className="space-y-2">
-                        <FieldLabel>
-                          City
-                        </FieldLabel>
-
+                      <ProfileField label="City">
                         <Input
                           value={
                             settings.city
@@ -1819,7 +1718,7 @@ function SettingsContent() {
                           placeholder="e.g. Lagos"
                           className="h-11 rounded-xl border-border/50 bg-background/50"
                         />
-                      </div>
+                      </ProfileField>
                     </div>
                   </div>
                 </SettingsCard>
@@ -1828,16 +1727,12 @@ function SettingsContent() {
                   icon={
                     <Briefcase className="h-5 w-5" />
                   }
-                  title="Professional Experience & Links"
-                  description="Detail your current career role, organization, and professional web presence."
+                  title="Professional Experience"
+                  description="Tell recruiters where you are professionally and connect your external profiles."
                 >
                   <div className="space-y-5">
                     <div className="grid gap-4 md:grid-cols-2">
-                      <div className="space-y-2">
-                        <FieldLabel>
-                          Current Role
-                        </FieldLabel>
-
+                      <ProfileField label="Current Role">
                         <Input
                           value={
                             settings.current_occupation
@@ -1851,13 +1746,9 @@ function SettingsContent() {
                           placeholder="e.g. Frontend Engineer"
                           className="h-11 rounded-xl border-border/50 bg-background/50"
                         />
-                      </div>
+                      </ProfileField>
 
-                      <div className="space-y-2">
-                        <FieldLabel>
-                          Employer / Organization
-                        </FieldLabel>
-
+                      <ProfileField label="Employer / Organization">
                         <div className="relative">
                           <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
@@ -1875,15 +1766,11 @@ function SettingsContent() {
                             className="h-11 rounded-xl border-border/50 bg-background/50 pl-9"
                           />
                         </div>
-                      </div>
+                      </ProfileField>
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-3">
-                      <div className="space-y-2">
-                        <FieldLabel>
-                          LinkedIn
-                        </FieldLabel>
-
+                      <ProfileField label="LinkedIn">
                         <div className="relative">
                           <FaLinkedin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
@@ -1901,13 +1788,9 @@ function SettingsContent() {
                             className="h-11 rounded-xl border-border/50 bg-background/50 pl-9 text-xs"
                           />
                         </div>
-                      </div>
+                      </ProfileField>
 
-                      <div className="space-y-2">
-                        <FieldLabel>
-                          GitHub
-                        </FieldLabel>
-
+                      <ProfileField label="GitHub">
                         <div className="relative">
                           <FaGithub className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
@@ -1925,13 +1808,9 @@ function SettingsContent() {
                             className="h-11 rounded-xl border-border/50 bg-background/50 pl-9 text-xs"
                           />
                         </div>
-                      </div>
+                      </ProfileField>
 
-                      <div className="space-y-2">
-                        <FieldLabel>
-                          Website / Portfolio
-                        </FieldLabel>
-
+                      <ProfileField label="Website / Portfolio">
                         <div className="relative">
                           <LinkIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
@@ -1949,16 +1828,40 @@ function SettingsContent() {
                             className="h-11 rounded-xl border-border/50 bg-background/50 pl-9 text-xs"
                           />
                         </div>
-                      </div>
+                      </ProfileField>
                     </div>
                   </div>
                 </SettingsCard>
+
+                <Card className="rounded-3xl border border-primary/15 bg-primary/5 p-5 backdrop-blur-xl sm:p-6">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <CheckCircle2 className="h-5 w-5" />
+                    </div>
+
+                    <div>
+                      <h3 className="text-sm font-bold">
+                        Keep your profile
+                        current
+                      </h3>
+
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        Complete and accurate
+                        information helps
+                        employers understand
+                        your background and
+                        discover relevant
+                        opportunities.
+                      </p>
+                    </div>
+                  </div>
+                </Card>
               </div>
             )}
 
-            {/* ============================================
+            {/* =================================================
                 NOTIFICATIONS
-            ============================================ */}
+            ================================================= */}
 
             {activeSection ===
               'notifications' && (
@@ -1967,97 +1870,134 @@ function SettingsContent() {
                   <Bell className="h-5 w-5" />
                 }
                 title="Notification Preferences"
-                description="Control how and when you receive automated platform communications."
+                description="Choose which communications and opportunity alerts you want to receive."
               >
-                <div className="divide-y divide-border/20">
-                  {[
-                    {
-                      key: 'email_notifications',
-                      title:
-                        'Global Email Notifications',
-                      desc:
-                        'Master toggle for all outbound platform email updates',
-                    },
-                    {
-                      key: 'job_alerts',
-                      title:
-                        'Job Alerts & Matches',
-                      desc:
-                        'Direct alerts when jobs matching your background are posted',
-                    },
-                    {
-                      key: 'application_updates',
-                      title:
-                        'Application Status Updates',
-                      desc:
-                        'Real-time updates regarding submitted job applications',
-                    },
-                    {
-                      key: 'saved_job_alerts',
-                      title:
-                        'Saved Job Changes',
-                      desc:
-                        'Notifications when saved positions expire or change details',
-                    },
-                    {
-                      key: 'talent_pool_invites',
-                      title:
-                        'Talent Pool Invites',
-                      desc:
-                        'Alerts when recruiters or hiring managers reach out to you',
-                    },
-                    {
-                      key: 'academy_updates',
-                      title:
-                        'Academy & Learning Content',
-                      desc:
-                        'Digest of new course materials, certifications, and workshops',
-                    },
-                    {
-                      key: 'marketing_emails',
-                      title:
-                        'Marketing & Newsletter',
-                      desc:
-                        'Occasional emails regarding product feature releases',
-                    },
-                  ].map(
-                    ({
-                      key,
-                      title,
-                      desc,
-                    }) => (
-                      <SettingRow
-                        key={key}
-                        title={title}
-                        description={
-                          desc
-                        }
-                      >
-                        <GlassSwitch
-                          checked={
-                            !!settings[
-                              key as keyof SettingsState
-                            ]
-                          }
-                          onChange={() =>
-                            handleChange(
-                              key as keyof SettingsState,
-                              !settings[
-                                key as keyof SettingsState
-                              ]
-                            )
-                          }
-                        />
-                      </SettingRow>
-                    )
-                  )}
+                <div className="space-y-1">
+                  <SettingRow
+                    title="Global Email Notifications"
+                    description="Master toggle for platform email communications."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.email_notifications
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'email_notifications',
+                          !settings.email_notifications
+                        )
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Job Alerts & Matches"
+                    description="Receive alerts when opportunities matching your background are posted."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.job_alerts
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'job_alerts',
+                          !settings.job_alerts
+                        )
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Application Status Updates"
+                    description="Stay informed about applications you have submitted."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.application_updates
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'application_updates',
+                          !settings.application_updates
+                        )
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Saved Job Changes"
+                    description="Get notified when saved positions expire or change."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.saved_job_alerts
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'saved_job_alerts',
+                          !settings.saved_job_alerts
+                        )
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Talent Pool Invites"
+                    description="Receive notifications when recruiters want to connect with you."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.talent_pool_invites
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'talent_pool_invites',
+                          !settings.talent_pool_invites
+                        )
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Academy & Learning"
+                    description="Receive updates about courses, certifications, and workshops."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.academy_updates
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'academy_updates',
+                          !settings.academy_updates
+                        )
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Marketing & Newsletter"
+                    description="Occasional product announcements and feature updates."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.marketing_emails
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'marketing_emails',
+                          !settings.marketing_emails
+                        )
+                      }
+                    />
+                  </SettingRow>
                 </div>
               </SettingsCard>
             )}
 
-            {/* ============================================
+            {/* =================================================
                 PRIVACY
-            ============================================ */}
+            ================================================= */}
 
             {activeSection ===
               'privacy' && (
@@ -2066,90 +2006,117 @@ function SettingsContent() {
                   <Shield className="h-5 w-5" />
                 }
                 title="Privacy & Visibility"
-                description="Control how your profile appears and what information can be discovered by recruiters."
+                description="Control how your profile is discovered and which information is visible to others."
               >
-                <div className="divide-y divide-border/20">
-                  {[
-                    {
-                      key: 'is_public',
-                      title:
-                        'Public Profile Visibility',
-                      desc:
-                        'Make your profile indexed and accessible via public link',
-                    },
-                    {
-                      key: 'opt_in_talent_pool',
-                      title:
-                        'Opt-in to Talent Pool',
-                      desc:
-                        'Allow verified employers to discover and message your profile directly',
-                    },
-                    {
-                      key: 'show_email',
-                      title:
-                        'Display Email Publicly',
-                      desc:
-                        'Render your email address on your public profile card',
-                    },
-                    {
-                      key: 'show_location',
-                      title:
-                        'Display Location',
-                      desc:
-                        'Show your city and country details on public cards',
-                    },
-                    {
-                      key: 'show_experience',
-                      title:
-                        'Display Experience Level',
-                      desc:
-                        'Show career duration and senior status',
-                    },
-                    {
-                      key: 'show_skills',
-                      title:
-                        'Display Skills Badges',
-                      desc:
-                        'List vetted technical skills on profile searches',
-                    },
-                  ].map(
-                    ({
-                      key,
-                      title,
-                      desc,
-                    }) => (
-                      <SettingRow
-                        key={key}
-                        title={title}
-                        description={
-                          desc
-                        }
-                      >
-                        <GlassSwitch
-                          checked={
-                            !!settings[
-                              key as keyof SettingsState
-                            ]
-                          }
-                          onChange={() =>
-                            handleChange(
-                              key as keyof SettingsState,
-                              !settings[
-                                key as keyof SettingsState
-                              ]
-                            )
-                          }
-                        />
-                      </SettingRow>
-                    )
-                  )}
+                <div className="space-y-1">
+                  <SettingRow
+                    title="Public Profile Visibility"
+                    description="Make your profile accessible through public profile links."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.is_public
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'is_public',
+                          !settings.is_public
+                        )
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Talent Pool"
+                    description="Allow verified employers to discover and contact your profile."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.opt_in_talent_pool
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'opt_in_talent_pool',
+                          !settings.opt_in_talent_pool
+                        )
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Display Email"
+                    description="Show your email address on your public profile."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.show_email
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'show_email',
+                          !settings.show_email
+                        )
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Display Location"
+                    description="Show your city and country on public profile cards."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.show_location
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'show_location',
+                          !settings.show_location
+                        )
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Display Experience Level"
+                    description="Show your experience level on profile searches."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.show_experience
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'show_experience',
+                          !settings.show_experience
+                        )
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Display Skills"
+                    description="Show your technical and professional skills publicly."
+                  >
+                    <GlassSwitch
+                      checked={
+                        settings.show_skills
+                      }
+                      onChange={() =>
+                        handleChange(
+                          'show_skills',
+                          !settings.show_skills
+                        )
+                      }
+                    />
+                  </SettingRow>
                 </div>
               </SettingsCard>
             )}
 
-            {/* ============================================
+            {/* =================================================
                 SECURITY
-            ============================================ */}
+            ================================================= */}
 
             {activeSection ===
               'security' && (
@@ -2159,12 +2126,12 @@ function SettingsContent() {
                     <ShieldCheck className="h-5 w-5" />
                   }
                   title="Account Security"
-                  description="Manage authentication preferences and session controls."
+                  description="Manage authentication preferences and account session controls."
                 >
-                  <div className="space-y-2">
+                  <div className="space-y-1">
                     <SettingRow
-                      title="Two-Factor Authentication (2FA)"
-                      description="Secure your login with TOTP authenticator apps"
+                      title="Two-Factor Authentication"
+                      description="Add an extra layer of protection using an authenticator app."
                     >
                       <GlassSwitch
                         checked={
@@ -2180,8 +2147,8 @@ function SettingsContent() {
                     </SettingRow>
 
                     <SettingRow
-                      title="New Login Email Alerts"
-                      description="Receive instant alerts when a login occurs from an unfamiliar device"
+                      title="New Login Alerts"
+                      description="Receive alerts when a login occurs from an unfamiliar device."
                     >
                       <GlassSwitch
                         checked={
@@ -2196,51 +2163,64 @@ function SettingsContent() {
                       />
                     </SettingRow>
 
-                    <div className="border-t border-border/20 pt-5">
-                      <FieldLabel>
-                        Session Timeout Duration
-                      </FieldLabel>
-
-                      <Select
-                        value={
-                          settings.session_timeout
+                    <SettingRow
+                      title="Device Management"
+                      description="Allow device and session management for your account."
+                    >
+                      <GlassSwitch
+                        checked={
+                          settings.device_management
                         }
-                        onValueChange={(
-                          value
-                        ) =>
+                        onChange={() =>
                           handleChange(
-                            'session_timeout',
-                            value
+                            'device_management',
+                            !settings.device_management
                           )
                         }
-                      >
-                        <SelectTrigger className="mt-2 h-11 rounded-xl">
-                          <SelectValue placeholder="Select timeout" />
-                        </SelectTrigger>
+                      />
+                    </SettingRow>
+                  </div>
 
-                        <SelectContent>
-                          <SelectItem value="1h">
-                            1 Hour
-                          </SelectItem>
+                  <div className="mt-5 rounded-2xl border border-border/30 bg-background/30 p-4">
+                    <FieldLabel>
+                      Session Timeout
+                    </FieldLabel>
 
-                          <SelectItem value="6h">
-                            6 Hours
-                          </SelectItem>
+                    <Select
+                      value={
+                        settings.session_timeout
+                      }
+                      onValueChange={(
+                        value
+                      ) =>
+                        handleChange(
+                          'session_timeout',
+                          value
+                        )
+                      }
+                    >
+                      <SelectTrigger className="mt-2 h-11 rounded-xl bg-background/50">
+                        <SelectValue placeholder="Select timeout" />
+                      </SelectTrigger>
 
-                          <SelectItem value="12h">
-                            12 Hours
-                          </SelectItem>
-
-                          <SelectItem value="24h">
-                            24 Hours (Default)
-                          </SelectItem>
-
-                          <SelectItem value="7d">
-                            7 Days
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                      <SelectContent>
+                        <SelectItem value="1h">
+                          1 Hour
+                        </SelectItem>
+                        <SelectItem value="6h">
+                          6 Hours
+                        </SelectItem>
+                        <SelectItem value="12h">
+                          12 Hours
+                        </SelectItem>
+                        <SelectItem value="24h">
+                          24 Hours (Default)
+                        </SelectItem>
+                        <SelectItem value="7d">
+                          7 Days
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </SettingsCard>
 
@@ -2249,7 +2229,7 @@ function SettingsContent() {
                     <Key className="h-5 w-5" />
                   }
                   title="Update Password"
-                  description="Keep your account protected with a strong and unique password."
+                  description="Use a strong and unique password to protect your account."
                 >
                   <form
                     onSubmit={
@@ -2257,11 +2237,7 @@ function SettingsContent() {
                     }
                     className="space-y-5"
                   >
-                    <div className="space-y-2">
-                      <FieldLabel>
-                        Current Password
-                      </FieldLabel>
-
+                    <ProfileField label="Current Password">
                       <div className="relative">
                         <Input
                           type={
@@ -2283,7 +2259,7 @@ function SettingsContent() {
                             )
                           }
                           placeholder="••••••••"
-                          className="h-11 rounded-xl border-border/50 bg-background/50 pr-10"
+                          className="h-11 rounded-xl border-border/50 bg-background/50 pr-11"
                         />
 
                         <button
@@ -2294,7 +2270,7 @@ function SettingsContent() {
                                 !prev
                             )
                           }
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                           aria-label={
                             showCurrentPassword
                               ? 'Hide current password'
@@ -2308,14 +2284,10 @@ function SettingsContent() {
                           )}
                         </button>
                       </div>
-                    </div>
+                    </ProfileField>
 
                     <div className="grid gap-4 md:grid-cols-2">
-                      <div className="space-y-2">
-                        <FieldLabel>
-                          New Password
-                        </FieldLabel>
-
+                      <ProfileField label="New Password">
                         <div className="relative">
                           <Input
                             type={
@@ -2337,7 +2309,7 @@ function SettingsContent() {
                               )
                             }
                             placeholder="At least 8 characters"
-                            className="h-11 rounded-xl border-border/50 bg-background/50 pr-10"
+                            className="h-11 rounded-xl border-border/50 bg-background/50 pr-11"
                           />
 
                           <button
@@ -2348,7 +2320,7 @@ function SettingsContent() {
                                   !prev
                               )
                             }
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                             aria-label={
                               showNewPassword
                                 ? 'Hide new password'
@@ -2362,13 +2334,9 @@ function SettingsContent() {
                             )}
                           </button>
                         </div>
-                      </div>
+                      </ProfileField>
 
-                      <div className="space-y-2">
-                        <FieldLabel>
-                          Confirm New Password
-                        </FieldLabel>
-
+                      <ProfileField label="Confirm New Password">
                         <div className="relative">
                           <Input
                             type={
@@ -2390,7 +2358,7 @@ function SettingsContent() {
                               )
                             }
                             placeholder="Re-enter new password"
-                            className="h-11 rounded-xl border-border/50 bg-background/50 pr-10"
+                            className="h-11 rounded-xl border-border/50 bg-background/50 pr-11"
                           />
 
                           <button
@@ -2401,7 +2369,7 @@ function SettingsContent() {
                                   !prev
                               )
                             }
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                             aria-label={
                               showConfirmPassword
                                 ? 'Hide password confirmation'
@@ -2415,10 +2383,10 @@ function SettingsContent() {
                             )}
                           </button>
                         </div>
-                      </div>
+                      </ProfileField>
                     </div>
 
-                    <div className="flex justify-end pt-1">
+                    <div className="flex justify-end pt-2">
                       <Button
                         type="submit"
                         disabled={
@@ -2445,9 +2413,9 @@ function SettingsContent() {
               </div>
             )}
 
-            {/* ============================================
+            {/* =================================================
                 APPEARANCE
-            ============================================ */}
+            ================================================= */}
 
             {activeSection ===
               'appearance' && (
@@ -2455,43 +2423,44 @@ function SettingsContent() {
                 icon={
                   <Palette className="h-5 w-5" />
                 }
-                title="Appearance Preferences"
-                description="Customize color themes, typography sizing, and interface density."
+                title="Appearance"
+                description="Customize the visual experience of your dashboard without affecting your profile data."
               >
                 <div className="space-y-7">
-                  {/* Theme */}
                   <div>
                     <FieldLabel>
                       Theme Mode
                     </FieldLabel>
 
-                    <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
+                    <div className="mt-3 grid grid-cols-3 gap-3">
                       {[
                         {
                           id: 'light',
                           label: 'Light',
                           icon: (
-                            <Sun className="mb-1.5 h-5 w-5" />
+                            <Sun className="h-5 w-5" />
                           ),
                         },
                         {
                           id: 'dark',
                           label: 'Dark',
                           icon: (
-                            <Moon className="mb-1.5 h-5 w-5" />
+                            <Moon className="h-5 w-5" />
                           ),
                         },
                         {
                           id: 'system',
                           label: 'System',
                           icon: (
-                            <Monitor className="mb-1.5 h-5 w-5" />
+                            <Monitor className="h-5 w-5" />
                           ),
                         },
                       ].map(
                         (mode) => (
                           <button
-                            key={mode.id}
+                            key={
+                              mode.id
+                            }
                             type="button"
                             onClick={() =>
                               handleChange(
@@ -2503,28 +2472,38 @@ function SettingsContent() {
                               )
                             }
                             className={cn(
-                              'flex min-h-[90px] flex-col items-center justify-center rounded-xl border-2 bg-background/30 p-3 backdrop-blur-md transition-all',
-
+                              'flex min-h-[100px] flex-col items-center justify-center gap-2 rounded-2xl border-2 bg-background/30 p-4 transition-all',
                               settings.theme_mode ===
                                 mode.id
-                                ? 'border-primary bg-primary/10 text-primary shadow-md shadow-primary/10'
-                                : 'border-border/40 text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                                ? 'border-primary bg-primary/10 text-primary shadow-lg shadow-primary/10'
+                                : 'border-border/40 text-muted-foreground hover:border-primary/30 hover:text-foreground'
                             )}
                           >
                             {mode.icon}
 
-                            <span className="text-xs font-semibold">
+                            <span className="text-xs font-bold">
                               {
                                 mode.label
                               }
                             </span>
+
+                            {settings.theme_mode ===
+                              mode.id && (
+                              <Check className="h-3.5 w-3.5" />
+                            )}
                           </button>
                         )
                       )}
                     </div>
+
+                    <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+                      System follows your
+                      device operating
+                      system preference
+                      automatically.
+                    </p>
                   </div>
 
-                  {/* Accent */}
                   <div className="border-t border-border/20 pt-6">
                     <FieldLabel>
                       Accent Color
@@ -2571,12 +2550,11 @@ function SettingsContent() {
                               )
                             }
                             className={cn(
-                              'flex h-10 w-10 items-center justify-center rounded-full transition-all',
-
+                              'flex h-11 w-11 items-center justify-center rounded-full transition-all',
                               settings.accent_color ===
                                 accent.name
                                 ? 'scale-110 ring-2 ring-primary ring-offset-2 ring-offset-background'
-                                : 'opacity-80 hover:scale-105 hover:opacity-100'
+                                : 'opacity-75 hover:scale-105 hover:opacity-100'
                             )}
                             style={{
                               backgroundColor:
@@ -2593,13 +2571,12 @@ function SettingsContent() {
                     </div>
                   </div>
 
-                  {/* Font */}
                   <div className="border-t border-border/20 pt-6">
                     <FieldLabel>
                       Font Size
                     </FieldLabel>
 
-                    <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
+                    <div className="mt-3 grid grid-cols-3 gap-3">
                       {(
                         [
                           'small',
@@ -2618,12 +2595,11 @@ function SettingsContent() {
                               )
                             }
                             className={cn(
-                              'rounded-xl border-2 bg-background/30 p-3 text-center text-xs font-semibold capitalize transition-all',
-
+                              'rounded-2xl border-2 bg-background/30 p-3 text-center text-xs font-bold capitalize transition-all',
                               settings.font_size ===
                                 size
-                                ? 'border-primary bg-primary/10 text-primary shadow-md shadow-primary/10'
-                                : 'border-border/40 text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                                ? 'border-primary bg-primary/10 text-primary'
+                                : 'border-border/40 text-muted-foreground hover:border-primary/30'
                             )}
                           >
                             {size}
@@ -2633,18 +2609,25 @@ function SettingsContent() {
                     </div>
                   </div>
 
-                  {/* Compact */}
-                  <div className="flex flex-col gap-3 border-t border-border/20 pt-6 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-sm font-semibold">
-                        Compact Dashboard
-                        View
-                      </p>
+                  <div className="flex flex-col gap-4 border-t border-border/20 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/50">
+                        <LayoutDashboard className="h-4 w-4 text-muted-foreground" />
+                      </div>
 
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Reduce margin paddings
-                        across listing tables
-                      </p>
+                      <div>
+                        <p className="text-sm font-semibold">
+                          Compact Dashboard
+                          View
+                        </p>
+
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Reduce spacing and
+                          padding across
+                          dashboard
+                          interfaces.
+                        </p>
+                      </div>
                     </div>
 
                     <GlassSwitch
@@ -2663,9 +2646,9 @@ function SettingsContent() {
               </SettingsCard>
             )}
 
-            {/* ============================================
+            {/* =================================================
                 LANGUAGE
-            ============================================ */}
+            ================================================= */}
 
             {activeSection ===
               'language' && (
@@ -2674,14 +2657,10 @@ function SettingsContent() {
                   <Languages className="h-5 w-5" />
                 }
                 title="Language & Region"
-                description="Set your preferred interface language, timezone, date formatting, and currency."
+                description="Configure language, timezone, date formatting, and currency preferences."
               >
                 <div className="grid gap-5 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <FieldLabel>
-                      Language
-                    </FieldLabel>
-
+                  <ProfileField label="Language">
                     <Select
                       value={
                         settings.language
@@ -2695,7 +2674,7 @@ function SettingsContent() {
                         )
                       }
                     >
-                      <SelectTrigger className="h-11 rounded-xl">
+                      <SelectTrigger className="h-11 rounded-xl bg-background/50">
                         <SelectValue placeholder="Select language" />
                       </SelectTrigger>
 
@@ -2718,13 +2697,9 @@ function SettingsContent() {
                         )}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </ProfileField>
 
-                  <div className="space-y-2">
-                    <FieldLabel>
-                      Timezone
-                    </FieldLabel>
-
+                  <ProfileField label="Timezone">
                     <Select
                       value={
                         settings.timezone
@@ -2738,7 +2713,7 @@ function SettingsContent() {
                         )
                       }
                     >
-                      <SelectTrigger className="h-11 rounded-xl">
+                      <SelectTrigger className="h-11 rounded-xl bg-background/50">
                         <SelectValue placeholder="Select timezone" />
                       </SelectTrigger>
 
@@ -2761,13 +2736,9 @@ function SettingsContent() {
                         )}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </ProfileField>
 
-                  <div className="space-y-2">
-                    <FieldLabel>
-                      Date Format
-                    </FieldLabel>
-
+                  <ProfileField label="Date Format">
                     <Select
                       value={
                         settings.date_format
@@ -2781,7 +2752,7 @@ function SettingsContent() {
                         )
                       }
                     >
-                      <SelectTrigger className="h-11 rounded-xl">
+                      <SelectTrigger className="h-11 rounded-xl bg-background/50">
                         <SelectValue placeholder="Select date format" />
                       </SelectTrigger>
 
@@ -2804,13 +2775,9 @@ function SettingsContent() {
                         )}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </ProfileField>
 
-                  <div className="space-y-2">
-                    <FieldLabel>
-                      Currency
-                    </FieldLabel>
-
+                  <ProfileField label="Currency">
                     <Select
                       value={
                         settings.currency
@@ -2824,7 +2791,7 @@ function SettingsContent() {
                         )
                       }
                     >
-                      <SelectTrigger className="h-11 rounded-xl">
+                      <SelectTrigger className="h-11 rounded-xl bg-background/50">
                         <SelectValue placeholder="Select currency" />
                       </SelectTrigger>
 
@@ -2847,92 +2814,121 @@ function SettingsContent() {
                         )}
                       </SelectContent>
                     </Select>
+                  </ProfileField>
+                </div>
+
+                <div className="mt-6 rounded-2xl border border-primary/15 bg-primary/5 p-4">
+                  <div className="flex items-start gap-3">
+                    <Globe className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+
+                    <div>
+                      <p className="text-xs font-semibold">
+                        Regional preferences
+                      </p>
+
+                      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                        These preferences
+                        control how
+                        regional information
+                        should be presented
+                        throughout the
+                        application.
+                      </p>
+                    </div>
                   </div>
                 </div>
               </SettingsCard>
             )}
 
-            {/* ============================================
+            {/* =================================================
                 DANGER ZONE
-            ============================================ */}
+            ================================================= */}
 
             {activeSection ===
               'danger' && (
-              <Card className="relative overflow-hidden rounded-2xl border border-destructive/30 bg-destructive/5 p-5 shadow-xl shadow-destructive/5 backdrop-blur-xl sm:p-6">
-                <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-destructive/10 blur-3xl" />
-
-                <div className="relative mb-6 flex items-start gap-3 border-b border-destructive/20 pb-5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-destructive/20 bg-destructive/10 text-destructive">
-                    <AlertTriangle className="h-5 w-5" />
-                  </div>
-
-                  <div>
-                    <h2 className="text-base font-bold text-destructive sm:text-lg">
-                      Danger Zone
-                    </h2>
-
-                    <p className="mt-1 text-xs leading-relaxed text-destructive/80">
-                      Irreversible account
-                      actions and data
-                      purges.
-                    </p>
-                  </div>
-                </div>
+              <Card className="relative overflow-hidden rounded-3xl border border-destructive/30 bg-destructive/5 p-5 shadow-xl shadow-destructive/5 backdrop-blur-2xl sm:p-7">
+                <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-destructive/10 blur-3xl" />
 
                 <div className="relative">
-                  <div className="flex flex-col gap-4 rounded-xl border border-destructive/20 bg-background/40 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <h4 className="text-sm font-semibold">
-                        Delete Account
-                      </h4>
-
-                      <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                        Permanently purge your
-                        profile, applications,
-                        saved jobs, and account
-                        data.
-                      </p>
+                  <div className="mb-7 flex items-start gap-4 border-b border-destructive/20 pb-6">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-destructive/20 bg-destructive/10 text-destructive">
+                      <AlertTriangle className="h-5 w-5" />
                     </div>
 
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() =>
-                        setShowDeleteConfirm(
-                          !showDeleteConfirm
-                        )
-                      }
-                      className="w-full shrink-0 rounded-xl shadow-md shadow-destructive/20 sm:w-auto"
-                    >
-                      {showDeleteConfirm
-                        ? 'Cancel'
-                        : 'Delete Account'}
-                    </Button>
+                    <div>
+                      <h2 className="text-lg font-bold text-destructive">
+                        Danger Zone
+                      </h2>
+
+                      <p className="mt-1 text-xs leading-relaxed text-destructive/75">
+                        Permanent account
+                        actions and data
+                        deletion.
+                      </p>
+                    </div>
                   </div>
 
-                  {showDeleteConfirm && (
-                    <div className="mt-4 space-y-4 rounded-xl border border-destructive/30 bg-background/80 p-4 backdrop-blur-md">
+                  <div className="rounded-2xl border border-destructive/20 bg-background/40 p-5 backdrop-blur-md">
+                    <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex items-start gap-3">
-                        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+                          <Trash2 className="h-4 w-4" />
+                        </div>
 
                         <div>
-                          <p className="text-sm font-semibold">
-                            Are you completely sure?
-                          </p>
+                          <h3 className="text-sm font-bold">
+                            Delete Account
+                          </h3>
 
-                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                            This action cannot
-                            be undone. Type{' '}
-                            <span className="font-bold text-destructive">
-                              DELETE
-                            </span>{' '}
-                            below to authorize
-                            account erasure.
+                          <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
+                            Permanently remove
+                            your profile,
+                            applications,
+                            saved jobs, and
+                            account data.
                           </p>
                         </div>
                       </div>
 
-                      <div className="space-y-3 border-t border-border/20 pt-3">
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() =>
+                          setShowDeleteConfirm(
+                            !showDeleteConfirm
+                          )
+                        }
+                        className="w-full shrink-0 rounded-xl sm:w-auto"
+                      >
+                        {showDeleteConfirm
+                          ? 'Cancel'
+                          : 'Delete Account'}
+                      </Button>
+                    </div>
+
+                    {showDeleteConfirm && (
+                      <div className="mt-5 space-y-4 border-t border-destructive/20 pt-5">
+                        <div className="flex items-start gap-3">
+                          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+
+                          <div>
+                            <p className="text-sm font-bold">
+                              Are you completely
+                              sure?
+                            </p>
+
+                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                              This action cannot
+                              be undone. Type{' '}
+                              <span className="font-bold text-destructive">
+                                DELETE
+                              </span>{' '}
+                              below to authorize
+                              account deletion.
+                            </p>
+                          </div>
+                        </div>
+
                         <Input
                           value={
                             deleteConfirmText
@@ -2943,7 +2939,7 @@ function SettingsContent() {
                             )
                           }
                           placeholder="Type DELETE to confirm"
-                          className="h-11 rounded-xl border-destructive/40 bg-background focus:border-destructive"
+                          className="h-11 rounded-xl border-destructive/40 bg-background"
                         />
 
                         <Button
@@ -2956,7 +2952,7 @@ function SettingsContent() {
                             deleteConfirmText !==
                               'DELETE'
                           }
-                          className="w-full gap-2 rounded-xl shadow-lg shadow-destructive/20"
+                          className="w-full gap-2 rounded-xl"
                         >
                           {isDeletingAccount ? (
                             <>
@@ -2966,14 +2962,14 @@ function SettingsContent() {
                           ) : (
                             <>
                               <Trash2 className="h-4 w-4" />
-                              Permanently
-                              Delete Account
+                              Permanently Delete
+                              Account
                             </>
                           )}
                         </Button>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               </Card>
             )}
@@ -2981,9 +2977,9 @@ function SettingsContent() {
         </div>
       </div>
 
-      {/* ============================================
-          SAVE CONFIRMATION
-      ============================================ */}
+      {/* ======================================================
+          SAVE DIALOG
+      ====================================================== */}
 
       <AlertDialog
         open={showSaveDialog}
@@ -2991,17 +2987,17 @@ function SettingsContent() {
           setShowSaveDialog
         }
       >
-        <AlertDialogContent className="max-w-md rounded-2xl border-border/40 bg-card/95 backdrop-blur-xl">
+        <AlertDialogContent className="max-w-md rounded-3xl border-border/40 bg-card/95 backdrop-blur-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <AlertDialogTitle className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <Save className="h-4 w-4" />
               </span>
 
               Save Changes?
             </AlertDialogTitle>
 
-            <AlertDialogDescription className="leading-relaxed">
+            <AlertDialogDescription className="pt-2 leading-relaxed">
               Are you sure you want to
               save your settings
               changes?
@@ -3046,9 +3042,9 @@ function SettingsContent() {
   );
 }
 
-// ============================================
-// MAIN EXPORT
-// ============================================
+// ============================================================
+// EXPORT
+// ============================================================
 
 export default function SettingsPage() {
   return (
