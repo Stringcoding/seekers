@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -371,6 +371,7 @@ function DashboardContent() {
   const { addError, addSuccess } = useToast();
 
   const supabase = createClient();
+  const dashboardRef = useRef<HTMLDivElement>(null);
 
   // ============================================
   // STATE
@@ -645,10 +646,61 @@ function DashboardContent() {
     }
   }, [user, supabase, addError]);
 
+  // ============================================
+  // AUTO-REFRESH ON FOCUS / VISIBILITY CHANGE
+  // ============================================
+
+  // Initial fetch
   useEffect(() => {
     if (user) {
       fetchDashboardData();
     }
+  }, [user, fetchDashboardData]);
+
+  // Refresh when dashboard becomes visible (user switches back to tab)
+  useEffect(() => {
+    if (!user) return;
+
+    let refreshTimeout: NodeJS.Timeout;
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        // Clear any pending timeout to avoid multiple refreshes
+        clearTimeout(refreshTimeout);
+        // Small delay to avoid rapid consecutive refreshes
+        refreshTimeout = setTimeout(() => {
+          fetchDashboardData();
+        }, 300);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearTimeout(refreshTimeout);
+    };
+  }, [user, fetchDashboardData]);
+
+  // Refresh when window gets focus (user clicks back to the app)
+  useEffect(() => {
+    if (!user) return;
+
+    let refreshTimeout: NodeJS.Timeout;
+
+    const handleFocus = () => {
+      // Clear any pending timeout to avoid multiple refreshes
+      clearTimeout(refreshTimeout);
+      // Small delay to avoid rapid consecutive refreshes
+      refreshTimeout = setTimeout(() => {
+        fetchDashboardData();
+      }, 300);
+    };
+
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      clearTimeout(refreshTimeout);
+    };
   }, [user, fetchDashboardData]);
 
   // ============================================
@@ -876,7 +928,7 @@ function DashboardContent() {
   // ============================================
 
   return (
-    <div className="relative min-h-screen overflow-hidden pb-16">
+    <div ref={dashboardRef} className="relative min-h-screen overflow-hidden pb-16">
       {/* Ambient background */}
       <div className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[420px] w-[90%] -translate-x-1/2 rounded-full bg-gradient-to-br from-primary/10 via-indigo-500/5 to-purple-500/10 blur-[120px]" />
 
