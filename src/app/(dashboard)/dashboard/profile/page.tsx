@@ -934,19 +934,15 @@ function ProfileContent() {
                   )
               ),
 
-            skills_count:
-  Number(
-    rpcStats?.skills_count ??
-      normalizedProfile?.skills
-        ?.length ||
-      0
-  ),
+            skills_count: Number(
+              rpcStats?.skills_count ??
+                (normalizedProfile?.skills?.length || 0)
+            ),
 
-            languages_count:
-  Number(
-    rpcStats?.skills_count ??
-  (normalizedProfile?.skills?.length || 0)
-  ),
+            languages_count: Number(
+              rpcStats?.languages_count ??
+                (normalizedProfile?.languages?.length || 0)
+            ),
           });
         }
       } catch (error) {
