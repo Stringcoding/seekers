@@ -31,6 +31,7 @@ import {
   Target,
   Copy,
   Check,
+  Camera,
 } from 'lucide-react';
 import { FaGithub, FaLinkedin, FaTwitter } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
@@ -138,7 +139,7 @@ interface ProfileStats {
 }
 
 // ============================================
-// CONSTANTS
+// CONSTANTS - For native selects
 // ============================================
 
 const EXPERIENCE_LEVEL_OPTIONS = [
@@ -492,6 +493,101 @@ function ProfileContent() {
   };
 
   // ============================================
+  // HANDLE AVATAR UPLOAD
+  // ============================================
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!validTypes.includes(file.type)) {
+      addError('Please upload a valid image (JPEG, PNG, WebP, or GIF)');
+      return;
+    }
+
+    const maxSize = 5 * 1024 * 1024; // 5MB
+    if (file.size > maxSize) {
+      addError('Image must be less than 5MB');
+      return;
+    }
+
+    setIsSaving(true);
+
+    try {
+      // Upload to Supabase Storage
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user?.id}-${Date.now()}.${fileExt}`;
+      const filePath = `avatars/${fileName}`;
+
+      // Check if bucket exists, if not create it
+      const { data: buckets } = await supabase.storage.listBuckets();
+      const bucketExists = buckets?.some(b => b.name === 'user-avatars');
+      
+      if (!bucketExists) {
+        const { error: createBucketError } = await supabase.storage.createBucket('user-avatars', {
+          public: true,
+          fileSizeLimit: 5242880,
+          allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+        });
+        if (createBucketError) {
+          console.error('Error creating bucket:', createBucketError);
+          addError('Failed to create upload bucket');
+          return;
+        }
+      }
+
+      const { error: uploadError } = await supabase.storage
+        .from('user-avatars')
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: true,
+        });
+
+      if (uploadError) {
+        console.error('Upload error:', uploadError);
+        addError('Failed to upload image');
+        return;
+      }
+
+      // Get public URL
+      const { data: urlData } = supabase.storage
+        .from('user-avatars')
+        .getPublicUrl(filePath);
+
+      const avatarUrl = urlData.publicUrl;
+
+      // Update profile
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({
+          avatar_url: avatarUrl,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', user?.id);
+
+      if (updateError) {
+        console.error('Update error:', updateError);
+        addError('Failed to update profile with new avatar');
+        return;
+      }
+
+      // Refresh profile data
+      await fetchProfileData();
+      addSuccess('Profile photo updated successfully! 🎉');
+
+    } catch (error: any) {
+      console.error('Error uploading avatar:', error);
+      addError(error.message || 'Failed to upload avatar');
+    } finally {
+      setIsSaving(false);
+      // Reset input
+      e.target.value = '';
+    }
+  };
+
+  // ============================================
   // SHARE PROFILE
   // ============================================
 
@@ -539,12 +635,43 @@ function ProfileContent() {
 
         <div className="px-6 pb-6 pt-0 relative flex flex-col lg:flex-row items-center lg:items-end justify-between gap-6 -mt-16 sm:-mt-20">
           <div className="flex flex-col lg:flex-row items-center lg:items-end gap-5 text-center lg:text-left w-full">
+            {/* ✅ Avatar with upload functionality */}
             <div className="relative group flex-shrink-0">
-              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl bg-gradient-to-tr from-primary to-primary/80 text-primary-foreground font-bold text-3xl sm:text-4xl flex items-center justify-center border-4 border-background shadow-2xl">
-                {getInitials(profile?.full_name || user?.email || 'U')}
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl bg-gradient-to-tr from-primary to-primary/80 text-primary-foreground font-bold text-3xl sm:text-4xl flex items-center justify-center border-4 border-background shadow-2xl overflow-hidden">
+                {profile?.avatar_url ? (
+                  <img 
+                    src={profile.avatar_url} 
+                    alt={profile.full_name || 'Avatar'} 
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  getInitials(profile?.full_name || user?.email || 'U')
+                )}
               </div>
+              
+              {/* ✅ Camera button for avatar upload */}
+              <label 
+                htmlFor="avatar-upload" 
+                className="absolute -bottom-1 -right-1 p-1.5 rounded-xl bg-primary text-primary-foreground hover:scale-105 transition-transform shadow-md cursor-pointer"
+                aria-label="Upload profile photo"
+              >
+                {isSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Camera className="h-4 w-4" />
+                )}
+              </label>
+              <input
+                id="avatar-upload"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                onChange={handleAvatarUpload}
+                disabled={isSaving}
+              />
+              
               {profile?.is_verified && (
-                <span className="absolute bottom-2 right-2 w-5 h-5 bg-emerald-500 rounded-full border-2 border-background shadow-md flex items-center justify-center">
+                <span className="absolute top-1 right-1 w-5 h-5 bg-emerald-500 rounded-full border-2 border-background shadow-md flex items-center justify-center">
                   <Check className="h-3 w-3 text-white" />
                 </span>
               )}
@@ -843,7 +970,6 @@ function ProfileContent() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">Country</label>
-                      {/* ✅ NATIVE SELECT */}
                       <select
                         value={formData.country}
                         onChange={(e) => handleInputChange('country', e.target.value)}
@@ -893,7 +1019,6 @@ function ProfileContent() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Experience Level</label>
-                    {/* ✅ NATIVE SELECT */}
                     <select
                       value={formData.experience_level}
                       onChange={(e) => handleInputChange('experience_level', e.target.value)}
@@ -925,7 +1050,6 @@ function ProfileContent() {
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">Highest Education</label>
-                    {/* ✅ NATIVE SELECT */}
                     <select
                       value={formData.highest_education}
                       onChange={(e) => handleInputChange('highest_education', e.target.value)}
