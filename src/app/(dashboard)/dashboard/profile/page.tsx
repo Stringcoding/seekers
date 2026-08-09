@@ -673,7 +673,7 @@ function ProfileContent() {
 
   const [formData, setFormData] =
     useState<FormData>(() =>
-      createEmptyFormData(defaultCountry || '')
+      createEmptyFormData(defaultCountry?.name || '')
     );
 
   const [skillInput, setSkillInput] =
