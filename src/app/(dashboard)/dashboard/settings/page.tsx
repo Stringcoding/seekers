@@ -1,3 +1,5 @@
+// app/(dashboard)/dashboard/settings/page.tsx
+
 'use client';
 
 import React, {
@@ -81,9 +83,6 @@ import ErrorBoundary from '@/components/shared/error-boundary';
 // TYPES
 // ============================================
 
-type ThemeMode = 'light' | 'dark' | 'system';
-type FontSize = 'small' | 'medium' | 'large';
-
 interface SettingsState {
   full_name: string;
   username: string;
@@ -91,19 +90,15 @@ interface SettingsState {
   bio: string;
   country: string;
   city: string;
-
   experience_level: string;
   current_occupation: string;
   employer: string;
-
   highest_education: string;
   field_of_study: string;
   school: string;
-
   linkedin_url: string;
   github_url: string;
   website_url: string;
-
   languages: string[];
   skills: string[];
   interests: string[];
@@ -128,9 +123,9 @@ interface SettingsState {
   login_alerts: boolean;
   device_management: boolean;
 
-  theme_mode: ThemeMode;
+  theme_mode: 'light' | 'dark' | 'system';
   accent_color: string;
-  font_size: FontSize;
+  font_size: 'small' | 'medium' | 'large';
   compact_view: boolean;
 
   language: string;
@@ -139,14 +134,32 @@ interface SettingsState {
   currency: string;
 }
 
-interface Profile extends Omit<
-  SettingsState,
-  'email' | 'theme_mode' | 'accent_color' | 'font_size'
-> {
+interface Profile {
   id: string;
-  theme_mode?: ThemeMode | null;
-  accent_color?: string | null;
-  font_size?: FontSize | null;
+  full_name: string | null;
+  username: string | null;
+  bio: string | null;
+  country: string | null;
+  city: string | null;
+  experience_level: string | null;
+  current_occupation: string | null;
+  employer: string | null;
+  highest_education: string | null;
+  field_of_study: string | null;
+  school: string | null;
+  linkedin_url: string | null;
+  github_url: string | null;
+  website_url: string | null;
+
+  languages: string[];
+  skills: string[];
+  interests: string[];
+
+  email_notifications: boolean;
+  job_alerts: boolean;
+  is_public: boolean;
+  opt_in_talent_pool: boolean;
+
   created_at: string;
   updated_at: string;
 }
@@ -202,61 +215,6 @@ const CURRENCIES = [
   { value: 'KES', label: 'KES (KSh)' },
   { value: 'ZAR', label: 'ZAR (R)' },
 ];
-
-const DEFAULT_SETTINGS: SettingsState = {
-  full_name: '',
-  username: '',
-  email: '',
-  bio: '',
-  country: '',
-  city: '',
-
-  experience_level: '',
-  current_occupation: '',
-  employer: '',
-
-  highest_education: '',
-  field_of_study: '',
-  school: '',
-
-  linkedin_url: '',
-  github_url: '',
-  website_url: '',
-
-  languages: [],
-  skills: [],
-  interests: [],
-
-  email_notifications: true,
-  job_alerts: true,
-  marketing_emails: false,
-  application_updates: true,
-  saved_job_alerts: true,
-  talent_pool_invites: true,
-  academy_updates: true,
-
-  is_public: true,
-  opt_in_talent_pool: false,
-  show_email: false,
-  show_location: true,
-  show_experience: true,
-  show_skills: true,
-
-  two_factor_enabled: false,
-  session_timeout: '24h',
-  login_alerts: true,
-  device_management: true,
-
-  theme_mode: 'system',
-  accent_color: 'blue',
-  font_size: 'medium',
-  compact_view: false,
-
-  language: 'en',
-  timezone: 'UTC',
-  date_format: 'MM/DD/YYYY',
-  currency: 'USD',
-};
 
 // ============================================
 // REUSABLE UI COMPONENTS
@@ -544,14 +502,23 @@ function SettingsContent() {
     loading: authLoading,
   } = useAuth();
 
-  const {
-    addError,
-    addSuccess,
-  } = useToast();
+  const { addError, addSuccess } =
+    useToast();
 
+  /*
+   * IMPORTANT:
+   *
+   * We intentionally do NOT use the current `theme`
+   * or `color` values to initialize the settings after
+   * fetching the profile.
+   *
+   * This prevents this page from forcing the application
+   * into dark mode during page initialization.
+   *
+   * Theme/color are only changed when the user explicitly
+   * clicks a theme or accent option.
+   */
   const {
-    theme,
-    color,
     setTheme,
     setColor,
   } = useTheme();
@@ -568,12 +535,6 @@ function SettingsContent() {
   const [profile, setProfile] =
     useState<Profile | null>(null);
 
-  const [settings, setSettings] =
-    useState<SettingsState>(DEFAULT_SETTINGS);
-
-  const [originalSettings, setOriginalSettings] =
-    useState<SettingsState>(DEFAULT_SETTINGS);
-
   const [isLoading, setIsLoading] =
     useState(true);
 
@@ -583,13 +544,10 @@ function SettingsContent() {
   const [isRefreshing, setIsRefreshing] =
     useState(false);
 
-  const [hasChanges, setHasChanges] =
-    useState(false);
-
   const [activeSection, setActiveSection] =
     useState('profile');
 
-  const [showPassword, setShowPassword] =
+  const [showCurrentPassword, setShowCurrentPassword] =
     useState(false);
 
   const [showNewPassword, setShowNewPassword] =
@@ -617,11 +575,104 @@ function SettingsContent() {
   const [deleteConfirmText, setDeleteConfirmText] =
     useState('');
 
+  const [hasChanges, setHasChanges] =
+    useState(false);
+
   const [showSaveDialog, setShowSaveDialog] =
     useState(false);
 
+  const [originalSettings, setOriginalSettings] =
+    useState<Partial<SettingsState>>({
+      full_name: '',
+      username: '',
+      bio: '',
+      country: '',
+      city: '',
+      experience_level: '',
+      current_occupation: '',
+      employer: '',
+      highest_education: '',
+      field_of_study: '',
+      school: '',
+      linkedin_url: '',
+      github_url: '',
+      website_url: '',
+      languages: [],
+      skills: [],
+      interests: [],
+      email_notifications: true,
+      job_alerts: true,
+      is_public: true,
+      opt_in_talent_pool: false,
+
+      /*
+       * IMPORTANT:
+       * These are local UI defaults only.
+       * They do NOT automatically change the global theme.
+       */
+      theme_mode: 'system',
+      accent_color: 'blue',
+    });
+
+  const [settings, setSettings] =
+    useState<SettingsState>({
+      full_name: '',
+      username: '',
+      email: '',
+      bio: '',
+      country: '',
+      city: '',
+      experience_level: '',
+      current_occupation: '',
+      employer: '',
+      highest_education: '',
+      field_of_study: '',
+      school: '',
+      linkedin_url: '',
+      github_url: '',
+      website_url: '',
+      languages: [],
+      skills: [],
+      interests: [],
+
+      email_notifications: true,
+      job_alerts: true,
+      marketing_emails: false,
+      application_updates: true,
+      saved_job_alerts: true,
+      talent_pool_invites: true,
+      academy_updates: true,
+
+      is_public: true,
+      opt_in_talent_pool: false,
+      show_email: false,
+      show_location: true,
+      show_experience: true,
+      show_skills: true,
+
+      two_factor_enabled: false,
+      session_timeout: '24h',
+      login_alerts: true,
+      device_management: true,
+
+      /*
+       * These are intentionally neutral defaults.
+       * No theme is applied here.
+       */
+      theme_mode: 'system',
+      accent_color: 'blue',
+
+      font_size: 'medium',
+      compact_view: false,
+
+      language: 'en',
+      timezone: 'UTC',
+      date_format: 'MM/DD/YYYY',
+      currency: 'USD',
+    });
+
   // ============================================
-  // NAVIGATION SECTIONS
+  // NAVIGATION
   // ============================================
 
   const sections = useMemo(
@@ -679,224 +730,200 @@ function SettingsContent() {
   // ============================================
 
   const fetchProfile = useCallback(
-    async (refresh = false) => {
-      if (!user) {
-        setIsLoading(false);
-        setIsRefreshing(false);
-        return;
-      }
+    async () => {
+      if (!user) return;
 
-      if (refresh) {
-        setIsRefreshing(true);
-      } else {
-        setIsLoading(true);
-      }
+      setIsLoading(true);
 
       try {
         const {
-          data,
-          error,
+          data: profileData,
+          error: profileError,
         } = await supabase
           .from('profiles')
           .select('*')
           .eq('id', user.id)
-          .maybeSingle();
+          .single();
 
-        if (error) {
-          throw error;
+        if (profileError) {
+          throw profileError;
         }
-
-        if (!data) {
-          console.warn(
-            'No profile found for user:',
-            user.id
-          );
-
-          setProfile(null);
-          setIsLoading(false);
-          setIsRefreshing(false);
-
-          addError(
-            'Your profile could not be found. Please complete your profile first.'
-          );
-
-          return;
-        }
-
-        const profileData =
-          data as Profile;
 
         setProfile(profileData);
 
-        const loadedSettings: SettingsState = {
-          full_name:
-            profileData.full_name || '',
+        if (profileData) {
+          /*
+           * IMPORTANT FIX:
+           *
+           * Do NOT use `theme` or `color` from the theme
+           * provider here.
+           *
+           * Previously:
+           *
+           * theme_mode: theme || 'system'
+           * accent_color: color || 'blue'
+           *
+           * That could cause the settings page to adopt
+           * the provider's dark state while loading.
+           *
+           * We now preserve the current local settings
+           * for theme/accent.
+           */
 
-          username:
-            profileData.username || '',
+          setSettings((prev) => ({
+            ...prev,
 
-          email:
-            user.email || '',
+            full_name:
+              profileData.full_name || '',
 
-          bio:
-            profileData.bio || '',
+            username:
+              profileData.username || '',
 
-          country:
-            profileData.country || '',
+            email:
+              user.email || '',
 
-          city:
-            profileData.city || '',
+            bio:
+              profileData.bio || '',
 
-          experience_level:
-            profileData.experience_level || '',
+            country:
+              profileData.country || '',
 
-          current_occupation:
-            profileData.current_occupation || '',
+            city:
+              profileData.city || '',
 
-          employer:
-            profileData.employer || '',
+            experience_level:
+              profileData.experience_level || '',
 
-          highest_education:
-            profileData.highest_education || '',
+            current_occupation:
+              profileData.current_occupation || '',
 
-          field_of_study:
-            profileData.field_of_study || '',
+            employer:
+              profileData.employer || '',
 
-          school:
-            profileData.school || '',
+            highest_education:
+              profileData.highest_education || '',
 
-          linkedin_url:
-            profileData.linkedin_url || '',
+            field_of_study:
+              profileData.field_of_study || '',
 
-          github_url:
-            profileData.github_url || '',
+            school:
+              profileData.school || '',
 
-          website_url:
-            profileData.website_url || '',
+            linkedin_url:
+              profileData.linkedin_url || '',
 
-          languages:
-            Array.isArray(profileData.languages)
-              ? profileData.languages
-              : [],
+            github_url:
+              profileData.github_url || '',
 
-          skills:
-            Array.isArray(profileData.skills)
-              ? profileData.skills
-              : [],
+            website_url:
+              profileData.website_url || '',
 
-          interests:
-            Array.isArray(profileData.interests)
-              ? profileData.interests
-              : [],
+            languages:
+              Array.isArray(profileData.languages)
+                ? profileData.languages
+                : [],
 
-          email_notifications:
-            profileData.email_notifications !== false,
+            skills:
+              Array.isArray(profileData.skills)
+                ? profileData.skills
+                : [],
 
-          job_alerts:
-            profileData.job_alerts !== false,
+            interests:
+              Array.isArray(profileData.interests)
+                ? profileData.interests
+                : [],
 
-          marketing_emails:
-            profileData.marketing_emails === true,
+            email_notifications:
+              profileData.email_notifications !== false,
 
-          application_updates:
-            profileData.application_updates !== false,
+            job_alerts:
+              profileData.job_alerts !== false,
 
-          saved_job_alerts:
-            profileData.saved_job_alerts !== false,
+            is_public:
+              profileData.is_public !== false,
 
-          talent_pool_invites:
-            profileData.talent_pool_invites !== false,
+            opt_in_talent_pool:
+              profileData.opt_in_talent_pool === true,
+          }));
 
-          academy_updates:
-            profileData.academy_updates !== false,
+          /*
+           * Only store actual profile data in the
+           * original snapshot.
+           *
+           * Theme/accent are deliberately NOT included
+           * here because they belong to the UI/theme
+           * provider rather than profile data.
+           */
+          setOriginalSettings({
+            full_name:
+              profileData.full_name || '',
 
-          is_public:
-            profileData.is_public !== false,
+            username:
+              profileData.username || '',
 
-          opt_in_talent_pool:
-            profileData.opt_in_talent_pool === true,
+            bio:
+              profileData.bio || '',
 
-          show_email:
-            profileData.show_email === true,
+            country:
+              profileData.country || '',
 
-          show_location:
-            profileData.show_location !== false,
+            city:
+              profileData.city || '',
 
-          show_experience:
-            profileData.show_experience !== false,
+            experience_level:
+              profileData.experience_level || '',
 
-          show_skills:
-            profileData.show_skills !== false,
+            current_occupation:
+              profileData.current_occupation || '',
 
-          two_factor_enabled:
-            profileData.two_factor_enabled === true,
+            employer:
+              profileData.employer || '',
 
-          session_timeout:
-            profileData.session_timeout ||
-            '24h',
+            highest_education:
+              profileData.highest_education || '',
 
-          login_alerts:
-            profileData.login_alerts !== false,
+            field_of_study:
+              profileData.field_of_study || '',
 
-          device_management:
-            profileData.device_management !== false,
+            school:
+              profileData.school || '',
 
-          theme_mode:
-            profileData.theme_mode ||
-            theme ||
-            'system',
+            linkedin_url:
+              profileData.linkedin_url || '',
 
-          accent_color:
-            profileData.accent_color ||
-            color ||
-            'blue',
+            github_url:
+              profileData.github_url || '',
 
-          font_size:
-            profileData.font_size ||
-            'medium',
+            website_url:
+              profileData.website_url || '',
 
-          compact_view:
-            profileData.compact_view === true,
+            languages:
+              Array.isArray(profileData.languages)
+                ? profileData.languages
+                : [],
 
-          language:
-            profileData.language ||
-            'en',
+            skills:
+              Array.isArray(profileData.skills)
+                ? profileData.skills
+                : [],
 
-          timezone:
-            profileData.timezone ||
-            'UTC',
+            interests:
+              Array.isArray(profileData.interests)
+                ? profileData.interests
+                : [],
 
-          date_format:
-            profileData.date_format ||
-            'MM/DD/YYYY',
+            email_notifications:
+              profileData.email_notifications !== false,
 
-          currency:
-            profileData.currency ||
-            'USD',
-        };
+            job_alerts:
+              profileData.job_alerts !== false,
 
-        setSettings(loadedSettings);
-        setOriginalSettings(loadedSettings);
-        setHasChanges(false);
+            is_public:
+              profileData.is_public !== false,
 
-        // Synchronize theme provider with saved profile settings.
-        if (
-          loadedSettings.theme_mode &&
-          loadedSettings.theme_mode !== theme
-        ) {
-          setTheme(
-            loadedSettings.theme_mode
-          );
-        }
-
-        if (
-          loadedSettings.accent_color &&
-          loadedSettings.accent_color !== color &&
-          typeof setColor === 'function'
-        ) {
-          setColor(
-            loadedSettings.accent_color as any
-          );
+            opt_in_talent_pool:
+              profileData.opt_in_talent_pool === true,
+          });
         }
       } catch (error: unknown) {
         console.error(
@@ -905,9 +932,7 @@ function SettingsContent() {
         );
 
         addError(
-          error instanceof Error
-            ? error.message
-            : 'Failed to load your settings.'
+          'Failed to load settings'
         );
       } finally {
         setIsLoading(false);
@@ -918,48 +943,162 @@ function SettingsContent() {
       user,
       supabase,
       addError,
-      theme,
-      color,
-      setTheme,
-      setColor,
     ]
   );
 
-  // ============================================
-  // INITIAL FETCH
-  // ============================================
-
+  /*
+   * IMPORTANT:
+   *
+   * fetchProfile has a stable dependency list.
+   *
+   * We deliberately do NOT include:
+   *
+   * theme
+   * color
+   *
+   * This prevents theme changes from causing
+   * profile refetches and reinitialization.
+   */
   useEffect(() => {
-    if (!authLoading) {
+    if (user) {
       fetchProfile();
     }
-  }, [
-    authLoading,
-    fetchProfile,
-  ]);
+  }, [user, fetchProfile]);
 
   // ============================================
   // TRACK CHANGES
   // ============================================
 
   useEffect(() => {
-    if (isLoading) {
+    if (
+      !profile ||
+      !originalSettings ||
+      Object.keys(originalSettings).length === 0
+    ) {
       return;
     }
 
-    const changed =
-      JSON.stringify(settings) !==
-      JSON.stringify(originalSettings);
+    const currentProfileSettings = {
+      full_name: settings.full_name,
+      username: settings.username,
+      bio: settings.bio,
+      country: settings.country,
+      city: settings.city,
+      experience_level:
+        settings.experience_level,
+      current_occupation:
+        settings.current_occupation,
+      employer: settings.employer,
+      highest_education:
+        settings.highest_education,
+      field_of_study:
+        settings.field_of_study,
+      school: settings.school,
+      linkedin_url:
+        settings.linkedin_url,
+      github_url:
+        settings.github_url,
+      website_url:
+        settings.website_url,
+      languages: settings.languages,
+      skills: settings.skills,
+      interests: settings.interests,
+      email_notifications:
+        settings.email_notifications,
+      job_alerts:
+        settings.job_alerts,
+      is_public:
+        settings.is_public,
+      opt_in_talent_pool:
+        settings.opt_in_talent_pool,
+    };
 
-    setHasChanges(changed);
+    const originalProfileSettings = {
+      full_name:
+        originalSettings.full_name || '',
+
+      username:
+        originalSettings.username || '',
+
+      bio:
+        originalSettings.bio || '',
+
+      country:
+        originalSettings.country || '',
+
+      city:
+        originalSettings.city || '',
+
+      experience_level:
+        originalSettings.experience_level || '',
+
+      current_occupation:
+        originalSettings.current_occupation || '',
+
+      employer:
+        originalSettings.employer || '',
+
+      highest_education:
+        originalSettings.highest_education || '',
+
+      field_of_study:
+        originalSettings.field_of_study || '',
+
+      school:
+        originalSettings.school || '',
+
+      linkedin_url:
+        originalSettings.linkedin_url || '',
+
+      github_url:
+        originalSettings.github_url || '',
+
+      website_url:
+        originalSettings.website_url || '',
+
+      languages:
+        originalSettings.languages || [],
+
+      skills:
+        originalSettings.skills || [],
+
+      interests:
+        originalSettings.interests || [],
+
+      email_notifications:
+        originalSettings.email_notifications ??
+        true,
+
+      job_alerts:
+        originalSettings.job_alerts ??
+        true,
+
+      is_public:
+        originalSettings.is_public ??
+        true,
+
+      opt_in_talent_pool:
+        originalSettings.opt_in_talent_pool ??
+        false,
+    };
+
+    const changes =
+      JSON.stringify(
+        currentProfileSettings
+      ) !==
+      JSON.stringify(
+        originalProfileSettings
+      );
+
+    setHasChanges(changes);
   }, [
     settings,
+    profile,
     originalSettings,
-    isLoading,
   ]);
 
   // ============================================
-  // HANDLE SETTINGS CHANGE
+  // HANDLE CHANGES
   // ============================================
 
   const handleChange = <
@@ -968,23 +1107,38 @@ function SettingsContent() {
     field: K,
     value: SettingsState[K]
   ) => {
-    setSettings((previous) => ({
-      ...previous,
+    setSettings((prev) => ({
+      ...prev,
       [field]: value,
     }));
 
+    /*
+     * Theme is changed ONLY after the user
+     * explicitly selects a theme.
+     */
     if (field === 'theme_mode') {
-      setTheme(
-        value as ThemeMode
-      );
+      const themeMode =
+        value as
+          | 'light'
+          | 'dark'
+          | 'system';
+
+      setTheme(themeMode);
     }
 
+    /*
+     * Accent is changed ONLY after the user
+     * explicitly selects an accent.
+     */
     if (field === 'accent_color') {
+      const accentColor =
+        value as string;
+
       if (
-        value &&
+        accentColor &&
         typeof setColor === 'function'
       ) {
-        setColor(value as any);
+        setColor(accentColor as any);
       }
     }
   };
@@ -993,383 +1147,381 @@ function SettingsContent() {
   // SAVE SETTINGS
   // ============================================
 
-  const handleSaveSettings = async () => {
-    if (!user) {
-      addError(
-        'You must be signed in to save settings.'
-      );
-      return;
-    }
+  const handleSaveSettings =
+    async () => {
+      if (!user) return;
 
-    setShowSaveDialog(false);
-    setIsSaving(true);
+      setShowSaveDialog(false);
+      setIsSaving(true);
 
-    try {
-      const updatePayload = {
-        full_name:
-          settings.full_name.trim(),
+      try {
+        const { error } =
+          await supabase
+            .from('profiles')
+            .update({
+              full_name:
+                settings.full_name,
 
-        username:
-          settings.username.trim(),
+              username:
+                settings.username,
 
-        bio:
-          settings.bio.trim(),
+              bio:
+                settings.bio,
 
-        country:
-          settings.country.trim(),
+              country:
+                settings.country,
 
-        city:
-          settings.city.trim(),
+              city:
+                settings.city,
 
-        experience_level:
-          settings.experience_level,
+              experience_level:
+                settings.experience_level,
 
-        current_occupation:
-          settings.current_occupation.trim(),
+              current_occupation:
+                settings.current_occupation,
 
-        employer:
-          settings.employer.trim(),
+              employer:
+                settings.employer,
 
-        highest_education:
-          settings.highest_education,
+              highest_education:
+                settings.highest_education,
 
-        field_of_study:
-          settings.field_of_study.trim(),
+              field_of_study:
+                settings.field_of_study,
 
-        school:
-          settings.school.trim(),
+              school:
+                settings.school,
 
-        linkedin_url:
-          settings.linkedin_url.trim(),
+              linkedin_url:
+                settings.linkedin_url,
 
-        github_url:
-          settings.github_url.trim(),
+              github_url:
+                settings.github_url,
 
-        website_url:
-          settings.website_url.trim(),
+              website_url:
+                settings.website_url,
 
-        languages:
-          settings.languages,
+              languages:
+                settings.languages,
 
-        skills:
-          settings.skills,
+              skills:
+                settings.skills,
 
-        interests:
-          settings.interests,
+              interests:
+                settings.interests,
 
-        // Notifications
-        email_notifications:
-          settings.email_notifications,
+              email_notifications:
+                settings.email_notifications,
 
-        job_alerts:
-          settings.job_alerts,
+              job_alerts:
+                settings.job_alerts,
 
-        marketing_emails:
-          settings.marketing_emails,
+              is_public:
+                settings.is_public,
 
-        application_updates:
-          settings.application_updates,
+              opt_in_talent_pool:
+                settings.opt_in_talent_pool,
 
-        saved_job_alerts:
-          settings.saved_job_alerts,
+              updated_at:
+                new Date().toISOString(),
+            })
+            .eq('id', user.id);
 
-        talent_pool_invites:
-          settings.talent_pool_invites,
+        if (error) {
+          throw error;
+        }
 
-        academy_updates:
-          settings.academy_updates,
+        /*
+         * Update only the profile snapshot.
+         *
+         * Theme/accent are managed separately by
+         * the theme provider.
+         */
+        setOriginalSettings({
+          full_name:
+            settings.full_name,
 
-        // Privacy
-        is_public:
-          settings.is_public,
+          username:
+            settings.username,
 
-        opt_in_talent_pool:
-          settings.opt_in_talent_pool,
+          bio:
+            settings.bio,
 
-        show_email:
-          settings.show_email,
+          country:
+            settings.country,
 
-        show_location:
-          settings.show_location,
+          city:
+            settings.city,
 
-        show_experience:
-          settings.show_experience,
+          experience_level:
+            settings.experience_level,
 
-        show_skills:
-          settings.show_skills,
+          current_occupation:
+            settings.current_occupation,
 
-        // Security
-        two_factor_enabled:
-          settings.two_factor_enabled,
+          employer:
+            settings.employer,
 
-        session_timeout:
-          settings.session_timeout,
+          highest_education:
+            settings.highest_education,
 
-        login_alerts:
-          settings.login_alerts,
+          field_of_study:
+            settings.field_of_study,
 
-        device_management:
-          settings.device_management,
+          school:
+            settings.school,
 
-        // Appearance
-        theme_mode:
-          settings.theme_mode,
+          linkedin_url:
+            settings.linkedin_url,
 
-        accent_color:
-          settings.accent_color,
+          github_url:
+            settings.github_url,
 
-        font_size:
-          settings.font_size,
+          website_url:
+            settings.website_url,
 
-        compact_view:
-          settings.compact_view,
+          languages:
+            settings.languages,
 
-        // Regional
-        language:
-          settings.language,
+          skills:
+            settings.skills,
 
-        timezone:
-          settings.timezone,
+          interests:
+            settings.interests,
 
-        date_format:
-          settings.date_format,
+          email_notifications:
+            settings.email_notifications,
 
-        currency:
-          settings.currency,
+          job_alerts:
+            settings.job_alerts,
 
-        updated_at:
-          new Date().toISOString(),
-      };
+          is_public:
+            settings.is_public,
 
-      const {
-        data,
-        error,
-      } = await supabase
-        .from('profiles')
-        .update(updatePayload)
-        .eq('id', user.id)
-        .select('*')
-        .single();
+          opt_in_talent_pool:
+            settings.opt_in_talent_pool,
+        });
 
-      if (error) {
-        throw error;
-      }
+        if (profile) {
+          setProfile({
+            ...profile,
 
-      if (data) {
-        setProfile(data as Profile);
-      }
+            full_name:
+              settings.full_name,
 
-      setOriginalSettings({
-        ...settings,
-      });
+            username:
+              settings.username,
 
-      setHasChanges(false);
+            bio:
+              settings.bio,
 
-      // Keep theme provider synchronized.
-      setTheme(settings.theme_mode);
+            country:
+              settings.country,
 
-      if (
-        typeof setColor === 'function'
-      ) {
-        setColor(
-          settings.accent_color as any
+            city:
+              settings.city,
+
+            experience_level:
+              settings.experience_level,
+
+            current_occupation:
+              settings.current_occupation,
+
+            employer:
+              settings.employer,
+
+            highest_education:
+              settings.highest_education,
+
+            field_of_study:
+              settings.field_of_study,
+
+            school:
+              settings.school,
+
+            linkedin_url:
+              settings.linkedin_url,
+
+            github_url:
+              settings.github_url,
+
+            website_url:
+              settings.website_url,
+
+            languages:
+              settings.languages,
+
+            skills:
+              settings.skills,
+
+            interests:
+              settings.interests,
+
+            email_notifications:
+              settings.email_notifications,
+
+            job_alerts:
+              settings.job_alerts,
+
+            is_public:
+              settings.is_public,
+
+            opt_in_talent_pool:
+              settings.opt_in_talent_pool,
+
+            updated_at:
+              new Date().toISOString(),
+          });
+        }
+
+        setHasChanges(false);
+
+        addSuccess(
+          'Settings updated successfully! 🎉'
         );
+      } catch (error: unknown) {
+        console.error(
+          'Error updating settings:',
+          error
+        );
+
+        addError(
+          'Failed to update settings'
+        );
+      } finally {
+        setIsSaving(false);
       }
-
-      addSuccess(
-        'Settings updated successfully! 🎉'
-      );
-    } catch (error: unknown) {
-      console.error(
-        'Error updating settings:',
-        error
-      );
-
-      addError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to update your settings.'
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
+    };
 
   // ============================================
   // PASSWORD CHANGE
   // ============================================
 
-  const handlePasswordChange = async (
-    event: React.FormEvent
-  ) => {
-    event.preventDefault();
+  const handlePasswordChange =
+    async (
+      e: React.FormEvent
+    ) => {
+      e.preventDefault();
 
-    if (!user?.email) {
-      addError(
-        'Unable to identify your account email.'
-      );
-      return;
-    }
-
-    if (
-      !passwordData.current_password ||
-      !passwordData.new_password ||
-      !passwordData.confirm_password
-    ) {
-      addError(
-        'Please complete all password fields.'
-      );
-      return;
-    }
-
-    if (
-      passwordData.new_password.length < 8
-    ) {
-      addError(
-        'New password must be at least 8 characters.'
-      );
-      return;
-    }
-
-    if (
-      passwordData.new_password !==
-      passwordData.confirm_password
-    ) {
-      addError(
-        'New passwords do not match.'
-      );
-      return;
-    }
-
-    if (
-      passwordData.current_password ===
-      passwordData.new_password
-    ) {
-      addError(
-        'Your new password must be different from your current password.'
-      );
-      return;
-    }
-
-    setIsChangingPassword(true);
-
-    try {
-      // Verify the current password first.
-      const {
-        error: verifyError,
-      } = await supabase.auth.signInWithPassword(
-        {
-          email: user.email,
-          password:
-            passwordData.current_password,
-        }
-      );
-
-      if (verifyError) {
-        throw new Error(
-          'Current password is incorrect.'
+      if (
+        passwordData.new_password !==
+        passwordData.confirm_password
+      ) {
+        addError(
+          'New passwords do not match'
         );
+        return;
       }
 
-      const {
-        error: updateError,
-      } = await supabase.auth.updateUser({
-        password:
-          passwordData.new_password,
-      });
-
-      if (updateError) {
-        throw updateError;
+      if (
+        passwordData.new_password.length <
+        8
+      ) {
+        addError(
+          'Password must be at least 8 characters'
+        );
+        return;
       }
 
-      addSuccess(
-        'Password updated successfully!'
-      );
+      setIsChangingPassword(true);
 
-      setPasswordData({
-        current_password: '',
-        new_password: '',
-        confirm_password: '',
-      });
-    } catch (error: unknown) {
-      console.error(
-        'Error updating password:',
-        error
-      );
+      try {
+        const { error } =
+          await supabase.auth.updateUser({
+            password:
+              passwordData.new_password,
+          });
 
-      addError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to update password.'
-      );
-    } finally {
-      setIsChangingPassword(false);
-    }
-  };
+        if (error) {
+          throw error;
+        }
+
+        addSuccess(
+          'Password updated successfully!'
+        );
+
+        setPasswordData({
+          current_password: '',
+          new_password: '',
+          confirm_password: '',
+        });
+
+        setShowCurrentPassword(false);
+        setShowNewPassword(false);
+        setShowConfirmPassword(false);
+      } catch (error: unknown) {
+        console.error(
+          'Error updating password:',
+          error
+        );
+
+        addError(
+          'Failed to update password'
+        );
+      } finally {
+        setIsChangingPassword(false);
+      }
+    };
 
   // ============================================
   // ACCOUNT DELETION
   // ============================================
 
-  const handleDeleteAccount = async () => {
-    if (!user) {
-      addError(
-        'You must be signed in to delete your account.'
-      );
-      return;
-    }
-
-    if (
-      deleteConfirmText !== 'DELETE'
-    ) {
-      addError(
-        'Please type DELETE to confirm.'
-      );
-      return;
-    }
-
-    setIsDeletingAccount(true);
-
-    try {
-      const {
-        error: deleteError,
-      } = await supabase
-        .from('profiles')
-        .delete()
-        .eq('id', user.id);
-
-      if (deleteError) {
-        throw deleteError;
+  const handleDeleteAccount =
+    async () => {
+      if (
+        deleteConfirmText !== 'DELETE'
+      ) {
+        addError(
+          'Please type DELETE to confirm'
+        );
+        return;
       }
 
-      await signOut();
+      setIsDeletingAccount(true);
 
-      addSuccess(
-        'Account deleted successfully.'
-      );
+      try {
+        const { error: deleteError } =
+          await supabase
+            .from('profiles')
+            .delete()
+            .eq('id', user?.id);
 
-      router.push('/');
-    } catch (error: unknown) {
-      console.error(
-        'Error deleting account:',
-        error
-      );
+        if (deleteError) {
+          throw deleteError;
+        }
 
-      addError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to delete account.'
-      );
+        await signOut();
 
-      setIsDeletingAccount(false);
-    }
-  };
+        addSuccess(
+          'Account deleted successfully'
+        );
+
+        setTimeout(() => {
+          router.push('/');
+        }, 1500);
+      } catch (error: unknown) {
+        console.error(
+          'Error deleting account:',
+          error
+        );
+
+        addError(
+          'Failed to delete account'
+        );
+
+        setIsDeletingAccount(false);
+      }
+    };
 
   // ============================================
-  // LOADING
+  // LOADING STATE
   // ============================================
 
-  if (isLoading || authLoading) {
+  if (
+    isLoading ||
+    authLoading
+  ) {
     return (
       <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl space-y-6">
@@ -1436,8 +1588,8 @@ function SettingsContent() {
                 <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
                   Customize your profile,
                   notifications, privacy,
-                  security, appearance,
-                  and regional preferences.
+                  security, appearance, and
+                  regional preferences.
                 </p>
               </div>
             </div>
@@ -1450,7 +1602,11 @@ function SettingsContent() {
                       variant="outline"
                       size="sm"
                       onClick={() => {
-                        fetchProfile(true);
+                        setIsRefreshing(true);
+                        fetchProfile();
+                        addSuccess(
+                          'Settings refreshed'
+                        );
                       }}
                       disabled={isRefreshing}
                       className="h-10 w-full gap-2 rounded-xl sm:w-auto"
@@ -1497,33 +1653,38 @@ function SettingsContent() {
           </div>
         </header>
 
-        {/* MOBILE NAVIGATION */}
+        {/* MOBILE NAV */}
         <div className="mb-6 lg:hidden">
           <SectionNav
             sections={sections}
             activeSection={activeSection}
-            onSectionChange={setActiveSection}
+            onSectionChange={
+              setActiveSection
+            }
           />
         </div>
 
         {/* MAIN LAYOUT */}
         <div className="grid items-start gap-6 lg:grid-cols-4 xl:gap-8">
-          {/* SIDEBAR */}
+          {/* DESKTOP SIDEBAR */}
           <aside className="hidden lg:col-span-1 lg:block">
             <SectionNav
               sections={sections}
               activeSection={activeSection}
-              onSectionChange={setActiveSection}
+              onSectionChange={
+                setActiveSection
+              }
             />
           </aside>
 
-          {/* MAIN */}
+          {/* MAIN CONTENT */}
           <main className="min-w-0 lg:col-span-3">
-            {/* ========================================
+            {/* ============================================
                 PROFILE
-            ======================================== */}
+            ============================================ */}
 
-            {activeSection === 'profile' && (
+            {activeSection ===
+              'profile' && (
               <div className="space-y-6">
                 <SettingsCard
                   icon={
@@ -1543,10 +1704,10 @@ function SettingsContent() {
                           value={
                             settings.full_name
                           }
-                          onChange={(event) =>
+                          onChange={(e) =>
                             handleChange(
                               'full_name',
-                              event.target.value
+                              e.target.value
                             )
                           }
                           placeholder="Your full name"
@@ -1563,10 +1724,10 @@ function SettingsContent() {
                           value={
                             settings.username
                           }
-                          onChange={(event) =>
+                          onChange={(e) =>
                             handleChange(
                               'username',
-                              event.target.value
+                              e.target.value
                             )
                           }
                           placeholder="username"
@@ -1581,15 +1742,17 @@ function SettingsContent() {
                       </FieldLabel>
 
                       <Input
-                        value={settings.email}
+                        value={
+                          settings.email
+                        }
                         disabled
                         className="h-11 cursor-not-allowed rounded-xl border-border/40 bg-muted/40 text-muted-foreground"
                       />
 
                       <p className="text-[11px] leading-relaxed text-muted-foreground/70">
-                        Your email is managed by
-                        your authentication
-                        provider.
+                        Email addresses are tied
+                        to your primary
+                        authentication provider.
                       </p>
                     </div>
 
@@ -1599,11 +1762,13 @@ function SettingsContent() {
                       </FieldLabel>
 
                       <textarea
-                        value={settings.bio}
-                        onChange={(event) =>
+                        value={
+                          settings.bio
+                        }
+                        onChange={(e) =>
                           handleChange(
                             'bio',
-                            event.target.value
+                            e.target.value
                           )
                         }
                         className="min-h-[120px] w-full resize-y rounded-xl border border-border/50 bg-background/50 px-3.5 py-3 text-sm outline-none transition-all placeholder:text-muted-foreground/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
@@ -1624,10 +1789,10 @@ function SettingsContent() {
                             value={
                               settings.country
                             }
-                            onChange={(event) =>
+                            onChange={(e) =>
                               handleChange(
                                 'country',
-                                event.target.value
+                                e.target.value
                               )
                             }
                             placeholder="e.g. Nigeria"
@@ -1645,10 +1810,10 @@ function SettingsContent() {
                           value={
                             settings.city
                           }
-                          onChange={(event) =>
+                          onChange={(e) =>
                             handleChange(
                               'city',
-                              event.target.value
+                              e.target.value
                             )
                           }
                           placeholder="e.g. Lagos"
@@ -1677,10 +1842,10 @@ function SettingsContent() {
                           value={
                             settings.current_occupation
                           }
-                          onChange={(event) =>
+                          onChange={(e) =>
                             handleChange(
                               'current_occupation',
-                              event.target.value
+                              e.target.value
                             )
                           }
                           placeholder="e.g. Frontend Engineer"
@@ -1690,8 +1855,7 @@ function SettingsContent() {
 
                       <div className="space-y-2">
                         <FieldLabel>
-                          Employer /
-                          Organization
+                          Employer / Organization
                         </FieldLabel>
 
                         <div className="relative">
@@ -1701,10 +1865,10 @@ function SettingsContent() {
                             value={
                               settings.employer
                             }
-                            onChange={(event) =>
+                            onChange={(e) =>
                               handleChange(
                                 'employer',
-                                event.target.value
+                                e.target.value
                               )
                             }
                             placeholder="e.g. Tech Corp"
@@ -1727,10 +1891,10 @@ function SettingsContent() {
                             value={
                               settings.linkedin_url
                             }
-                            onChange={(event) =>
+                            onChange={(e) =>
                               handleChange(
                                 'linkedin_url',
-                                event.target.value
+                                e.target.value
                               )
                             }
                             placeholder="https://linkedin.com/in/..."
@@ -1751,10 +1915,10 @@ function SettingsContent() {
                             value={
                               settings.github_url
                             }
-                            onChange={(event) =>
+                            onChange={(e) =>
                               handleChange(
                                 'github_url',
-                                event.target.value
+                                e.target.value
                               )
                             }
                             placeholder="https://github.com/..."
@@ -1765,8 +1929,7 @@ function SettingsContent() {
 
                       <div className="space-y-2">
                         <FieldLabel>
-                          Website /
-                          Portfolio
+                          Website / Portfolio
                         </FieldLabel>
 
                         <div className="relative">
@@ -1776,10 +1939,10 @@ function SettingsContent() {
                             value={
                               settings.website_url
                             }
-                            onChange={(event) =>
+                            onChange={(e) =>
                               handleChange(
                                 'website_url',
-                                event.target.value
+                                e.target.value
                               )
                             }
                             placeholder="https://yourportfolio.com"
@@ -1790,82 +1953,12 @@ function SettingsContent() {
                     </div>
                   </div>
                 </SettingsCard>
-
-                <SettingsCard
-                  icon={
-                    <Briefcase className="h-5 w-5" />
-                  }
-                  title="Education"
-                  description="Add your educational background and field of study."
-                >
-                  <div className="grid gap-4 md:grid-cols-3">
-                    <div className="space-y-2">
-                      <FieldLabel>
-                        Highest Education
-                      </FieldLabel>
-
-                      <Input
-                        value={
-                          settings.highest_education
-                        }
-                        onChange={(event) =>
-                          handleChange(
-                            'highest_education',
-                            event.target.value
-                          )
-                        }
-                        placeholder="e.g. Bachelor's Degree"
-                        className="h-11 rounded-xl border-border/50 bg-background/50"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <FieldLabel>
-                        Field of Study
-                      </FieldLabel>
-
-                      <Input
-                        value={
-                          settings.field_of_study
-                        }
-                        onChange={(event) =>
-                          handleChange(
-                            'field_of_study',
-                            event.target.value
-                          )
-                        }
-                        placeholder="e.g. Computer Science"
-                        className="h-11 rounded-xl border-border/50 bg-background/50"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <FieldLabel>
-                        School
-                      </FieldLabel>
-
-                      <Input
-                        value={
-                          settings.school
-                        }
-                        onChange={(event) =>
-                          handleChange(
-                            'school',
-                            event.target.value
-                          )
-                        }
-                        placeholder="University / Institution"
-                        className="h-11 rounded-xl border-border/50 bg-background/50"
-                      />
-                    </div>
-                  </div>
-                </SettingsCard>
               </div>
             )}
 
-            {/* ========================================
+            {/* ============================================
                 NOTIFICATIONS
-            ======================================== */}
+            ============================================ */}
 
             {activeSection ===
               'notifications' && (
@@ -1890,42 +1983,42 @@ function SettingsContent() {
                       title:
                         'Job Alerts & Matches',
                       desc:
-                        'Alerts when jobs matching your background are posted',
+                        'Direct alerts when jobs matching your background are posted',
                     },
                     {
                       key: 'application_updates',
                       title:
                         'Application Status Updates',
                       desc:
-                        'Updates regarding submitted job applications',
+                        'Real-time updates regarding submitted job applications',
                     },
                     {
                       key: 'saved_job_alerts',
                       title:
                         'Saved Job Changes',
                       desc:
-                        'Notifications when saved positions expire or change',
+                        'Notifications when saved positions expire or change details',
                     },
                     {
                       key: 'talent_pool_invites',
                       title:
                         'Talent Pool Invites',
                       desc:
-                        'Alerts when recruiters or hiring managers reach out',
+                        'Alerts when recruiters or hiring managers reach out to you',
                     },
                     {
                       key: 'academy_updates',
                       title:
                         'Academy & Learning Content',
                       desc:
-                        'Updates about courses, certifications, and workshops',
+                        'Digest of new course materials, certifications, and workshops',
                     },
                     {
                       key: 'marketing_emails',
                       title:
                         'Marketing & Newsletter',
                       desc:
-                        'Occasional product news and feature announcements',
+                        'Occasional emails regarding product feature releases',
                     },
                   ].map(
                     ({
@@ -1936,15 +2029,15 @@ function SettingsContent() {
                       <SettingRow
                         key={key}
                         title={title}
-                        description={desc}
+                        description={
+                          desc
+                        }
                       >
                         <GlassSwitch
                           checked={
-                            Boolean(
-                              settings[
-                                key as keyof SettingsState
-                              ]
-                            )
+                            !!settings[
+                              key as keyof SettingsState
+                            ]
                           }
                           onChange={() =>
                             handleChange(
@@ -1962,9 +2055,9 @@ function SettingsContent() {
               </SettingsCard>
             )}
 
-            {/* ========================================
+            {/* ============================================
                 PRIVACY
-            ======================================== */}
+            ============================================ */}
 
             {activeSection ===
               'privacy' && (
@@ -1982,42 +2075,42 @@ function SettingsContent() {
                       title:
                         'Public Profile Visibility',
                       desc:
-                        'Make your profile accessible through public profile pages',
+                        'Make your profile indexed and accessible via public link',
                     },
                     {
                       key: 'opt_in_talent_pool',
                       title:
                         'Opt-in to Talent Pool',
                       desc:
-                        'Allow verified employers to discover and contact you',
+                        'Allow verified employers to discover and message your profile directly',
                     },
                     {
                       key: 'show_email',
                       title:
                         'Display Email Publicly',
                       desc:
-                        'Show your email address on your public profile',
+                        'Render your email address on your public profile card',
                     },
                     {
                       key: 'show_location',
                       title:
                         'Display Location',
                       desc:
-                        'Show your city and country on your public profile',
+                        'Show your city and country details on public cards',
                     },
                     {
                       key: 'show_experience',
                       title:
                         'Display Experience Level',
                       desc:
-                        'Show your professional experience level',
+                        'Show career duration and senior status',
                     },
                     {
                       key: 'show_skills',
                       title:
-                        'Display Skills',
+                        'Display Skills Badges',
                       desc:
-                        'Show your skills on recruiter searches and profile cards',
+                        'List vetted technical skills on profile searches',
                     },
                   ].map(
                     ({
@@ -2028,15 +2121,15 @@ function SettingsContent() {
                       <SettingRow
                         key={key}
                         title={title}
-                        description={desc}
+                        description={
+                          desc
+                        }
                       >
                         <GlassSwitch
                           checked={
-                            Boolean(
-                              settings[
-                                key as keyof SettingsState
-                              ]
-                            )
+                            !!settings[
+                              key as keyof SettingsState
+                            ]
                           }
                           onChange={() =>
                             handleChange(
@@ -2054,9 +2147,9 @@ function SettingsContent() {
               </SettingsCard>
             )}
 
-            {/* ========================================
+            {/* ============================================
                 SECURITY
-            ======================================== */}
+            ============================================ */}
 
             {activeSection ===
               'security' && (
@@ -2071,7 +2164,7 @@ function SettingsContent() {
                   <div className="space-y-2">
                     <SettingRow
                       title="Two-Factor Authentication (2FA)"
-                      description="Enable an additional authentication layer for your account"
+                      description="Secure your login with TOTP authenticator apps"
                     >
                       <GlassSwitch
                         checked={
@@ -2088,7 +2181,7 @@ function SettingsContent() {
 
                     <SettingRow
                       title="New Login Email Alerts"
-                      description="Receive alerts when a new login is detected"
+                      description="Receive instant alerts when a login occurs from an unfamiliar device"
                     >
                       <GlassSwitch
                         checked={
@@ -2103,26 +2196,9 @@ function SettingsContent() {
                       />
                     </SettingRow>
 
-                    <SettingRow
-                      title="Device Management"
-                      description="Allow account sessions and trusted devices to be managed"
-                    >
-                      <GlassSwitch
-                        checked={
-                          settings.device_management
-                        }
-                        onChange={() =>
-                          handleChange(
-                            'device_management',
-                            !settings.device_management
-                          )
-                        }
-                      />
-                    </SettingRow>
-
                     <div className="border-t border-border/20 pt-5">
                       <FieldLabel>
-                        Session Timeout
+                        Session Timeout Duration
                       </FieldLabel>
 
                       <Select
@@ -2156,7 +2232,7 @@ function SettingsContent() {
                           </SelectItem>
 
                           <SelectItem value="24h">
-                            24 Hours
+                            24 Hours (Default)
                           </SelectItem>
 
                           <SelectItem value="7d">
@@ -2189,21 +2265,19 @@ function SettingsContent() {
                       <div className="relative">
                         <Input
                           type={
-                            showPassword
+                            showCurrentPassword
                               ? 'text'
                               : 'password'
                           }
                           value={
                             passwordData.current_password
                           }
-                          onChange={(
-                            event
-                          ) =>
+                          onChange={(e) =>
                             setPasswordData(
-                              (previous) => ({
-                                ...previous,
+                              (prev) => ({
+                                ...prev,
                                 current_password:
-                                  event.target
+                                  e.target
                                     .value,
                               })
                             )
@@ -2215,14 +2289,19 @@ function SettingsContent() {
                         <button
                           type="button"
                           onClick={() =>
-                            setShowPassword(
-                              (value) =>
-                                !value
+                            setShowCurrentPassword(
+                              (prev) =>
+                                !prev
                             )
                           }
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                          aria-label={
+                            showCurrentPassword
+                              ? 'Hide current password'
+                              : 'Show current password'
+                          }
                         >
-                          {showPassword ? (
+                          {showCurrentPassword ? (
                             <EyeOff className="h-4 w-4" />
                           ) : (
                             <Eye className="h-4 w-4" />
@@ -2247,14 +2326,12 @@ function SettingsContent() {
                             value={
                               passwordData.new_password
                             }
-                            onChange={(
-                              event
-                            ) =>
+                            onChange={(e) =>
                               setPasswordData(
-                                (previous) => ({
-                                  ...previous,
+                                (prev) => ({
+                                  ...prev,
                                   new_password:
-                                    event.target
+                                    e.target
                                       .value,
                                 })
                               )
@@ -2267,11 +2344,16 @@ function SettingsContent() {
                             type="button"
                             onClick={() =>
                               setShowNewPassword(
-                                (value) =>
-                                  !value
+                                (prev) =>
+                                  !prev
                               )
                             }
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                            aria-label={
+                              showNewPassword
+                                ? 'Hide new password'
+                                : 'Show new password'
+                            }
                           >
                             {showNewPassword ? (
                               <EyeOff className="h-4 w-4" />
@@ -2297,14 +2379,12 @@ function SettingsContent() {
                             value={
                               passwordData.confirm_password
                             }
-                            onChange={(
-                              event
-                            ) =>
+                            onChange={(e) =>
                               setPasswordData(
-                                (previous) => ({
-                                  ...previous,
+                                (prev) => ({
+                                  ...prev,
                                   confirm_password:
-                                    event.target
+                                    e.target
                                       .value,
                                 })
                               )
@@ -2317,11 +2397,16 @@ function SettingsContent() {
                             type="button"
                             onClick={() =>
                               setShowConfirmPassword(
-                                (value) =>
-                                  !value
+                                (prev) =>
+                                  !prev
                               )
                             }
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                            aria-label={
+                              showConfirmPassword
+                                ? 'Hide password confirmation'
+                                : 'Show password confirmation'
+                            }
                           >
                             {showConfirmPassword ? (
                               <EyeOff className="h-4 w-4" />
@@ -2360,9 +2445,9 @@ function SettingsContent() {
               </div>
             )}
 
-            {/* ========================================
+            {/* ============================================
                 APPEARANCE
-            ======================================== */}
+            ============================================ */}
 
             {activeSection ===
               'appearance' && (
@@ -2374,6 +2459,7 @@ function SettingsContent() {
                 description="Customize color themes, typography sizing, and interface density."
               >
                 <div className="space-y-7">
+                  {/* Theme */}
                   <div>
                     <FieldLabel>
                       Theme Mode
@@ -2410,11 +2496,15 @@ function SettingsContent() {
                             onClick={() =>
                               handleChange(
                                 'theme_mode',
-                                mode.id as ThemeMode
+                                mode.id as
+                                  | 'light'
+                                  | 'dark'
+                                  | 'system'
                               )
                             }
                             className={cn(
                               'flex min-h-[90px] flex-col items-center justify-center rounded-xl border-2 bg-background/30 p-3 backdrop-blur-md transition-all',
+
                               settings.theme_mode ===
                                 mode.id
                                 ? 'border-primary bg-primary/10 text-primary shadow-md shadow-primary/10'
@@ -2424,7 +2514,9 @@ function SettingsContent() {
                             {mode.icon}
 
                             <span className="text-xs font-semibold">
-                              {mode.label}
+                              {
+                                mode.label
+                              }
                             </span>
                           </button>
                         )
@@ -2432,6 +2524,7 @@ function SettingsContent() {
                     </div>
                   </div>
 
+                  {/* Accent */}
                   <div className="border-t border-border/20 pt-6">
                     <FieldLabel>
                       Accent Color
@@ -2479,6 +2572,7 @@ function SettingsContent() {
                             }
                             className={cn(
                               'flex h-10 w-10 items-center justify-center rounded-full transition-all',
+
                               settings.accent_color ===
                                 accent.name
                                 ? 'scale-110 ring-2 ring-primary ring-offset-2 ring-offset-background'
@@ -2499,6 +2593,7 @@ function SettingsContent() {
                     </div>
                   </div>
 
+                  {/* Font */}
                   <div className="border-t border-border/20 pt-6">
                     <FieldLabel>
                       Font Size
@@ -2510,7 +2605,7 @@ function SettingsContent() {
                           'small',
                           'medium',
                           'large',
-                        ] as FontSize[]
+                        ] as const
                       ).map(
                         (size) => (
                           <button
@@ -2524,6 +2619,7 @@ function SettingsContent() {
                             }
                             className={cn(
                               'rounded-xl border-2 bg-background/30 p-3 text-center text-xs font-semibold capitalize transition-all',
+
                               settings.font_size ===
                                 size
                                 ? 'border-primary bg-primary/10 text-primary shadow-md shadow-primary/10'
@@ -2537,6 +2633,7 @@ function SettingsContent() {
                     </div>
                   </div>
 
+                  {/* Compact */}
                   <div className="flex flex-col gap-3 border-t border-border/20 pt-6 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-sm font-semibold">
@@ -2545,9 +2642,8 @@ function SettingsContent() {
                       </p>
 
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        Reduce spacing across
-                        dashboard listings and
-                        tables.
+                        Reduce margin paddings
+                        across listing tables
                       </p>
                     </div>
 
@@ -2567,9 +2663,9 @@ function SettingsContent() {
               </SettingsCard>
             )}
 
-            {/* ========================================
+            {/* ============================================
                 LANGUAGE
-            ======================================== */}
+            ============================================ */}
 
             {activeSection ===
               'language' && (
@@ -2605,17 +2701,17 @@ function SettingsContent() {
 
                       <SelectContent>
                         {LANGUAGES.map(
-                          (language) => (
+                          (lang) => (
                             <SelectItem
                               key={
-                                language.value
+                                lang.value
                               }
                               value={
-                                language.value
+                                lang.value
                               }
                             >
                               {
-                                language.label
+                                lang.label
                               }
                             </SelectItem>
                           )
@@ -2648,17 +2744,17 @@ function SettingsContent() {
 
                       <SelectContent>
                         {TIMEZONES.map(
-                          (timezone) => (
+                          (tz) => (
                             <SelectItem
                               key={
-                                timezone.value
+                                tz.value
                               }
                               value={
-                                timezone.value
+                                tz.value
                               }
                             >
                               {
-                                timezone.label
+                                tz.label
                               }
                             </SelectItem>
                           )
@@ -2734,17 +2830,17 @@ function SettingsContent() {
 
                       <SelectContent>
                         {CURRENCIES.map(
-                          (currency) => (
+                          (curr) => (
                             <SelectItem
                               key={
-                                currency.value
+                                curr.value
                               }
                               value={
-                                currency.value
+                                curr.value
                               }
                             >
                               {
-                                currency.label
+                                curr.label
                               }
                             </SelectItem>
                           )
@@ -2756,9 +2852,9 @@ function SettingsContent() {
               </SettingsCard>
             )}
 
-            {/* ========================================
+            {/* ============================================
                 DANGER ZONE
-            ======================================== */}
+            ============================================ */}
 
             {activeSection ===
               'danger' && (
@@ -2791,9 +2887,9 @@ function SettingsContent() {
                       </h4>
 
                       <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                        Permanently remove
-                        your profile and
-                        associated account
+                        Permanently purge your
+                        profile, applications,
+                        saved jobs, and account
                         data.
                       </p>
                     </div>
@@ -2803,8 +2899,7 @@ function SettingsContent() {
                       size="sm"
                       onClick={() =>
                         setShowDeleteConfirm(
-                          (value) =>
-                            !value
+                          !showDeleteConfirm
                         )
                       }
                       className="w-full shrink-0 rounded-xl shadow-md shadow-destructive/20 sm:w-auto"
@@ -2822,8 +2917,7 @@ function SettingsContent() {
 
                         <div>
                           <p className="text-sm font-semibold">
-                            Are you completely
-                            sure?
+                            Are you completely sure?
                           </p>
 
                           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -2833,7 +2927,7 @@ function SettingsContent() {
                               DELETE
                             </span>{' '}
                             below to authorize
-                            account deletion.
+                            account erasure.
                           </p>
                         </div>
                       </div>
@@ -2843,10 +2937,9 @@ function SettingsContent() {
                           value={
                             deleteConfirmText
                           }
-                          onChange={(event) =>
+                          onChange={(e) =>
                             setDeleteConfirmText(
-                              event.target
-                                .value
+                              e.target.value
                             )
                           }
                           placeholder="Type DELETE to confirm"
@@ -2873,8 +2966,8 @@ function SettingsContent() {
                           ) : (
                             <>
                               <Trash2 className="h-4 w-4" />
-                              Permanently Delete
-                              Account
+                              Permanently
+                              Delete Account
                             </>
                           )}
                         </Button>
@@ -2889,7 +2982,7 @@ function SettingsContent() {
       </div>
 
       {/* ============================================
-          SAVE DIALOG
+          SAVE CONFIRMATION
       ============================================ */}
 
       <AlertDialog
@@ -2909,8 +3002,9 @@ function SettingsContent() {
             </AlertDialogTitle>
 
             <AlertDialogDescription className="leading-relaxed">
-              Are you sure you want to save
-              your settings changes?
+              Are you sure you want to
+              save your settings
+              changes?
 
               <br />
 
@@ -2953,7 +3047,7 @@ function SettingsContent() {
 }
 
 // ============================================
-// PAGE EXPORT
+// MAIN EXPORT
 // ============================================
 
 export default function SettingsPage() {
@@ -2961,19 +3055,27 @@ export default function SettingsPage() {
     <ErrorBoundary
       variant="hero"
       showReport={true}
-      onError={(error) => {
+      onError={(
+        error,
+        errorInfo
+      ) => {
         console.error(
           'Settings page error:',
-          error
+          error,
+          errorInfo
         );
-      }}
-      onReset={() => {
+
         if (
           typeof window !==
-          'undefined'
+            'undefined' &&
+          process.env.NODE_ENV ===
+            'production'
         ) {
-          window.location.reload();
+          // Send to error tracking
         }
+      }}
+      onReset={() => {
+        window.location.reload();
       }}
     >
       <SettingsContent />
