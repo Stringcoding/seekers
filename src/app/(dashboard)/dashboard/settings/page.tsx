@@ -1,8 +1,11 @@
-// app/(dashboard)/dashboard/settings/page.tsx
-
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Settings,
@@ -78,6 +81,9 @@ import ErrorBoundary from '@/components/shared/error-boundary';
 // TYPES
 // ============================================
 
+type ThemeMode = 'light' | 'dark' | 'system';
+type FontSize = 'small' | 'medium' | 'large';
+
 interface SettingsState {
   full_name: string;
   username: string;
@@ -85,18 +91,23 @@ interface SettingsState {
   bio: string;
   country: string;
   city: string;
+
   experience_level: string;
   current_occupation: string;
   employer: string;
+
   highest_education: string;
   field_of_study: string;
   school: string;
+
   linkedin_url: string;
   github_url: string;
   website_url: string;
+
   languages: string[];
   skills: string[];
   interests: string[];
+
   email_notifications: boolean;
   job_alerts: boolean;
   marketing_emails: boolean;
@@ -104,49 +115,38 @@ interface SettingsState {
   saved_job_alerts: boolean;
   talent_pool_invites: boolean;
   academy_updates: boolean;
+
   is_public: boolean;
   opt_in_talent_pool: boolean;
   show_email: boolean;
   show_location: boolean;
   show_experience: boolean;
   show_skills: boolean;
+
   two_factor_enabled: boolean;
   session_timeout: string;
   login_alerts: boolean;
   device_management: boolean;
-  theme_mode: 'light' | 'dark' | 'system';
+
+  theme_mode: ThemeMode;
   accent_color: string;
-  font_size: 'small' | 'medium' | 'large';
+  font_size: FontSize;
   compact_view: boolean;
+
   language: string;
   timezone: string;
   date_format: string;
   currency: string;
 }
 
-interface Profile {
+interface Profile extends Omit<
+  SettingsState,
+  'email' | 'theme_mode' | 'accent_color' | 'font_size'
+> {
   id: string;
-  full_name: string | null;
-  username: string | null;
-  bio: string | null;
-  country: string | null;
-  city: string | null;
-  experience_level: string | null;
-  current_occupation: string | null;
-  employer: string | null;
-  highest_education: string | null;
-  field_of_study: string | null;
-  school: string | null;
-  linkedin_url: string | null;
-  github_url: string | null;
-  website_url: string | null;
-  languages: string[];
-  skills: string[];
-  interests: string[];
-  email_notifications: boolean;
-  job_alerts: boolean;
-  is_public: boolean;
-  opt_in_talent_pool: boolean;
+  theme_mode?: ThemeMode | null;
+  accent_color?: string | null;
+  font_size?: FontSize | null;
   created_at: string;
   updated_at: string;
 }
@@ -203,6 +203,61 @@ const CURRENCIES = [
   { value: 'ZAR', label: 'ZAR (R)' },
 ];
 
+const DEFAULT_SETTINGS: SettingsState = {
+  full_name: '',
+  username: '',
+  email: '',
+  bio: '',
+  country: '',
+  city: '',
+
+  experience_level: '',
+  current_occupation: '',
+  employer: '',
+
+  highest_education: '',
+  field_of_study: '',
+  school: '',
+
+  linkedin_url: '',
+  github_url: '',
+  website_url: '',
+
+  languages: [],
+  skills: [],
+  interests: [],
+
+  email_notifications: true,
+  job_alerts: true,
+  marketing_emails: false,
+  application_updates: true,
+  saved_job_alerts: true,
+  talent_pool_invites: true,
+  academy_updates: true,
+
+  is_public: true,
+  opt_in_talent_pool: false,
+  show_email: false,
+  show_location: true,
+  show_experience: true,
+  show_skills: true,
+
+  two_factor_enabled: false,
+  session_timeout: '24h',
+  login_alerts: true,
+  device_management: true,
+
+  theme_mode: 'system',
+  accent_color: 'blue',
+  font_size: 'medium',
+  compact_view: false,
+
+  language: 'en',
+  timezone: 'UTC',
+  date_format: 'MM/DD/YYYY',
+  currency: 'USD',
+};
+
 // ============================================
 // REUSABLE UI COMPONENTS
 // ============================================
@@ -227,11 +282,12 @@ function SectionNav({
     <>
       {/* Desktop Navigation */}
       <div className="hidden lg:block lg:sticky lg:top-24">
-        <div className="rounded-2xl border border-border/40 bg-card/50 backdrop-blur-xl p-2.5 shadow-xl shadow-black/5">
+        <div className="rounded-2xl border border-border/40 bg-card/50 p-2.5 shadow-xl shadow-black/5 backdrop-blur-xl">
           <div className="px-3.5 py-3">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
               Settings
             </p>
+
             <p className="mt-1 text-xs text-muted-foreground/70">
               Manage your account
             </p>
@@ -239,13 +295,16 @@ function SectionNav({
 
           <nav className="space-y-1">
             {sections.map((section) => {
-              const isActive = activeSection === section.id;
+              const isActive =
+                activeSection === section.id;
 
               return (
                 <button
                   key={section.id}
                   type="button"
-                  onClick={() => onSectionChange(section.id)}
+                  onClick={() =>
+                    onSectionChange(section.id)
+                  }
                   className={cn(
                     'group relative flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-all duration-200',
                     isActive
@@ -268,7 +327,9 @@ function SectionNav({
                     <p
                       className={cn(
                         'truncate text-sm',
-                        isActive ? 'font-semibold' : 'font-medium'
+                        isActive
+                          ? 'font-semibold'
+                          : 'font-medium'
                       )}
                     >
                       {section.label}
@@ -291,12 +352,13 @@ function SectionNav({
 
       {/* Mobile Navigation */}
       <div className="lg:hidden">
-        <div className="rounded-2xl border border-border/40 bg-card/50 p-2.5 backdrop-blur-xl shadow-lg shadow-black/5">
+        <div className="rounded-2xl border border-border/40 bg-card/50 p-2.5 shadow-lg shadow-black/5 backdrop-blur-xl">
           <div className="mb-2 flex items-center justify-between px-2">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
                 Settings
               </p>
+
               <p className="mt-0.5 text-[11px] text-muted-foreground/70">
                 Choose a section
               </p>
@@ -306,19 +368,27 @@ function SectionNav({
               variant="outline"
               className="border-primary/20 bg-primary/5 text-primary"
             >
-              {sections.find((s) => s.id === activeSection)?.label}
+              {
+                sections.find(
+                  (section) =>
+                    section.id === activeSection
+                )?.label
+              }
             </Badge>
           </div>
 
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
             {sections.map((section) => {
-              const isActive = activeSection === section.id;
+              const isActive =
+                activeSection === section.id;
 
               return (
                 <button
                   key={section.id}
                   type="button"
-                  onClick={() => onSectionChange(section.id)}
+                  onClick={() =>
+                    onSectionChange(section.id)
+                  }
                   className={cn(
                     'flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-all',
                     isActive
@@ -347,7 +417,7 @@ interface GlassSwitchProps {
 function GlassSwitch({
   checked,
   onChange,
-  disabled,
+  disabled = false,
 }: GlassSwitchProps) {
   return (
     <button
@@ -362,13 +432,16 @@ function GlassSwitch({
         checked
           ? 'bg-primary shadow-lg shadow-primary/25'
           : 'bg-muted/80 backdrop-blur-md',
-        disabled && 'cursor-not-allowed opacity-50'
+        disabled &&
+          'cursor-not-allowed opacity-50'
       )}
     >
       <span
         className={cn(
           'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out',
-          checked ? 'translate-x-5' : 'translate-x-0'
+          checked
+            ? 'translate-x-5'
+            : 'translate-x-0'
         )}
       />
     </button>
@@ -403,7 +476,10 @@ function SettingsCard({
         </div>
 
         <div className="min-w-0">
-          <h2 className="text-base font-bold sm:text-lg">{title}</h2>
+          <h2 className="text-base font-bold sm:text-lg">
+            {title}
+          </h2>
+
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {description}
           </p>
@@ -439,127 +515,110 @@ function SettingRow({
   return (
     <div className="flex flex-col gap-3 rounded-xl px-2 py-4 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between sm:px-3">
       <div className="min-w-0">
-        <p className="text-sm font-semibold">{title}</p>
+        <p className="text-sm font-semibold">
+          {title}
+        </p>
+
         <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted-foreground">
           {description}
         </p>
       </div>
 
-      <div className="shrink-0 self-end sm:self-auto">{children}</div>
+      <div className="shrink-0 self-end sm:self-auto">
+        {children}
+      </div>
     </div>
   );
 }
 
 // ============================================
-// CONTENT COMPONENT
+// CONTENT
 // ============================================
 
 function SettingsContent() {
   const router = useRouter();
-  const { user, signOut, loading: authLoading } = useAuth();
-  const { addError, addSuccess } = useToast();
-  const { theme, color, setTheme, setColor } = useTheme();
 
-  const supabase = useMemo(() => createClient(), []);
+  const {
+    user,
+    signOut,
+    loading: authLoading,
+  } = useAuth();
+
+  const {
+    addError,
+    addSuccess,
+  } = useToast();
+
+  const {
+    theme,
+    color,
+    setTheme,
+    setColor,
+  } = useTheme();
+
+  const supabase = useMemo(
+    () => createClient(),
+    []
+  );
 
   // ============================================
   // STATE
   // ============================================
 
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [activeSection, setActiveSection] = useState('profile');
+  const [profile, setProfile] =
+    useState<Profile | null>(null);
 
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  const [passwordData, setPasswordData] = useState<PasswordData>({
-    current_password: '',
-    new_password: '',
-    confirm_password: '',
-  });
-
-  const [isChangingPassword, setIsChangingPassword] = useState(false);
-  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
-  const [hasChanges, setHasChanges] = useState(false);
-  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [settings, setSettings] =
+    useState<SettingsState>(DEFAULT_SETTINGS);
 
   const [originalSettings, setOriginalSettings] =
-    useState<Partial<SettingsState>>({
-      full_name: '',
-      username: '',
-      bio: '',
-      country: '',
-      city: '',
-      experience_level: '',
-      current_occupation: '',
-      employer: '',
-      highest_education: '',
-      field_of_study: '',
-      school: '',
-      linkedin_url: '',
-      github_url: '',
-      website_url: '',
-      languages: [],
-      skills: [],
-      interests: [],
-      email_notifications: true,
-      job_alerts: true,
-      is_public: true,
-      opt_in_talent_pool: false,
-      theme_mode: 'system',
-      accent_color: 'blue',
+    useState<SettingsState>(DEFAULT_SETTINGS);
+
+  const [isLoading, setIsLoading] =
+    useState(true);
+
+  const [isSaving, setIsSaving] =
+    useState(false);
+
+  const [isRefreshing, setIsRefreshing] =
+    useState(false);
+
+  const [hasChanges, setHasChanges] =
+    useState(false);
+
+  const [activeSection, setActiveSection] =
+    useState('profile');
+
+  const [showPassword, setShowPassword] =
+    useState(false);
+
+  const [showNewPassword, setShowNewPassword] =
+    useState(false);
+
+  const [showConfirmPassword, setShowConfirmPassword] =
+    useState(false);
+
+  const [passwordData, setPasswordData] =
+    useState<PasswordData>({
+      current_password: '',
+      new_password: '',
+      confirm_password: '',
     });
 
-  const [settings, setSettings] = useState<SettingsState>({
-    full_name: '',
-    username: '',
-    email: '',
-    bio: '',
-    country: '',
-    city: '',
-    experience_level: '',
-    current_occupation: '',
-    employer: '',
-    highest_education: '',
-    field_of_study: '',
-    school: '',
-    linkedin_url: '',
-    github_url: '',
-    website_url: '',
-    languages: [],
-    skills: [],
-    interests: [],
-    email_notifications: true,
-    job_alerts: true,
-    marketing_emails: false,
-    application_updates: true,
-    saved_job_alerts: true,
-    talent_pool_invites: true,
-    academy_updates: true,
-    is_public: true,
-    opt_in_talent_pool: false,
-    show_email: false,
-    show_location: true,
-    show_experience: true,
-    show_skills: true,
-    two_factor_enabled: false,
-    session_timeout: '24h',
-    login_alerts: true,
-    device_management: true,
-    theme_mode: 'system',
-    accent_color: 'blue',
-    font_size: 'medium',
-    compact_view: false,
-    language: 'en',
-    timezone: 'UTC',
-    date_format: 'MM/DD/YYYY',
-    currency: 'USD',
-  });
+  const [isChangingPassword, setIsChangingPassword] =
+    useState(false);
+
+  const [isDeletingAccount, setIsDeletingAccount] =
+    useState(false);
+
+  const [showDeleteConfirm, setShowDeleteConfirm] =
+    useState(false);
+
+  const [deleteConfirmText, setDeleteConfirmText] =
+    useState('');
+
+  const [showSaveDialog, setShowSaveDialog] =
+    useState(false);
 
   // ============================================
   // NAVIGATION SECTIONS
@@ -606,7 +665,9 @@ function SettingsContent() {
       {
         id: 'danger',
         label: 'Danger Zone',
-        icon: <AlertTriangle className="h-4 w-4 text-destructive" />,
+        icon: (
+          <AlertTriangle className="h-4 w-4 text-destructive" />
+        ),
         description: 'Account deletion',
       },
     ],
@@ -617,164 +678,313 @@ function SettingsContent() {
   // FETCH PROFILE
   // ============================================
 
-  const fetchProfile = useCallback(async () => {
-    if (!user) return;
+  const fetchProfile = useCallback(
+    async (refresh = false) => {
+      if (!user) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+        return;
+      }
 
-    setIsLoading(true);
+      if (refresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
 
-    try {
-      const { data: profileData, error: profileError } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single();
+      try {
+        const {
+          data,
+          error,
+        } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .maybeSingle();
 
-      if (profileError) throw profileError;
+        if (error) {
+          throw error;
+        }
 
-      setProfile(profileData);
+        if (!data) {
+          console.warn(
+            'No profile found for user:',
+            user.id
+          );
 
-      if (profileData) {
-        const newSettings = {
-          ...settings,
-          full_name: profileData.full_name || '',
-          username: profileData.username || '',
-          email: user.email || '',
-          bio: profileData.bio || '',
-          country: profileData.country || '',
-          city: profileData.city || '',
-          experience_level: profileData.experience_level || '',
-          current_occupation: profileData.current_occupation || '',
-          employer: profileData.employer || '',
-          highest_education: profileData.highest_education || '',
-          field_of_study: profileData.field_of_study || '',
-          school: profileData.school || '',
-          linkedin_url: profileData.linkedin_url || '',
-          github_url: profileData.github_url || '',
-          website_url: profileData.website_url || '',
-          languages: profileData.languages || [],
-          skills: profileData.skills || [],
-          interests: profileData.interests || [],
-          email_notifications: profileData.email_notifications !== false,
-          job_alerts: profileData.job_alerts !== false,
-          is_public: profileData.is_public !== false,
-          opt_in_talent_pool: profileData.opt_in_talent_pool || false,
-          theme_mode: theme || 'system',
-          accent_color: color || 'blue',
+          setProfile(null);
+          setIsLoading(false);
+          setIsRefreshing(false);
+
+          addError(
+            'Your profile could not be found. Please complete your profile first.'
+          );
+
+          return;
+        }
+
+        const profileData =
+          data as Profile;
+
+        setProfile(profileData);
+
+        const loadedSettings: SettingsState = {
+          full_name:
+            profileData.full_name || '',
+
+          username:
+            profileData.username || '',
+
+          email:
+            user.email || '',
+
+          bio:
+            profileData.bio || '',
+
+          country:
+            profileData.country || '',
+
+          city:
+            profileData.city || '',
+
+          experience_level:
+            profileData.experience_level || '',
+
+          current_occupation:
+            profileData.current_occupation || '',
+
+          employer:
+            profileData.employer || '',
+
+          highest_education:
+            profileData.highest_education || '',
+
+          field_of_study:
+            profileData.field_of_study || '',
+
+          school:
+            profileData.school || '',
+
+          linkedin_url:
+            profileData.linkedin_url || '',
+
+          github_url:
+            profileData.github_url || '',
+
+          website_url:
+            profileData.website_url || '',
+
+          languages:
+            Array.isArray(profileData.languages)
+              ? profileData.languages
+              : [],
+
+          skills:
+            Array.isArray(profileData.skills)
+              ? profileData.skills
+              : [],
+
+          interests:
+            Array.isArray(profileData.interests)
+              ? profileData.interests
+              : [],
+
+          email_notifications:
+            profileData.email_notifications !== false,
+
+          job_alerts:
+            profileData.job_alerts !== false,
+
+          marketing_emails:
+            profileData.marketing_emails === true,
+
+          application_updates:
+            profileData.application_updates !== false,
+
+          saved_job_alerts:
+            profileData.saved_job_alerts !== false,
+
+          talent_pool_invites:
+            profileData.talent_pool_invites !== false,
+
+          academy_updates:
+            profileData.academy_updates !== false,
+
+          is_public:
+            profileData.is_public !== false,
+
+          opt_in_talent_pool:
+            profileData.opt_in_talent_pool === true,
+
+          show_email:
+            profileData.show_email === true,
+
+          show_location:
+            profileData.show_location !== false,
+
+          show_experience:
+            profileData.show_experience !== false,
+
+          show_skills:
+            profileData.show_skills !== false,
+
+          two_factor_enabled:
+            profileData.two_factor_enabled === true,
+
+          session_timeout:
+            profileData.session_timeout ||
+            '24h',
+
+          login_alerts:
+            profileData.login_alerts !== false,
+
+          device_management:
+            profileData.device_management !== false,
+
+          theme_mode:
+            profileData.theme_mode ||
+            theme ||
+            'system',
+
+          accent_color:
+            profileData.accent_color ||
+            color ||
+            'blue',
+
+          font_size:
+            profileData.font_size ||
+            'medium',
+
+          compact_view:
+            profileData.compact_view === true,
+
+          language:
+            profileData.language ||
+            'en',
+
+          timezone:
+            profileData.timezone ||
+            'UTC',
+
+          date_format:
+            profileData.date_format ||
+            'MM/DD/YYYY',
+
+          currency:
+            profileData.currency ||
+            'USD',
         };
 
-        setSettings((prev) => ({ ...prev, ...newSettings }));
-        setOriginalSettings(newSettings);
+        setSettings(loadedSettings);
+        setOriginalSettings(loadedSettings);
+        setHasChanges(false);
+
+        // Synchronize theme provider with saved profile settings.
+        if (
+          loadedSettings.theme_mode &&
+          loadedSettings.theme_mode !== theme
+        ) {
+          setTheme(
+            loadedSettings.theme_mode
+          );
+        }
+
+        if (
+          loadedSettings.accent_color &&
+          loadedSettings.accent_color !== color &&
+          typeof setColor === 'function'
+        ) {
+          setColor(
+            loadedSettings.accent_color as any
+          );
+        }
+      } catch (error: unknown) {
+        console.error(
+          'Error fetching profile:',
+          error
+        );
+
+        addError(
+          error instanceof Error
+            ? error.message
+            : 'Failed to load your settings.'
+        );
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
       }
-    } catch (error: unknown) {
-      console.error('Error fetching profile:', error);
-      addError('Failed to load settings');
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [user, supabase, addError, settings, theme, color]);
+    },
+    [
+      user,
+      supabase,
+      addError,
+      theme,
+      color,
+      setTheme,
+      setColor,
+    ]
+  );
+
+  // ============================================
+  // INITIAL FETCH
+  // ============================================
 
   useEffect(() => {
-    if (user) {
+    if (!authLoading) {
       fetchProfile();
     }
-  }, [user, fetchProfile]);
+  }, [
+    authLoading,
+    fetchProfile,
+  ]);
 
   // ============================================
   // TRACK CHANGES
   // ============================================
 
   useEffect(() => {
-    if (
-      profile &&
-      originalSettings &&
-      Object.keys(originalSettings).length > 0
-    ) {
-      const currentProfileSettings = {
-        full_name: settings.full_name,
-        username: settings.username,
-        bio: settings.bio,
-        country: settings.country,
-        city: settings.city,
-        experience_level: settings.experience_level,
-        current_occupation: settings.current_occupation,
-        employer: settings.employer,
-        highest_education: settings.highest_education,
-        field_of_study: settings.field_of_study,
-        school: settings.school,
-        linkedin_url: settings.linkedin_url,
-        github_url: settings.github_url,
-        website_url: settings.website_url,
-        languages: settings.languages,
-        skills: settings.skills,
-        interests: settings.interests,
-        email_notifications: settings.email_notifications,
-        job_alerts: settings.job_alerts,
-        is_public: settings.is_public,
-        opt_in_talent_pool: settings.opt_in_talent_pool,
-        theme_mode: settings.theme_mode,
-        accent_color: settings.accent_color,
-      };
-
-      const originalProfileSettings = {
-        full_name: originalSettings.full_name || '',
-        username: originalSettings.username || '',
-        bio: originalSettings.bio || '',
-        country: originalSettings.country || '',
-        city: originalSettings.city || '',
-        experience_level: originalSettings.experience_level || '',
-        current_occupation: originalSettings.current_occupation || '',
-        employer: originalSettings.employer || '',
-        highest_education: originalSettings.highest_education || '',
-        field_of_study: originalSettings.field_of_study || '',
-        school: originalSettings.school || '',
-        linkedin_url: originalSettings.linkedin_url || '',
-        github_url: originalSettings.github_url || '',
-        website_url: originalSettings.website_url || '',
-        languages: originalSettings.languages || [],
-        skills: originalSettings.skills || [],
-        interests: originalSettings.interests || [],
-        email_notifications:
-          originalSettings.email_notifications ?? true,
-        job_alerts: originalSettings.job_alerts ?? true,
-        is_public: originalSettings.is_public ?? true,
-        opt_in_talent_pool:
-          originalSettings.opt_in_talent_pool ?? false,
-        theme_mode: originalSettings.theme_mode || 'system',
-        accent_color: originalSettings.accent_color || 'blue',
-      };
-
-      const changes =
-        JSON.stringify(currentProfileSettings) !==
-        JSON.stringify(originalProfileSettings);
-
-      setHasChanges(changes);
+    if (isLoading) {
+      return;
     }
-  }, [settings, profile, originalSettings]);
+
+    const changed =
+      JSON.stringify(settings) !==
+      JSON.stringify(originalSettings);
+
+    setHasChanges(changed);
+  }, [
+    settings,
+    originalSettings,
+    isLoading,
+  ]);
 
   // ============================================
-  // HANDLE CHANGES
+  // HANDLE SETTINGS CHANGE
   // ============================================
 
-  const handleChange = <K extends keyof SettingsState>(
+  const handleChange = <
+    K extends keyof SettingsState
+  >(
     field: K,
     value: SettingsState[K]
   ) => {
-    setSettings((prev) => ({
-      ...prev,
+    setSettings((previous) => ({
+      ...previous,
       [field]: value,
     }));
 
     if (field === 'theme_mode') {
-      const themeMode = value as 'light' | 'dark' | 'system';
-      setTheme(themeMode);
+      setTheme(
+        value as ThemeMode
+      );
     }
 
     if (field === 'accent_color') {
-      const accentColor = value as string;
-
-      if (accentColor && typeof setColor === 'function') {
-        setColor(accentColor as any);
+      if (
+        value &&
+        typeof setColor === 'function'
+      ) {
+        setColor(value as any);
       }
     }
   };
@@ -784,79 +994,202 @@ function SettingsContent() {
   // ============================================
 
   const handleSaveSettings = async () => {
-    if (!user) return;
+    if (!user) {
+      addError(
+        'You must be signed in to save settings.'
+      );
+      return;
+    }
 
     setShowSaveDialog(false);
     setIsSaving(true);
 
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          full_name: settings.full_name,
-          username: settings.username,
-          bio: settings.bio,
-          country: settings.country,
-          city: settings.city,
-          experience_level: settings.experience_level,
-          current_occupation: settings.current_occupation,
-          employer: settings.employer,
-          highest_education: settings.highest_education,
-          field_of_study: settings.field_of_study,
-          school: settings.school,
-          linkedin_url: settings.linkedin_url,
-          github_url: settings.github_url,
-          website_url: settings.website_url,
-          languages: settings.languages,
-          skills: settings.skills,
-          interests: settings.interests,
-          email_notifications: settings.email_notifications,
-          job_alerts: settings.job_alerts,
-          is_public: settings.is_public,
-          opt_in_talent_pool: settings.opt_in_talent_pool,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', user.id);
+      const updatePayload = {
+        full_name:
+          settings.full_name.trim(),
 
-      if (error) throw error;
+        username:
+          settings.username.trim(),
+
+        bio:
+          settings.bio.trim(),
+
+        country:
+          settings.country.trim(),
+
+        city:
+          settings.city.trim(),
+
+        experience_level:
+          settings.experience_level,
+
+        current_occupation:
+          settings.current_occupation.trim(),
+
+        employer:
+          settings.employer.trim(),
+
+        highest_education:
+          settings.highest_education,
+
+        field_of_study:
+          settings.field_of_study.trim(),
+
+        school:
+          settings.school.trim(),
+
+        linkedin_url:
+          settings.linkedin_url.trim(),
+
+        github_url:
+          settings.github_url.trim(),
+
+        website_url:
+          settings.website_url.trim(),
+
+        languages:
+          settings.languages,
+
+        skills:
+          settings.skills,
+
+        interests:
+          settings.interests,
+
+        // Notifications
+        email_notifications:
+          settings.email_notifications,
+
+        job_alerts:
+          settings.job_alerts,
+
+        marketing_emails:
+          settings.marketing_emails,
+
+        application_updates:
+          settings.application_updates,
+
+        saved_job_alerts:
+          settings.saved_job_alerts,
+
+        talent_pool_invites:
+          settings.talent_pool_invites,
+
+        academy_updates:
+          settings.academy_updates,
+
+        // Privacy
+        is_public:
+          settings.is_public,
+
+        opt_in_talent_pool:
+          settings.opt_in_talent_pool,
+
+        show_email:
+          settings.show_email,
+
+        show_location:
+          settings.show_location,
+
+        show_experience:
+          settings.show_experience,
+
+        show_skills:
+          settings.show_skills,
+
+        // Security
+        two_factor_enabled:
+          settings.two_factor_enabled,
+
+        session_timeout:
+          settings.session_timeout,
+
+        login_alerts:
+          settings.login_alerts,
+
+        device_management:
+          settings.device_management,
+
+        // Appearance
+        theme_mode:
+          settings.theme_mode,
+
+        accent_color:
+          settings.accent_color,
+
+        font_size:
+          settings.font_size,
+
+        compact_view:
+          settings.compact_view,
+
+        // Regional
+        language:
+          settings.language,
+
+        timezone:
+          settings.timezone,
+
+        date_format:
+          settings.date_format,
+
+        currency:
+          settings.currency,
+
+        updated_at:
+          new Date().toISOString(),
+      };
+
+      const {
+        data,
+        error,
+      } = await supabase
+        .from('profiles')
+        .update(updatePayload)
+        .eq('id', user.id)
+        .select('*')
+        .single();
+
+      if (error) {
+        throw error;
+      }
+
+      if (data) {
+        setProfile(data as Profile);
+      }
 
       setOriginalSettings({
-        full_name: settings.full_name,
-        username: settings.username,
-        bio: settings.bio,
-        country: settings.country,
-        city: settings.city,
-        experience_level: settings.experience_level,
-        current_occupation: settings.current_occupation,
-        employer: settings.employer,
-        highest_education: settings.highest_education,
-        field_of_study: settings.field_of_study,
-        school: settings.school,
-        linkedin_url: settings.linkedin_url,
-        github_url: settings.github_url,
-        website_url: settings.website_url,
-        languages: settings.languages,
-        skills: settings.skills,
-        interests: settings.interests,
-        email_notifications: settings.email_notifications,
-        job_alerts: settings.job_alerts,
-        is_public: settings.is_public,
-        opt_in_talent_pool: settings.opt_in_talent_pool,
-        theme_mode: settings.theme_mode,
-        accent_color: settings.accent_color,
-      });
-
-      setProfile({
-        ...profile,
         ...settings,
-      } as Profile);
+      });
 
       setHasChanges(false);
 
-      addSuccess('Settings updated successfully! 🎉');
+      // Keep theme provider synchronized.
+      setTheme(settings.theme_mode);
+
+      if (
+        typeof setColor === 'function'
+      ) {
+        setColor(
+          settings.accent_color as any
+        );
+      }
+
+      addSuccess(
+        'Settings updated successfully! 🎉'
+      );
     } catch (error: unknown) {
-      console.error('Error updating settings:', error);
-      addError('Failed to update settings');
+      console.error(
+        'Error updating settings:',
+        error
+      );
+
+      addError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to update your settings.'
+      );
     } finally {
       setIsSaving(false);
     }
@@ -867,34 +1200,91 @@ function SettingsContent() {
   // ============================================
 
   const handlePasswordChange = async (
-    e: React.FormEvent
+    event: React.FormEvent
   ) => {
-    e.preventDefault();
+    event.preventDefault();
+
+    if (!user?.email) {
+      addError(
+        'Unable to identify your account email.'
+      );
+      return;
+    }
+
+    if (
+      !passwordData.current_password ||
+      !passwordData.new_password ||
+      !passwordData.confirm_password
+    ) {
+      addError(
+        'Please complete all password fields.'
+      );
+      return;
+    }
+
+    if (
+      passwordData.new_password.length < 8
+    ) {
+      addError(
+        'New password must be at least 8 characters.'
+      );
+      return;
+    }
 
     if (
       passwordData.new_password !==
       passwordData.confirm_password
     ) {
-      addError('New passwords do not match');
+      addError(
+        'New passwords do not match.'
+      );
       return;
     }
 
-    if (passwordData.new_password.length < 8) {
-      addError('Password must be at least 8 characters');
+    if (
+      passwordData.current_password ===
+      passwordData.new_password
+    ) {
+      addError(
+        'Your new password must be different from your current password.'
+      );
       return;
     }
 
     setIsChangingPassword(true);
 
     try {
-      const { error } =
-        await supabase.auth.updateUser({
-          password: passwordData.new_password,
-        });
+      // Verify the current password first.
+      const {
+        error: verifyError,
+      } = await supabase.auth.signInWithPassword(
+        {
+          email: user.email,
+          password:
+            passwordData.current_password,
+        }
+      );
 
-      if (error) throw error;
+      if (verifyError) {
+        throw new Error(
+          'Current password is incorrect.'
+        );
+      }
 
-      addSuccess('Password updated successfully!');
+      const {
+        error: updateError,
+      } = await supabase.auth.updateUser({
+        password:
+          passwordData.new_password,
+      });
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      addSuccess(
+        'Password updated successfully!'
+      );
 
       setPasswordData({
         current_password: '',
@@ -902,8 +1292,16 @@ function SettingsContent() {
         confirm_password: '',
       });
     } catch (error: unknown) {
-      console.error('Error updating password:', error);
-      addError('Failed to update password');
+      console.error(
+        'Error updating password:',
+        error
+      );
+
+      addError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to update password.'
+      );
     } finally {
       setIsChangingPassword(false);
     }
@@ -914,38 +1312,61 @@ function SettingsContent() {
   // ============================================
 
   const handleDeleteAccount = async () => {
-    if (deleteConfirmText !== 'DELETE') {
-      addError('Please type DELETE to confirm');
+    if (!user) {
+      addError(
+        'You must be signed in to delete your account.'
+      );
+      return;
+    }
+
+    if (
+      deleteConfirmText !== 'DELETE'
+    ) {
+      addError(
+        'Please type DELETE to confirm.'
+      );
       return;
     }
 
     setIsDeletingAccount(true);
 
     try {
-      const { error: deleteError } =
-        await supabase
-          .from('profiles')
-          .delete()
-          .eq('id', user?.id);
+      const {
+        error: deleteError,
+      } = await supabase
+        .from('profiles')
+        .delete()
+        .eq('id', user.id);
 
-      if (deleteError) throw deleteError;
+      if (deleteError) {
+        throw deleteError;
+      }
 
       await signOut();
 
-      addSuccess('Account deleted successfully');
+      addSuccess(
+        'Account deleted successfully.'
+      );
 
-      setTimeout(() => {
-        router.push('/');
-      }, 1500);
+      router.push('/');
     } catch (error: unknown) {
-      console.error('Error deleting account:', error);
-      addError('Failed to delete account');
+      console.error(
+        'Error deleting account:',
+        error
+      );
+
+      addError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to delete account.'
+      );
+
       setIsDeletingAccount(false);
     }
   };
 
   // ============================================
-  // LOADING STATE
+  // LOADING
   // ============================================
 
   if (isLoading || authLoading) {
@@ -955,6 +1376,7 @@ function SettingsContent() {
           <div className="flex flex-col gap-4 border-b border-border/30 pb-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-3">
               <Skeleton className="h-9 w-56 rounded-xl bg-card/60" />
+
               <Skeleton className="h-4 w-80 rounded-lg bg-card/40" />
             </div>
 
@@ -980,15 +1402,14 @@ function SettingsContent() {
       {/* Ambient background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute -right-40 -top-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
+
         <div className="absolute -left-40 top-1/3 h-96 w-96 rounded-full bg-accent/10 blur-3xl" />
+
         <div className="absolute bottom-[-12rem] right-1/3 h-96 w-96 rounded-full bg-primary/5 blur-3xl" />
       </div>
 
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        {/* ============================================
-            HEADER
-        ============================================ */}
-
+        {/* HEADER */}
         <header className="relative mb-6 rounded-2xl border border-border/30 bg-card/30 p-5 backdrop-blur-xl sm:mb-8 sm:p-6">
           <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
             <div className="flex items-start gap-3">
@@ -1013,13 +1434,14 @@ function SettingsContent() {
                 </div>
 
                 <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                  Customize your profile, notifications, privacy,
-                  security, appearance, and regional preferences.
+                  Customize your profile,
+                  notifications, privacy,
+                  security, appearance,
+                  and regional preferences.
                 </p>
               </div>
             </div>
 
-            {/* Header actions */}
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
               <TooltipProvider>
                 <Tooltip>
@@ -1028,9 +1450,7 @@ function SettingsContent() {
                       variant="outline"
                       size="sm"
                       onClick={() => {
-                        setIsRefreshing(true);
-                        fetchProfile();
-                        addSuccess('Settings refreshed');
+                        fetchProfile(true);
                       }}
                       disabled={isRefreshing}
                       className="h-10 w-full gap-2 rounded-xl sm:w-auto"
@@ -1040,6 +1460,7 @@ function SettingsContent() {
                       ) : (
                         <RefreshCw className="h-4 w-4" />
                       )}
+
                       Refresh
                     </Button>
                   </TooltipTrigger>
@@ -1051,8 +1472,13 @@ function SettingsContent() {
               </TooltipProvider>
 
               <Button
-                onClick={() => setShowSaveDialog(true)}
-                disabled={isSaving || !hasChanges}
+                onClick={() =>
+                  setShowSaveDialog(true)
+                }
+                disabled={
+                  isSaving ||
+                  !hasChanges
+                }
                 className="h-10 w-full rounded-xl px-5 shadow-lg shadow-primary/20 transition-all hover:shadow-primary/30 sm:w-auto"
               >
                 {isSaving ? (
@@ -1071,10 +1497,7 @@ function SettingsContent() {
           </div>
         </header>
 
-        {/* ============================================
-            MOBILE NAVIGATION
-        ============================================ */}
-
+        {/* MOBILE NAVIGATION */}
         <div className="mb-6 lg:hidden">
           <SectionNav
             sections={sections}
@@ -1083,12 +1506,9 @@ function SettingsContent() {
           />
         </div>
 
-        {/* ============================================
-            MAIN LAYOUT
-        ============================================ */}
-
+        {/* MAIN LAYOUT */}
         <div className="grid items-start gap-6 lg:grid-cols-4 xl:gap-8">
-          {/* Desktop sidebar */}
+          {/* SIDEBAR */}
           <aside className="hidden lg:col-span-1 lg:block">
             <SectionNav
               sections={sections}
@@ -1097,30 +1517,36 @@ function SettingsContent() {
             />
           </aside>
 
-          {/* Main content */}
+          {/* MAIN */}
           <main className="min-w-0 lg:col-span-3">
-            {/* ============================================
+            {/* ========================================
                 PROFILE
-            ============================================ */}
+            ======================================== */}
 
             {activeSection === 'profile' && (
               <div className="space-y-6">
                 <SettingsCard
-                  icon={<User className="h-5 w-5" />}
+                  icon={
+                    <User className="h-5 w-5" />
+                  }
                   title="Personal Information"
                   description="Manage your identity and the professional information associated with your account."
                 >
                   <div className="space-y-5">
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="space-y-2">
-                        <FieldLabel>Full Name</FieldLabel>
+                        <FieldLabel>
+                          Full Name
+                        </FieldLabel>
 
                         <Input
-                          value={settings.full_name}
-                          onChange={(e) =>
+                          value={
+                            settings.full_name
+                          }
+                          onChange={(event) =>
                             handleChange(
                               'full_name',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           placeholder="Your full name"
@@ -1129,14 +1555,18 @@ function SettingsContent() {
                       </div>
 
                       <div className="space-y-2">
-                        <FieldLabel>Username</FieldLabel>
+                        <FieldLabel>
+                          Username
+                        </FieldLabel>
 
                         <Input
-                          value={settings.username}
-                          onChange={(e) =>
+                          value={
+                            settings.username
+                          }
+                          onChange={(event) =>
                             handleChange(
                               'username',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           placeholder="username"
@@ -1146,7 +1576,9 @@ function SettingsContent() {
                     </div>
 
                     <div className="space-y-2">
-                      <FieldLabel>Email Address</FieldLabel>
+                      <FieldLabel>
+                        Email Address
+                      </FieldLabel>
 
                       <Input
                         value={settings.email}
@@ -1155,20 +1587,23 @@ function SettingsContent() {
                       />
 
                       <p className="text-[11px] leading-relaxed text-muted-foreground/70">
-                        Email addresses are tied to your primary
-                        authentication provider.
+                        Your email is managed by
+                        your authentication
+                        provider.
                       </p>
                     </div>
 
                     <div className="space-y-2">
-                      <FieldLabel>Bio</FieldLabel>
+                      <FieldLabel>
+                        Bio
+                      </FieldLabel>
 
                       <textarea
                         value={settings.bio}
-                        onChange={(e) =>
+                        onChange={(event) =>
                           handleChange(
                             'bio',
-                            e.target.value
+                            event.target.value
                           )
                         }
                         className="min-h-[120px] w-full resize-y rounded-xl border border-border/50 bg-background/50 px-3.5 py-3 text-sm outline-none transition-all placeholder:text-muted-foreground/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
@@ -1178,17 +1613,21 @@ function SettingsContent() {
 
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="space-y-2">
-                        <FieldLabel>Country</FieldLabel>
+                        <FieldLabel>
+                          Country
+                        </FieldLabel>
 
                         <div className="relative">
                           <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
                           <Input
-                            value={settings.country}
-                            onChange={(e) =>
+                            value={
+                              settings.country
+                            }
+                            onChange={(event) =>
                               handleChange(
                                 'country',
-                                e.target.value
+                                event.target.value
                               )
                             }
                             placeholder="e.g. Nigeria"
@@ -1198,14 +1637,18 @@ function SettingsContent() {
                       </div>
 
                       <div className="space-y-2">
-                        <FieldLabel>City</FieldLabel>
+                        <FieldLabel>
+                          City
+                        </FieldLabel>
 
                         <Input
-                          value={settings.city}
-                          onChange={(e) =>
+                          value={
+                            settings.city
+                          }
+                          onChange={(event) =>
                             handleChange(
                               'city',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           placeholder="e.g. Lagos"
@@ -1217,21 +1660,27 @@ function SettingsContent() {
                 </SettingsCard>
 
                 <SettingsCard
-                  icon={<Briefcase className="h-5 w-5" />}
+                  icon={
+                    <Briefcase className="h-5 w-5" />
+                  }
                   title="Professional Experience & Links"
                   description="Detail your current career role, organization, and professional web presence."
                 >
                   <div className="space-y-5">
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="space-y-2">
-                        <FieldLabel>Current Role</FieldLabel>
+                        <FieldLabel>
+                          Current Role
+                        </FieldLabel>
 
                         <Input
-                          value={settings.current_occupation}
-                          onChange={(e) =>
+                          value={
+                            settings.current_occupation
+                          }
+                          onChange={(event) =>
                             handleChange(
                               'current_occupation',
-                              e.target.value
+                              event.target.value
                             )
                           }
                           placeholder="e.g. Frontend Engineer"
@@ -1241,18 +1690,21 @@ function SettingsContent() {
 
                       <div className="space-y-2">
                         <FieldLabel>
-                          Employer / Organization
+                          Employer /
+                          Organization
                         </FieldLabel>
 
                         <div className="relative">
                           <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
                           <Input
-                            value={settings.employer}
-                            onChange={(e) =>
+                            value={
+                              settings.employer
+                            }
+                            onChange={(event) =>
                               handleChange(
                                 'employer',
-                                e.target.value
+                                event.target.value
                               )
                             }
                             placeholder="e.g. Tech Corp"
@@ -1264,17 +1716,21 @@ function SettingsContent() {
 
                     <div className="grid gap-4 md:grid-cols-3">
                       <div className="space-y-2">
-                        <FieldLabel>LinkedIn</FieldLabel>
+                        <FieldLabel>
+                          LinkedIn
+                        </FieldLabel>
 
                         <div className="relative">
                           <FaLinkedin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
                           <Input
-                            value={settings.linkedin_url}
-                            onChange={(e) =>
+                            value={
+                              settings.linkedin_url
+                            }
+                            onChange={(event) =>
                               handleChange(
                                 'linkedin_url',
-                                e.target.value
+                                event.target.value
                               )
                             }
                             placeholder="https://linkedin.com/in/..."
@@ -1284,17 +1740,21 @@ function SettingsContent() {
                       </div>
 
                       <div className="space-y-2">
-                        <FieldLabel>GitHub</FieldLabel>
+                        <FieldLabel>
+                          GitHub
+                        </FieldLabel>
 
                         <div className="relative">
                           <FaGithub className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
                           <Input
-                            value={settings.github_url}
-                            onChange={(e) =>
+                            value={
+                              settings.github_url
+                            }
+                            onChange={(event) =>
                               handleChange(
                                 'github_url',
-                                e.target.value
+                                event.target.value
                               )
                             }
                             placeholder="https://github.com/..."
@@ -1305,18 +1765,21 @@ function SettingsContent() {
 
                       <div className="space-y-2">
                         <FieldLabel>
-                          Website / Portfolio
+                          Website /
+                          Portfolio
                         </FieldLabel>
 
                         <div className="relative">
                           <LinkIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
                           <Input
-                            value={settings.website_url}
-                            onChange={(e) =>
+                            value={
+                              settings.website_url
+                            }
+                            onChange={(event) =>
                               handleChange(
                                 'website_url',
-                                e.target.value
+                                event.target.value
                               )
                             }
                             placeholder="https://yourportfolio.com"
@@ -1327,16 +1790,89 @@ function SettingsContent() {
                     </div>
                   </div>
                 </SettingsCard>
+
+                <SettingsCard
+                  icon={
+                    <Briefcase className="h-5 w-5" />
+                  }
+                  title="Education"
+                  description="Add your educational background and field of study."
+                >
+                  <div className="grid gap-4 md:grid-cols-3">
+                    <div className="space-y-2">
+                      <FieldLabel>
+                        Highest Education
+                      </FieldLabel>
+
+                      <Input
+                        value={
+                          settings.highest_education
+                        }
+                        onChange={(event) =>
+                          handleChange(
+                            'highest_education',
+                            event.target.value
+                          )
+                        }
+                        placeholder="e.g. Bachelor's Degree"
+                        className="h-11 rounded-xl border-border/50 bg-background/50"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <FieldLabel>
+                        Field of Study
+                      </FieldLabel>
+
+                      <Input
+                        value={
+                          settings.field_of_study
+                        }
+                        onChange={(event) =>
+                          handleChange(
+                            'field_of_study',
+                            event.target.value
+                          )
+                        }
+                        placeholder="e.g. Computer Science"
+                        className="h-11 rounded-xl border-border/50 bg-background/50"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <FieldLabel>
+                        School
+                      </FieldLabel>
+
+                      <Input
+                        value={
+                          settings.school
+                        }
+                        onChange={(event) =>
+                          handleChange(
+                            'school',
+                            event.target.value
+                          )
+                        }
+                        placeholder="University / Institution"
+                        className="h-11 rounded-xl border-border/50 bg-background/50"
+                      />
+                    </div>
+                  </div>
+                </SettingsCard>
               </div>
             )}
 
-            {/* ============================================
+            {/* ========================================
                 NOTIFICATIONS
-            ============================================ */}
+            ======================================== */}
 
-            {activeSection === 'notifications' && (
+            {activeSection ===
+              'notifications' && (
               <SettingsCard
-                icon={<Bell className="h-5 w-5" />}
+                icon={
+                  <Bell className="h-5 w-5" />
+                }
                 title="Notification Preferences"
                 description="Control how and when you receive automated platform communications."
               >
@@ -1344,73 +1880,98 @@ function SettingsContent() {
                   {[
                     {
                       key: 'email_notifications',
-                      title: 'Global Email Notifications',
-                      desc: 'Master toggle for all outbound platform email updates',
+                      title:
+                        'Global Email Notifications',
+                      desc:
+                        'Master toggle for all outbound platform email updates',
                     },
                     {
                       key: 'job_alerts',
-                      title: 'Job Alerts & Matches',
-                      desc: 'Direct alerts when jobs matching your background are posted',
+                      title:
+                        'Job Alerts & Matches',
+                      desc:
+                        'Alerts when jobs matching your background are posted',
                     },
                     {
                       key: 'application_updates',
-                      title: 'Application Status Updates',
-                      desc: 'Real-time updates regarding submitted job applications',
+                      title:
+                        'Application Status Updates',
+                      desc:
+                        'Updates regarding submitted job applications',
                     },
                     {
                       key: 'saved_job_alerts',
-                      title: 'Saved Job Changes',
-                      desc: 'Notifications when saved positions expire or change details',
+                      title:
+                        'Saved Job Changes',
+                      desc:
+                        'Notifications when saved positions expire or change',
                     },
                     {
                       key: 'talent_pool_invites',
-                      title: 'Talent Pool Invites',
-                      desc: 'Alerts when recruiters or hiring managers reach out to you',
+                      title:
+                        'Talent Pool Invites',
+                      desc:
+                        'Alerts when recruiters or hiring managers reach out',
                     },
                     {
                       key: 'academy_updates',
-                      title: 'Academy & Learning Content',
-                      desc: 'Digest of new course materials, certifications, and workshops',
+                      title:
+                        'Academy & Learning Content',
+                      desc:
+                        'Updates about courses, certifications, and workshops',
                     },
                     {
                       key: 'marketing_emails',
-                      title: 'Marketing & Newsletter',
-                      desc: 'Occasional emails regarding product feature releases',
+                      title:
+                        'Marketing & Newsletter',
+                      desc:
+                        'Occasional product news and feature announcements',
                     },
-                  ].map(({ key, title, desc }) => (
-                    <SettingRow
-                      key={key}
-                      title={title}
-                      description={desc}
-                    >
-                      <GlassSwitch
-                        checked={
-                          !!settings[
-                            key as keyof SettingsState
-                          ]
-                        }
-                        onChange={() =>
-                          handleChange(
-                            key as keyof SettingsState,
-                            !settings[
-                              key as keyof SettingsState
-                            ]
-                          )
-                        }
-                      />
-                    </SettingRow>
-                  ))}
+                  ].map(
+                    ({
+                      key,
+                      title,
+                      desc,
+                    }) => (
+                      <SettingRow
+                        key={key}
+                        title={title}
+                        description={desc}
+                      >
+                        <GlassSwitch
+                          checked={
+                            Boolean(
+                              settings[
+                                key as keyof SettingsState
+                              ]
+                            )
+                          }
+                          onChange={() =>
+                            handleChange(
+                              key as keyof SettingsState,
+                              !settings[
+                                key as keyof SettingsState
+                              ]
+                            )
+                          }
+                        />
+                      </SettingRow>
+                    )
+                  )}
                 </div>
               </SettingsCard>
             )}
 
-            {/* ============================================
+            {/* ========================================
                 PRIVACY
-            ============================================ */}
+            ======================================== */}
 
-            {activeSection === 'privacy' && (
+            {activeSection ===
+              'privacy' && (
               <SettingsCard
-                icon={<Shield className="h-5 w-5" />}
+                icon={
+                  <Shield className="h-5 w-5" />
+                }
                 title="Privacy & Visibility"
                 description="Control how your profile appears and what information can be discovered by recruiters."
               >
@@ -1418,79 +1979,104 @@ function SettingsContent() {
                   {[
                     {
                       key: 'is_public',
-                      title: 'Public Profile Visibility',
-                      desc: 'Make your profile indexed and accessible via public link',
+                      title:
+                        'Public Profile Visibility',
+                      desc:
+                        'Make your profile accessible through public profile pages',
                     },
                     {
                       key: 'opt_in_talent_pool',
-                      title: 'Opt-in to Talent Pool',
-                      desc: 'Allow verified employers to discover and message your profile directly',
+                      title:
+                        'Opt-in to Talent Pool',
+                      desc:
+                        'Allow verified employers to discover and contact you',
                     },
                     {
                       key: 'show_email',
-                      title: 'Display Email Publicly',
-                      desc: 'Render your email address on your public profile card',
+                      title:
+                        'Display Email Publicly',
+                      desc:
+                        'Show your email address on your public profile',
                     },
                     {
                       key: 'show_location',
-                      title: 'Display Location',
-                      desc: 'Show your city and country details on public cards',
+                      title:
+                        'Display Location',
+                      desc:
+                        'Show your city and country on your public profile',
                     },
                     {
                       key: 'show_experience',
-                      title: 'Display Experience Level',
-                      desc: 'Show career duration and senior status',
+                      title:
+                        'Display Experience Level',
+                      desc:
+                        'Show your professional experience level',
                     },
                     {
                       key: 'show_skills',
-                      title: 'Display Skills Badges',
-                      desc: 'List vetted technical skills on profile searches',
+                      title:
+                        'Display Skills',
+                      desc:
+                        'Show your skills on recruiter searches and profile cards',
                     },
-                  ].map(({ key, title, desc }) => (
-                    <SettingRow
-                      key={key}
-                      title={title}
-                      description={desc}
-                    >
-                      <GlassSwitch
-                        checked={
-                          !!settings[
-                            key as keyof SettingsState
-                          ]
-                        }
-                        onChange={() =>
-                          handleChange(
-                            key as keyof SettingsState,
-                            !settings[
-                              key as keyof SettingsState
-                            ]
-                          )
-                        }
-                      />
-                    </SettingRow>
-                  ))}
+                  ].map(
+                    ({
+                      key,
+                      title,
+                      desc,
+                    }) => (
+                      <SettingRow
+                        key={key}
+                        title={title}
+                        description={desc}
+                      >
+                        <GlassSwitch
+                          checked={
+                            Boolean(
+                              settings[
+                                key as keyof SettingsState
+                              ]
+                            )
+                          }
+                          onChange={() =>
+                            handleChange(
+                              key as keyof SettingsState,
+                              !settings[
+                                key as keyof SettingsState
+                              ]
+                            )
+                          }
+                        />
+                      </SettingRow>
+                    )
+                  )}
                 </div>
               </SettingsCard>
             )}
 
-            {/* ============================================
+            {/* ========================================
                 SECURITY
-            ============================================ */}
+            ======================================== */}
 
-            {activeSection === 'security' && (
+            {activeSection ===
+              'security' && (
               <div className="space-y-6">
                 <SettingsCard
-                  icon={<ShieldCheck className="h-5 w-5" />}
+                  icon={
+                    <ShieldCheck className="h-5 w-5" />
+                  }
                   title="Account Security"
                   description="Manage authentication preferences and session controls."
                 >
                   <div className="space-y-2">
                     <SettingRow
                       title="Two-Factor Authentication (2FA)"
-                      description="Secure your login with TOTP authenticator apps"
+                      description="Enable an additional authentication layer for your account"
                     >
                       <GlassSwitch
-                        checked={settings.two_factor_enabled}
+                        checked={
+                          settings.two_factor_enabled
+                        }
                         onChange={() =>
                           handleChange(
                             'two_factor_enabled',
@@ -1502,10 +2088,12 @@ function SettingsContent() {
 
                     <SettingRow
                       title="New Login Email Alerts"
-                      description="Receive instant alerts when a login occurs from an unfamiliar device"
+                      description="Receive alerts when a new login is detected"
                     >
                       <GlassSwitch
-                        checked={settings.login_alerts}
+                        checked={
+                          settings.login_alerts
+                        }
                         onChange={() =>
                           handleChange(
                             'login_alerts',
@@ -1515,14 +2103,35 @@ function SettingsContent() {
                       />
                     </SettingRow>
 
+                    <SettingRow
+                      title="Device Management"
+                      description="Allow account sessions and trusted devices to be managed"
+                    >
+                      <GlassSwitch
+                        checked={
+                          settings.device_management
+                        }
+                        onChange={() =>
+                          handleChange(
+                            'device_management',
+                            !settings.device_management
+                          )
+                        }
+                      />
+                    </SettingRow>
+
                     <div className="border-t border-border/20 pt-5">
                       <FieldLabel>
-                        Session Timeout Duration
+                        Session Timeout
                       </FieldLabel>
 
                       <Select
-                        value={settings.session_timeout}
-                        onValueChange={(value) =>
+                        value={
+                          settings.session_timeout
+                        }
+                        onValueChange={(
+                          value
+                        ) =>
                           handleChange(
                             'session_timeout',
                             value
@@ -1537,15 +2146,19 @@ function SettingsContent() {
                           <SelectItem value="1h">
                             1 Hour
                           </SelectItem>
+
                           <SelectItem value="6h">
                             6 Hours
                           </SelectItem>
+
                           <SelectItem value="12h">
                             12 Hours
                           </SelectItem>
+
                           <SelectItem value="24h">
-                            24 Hours (Default)
+                            24 Hours
                           </SelectItem>
+
                           <SelectItem value="7d">
                             7 Days
                           </SelectItem>
@@ -1556,12 +2169,16 @@ function SettingsContent() {
                 </SettingsCard>
 
                 <SettingsCard
-                  icon={<Key className="h-5 w-5" />}
+                  icon={
+                    <Key className="h-5 w-5" />
+                  }
                   title="Update Password"
                   description="Keep your account protected with a strong and unique password."
                 >
                   <form
-                    onSubmit={handlePasswordChange}
+                    onSubmit={
+                      handlePasswordChange
+                    }
                     className="space-y-5"
                   >
                     <div className="space-y-2">
@@ -1579,12 +2196,17 @@ function SettingsContent() {
                           value={
                             passwordData.current_password
                           }
-                          onChange={(e) =>
-                            setPasswordData((prev) => ({
-                              ...prev,
-                              current_password:
-                                e.target.value,
-                            }))
+                          onChange={(
+                            event
+                          ) =>
+                            setPasswordData(
+                              (previous) => ({
+                                ...previous,
+                                current_password:
+                                  event.target
+                                    .value,
+                              })
+                            )
                           }
                           placeholder="••••••••"
                           className="h-11 rounded-xl border-border/50 bg-background/50 pr-10"
@@ -1594,10 +2216,11 @@ function SettingsContent() {
                           type="button"
                           onClick={() =>
                             setShowPassword(
-                              !showPassword
+                              (value) =>
+                                !value
                             )
                           }
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                         >
                           {showPassword ? (
                             <EyeOff className="h-4 w-4" />
@@ -1617,19 +2240,24 @@ function SettingsContent() {
                         <div className="relative">
                           <Input
                             type={
-                              showConfirmPassword
+                              showNewPassword
                                 ? 'text'
                                 : 'password'
                             }
                             value={
                               passwordData.new_password
                             }
-                            onChange={(e) =>
-                              setPasswordData((prev) => ({
-                                ...prev,
-                                new_password:
-                                  e.target.value,
-                              }))
+                            onChange={(
+                              event
+                            ) =>
+                              setPasswordData(
+                                (previous) => ({
+                                  ...previous,
+                                  new_password:
+                                    event.target
+                                      .value,
+                                })
+                              )
                             }
                             placeholder="At least 8 characters"
                             className="h-11 rounded-xl border-border/50 bg-background/50 pr-10"
@@ -1638,13 +2266,14 @@ function SettingsContent() {
                           <button
                             type="button"
                             onClick={() =>
-                              setShowConfirmPassword(
-                                !showConfirmPassword
+                              setShowNewPassword(
+                                (value) =>
+                                  !value
                               )
                             }
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                           >
-                            {showConfirmPassword ? (
+                            {showNewPassword ? (
                               <EyeOff className="h-4 w-4" />
                             ) : (
                               <Eye className="h-4 w-4" />
@@ -1658,28 +2287,58 @@ function SettingsContent() {
                           Confirm New Password
                         </FieldLabel>
 
-                        <Input
-                          type="password"
-                          value={
-                            passwordData.confirm_password
-                          }
-                          onChange={(e) =>
-                            setPasswordData((prev) => ({
-                              ...prev,
-                              confirm_password:
-                                e.target.value,
-                            }))
-                          }
-                          placeholder="Re-enter new password"
-                          className="h-11 rounded-xl border-border/50 bg-background/50"
-                        />
+                        <div className="relative">
+                          <Input
+                            type={
+                              showConfirmPassword
+                                ? 'text'
+                                : 'password'
+                            }
+                            value={
+                              passwordData.confirm_password
+                            }
+                            onChange={(
+                              event
+                            ) =>
+                              setPasswordData(
+                                (previous) => ({
+                                  ...previous,
+                                  confirm_password:
+                                    event.target
+                                      .value,
+                                })
+                              )
+                            }
+                            placeholder="Re-enter new password"
+                            className="h-11 rounded-xl border-border/50 bg-background/50 pr-10"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShowConfirmPassword(
+                                (value) =>
+                                  !value
+                              )
+                            }
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                          >
+                            {showConfirmPassword ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
                       </div>
                     </div>
 
                     <div className="flex justify-end pt-1">
                       <Button
                         type="submit"
-                        disabled={isChangingPassword}
+                        disabled={
+                          isChangingPassword
+                        }
                         variant="outline"
                         className="w-full rounded-xl border-primary/30 text-primary hover:bg-primary/10 sm:w-auto"
                       >
@@ -1701,20 +2360,24 @@ function SettingsContent() {
               </div>
             )}
 
-            {/* ============================================
+            {/* ========================================
                 APPEARANCE
-            ============================================ */}
+            ======================================== */}
 
-            {activeSection === 'appearance' && (
+            {activeSection ===
+              'appearance' && (
               <SettingsCard
-                icon={<Palette className="h-5 w-5" />}
+                icon={
+                  <Palette className="h-5 w-5" />
+                }
                 title="Appearance Preferences"
                 description="Customize color themes, typography sizing, and interface density."
               >
                 <div className="space-y-7">
-                  {/* Theme */}
                   <div>
-                    <FieldLabel>Theme Mode</FieldLabel>
+                    <FieldLabel>
+                      Theme Mode
+                    </FieldLabel>
 
                     <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
                       {[
@@ -1739,40 +2402,40 @@ function SettingsContent() {
                             <Monitor className="mb-1.5 h-5 w-5" />
                           ),
                         },
-                      ].map((mode) => (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          onClick={() =>
-                            handleChange(
-                              'theme_mode',
-                              mode.id as
-                                | 'light'
-                                | 'dark'
-                                | 'system'
-                            )
-                          }
-                          className={cn(
-                            'flex min-h-[90px] flex-col items-center justify-center rounded-xl border-2 bg-background/30 p-3 backdrop-blur-md transition-all',
-                            settings.theme_mode ===
-                              mode.id
-                              ? 'border-primary bg-primary/10 text-primary shadow-md shadow-primary/10'
-                              : 'border-border/40 text-muted-foreground hover:border-primary/40 hover:text-foreground'
-                          )}
-                        >
-                          {mode.icon}
+                      ].map(
+                        (mode) => (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() =>
+                              handleChange(
+                                'theme_mode',
+                                mode.id as ThemeMode
+                              )
+                            }
+                            className={cn(
+                              'flex min-h-[90px] flex-col items-center justify-center rounded-xl border-2 bg-background/30 p-3 backdrop-blur-md transition-all',
+                              settings.theme_mode ===
+                                mode.id
+                                ? 'border-primary bg-primary/10 text-primary shadow-md shadow-primary/10'
+                                : 'border-border/40 text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                            )}
+                          >
+                            {mode.icon}
 
-                          <span className="text-xs font-semibold">
-                            {mode.label}
-                          </span>
-                        </button>
-                      ))}
+                            <span className="text-xs font-semibold">
+                              {mode.label}
+                            </span>
+                          </button>
+                        )
+                      )}
                     </div>
                   </div>
 
-                  {/* Accent */}
                   <div className="border-t border-border/20 pt-6">
-                    <FieldLabel>Accent Color</FieldLabel>
+                    <FieldLabel>
+                      Accent Color
+                    </FieldLabel>
 
                     <div className="mt-4 flex flex-wrap gap-4">
                       {[
@@ -1800,41 +2463,46 @@ function SettingsContent() {
                           name: 'pink',
                           color: '#ec4899',
                         },
-                      ].map((accent) => (
-                        <button
-                          key={accent.name}
-                          type="button"
-                          aria-label={`Use ${accent.name} accent`}
-                          onClick={() =>
-                            handleChange(
-                              'accent_color',
+                      ].map(
+                        (accent) => (
+                          <button
+                            key={
                               accent.name
-                            )
-                          }
-                          className={cn(
-                            'flex h-10 w-10 items-center justify-center rounded-full transition-all',
-                            settings.accent_color ===
-                              accent.name
-                              ? 'scale-110 ring-2 ring-primary ring-offset-2 ring-offset-background'
-                              : 'opacity-80 hover:scale-105 hover:opacity-100'
-                          )}
-                          style={{
-                            backgroundColor:
-                              accent.color,
-                          }}
-                        >
-                          {settings.accent_color ===
-                            accent.name && (
-                            <Check className="h-4 w-4 text-white" />
-                          )}
-                        </button>
-                      ))}
+                            }
+                            type="button"
+                            aria-label={`Use ${accent.name} accent`}
+                            onClick={() =>
+                              handleChange(
+                                'accent_color',
+                                accent.name
+                              )
+                            }
+                            className={cn(
+                              'flex h-10 w-10 items-center justify-center rounded-full transition-all',
+                              settings.accent_color ===
+                                accent.name
+                                ? 'scale-110 ring-2 ring-primary ring-offset-2 ring-offset-background'
+                                : 'opacity-80 hover:scale-105 hover:opacity-100'
+                            )}
+                            style={{
+                              backgroundColor:
+                                accent.color,
+                            }}
+                          >
+                            {settings.accent_color ===
+                              accent.name && (
+                              <Check className="h-4 w-4 text-white" />
+                            )}
+                          </button>
+                        )
+                      )}
                     </div>
                   </div>
 
-                  {/* Font */}
                   <div className="border-t border-border/20 pt-6">
-                    <FieldLabel>Font Size</FieldLabel>
+                    <FieldLabel>
+                      Font Size
+                    </FieldLabel>
 
                     <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
                       {(
@@ -1842,46 +2510,51 @@ function SettingsContent() {
                           'small',
                           'medium',
                           'large',
-                        ] as const
-                      ).map((size) => (
-                        <button
-                          key={size}
-                          type="button"
-                          onClick={() =>
-                            handleChange(
-                              'font_size',
-                              size
-                            )
-                          }
-                          className={cn(
-                            'rounded-xl border-2 bg-background/30 p-3 text-center text-xs font-semibold capitalize transition-all',
-                            settings.font_size ===
-                              size
-                              ? 'border-primary bg-primary/10 text-primary shadow-md shadow-primary/10'
-                              : 'border-border/40 text-muted-foreground hover:border-primary/40 hover:text-foreground'
-                          )}
-                        >
-                          {size}
-                        </button>
-                      ))}
+                        ] as FontSize[]
+                      ).map(
+                        (size) => (
+                          <button
+                            key={size}
+                            type="button"
+                            onClick={() =>
+                              handleChange(
+                                'font_size',
+                                size
+                              )
+                            }
+                            className={cn(
+                              'rounded-xl border-2 bg-background/30 p-3 text-center text-xs font-semibold capitalize transition-all',
+                              settings.font_size ===
+                                size
+                                ? 'border-primary bg-primary/10 text-primary shadow-md shadow-primary/10'
+                                : 'border-border/40 text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                            )}
+                          >
+                            {size}
+                          </button>
+                        )
+                      )}
                     </div>
                   </div>
 
-                  {/* Compact */}
                   <div className="flex flex-col gap-3 border-t border-border/20 pt-6 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-sm font-semibold">
-                        Compact Dashboard View
+                        Compact Dashboard
+                        View
                       </p>
 
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        Reduce margin paddings across listing
-                        tables
+                        Reduce spacing across
+                        dashboard listings and
+                        tables.
                       </p>
                     </div>
 
                     <GlassSwitch
-                      checked={settings.compact_view}
+                      checked={
+                        settings.compact_view
+                      }
                       onChange={() =>
                         handleChange(
                           'compact_view',
@@ -1894,23 +2567,32 @@ function SettingsContent() {
               </SettingsCard>
             )}
 
-            {/* ============================================
-                LANGUAGE & REGION
-            ============================================ */}
+            {/* ========================================
+                LANGUAGE
+            ======================================== */}
 
-            {activeSection === 'language' && (
+            {activeSection ===
+              'language' && (
               <SettingsCard
-                icon={<Languages className="h-5 w-5" />}
+                icon={
+                  <Languages className="h-5 w-5" />
+                }
                 title="Language & Region"
                 description="Set your preferred interface language, timezone, date formatting, and currency."
               >
                 <div className="grid gap-5 md:grid-cols-2">
                   <div className="space-y-2">
-                    <FieldLabel>Language</FieldLabel>
+                    <FieldLabel>
+                      Language
+                    </FieldLabel>
 
                     <Select
-                      value={settings.language}
-                      onValueChange={(value) =>
+                      value={
+                        settings.language
+                      }
+                      onValueChange={(
+                        value
+                      ) =>
                         handleChange(
                           'language',
                           value
@@ -1922,24 +2604,38 @@ function SettingsContent() {
                       </SelectTrigger>
 
                       <SelectContent>
-                        {LANGUAGES.map((lang) => (
-                          <SelectItem
-                            key={lang.value}
-                            value={lang.value}
-                          >
-                            {lang.label}
-                          </SelectItem>
-                        ))}
+                        {LANGUAGES.map(
+                          (language) => (
+                            <SelectItem
+                              key={
+                                language.value
+                              }
+                              value={
+                                language.value
+                              }
+                            >
+                              {
+                                language.label
+                              }
+                            </SelectItem>
+                          )
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-2">
-                    <FieldLabel>Timezone</FieldLabel>
+                    <FieldLabel>
+                      Timezone
+                    </FieldLabel>
 
                     <Select
-                      value={settings.timezone}
-                      onValueChange={(value) =>
+                      value={
+                        settings.timezone
+                      }
+                      onValueChange={(
+                        value
+                      ) =>
                         handleChange(
                           'timezone',
                           value
@@ -1951,24 +2647,38 @@ function SettingsContent() {
                       </SelectTrigger>
 
                       <SelectContent>
-                        {TIMEZONES.map((tz) => (
-                          <SelectItem
-                            key={tz.value}
-                            value={tz.value}
-                          >
-                            {tz.label}
-                          </SelectItem>
-                        ))}
+                        {TIMEZONES.map(
+                          (timezone) => (
+                            <SelectItem
+                              key={
+                                timezone.value
+                              }
+                              value={
+                                timezone.value
+                              }
+                            >
+                              {
+                                timezone.label
+                              }
+                            </SelectItem>
+                          )
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-2">
-                    <FieldLabel>Date Format</FieldLabel>
+                    <FieldLabel>
+                      Date Format
+                    </FieldLabel>
 
                     <Select
-                      value={settings.date_format}
-                      onValueChange={(value) =>
+                      value={
+                        settings.date_format
+                      }
+                      onValueChange={(
+                        value
+                      ) =>
                         handleChange(
                           'date_format',
                           value
@@ -1980,24 +2690,38 @@ function SettingsContent() {
                       </SelectTrigger>
 
                       <SelectContent>
-                        {DATE_FORMATS.map((format) => (
-                          <SelectItem
-                            key={format.value}
-                            value={format.value}
-                          >
-                            {format.label}
-                          </SelectItem>
-                        ))}
+                        {DATE_FORMATS.map(
+                          (format) => (
+                            <SelectItem
+                              key={
+                                format.value
+                              }
+                              value={
+                                format.value
+                              }
+                            >
+                              {
+                                format.label
+                              }
+                            </SelectItem>
+                          )
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-2">
-                    <FieldLabel>Currency</FieldLabel>
+                    <FieldLabel>
+                      Currency
+                    </FieldLabel>
 
                     <Select
-                      value={settings.currency}
-                      onValueChange={(value) =>
+                      value={
+                        settings.currency
+                      }
+                      onValueChange={(
+                        value
+                      ) =>
                         handleChange(
                           'currency',
                           value
@@ -2009,14 +2733,22 @@ function SettingsContent() {
                       </SelectTrigger>
 
                       <SelectContent>
-                        {CURRENCIES.map((curr) => (
-                          <SelectItem
-                            key={curr.value}
-                            value={curr.value}
-                          >
-                            {curr.label}
-                          </SelectItem>
-                        ))}
+                        {CURRENCIES.map(
+                          (currency) => (
+                            <SelectItem
+                              key={
+                                currency.value
+                              }
+                              value={
+                                currency.value
+                              }
+                            >
+                              {
+                                currency.label
+                              }
+                            </SelectItem>
+                          )
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
@@ -2024,11 +2756,12 @@ function SettingsContent() {
               </SettingsCard>
             )}
 
-            {/* ============================================
+            {/* ========================================
                 DANGER ZONE
-            ============================================ */}
+            ======================================== */}
 
-            {activeSection === 'danger' && (
+            {activeSection ===
+              'danger' && (
               <Card className="relative overflow-hidden rounded-2xl border border-destructive/30 bg-destructive/5 p-5 shadow-xl shadow-destructive/5 backdrop-blur-xl sm:p-6">
                 <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-destructive/10 blur-3xl" />
 
@@ -2043,7 +2776,8 @@ function SettingsContent() {
                     </h2>
 
                     <p className="mt-1 text-xs leading-relaxed text-destructive/80">
-                      Irreversible account actions and data
+                      Irreversible account
+                      actions and data
                       purges.
                     </p>
                   </div>
@@ -2057,8 +2791,9 @@ function SettingsContent() {
                       </h4>
 
                       <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                        Permanently purge your profile,
-                        applications, saved jobs, and account
+                        Permanently remove
+                        your profile and
+                        associated account
                         data.
                       </p>
                     </div>
@@ -2068,7 +2803,8 @@ function SettingsContent() {
                       size="sm"
                       onClick={() =>
                         setShowDeleteConfirm(
-                          !showDeleteConfirm
+                          (value) =>
+                            !value
                         )
                       }
                       className="w-full shrink-0 rounded-xl shadow-md shadow-destructive/20 sm:w-auto"
@@ -2086,27 +2822,31 @@ function SettingsContent() {
 
                         <div>
                           <p className="text-sm font-semibold">
-                            Are you completely sure?
+                            Are you completely
+                            sure?
                           </p>
 
                           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                            This action cannot be undone.
-                            Type{' '}
+                            This action cannot
+                            be undone. Type{' '}
                             <span className="font-bold text-destructive">
                               DELETE
                             </span>{' '}
-                            below to authorize account
-                            erasure.
+                            below to authorize
+                            account deletion.
                           </p>
                         </div>
                       </div>
 
                       <div className="space-y-3 border-t border-border/20 pt-3">
                         <Input
-                          value={deleteConfirmText}
-                          onChange={(e) =>
+                          value={
+                            deleteConfirmText
+                          }
+                          onChange={(event) =>
                             setDeleteConfirmText(
-                              e.target.value
+                              event.target
+                                .value
                             )
                           }
                           placeholder="Type DELETE to confirm"
@@ -2115,13 +2855,15 @@ function SettingsContent() {
 
                         <Button
                           variant="destructive"
-                          onClick={handleDeleteAccount}
+                          onClick={
+                            handleDeleteAccount
+                          }
                           disabled={
                             isDeletingAccount ||
                             deleteConfirmText !==
                               'DELETE'
                           }
-                          className="w-full rounded-xl gap-2 shadow-lg shadow-destructive/20"
+                          className="w-full gap-2 rounded-xl shadow-lg shadow-destructive/20"
                         >
                           {isDeletingAccount ? (
                             <>
@@ -2131,7 +2873,8 @@ function SettingsContent() {
                           ) : (
                             <>
                               <Trash2 className="h-4 w-4" />
-                              Permanently Delete Account
+                              Permanently Delete
+                              Account
                             </>
                           )}
                         </Button>
@@ -2146,12 +2889,14 @@ function SettingsContent() {
       </div>
 
       {/* ============================================
-          SAVE CONFIRMATION DIALOG
+          SAVE DIALOG
       ============================================ */}
 
       <AlertDialog
         open={showSaveDialog}
-        onOpenChange={setShowSaveDialog}
+        onOpenChange={
+          setShowSaveDialog
+        }
       >
         <AlertDialogContent className="max-w-md rounded-2xl border-border/40 bg-card/95 backdrop-blur-xl">
           <AlertDialogHeader>
@@ -2164,13 +2909,14 @@ function SettingsContent() {
             </AlertDialogTitle>
 
             <AlertDialogDescription className="leading-relaxed">
-              Are you sure you want to save your settings
-              changes?
+              Are you sure you want to save
+              your settings changes?
+
               <br />
 
               <span className="text-xs text-muted-foreground">
-                Your updated settings will be applied
-                immediately.
+                Your updated settings will
+                be applied immediately.
               </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -2181,7 +2927,9 @@ function SettingsContent() {
             </AlertDialogCancel>
 
             <AlertDialogAction
-              onClick={handleSaveSettings}
+              onClick={
+                handleSaveSettings
+              }
               disabled={isSaving}
               className="w-full rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto"
             >
@@ -2205,7 +2953,7 @@ function SettingsContent() {
 }
 
 // ============================================
-// MAIN EXPORT WITH ERROR BOUNDARY
+// PAGE EXPORT
 // ============================================
 
 export default function SettingsPage() {
@@ -2213,21 +2961,19 @@ export default function SettingsPage() {
     <ErrorBoundary
       variant="hero"
       showReport={true}
-      onError={(error, errorInfo) => {
+      onError={(error) => {
         console.error(
           'Settings page error:',
           error
         );
-
-        if (
-          typeof window !== 'undefined' &&
-          process.env.NODE_ENV === 'production'
-        ) {
-          // Send to error tracking
-        }
       }}
       onReset={() => {
-        window.location.reload();
+        if (
+          typeof window !==
+          'undefined'
+        ) {
+          window.location.reload();
+        }
       }}
     >
       <SettingsContent />
