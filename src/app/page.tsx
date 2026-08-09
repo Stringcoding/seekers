@@ -113,7 +113,7 @@ function formatSalary(
       {currency || '$'} {Number(min).toLocaleString()} -{' '}
       {Number(max).toLocaleString()}
       {type && (
-        <span className="ml-1 text-[10px] font-medium text-muted-foreground">
+        <span className="ml-1 text-xs font-medium text-muted-foreground">
           {getSalarySuffix(type)}
         </span>
       )}
@@ -163,19 +163,19 @@ function LocationBanner({
   countryFlag: string;
 }) {
   return (
-    <div className="mt-5 flex flex-col gap-4 rounded-2xl border border-primary/15 bg-primary/[0.04] p-4 transition-all duration-300 hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
-          <MapPin className="h-4.5 w-4.5" />
+    <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-primary/15 bg-primary/[0.04] p-5 transition-all duration-300 hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-3.5">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+          <MapPin className="h-5 w-5" />
         </div>
 
         <div>
-          <span className="block text-[9px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground">
+          <span className="block text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
             Jobs detected for
           </span>
 
-          <span className="mt-0.5 flex items-center gap-1.5 text-sm font-extrabold text-foreground">
-            <span className="text-base">{countryFlag}</span>
+          <span className="mt-0.5 flex items-center gap-2 text-base font-extrabold text-foreground">
+            <span className="text-lg">{countryFlag}</span>
             {countryName}
           </span>
         </div>
@@ -183,9 +183,9 @@ function LocationBanner({
 
       <Link
         href="/jobs"
-        className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-primary/20 bg-background/70 px-3.5 py-2 text-[11px] font-bold text-primary transition-all hover:border-primary/40 hover:bg-primary/10 sm:self-auto"
+        className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-primary/20 bg-background/80 px-4 py-2.5 text-xs font-bold text-primary transition-all hover:border-primary/40 hover:bg-primary/10 sm:self-auto"
       >
-        <Globe className="h-3.5 w-3.5" />
+        <Globe className="h-4 w-4" />
         Browse all locations
       </Link>
     </div>
@@ -198,20 +198,20 @@ function LocationBanner({
 
 function JobFeedSkeleton() {
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between border-b border-border/50 pb-3">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between border-b border-border/50 pb-4">
         <div className="space-y-2">
-          <div className="h-6 w-32 animate-pulse rounded-lg bg-muted" />
-          <div className="h-3 w-48 animate-pulse rounded-md bg-muted/70" />
+          <div className="h-7 w-36 animate-pulse rounded-lg bg-muted" />
+          <div className="h-4 w-52 animate-pulse rounded-md bg-muted/70" />
         </div>
 
-        <div className="h-9 w-28 animate-pulse rounded-xl bg-muted" />
+        <div className="h-10 w-32 animate-pulse rounded-xl bg-muted" />
       </div>
 
       {Array.from({ length: 5 }).map((_, index) => (
         <div
           key={index}
-          className="h-36 animate-pulse rounded-2xl border border-border/50 bg-card"
+          className="h-40 animate-pulse rounded-2xl border border-border/50 bg-card"
         />
       ))}
     </div>
@@ -225,19 +225,19 @@ function JobFeedSkeleton() {
 function TalentPoolTeaser({ count }: { count: number }) {
   return (
     <section className="border-y border-border/50 bg-muted/[0.18]">
-      <div className="mx-auto max-w-6xl px-4 py-5">
-        <div className="flex flex-col gap-4 rounded-2xl border border-primary/15 bg-primary/[0.035] p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
-              <UserPlus className="h-5 w-5" />
+      <div className="mx-auto max-w-6xl px-4 py-6">
+        <div className="flex flex-col gap-4 rounded-2xl border border-primary/15 bg-primary/[0.035] p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+              <UserPlus className="h-6 w-6" />
             </div>
 
             <div>
-              <h3 className="text-sm font-extrabold text-foreground">
+              <h3 className="text-base font-extrabold text-foreground">
                 Join the AI Talent Pool
               </h3>
 
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground">
                 <span className="font-extrabold text-primary">
                   {count}+
                 </span>{' '}
@@ -246,12 +246,12 @@ function TalentPoolTeaser({ count }: { count: number }) {
             </div>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2.5">
             <Link href="/talent-pool">
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 rounded-xl border-border/70 px-3.5 text-xs font-bold"
+                className="h-10 rounded-xl border-border/70 px-4 text-xs font-bold"
               >
                 Browse Talent
               </Button>
@@ -260,9 +260,9 @@ function TalentPoolTeaser({ count }: { count: number }) {
             <Link href="/dashboard/talent-pool">
               <Button
                 size="sm"
-                className="h-9 rounded-xl bg-primary px-4 text-xs font-bold shadow-md shadow-primary/20"
+                className="h-10 rounded-xl bg-primary px-4.5 text-xs font-bold shadow-md shadow-primary/20"
               >
-                <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                <UserPlus className="mr-2 h-4 w-4" />
                 Join Pool
               </Button>
             </Link>
@@ -480,19 +480,19 @@ async function JobFeed({
   return (
     <div>
       {/* FEED HEADER */}
-      <div className="mb-4 flex flex-col gap-3 border-b border-border/50 pb-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 flex flex-col gap-3 border-b border-border/50 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-black tracking-tight text-foreground sm:text-xl">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-black tracking-tight text-foreground sm:text-2xl">
               Active Jobs
             </h2>
 
-            <Badge className="rounded-lg border-primary/15 bg-primary/10 px-2 py-0.5 text-[10px] font-extrabold text-primary">
+            <Badge className="rounded-lg border-primary/15 bg-primary/10 px-2.5 py-0.5 text-xs font-extrabold text-primary">
               {totalFilteredJobs || 0}
             </Badge>
           </div>
 
-          <p className="mt-0.5 text-[10px] font-semibold text-muted-foreground sm:text-xs">
+          <p className="mt-1 text-xs sm:text-sm font-medium text-muted-foreground">
             Real jobs from verified AI training and data platforms
             {newJobsToday > 0 && (
               <span className="ml-2 font-extrabold text-emerald-500">
@@ -516,7 +516,7 @@ async function JobFeed({
                 page: '1',
               })}
               className={cn(
-                'rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold transition-all sm:px-3 sm:text-xs',
+                'rounded-lg px-3 py-1.5 text-xs font-extrabold transition-all sm:px-3.5 sm:text-xs',
                 currentSort === value
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -530,22 +530,22 @@ async function JobFeed({
 
       {/* JOB CARDS */}
       {jobsList && jobsList.length > 0 ? (
-        <div className="space-y-2.5">
+        <div className="space-y-3.5">
           {jobsList.map((job: any) => (
             <Link
               key={job.id}
               href={`/jobs/${job.slug}`}
               className="block"
             >
-              <article className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-4 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 sm:p-4.5">
+              <article className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-4.5 sm:p-5 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5">
                 {/* BLUE ACCENT */}
                 <div className="absolute inset-y-0 left-0 w-1 bg-primary opacity-0 transition-opacity group-hover:opacity-100" />
 
-                <div className="flex items-start justify-between gap-3 pl-1">
+                <div className="flex items-start justify-between gap-4 pl-1">
                   {/* LEFT */}
-                  <div className="flex min-w-0 gap-3">
+                  <div className="flex min-w-0 gap-3.5">
                     {/* COMPANY LOGO */}
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/40 text-sm font-black text-primary">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/40 text-base font-black text-primary">
                       {job.companies?.logo_url ? (
                         <img
                           src={job.companies.logo_url}
@@ -560,27 +560,27 @@ async function JobFeed({
 
                     <div className="min-w-0">
                       {/* TITLE */}
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="line-clamp-2 text-sm font-black leading-tight tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-[15px]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="line-clamp-2 text-base font-black leading-tight tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-lg">
                           {job.title}
                         </h3>
 
                         {job.is_featured && (
-                          <Badge className="shrink-0 rounded-md border-amber-500/20 bg-amber-500/10 px-1.5 py-0 text-[8px] font-black text-amber-500">
+                          <Badge className="shrink-0 rounded-md border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-black text-amber-500">
                             Featured
                           </Badge>
                         )}
 
                         {job.is_urgent && (
-                          <Badge className="shrink-0 rounded-md border-red-500/20 bg-red-500/10 px-1.5 py-0 text-[8px] font-black text-red-500">
+                          <Badge className="shrink-0 rounded-md border-red-500/20 bg-red-500/10 px-2 py-0.5 text-[10px] font-black text-red-500">
                             Urgent
                           </Badge>
                         )}
                       </div>
 
                       {/* COMPANY */}
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-muted-foreground sm:text-xs">
-                        <Building2 className="h-3 w-3 text-primary/70" />
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-muted-foreground">
+                        <Building2 className="h-4 w-4 text-primary/70" />
 
                         <span className="font-bold text-foreground">
                           {job.companies?.name ||
@@ -588,7 +588,7 @@ async function JobFeed({
                         </span>
 
                         {job.companies?.is_verified && (
-                          <BadgeCheck className="h-3 w-3 text-blue-500" />
+                          <BadgeCheck className="h-4 w-4 text-blue-500" />
                         )}
 
                         <span className="text-border">•</span>
@@ -605,7 +605,7 @@ async function JobFeed({
                     {job.salary_min != null &&
                     job.salary_max != null ? (
                       <>
-                        <div className="text-xs font-black text-primary">
+                        <div className="text-sm font-black text-primary sm:text-base">
                           {formatSalary(
                             job.salary_currency,
                             job.salary_min,
@@ -614,12 +614,12 @@ async function JobFeed({
                           )}
                         </div>
 
-                        <span className="text-[9px] font-semibold text-muted-foreground">
+                        <span className="text-xs font-medium text-muted-foreground">
                           Estimated compensation
                         </span>
                       </>
                     ) : (
-                      <span className="text-[10px] font-bold text-muted-foreground">
+                      <span className="text-xs font-bold text-muted-foreground">
                         Competitive
                       </span>
                     )}
@@ -627,23 +627,23 @@ async function JobFeed({
                 </div>
 
                 {/* META */}
-                <div className="mt-3 flex flex-wrap gap-1.5 pl-1">
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-primary/15 bg-primary/5 px-2 py-1 text-[9px] font-extrabold text-primary">
+                <div className="mt-4 flex flex-wrap gap-2 pl-1">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-primary/15 bg-primary/5 px-2.5 py-1 text-xs font-extrabold text-primary">
                     {job.is_remote ? (
                       <>
-                        <Globe className="h-3 w-3" />
+                        <Globe className="h-3.5 w-3.5" />
                         Remote
                       </>
                     ) : (
                       <>
-                        <MapPin className="h-3 w-3" />
+                        <MapPin className="h-3.5 w-3.5" />
                         {job.location || 'On-site'}
                       </>
                     )}
                   </span>
 
-                  <span className="inline-flex items-center rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[9px] font-extrabold capitalize text-muted-foreground">
-                    <Briefcase className="mr-1 h-3 w-3" />
+                  <span className="inline-flex items-center rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1 text-xs font-extrabold capitalize text-muted-foreground">
+                    <Briefcase className="mr-1.5 h-3.5 w-3.5" />
                     {job.employment_type?.replace(
                       /-/g,
                       ' ',
@@ -652,8 +652,8 @@ async function JobFeed({
 
                   {job.salary_min != null &&
                     job.salary_max != null && (
-                      <span className="inline-flex items-center rounded-lg border border-blue-500/15 bg-blue-500/5 px-2 py-1 text-[9px] font-extrabold text-blue-500 sm:hidden">
-                        <DollarSign className="mr-0.5 h-3 w-3" />
+                      <span className="inline-flex items-center rounded-lg border border-blue-500/15 bg-blue-500/5 px-2.5 py-1 text-xs font-extrabold text-blue-500 sm:hidden">
+                        <DollarSign className="mr-1 h-3.5 w-3.5" />
                         {formatSalary(
                           job.salary_currency,
                           job.salary_min,
@@ -665,16 +665,16 @@ async function JobFeed({
                 </div>
 
                 {/* MOBILE APPLY */}
-                <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-3 sm:hidden">
-                  <span className="text-[9px] font-semibold text-muted-foreground">
+                <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-3 sm:hidden">
+                  <span className="text-xs font-medium text-muted-foreground">
                     {job.is_remote
                       ? 'Remote opportunity'
                       : job.location || 'On-site opportunity'}
                   </span>
 
-                  <span className="inline-flex items-center gap-1 text-[10px] font-black text-primary">
+                  <span className="inline-flex items-center gap-1 text-xs font-black text-primary">
                     View & Apply
-                    <ArrowRight className="h-3 w-3" />
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </div>
               </article>
@@ -682,26 +682,26 @@ async function JobFeed({
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl border border-border/60 bg-card p-10 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Search className="h-5 w-5" />
+        <div className="rounded-2xl border border-border/60 bg-card p-12 text-center">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Search className="h-6 w-6" />
           </div>
 
-          <h3 className="text-base font-black text-foreground">
+          <h3 className="text-lg font-black text-foreground">
             No matching jobs
           </h3>
 
-          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
+          <p className="mx-auto mt-2 max-w-md text-xs sm:text-sm leading-relaxed text-muted-foreground">
             We couldn't find positions matching your current
             filters. Try changing your search, category, or job
             type.
           </p>
 
-          <Link href="/" className="mt-5 inline-flex">
+          <Link href="/" className="mt-6 inline-flex">
             <Button
               variant="outline"
               size="sm"
-              className="rounded-xl text-xs font-bold"
+              className="rounded-xl text-xs sm:text-sm font-bold"
             >
               Reset filters
             </Button>
@@ -711,8 +711,8 @@ async function JobFeed({
 
       {/* PAGINATION */}
       {totalPages > 1 && (
-        <div className="mt-5 flex flex-col gap-3 border-t border-border/50 pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[10px] font-semibold text-muted-foreground sm:text-xs">
+        <div className="mt-6 flex flex-col gap-4 border-t border-border/50 pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs sm:text-sm font-medium text-muted-foreground">
             Showing{' '}
             <span className="font-extrabold text-foreground">
               {Math.min(
@@ -731,7 +731,7 @@ async function JobFeed({
             </span>
           </p>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <Link
               href={buildUrl({
                 page: String(
@@ -739,7 +739,7 @@ async function JobFeed({
                 ),
               })}
               className={cn(
-                'rounded-lg border px-3 py-2 text-[10px] font-bold transition-all',
+                'rounded-lg border px-3.5 py-2 text-xs font-bold transition-all',
                 currentPage <= 1
                   ? 'pointer-events-none border-border/30 text-muted-foreground opacity-40'
                   : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5',
@@ -777,7 +777,7 @@ async function JobFeed({
                       page: String(pageNumber),
                     })}
                     className={cn(
-                      'flex h-8 w-8 items-center justify-center rounded-lg border text-[10px] font-black transition-all',
+                      'flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-black transition-all',
                       currentPage === pageNumber
                         ? 'border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/20'
                         : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5',
@@ -799,7 +799,7 @@ async function JobFeed({
                 ),
               })}
               className={cn(
-                'rounded-lg border px-3 py-2 text-[10px] font-bold transition-all',
+                'rounded-lg border px-3.5 py-2 text-xs font-bold transition-all',
                 currentPage >= totalPages
                   ? 'pointer-events-none border-border/30 text-muted-foreground opacity-40'
                   : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5',
@@ -1302,12 +1302,12 @@ export default async function HomePage({
           TOP ANNOUNCEMENT
       ===================================================== */}
 
-      <div className="border-b border-primary/10 bg-primary/[0.035] px-4 py-2 text-center">
-        <span className="mr-2 inline-flex rounded-md bg-primary px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-primary-foreground">
+      <div className="border-b border-primary/10 bg-primary/[0.035] px-4 py-2.5 text-center">
+        <span className="mr-2 inline-flex rounded-md bg-primary px-2 py-0.5 text-xs font-black uppercase tracking-wider text-primary-foreground">
           Live
         </span>
 
-        <span className="text-[10px] font-bold text-muted-foreground sm:text-xs">
+        <span className="text-xs font-bold text-muted-foreground sm:text-sm">
           {stats.new_jobs_today > 0
             ? `${stats.new_jobs_today} new AI opportunities were posted today.`
             : 'Discover verified remote AI opportunities.'}
@@ -1315,7 +1315,7 @@ export default async function HomePage({
 
         <Link
           href="/jobs"
-          className="ml-2 text-[10px] font-extrabold text-primary hover:underline sm:text-xs"
+          className="ml-2 text-xs font-extrabold text-primary hover:underline sm:text-sm"
         >
           Explore jobs
         </Link>
@@ -1325,25 +1325,25 @@ export default async function HomePage({
           MAIN CONTAINER
       ===================================================== */}
 
-      <div className="mx-auto max-w-5xl px-4 pb-14 pt-6 sm:pt-8">
+      <div className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:pt-10">
 
         {/* ===================================================
             HEADER
         =================================================== */}
 
-        <header className="flex items-start justify-between gap-5">
+        <header className="flex items-start justify-between gap-6">
           <div className="min-w-0">
-            <span className="text-[9px] font-black uppercase tracking-[0.2em] text-primary">
+            <span className="text-xs font-black uppercase tracking-[0.2em] text-primary">
               AI TRAINING JOB BOARD
             </span>
 
-            <h1 className="mt-1 text-2xl font-black leading-tight tracking-[-0.035em] text-foreground sm:text-3xl">
+            <h1 className="mt-2 text-3xl font-black leading-tight tracking-[-0.035em] text-foreground sm:text-4xl">
               Remote AI Training &
               <br className="sm:hidden" />{' '}
               Data Annotation Jobs
             </h1>
 
-            <p className="mt-1.5 text-[10px] font-semibold text-muted-foreground sm:text-xs">
+            <p className="mt-2 text-sm font-semibold text-muted-foreground sm:text-base">
               {stats.total_jobs.toLocaleString()} active
               roles from {stats.active_companies}{' '}
               platforms
@@ -1352,10 +1352,10 @@ export default async function HomePage({
 
           <Link
             href="/jobs"
-            className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3.5 py-2 text-[10px] font-extrabold text-foreground shadow-sm transition-all hover:border-primary/30 hover:bg-primary/5 sm:inline-flex"
+            className="hidden shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-card px-4 py-2.5 text-xs font-extrabold text-foreground shadow-sm transition-all hover:border-primary/30 hover:bg-primary/5 sm:inline-flex"
           >
             View jobs
-            <ArrowRight className="h-3.5 w-3.5 text-primary" />
+            <ArrowRight className="h-4 w-4 text-primary" />
           </Link>
         </header>
 
@@ -1363,7 +1363,7 @@ export default async function HomePage({
             JOB TYPE TABS
         =================================================== */}
 
-        <div className="mt-5 flex overflow-x-auto border-b border-border/60 scrollbar-none">
+        <div className="mt-6 flex overflow-x-auto border-b border-border/60 scrollbar-none">
           {[
             ['All', ''],
             ['Contract', 'contract'],
@@ -1381,11 +1381,11 @@ export default async function HomePage({
                     type: value,
                     page: '1',
                   })}
-                  className="relative mr-5 shrink-0 pb-2.5"
+                  className="relative mr-6 shrink-0 pb-3"
                 >
                   <span
                     className={cn(
-                      'text-[10px] font-black transition-colors sm:text-xs',
+                      'text-xs font-black transition-colors sm:text-sm',
                       active
                         ? 'text-primary'
                         : 'text-muted-foreground hover:text-foreground',
@@ -1397,7 +1397,7 @@ export default async function HomePage({
                       'one-time-gig' &&
                       stats.one_time_gigs >
                         0 && (
-                        <span className="ml-1 rounded-md bg-primary/10 px-1 py-0.5 text-[7px] font-black text-primary">
+                        <span className="ml-1.5 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-black text-primary">
                           {stats.one_time_gigs}
                         </span>
                       )}
@@ -1416,13 +1416,13 @@ export default async function HomePage({
             SEARCH CONSOLE
         =================================================== */}
 
-        <section className="mt-4 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
-          <div className="p-3.5 sm:p-4">
+        <section className="mt-5 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
+          <div className="p-4 sm:p-5">
 
             {/* SEARCH */}
-            <div className="flex gap-2">
+            <div className="flex gap-2.5">
               <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
                 <div className="min-w-0">
                   <JobSearch />
@@ -1435,18 +1435,18 @@ export default async function HomePage({
               >
                 <Button
                   variant="outline"
-                  className="h-10 rounded-xl border-border/70 px-3.5 text-[10px] font-bold"
+                  className="h-10 rounded-xl border-border/70 px-4 text-xs font-bold"
                 >
-                  <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5 text-primary" />
+                  <SlidersHorizontal className="mr-2 h-4 w-4 text-primary" />
                   Filters
                 </Button>
               </Link>
             </div>
 
             {/* CATEGORIES */}
-            <div className="mt-3.5 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-              <span className="mr-1 flex shrink-0 items-center gap-1 text-[9px] font-extrabold uppercase tracking-wide text-muted-foreground">
-                <Layers className="h-3 w-3 text-primary" />
+            <div className="mt-4 flex items-center gap-2 overflow-x-auto scrollbar-none">
+              <span className="mr-1 flex shrink-0 items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
+                <Layers className="h-3.5 w-3.5 text-primary" />
                 Popular
               </span>
 
@@ -1469,7 +1469,7 @@ export default async function HomePage({
                         page: '1',
                       })}
                       className={cn(
-                        'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[9px] font-extrabold transition-all',
+                        'inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-extrabold transition-all',
                         selected
                           ? 'border-primary bg-primary text-primary-foreground shadow-sm'
                           : 'border-border/60 bg-background text-foreground hover:border-primary/30 hover:bg-primary/5',
@@ -1486,7 +1486,7 @@ export default async function HomePage({
 
                       <span
                         className={cn(
-                          'rounded-md px-1 py-0.5 text-[8px]',
+                          'rounded-md px-1.5 py-0.5 text-[10px]',
                           selected
                             ? 'bg-primary-foreground/15 text-primary-foreground'
                             : 'bg-muted text-muted-foreground',
@@ -1503,23 +1503,23 @@ export default async function HomePage({
             </div>
 
             {/* PLATFORM STRIP */}
-            <div className="mt-3 border-t border-border/50 pt-3">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground">
-                  <Cpu className="h-3 w-3 text-primary" />
+            <div className="mt-4 border-t border-border/50 pt-3.5">
+              <div className="mb-2.5 flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-muted-foreground">
+                  <Cpu className="h-3.5 w-3.5 text-primary" />
                   Top Platforms
                 </span>
 
                 <Link
                   href="/companies"
-                  className="flex items-center gap-1 text-[9px] font-extrabold text-primary hover:underline"
+                  className="flex items-center gap-1 text-xs font-extrabold text-primary hover:underline"
                 >
                   View all
-                  <ArrowRight className="h-3 w-3" />
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
 
-              <div className="flex gap-1.5 overflow-x-auto scrollbar-none">
+              <div className="flex gap-2 overflow-x-auto scrollbar-none">
                 {companies.map(
                   (company: any) => (
                     <Link
@@ -1527,9 +1527,9 @@ export default async function HomePage({
                         company.id
                       }
                       href={`/companies/${company.slug}`}
-                      className="group flex shrink-0 items-center gap-1.5 rounded-lg border border-border/60 bg-background px-2.5 py-1.5 transition-all hover:border-primary/30 hover:bg-primary/5"
+                      className="group flex shrink-0 items-center gap-2 rounded-lg border border-border/60 bg-background px-3 py-1.5 transition-all hover:border-primary/30 hover:bg-primary/5"
                     >
-                      <span className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-md border border-primary/10 bg-primary/5 text-[8px] font-black text-primary">
+                      <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-md border border-primary/10 bg-primary/5 text-xs font-black text-primary">
                         {company.logo_url ? (
                           <img
                             src={
@@ -1549,15 +1549,15 @@ export default async function HomePage({
                         )}
                       </span>
 
-                      <span className="text-[9px] font-extrabold text-foreground group-hover:text-primary">
+                      <span className="text-xs font-extrabold text-foreground group-hover:text-primary">
                         {company.name}
                       </span>
 
                       {company.is_verified && (
-                        <BadgeCheck className="h-3 w-3 text-blue-500" />
+                        <BadgeCheck className="h-3.5 w-3.5 text-blue-500" />
                       )}
 
-                      <span className="rounded bg-muted px-1 py-0.5 text-[7px] font-black text-muted-foreground">
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-black text-muted-foreground">
                         {
                           company.job_count
                         }
@@ -1604,19 +1604,19 @@ export default async function HomePage({
       {featuredJobs &&
         featuredJobs.length > 0 && (
           <section className="border-b border-border/50 bg-muted/[0.14]">
-            <div className="mx-auto max-w-5xl px-4 py-6">
-              <div className="mb-3.5 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
-                    <Star className="h-3.5 w-3.5 fill-current" />
+            <div className="mx-auto max-w-5xl px-4 py-8">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
+                    <Star className="h-4 w-4 fill-current" />
                   </div>
 
                   <div>
-                    <h2 className="text-sm font-black tracking-tight">
+                    <h2 className="text-base font-black tracking-tight sm:text-lg">
                       Featured Roles
                     </h2>
 
-                    <p className="text-[9px] font-semibold text-muted-foreground">
+                    <p className="text-xs font-semibold text-muted-foreground">
                       Hand-picked opportunities
                     </p>
                   </div>
@@ -1624,14 +1624,14 @@ export default async function HomePage({
 
                 <Link
                   href="/jobs?featured=true"
-                  className="flex items-center gap-1 text-[9px] font-extrabold text-primary hover:underline"
+                  className="flex items-center gap-1 text-xs font-extrabold text-primary hover:underline"
                 >
                   View all
-                  <ChevronRight className="h-3 w-3" />
+                  <ChevronRight className="h-4 w-4" />
                 </Link>
               </div>
 
-              <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {featuredJobs
                   .slice(0, 3)
                   .map(
@@ -1641,10 +1641,10 @@ export default async function HomePage({
                         href={`/jobs/${job.slug}`}
                         className="group"
                       >
-                        <article className="relative h-full overflow-hidden rounded-2xl border border-border/60 bg-card p-3.5 transition-all hover:border-primary/35 hover:shadow-lg hover:shadow-primary/5">
-                          <div className="flex items-start justify-between gap-2.5">
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/40 text-xs font-black text-primary">
+                        <article className="relative h-full overflow-hidden rounded-2xl border border-border/60 bg-card p-4 transition-all hover:border-primary/35 hover:shadow-lg hover:shadow-primary/5">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex min-w-0 items-center gap-3">
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/40 text-sm font-black text-primary">
                                 {job.companies
                                   ?.logo_url ? (
                                   <img
@@ -1672,11 +1672,11 @@ export default async function HomePage({
                               </div>
 
                               <div className="min-w-0">
-                                <h3 className="line-clamp-2 text-[11px] font-black leading-tight group-hover:text-primary">
+                                <h3 className="line-clamp-2 text-sm font-black leading-tight group-hover:text-primary">
                                   {job.title}
                                 </h3>
 
-                                <p className="mt-0.5 truncate text-[9px] font-bold text-muted-foreground">
+                                <p className="mt-0.5 truncate text-xs font-bold text-muted-foreground">
                                   {job.companies
                                     ?.name ||
                                     'Partner Company'}
@@ -1684,13 +1684,13 @@ export default async function HomePage({
                               </div>
                             </div>
 
-                            <Badge className="shrink-0 rounded-md border-primary/15 bg-primary/10 px-1.5 py-0 text-[7px] font-black text-primary">
+                            <Badge className="shrink-0 rounded-md border-primary/15 bg-primary/10 px-2 py-0.5 text-[10px] font-black text-primary">
                               Featured
                             </Badge>
                           </div>
 
-                          <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-2.5">
-                            <span className="text-[9px] font-bold text-muted-foreground">
+                          <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-3">
+                            <span className="text-xs font-bold text-muted-foreground">
                               {job.is_remote
                                 ? '🌍 Remote'
                                 : `📍 ${
@@ -1703,7 +1703,7 @@ export default async function HomePage({
                               null &&
                             job.salary_max !=
                               null ? (
-                              <span className="text-[9px] font-black text-primary">
+                              <span className="text-xs font-black text-primary">
                                 {formatSalary(
                                   job.salary_currency,
                                   job.salary_min,
@@ -1712,7 +1712,7 @@ export default async function HomePage({
                                 )}
                               </span>
                             ) : (
-                              <span className="text-[8px] font-semibold text-muted-foreground">
+                              <span className="text-xs font-semibold text-muted-foreground">
                                 Competitive
                               </span>
                             )}
@@ -1730,7 +1730,7 @@ export default async function HomePage({
           MAIN PRODUCTION FEED
       ===================================================== */}
 
-      <section className="py-6">
+      <section className="py-8">
         <div className="mx-auto max-w-5xl px-4">
           <Suspense
             fallback={
@@ -1754,8 +1754,8 @@ export default async function HomePage({
       ===================================================== */}
 
       <section className="border-t border-border/50 bg-muted/[0.12]">
-        <div className="mx-auto max-w-5xl px-4 py-8">
-          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+        <div className="mx-auto max-w-5xl px-4 py-10">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {[
               {
                 value:
@@ -1793,17 +1793,17 @@ export default async function HomePage({
               }) => (
                 <div
                   key={label}
-                  className="rounded-2xl border border-border/60 bg-card p-4 text-center"
+                  className="rounded-2xl border border-border/60 bg-card p-5 text-center"
                 >
-                  <div className="mx-auto mb-2 flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Icon className="h-3.5 w-3.5" />
+                  <div className="mx-auto mb-2.5 flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Icon className="h-4 w-4" />
                   </div>
 
-                  <div className="text-xl font-black tracking-tight text-foreground sm:text-2xl">
+                  <div className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
                     {value.toLocaleString()}
                   </div>
 
-                  <div className="mt-0.5 text-[8px] font-black uppercase tracking-wider text-muted-foreground sm:text-[9px]">
+                  <div className="mt-1 text-xs font-black uppercase tracking-wider text-muted-foreground">
                     {label}
                   </div>
                 </div>
@@ -1818,24 +1818,24 @@ export default async function HomePage({
       ===================================================== */}
 
       <section className="border-t border-border/50">
-        <div className="mx-auto max-w-5xl px-4 py-8">
-          <div className="mb-5 text-center">
-            <span className="text-[9px] font-black uppercase tracking-[0.18em] text-primary">
+        <div className="mx-auto max-w-5xl px-4 py-10">
+          <div className="mb-6 text-center">
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-primary">
               WHY USE AI SEEKER
             </span>
 
-            <h2 className="mt-1 text-xl font-black tracking-tight sm:text-2xl">
+            <h2 className="mt-1.5 text-2xl font-black tracking-tight sm:text-3xl">
               Built for the modern AI workforce
             </h2>
 
-            <p className="mx-auto mt-1.5 max-w-xl text-[10px] font-medium leading-relaxed text-muted-foreground sm:text-xs">
+            <p className="mx-auto mt-2 max-w-xl text-xs sm:text-sm font-medium leading-relaxed text-muted-foreground">
               One focused place to discover verified AI
               training, data annotation, evaluation, and
               expert opportunities.
             </p>
           </div>
 
-          <div className="grid gap-2.5 md:grid-cols-3">
+          <div className="grid gap-3.5 md:grid-cols-3">
             {[
               {
                 icon: Globe,
@@ -1866,17 +1866,17 @@ export default async function HomePage({
               }) => (
                 <div
                   key={title}
-                  className="rounded-2xl border border-border/60 bg-card p-5"
+                  className="rounded-2xl border border-border/60 bg-card p-6"
                 >
-                  <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <Icon className="h-4 w-4" />
+                  <div className="mb-3.5 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Icon className="h-5 w-5" />
                   </div>
 
-                  <h3 className="text-sm font-black">
+                  <h3 className="text-base font-black">
                     {title}
                   </h3>
 
-                  <p className="mt-1.5 text-[10px] font-medium leading-relaxed text-muted-foreground">
+                  <p className="mt-2 text-xs sm:text-sm font-medium leading-relaxed text-muted-foreground">
                     {text}
                   </p>
                 </div>
@@ -1884,24 +1884,24 @@ export default async function HomePage({
             )}
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 border-t border-border/50 pt-5 text-[9px] font-bold text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-4 border-t border-border/50 pt-6 text-xs sm:text-sm font-bold text-muted-foreground">
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
               Verified Companies
             </span>
 
-            <span className="flex items-center gap-1.5">
-              <Shield className="h-3.5 w-3.5 text-primary" />
+            <span className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-primary" />
               Secure Applications
             </span>
 
-            <span className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-primary" />
+            <span className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-primary" />
               Fresh Job Sync
             </span>
 
-            <span className="flex items-center gap-1.5">
-              <Users className="h-3.5 w-3.5 text-primary" />
+            <span className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-primary" />
               {stats.total_users.toLocaleString()}+
               Community
             </span>
@@ -1914,36 +1914,36 @@ export default async function HomePage({
       ===================================================== */}
 
       <section className="border-t border-border/50">
-        <div className="mx-auto max-w-5xl px-4 py-8">
-          <div className="overflow-hidden rounded-2xl border border-primary/15 bg-primary/[0.04] p-5 sm:p-6">
-            <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+        <div className="mx-auto max-w-5xl px-4 py-10">
+          <div className="overflow-hidden rounded-2xl border border-primary/15 bg-primary/[0.04] p-6 sm:p-8">
+            <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
               <div className="max-w-xl">
-                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-wider text-primary">
-                  <Mail className="h-3 w-3" />
+                <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/10 px-3 py-1 text-xs font-black uppercase tracking-wider text-primary">
+                  <Mail className="h-3.5 w-3.5" />
                   AI Intelligence Dispatch
                 </div>
 
-                <h2 className="text-lg font-black tracking-tight sm:text-xl">
+                <h2 className="text-xl font-black tracking-tight sm:text-2xl">
                   Get high-paying AI jobs in your inbox
                 </h2>
 
-                <p className="mt-1 text-[10px] font-medium leading-relaxed text-muted-foreground sm:text-xs">
+                <p className="mt-1.5 text-xs sm:text-sm font-medium leading-relaxed text-muted-foreground">
                   New opportunities, salary insights, and
                   useful AI job resources delivered directly
                   to you.
                 </p>
               </div>
 
-              <div className="flex w-full max-w-md gap-2">
+              <div className="flex w-full max-w-md gap-2.5">
                 <input
                   type="email"
                   placeholder="name@domain.com"
                   aria-label="Email address"
-                  className="h-10 min-w-0 flex-1 rounded-xl border border-border/70 bg-background px-3.5 text-[10px] font-semibold text-foreground outline-none transition-all placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/10"
+                  className="h-11 min-w-0 flex-1 rounded-xl border border-border/70 bg-background px-4 text-xs sm:text-sm font-semibold text-foreground outline-none transition-all placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/10"
                 />
 
-                <Button className="h-10 shrink-0 rounded-xl bg-primary px-4 text-[10px] font-black shadow-md shadow-primary/20">
-                  <Rocket className="mr-1.5 h-3.5 w-3.5" />
+                <Button className="h-11 shrink-0 rounded-xl bg-primary px-5 text-xs sm:text-sm font-black shadow-md shadow-primary/20">
+                  <Rocket className="mr-2 h-4 w-4" />
                   Subscribe
                 </Button>
               </div>
