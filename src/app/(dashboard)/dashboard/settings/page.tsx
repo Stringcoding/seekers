@@ -32,12 +32,14 @@ import {
   MapPin,
   Briefcase,
 } from 'lucide-react';
-import { FaGithub, FaLinkedin } from "react-icons/fa";
+import { FaGithub, FaLinkedin } from 'react-icons/fa';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+
 import {
   Select,
   SelectContent,
@@ -45,6 +47,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -55,18 +58,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
-// ✅ FIX 1: Fixed import - default import
+
 import ErrorBoundary from '@/components/shared/error-boundary';
 
 // ============================================
@@ -199,55 +204,137 @@ const CURRENCIES = [
 ];
 
 // ============================================
-// SUB-COMPONENTS
+// REUSABLE UI COMPONENTS
 // ============================================
 
 interface SectionNavProps {
-  sections: { id: string; label: string; icon: React.ReactNode; description: string }[];
+  sections: {
+    id: string;
+    label: string;
+    icon: React.ReactNode;
+    description: string;
+  }[];
   activeSection: string;
   onSectionChange: (id: string) => void;
 }
 
-function SectionNav({ sections, activeSection, onSectionChange }: SectionNavProps) {
+function SectionNav({
+  sections,
+  activeSection,
+  onSectionChange,
+}: SectionNavProps) {
   return (
-    <div className="sticky top-24 rounded-2xl border border-white/10 dark:border-white/5 bg-card/40 backdrop-blur-xl p-3 shadow-xl shadow-black/5">
-      <div className="px-3 py-2 mb-2">
-        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Menu</span>
+    <>
+      {/* Desktop Navigation */}
+      <div className="hidden lg:block lg:sticky lg:top-24">
+        <div className="rounded-2xl border border-border/40 bg-card/50 backdrop-blur-xl p-2.5 shadow-xl shadow-black/5">
+          <div className="px-3.5 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+              Settings
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground/70">
+              Manage your account
+            </p>
+          </div>
+
+          <nav className="space-y-1">
+            {sections.map((section) => {
+              const isActive = activeSection === section.id;
+
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => onSectionChange(section.id)}
+                  className={cn(
+                    'group relative flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-all duration-200',
+                    isActive
+                      ? 'bg-primary/10 text-primary shadow-sm'
+                      : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
+                  )}
+                >
+                  <div
+                    className={cn(
+                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-all',
+                      isActive
+                        ? 'bg-primary/15 text-primary'
+                        : 'bg-muted/50 text-muted-foreground group-hover:bg-muted'
+                    )}
+                  >
+                    {section.icon}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={cn(
+                        'truncate text-sm',
+                        isActive ? 'font-semibold' : 'font-medium'
+                      )}
+                    >
+                      {section.label}
+                    </p>
+
+                    <p className="mt-0.5 truncate text-[10px] text-muted-foreground/70">
+                      {section.description}
+                    </p>
+                  </div>
+
+                  {isActive && (
+                    <span className="absolute right-0 top-1/2 h-7 w-0.5 -translate-y-1/2 rounded-l-full bg-primary" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
       </div>
-      <nav className="space-y-1">
-        {sections.map((section) => {
-          const isActive = activeSection === section.id;
-          return (
-            <button
-              key={section.id}
-              onClick={() => onSectionChange(section.id)}
-              className={cn(
-                'w-full flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition-all duration-200 group text-left relative overflow-hidden',
-                isActive
-                  ? 'bg-primary/15 text-primary border border-primary/20 shadow-lg shadow-primary/5 backdrop-blur-md font-semibold'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
-              )}
+
+      {/* Mobile Navigation */}
+      <div className="lg:hidden">
+        <div className="rounded-2xl border border-border/40 bg-card/50 p-2.5 backdrop-blur-xl shadow-lg shadow-black/5">
+          <div className="mb-2 flex items-center justify-between px-2">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                Settings
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground/70">
+                Choose a section
+              </p>
+            </div>
+
+            <Badge
+              variant="outline"
+              className="border-primary/20 bg-primary/5 text-primary"
             >
-              <div className={cn(
-                'p-2 rounded-lg transition-colors',
-                isActive ? 'bg-primary/20 text-primary' : 'bg-muted/50 group-hover:bg-muted text-muted-foreground'
-              )}>
-                {section.icon}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="truncate leading-none">{section.label}</p>
-                <p className="text-[11px] text-muted-foreground/70 truncate mt-1 font-normal">
-                  {section.description}
-                </p>
-              </div>
-              {isActive && (
-                <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-l-full" />
-              )}
-            </button>
-          );
-        })}
-      </nav>
-    </div>
+              {sections.find((s) => s.id === activeSection)?.label}
+            </Badge>
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+            {sections.map((section) => {
+              const isActive = activeSection === section.id;
+
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => onSectionChange(section.id)}
+                  className={cn(
+                    'flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-all',
+                    isActive
+                      ? 'border-primary/30 bg-primary/10 text-primary shadow-sm'
+                      : 'border-border/40 bg-background/30 text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {section.icon}
+                  <span>{section.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -257,7 +344,11 @@ interface GlassSwitchProps {
   disabled?: boolean;
 }
 
-function GlassSwitch({ checked, onChange, disabled }: GlassSwitchProps) {
+function GlassSwitch({
+  checked,
+  onChange,
+  disabled,
+}: GlassSwitchProps) {
   return (
     <button
       type="button"
@@ -266,9 +357,12 @@ function GlassSwitch({ checked, onChange, disabled }: GlassSwitchProps) {
       onClick={onChange}
       disabled={disabled}
       className={cn(
-        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2 focus:ring-offset-background',
-        checked ? 'bg-primary shadow-lg shadow-primary/25' : 'bg-muted/80 backdrop-blur-md',
-        disabled && 'opacity-50 cursor-not-allowed'
+        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out',
+        'focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2 focus:ring-offset-background',
+        checked
+          ? 'bg-primary shadow-lg shadow-primary/25'
+          : 'bg-muted/80 backdrop-blur-md',
+        disabled && 'cursor-not-allowed opacity-50'
       )}
     >
       <span
@@ -281,6 +375,81 @@ function GlassSwitch({ checked, onChange, disabled }: GlassSwitchProps) {
   );
 }
 
+function SettingsCard({
+  icon,
+  title,
+  description,
+  children,
+  className,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <Card
+      className={cn(
+        'relative overflow-hidden rounded-2xl border border-border/40 bg-card/50 p-5 shadow-xl shadow-black/5 backdrop-blur-xl sm:p-6',
+        className
+      )}
+    >
+      <div className="pointer-events-none absolute -right-16 -top-16 h-32 w-32 rounded-full bg-primary/5 blur-3xl" />
+
+      <div className="relative mb-6 flex items-start gap-3 border-b border-border/30 pb-5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+          {icon}
+        </div>
+
+        <div className="min-w-0">
+          <h2 className="text-base font-bold sm:text-lg">{title}</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {description}
+          </p>
+        </div>
+      </div>
+
+      <div className="relative">{children}</div>
+    </Card>
+  );
+}
+
+function FieldLabel({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+      {children}
+    </label>
+  );
+}
+
+function SettingRow({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-xl px-2 py-4 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between sm:px-3">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+          {description}
+        </p>
+      </div>
+
+      <div className="shrink-0 self-end sm:self-auto">{children}</div>
+    </div>
+  );
+}
+
 // ============================================
 // CONTENT COMPONENT
 // ============================================
@@ -289,58 +458,63 @@ function SettingsContent() {
   const router = useRouter();
   const { user, signOut, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
-  const { theme, color, setTheme, setColor, isDark } = useTheme();
+  const { theme, color, setTheme, setColor } = useTheme();
 
-  // Memoize Supabase client to prevent unnecessary re-instantiations
   const supabase = useMemo(() => createClient(), []);
 
-  // State
+  // ============================================
+  // STATE
+  // ============================================
+
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [activeSection, setActiveSection] = useState('profile');
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const [passwordData, setPasswordData] = useState<PasswordData>({
     current_password: '',
     new_password: '',
     confirm_password: '',
   });
+
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [hasChanges, setHasChanges] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
-  // ✅ FIX 4: Track original settings for comparison - properly initialized
-  const [originalSettings, setOriginalSettings] = useState<Partial<SettingsState>>({
-    full_name: '',
-    username: '',
-    bio: '',
-    country: '',
-    city: '',
-    experience_level: '',
-    current_occupation: '',
-    employer: '',
-    highest_education: '',
-    field_of_study: '',
-    school: '',
-    linkedin_url: '',
-    github_url: '',
-    website_url: '',
-    languages: [],
-    skills: [],
-    interests: [],
-    email_notifications: true,
-    job_alerts: true,
-    is_public: true,
-    opt_in_talent_pool: false,
-    theme_mode: 'system',
-    accent_color: 'blue',
-  });
 
-  // Settings state
+  const [originalSettings, setOriginalSettings] =
+    useState<Partial<SettingsState>>({
+      full_name: '',
+      username: '',
+      bio: '',
+      country: '',
+      city: '',
+      experience_level: '',
+      current_occupation: '',
+      employer: '',
+      highest_education: '',
+      field_of_study: '',
+      school: '',
+      linkedin_url: '',
+      github_url: '',
+      website_url: '',
+      languages: [],
+      skills: [],
+      interests: [],
+      email_notifications: true,
+      job_alerts: true,
+      is_public: true,
+      opt_in_talent_pool: false,
+      theme_mode: 'system',
+      accent_color: 'blue',
+    });
+
   const [settings, setSettings] = useState<SettingsState>({
     full_name: '',
     username: '',
@@ -387,16 +561,57 @@ function SettingsContent() {
     currency: 'USD',
   });
 
-  // Navigation sections definition
-  const sections = useMemo(() => [
-    { id: 'profile', label: 'Profile', icon: <User className="h-4 w-4" />, description: 'Personal details & links' },
-    { id: 'notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" />, description: 'Alerts & communications' },
-    { id: 'privacy', label: 'Privacy', icon: <Shield className="h-4 w-4" />, description: 'Visibility & talent pool' },
-    { id: 'security', label: 'Security', icon: <Lock className="h-4 w-4" />, description: 'Password & authentication' },
-    { id: 'appearance', label: 'Appearance', icon: <Palette className="h-4 w-4" />, description: 'Themes & layouts' },
-    { id: 'language', label: 'Language & Region', icon: <Globe className="h-4 w-4" />, description: 'Timezone & formatting' },
-    { id: 'danger', label: 'Danger Zone', icon: <AlertTriangle className="h-4 w-4 text-destructive" />, description: 'Account deletion' },
-  ], []);
+  // ============================================
+  // NAVIGATION SECTIONS
+  // ============================================
+
+  const sections = useMemo(
+    () => [
+      {
+        id: 'profile',
+        label: 'Profile',
+        icon: <User className="h-4 w-4" />,
+        description: 'Personal details & links',
+      },
+      {
+        id: 'notifications',
+        label: 'Notifications',
+        icon: <Bell className="h-4 w-4" />,
+        description: 'Alerts & communications',
+      },
+      {
+        id: 'privacy',
+        label: 'Privacy',
+        icon: <Shield className="h-4 w-4" />,
+        description: 'Visibility & talent pool',
+      },
+      {
+        id: 'security',
+        label: 'Security',
+        icon: <Lock className="h-4 w-4" />,
+        description: 'Password & authentication',
+      },
+      {
+        id: 'appearance',
+        label: 'Appearance',
+        icon: <Palette className="h-4 w-4" />,
+        description: 'Themes & layouts',
+      },
+      {
+        id: 'language',
+        label: 'Language & Region',
+        icon: <Globe className="h-4 w-4" />,
+        description: 'Timezone & formatting',
+      },
+      {
+        id: 'danger',
+        label: 'Danger Zone',
+        icon: <AlertTriangle className="h-4 w-4 text-destructive" />,
+        description: 'Account deletion',
+      },
+    ],
+    []
+  );
 
   // ============================================
   // FETCH PROFILE
@@ -415,6 +630,7 @@ function SettingsContent() {
         .single();
 
       if (profileError) throw profileError;
+
       setProfile(profileData);
 
       if (profileData) {
@@ -445,11 +661,10 @@ function SettingsContent() {
           theme_mode: theme || 'system',
           accent_color: color || 'blue',
         };
-        setSettings(prev => ({ ...prev, ...newSettings }));
-        // ✅ FIX 4: Store original settings for comparison after fetch
+
+        setSettings((prev) => ({ ...prev, ...newSettings }));
         setOriginalSettings(newSettings);
       }
-
     } catch (error: unknown) {
       console.error('Error fetching profile:', error);
       addError('Failed to load settings');
@@ -466,12 +681,15 @@ function SettingsContent() {
   }, [user, fetchProfile]);
 
   // ============================================
-  // ✅ FIX 3: TRACK CHANGES - Fixed comparison
+  // TRACK CHANGES
   // ============================================
 
   useEffect(() => {
-    if (profile && originalSettings && Object.keys(originalSettings).length > 0) {
-      // Compare current settings with original saved settings
+    if (
+      profile &&
+      originalSettings &&
+      Object.keys(originalSettings).length > 0
+    ) {
       const currentProfileSettings = {
         full_name: settings.full_name,
         username: settings.username,
@@ -516,16 +734,21 @@ function SettingsContent() {
         languages: originalSettings.languages || [],
         skills: originalSettings.skills || [],
         interests: originalSettings.interests || [],
-        email_notifications: originalSettings.email_notifications ?? true,
+        email_notifications:
+          originalSettings.email_notifications ?? true,
         job_alerts: originalSettings.job_alerts ?? true,
         is_public: originalSettings.is_public ?? true,
-        opt_in_talent_pool: originalSettings.opt_in_talent_pool ?? false,
+        opt_in_talent_pool:
+          originalSettings.opt_in_talent_pool ?? false,
         theme_mode: originalSettings.theme_mode || 'system',
         accent_color: originalSettings.accent_color || 'blue',
       };
 
-      const hasChanges = JSON.stringify(currentProfileSettings) !== JSON.stringify(originalProfileSettings);
-      setHasChanges(hasChanges);
+      const changes =
+        JSON.stringify(currentProfileSettings) !==
+        JSON.stringify(originalProfileSettings);
+
+      setHasChanges(changes);
     }
   }, [settings, profile, originalSettings]);
 
@@ -533,17 +756,23 @@ function SettingsContent() {
   // HANDLE CHANGES
   // ============================================
 
-  const handleChange = <K extends keyof SettingsState>(field: K, value: SettingsState[K]) => {
-    setSettings((prev) => ({ ...prev, [field]: value }));
+  const handleChange = <K extends keyof SettingsState>(
+    field: K,
+    value: SettingsState[K]
+  ) => {
+    setSettings((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
 
-    // ✅ FIX 2: Sync theme changes to provider - with proper type checking
     if (field === 'theme_mode') {
       const themeMode = value as 'light' | 'dark' | 'system';
       setTheme(themeMode);
     }
+
     if (field === 'accent_color') {
       const accentColor = value as string;
-      // Only call setColor if it's a valid accent color
+
       if (accentColor && typeof setColor === 'function') {
         setColor(accentColor as any);
       }
@@ -556,6 +785,7 @@ function SettingsContent() {
 
   const handleSaveSettings = async () => {
     if (!user) return;
+
     setShowSaveDialog(false);
     setIsSaving(true);
 
@@ -590,8 +820,6 @@ function SettingsContent() {
 
       if (error) throw error;
 
-      // ✅ FIX 2: Theme and color already synced via handleChange
-      // But ensure they're saved to originalSettings
       setOriginalSettings({
         full_name: settings.full_name,
         username: settings.username,
@@ -618,10 +846,14 @@ function SettingsContent() {
         accent_color: settings.accent_color,
       });
 
-      setProfile({ ...profile, ...settings } as Profile);
-      setHasChanges(false);
-      addSuccess('Settings updated successfully! 🎉');
+      setProfile({
+        ...profile,
+        ...settings,
+      } as Profile);
 
+      setHasChanges(false);
+
+      addSuccess('Settings updated successfully! 🎉');
     } catch (error: unknown) {
       console.error('Error updating settings:', error);
       addError('Failed to update settings');
@@ -634,10 +866,15 @@ function SettingsContent() {
   // PASSWORD CHANGE
   // ============================================
 
-  const handlePasswordChange = async (e: React.FormEvent) => {
+  const handlePasswordChange = async (
+    e: React.FormEvent
+  ) => {
     e.preventDefault();
 
-    if (passwordData.new_password !== passwordData.confirm_password) {
+    if (
+      passwordData.new_password !==
+      passwordData.confirm_password
+    ) {
       addError('New passwords do not match');
       return;
     }
@@ -650,19 +887,20 @@ function SettingsContent() {
     setIsChangingPassword(true);
 
     try {
-      const { error } = await supabase.auth.updateUser({
-        password: passwordData.new_password,
-      });
+      const { error } =
+        await supabase.auth.updateUser({
+          password: passwordData.new_password,
+        });
 
       if (error) throw error;
 
       addSuccess('Password updated successfully!');
+
       setPasswordData({
         current_password: '',
         new_password: '',
         confirm_password: '',
       });
-
     } catch (error: unknown) {
       console.error('Error updating password:', error);
       addError('Failed to update password');
@@ -684,20 +922,21 @@ function SettingsContent() {
     setIsDeletingAccount(true);
 
     try {
-      const { error: deleteError } = await supabase
-        .from('profiles')
-        .delete()
-        .eq('id', user?.id);
+      const { error: deleteError } =
+        await supabase
+          .from('profiles')
+          .delete()
+          .eq('id', user?.id);
 
       if (deleteError) throw deleteError;
 
       await signOut();
+
       addSuccess('Account deleted successfully');
 
       setTimeout(() => {
         router.push('/');
       }, 1500);
-
     } catch (error: unknown) {
       console.error('Error deleting account:', error);
       addError('Failed to delete account');
@@ -711,18 +950,22 @@ function SettingsContent() {
 
   if (isLoading || authLoading) {
     return (
-      <div className="relative min-h-screen py-10 px-4 md:px-8 max-w-7xl mx-auto space-y-8">
-        <div className="flex justify-between items-center">
-          <div className="space-y-2">
-            <Skeleton className="h-9 w-48 rounded-xl bg-card/60" />
-            <Skeleton className="h-4 w-72 rounded-lg bg-card/40" />
-          </div>
-          <Skeleton className="h-10 w-32 rounded-xl bg-card/60" />
-        </div>
+      <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl space-y-6">
+          <div className="flex flex-col gap-4 border-b border-border/30 pb-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-3">
+              <Skeleton className="h-9 w-56 rounded-xl bg-card/60" />
+              <Skeleton className="h-4 w-80 rounded-lg bg-card/40" />
+            </div>
 
-        <div className="grid lg:grid-cols-4 gap-8">
-          <Skeleton className="h-96 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 lg:col-span-1" />
-          <Skeleton className="h-[600px] rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 lg:col-span-3" />
+            <Skeleton className="h-10 w-32 rounded-xl bg-card/60" />
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-4">
+            <Skeleton className="hidden h-[500px] rounded-2xl bg-card/40 lg:block" />
+
+            <Skeleton className="h-[650px] rounded-2xl bg-card/40 lg:col-span-3" />
+          </div>
         </div>
       </div>
     );
@@ -733,536 +976,887 @@ function SettingsContent() {
   // ============================================
 
   return (
-    <div className="relative min-h-screen pb-16">
-      {/* Ambient Glowing Background Elements */}
+    <div className="relative min-h-screen overflow-hidden pb-16">
+      {/* Ambient background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-40 -right-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute top-1/3 -left-40 h-96 w-96 rounded-full bg-accent/10 blur-3xl" />
-        <div className="absolute -bottom-40 right-1/3 h-96 w-96 rounded-full bg-primary/5 blur-3xl" />
+        <div className="absolute -right-40 -top-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -left-40 top-1/3 h-96 w-96 rounded-full bg-accent/10 blur-3xl" />
+        <div className="absolute bottom-[-12rem] right-1/3 h-96 w-96 rounded-full bg-primary/5 blur-3xl" />
       </div>
 
-      <div className="container mx-auto px-4 md:px-8 py-8 max-w-7xl">
-        {/* Header */}
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-border/40 backdrop-blur-md">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-primary/10 border border-primary/20 text-primary">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        {/* ============================================
+            HEADER
+        ============================================ */}
+
+        <header className="relative mb-6 rounded-2xl border border-border/30 bg-card/30 p-5 backdrop-blur-xl sm:mb-8 sm:p-6">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-lg shadow-primary/5">
                 <Settings className="h-5 w-5" />
               </div>
-              <h1 className="text-2xl md:text-3xl font-bold font-heading tracking-tight">Account Settings</h1>
+
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">
+                    Account Settings
+                  </h1>
+
+                  {hasChanges && (
+                    <Badge
+                      variant="outline"
+                      className="border-amber-500/30 bg-amber-500/5 text-amber-500"
+                    >
+                      Unsaved changes
+                    </Badge>
+                  )}
+                </div>
+
+                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                  Customize your profile, notifications, privacy,
+                  security, appearance, and regional preferences.
+                </p>
+              </div>
             </div>
-            <p className="text-muted-foreground text-sm pl-11">
-              Customize your experience, security, and public preference controls
-            </p>
+
+            {/* Header actions */}
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setIsRefreshing(true);
+                        fetchProfile();
+                        addSuccess('Settings refreshed');
+                      }}
+                      disabled={isRefreshing}
+                      className="h-10 w-full gap-2 rounded-xl sm:w-auto"
+                    >
+                      {isRefreshing ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-4 w-4" />
+                      )}
+                      Refresh
+                    </Button>
+                  </TooltipTrigger>
+
+                  <TooltipContent>
+                    Refresh settings
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+
+              <Button
+                onClick={() => setShowSaveDialog(true)}
+                disabled={isSaving || !hasChanges}
+                className="h-10 w-full rounded-xl px-5 shadow-lg shadow-primary/20 transition-all hover:shadow-primary/30 sm:w-auto"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Save className="mr-2 h-4 w-4" />
+                    Save Settings
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
+        </header>
 
-          <div className="flex items-center gap-3">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setIsRefreshing(true);
-                      fetchProfile();
-                      addSuccess('Settings refreshed');
-                    }}
-                    disabled={isRefreshing}
-                    className="gap-2"
-                  >
-                    {isRefreshing ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-4 w-4" />
-                    )}
-                    Refresh
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Refresh settings</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+        {/* ============================================
+            MOBILE NAVIGATION
+        ============================================ */}
 
-            {hasChanges && (
-              <Badge variant="outline" className="text-amber-500 border-amber-500/30 animate-pulse">
-                Unsaved changes
-              </Badge>
-            )}
-
-            <Button
-              onClick={() => setShowSaveDialog(true)}
-              disabled={isSaving || !hasChanges}
-              className="relative group overflow-hidden shadow-lg shadow-primary/20 transition-all duration-300 hover:shadow-primary/30 rounded-xl px-5"
-            >
-              {isSaving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Saving...
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4 mr-2 group-hover:scale-110 transition-transform duration-200" />
-                  Save Settings
-                </>
-              )}
-            </Button>
-          </div>
+        <div className="mb-6 lg:hidden">
+          <SectionNav
+            sections={sections}
+            activeSection={activeSection}
+            onSectionChange={setActiveSection}
+          />
         </div>
 
-        {/* Main Grid */}
-        <div className="grid lg:grid-cols-4 gap-8">
-          {/* Sidebar Nav */}
-          <div className="lg:col-span-1">
+        {/* ============================================
+            MAIN LAYOUT
+        ============================================ */}
+
+        <div className="grid items-start gap-6 lg:grid-cols-4 xl:gap-8">
+          {/* Desktop sidebar */}
+          <aside className="hidden lg:col-span-1 lg:block">
             <SectionNav
               sections={sections}
               activeSection={activeSection}
               onSectionChange={setActiveSection}
             />
-          </div>
+          </aside>
 
-          {/* Content */}
-          <div className="lg:col-span-3 space-y-6">
-            {/* Profile Section */}
+          {/* Main content */}
+          <main className="min-w-0 lg:col-span-3">
+            {/* ============================================
+                PROFILE
+            ============================================ */}
+
             {activeSection === 'profile' && (
               <div className="space-y-6">
-                <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
-                  <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
-                    <User className="h-5 w-5 text-primary" />
-                    <div>
-                      <h2 className="text-lg font-bold">Personal Information</h2>
-                      <p className="text-xs text-muted-foreground">Manage your identity and bio details visible across the platform</p>
-                    </div>
-                  </div>
+                <SettingsCard
+                  icon={<User className="h-5 w-5" />}
+                  title="Personal Information"
+                  description="Manage your identity and the professional information associated with your account."
+                >
+                  <div className="space-y-5">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <FieldLabel>Full Name</FieldLabel>
 
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Full Name</label>
                         <Input
                           value={settings.full_name}
-                          onChange={(e) => handleChange('full_name', e.target.value)}
+                          onChange={(e) =>
+                            handleChange(
+                              'full_name',
+                              e.target.value
+                            )
+                          }
                           placeholder="Your full name"
-                          className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
+                          className="h-11 rounded-xl border-border/50 bg-background/50 backdrop-blur-md"
                         />
                       </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Username</label>
+
+                      <div className="space-y-2">
+                        <FieldLabel>Username</FieldLabel>
+
                         <Input
                           value={settings.username}
-                          onChange={(e) => handleChange('username', e.target.value)}
+                          onChange={(e) =>
+                            handleChange(
+                              'username',
+                              e.target.value
+                            )
+                          }
                           placeholder="username"
-                          className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
+                          className="h-11 rounded-xl border-border/50 bg-background/50 backdrop-blur-md"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Email Address</label>
+                    <div className="space-y-2">
+                      <FieldLabel>Email Address</FieldLabel>
+
                       <Input
                         value={settings.email}
                         disabled
-                        className="bg-muted/40 backdrop-blur-md border-border/40 text-muted-foreground rounded-xl cursor-not-allowed"
+                        className="h-11 cursor-not-allowed rounded-xl border-border/40 bg-muted/40 text-muted-foreground"
                       />
-                      <p className="text-[11px] text-muted-foreground/70">Email addresses are tied to your primary authentication provider.</p>
+
+                      <p className="text-[11px] leading-relaxed text-muted-foreground/70">
+                        Email addresses are tied to your primary
+                        authentication provider.
+                      </p>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bio</label>
+                    <div className="space-y-2">
+                      <FieldLabel>Bio</FieldLabel>
+
                       <textarea
                         value={settings.bio}
-                        onChange={(e) => handleChange('bio', e.target.value)}
-                        className="w-full min-h-[100px] rounded-xl border border-border/50 bg-background/50 backdrop-blur-md px-3.5 py-2.5 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all resize-y"
+                        onChange={(e) =>
+                          handleChange(
+                            'bio',
+                            e.target.value
+                          )
+                        }
+                        className="min-h-[120px] w-full resize-y rounded-xl border border-border/50 bg-background/50 px-3.5 py-3 text-sm outline-none transition-all placeholder:text-muted-foreground/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
                         placeholder="Share a short bio about your professional focus and achievements..."
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Country</label>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <FieldLabel>Country</FieldLabel>
+
                         <div className="relative">
-                          <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
                           <Input
                             value={settings.country}
-                            onChange={(e) => handleChange('country', e.target.value)}
+                            onChange={(e) =>
+                              handleChange(
+                                'country',
+                                e.target.value
+                              )
+                            }
                             placeholder="e.g. Nigeria"
-                            className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
+                            className="h-11 rounded-xl border-border/50 bg-background/50 pl-9"
                           />
                         </div>
                       </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">City</label>
+
+                      <div className="space-y-2">
+                        <FieldLabel>City</FieldLabel>
+
                         <Input
                           value={settings.city}
-                          onChange={(e) => handleChange('city', e.target.value)}
+                          onChange={(e) =>
+                            handleChange(
+                              'city',
+                              e.target.value
+                            )
+                          }
                           placeholder="e.g. Lagos"
-                          className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
+                          className="h-11 rounded-xl border-border/50 bg-background/50"
                         />
                       </div>
                     </div>
                   </div>
-                </Card>
+                </SettingsCard>
 
-                <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
-                  <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
-                    <Briefcase className="h-5 w-5 text-primary" />
-                    <div>
-                      <h2 className="text-lg font-bold">Professional Experience & Links</h2>
-                      <p className="text-xs text-muted-foreground">Detail your current career role and personal web presences</p>
-                    </div>
-                  </div>
+                <SettingsCard
+                  icon={<Briefcase className="h-5 w-5" />}
+                  title="Professional Experience & Links"
+                  description="Detail your current career role, organization, and professional web presence."
+                >
+                  <div className="space-y-5">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <FieldLabel>Current Role</FieldLabel>
 
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Current Role</label>
                         <Input
                           value={settings.current_occupation}
-                          onChange={(e) => handleChange('current_occupation', e.target.value)}
+                          onChange={(e) =>
+                            handleChange(
+                              'current_occupation',
+                              e.target.value
+                            )
+                          }
                           placeholder="e.g. Frontend Engineer"
-                          className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
+                          className="h-11 rounded-xl border-border/50 bg-background/50"
                         />
                       </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Employer / Organization</label>
+
+                      <div className="space-y-2">
+                        <FieldLabel>
+                          Employer / Organization
+                        </FieldLabel>
+
                         <div className="relative">
-                          <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
                           <Input
                             value={settings.employer}
-                            onChange={(e) => handleChange('employer', e.target.value)}
+                            onChange={(e) =>
+                              handleChange(
+                                'employer',
+                                e.target.value
+                              )
+                            }
                             placeholder="e.g. Tech Corp"
-                            className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
+                            className="h-11 rounded-xl border-border/50 bg-background/50 pl-9"
                           />
                         </div>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">LinkedIn</label>
+                    <div className="grid gap-4 md:grid-cols-3">
+                      <div className="space-y-2">
+                        <FieldLabel>LinkedIn</FieldLabel>
+
                         <div className="relative">
-                          <FaLinkedin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <FaLinkedin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
                           <Input
                             value={settings.linkedin_url}
-                            onChange={(e) => handleChange('linkedin_url', e.target.value)}
+                            onChange={(e) =>
+                              handleChange(
+                                'linkedin_url',
+                                e.target.value
+                              )
+                            }
                             placeholder="https://linkedin.com/in/..."
-                            className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl text-xs"
+                            className="h-11 rounded-xl border-border/50 bg-background/50 pl-9 text-xs"
                           />
                         </div>
                       </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">GitHub</label>
+
+                      <div className="space-y-2">
+                        <FieldLabel>GitHub</FieldLabel>
+
                         <div className="relative">
-                          <FaGithub className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <FaGithub className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
                           <Input
                             value={settings.github_url}
-                            onChange={(e) => handleChange('github_url', e.target.value)}
+                            onChange={(e) =>
+                              handleChange(
+                                'github_url',
+                                e.target.value
+                              )
+                            }
                             placeholder="https://github.com/..."
-                            className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl text-xs"
+                            className="h-11 rounded-xl border-border/50 bg-background/50 pl-9 text-xs"
                           />
                         </div>
                       </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Website / Portfolio</label>
+
+                      <div className="space-y-2">
+                        <FieldLabel>
+                          Website / Portfolio
+                        </FieldLabel>
+
                         <div className="relative">
-                          <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <LinkIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
                           <Input
                             value={settings.website_url}
-                            onChange={(e) => handleChange('website_url', e.target.value)}
+                            onChange={(e) =>
+                              handleChange(
+                                'website_url',
+                                e.target.value
+                              )
+                            }
                             placeholder="https://yourportfolio.com"
-                            className="pl-9 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl text-xs"
+                            className="h-11 rounded-xl border-border/50 bg-background/50 pl-9 text-xs"
                           />
                         </div>
                       </div>
                     </div>
                   </div>
-                </Card>
+                </SettingsCard>
               </div>
             )}
 
-            {/* Notifications Section */}
+            {/* ============================================
+                NOTIFICATIONS
+            ============================================ */}
+
             {activeSection === 'notifications' && (
-              <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
-                <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
-                  <Bell className="h-5 w-5 text-primary" />
-                  <div>
-                    <h2 className="text-lg font-bold">Notification Preferences</h2>
-                    <p className="text-xs text-muted-foreground">Control how and when you receive automated platform emails</p>
-                  </div>
-                </div>
-
-                <div className="divide-y divide-border/20 space-y-1">
+              <SettingsCard
+                icon={<Bell className="h-5 w-5" />}
+                title="Notification Preferences"
+                description="Control how and when you receive automated platform communications."
+              >
+                <div className="divide-y divide-border/20">
                   {[
-                    { key: 'email_notifications', title: 'Global Email Notifications', desc: 'Master toggle for all outbound platform email updates' },
-                    { key: 'job_alerts', title: 'Job Alerts & Matches', desc: 'Direct alerts when jobs matching your background are posted' },
-                    { key: 'application_updates', title: 'Application Status Updates', desc: 'Real-time updates regarding submitted job applications' },
-                    { key: 'saved_job_alerts', title: 'Saved Job Changes', desc: 'Notifications when saved positions expire or change details' },
-                    { key: 'talent_pool_invites', title: 'Talent Pool Invites', desc: 'Alerts when recruiters or hiring managers reach out to you' },
-                    { key: 'academy_updates', title: 'Academy & Learning Content', desc: 'Digest of new course materials, certifications, and workshops' },
-                    { key: 'marketing_emails', title: 'Marketing & Newsletter', desc: 'Occasional emails regarding product feature releases' },
+                    {
+                      key: 'email_notifications',
+                      title: 'Global Email Notifications',
+                      desc: 'Master toggle for all outbound platform email updates',
+                    },
+                    {
+                      key: 'job_alerts',
+                      title: 'Job Alerts & Matches',
+                      desc: 'Direct alerts when jobs matching your background are posted',
+                    },
+                    {
+                      key: 'application_updates',
+                      title: 'Application Status Updates',
+                      desc: 'Real-time updates regarding submitted job applications',
+                    },
+                    {
+                      key: 'saved_job_alerts',
+                      title: 'Saved Job Changes',
+                      desc: 'Notifications when saved positions expire or change details',
+                    },
+                    {
+                      key: 'talent_pool_invites',
+                      title: 'Talent Pool Invites',
+                      desc: 'Alerts when recruiters or hiring managers reach out to you',
+                    },
+                    {
+                      key: 'academy_updates',
+                      title: 'Academy & Learning Content',
+                      desc: 'Digest of new course materials, certifications, and workshops',
+                    },
+                    {
+                      key: 'marketing_emails',
+                      title: 'Marketing & Newsletter',
+                      desc: 'Occasional emails regarding product feature releases',
+                    },
                   ].map(({ key, title, desc }) => (
-                    <div key={key} className="flex items-center justify-between py-3.5 first:pt-0 last:pb-0 hover:bg-muted/20 px-3 rounded-xl transition-colors">
-                      <div className="space-y-0.5">
-                        <p className="font-medium text-sm">{title}</p>
-                        <p className="text-xs text-muted-foreground">{desc}</p>
-                      </div>
+                    <SettingRow
+                      key={key}
+                      title={title}
+                      description={desc}
+                    >
                       <GlassSwitch
-                        checked={!!settings[key as keyof SettingsState]}
-                        onChange={() => handleChange(key as keyof SettingsState, !settings[key as keyof SettingsState])}
+                        checked={
+                          !!settings[
+                            key as keyof SettingsState
+                          ]
+                        }
+                        onChange={() =>
+                          handleChange(
+                            key as keyof SettingsState,
+                            !settings[
+                              key as keyof SettingsState
+                            ]
+                          )
+                        }
                       />
-                    </div>
+                    </SettingRow>
                   ))}
                 </div>
-              </Card>
+              </SettingsCard>
             )}
 
-            {/* Privacy Section */}
+            {/* ============================================
+                PRIVACY
+            ============================================ */}
+
             {activeSection === 'privacy' && (
-              <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
-                <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
-                  <Shield className="h-5 w-5 text-primary" />
-                  <div>
-                    <h2 className="text-lg font-bold">Privacy & Visibility</h2>
-                    <p className="text-xs text-muted-foreground">Manage profile publicness and what recruiters are allowed to view</p>
-                  </div>
-                </div>
-
-                <div className="divide-y divide-border/20 space-y-1">
+              <SettingsCard
+                icon={<Shield className="h-5 w-5" />}
+                title="Privacy & Visibility"
+                description="Control how your profile appears and what information can be discovered by recruiters."
+              >
+                <div className="divide-y divide-border/20">
                   {[
-                    { key: 'is_public', title: 'Public Profile Visibility', desc: 'Make your profile indexed and accessible via public link' },
-                    { key: 'opt_in_talent_pool', title: 'Opt-in to Talent Pool', desc: 'Allow verified employers to discover and message your profile directly' },
-                    { key: 'show_email', title: 'Display Email Publicly', desc: 'Render your email address on your public profile card' },
-                    { key: 'show_location', title: 'Display Location', desc: 'Show your city and country details on public cards' },
-                    { key: 'show_experience', title: 'Display Experience Level', desc: 'Show career duration and senior status' },
-                    { key: 'show_skills', title: 'Display Skills Badges', desc: 'List vetted technical skills on profile searches' },
+                    {
+                      key: 'is_public',
+                      title: 'Public Profile Visibility',
+                      desc: 'Make your profile indexed and accessible via public link',
+                    },
+                    {
+                      key: 'opt_in_talent_pool',
+                      title: 'Opt-in to Talent Pool',
+                      desc: 'Allow verified employers to discover and message your profile directly',
+                    },
+                    {
+                      key: 'show_email',
+                      title: 'Display Email Publicly',
+                      desc: 'Render your email address on your public profile card',
+                    },
+                    {
+                      key: 'show_location',
+                      title: 'Display Location',
+                      desc: 'Show your city and country details on public cards',
+                    },
+                    {
+                      key: 'show_experience',
+                      title: 'Display Experience Level',
+                      desc: 'Show career duration and senior status',
+                    },
+                    {
+                      key: 'show_skills',
+                      title: 'Display Skills Badges',
+                      desc: 'List vetted technical skills on profile searches',
+                    },
                   ].map(({ key, title, desc }) => (
-                    <div key={key} className="flex items-center justify-between py-3.5 first:pt-0 last:pb-0 hover:bg-muted/20 px-3 rounded-xl transition-colors">
-                      <div className="space-y-0.5">
-                        <p className="font-medium text-sm">{title}</p>
-                        <p className="text-xs text-muted-foreground">{desc}</p>
-                      </div>
+                    <SettingRow
+                      key={key}
+                      title={title}
+                      description={desc}
+                    >
                       <GlassSwitch
-                        checked={!!settings[key as keyof SettingsState]}
-                        onChange={() => handleChange(key as keyof SettingsState, !settings[key as keyof SettingsState])}
+                        checked={
+                          !!settings[
+                            key as keyof SettingsState
+                          ]
+                        }
+                        onChange={() =>
+                          handleChange(
+                            key as keyof SettingsState,
+                            !settings[
+                              key as keyof SettingsState
+                            ]
+                          )
+                        }
                       />
-                    </div>
+                    </SettingRow>
                   ))}
                 </div>
-              </Card>
+              </SettingsCard>
             )}
 
-            {/* Security Section */}
+            {/* ============================================
+                SECURITY
+            ============================================ */}
+
             {activeSection === 'security' && (
               <div className="space-y-6">
-                <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
-                  <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
-                    <ShieldCheck className="h-5 w-5 text-primary" />
-                    <div>
-                      <h2 className="text-lg font-bold">Account Security</h2>
-                      <p className="text-xs text-muted-foreground">Manage multi-factor authentication and session controls</p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between p-3.5 rounded-xl hover:bg-muted/20 transition-colors">
-                      <div>
-                        <p className="font-medium text-sm">Two-Factor Authentication (2FA)</p>
-                        <p className="text-xs text-muted-foreground">Secure your login with TOTP authenticator apps</p>
-                      </div>
+                <SettingsCard
+                  icon={<ShieldCheck className="h-5 w-5" />}
+                  title="Account Security"
+                  description="Manage authentication preferences and session controls."
+                >
+                  <div className="space-y-2">
+                    <SettingRow
+                      title="Two-Factor Authentication (2FA)"
+                      description="Secure your login with TOTP authenticator apps"
+                    >
                       <GlassSwitch
                         checked={settings.two_factor_enabled}
-                        onChange={() => handleChange('two_factor_enabled', !settings.two_factor_enabled)}
+                        onChange={() =>
+                          handleChange(
+                            'two_factor_enabled',
+                            !settings.two_factor_enabled
+                          )
+                        }
                       />
-                    </div>
+                    </SettingRow>
 
-                    <div className="flex items-center justify-between p-3.5 rounded-xl hover:bg-muted/20 transition-colors">
-                      <div>
-                        <p className="font-medium text-sm">New Login Email Alerts</p>
-                        <p className="text-xs text-muted-foreground">Receive instant alerts when a login occurs from an unfamiliar device</p>
-                      </div>
+                    <SettingRow
+                      title="New Login Email Alerts"
+                      description="Receive instant alerts when a login occurs from an unfamiliar device"
+                    >
                       <GlassSwitch
                         checked={settings.login_alerts}
-                        onChange={() => handleChange('login_alerts', !settings.login_alerts)}
+                        onChange={() =>
+                          handleChange(
+                            'login_alerts',
+                            !settings.login_alerts
+                          )
+                        }
                       />
-                    </div>
+                    </SettingRow>
 
-                    <div className="pt-2 border-t border-border/20">
-                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Session Timeout Duration</label>
+                    <div className="border-t border-border/20 pt-5">
+                      <FieldLabel>
+                        Session Timeout Duration
+                      </FieldLabel>
+
                       <Select
                         value={settings.session_timeout}
-                        onValueChange={(value) => handleChange('session_timeout', value)}
+                        onValueChange={(value) =>
+                          handleChange(
+                            'session_timeout',
+                            value
+                          )
+                        }
                       >
-                        <SelectTrigger className="mt-1.5">
+                        <SelectTrigger className="mt-2 h-11 rounded-xl">
                           <SelectValue placeholder="Select timeout" />
                         </SelectTrigger>
+
                         <SelectContent>
-                          <SelectItem value="1h">1 Hour</SelectItem>
-                          <SelectItem value="6h">6 Hours</SelectItem>
-                          <SelectItem value="12h">12 Hours</SelectItem>
-                          <SelectItem value="24h">24 Hours (Default)</SelectItem>
-                          <SelectItem value="7d">7 Days</SelectItem>
+                          <SelectItem value="1h">
+                            1 Hour
+                          </SelectItem>
+                          <SelectItem value="6h">
+                            6 Hours
+                          </SelectItem>
+                          <SelectItem value="12h">
+                            12 Hours
+                          </SelectItem>
+                          <SelectItem value="24h">
+                            24 Hours (Default)
+                          </SelectItem>
+                          <SelectItem value="7d">
+                            7 Days
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                   </div>
-                </Card>
+                </SettingsCard>
 
-                <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
-                  <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
-                    <Key className="h-5 w-5 text-primary" />
-                    <div>
-                      <h2 className="text-lg font-bold">Update Password</h2>
-                      <p className="text-xs text-muted-foreground">Ensure your password is strong and unique</p>
-                    </div>
-                  </div>
+                <SettingsCard
+                  icon={<Key className="h-5 w-5" />}
+                  title="Update Password"
+                  description="Keep your account protected with a strong and unique password."
+                >
+                  <form
+                    onSubmit={handlePasswordChange}
+                    className="space-y-5"
+                  >
+                    <div className="space-y-2">
+                      <FieldLabel>
+                        Current Password
+                      </FieldLabel>
 
-                  <form onSubmit={handlePasswordChange} className="space-y-4">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Current Password</label>
                       <div className="relative">
                         <Input
-                          type={showPassword ? 'text' : 'password'}
-                          value={passwordData.current_password}
-                          onChange={(e) => setPasswordData(prev => ({ ...prev, current_password: e.target.value }))}
+                          type={
+                            showPassword
+                              ? 'text'
+                              : 'password'
+                          }
+                          value={
+                            passwordData.current_password
+                          }
+                          onChange={(e) =>
+                            setPasswordData((prev) => ({
+                              ...prev,
+                              current_password:
+                                e.target.value,
+                            }))
+                          }
                           placeholder="••••••••"
-                          className="pr-10 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
+                          className="h-11 rounded-xl border-border/50 bg-background/50 pr-10"
                         />
+
                         <button
                           type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                          onClick={() =>
+                            setShowPassword(
+                              !showPassword
+                            )
+                          }
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
                         >
-                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
                         </button>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">New Password</label>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <FieldLabel>
+                          New Password
+                        </FieldLabel>
+
                         <div className="relative">
                           <Input
-                            type={showConfirmPassword ? 'text' : 'password'}
-                            value={passwordData.new_password}
-                            onChange={(e) => setPasswordData(prev => ({ ...prev, new_password: e.target.value }))}
+                            type={
+                              showConfirmPassword
+                                ? 'text'
+                                : 'password'
+                            }
+                            value={
+                              passwordData.new_password
+                            }
+                            onChange={(e) =>
+                              setPasswordData((prev) => ({
+                                ...prev,
+                                new_password:
+                                  e.target.value,
+                              }))
+                            }
                             placeholder="At least 8 characters"
-                            className="pr-10 bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
+                            className="h-11 rounded-xl border-border/50 bg-background/50 pr-10"
                           />
+
                           <button
                             type="button"
-                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                            onClick={() =>
+                              setShowConfirmPassword(
+                                !showConfirmPassword
+                              )
+                            }
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
                           >
-                            {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            {showConfirmPassword ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
                           </button>
                         </div>
                       </div>
 
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Confirm New Password</label>
+                      <div className="space-y-2">
+                        <FieldLabel>
+                          Confirm New Password
+                        </FieldLabel>
+
                         <Input
                           type="password"
-                          value={passwordData.confirm_password}
-                          onChange={(e) => setPasswordData(prev => ({ ...prev, confirm_password: e.target.value }))}
+                          value={
+                            passwordData.confirm_password
+                          }
+                          onChange={(e) =>
+                            setPasswordData((prev) => ({
+                              ...prev,
+                              confirm_password:
+                                e.target.value,
+                            }))
+                          }
                           placeholder="Re-enter new password"
-                          className="bg-background/50 backdrop-blur-md border-border/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all rounded-xl"
+                          className="h-11 rounded-xl border-border/50 bg-background/50"
                         />
                       </div>
                     </div>
 
-                    <Button type="submit" disabled={isChangingPassword} variant="outline" className="rounded-xl border-primary/30 text-primary hover:bg-primary/10">
-                      {isChangingPassword ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                          Updating...
-                        </>
-                      ) : (
-                        <>
-                          <Key className="h-4 w-4 mr-2" />
-                          Update Password
-                        </>
-                      )}
-                    </Button>
+                    <div className="flex justify-end pt-1">
+                      <Button
+                        type="submit"
+                        disabled={isChangingPassword}
+                        variant="outline"
+                        className="w-full rounded-xl border-primary/30 text-primary hover:bg-primary/10 sm:w-auto"
+                      >
+                        {isChangingPassword ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Updating...
+                          </>
+                        ) : (
+                          <>
+                            <Key className="mr-2 h-4 w-4" />
+                            Update Password
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   </form>
-                </Card>
+                </SettingsCard>
               </div>
             )}
 
-            {/* Appearance Section */}
-            {activeSection === 'appearance' && (
-              <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
-                <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
-                  <Palette className="h-5 w-5 text-primary" />
-                  <div>
-                    <h2 className="text-lg font-bold">Appearance Preferences</h2>
-                    <p className="text-xs text-muted-foreground">Customize color themes, sizing, and interface density</p>
-                  </div>
-                </div>
+            {/* ============================================
+                APPEARANCE
+            ============================================ */}
 
-                <div className="space-y-6">
+            {activeSection === 'appearance' && (
+              <SettingsCard
+                icon={<Palette className="h-5 w-5" />}
+                title="Appearance Preferences"
+                description="Customize color themes, typography sizing, and interface density."
+              >
+                <div className="space-y-7">
+                  {/* Theme */}
                   <div>
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Theme Mode</label>
-                    <div className="grid grid-cols-3 gap-3 mt-2">
+                    <FieldLabel>Theme Mode</FieldLabel>
+
+                    <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
                       {[
-                        { id: 'light', label: 'Light', icon: <Sun className="h-5 w-5 mb-1.5" /> },
-                        { id: 'dark', label: 'Dark', icon: <Moon className="h-5 w-5 mb-1.5" /> },
-                        { id: 'system', label: 'System', icon: <Monitor className="h-5 w-5 mb-1.5" /> },
+                        {
+                          id: 'light',
+                          label: 'Light',
+                          icon: (
+                            <Sun className="mb-1.5 h-5 w-5" />
+                          ),
+                        },
+                        {
+                          id: 'dark',
+                          label: 'Dark',
+                          icon: (
+                            <Moon className="mb-1.5 h-5 w-5" />
+                          ),
+                        },
+                        {
+                          id: 'system',
+                          label: 'System',
+                          icon: (
+                            <Monitor className="mb-1.5 h-5 w-5" />
+                          ),
+                        },
                       ].map((mode) => (
                         <button
                           key={mode.id}
                           type="button"
-                          onClick={() => handleChange('theme_mode', mode.id as 'light' | 'dark' | 'system')}
+                          onClick={() =>
+                            handleChange(
+                              'theme_mode',
+                              mode.id as
+                                | 'light'
+                                | 'dark'
+                                | 'system'
+                            )
+                          }
                           className={cn(
-                            'flex flex-col items-center justify-center p-4 rounded-xl border-2 transition-all duration-200 bg-background/30 backdrop-blur-md',
-                            settings.theme_mode === mode.id
+                            'flex min-h-[90px] flex-col items-center justify-center rounded-xl border-2 bg-background/30 p-3 backdrop-blur-md transition-all',
+                            settings.theme_mode ===
+                              mode.id
                               ? 'border-primary bg-primary/10 text-primary shadow-md shadow-primary/10'
                               : 'border-border/40 text-muted-foreground hover:border-primary/40 hover:text-foreground'
                           )}
                         >
                           {mode.icon}
-                          <span className="text-xs font-medium">{mode.label}</span>
+
+                          <span className="text-xs font-semibold">
+                            {mode.label}
+                          </span>
                         </button>
                       ))}
                     </div>
                   </div>
 
-                  <div>
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Accent Color</label>
-                    <div className="flex items-center gap-3 mt-2">
+                  {/* Accent */}
+                  <div className="border-t border-border/20 pt-6">
+                    <FieldLabel>Accent Color</FieldLabel>
+
+                    <div className="mt-4 flex flex-wrap gap-4">
                       {[
-                        { name: 'blue', color: '#3b82f6' },
-                        { name: 'purple', color: '#a855f7' },
-                        { name: 'green', color: '#22c55e' },
-                        { name: 'red', color: '#ef4444' },
-                        { name: 'orange', color: '#f97316' },
-                        { name: 'pink', color: '#ec4899' },
+                        {
+                          name: 'blue',
+                          color: '#3b82f6',
+                        },
+                        {
+                          name: 'purple',
+                          color: '#a855f7',
+                        },
+                        {
+                          name: 'green',
+                          color: '#22c55e',
+                        },
+                        {
+                          name: 'red',
+                          color: '#ef4444',
+                        },
+                        {
+                          name: 'orange',
+                          color: '#f97316',
+                        },
+                        {
+                          name: 'pink',
+                          color: '#ec4899',
+                        },
                       ].map((accent) => (
                         <button
                           key={accent.name}
                           type="button"
-                          onClick={() => handleChange('accent_color', accent.name)}
+                          aria-label={`Use ${accent.name} accent`}
+                          onClick={() =>
+                            handleChange(
+                              'accent_color',
+                              accent.name
+                            )
+                          }
                           className={cn(
-                            'h-8 w-8 rounded-full transition-all flex items-center justify-center shadow-md',
-                            settings.accent_color === accent.name ? 'ring-2 ring-primary ring-offset-2 ring-offset-background scale-110' : 'hover:scale-105 opacity-80'
+                            'flex h-10 w-10 items-center justify-center rounded-full transition-all',
+                            settings.accent_color ===
+                              accent.name
+                              ? 'scale-110 ring-2 ring-primary ring-offset-2 ring-offset-background'
+                              : 'opacity-80 hover:scale-105 hover:opacity-100'
                           )}
-                          style={{ backgroundColor: accent.color }}
+                          style={{
+                            backgroundColor:
+                              accent.color,
+                          }}
                         >
-                          {settings.accent_color === accent.name && <Check className="h-4 w-4 text-white" />}
+                          {settings.accent_color ===
+                            accent.name && (
+                            <Check className="h-4 w-4 text-white" />
+                          )}
                         </button>
                       ))}
                     </div>
                   </div>
 
-                  <div>
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Font Size</label>
-                    <div className="grid grid-cols-3 gap-3 mt-2">
-                      {(['small', 'medium', 'large'] as const).map((size) => (
+                  {/* Font */}
+                  <div className="border-t border-border/20 pt-6">
+                    <FieldLabel>Font Size</FieldLabel>
+
+                    <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
+                      {(
+                        [
+                          'small',
+                          'medium',
+                          'large',
+                        ] as const
+                      ).map((size) => (
                         <button
                           key={size}
                           type="button"
-                          onClick={() => handleChange('font_size', size)}
+                          onClick={() =>
+                            handleChange(
+                              'font_size',
+                              size
+                            )
+                          }
                           className={cn(
-                            'p-3 rounded-xl border-2 transition-all text-center capitalize bg-background/30 backdrop-blur-md text-xs font-medium',
-                            settings.font_size === size
+                            'rounded-xl border-2 bg-background/30 p-3 text-center text-xs font-semibold capitalize transition-all',
+                            settings.font_size ===
+                              size
                               ? 'border-primary bg-primary/10 text-primary shadow-md shadow-primary/10'
                               : 'border-border/40 text-muted-foreground hover:border-primary/40 hover:text-foreground'
                           )}
@@ -1273,44 +1867,66 @@ function SettingsContent() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-border/20">
+                  {/* Compact */}
+                  <div className="flex flex-col gap-3 border-t border-border/20 pt-6 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="font-medium text-sm">Compact Dashboard View</p>
-                      <p className="text-xs text-muted-foreground">Reduce margin paddings across listing tables</p>
+                      <p className="text-sm font-semibold">
+                        Compact Dashboard View
+                      </p>
+
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Reduce margin paddings across listing
+                        tables
+                      </p>
                     </div>
+
                     <GlassSwitch
                       checked={settings.compact_view}
-                      onChange={() => handleChange('compact_view', !settings.compact_view)}
+                      onChange={() =>
+                        handleChange(
+                          'compact_view',
+                          !settings.compact_view
+                        )
+                      }
                     />
                   </div>
                 </div>
-              </Card>
+              </SettingsCard>
             )}
 
-            {/* Language & Region Section */}
-            {activeSection === 'language' && (
-              <Card className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/40 backdrop-blur-xl p-6 shadow-xl shadow-black/5">
-                <div className="flex items-center gap-3 pb-4 mb-6 border-b border-border/30">
-                  <Languages className="h-5 w-5 text-primary" />
-                  <div>
-                    <h2 className="text-lg font-bold">Language & Region</h2>
-                    <p className="text-xs text-muted-foreground">Set default interface localization and currency preferences</p>
-                  </div>
-                </div>
+            {/* ============================================
+                LANGUAGE & REGION
+            ============================================ */}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Language</label>
+            {activeSection === 'language' && (
+              <SettingsCard
+                icon={<Languages className="h-5 w-5" />}
+                title="Language & Region"
+                description="Set your preferred interface language, timezone, date formatting, and currency."
+              >
+                <div className="grid gap-5 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <FieldLabel>Language</FieldLabel>
+
                     <Select
                       value={settings.language}
-                      onValueChange={(value) => handleChange('language', value)}
+                      onValueChange={(value) =>
+                        handleChange(
+                          'language',
+                          value
+                        )
+                      }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="h-11 rounded-xl">
                         <SelectValue placeholder="Select language" />
                       </SelectTrigger>
+
                       <SelectContent>
                         {LANGUAGES.map((lang) => (
-                          <SelectItem key={lang.value} value={lang.value}>
+                          <SelectItem
+                            key={lang.value}
+                            value={lang.value}
+                          >
                             {lang.label}
                           </SelectItem>
                         ))}
@@ -1318,18 +1934,28 @@ function SettingsContent() {
                     </Select>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Timezone</label>
+                  <div className="space-y-2">
+                    <FieldLabel>Timezone</FieldLabel>
+
                     <Select
                       value={settings.timezone}
-                      onValueChange={(value) => handleChange('timezone', value)}
+                      onValueChange={(value) =>
+                        handleChange(
+                          'timezone',
+                          value
+                        )
+                      }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="h-11 rounded-xl">
                         <SelectValue placeholder="Select timezone" />
                       </SelectTrigger>
+
                       <SelectContent>
                         {TIMEZONES.map((tz) => (
-                          <SelectItem key={tz.value} value={tz.value}>
+                          <SelectItem
+                            key={tz.value}
+                            value={tz.value}
+                          >
                             {tz.label}
                           </SelectItem>
                         ))}
@@ -1337,18 +1963,28 @@ function SettingsContent() {
                     </Select>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Date Format</label>
+                  <div className="space-y-2">
+                    <FieldLabel>Date Format</FieldLabel>
+
                     <Select
                       value={settings.date_format}
-                      onValueChange={(value) => handleChange('date_format', value)}
+                      onValueChange={(value) =>
+                        handleChange(
+                          'date_format',
+                          value
+                        )
+                      }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="h-11 rounded-xl">
                         <SelectValue placeholder="Select date format" />
                       </SelectTrigger>
+
                       <SelectContent>
                         {DATE_FORMATS.map((format) => (
-                          <SelectItem key={format.value} value={format.value}>
+                          <SelectItem
+                            key={format.value}
+                            value={format.value}
+                          >
                             {format.label}
                           </SelectItem>
                         ))}
@@ -1356,18 +1992,28 @@ function SettingsContent() {
                     </Select>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Currency</label>
+                  <div className="space-y-2">
+                    <FieldLabel>Currency</FieldLabel>
+
                     <Select
                       value={settings.currency}
-                      onValueChange={(value) => handleChange('currency', value)}
+                      onValueChange={(value) =>
+                        handleChange(
+                          'currency',
+                          value
+                        )
+                      }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="h-11 rounded-xl">
                         <SelectValue placeholder="Select currency" />
                       </SelectTrigger>
+
                       <SelectContent>
                         {CURRENCIES.map((curr) => (
-                          <SelectItem key={curr.value} value={curr.value}>
+                          <SelectItem
+                            key={curr.value}
+                            value={curr.value}
+                          >
                             {curr.label}
                           </SelectItem>
                         ))}
@@ -1375,61 +2021,106 @@ function SettingsContent() {
                     </Select>
                   </div>
                 </div>
-              </Card>
+              </SettingsCard>
             )}
 
-            {/* Danger Zone Section */}
+            {/* ============================================
+                DANGER ZONE
+            ============================================ */}
+
             {activeSection === 'danger' && (
-              <Card className="relative overflow-hidden rounded-2xl border border-destructive/30 bg-destructive/5 backdrop-blur-xl p-6 shadow-xl shadow-destructive/5">
-                <div className="flex items-center gap-3 pb-4 mb-6 border-b border-destructive/20">
-                  <AlertTriangle className="h-5 w-5 text-destructive" />
+              <Card className="relative overflow-hidden rounded-2xl border border-destructive/30 bg-destructive/5 p-5 shadow-xl shadow-destructive/5 backdrop-blur-xl sm:p-6">
+                <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-destructive/10 blur-3xl" />
+
+                <div className="relative mb-6 flex items-start gap-3 border-b border-destructive/20 pb-5">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-destructive/20 bg-destructive/10 text-destructive">
+                    <AlertTriangle className="h-5 w-5" />
+                  </div>
+
                   <div>
-                    <h2 className="text-lg font-bold text-destructive">Danger Zone</h2>
-                    <p className="text-xs text-destructive/80">Irreversible account actions and data purges</p>
+                    <h2 className="text-base font-bold text-destructive sm:text-lg">
+                      Danger Zone
+                    </h2>
+
+                    <p className="mt-1 text-xs leading-relaxed text-destructive/80">
+                      Irreversible account actions and data
+                      purges.
+                    </p>
                   </div>
                 </div>
 
-                <div className="space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-background/40 backdrop-blur-md border border-destructive/20">
+                <div className="relative">
+                  <div className="flex flex-col gap-4 rounded-xl border border-destructive/20 bg-background/40 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <h4 className="font-semibold text-sm text-foreground">Delete Account</h4>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Permanently purge your profile, applications, saved jobs, and account data.
+                      <h4 className="text-sm font-semibold">
+                        Delete Account
+                      </h4>
+
+                      <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+                        Permanently purge your profile,
+                        applications, saved jobs, and account
+                        data.
                       </p>
                     </div>
+
                     <Button
                       variant="destructive"
                       size="sm"
-                      onClick={() => setShowDeleteConfirm(!showDeleteConfirm)}
-                      className="rounded-xl shadow-md shadow-destructive/20"
+                      onClick={() =>
+                        setShowDeleteConfirm(
+                          !showDeleteConfirm
+                        )
+                      }
+                      className="w-full shrink-0 rounded-xl shadow-md shadow-destructive/20 sm:w-auto"
                     >
-                      {showDeleteConfirm ? 'Cancel' : 'Delete Account'}
+                      {showDeleteConfirm
+                        ? 'Cancel'
+                        : 'Delete Account'}
                     </Button>
                   </div>
 
                   {showDeleteConfirm && (
-                    <div className="p-4 rounded-xl bg-background/80 backdrop-blur-md border border-destructive/30 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="mt-4 space-y-4 rounded-xl border border-destructive/30 bg-background/80 p-4 backdrop-blur-md">
                       <div className="flex items-start gap-3">
-                        <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" />
-                        <div className="space-y-1">
-                          <p className="text-sm font-semibold">Are you completely sure?</p>
-                          <p className="text-xs text-muted-foreground">
-                            This action cannot be undone. Type <span className="font-bold text-destructive">DELETE</span> below to authorize account erasure.
+                        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+
+                        <div>
+                          <p className="text-sm font-semibold">
+                            Are you completely sure?
+                          </p>
+
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                            This action cannot be undone.
+                            Type{' '}
+                            <span className="font-bold text-destructive">
+                              DELETE
+                            </span>{' '}
+                            below to authorize account
+                            erasure.
                           </p>
                         </div>
                       </div>
 
-                      <div className="space-y-3 pt-2">
+                      <div className="space-y-3 border-t border-border/20 pt-3">
                         <Input
                           value={deleteConfirmText}
-                          onChange={(e) => setDeleteConfirmText(e.target.value)}
+                          onChange={(e) =>
+                            setDeleteConfirmText(
+                              e.target.value
+                            )
+                          }
                           placeholder="Type DELETE to confirm"
-                          className="bg-background border-destructive/40 focus:border-destructive rounded-xl text-sm"
+                          className="h-11 rounded-xl border-destructive/40 bg-background focus:border-destructive"
                         />
+
                         <Button
                           variant="destructive"
                           onClick={handleDeleteAccount}
-                          disabled={isDeletingAccount || deleteConfirmText !== 'DELETE'}
+                          disabled={
+                            isDeletingAccount ||
+                            deleteConfirmText !==
+                              'DELETE'
+                          }
                           className="w-full rounded-xl gap-2 shadow-lg shadow-destructive/20"
                         >
                           {isDeletingAccount ? (
@@ -1450,41 +2141,58 @@ function SettingsContent() {
                 </div>
               </Card>
             )}
-          </div>
+          </main>
         </div>
       </div>
 
-      {/* Save Confirmation Dialog */}
-      <AlertDialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
-        <AlertDialogContent>
+      {/* ============================================
+          SAVE CONFIRMATION DIALOG
+      ============================================ */}
+
+      <AlertDialog
+        open={showSaveDialog}
+        onOpenChange={setShowSaveDialog}
+      >
+        <AlertDialogContent className="max-w-md rounded-2xl border-border/40 bg-card/95 backdrop-blur-xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
-              <Save className="h-5 w-5 text-primary" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Save className="h-4 w-4" />
+              </span>
+
               Save Changes?
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to save your settings changes?
+
+            <AlertDialogDescription className="leading-relaxed">
+              Are you sure you want to save your settings
+              changes?
               <br />
-              <span className="text-muted-foreground text-sm">
-                Your updated settings will be applied immediately.
+
+              <span className="text-xs text-muted-foreground">
+                Your updated settings will be applied
+                immediately.
               </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+
+          <AlertDialogFooter className="flex-col gap-2 sm:flex-row">
+            <AlertDialogCancel className="w-full rounded-xl sm:w-auto">
+              Cancel
+            </AlertDialogCancel>
+
             <AlertDialogAction
               onClick={handleSaveSettings}
               disabled={isSaving}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
+              className="w-full rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto"
             >
               {isSaving ? (
                 <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Saving...
                 </>
               ) : (
                 <>
-                  <Save className="h-4 w-4 mr-2" />
+                  <Save className="mr-2 h-4 w-4" />
                   Save Changes
                 </>
               )}
@@ -1497,7 +2205,7 @@ function SettingsContent() {
 }
 
 // ============================================
-// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================
 
 export default function SettingsPage() {
@@ -1506,8 +2214,15 @@ export default function SettingsPage() {
       variant="hero"
       showReport={true}
       onError={(error, errorInfo) => {
-        console.error('Settings page error:', error);
-        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+        console.error(
+          'Settings page error:',
+          error
+        );
+
+        if (
+          typeof window !== 'undefined' &&
+          process.env.NODE_ENV === 'production'
+        ) {
           // Send to error tracking
         }
       }}
