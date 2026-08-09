@@ -1,14 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   User,
   Briefcase,
   Bookmark,
-  Clock,
-  Users,
   Bell,
   Activity,
   Search,
@@ -19,74 +17,28 @@ import {
   ArrowRight,
   Sparkles,
   CheckCircle2,
-  AlertCircle,
   Clock as ClockIcon,
   Zap,
   Check,
-  TrendingUp,
-  MapPin,
-  Building2,
-  DollarSign,
-  Layers,
-  ChevronRight,
-  LogOut,
-  Home,
-  Settings,
-  HelpCircle,
-  LifeBuoy,
-  Gift,
-  Rocket,
   Target,
-  Brain,
   Award,
-  Medal,
-  Trophy,
-  Crown,
-  Diamond,
-  Gem,
-  Star,
-  Heart,
-  Shield,
-  Lock,
-  Key,
-  EyeOff,
-  Copy,
-  Share2,
-  ExternalLink,
-  Download,
-  Upload,
-  Printer,
-  ChevronDown,
-  ChevronUp,
+  Users,
+  LogOut,
+  Settings,
   MoreVertical,
-  Menu,
-  Sliders,
-  Filter,
-  BarChart3,
-  PieChart,
-  LineChart,
-  Activity as ActivityIcon,
+  RefreshCw,
   ArrowUpRight,
   ArrowDownRight,
-  RefreshCw,
-  Info,
-  Calendar,
-  Mail,
-  Phone,
-  Globe,
-  MapPin as MapPinIcon,
-  AtSign,
-  Hash,
-  Link2,
-  Globe2,
   Loader2,
+  Rocket,
+  Menu,
 } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
-import { Separator } from '@/components/ui/separator';
 import {
   Tooltip,
   TooltipContent,
@@ -102,14 +54,6 @@ import {
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -119,32 +63,42 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
-import { useCountry } from '@/providers/country-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
 // UTILITY FUNCTIONS
 // ============================================
 
-function formatTimeAgo(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
+function formatTimeAgo(
+  date: string | Date | null | undefined,
+  options?: { addSuffix: boolean }
+): string {
   if (!date) return 'Just now';
+
   try {
     const d = typeof date === 'string' ? new Date(date) : date;
+
     if (isNaN(d.getTime())) return 'Just now';
-    
+
     const now = new Date();
     const diff = Math.floor((now.getTime() - d.getTime()) / 1000);
-    
+
     if (diff < 60) return options?.addSuffix ? 'just now' : 'just now';
     if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
     if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
     if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
     if (diff < 2592000) return `${Math.floor(diff / 604800)}w ago`;
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+    return d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
   } catch {
     return 'Just now';
   }
@@ -152,9 +106,10 @@ function formatTimeAgo(date: string | Date | null | undefined, options?: { addSu
 
 function getInitials(name: string | null | undefined): string {
   if (!name) return 'U';
+
   return name
     .split(' ')
-    .map(word => word[0])
+    .map((word) => word[0])
     .join('')
     .toUpperCase()
     .slice(0, 2);
@@ -178,7 +133,7 @@ interface Profile {
   id: string;
   full_name: string | null;
   username: string | null;
-  avatar_url: string | null; // ✅ ADDED: avatar_url
+  avatar_url: string | null;
   country: string | null;
   city: string | null;
   experience_level: string | null;
@@ -282,7 +237,7 @@ interface RecommendedJob {
 }
 
 // ============================================
-// SUB-COMPONENTS
+// STATS CARD
 // ============================================
 
 interface StatsCardProps {
@@ -295,38 +250,70 @@ interface StatsCardProps {
   trend?: number;
 }
 
-function StatsCard({ label, value, icon, color, onClick, subValue, trend }: StatsCardProps) {
+function StatsCard({
+  label,
+  value,
+  icon,
+  color,
+  onClick,
+  subValue,
+  trend,
+}: StatsCardProps) {
   return (
     <Card
       className={cn(
-        "p-4 sm:p-5 bg-card/60 backdrop-blur-xl border border-border/50 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-sm relative overflow-hidden group active:scale-[0.98]",
-        onClick && "cursor-pointer"
+        'group relative overflow-hidden rounded-2xl border border-border/50',
+        'bg-card/60 backdrop-blur-xl p-4 sm:p-5',
+        'shadow-sm transition-all duration-300',
+        'hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg',
+        onClick && 'cursor-pointer active:scale-[0.98]'
       )}
       onClick={onClick}
     >
-      <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-      
+      <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-gradient-to-br from-primary/10 to-transparent blur-2xl transition-transform duration-700 group-hover:scale-150" />
+
       <div className="relative z-10">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground truncate">{label}</span>
-          <div className={cn(
-            "p-2 rounded-xl border group-hover:scale-110 transition-transform shrink-0",
-            color
-          )}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground sm:text-[11px]">
+              {label}
+            </p>
+
+            <p className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {value}
+            </p>
+
+            {subValue && (
+              <p className="mt-1 truncate text-[11px] text-muted-foreground sm:text-xs">
+                {subValue}
+              </p>
+            )}
+          </div>
+
+          <div
+            className={cn(
+              'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-110',
+              color
+            )}
+          >
             {icon}
           </div>
         </div>
-        <div className="text-2xl sm:text-3xl font-bold tracking-tight mt-2 sm:mt-3">{value}</div>
-        {subValue && (
-          <span className="text-[11px] sm:text-xs text-muted-foreground mt-1 sm:mt-2 block truncate">{subValue}</span>
-        )}
+
         {trend !== undefined && (
-          <div className={cn(
-            "flex items-center gap-0.5 text-xs mt-1",
-            trend > 0 ? "text-emerald-500" : "text-rose-500"
-          )}>
-            {trend > 0 ? <ArrowUpRight className="h-3 w-3 shrink-0" /> : <ArrowDownRight className="h-3 w-3 shrink-0" />}
-            <span className="truncate">{Math.abs(trend)}% from last month</span>
+          <div
+            className={cn(
+              'mt-2 flex items-center gap-1 text-[11px]',
+              trend > 0 ? 'text-emerald-500' : 'text-rose-500'
+            )}
+          >
+            {trend > 0 ? (
+              <ArrowUpRight className="h-3 w-3" />
+            ) : (
+              <ArrowDownRight className="h-3 w-3" />
+            )}
+
+            <span>{Math.abs(trend)}% from last month</span>
           </div>
         )}
       </div>
@@ -335,20 +322,65 @@ function StatsCard({ label, value, icon, color, onClick, subValue, trend }: Stat
 }
 
 // ============================================
-// DASHBOARD CONTENT COMPONENT
+// SECTION HEADER
+// ============================================
+
+function SectionHeader({
+  icon,
+  title,
+  description,
+  action,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-border/40 pb-4">
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+          {icon}
+        </div>
+
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-bold tracking-tight sm:text-base">
+            {title}
+          </h3>
+
+          {description && (
+            <p className="mt-0.5 text-[11px] text-muted-foreground sm:text-xs">
+              {description}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {action}
+    </div>
+  );
+}
+
+// ============================================
+// DASHBOARD CONTENT
 // ============================================
 
 function DashboardContent() {
   const router = useRouter();
   const { user, loading: authLoading, signOut } = useAuth();
   const { addError, addSuccess } = useToast();
-  const { country } = useCountry();
+
   const supabase = createClient();
 
-  // State
+  // ============================================
+  // STATE
+  // ============================================
+
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
   const [profile, setProfile] = useState<Profile | null>(null);
+
   const [stats, setStats] = useState<DashboardStats>({
     savedJobsCount: 0,
     applicationsCount: 0,
@@ -358,16 +390,23 @@ function DashboardContent() {
     unreadNotifications: 0,
     profileCompletion: 0,
   });
+
   const [recentActivity, setRecentActivity] = useState<Activity[]>([]);
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
-  const [recentApplications, setRecentApplications] = useState<Application[]>([]);
+  const [recentApplications, setRecentApplications] = useState<Application[]>(
+    []
+  );
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [recommendedJobs, setRecommendedJobs] = useState<RecommendedJob[]>([]);
-  const [activeTab, setActiveTab] = useState<'overview' | 'saved' | 'applications'>('overview');
+
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'saved' | 'applications'
+  >('overview');
+
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
 
   // ============================================
-  // 🚀 FETCH DASHBOARD DATA
+  // FETCH DASHBOARD DATA
   // ============================================
 
   const fetchDashboardData = useCallback(async () => {
@@ -384,11 +423,16 @@ function DashboardContent() {
         .single();
 
       if (profileError) throw profileError;
+
       setProfile(profileData);
 
-      // 2. 🚀 Fetch all stats with RPC
-      const { data: statsData, error: statsError } = await supabase
-        .rpc('get_user_dashboard_stats', { p_user_id: user.id });
+      // 2. Fetch dashboard stats
+      const { data: statsData, error: statsError } = await supabase.rpc(
+        'get_user_dashboard_stats',
+        {
+          p_user_id: user.id,
+        }
+      );
 
       if (statsError) throw statsError;
 
@@ -401,9 +445,15 @@ function DashboardContent() {
         profileData?.city,
         profileData?.experience_level,
         profileData?.current_occupation,
-        profileData?.linkedin_url || profileData?.github_url || profileData?.website_url,
+        profileData?.linkedin_url ||
+          profileData?.github_url ||
+          profileData?.website_url,
       ];
-      const filled = fields.filter(f => f && String(f).length > 0).length;
+
+      const filled = fields.filter(
+        (field) => field && String(field).length > 0
+      ).length;
+
       const completion = Math.round((filled / fields.length) * 100);
 
       setStats({
@@ -416,31 +466,29 @@ function DashboardContent() {
         profileCompletion: completion,
       });
 
-      // 3. 🚀 Fetch recent activity with RPC
-      const { data: activityData, error: activityError } = await supabase
-        .rpc('get_user_recent_activity', { 
+      // 3. Recent activity
+      const { data: activityData, error: activityError } =
+        await supabase.rpc('get_user_recent_activity', {
           p_user_id: user.id,
-          p_limit: 5 
+          p_limit: 5,
         });
 
       if (activityError) throw activityError;
+
       setRecentActivity(activityData || []);
 
-      // 4. 🚀 Fetch recommended jobs from view
-      const { data: recommendedData, error: recommendedError } = await supabase
-        .from('recommended_jobs')
-        .select('*')
-        .limit(3);
+      // 4. Recommended jobs
+      const { data: recommendedData, error: recommendedError } =
+        await supabase
+          .from('recommended_jobs')
+          .select('*')
+          .limit(3);
 
       if (recommendedError) throw recommendedError;
-      
-      if (recommendedData && recommendedData.length > 0) {
-        setRecommendedJobs(recommendedData);
-      } else {
-        setRecommendedJobs([]);
-      }
 
-      // 5. Fetch saved jobs
+      setRecommendedJobs(recommendedData || []);
+
+      // 5. Saved jobs
       const { data: savedJobsData, error: savedJobsError } = await supabase
         .from('saved_jobs')
         .select(`
@@ -471,105 +519,123 @@ function DashboardContent() {
 
       if (savedJobsError) throw savedJobsError;
 
-      const transformedSavedJobs: SavedJob[] = (savedJobsData || []).map((item: any) => {
+      const transformedSavedJobs: SavedJob[] = (
+        savedJobsData || []
+      ).map((item: any) => {
         const jobData = item.jobs;
+
         return {
           id: item.id || '',
           job_id: item.job_id || '',
           created_at: item.created_at || new Date().toISOString(),
-          jobs: jobData ? {
-            id: jobData.id || '',
-            title: jobData.title || '',
-            company_id: jobData.company_id || '',
-            location: jobData.location || null,
-            salary_min: jobData.salary_min || null,
-            salary_max: jobData.salary_max || null,
-            salary_currency: jobData.salary_currency || null,
-            slug: jobData.slug || null,
-            is_remote: jobData.is_remote || false,
-            is_featured: jobData.is_featured || false,
-            employment_type: jobData.employment_type || null,
-            companies: jobData.companies ? {
-              name: jobData.companies.name || '',
-              logo_url: jobData.companies.logo_url || null,
-            } : null,
-          } : null,
+          jobs: jobData
+            ? {
+                id: jobData.id || '',
+                title: jobData.title || '',
+                company_id: jobData.company_id || '',
+                location: jobData.location || null,
+                salary_min: jobData.salary_min || null,
+                salary_max: jobData.salary_max || null,
+                salary_currency: jobData.salary_currency || null,
+                slug: jobData.slug || null,
+                is_remote: jobData.is_remote || false,
+                is_featured: jobData.is_featured || false,
+                employment_type: jobData.employment_type || null,
+                companies: jobData.companies
+                  ? {
+                      name: jobData.companies.name || '',
+                      logo_url: jobData.companies.logo_url || null,
+                    }
+                  : null,
+              }
+            : null,
         };
       });
+
       setSavedJobs(transformedSavedJobs);
 
-      // 6. Fetch recent applications
-      const { data: applicationsData, error: applicationsError } = await supabase
-        .from('applications')
-        .select(`
-          id,
-          job_id,
-          status,
-          applied_at,
-          jobs:job_id (
+      // 6. Recent applications
+      const { data: applicationsData, error: applicationsError } =
+        await supabase
+          .from('applications')
+          .select(`
             id,
-            title,
-            company_id,
-            location,
-            salary_min,
-            salary_max,
-            salary_currency,
-            slug,
-            is_remote,
-            is_featured,
-            employment_type,
-            companies:company_id (
-              name,
-              logo_url
+            job_id,
+            status,
+            applied_at,
+            jobs:job_id (
+              id,
+              title,
+              company_id,
+              location,
+              salary_min,
+              salary_max,
+              salary_currency,
+              slug,
+              is_remote,
+              is_featured,
+              employment_type,
+              companies:company_id (
+                name,
+                logo_url
+              )
             )
-          )
-        `)
-        .eq('user_id', user.id)
-        .order('applied_at', { ascending: false })
-        .limit(5);
+          `)
+          .eq('user_id', user.id)
+          .order('applied_at', { ascending: false })
+          .limit(5);
 
       if (applicationsError) throw applicationsError;
 
-      const transformedApplications: Application[] = (applicationsData || []).map((item: any) => {
+      const transformedApplications: Application[] = (
+        applicationsData || []
+      ).map((item: any) => {
         const jobData = item.jobs;
+
         return {
           id: item.id || '',
           job_id: item.job_id || '',
           status: item.status || 'pending',
           applied_at: item.applied_at || new Date().toISOString(),
-          jobs: jobData ? {
-            id: jobData.id || '',
-            title: jobData.title || '',
-            company_id: jobData.company_id || '',
-            location: jobData.location || null,
-            salary_min: jobData.salary_min || null,
-            salary_max: jobData.salary_max || null,
-            salary_currency: jobData.salary_currency || null,
-            slug: jobData.slug || null,
-            is_remote: jobData.is_remote || false,
-            is_featured: jobData.is_featured || false,
-            employment_type: jobData.employment_type || null,
-            companies: jobData.companies ? {
-              name: jobData.companies.name || '',
-              logo_url: jobData.companies.logo_url || null,
-            } : null,
-          } : null,
+          jobs: jobData
+            ? {
+                id: jobData.id || '',
+                title: jobData.title || '',
+                company_id: jobData.company_id || '',
+                location: jobData.location || null,
+                salary_min: jobData.salary_min || null,
+                salary_max: jobData.salary_max || null,
+                salary_currency: jobData.salary_currency || null,
+                slug: jobData.slug || null,
+                is_remote: jobData.is_remote || false,
+                is_featured: jobData.is_featured || false,
+                employment_type: jobData.employment_type || null,
+                companies: jobData.companies
+                  ? {
+                      name: jobData.companies.name || '',
+                      logo_url: jobData.companies.logo_url || null,
+                    }
+                  : null,
+              }
+            : null,
         };
       });
+
       setRecentApplications(transformedApplications);
 
-      // 7. Fetch notifications
-      const { data: notificationsData, error: notificationsError } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('is_read', false)
-        .order('created_at', { ascending: false })
-        .limit(10);
+      // 7. Notifications
+      const { data: notificationsData, error: notificationsError } =
+        await supabase
+          .from('notifications')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('is_read', false)
+          .order('created_at', { ascending: false })
+          .limit(10);
 
       if (notificationsError) throw notificationsError;
-      setNotifications(notificationsData || []);
 
+      setNotifications(notificationsData || []);
     } catch (error: any) {
       console.error('Error fetching dashboard data:', error);
       addError('Failed to load dashboard data');
@@ -586,18 +652,21 @@ function DashboardContent() {
   }, [user, fetchDashboardData]);
 
   // ============================================
-  // HANDLE ACTIONS
+  // ACTIONS
   // ============================================
 
   const handleLogout = async () => {
     try {
       await signOut();
+
       addSuccess('Logged out successfully');
+
       router.push('/');
     } catch (error) {
       console.error('Error logging out:', error);
       addError('Failed to log out');
     }
+
     setShowLogoutDialog(false);
   };
 
@@ -610,30 +679,52 @@ function DashboardContent() {
 
       if (error) throw error;
 
-      setSavedJobs(prev => prev.filter(j => j.id !== savedJobId));
-      setStats(prev => ({ ...prev, savedJobsCount: Math.max(0, prev.savedJobsCount - 1) }));
-      addSuccess('Job removed from saved list');
+      setSavedJobs((prev) =>
+        prev.filter((job) => job.id !== savedJobId)
+      );
 
+      setStats((prev) => ({
+        ...prev,
+        savedJobsCount: Math.max(0, prev.savedJobsCount - 1),
+      }));
+
+      addSuccess('Job removed from saved list');
     } catch (error: any) {
       console.error('Error removing saved job:', error);
       addError('Failed to remove saved job');
     }
   };
 
-  const handleMarkNotificationRead = async (notificationId: string) => {
+  const handleMarkNotificationRead = async (
+    notificationId: string
+  ) => {
     try {
       const { error } = await supabase
         .from('notifications')
-        .update({ is_read: true, read_at: new Date().toISOString() })
+        .update({
+          is_read: true,
+          read_at: new Date().toISOString(),
+        })
         .eq('id', notificationId);
 
       if (error) throw error;
 
-      setNotifications(prev => prev.filter(n => n.id !== notificationId));
-      setStats(prev => ({ ...prev, unreadNotifications: Math.max(0, prev.unreadNotifications - 1) }));
+      setNotifications((prev) =>
+        prev.filter((notification) => notification.id !== notificationId)
+      );
 
+      setStats((prev) => ({
+        ...prev,
+        unreadNotifications: Math.max(
+          0,
+          prev.unreadNotifications - 1
+        ),
+      }));
     } catch (error: any) {
-      console.error('Error marking notification as read:', error);
+      console.error(
+        'Error marking notification as read:',
+        error
+      );
     }
   };
 
@@ -641,21 +732,34 @@ function DashboardContent() {
     if (notifications.length === 0) return;
 
     try {
-      const notificationIds = notifications.map(n => n.id);
+      const notificationIds = notifications.map(
+        (notification) => notification.id
+      );
 
       const { error } = await supabase
         .from('notifications')
-        .update({ is_read: true, read_at: new Date().toISOString() })
+        .update({
+          is_read: true,
+          read_at: new Date().toISOString(),
+        })
         .in('id', notificationIds);
 
       if (error) throw error;
 
       setNotifications([]);
-      setStats(prev => ({ ...prev, unreadNotifications: 0 }));
-      addSuccess('All notifications marked as read');
 
+      setStats((prev) => ({
+        ...prev,
+        unreadNotifications: 0,
+      }));
+
+      addSuccess('All notifications marked as read');
     } catch (error: any) {
-      console.error('Error marking all notifications as read:', error);
+      console.error(
+        'Error marking all notifications as read:',
+        error
+      );
+
       addError('Failed to mark notifications as read');
     }
   };
@@ -674,14 +778,24 @@ function DashboardContent() {
 
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
-      pending: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-      reviewed: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-      shortlisted: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-      rejected: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-      hired: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
-      accepted: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+      pending:
+        'bg-amber-500/10 text-amber-400 border-amber-500/20',
+      reviewed:
+        'bg-blue-500/10 text-blue-400 border-blue-500/20',
+      shortlisted:
+        'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+      rejected:
+        'bg-rose-500/10 text-rose-400 border-rose-500/20',
+      hired:
+        'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+      accepted:
+        'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
     };
-    return colors[status] || 'bg-muted/30 text-muted-foreground border-border/50';
+
+    return (
+      colors[status] ||
+      'bg-muted/30 text-muted-foreground border-border/50'
+    );
   };
 
   const getActionIcon = (actionType: string) => {
@@ -692,7 +806,10 @@ function DashboardContent() {
       course_enrolled: <Bookmark className="h-4 w-4" />,
       certificate_issued: <Award className="h-4 w-4" />,
     };
-    return icons[actionType] || <Zap className="h-4 w-4" />;
+
+    return (
+      icons[actionType] || <Zap className="h-4 w-4" />
+    );
   };
 
   const getActionLabel = (actionType: string) => {
@@ -703,7 +820,12 @@ function DashboardContent() {
       course_enrolled: 'Enrolled in a course',
       certificate_issued: 'Earned a certificate',
     };
-    return labels[actionType] || actionType?.replace(/_/g, ' ') || 'Activity recorded';
+
+    return (
+      labels[actionType] ||
+      actionType?.replace(/_/g, ' ') ||
+      'Activity recorded'
+    );
   };
 
   // ============================================
@@ -712,32 +834,37 @@ function DashboardContent() {
 
   if (isLoading || authLoading) {
     return (
-      <div className="container mx-auto px-4 py-6 sm:py-8 max-w-6xl space-y-6">
-        <div className="flex flex-col sm:flex-row justify-between gap-4">
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-48 sm:w-64 bg-muted/40 rounded-xl" />
-            <Skeleton className="h-4 w-64 sm:w-80 bg-muted/40 rounded-xl" />
+      <div className="min-h-screen">
+        <div className="container mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+          <div className="space-y-4">
+            <Skeleton className="h-5 w-32 rounded-full bg-muted/40" />
+            <Skeleton className="h-9 w-64 rounded-xl bg-muted/40 sm:h-11 sm:w-96" />
+            <Skeleton className="h-4 w-full max-w-xl rounded-xl bg-muted/40" />
           </div>
-          <div className="flex gap-2">
-            <Skeleton className="h-10 w-24 sm:w-28 bg-muted/40 rounded-xl" />
-            <Skeleton className="h-10 w-24 sm:w-28 bg-muted/40 rounded-xl" />
-          </div>
-        </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-28 sm:h-32 w-full bg-muted/40 rounded-2xl" />
-          ))}
-        </div>
-
-        <div className="grid lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <Skeleton className="h-72 sm:h-80 w-full bg-muted/40 rounded-2xl" />
-            <Skeleton className="h-72 sm:h-80 w-full bg-muted/40 rounded-2xl" />
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            {[...Array(4)].map((_, index) => (
+              <Skeleton
+                key={index}
+                className="h-32 rounded-2xl bg-muted/40"
+              />
+            ))}
           </div>
-          <div className="space-y-6">
-            <Skeleton className="h-60 sm:h-64 w-full bg-muted/40 rounded-2xl" />
-            <Skeleton className="h-60 sm:h-64 w-full bg-muted/40 rounded-2xl" />
+
+          <Skeleton className="h-36 w-full rounded-2xl bg-muted/40" />
+
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="space-y-6">
+              <Skeleton className="h-20 w-full rounded-2xl bg-muted/40" />
+              <Skeleton className="h-80 w-full rounded-2xl bg-muted/40" />
+              <Skeleton className="h-80 w-full rounded-2xl bg-muted/40" />
+            </div>
+
+            <div className="space-y-6">
+              <Skeleton className="h-72 w-full rounded-2xl bg-muted/40" />
+              <Skeleton className="h-52 w-full rounded-2xl bg-muted/40" />
+              <Skeleton className="h-64 w-full rounded-2xl bg-muted/40" />
+            </div>
           </div>
         </div>
       </div>
@@ -749,276 +876,516 @@ function DashboardContent() {
   // ============================================
 
   return (
-    <div className="relative min-h-screen pb-16 overflow-hidden">
-      {/* Ambient Background Glows */}
-      <div className="absolute top-10 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-gradient-to-tr from-primary/15 via-indigo-500/10 to-purple-500/15 blur-[120px] pointer-events-none -z-10 rounded-full" />
-      <div className="absolute bottom-10 right-1/4 w-64 h-64 bg-emerald-500/10 blur-[100px] pointer-events-none -z-10 rounded-full" />
+    <div className="relative min-h-screen overflow-hidden pb-16">
+      {/* Ambient background */}
+      <div className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[420px] w-[90%] -translate-x-1/2 rounded-full bg-gradient-to-br from-primary/10 via-indigo-500/5 to-purple-500/10 blur-[120px]" />
 
-      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 max-w-6xl space-y-6 sm:space-y-8">
+      <div className="pointer-events-none absolute bottom-40 right-0 -z-10 h-72 w-72 rounded-full bg-emerald-500/5 blur-[100px]" />
 
-        {/* Welcome Section */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border/40">
-          <div className="min-w-0 flex-1">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-medium text-primary mb-2">
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span>AI Engineering Hub</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-foreground via-foreground/90 to-foreground/70 truncate">
-              Welcome back, {profile?.full_name || 'User'}! 👋
-            </h1>
-            <p className="text-muted-foreground text-xs sm:text-sm mt-1">
-              Here is what is happening with your AI training opportunities and application metrics.
-            </p>
-          </div>
+      <div className="container mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
+        {/* ========================================
+            TOP HEADER
+        ======================================== */}
 
-          <div className="flex items-center gap-2 sm:gap-3 flex-wrap shrink-0">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setIsRefreshing(true);
-                      fetchDashboardData();
-                      addSuccess('Dashboard refreshed');
-                    }}
-                    disabled={isRefreshing}
-                    className="gap-2 h-9 sm:h-10 text-xs sm:text-sm"
-                  >
-                    {isRefreshing ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-4 w-4" />
-                    )}
-                    <span>Refresh</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Refresh dashboard data</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <Link href="/jobs" className="flex-1 sm:flex-none">
-              <Button className="w-full sm:w-auto rounded-xl shadow-md shadow-primary/20 gap-2 font-medium h-9 sm:h-10 text-xs sm:text-sm">
-                <Search className="h-4 w-4" />
-                <span>Find Opportunities</span>
-              </Button>
-            </Link>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="rounded-xl h-9 w-9 sm:h-10 sm:w-10 shrink-0">
-                  <MoreVertical className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuLabel>Account</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => router.push('/dashboard/profile')}>
-                  <User className="h-4 w-4" />
-                  Profile
-                </DropdownMenuItem>
-                <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => router.push('/dashboard/settings')}>
-                  <Settings className="h-4 w-4" />
-                  Settings
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => setShowLogoutDialog(true)}
-                  className="gap-2 text-rose-500 focus:text-rose-500 cursor-pointer"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Logout
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <StatsCard
-            label="Saved Jobs"
-            value={stats.savedJobsCount}
-            icon={<Bookmark className="h-4 w-4 text-primary" />}
-            color="bg-primary/10 border-primary/20 text-primary"
-            onClick={() => setActiveTab('saved')}
-          />
-          <StatsCard
-            label="Applications"
-            value={stats.applicationsCount}
-            icon={<Briefcase className="h-4 w-4 text-purple-400" />}
-            color="bg-purple-500/10 border-purple-500/20 text-purple-400"
-            onClick={() => setActiveTab('applications')}
-          />
-          <StatsCard
-            label="In Review"
-            value={stats.pendingApplications}
-            icon={<ClockIcon className="h-4 w-4 text-amber-400" />}
-            color="bg-amber-500/10 border-amber-500/20 text-amber-400"
-            subValue={`${stats.reviewedApplications} reviewed`}
-          />
-          <StatsCard
-            label="Notifications"
-            value={stats.unreadNotifications}
-            icon={<Bell className="h-4 w-4 text-rose-400" />}
-            color="bg-rose-500/10 border-rose-500/20 text-rose-400"
-            subValue={stats.unreadNotifications > 0 ? 'Unread' : 'All caught up'}
-          />
-        </div>
-
-        {/* Profile Completion */}
-        <Card className="p-4 bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 border-primary/20">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                <Target className="h-5 w-5 text-primary" />
+        <header className="mb-6 sm:mb-8">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0">
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-primary sm:text-xs">
+                <Sparkles className="h-3.5 w-3.5" />
+                AI Engineering Hub
               </div>
-              <div>
-                <p className="text-sm font-medium">Profile Completion</p>
-                <p className="text-xs text-muted-foreground">{stats.profileCompletion}% complete</p>
-              </div>
+
+              <h1 className="max-w-3xl text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
+                Welcome back,{' '}
+                <span className="bg-gradient-to-r from-primary via-primary/80 to-purple-500 bg-clip-text text-transparent">
+                  {profile?.full_name || 'User'}
+                </span>{' '}
+                👋
+              </h1>
+
+              <p className="mt-2 max-w-2xl text-xs leading-6 text-muted-foreground sm:text-sm">
+                Track your opportunities, applications, profile progress,
+                and AI career activity from one place.
+              </p>
             </div>
-            <div className="flex-1 max-w-md hidden sm:block">
-              <Progress value={stats.profileCompletion} className="h-2" />
-            </div>
-            <div className="flex items-center justify-between sm:justify-end gap-4">
-              <span className="text-xs sm:text-sm font-semibold text-primary">
-                {stats.profileCompletion < 50 ? '📝 Complete your profile' :
-                  stats.profileCompletion < 80 ? '💪 Almost there!' :
-                    '🎉 Great profile!'}
-              </span>
-              <Link href="/dashboard/profile/edit">
-                <Button size="sm" variant="outline" className="gap-2 h-9 text-xs">
-                  <Edit className="h-3.5 w-3.5" />
-                  <span>Update</span>
+
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setIsRefreshing(true);
+                        fetchDashboardData();
+                        addSuccess('Dashboard refreshed');
+                      }}
+                      disabled={isRefreshing}
+                      className="h-10 flex-1 gap-2 rounded-xl px-3 sm:flex-none"
+                    >
+                      {isRefreshing ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-4 w-4" />
+                      )}
+
+                      <span className="hidden sm:inline">
+                        Refresh
+                      </span>
+                    </Button>
+                  </TooltipTrigger>
+
+                  <TooltipContent>
+                    Refresh dashboard data
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+
+              <Link href="/jobs" className="flex-1 sm:flex-none">
+                <Button className="h-10 w-full gap-2 rounded-xl px-4 shadow-lg shadow-primary/20 sm:w-auto">
+                  <Search className="h-4 w-4" />
+                  <span>Find Opportunities</span>
                 </Button>
               </Link>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-10 w-10 shrink-0 rounded-xl"
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+
+                <DropdownMenuContent
+                  align="end"
+                  sideOffset={8}
+                  className="w-52 rounded-xl"
+                >
+                  <DropdownMenuLabel>
+                    Account
+                  </DropdownMenuLabel>
+
+                  <DropdownMenuSeparator />
+
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 rounded-lg"
+                    onClick={() =>
+                      router.push('/dashboard/profile')
+                    }
+                  >
+                    <User className="h-4 w-4" />
+                    Profile
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 rounded-lg"
+                    onClick={() =>
+                      router.push('/dashboard/settings')
+                    }
+                  >
+                    <Settings className="h-4 w-4" />
+                    Settings
+                  </DropdownMenuItem>
+
+                  <DropdownMenuSeparator />
+
+                  <DropdownMenuItem
+                    onClick={() => setShowLogoutDialog(true)}
+                    className="cursor-pointer gap-2 rounded-lg text-rose-500 focus:text-rose-500"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Logout
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
-        </Card>
+        </header>
 
-        {/* Main Dashboard Layout */}
-        <div className="grid lg:grid-cols-3 gap-6">
+        {/* ========================================
+            STATS
+        ======================================== */}
 
-          {/* Left Column */}
-          <div className="lg:col-span-2 space-y-6">
+        <section className="mb-6 sm:mb-8">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            <StatsCard
+              label="Saved Jobs"
+              value={stats.savedJobsCount}
+              icon={
+                <Bookmark className="h-4 w-4 text-primary" />
+              }
+              color="border-primary/20 bg-primary/10 text-primary"
+              onClick={() => setActiveTab('saved')}
+            />
 
-            {/* Tabs */}
-            <div className="flex p-1.5 bg-muted/40 backdrop-blur-md rounded-2xl border border-border/50 w-full sm:w-fit overflow-x-auto">
-              {(['overview', 'saved', 'applications'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={cn(
-                    'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-semibold tracking-wide uppercase transition-all duration-200 whitespace-nowrap text-center',
-                    activeTab === tab
-                      ? 'bg-background text-foreground shadow-sm border border-border/60'
-                      : 'hover:text-foreground text-muted-foreground'
-                  )}
-                >
-                  {tab === 'overview' ? 'Activity' : tab}
-                </button>
-              ))}
+            <StatsCard
+              label="Applications"
+              value={stats.applicationsCount}
+              icon={
+                <Briefcase className="h-4 w-4 text-purple-400" />
+              }
+              color="border-purple-500/20 bg-purple-500/10 text-purple-400"
+              onClick={() => setActiveTab('applications')}
+            />
+
+            <StatsCard
+              label="In Review"
+              value={stats.pendingApplications}
+              icon={
+                <ClockIcon className="h-4 w-4 text-amber-400" />
+              }
+              color="border-amber-500/20 bg-amber-500/10 text-amber-400"
+              subValue={`${stats.reviewedApplications} reviewed`}
+            />
+
+            <StatsCard
+              label="Notifications"
+              value={stats.unreadNotifications}
+              icon={
+                <Bell className="h-4 w-4 text-rose-400" />
+              }
+              color="border-rose-500/20 bg-rose-500/10 text-rose-400"
+              subValue={
+                stats.unreadNotifications > 0
+                  ? 'Unread'
+                  : 'All caught up'
+              }
+            />
+          </div>
+        </section>
+
+        {/* ========================================
+            PROFILE PROGRESS
+        ======================================== */}
+
+        <section className="mb-6 sm:mb-8">
+          <Card className="relative overflow-hidden rounded-2xl border-primary/20 bg-gradient-to-br from-primary/10 via-background/60 to-purple-500/5 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+            <div className="pointer-events-none absolute right-0 top-0 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
+
+            <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center">
+              <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary sm:h-12 sm:w-12">
+                  <Target className="h-5 w-5 sm:h-6 sm:w-6" />
+                </div>
+
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold sm:text-base">
+                      Profile Completion
+                    </h2>
+
+                    <Badge
+                      variant="outline"
+                      className="hidden border-primary/20 bg-primary/5 text-[10px] text-primary sm:inline-flex"
+                    >
+                      {stats.profileCompletion}%
+                    </Badge>
+                  </div>
+
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Complete your profile to improve your visibility
+                    to employers.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex-1 lg:px-4">
+                <div className="mb-2 flex items-center justify-between text-[11px]">
+                  <span className="text-muted-foreground">
+                    Profile strength
+                  </span>
+
+                  <span className="font-semibold text-primary">
+                    {stats.profileCompletion}%
+                  </span>
+                </div>
+
+                <Progress
+                  value={stats.profileCompletion}
+                  className="h-2"
+                />
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
+                <span className="text-xs font-medium text-primary">
+                  {stats.profileCompletion < 50
+                    ? '📝 Complete your profile'
+                    : stats.profileCompletion < 80
+                    ? '💪 Almost there!'
+                    : '🎉 Great profile!'}
+                </span>
+
+                <Link href="/dashboard/profile/edit">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 w-full gap-2 rounded-xl sm:w-auto"
+                  >
+                    <Edit className="h-3.5 w-3.5" />
+                    Update Profile
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </Card>
+        </section>
+
+        {/* ========================================
+            MAIN WORKSPACE
+        ======================================== */}
+
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+          {/* ======================================
+              PRIMARY CONTENT
+          ====================================== */}
+
+          <main className="min-w-0 space-y-6">
+            {/* Tab navigation */}
+            <div className="sticky top-2 z-20">
+              <div className="flex w-full overflow-x-auto rounded-2xl border border-border/50 bg-background/80 p-1.5 shadow-sm backdrop-blur-xl sm:w-fit">
+                {(
+                  [
+                    'overview',
+                    'saved',
+                    'applications',
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setActiveTab(tab)}
+                    className={cn(
+                      'min-w-[110px] rounded-xl px-4 py-2.5 text-[11px] font-bold uppercase tracking-wide transition-all sm:min-w-[125px]',
+                      activeTab === tab
+                        ? 'border border-border/60 bg-background text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
+                    )}
+                  >
+                    {tab === 'overview'
+                      ? 'Activity'
+                      : tab}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Overview Tab */}
+            {/* ====================================
+                OVERVIEW
+            ==================================== */}
+
             {activeTab === 'overview' && (
-              <div className="space-y-6 animate-in fade-in-50 duration-300">
+              <div className="space-y-6">
+                {/* Activity */}
+                <Card className="rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+                  <SectionHeader
+                    icon={
+                      <Activity className="h-4 w-4" />
+                    }
+                    title="Recent Activity"
+                    description="Your latest activity across the platform"
+                    action={
+                      <span className="hidden text-[11px] text-muted-foreground sm:block">
+                        Past 7 days
+                      </span>
+                    }
+                  />
 
-                {/* Recent Activity */}
-                <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl">
-                  <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
-                    <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
-                      <ActivityIcon className="h-4 w-4 text-primary" />
-                      Recent Activity
-                    </h3>
-                    <span className="text-xs text-muted-foreground">Past 7 days</span>
-                  </div>
+                  <div className="pt-5">
+                    {recentActivity.length > 0 ? (
+                      <div className="relative space-y-0">
+                        <div className="absolute bottom-6 left-4 top-6 w-px bg-border/50" />
 
-                  {recentActivity.length > 0 ? (
-                    <div className="space-y-4">
-                      {recentActivity.map((activity) => (
-                        <div key={activity.id} className="flex items-start gap-3.5 pb-4 border-b border-border/30 last:border-0 last:pb-0">
-                          <div className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 mt-0.5">
-                            {getActionIcon(activity.action_type)}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{getActionLabel(activity.action_type)}</p>
-                            <span className="text-[11px] text-muted-foreground">
-                              {getTimeAgo(activity.created_at)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-10">
-                      <div className="w-12 h-12 rounded-2xl bg-muted/30 border border-border/40 flex items-center justify-center mx-auto mb-3 text-muted-foreground">
-                        <ActivityIcon className="h-6 w-6 opacity-60" />
+                        {recentActivity.map(
+                          (activity, index) => (
+                            <div
+                              key={activity.id}
+                              className="relative flex gap-4 pb-5 last:pb-0"
+                            >
+                              <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                                {getActionIcon(
+                                  activity.action_type
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1 pt-0.5">
+                                <p className="text-sm font-semibold">
+                                  {getActionLabel(
+                                    activity.action_type
+                                  )}
+                                </p>
+
+                                <p className="mt-1 text-[11px] text-muted-foreground">
+                                  {getTimeAgo(
+                                    activity.created_at
+                                  )}
+                                </p>
+                              </div>
+
+                              {index === 0 && (
+                                <Badge
+                                  variant="outline"
+                                  className="hidden h-6 shrink-0 border-primary/20 bg-primary/5 text-[9px] text-primary sm:flex"
+                                >
+                                  Latest
+                                </Badge>
+                              )}
+                            </div>
+                          )
+                        )}
                       </div>
-                      <p className="text-sm font-semibold">No recent activity</p>
-                      <p className="text-xs text-muted-foreground mt-1">Explore job postings to populate your log.</p>
-                    </div>
-                  )}
+                    ) : (
+                      <div className="rounded-2xl border border-dashed border-border/60 bg-muted/10 px-5 py-10 text-center">
+                        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-border/40 bg-muted/30 text-muted-foreground">
+                          <Activity className="h-6 w-6 opacity-60" />
+                        </div>
+
+                        <p className="text-sm font-semibold">
+                          No recent activity
+                        </p>
+
+                        <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
+                          Explore job postings and interact with
+                          opportunities to populate your activity.
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </Card>
 
-                {/* Recommended Jobs */}
-                <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl">
-                  <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
-                    <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
+                {/* Recommended jobs */}
+                <Card className="rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+                  <SectionHeader
+                    icon={
                       <Sparkles className="h-4 w-4 text-purple-400" />
-                      Recommended AI Roles
-                    </h3>
-                    <Link href="/jobs" className="text-xs text-primary hover:underline font-semibold flex items-center gap-1">
-                      View all <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  </div>
+                    }
+                    title="Recommended AI Roles"
+                    description="Opportunities selected for your profile"
+                    action={
+                      <Link
+                        href="/jobs"
+                        className="flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span className="hidden sm:inline">
+                          View all
+                        </span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    }
+                  />
 
-                  <div className="space-y-4">
+                  <div className="grid gap-3 pt-5">
                     {recommendedJobs.length > 0 ? (
                       recommendedJobs.map((job) => (
-                        <div key={job.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
-                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div
+                          key={job.id}
+                          className="group rounded-2xl border border-border/40 bg-muted/10 p-4 transition-all duration-300 hover:border-primary/30 hover:bg-muted/20 hover:shadow-sm sm:p-5"
+                        >
+                          <div className="flex gap-4">
+                            <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary sm:flex">
+                              <Briefcase className="h-5 w-5" />
+                            </div>
+
                             <div className="min-w-0 flex-1">
-                              <h4 className="font-semibold text-sm truncate">{job.title}</h4>
-                              <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                                {job.company} • {job.is_remote ? 'Remote' : job.location || 'On-site'}
-                              </p>
-                              <div className="flex items-center gap-2 mt-2 flex-wrap">
-                                <p className="text-xs font-semibold text-primary">{job.salary}</p>
-                                <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-[10px]">
+                              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                <div className="min-w-0">
+                                  <h4 className="truncate text-sm font-bold sm:text-base">
+                                    {job.title}
+                                  </h4>
+
+                                  <p className="mt-1 truncate text-xs text-muted-foreground">
+                                    {job.company}
+                                    {' • '}
+                                    {job.is_remote
+                                      ? 'Remote'
+                                      : job.location ||
+                                        'On-site'}
+                                  </p>
+                                </div>
+
+                                <Badge className="w-fit border-emerald-500/20 bg-emerald-500/10 text-[10px] text-emerald-400">
                                   {job.match_score}% Match
                                 </Badge>
+                              </div>
+
+                              <div className="mt-3 flex flex-wrap items-center gap-2">
+                                {job.salary && (
+                                  <span className="text-xs font-semibold text-primary">
+                                    {job.salary}
+                                  </span>
+                                )}
+
                                 {job.is_featured && (
-                                  <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/20 text-[10px]">
+                                  <Badge className="border-amber-500/20 bg-amber-500/10 text-[10px] text-amber-400">
                                     Featured
                                   </Badge>
                                 )}
+
+                                {job.type && (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[10px]"
+                                  >
+                                    {job.type}
+                                  </Badge>
+                                )}
+                              </div>
+
+                              <div className="mt-4 flex gap-2 border-t border-border/30 pt-3">
+                                <Link
+                                  href={`/jobs/${job.slug}`}
+                                  className="flex-1 sm:flex-none"
+                                >
+                                  <Button
+                                    size="sm"
+                                    className="h-9 w-full gap-1.5 rounded-xl text-xs sm:w-auto"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                    View
+                                  </Button>
+                                </Link>
+
+                                <Link
+                                  href={`/jobs/${job.slug}`}
+                                  className="flex-1 sm:flex-none"
+                                >
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs sm:w-auto"
+                                  >
+                                    <Briefcase className="h-3.5 w-3.5" />
+                                    Apply
+                                  </Button>
+                                </Link>
                               </div>
                             </div>
-                          </div>
-                          <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
-                            <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
-                              <Button size="sm" className="w-full sm:w-auto rounded-xl h-8 text-xs gap-1">
-                                <Eye className="h-3.5 w-3.5" /> View
-                              </Button>
-                            </Link>
-                            <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
-                              <Button size="sm" variant="outline" className="w-full sm:w-auto rounded-xl h-8 text-xs gap-1 border-border/60">
-                                <Briefcase className="h-3.5 w-3.5" /> Apply
-                              </Button>
-                            </Link>
                           </div>
                         </div>
                       ))
                     ) : (
-                      <div className="text-center py-8">
-                        <Rocket className="h-8 w-8 mx-auto text-muted-foreground/40 mb-2" />
-                        <p className="text-sm text-muted-foreground">No recommended jobs at the moment</p>
+                      <div className="rounded-2xl border border-dashed border-border/60 bg-muted/10 px-5 py-10 text-center">
+                        <Rocket className="mx-auto mb-3 h-8 w-8 text-muted-foreground/40" />
+
+                        <p className="text-sm font-semibold">
+                          No recommendations yet
+                        </p>
+
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Browse available roles while we find
+                          suitable opportunities for you.
+                        </p>
+
                         <Link href="/jobs">
-                          <Button size="sm" variant="outline" className="mt-3">
-                            Browse all jobs
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-4 rounded-xl"
+                          >
+                            Browse Jobs
                           </Button>
                         </Link>
                       </div>
@@ -1028,340 +1395,659 @@ function DashboardContent() {
               </div>
             )}
 
-            {/* Saved Jobs Tab */}
+            {/* ====================================
+                SAVED JOBS
+            ==================================== */}
+
             {activeTab === 'saved' && (
-              <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl animate-in fade-in-50 duration-300">
-                <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
-                  <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
-                    <Bookmark className="h-4 w-4 text-primary" />
-                    Saved Opportunities
-                  </h3>
-                  <Link href="/jobs" className="text-xs text-primary hover:underline font-semibold">
-                    Browse more jobs →
-                  </Link>
-                </div>
-
-                {savedJobs.length > 0 ? (
-                  <div className="space-y-4">
-                    {savedJobs.map((savedJob) => {
-                      const job = savedJob.jobs;
-                      const company = job?.companies;
-                      return (
-                        <div key={savedJob.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 flex-1">
-                              <h4 className="font-semibold text-sm truncate">{job?.title || 'Untitled Role'}</h4>
-                              <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                                {company?.name || 'Company'} • {job?.is_remote ? 'Remote' : job?.location || 'On-site'}
-                              </p>
-                              <p className="text-xs text-primary font-medium mt-1.5">
-                                {job?.salary_min && job?.salary_max 
-                                  ? `${job.salary_currency || '$'}${job.salary_min.toLocaleString()} - ${job.salary_currency || '$'}${job.salary_max.toLocaleString()}`
-                                  : 'Salary not listed'}
-                              </p>
-                            </div>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleRemoveSavedJob(savedJob.id)}
-                              className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-xl shrink-0"
-                              aria-label="Remove saved job"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                          <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
-                            {job?.slug && (
-                              <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
-                                <Button size="sm" className="w-full sm:w-auto rounded-xl h-8 text-xs gap-1">
-                                  <Eye className="h-3.5 w-3.5" /> View Role
-                                </Button>
-                              </Link>
-                            )}
-                            {job?.slug && (
-                              <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
-                                <Button size="sm" variant="outline" className="w-full sm:w-auto rounded-xl h-8 text-xs gap-1 border-border/60">
-                                  <Briefcase className="h-3.5 w-3.5" /> Apply
-                                </Button>
-                              </Link>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="text-center py-12">
-                    <div className="w-12 h-12 rounded-2xl bg-muted/30 border border-border/40 flex items-center justify-center mx-auto mb-3 text-muted-foreground">
-                      <Bookmark className="h-6 w-6 opacity-60" />
-                    </div>
-                    <p className="text-sm font-semibold">No saved jobs yet</p>
-                    <p className="text-xs text-muted-foreground mt-1">Bookmark roles during search to review them here.</p>
-                    <Link href="/jobs">
-                      <Button size="sm" className="mt-3 gap-1">
-                        <Search className="h-3.5 w-3.5" /> Browse Jobs
-                      </Button>
+              <Card className="rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+                <SectionHeader
+                  icon={
+                    <Bookmark className="h-4 w-4" />
+                  }
+                  title="Saved Opportunities"
+                  description={`${stats.savedJobsCount} saved ${
+                    stats.savedJobsCount === 1
+                      ? 'opportunity'
+                      : 'opportunities'
+                  }`}
+                  action={
+                    <Link
+                      href="/jobs"
+                      className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                    >
+                      <span className="hidden sm:inline">
+                        Browse
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
-                  </div>
-                )}
-              </Card>
-            )}
+                  }
+                />
 
-            {/* Applications Tab */}
-            {activeTab === 'applications' && (
-              <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl animate-in fade-in-50 duration-300">
-                <div className="flex items-center justify-between mb-5 pb-3 border-b border-border/40">
-                  <h3 className="font-bold text-base tracking-tight flex items-center gap-2">
-                    <Briefcase className="h-4 w-4 text-purple-400" />
-                    Submitted Applications
-                  </h3>
-                  <span className="text-xs text-muted-foreground">{recentApplications.length} Total</span>
-                </div>
+                <div className="pt-5">
+                  {savedJobs.length > 0 ? (
+                    <div className="space-y-3">
+                      {savedJobs.map((savedJob) => {
+                        const job = savedJob.jobs;
+                        const company = job?.companies;
 
-                {recentApplications.length > 0 ? (
-                  <div className="space-y-4">
-                    {recentApplications.map((app) => {
-                      const job = app.jobs;
-                      const company = job?.companies;
-                      const status = app.status || 'pending';
-                      return (
-                        <div key={app.id} className="p-4 rounded-xl bg-muted/20 border border-border/40 hover:border-primary/30 transition-all duration-200">
-                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                            <div className="min-w-0 flex-1">
-                              <h4 className="font-semibold text-sm truncate">{job?.title || 'Position'}</h4>
-                              <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                                {company?.name || 'Company'} • {job?.is_remote ? 'Remote' : job?.location || 'On-site'}
-                              </p>
+                        return (
+                          <div
+                            key={savedJob.id}
+                            className="group rounded-2xl border border-border/40 bg-muted/10 p-4 transition-all hover:border-primary/30 hover:bg-muted/20"
+                          >
+                            <div className="flex gap-3">
+                              <div className="hidden h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-background sm:flex">
+                                {company?.logo_url ? (
+                                  <img
+                                    src={company.logo_url}
+                                    alt={
+                                      company.name ||
+                                      'Company'
+                                    }
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <Briefcase className="h-5 w-5 text-muted-foreground" />
+                                )}
+                              </div>
 
-                              <div className="flex items-center gap-2.5 mt-2.5 flex-wrap">
-                                <Badge className={cn('text-[10px] px-2.5 py-0.5 font-semibold rounded-lg', getStatusColor(status))}>
-                                  {status.toUpperCase()}
-                                </Badge>
-                                <span className="text-[11px] text-muted-foreground">
-                                  Applied {getTimeAgo(app.applied_at)}
-                                </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <h4 className="truncate text-sm font-bold">
+                                      {job?.title ||
+                                        'Untitled Role'}
+                                    </h4>
+
+                                    <p className="mt-1 truncate text-xs text-muted-foreground">
+                                      {company?.name ||
+                                        'Company'}
+                                      {' • '}
+                                      {job?.is_remote
+                                        ? 'Remote'
+                                        : job?.location ||
+                                          'On-site'}
+                                    </p>
+                                  </div>
+
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    onClick={() =>
+                                      handleRemoveSavedJob(
+                                        savedJob.id
+                                      )
+                                    }
+                                    className="h-8 w-8 shrink-0 rounded-xl text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500"
+                                    aria-label="Remove saved job"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+
+                                <p className="mt-2 text-xs font-semibold text-primary">
+                                  {job?.salary_min &&
+                                  job?.salary_max
+                                    ? `${
+                                        job.salary_currency ||
+                                        '$'
+                                      }${job.salary_min.toLocaleString()} - ${
+                                        job.salary_currency ||
+                                        '$'
+                                      }${job.salary_max.toLocaleString()}`
+                                    : 'Salary not listed'}
+                                </p>
+
+                                {job?.slug && (
+                                  <div className="mt-4 flex gap-2 border-t border-border/30 pt-3">
+                                    <Link
+                                      href={`/jobs/${job.slug}`}
+                                      className="flex-1 sm:flex-none"
+                                    >
+                                      <Button
+                                        size="sm"
+                                        className="h-9 w-full gap-1.5 rounded-xl text-xs sm:w-auto"
+                                      >
+                                        <Eye className="h-3.5 w-3.5" />
+                                        View Role
+                                      </Button>
+                                    </Link>
+
+                                    <Link
+                                      href={`/jobs/${job.slug}`}
+                                      className="flex-1 sm:flex-none"
+                                    >
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs sm:w-auto"
+                                      >
+                                        <Briefcase className="h-3.5 w-3.5" />
+                                        Apply
+                                      </Button>
+                                    </Link>
+                                  </div>
+                                )}
                               </div>
                             </div>
-
-                            {job?.slug && (
-                              <Link href={`/jobs/${job.slug}`} className="w-full sm:w-auto">
-                                <Button size="sm" variant="outline" className="w-full sm:w-auto rounded-xl h-8 text-xs border-border/60 gap-1">
-                                  <Eye className="h-3.5 w-3.5" /> View Posting
-                                </Button>
-                              </Link>
-                            )}
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="text-center py-12">
-                    <div className="w-12 h-12 rounded-2xl bg-muted/30 border border-border/40 flex items-center justify-center mx-auto mb-3 text-muted-foreground">
-                      <Briefcase className="h-6 w-6 opacity-60" />
+                        );
+                      })}
                     </div>
-                    <p className="text-sm font-semibold">No applications submitted yet</p>
-                    <Link href="/jobs" className="text-xs text-primary hover:underline mt-1.5 inline-block font-medium">
-                      Find opportunities to apply →
-                    </Link>
-                  </div>
-                )}
-              </Card>
-            )}
-          </div>
-
-          {/* Right Column - Sidebar */}
-          <div className="space-y-6">
-
-            {/* ✅ Profile Card - WITH AVATAR SUPPORT */}
-            <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl text-center relative overflow-hidden">
-              <div className="relative inline-block mb-2">
-                <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-primary/30 to-purple-500/30 border border-primary/30 flex items-center justify-center text-2xl font-bold text-primary mx-auto shadow-inner overflow-hidden">
-                  {profile?.avatar_url ? (
-                    <img 
-                      src={profile.avatar_url} 
-                      alt={profile.full_name || 'Avatar'} 
-                      className="w-full h-full object-cover"
-                    />
                   ) : (
-                    getInitials(profile?.full_name || 'U')
+                    <div className="rounded-2xl border border-dashed border-border/60 bg-muted/10 px-5 py-12 text-center">
+                      <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-border/40 bg-muted/30">
+                        <Bookmark className="h-6 w-6 text-muted-foreground/60" />
+                      </div>
+
+                      <p className="text-sm font-semibold">
+                        No saved jobs yet
+                      </p>
+
+                      <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
+                        Save interesting opportunities while
+                        searching so you can easily return to them.
+                      </p>
+
+                      <Link href="/jobs">
+                        <Button
+                          size="sm"
+                          className="mt-4 gap-2 rounded-xl"
+                        >
+                          <Search className="h-3.5 w-3.5" />
+                          Browse Jobs
+                        </Button>
+                      </Link>
+                    </div>
                   )}
                 </div>
-                {profile?.is_verified && (
-                  <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full border-2 border-background flex items-center justify-center">
-                    <Check className="h-2.5 w-2.5 text-white" />
+              </Card>
+            )}
+
+            {/* ====================================
+                APPLICATIONS
+            ==================================== */}
+
+            {activeTab === 'applications' && (
+              <Card className="rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+                <SectionHeader
+                  icon={
+                    <Briefcase className="h-4 w-4 text-purple-400" />
+                  }
+                  title="Submitted Applications"
+                  description="Track the progress of your applications"
+                  action={
+                    <Badge
+                      variant="outline"
+                      className="border-border/50 text-[10px]"
+                    >
+                      {recentApplications.length} Recent
+                    </Badge>
+                  }
+                />
+
+                <div className="pt-5">
+                  {recentApplications.length > 0 ? (
+                    <div className="space-y-3">
+                      {recentApplications.map((app) => {
+                        const job = app.jobs;
+                        const company = job?.companies;
+                        const status = app.status || 'pending';
+
+                        return (
+                          <div
+                            key={app.id}
+                            className="rounded-2xl border border-border/40 bg-muted/10 p-4 transition-all hover:border-primary/30 hover:bg-muted/20"
+                          >
+                            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                              <div className="min-w-0">
+                                <h4 className="truncate text-sm font-bold">
+                                  {job?.title || 'Position'}
+                                </h4>
+
+                                <p className="mt-1 truncate text-xs text-muted-foreground">
+                                  {company?.name || 'Company'}
+                                  {' • '}
+                                  {job?.is_remote
+                                    ? 'Remote'
+                                    : job?.location ||
+                                      'On-site'}
+                                </p>
+
+                                <div className="mt-3 flex flex-wrap items-center gap-2">
+                                  <Badge
+                                    className={cn(
+                                      'rounded-lg px-2.5 py-1 text-[10px] font-bold',
+                                      getStatusColor(status)
+                                    )}
+                                  >
+                                    {status.toUpperCase()}
+                                  </Badge>
+
+                                  <span className="text-[11px] text-muted-foreground">
+                                    Applied{' '}
+                                    {getTimeAgo(
+                                      app.applied_at
+                                    )}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {job?.slug && (
+                                <Link
+                                  href={`/jobs/${job.slug}`}
+                                  className="w-full sm:w-auto"
+                                >
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs sm:w-auto"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                    View Posting
+                                  </Button>
+                                </Link>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-border/60 bg-muted/10 px-5 py-12 text-center">
+                      <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-border/40 bg-muted/30">
+                        <Briefcase className="h-6 w-6 text-muted-foreground/60" />
+                      </div>
+
+                      <p className="text-sm font-semibold">
+                        No applications submitted yet
+                      </p>
+
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Start exploring opportunities and submit
+                        your first application.
+                      </p>
+
+                      <Link
+                        href="/jobs"
+                        className="mt-3 inline-flex text-xs font-semibold text-primary hover:underline"
+                      >
+                        Find opportunities →
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              </Card>
+            )}
+          </main>
+
+          {/* ======================================
+              SIDEBAR
+          ====================================== */}
+
+          <aside className="min-w-0 space-y-6">
+            {/* Profile */}
+            <Card className="relative overflow-hidden rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+              <div className="pointer-events-none absolute right-0 top-0 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
+
+              <div className="relative z-10">
+                <div className="flex items-center gap-4">
+                  <div className="relative shrink-0">
+                    <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/20 to-purple-500/20 text-xl font-bold text-primary shadow-inner sm:h-20 sm:w-20">
+                      {profile?.avatar_url ? (
+                        <img
+                          src={profile.avatar_url}
+                          alt={
+                            profile.full_name || 'Avatar'
+                          }
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        getInitials(
+                          profile?.full_name || 'U'
+                        )
+                      )}
+                    </div>
+
+                    {profile?.is_verified && (
+                      <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-emerald-500">
+                        <Check className="h-2.5 w-2.5 text-white" />
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              <h3 className="font-bold text-base truncate">{profile?.full_name || 'User Profile'}</h3>
-              <p className="text-xs text-muted-foreground mt-0.5 truncate">@{profile?.username || 'user'}</p>
+                  <div className="min-w-0">
+                    <h3 className="truncate text-base font-bold">
+                      {profile?.full_name ||
+                        'User Profile'}
+                    </h3>
 
-              <div className="flex items-center justify-center gap-1.5 mt-3 flex-wrap">
-                <Badge variant="outline" className="text-[10px] bg-muted/30 border-border/50">
-                  {profile?.experience_level ? `${profile.experience_level} level` : 'Experience Not set'}
-                </Badge>
-                <Badge variant="outline" className="text-[10px] bg-muted/30 border-border/50">
-                  {profile?.country || 'Location pending'}
-                </Badge>
-              </div>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      @{profile?.username || 'user'}
+                    </p>
 
-              <div className="grid grid-cols-2 gap-2 mt-5">
-                <Link href="/dashboard/profile">
-                  <Button size="sm" variant="outline" className="w-full rounded-xl border-border/60 text-xs gap-1">
-                    <User className="h-3.5 w-3.5" /> View
-                  </Button>
-                </Link>
-                <Link href="/dashboard/profile/edit">
-                  <Button size="sm" className="w-full rounded-xl text-xs gap-1">
-                    <Edit className="h-3.5 w-3.5" /> Edit
-                  </Button>
-                </Link>
+                    {profile?.current_occupation && (
+                      <p className="mt-2 truncate text-[11px] font-medium text-primary">
+                        {profile.current_occupation}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Badge
+                    variant="outline"
+                    className="border-border/50 bg-muted/20 text-[10px]"
+                  >
+                    {profile?.experience_level
+                      ? `${profile.experience_level} level`
+                      : 'Experience not set'}
+                  </Badge>
+
+                  <Badge
+                    variant="outline"
+                    className="border-border/50 bg-muted/20 text-[10px]"
+                  >
+                    {profile?.country ||
+                      'Location pending'}
+                  </Badge>
+                </div>
+
+                <div className="mt-5 grid grid-cols-2 gap-2">
+                  <Link href="/dashboard/profile">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs"
+                    >
+                      <User className="h-3.5 w-3.5" />
+                      View
+                    </Button>
+                  </Link>
+
+                  <Link href="/dashboard/profile/edit">
+                    <Button
+                      size="sm"
+                      className="h-9 w-full gap-1.5 rounded-xl text-xs"
+                    >
+                      <Edit className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                  </Link>
+                </div>
               </div>
             </Card>
 
-            {/* Quick Actions */}
-            <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-3">
-              <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">Quick Shortcuts</h4>
+            {/* Quick shortcuts */}
+            <Card className="rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+              <div className="mb-4">
+                <h4 className="text-xs font-bold uppercase tracking-[0.12em]">
+                  Quick Shortcuts
+                </h4>
+
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Jump directly to the tools you use most.
+                </p>
+              </div>
+
               <div className="grid grid-cols-2 gap-2">
-                <Link href="/jobs" className="block">
-                  <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
-                    <Search className="h-3.5 w-3.5 text-primary shrink-0" /> <span className="truncate">Search</span>
+                <Link href="/jobs">
+                  <Button
+                    variant="outline"
+                    className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs"
+                  >
+                    <Search className="h-3.5 w-3.5 text-primary" />
+                    Search
                   </Button>
                 </Link>
-                <button onClick={() => setActiveTab('saved')} className="w-full text-left">
-                  <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
-                    <Bookmark className="h-3.5 w-3.5 text-amber-400 shrink-0" /> <span className="truncate">Saved</span>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('saved')}
+                  className="w-full"
+                >
+                  <Button
+                    variant="outline"
+                    className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs"
+                  >
+                    <Bookmark className="h-3.5 w-3.5 text-amber-400" />
+                    Saved
                   </Button>
                 </button>
-                <button onClick={() => setActiveTab('applications')} className="w-full text-left">
-                  <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
-                    <Briefcase className="h-3.5 w-3.5 text-purple-400 shrink-0" /> <span className="truncate">Applications</span>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveTab('applications')
+                  }
+                  className="w-full"
+                >
+                  <Button
+                    variant="outline"
+                    className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs"
+                  >
+                    <Briefcase className="h-3.5 w-3.5 text-purple-400" />
+                    Applications
                   </Button>
                 </button>
-                <Link href="/dashboard/talent-pool" className="block">
-                  <Button variant="outline" className="w-full justify-start rounded-xl border-border/50 hover:bg-muted/50 text-xs h-10 gap-2">
-                    <Users className="h-3.5 w-3.5 text-emerald-400 shrink-0" /> <span className="truncate">Talent Pool</span>
+
+                <Link href="/dashboard/talent-pool">
+                  <Button
+                    variant="outline"
+                    className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs"
+                  >
+                    <Users className="h-3.5 w-3.5 text-emerald-400" />
+                    Talent Pool
                   </Button>
                 </Link>
               </div>
             </Card>
 
             {/* Notifications */}
-            <Card className="p-5 sm:p-6 bg-background/60 backdrop-blur-xl border border-border/50 shadow-lg rounded-2xl space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-border/30">
-                <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Bell className="h-3.5 w-3.5 text-rose-400" /> Notifications
-                </h4>
+            <Card className="rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+              <div className="flex items-center justify-between border-b border-border/40 pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/10 text-rose-400">
+                      <Bell className="h-4 w-4" />
+                    </div>
+
+                    <h4 className="text-sm font-bold">
+                      Notifications
+                    </h4>
+                  </div>
+
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Your latest alerts
+                  </p>
+                </div>
+
                 {notifications.length > 0 && (
                   <button
+                    type="button"
                     onClick={handleMarkAllNotificationsRead}
-                    className="text-[11px] text-primary hover:underline font-medium"
+                    className="text-[10px] font-semibold text-primary hover:underline"
                   >
                     Clear all
                   </button>
                 )}
               </div>
 
-              {notifications.length > 0 ? (
-                <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
-                  {notifications.slice(0, 5).map((n) => (
-                    <div key={n.id} className="p-3 rounded-xl bg-muted/30 border border-border/30 text-xs space-y-1 relative group">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="font-semibold text-foreground leading-snug truncate">{n.title}</p>
-                        <button
-                          onClick={() => handleMarkNotificationRead(n.id)}
-                          className="text-muted-foreground hover:text-foreground shrink-0 p-1"
-                          aria-label="Mark notification as read"
+              <div className="pt-4">
+                {notifications.length > 0 ? (
+                  <div className="max-h-[360px] space-y-2.5 overflow-y-auto pr-1">
+                    {notifications
+                      .slice(0, 5)
+                      .map((notification) => (
+                        <div
+                          key={notification.id}
+                          className="rounded-xl border border-border/30 bg-muted/20 p-3"
                         >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                      <p className="text-muted-foreground text-[11px] line-clamp-2">{n.message}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-4 text-xs text-muted-foreground">
-                  <CheckCircle2 className="h-6 w-6 text-emerald-400/80 mx-auto mb-1.5" />
-                  All notifications caught up!
-                </div>
-              )}
-            </Card>
+                          <div className="flex items-start gap-2">
+                            <div className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
 
-            {/* Talent Pool Status */}
-            <Card className="p-5 bg-gradient-to-br from-primary/10 via-purple-500/5 to-transparent backdrop-blur-xl border border-primary/20 shadow-lg rounded-2xl relative overflow-hidden">
-              <div className="flex items-start justify-between">
-                <div>
-                  <Badge className="bg-primary/20 text-primary border-primary/30 text-[10px] mb-2">
-                    DISCOVERY STATUS
-                  </Badge>
-                  <h4 className="font-bold text-sm">Talent Pool Visibility</h4>
-                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                    {profile?.opt_in_talent_pool
-                      ? 'Your profile is live for top employers to query directly.'
-                      : 'Opt into the talent pool to get direct inbound requests.'}
-                  </p>
-                </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="text-xs font-semibold leading-snug">
+                                  {notification.title}
+                                </p>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleMarkNotificationRead(
+                                      notification.id
+                                    )
+                                  }
+                                  className="shrink-0 rounded-lg p-1 text-muted-foreground hover:bg-background hover:text-foreground"
+                                  aria-label="Mark notification as read"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+
+                              <p className="mt-1 line-clamp-3 text-[11px] leading-5 text-muted-foreground">
+                                {notification.message}
+                              </p>
+
+                              <p className="mt-2 text-[9px] text-muted-foreground">
+                                {getTimeAgo(
+                                  notification.created_at
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-border/50 bg-muted/10 px-4 py-6 text-center">
+                    <CheckCircle2 className="mx-auto mb-2 h-6 w-6 text-emerald-400/80" />
+
+                    <p className="text-xs font-semibold">
+                      All caught up!
+                    </p>
+
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      You have no unread notifications.
+                    </p>
+                  </div>
+                )}
               </div>
-
-              <Link href="/dashboard/talent-pool" className="block mt-4">
-                <Button size="sm" className="w-full rounded-xl text-xs gap-1 font-semibold">
-                  <span>{profile?.opt_in_talent_pool ? 'Manage Settings' : 'Opt In Now'}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
             </Card>
 
-          </div>
+            {/* Talent pool */}
+            <Card className="relative overflow-hidden rounded-2xl border-primary/20 bg-gradient-to-br from-primary/10 via-purple-500/5 to-background/40 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
+
+              <div className="relative z-10">
+                <Badge className="mb-3 border-primary/20 bg-primary/10 text-[9px] font-bold tracking-wide text-primary">
+                  DISCOVERY STATUS
+                </Badge>
+
+                <h4 className="text-sm font-bold">
+                  Talent Pool Visibility
+                </h4>
+
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                  {profile?.opt_in_talent_pool
+                    ? 'Your profile is visible to employers looking for suitable candidates.'
+                    : 'Opt into the talent pool to allow employers to discover your profile directly.'}
+                </p>
+
+                <Link
+                  href="/dashboard/talent-pool"
+                  className="mt-4 block"
+                >
+                  <Button
+                    size="sm"
+                    className="h-10 w-full gap-2 rounded-xl text-xs font-semibold"
+                  >
+                    {profile?.opt_in_talent_pool
+                      ? 'Manage Settings'
+                      : 'Opt In Now'}
+
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </div>
+            </Card>
+          </aside>
         </div>
 
-        {/* Bottom Stats */}
+        {/* ========================================
+            SUCCESS RATE
+        ======================================== */}
+
         {stats.successfulApplications > 0 && (
-          <Card className="p-4 bg-gradient-to-r from-emerald-500/5 via-emerald-500/10 to-emerald-500/5 border-emerald-500/20">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
-                  <Award className="h-5 w-5 text-emerald-500" />
+          <section className="mt-6 sm:mt-8">
+            <Card className="rounded-2xl border-emerald-500/20 bg-gradient-to-r from-emerald-500/5 via-emerald-500/10 to-emerald-500/5 p-5 shadow-sm sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10">
+                    <Award className="h-5 w-5 text-emerald-500" />
+                  </div>
+
+                  <div>
+                    <p className="text-sm font-bold">
+                      Application Success Rate
+                    </p>
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {stats.applicationsCount > 0
+                        ? `${Math.round(
+                            (stats.successfulApplications /
+                              stats.applicationsCount) *
+                              100
+                          )}% of your applications were successful`
+                        : 'Start applying to see your success rate'}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-medium">Success Rate</p>
-                  <p className="text-xs text-muted-foreground">
-                    {stats.applicationsCount > 0
-                      ? `${Math.round((stats.successfulApplications / stats.applicationsCount) * 100)}% of your applications were successful`
-                      : 'Start applying to see your success rate'}
-                  </p>
-                </div>
+
+                <Badge className="w-fit border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-emerald-400">
+                  {stats.successfulApplications} successful
+                </Badge>
               </div>
-              <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 w-fit">
-                {stats.successfulApplications} successful
-              </Badge>
-            </div>
-          </Card>
+            </Card>
+          </section>
         )}
       </div>
 
-      {/* Logout Confirmation Dialog */}
-      <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
-        <AlertDialogContent className="w-[95vw] max-w-lg rounded-2xl">
+      {/* ========================================
+          LOGOUT DIALOG
+      ======================================== */}
+
+      <AlertDialog
+        open={showLogoutDialog}
+        onOpenChange={setShowLogoutDialog}
+      >
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-lg rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <LogOut className="h-5 w-5 text-amber-500" />
               Logout?
             </AlertDialogTitle>
-            <AlertDialogDescription>
+
+            <AlertDialogDescription className="leading-6">
               Are you sure you want to log out of your account?
               <br />
-              <span className="text-muted-foreground text-sm">
-                You'll need to sign in again to access your dashboard.
+              <span className="text-sm text-muted-foreground">
+                You'll need to sign in again to access your
+                dashboard.
               </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
-            <AlertDialogCancel className="w-full sm:w-auto rounded-xl">Cancel</AlertDialogCancel>
+
+          <AlertDialogFooter className="flex-col gap-2 sm:flex-row">
+            <AlertDialogCancel className="w-full rounded-xl sm:w-auto">
+              Cancel
+            </AlertDialogCancel>
+
             <AlertDialogAction
               onClick={handleLogout}
-              className="w-full sm:w-auto bg-amber-500 text-white hover:bg-amber-600 rounded-xl"
+              className="w-full rounded-xl bg-amber-500 text-white hover:bg-amber-600 sm:w-auto"
             >
               Logout
             </AlertDialogAction>
@@ -1373,17 +2059,21 @@ function DashboardContent() {
 }
 
 // ============================================
-// MAIN EXPORT WITH ERROR BOUNDARY
+// MAIN EXPORT
 // ============================================
 
 export default function DashboardPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
       showReport={true}
       onError={(error, errorInfo) => {
         console.error('Dashboard error:', error);
-        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+
+        if (
+          typeof window !== 'undefined' &&
+          process.env.NODE_ENV === 'production'
+        ) {
           // Send to your error tracking service
         }
       }}
