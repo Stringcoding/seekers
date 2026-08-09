@@ -79,13 +79,6 @@ import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -121,11 +114,10 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
-// ✅ FIX 1: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
-// ✅ FIX 2: Fixed formatTimeAgo with addSuffix support
+// UTILITY FUNCTIONS
 // =============================================
 
 function formatTimeAgo(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
@@ -620,7 +612,7 @@ function ApplicationsContent() {
   const [totalCount, setTotalCount] = useState(0);
 
   // ============================================
-  // 🚀 FETCH APPLICATIONS - OPTIMIZED
+  // FETCH APPLICATIONS
   // ============================================
 
   const fetchApplications = useCallback(async () => {
@@ -716,7 +708,7 @@ function ApplicationsContent() {
         );
       }
 
-      // Apply sorting - uses indexes
+      // Apply sorting
       switch (sortBy) {
         case 'newest':
           query = query.order('applied_at', { ascending: false });
@@ -1216,31 +1208,31 @@ function ApplicationsContent() {
           </div>
 
           <div className="flex items-center gap-2 w-full md:w-auto justify-end flex-wrap">
-            <Select value={filters.status} onValueChange={(value) => handleFilterChange('status', value)}>
-              <SelectTrigger className="h-10 w-[130px] rounded-xl border-border/40 bg-background/50 backdrop-blur-md">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                {STATUS_FILTERS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* ✅ NATIVE SELECT - Status */}
+            <select
+              value={filters.status}
+              onChange={(e) => handleFilterChange('status', e.target.value)}
+              className="h-10 w-[130px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+            >
+              {STATUS_FILTERS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
 
-            <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/40 bg-background/50 backdrop-blur-md">
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* ✅ NATIVE SELECT - Sort */}
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="h-10 w-[140px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
 
             <Button
               variant="outline"
@@ -1295,53 +1287,53 @@ function ApplicationsContent() {
 
         {showAdvancedFilters && (
           <div className="flex flex-wrap gap-3 pt-3 mt-3 border-t border-border/30">
-            <Select value={filters.type} onValueChange={(value) => handleFilterChange('type', value)}>
-              <SelectTrigger className="h-9 w-[130px] rounded-xl border-border/40 bg-background/50">
-                <SelectValue placeholder="Job Type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                {Object.entries(EMPLOYMENT_TYPES).map(([key, label]) => (
-                  <SelectItem key={key} value={key}>{label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* ✅ NATIVE SELECT - Job Type */}
+            <select
+              value={filters.type}
+              onChange={(e) => handleFilterChange('type', e.target.value)}
+              className="h-9 w-[130px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+            >
+              <option value="all">All Types</option>
+              {Object.entries(EMPLOYMENT_TYPES).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
 
-            <Select value={filters.remote} onValueChange={(value) => handleFilterChange('remote', value)}>
-              <SelectTrigger className="h-9 w-[130px] rounded-xl border-border/40 bg-background/50">
-                <SelectValue placeholder="Location" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Locations</SelectItem>
-                <SelectItem value="true">Remote Only</SelectItem>
-                <SelectItem value="false">On-site Only</SelectItem>
-              </SelectContent>
-            </Select>
+            {/* ✅ NATIVE SELECT - Remote */}
+            <select
+              value={filters.remote}
+              onChange={(e) => handleFilterChange('remote', e.target.value)}
+              className="h-9 w-[130px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+            >
+              <option value="all">All Locations</option>
+              <option value="true">Remote Only</option>
+              <option value="false">On-site Only</option>
+            </select>
 
-            <Select value={filters.experience} onValueChange={(value) => handleFilterChange('experience', value)}>
-              <SelectTrigger className="h-9 w-[130px] rounded-xl border-border/40 bg-background/50">
-                <SelectValue placeholder="Experience" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Levels</SelectItem>
-                {Object.entries(EXPERIENCE_LEVELS).map(([key, label]) => (
-                  <SelectItem key={key} value={key}>{label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* ✅ NATIVE SELECT - Experience */}
+            <select
+              value={filters.experience}
+              onChange={(e) => handleFilterChange('experience', e.target.value)}
+              className="h-9 w-[130px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+            >
+              <option value="all">All Levels</option>
+              {Object.entries(EXPERIENCE_LEVELS).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
 
-            <Select value={filters.dateRange} onValueChange={(value) => handleFilterChange('dateRange', value)}>
-              <SelectTrigger className="h-9 w-[130px] rounded-xl border-border/40 bg-background/50">
-                <SelectValue placeholder="Date Range" />
-              </SelectTrigger>
-              <SelectContent>
-                {DATE_RANGES.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* ✅ NATIVE SELECT - Date Range */}
+            <select
+              value={filters.dateRange}
+              onChange={(e) => handleFilterChange('dateRange', e.target.value)}
+              className="h-9 w-[130px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+            >
+              {DATE_RANGES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           </div>
         )}
       </div>
@@ -1651,7 +1643,7 @@ function ApplicationsContent() {
 }
 
 // =============================================
-// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// MAIN EXPORT WITH ERROR BOUNDARY
 // =============================================
 
 export default function ApplicationsPage() {
