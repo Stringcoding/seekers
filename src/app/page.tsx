@@ -5,55 +5,59 @@ import { JobSearch } from '@/components/jobs/job-search';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
-import { getUserCountry, getCountryName, getCountryFlag } from '@/lib/utils/country';
 import {
-  Sparkles,
+  getUserCountry,
+  getCountryName,
+  getCountryFlag,
+} from '@/lib/utils/country';
+
+import {
   ArrowRight,
-  Shield,
-  Clock,
-  Users,
+  BadgeCheck,
   Briefcase,
   Building2,
-  MapPin,
-  Mail,
-  Rocket,
-  Star,
-  BadgeCheck,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Cpu,
+  DollarSign,
   Filter,
   Globe,
-  CheckCircle2,
-  Clock as ClockIcon,
-  Users as UsersIcon,
-  Briefcase as BriefcaseIcon,
-  Mail as MailIcon,
-  MapPin as MapPinIcon,
-  Star as StarIcon,
-  Filter as FilterIcon,
-  Globe as GlobeIcon,
-  Shield as ShieldIcon,
-  CheckCircle2 as CheckCircleIcon,
-  Zap as ZapIcon,
-  TrendingUp,
-  Cpu,
   Layers,
-  ChevronRight,
-  Loader2,
-  DollarSign,
-  GraduationCap,
+  Mail,
+  MapPin,
+  Rocket,
+  Shield,
+  Sparkles,
+  Star,
   UserPlus,
+  Users,
+  Zap,
   Search,
   SlidersHorizontal,
-  HelpCircle,
+  X,
 } from 'lucide-react';
+
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 export const revalidate = 300;
 
-// ============================================
-// TYPES
-// ============================================
+/* ============================================================
+   TYPES
+============================================================ */
+
+interface PageProps {
+  searchParams?: Promise<{
+    category?: string;
+    type?: string;
+    q?: string;
+    sort?: string;
+    page?: string;
+    remote?: string;
+    country?: string;
+  }>;
+}
 
 interface Category {
   id: string;
@@ -79,9 +83,9 @@ interface Stats {
   talent_pool_count: number;
 }
 
-// ============================================
-// HELPER FUNCTIONS
-// ============================================
+/* ============================================================
+   HELPERS
+============================================================ */
 
 const SALARY_TYPE_SUFFIX: Record<string, string> = {
   hourly: '/hr',
@@ -91,101 +95,175 @@ const SALARY_TYPE_SUFFIX: Record<string, string> = {
   'per-task': '/task',
 };
 
-const getSalarySuffix = (salaryType?: string | null): string => {
+function getSalarySuffix(salaryType?: string | null): string {
   if (!salaryType) return '';
   return SALARY_TYPE_SUFFIX[salaryType] || '';
-};
+}
 
-// ============================================
-// LOCATION BANNER CLIENT COMPONENT
-// ============================================
+function formatSalary(
+  currency?: string | null,
+  min?: number | null,
+  max?: number | null,
+  type?: string | null,
+) {
+  if (min == null || max == null) return null;
 
-function LocationBannerClient({ countryCode, countryName, countryFlag }: { 
-  countryCode: string; 
-  countryName: string; 
+  return (
+    <>
+      {currency || '$'} {Number(min).toLocaleString()} -{' '}
+      {Number(max).toLocaleString()}
+      {type && (
+        <span className="ml-1 text-[10px] font-medium text-muted-foreground">
+          {getSalarySuffix(type)}
+        </span>
+      )}
+    </>
+  );
+}
+
+function formatPostedDate(date?: string | null) {
+  if (!date) return '';
+
+  try {
+    return new Date(date).toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    return '';
+  }
+}
+
+function buildQueryUrl(
+  params: Record<string, string | undefined>,
+): string {
+  const urlParams = new URLSearchParams();
+
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) {
+      urlParams.set(key, value);
+    }
+  });
+
+  const query = urlParams.toString();
+  return query ? `/?${query}` : '/';
+}
+
+/* ============================================================
+   LOCATION BANNER
+============================================================ */
+
+function LocationBanner({
+  countryName,
+  countryFlag,
+}: {
+  countryCode: string;
+  countryName: string;
   countryFlag: string;
 }) {
   return (
-    <div className="mt-8 p-5 rounded-3xl bg-gradient-to-r from-primary/10 via-card/60 to-primary/5 border border-primary/20 flex flex-col sm:flex-row items-center justify-between gap-4 backdrop-blur-2xl shadow-xl shadow-primary/5 transition-all duration-300 hover:border-primary/40">
-      <div className="flex items-center gap-3.5 text-xs md:text-sm font-medium">
-        <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary/25 to-primary/10 flex items-center justify-center text-primary shrink-0 shadow-inner border border-primary/20">
-          <MapPinIcon className="h-5 w-5" />
+    <div className="mt-5 flex flex-col gap-4 rounded-2xl border border-primary/15 bg-primary/[0.04] p-4 transition-all duration-300 hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+          <MapPin className="h-4.5 w-4.5" />
         </div>
+
         <div>
-          <span className="text-muted-foreground block text-[10px] uppercase tracking-wider font-bold">Detected Region</span>
-          <span className="font-extrabold text-foreground text-sm sm:text-base flex items-center gap-2 mt-0.5" suppressHydrationWarning>
-            <span className="text-lg">{countryFlag}</span> {countryName}
+          <span className="block text-[9px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground">
+            Jobs detected for
+          </span>
+
+          <span className="mt-0.5 flex items-center gap-1.5 text-sm font-extrabold text-foreground">
+            <span className="text-base">{countryFlag}</span>
+            {countryName}
           </span>
         </div>
       </div>
-      <button className="text-xs font-semibold text-primary hover:text-primary-foreground transition-all duration-300 flex items-center gap-2 bg-primary/10 hover:bg-primary px-4 py-2.5 rounded-2xl border border-primary/25 shadow-sm">
-        <GlobeIcon className="h-4 w-4" />
-        Change Location
-      </button>
+
+      <Link
+        href="/jobs"
+        className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-primary/20 bg-background/70 px-3.5 py-2 text-[11px] font-bold text-primary transition-all hover:border-primary/40 hover:bg-primary/10 sm:self-auto"
+      >
+        <Globe className="h-3.5 w-3.5" />
+        Browse all locations
+      </Link>
     </div>
   );
 }
 
-// ============================================
-// JOB FEED LOADING SKELETON
-// ============================================
+/* ============================================================
+   JOB FEED SKELETON
+============================================================ */
 
 function JobFeedSkeleton() {
   return (
-    <div className="space-y-4 animate-pulse">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <div key={i} className="p-5 rounded-2xl bg-card/40 border border-border/40 h-28 flex items-center justify-between backdrop-blur-xl">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-muted/60" />
-            <div className="space-y-2.5">
-              <div className="h-4 w-52 bg-muted/60 rounded-lg" />
-              <div className="h-3 w-36 bg-muted/40 rounded-lg" />
-              <div className="h-3 w-28 bg-muted/30 rounded-lg" />
-            </div>
-          </div>
-          <div className="h-10 w-32 bg-muted/50 rounded-2xl" />
+    <div className="space-y-3">
+      <div className="flex items-center justify-between border-b border-border/50 pb-3">
+        <div className="space-y-2">
+          <div className="h-6 w-32 animate-pulse rounded-lg bg-muted" />
+          <div className="h-3 w-48 animate-pulse rounded-md bg-muted/70" />
         </div>
+
+        <div className="h-9 w-28 animate-pulse rounded-xl bg-muted" />
+      </div>
+
+      {Array.from({ length: 5 }).map((_, index) => (
+        <div
+          key={index}
+          className="h-36 animate-pulse rounded-2xl border border-border/50 bg-card"
+        />
       ))}
     </div>
   );
 }
 
-// ============================================
-// TALENT POOL TEASER BANNER
-// ============================================
+/* ============================================================
+   TALENT POOL TEASER
+============================================================ */
 
 function TalentPoolTeaser({ count }: { count: number }) {
   return (
-    <section className="py-8 bg-gradient-to-r from-primary/5 via-sky-500/5 to-purple-500/5 border-y border-border/40">
-      <div className="container mx-auto px-4 max-w-6xl">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6 p-6 rounded-3xl bg-card/50 backdrop-blur-2xl border border-border/60 shadow-xl">
-          <div className="flex items-center gap-5">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary/20 to-sky-500/20 flex items-center justify-center text-primary shadow-inner border border-primary/30 shrink-0">
-              <UserPlus className="h-7 w-7" />
+    <section className="border-y border-border/50 bg-muted/[0.18]">
+      <div className="mx-auto max-w-6xl px-4 py-5">
+        <div className="flex flex-col gap-4 rounded-2xl border border-primary/15 bg-primary/[0.035] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+              <UserPlus className="h-5 w-5" />
             </div>
+
             <div>
-              <h3 className="text-lg font-extrabold font-heading tracking-tight">Join the AI Talent Pool</h3>
-              <p className="text-sm text-muted-foreground">
-                <span className="font-bold text-primary">{count}+</span> AI specialists already discovered by top employers
+              <h3 className="text-sm font-extrabold text-foreground">
+                Join the AI Talent Pool
+              </h3>
+
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                <span className="font-extrabold text-primary">
+                  {count}+
+                </span>{' '}
+                AI specialists already discovered by employers.
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+
+          <div className="flex gap-2">
             <Link href="/talent-pool">
-              <Button 
-                variant="outline" 
-                className="gap-2 rounded-2xl border-primary/30 hover:bg-primary/10 text-primary-foreground font-semibold px-6 py-6"
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-xl border-border/70 px-3.5 text-xs font-bold"
               >
-                <Users className="h-5 w-5" />
                 Browse Talent
-                <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
+
             <Link href="/dashboard/talent-pool">
-              <Button className="gap-2.5 rounded-2xl bg-gradient-to-r from-primary to-sky-600 hover:from-primary/90 hover:to-sky-700 text-primary-foreground font-bold shadow-xl shadow-primary/30 transition-all duration-300 hover:scale-[1.02] px-8 py-6">
-                <UserPlus className="h-5 w-5" />
-                Opt In Now
-                <ArrowRight className="h-4 w-4" />
+              <Button
+                size="sm"
+                className="h-9 rounded-xl bg-primary px-4 text-xs font-bold shadow-md shadow-primary/20"
+              >
+                <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                Join Pool
               </Button>
             </Link>
           </div>
@@ -195,333 +273,536 @@ function TalentPoolTeaser({ count }: { count: number }) {
   );
 }
 
-// ============================================
-// ISOLATED JOB FEED SERVER COMPONENT
-// ============================================
+/* ============================================================
+   PRODUCTION JOB FEED
+============================================================ */
 
-async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<any> | any; newJobsToday: number }) {
-  const params = await searchParams || {};
+async function JobFeed({
+  searchParams,
+  newJobsToday,
+}: {
+  searchParams?: PageProps['searchParams'];
+  newJobsToday: number;
+}) {
+  const params = (await searchParams) || {};
+
   const currentCategory = params.category || '';
   const currentType = params.type || '';
   const currentQuery = params.q || '';
   const currentSort = params.sort || 'featured';
   const currentRemote = params.remote || '';
   const currentCountry = params.country || '';
-  const currentPage = parseInt(params.page || '1');
+
+  const parsedPage = Number.parseInt(params.page || '1', 10);
+  const currentPage = Number.isFinite(parsedPage) && parsedPage > 0
+    ? parsedPage
+    : 1;
 
   const supabase = await createClient();
 
-  // ✅ FIX: Added job_categories join with nested categories
   let jobsQuery = supabase
     .from('jobs')
-    .select(`
-      id,
-      title,
-      slug,
-      employment_type,
-      salary_min,
-      salary_max,
-      salary_currency,
-      salary_type,
-      is_remote,
-      location,
-      is_featured,
-      is_urgent,
-      posted_at,
-      companies (
-        name,
+    .select(
+      `
+        id,
+        title,
         slug,
-        logo_url,
-        is_verified
-      ),
-      job_categories (
-        categories (
-          id,
+        employment_type,
+        salary_min,
+        salary_max,
+        salary_currency,
+        salary_type,
+        is_remote,
+        location,
+        is_featured,
+        is_urgent,
+        posted_at,
+        companies (
           name,
           slug,
-          icon
+          logo_url,
+          is_verified
         )
-      )
-    `, { count: 'exact' })
+      `,
+      { count: 'exact' },
+    )
     .eq('is_active', true);
 
+  /* ----------------------------------------------------------
+     CATEGORY FILTER
+  ---------------------------------------------------------- */
+
   if (currentCategory) {
-    const { data: matchedCat } = await supabase
+    const { data: matchedCategory } = await supabase
       .from('categories')
       .select('id')
       .eq('slug', currentCategory)
       .single();
 
-    if (matchedCat) {
-      const resolvedCategoryId = matchedCat.id;
+    if (matchedCategory) {
       const { data: categoryJobs } = await supabase
         .from('job_categories')
         .select('job_id')
-        .eq('category_id', resolvedCategoryId);
+        .eq('category_id', matchedCategory.id);
 
-      const jobIds = categoryJobs?.map(j => j.job_id) || [];
+      const jobIds =
+        categoryJobs?.map((job) => job.job_id).filter(Boolean) || [];
+
       if (jobIds.length > 0) {
         jobsQuery = jobsQuery.in('id', jobIds);
       } else {
-        jobsQuery = jobsQuery.eq('id', 'none');
+        jobsQuery = jobsQuery.eq('id', '00000000-0000-0000-0000-000000000000');
       }
     } else {
-      jobsQuery = jobsQuery.eq('id', 'none');
+      jobsQuery = jobsQuery.eq(
+        'id',
+        '00000000-0000-0000-0000-000000000000',
+      );
     }
   }
+
+  /* ----------------------------------------------------------
+     EMPLOYMENT TYPE
+  ---------------------------------------------------------- */
 
   if (currentType) {
     jobsQuery = jobsQuery.eq('employment_type', currentType);
   }
 
-  if (currentQuery) {
-    jobsQuery = jobsQuery.or(`title.ilike.%${currentQuery}%,description.ilike.%${currentQuery}%`);
+  /* ----------------------------------------------------------
+     SEARCH
+  ---------------------------------------------------------- */
+
+  if (currentQuery.trim()) {
+    const safeQuery = currentQuery
+      .trim()
+      .replace(/[%_]/g, '')
+      .replace(/,/g, ' ')
+      .slice(0, 100);
+
+    if (safeQuery) {
+      jobsQuery = jobsQuery.or(
+        `title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%`,
+      );
+    }
   }
+
+  /* ----------------------------------------------------------
+     SORT
+  ---------------------------------------------------------- */
 
   if (currentSort === 'latest') {
-    jobsQuery = jobsQuery.order('posted_at', { ascending: false });
+    jobsQuery = jobsQuery.order('posted_at', {
+      ascending: false,
+    });
   } else if (currentSort === 'salary') {
-    jobsQuery = jobsQuery.order('salary_max', { ascending: false, nullsFirst: false });
+    jobsQuery = jobsQuery.order('salary_max', {
+      ascending: false,
+      nullsFirst: false,
+    });
   } else {
-    jobsQuery = jobsQuery.order('is_featured', { ascending: false }).order('posted_at', { ascending: false });
+    jobsQuery = jobsQuery
+      .order('is_featured', {
+        ascending: false,
+      })
+      .order('posted_at', {
+        ascending: false,
+      });
   }
 
+  /* ----------------------------------------------------------
+     PAGINATION
+  ---------------------------------------------------------- */
+
   const ITEMS_PER_PAGE = 7;
+
   const from = (currentPage - 1) * ITEMS_PER_PAGE;
   const to = from + ITEMS_PER_PAGE - 1;
+
   jobsQuery = jobsQuery.range(from, to);
 
-  const { data: jobsList, count: totalFilteredJobs } = await jobsQuery;
-  const totalPages = Math.ceil((totalFilteredJobs || 0) / ITEMS_PER_PAGE);
+  const {
+    data: jobsList,
+    count: totalFilteredJobs,
+  } = await jobsQuery;
 
-  const buildUrl = (overrideParams: Record<string, string>) => {
+  const totalPages = Math.ceil(
+    (totalFilteredJobs || 0) / ITEMS_PER_PAGE,
+  );
+
+  /* ----------------------------------------------------------
+     URL BUILDER
+  ---------------------------------------------------------- */
+
+  const buildUrl = (
+    overrideParams: Record<string, string>,
+  ) => {
     const urlParams = new URLSearchParams();
-    if (currentCategory) urlParams.set('category', currentCategory);
-    if (currentType) urlParams.set('type', currentType);
-    if (currentQuery) urlParams.set('q', currentQuery);
-    if (currentSort) urlParams.set('sort', currentSort);
-    if (currentRemote) urlParams.set('remote', currentRemote);
-    if (currentCountry) urlParams.set('country', currentCountry);
-    
-    Object.entries(overrideParams).forEach(([key, value]) => {
-      if (value) {
-        urlParams.set(key, value);
-      } else {
-        urlParams.delete(key);
-      }
-    });
-    return `/?${urlParams.toString()}`;
+
+    if (currentCategory) {
+      urlParams.set('category', currentCategory);
+    }
+
+    if (currentType) {
+      urlParams.set('type', currentType);
+    }
+
+    if (currentQuery) {
+      urlParams.set('q', currentQuery);
+    }
+
+    if (currentSort) {
+      urlParams.set('sort', currentSort);
+    }
+
+    if (currentRemote) {
+      urlParams.set('remote', currentRemote);
+    }
+
+    if (currentCountry) {
+      urlParams.set('country', currentCountry);
+    }
+
+    Object.entries(overrideParams).forEach(
+      ([key, value]) => {
+        if (value) {
+          urlParams.set(key, value);
+        } else {
+          urlParams.delete(key);
+        }
+      },
+    );
+
+    const query = urlParams.toString();
+    return query ? `/?${query}` : '/';
   };
 
   return (
-    <div className="mt-6 space-y-4">
-      {/* Top Controls Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/40 pb-3">
+    <div>
+      {/* FEED HEADER */}
+      <div className="mb-4 flex flex-col gap-3 border-b border-border/50 pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-black text-foreground sm:text-2xl">
-            {totalFilteredJobs || 0} {totalFilteredJobs === 1 ? 'Job' : 'Jobs'}
-          </h2>
-          <p className="text-xs font-semibold text-muted-foreground">
-            {totalFilteredJobs || 0} of {totalFilteredJobs || 0} total roles • showing{' '}
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-black tracking-tight text-foreground sm:text-xl">
+              Active Jobs
+            </h2>
+
+            <Badge className="rounded-lg border-primary/15 bg-primary/10 px-2 py-0.5 text-[10px] font-extrabold text-primary">
+              {totalFilteredJobs || 0}
+            </Badge>
+          </div>
+
+          <p className="mt-0.5 text-[10px] font-semibold text-muted-foreground sm:text-xs">
+            Real jobs from verified AI training and data platforms
             {newJobsToday > 0 && (
-              <span className="text-emerald-500">{newJobsToday} new today</span>
+              <span className="ml-2 font-extrabold text-emerald-500">
+                • {newJobsToday} new today
+              </span>
             )}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-muted-foreground">Sort:</span>
-          <Link href={buildUrl({ sort: 'featured', page: '1' })}>
-            <button className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'featured' ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/25' : 'text-muted-foreground hover:text-foreground'}`}>
-              Featured
-            </button>
-          </Link>
-          <Link href={buildUrl({ sort: 'latest', page: '1' })}>
-            <button className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'latest' ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/25' : 'text-muted-foreground hover:text-foreground'}`}>
-              Latest
-            </button>
-          </Link>
-          <Link href={buildUrl({ sort: 'salary', page: '1' })}>
-            <button className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-all duration-300 ${currentSort === 'salary' ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/25' : 'text-muted-foreground hover:text-foreground'}`}>
-              Top Pay
-            </button>
-          </Link>
+        {/* SORT */}
+        <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-card p-1">
+          {[
+            ['featured', 'Featured'],
+            ['latest', 'Latest'],
+            ['salary', 'Top Pay'],
+          ].map(([value, label]) => (
+            <Link
+              key={value}
+              href={buildUrl({
+                sort: value,
+                page: '1',
+              })}
+              className={cn(
+                'rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold transition-all sm:px-3 sm:text-xs',
+                currentSort === value
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              {label}
+            </Link>
+          ))}
         </div>
       </div>
 
-      {/* JOB CARDS WITH CATEGORIES */}
+      {/* JOB CARDS */}
       {jobsList && jobsList.length > 0 ? (
-        <div className="space-y-3.5">
+        <div className="space-y-2.5">
           {jobsList.map((job: any) => (
-            <Link key={job.id} href={`/jobs/${job.slug}`}>
-              <article className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card/50 backdrop-blur-sm p-4 sm:p-5 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
-                {/* Primary Accent Bar */}
-                <div className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-primary to-sky-600 rounded-l-2xl opacity-0 group-hover:opacity-100 transition-opacity" />
+            <Link
+              key={job.id}
+              href={`/jobs/${job.slug}`}
+              className="block"
+            >
+              <article className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-4 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 sm:p-4.5">
+                {/* BLUE ACCENT */}
+                <div className="absolute inset-y-0 left-0 w-1 bg-primary opacity-0 transition-opacity group-hover:opacity-100" />
 
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="flex gap-3">
-                    {/* Company Logo */}
-                    <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl border border-border/50 bg-muted/40 text-base sm:text-lg font-black overflow-hidden">
+                <div className="flex items-start justify-between gap-3 pl-1">
+                  {/* LEFT */}
+                  <div className="flex min-w-0 gap-3">
+                    {/* COMPANY LOGO */}
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/40 text-sm font-black text-primary">
                       {job.companies?.logo_url ? (
-                        <img src={job.companies.logo_url} alt={job.companies.name} className="w-full h-full object-cover" />
+                        <img
+                          src={job.companies.logo_url}
+                          alt={job.companies.name || 'Company'}
+                          className="h-full w-full object-cover"
+                        />
                       ) : (
-                        job.companies?.name?.charAt(0) || '🏢'
+                        job.companies?.name?.charAt(0)?.toUpperCase() ||
+                        'C'
                       )}
                     </div>
 
-                    {/* Job Details */}
                     <div className="min-w-0">
-                      <h3 className="text-base sm:text-lg font-extrabold leading-snug tracking-tight text-foreground group-hover:text-primary transition-colors">
-                        {job.title}
-                      </h3>
+                      {/* TITLE */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h3 className="line-clamp-2 text-sm font-black leading-tight tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-[15px]">
+                          {job.title}
+                        </h3>
 
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">
-                        <span className="font-bold text-foreground">{job.companies?.name || 'Partner Company'}</span>
-                        {job.companies?.is_verified && (
-                          <BadgeCheck className="h-3.5 w-3.5 text-emerald-400" />
+                        {job.is_featured && (
+                          <Badge className="shrink-0 rounded-md border-amber-500/20 bg-amber-500/10 px-1.5 py-0 text-[8px] font-black text-amber-500">
+                            Featured
+                          </Badge>
                         )}
-                        <span>•</span>
-                        <span className="bg-muted/80 px-1.5 py-0.5 rounded text-[10px] font-bold text-foreground">
-                          {new Date(job.posted_at).toLocaleDateString()}
-                        </span>
+
+                        {job.is_urgent && (
+                          <Badge className="shrink-0 rounded-md border-red-500/20 bg-red-500/10 px-1.5 py-0 text-[8px] font-black text-red-500">
+                            Urgent
+                          </Badge>
+                        )}
                       </div>
 
-                      {/* ✅ CATEGORY TAGS - DISPLAYED HERE */}
-                      {job.job_categories && job.job_categories.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mt-2">
-                          {job.job_categories.slice(0, 3).map((jc: any) => (
-                            <span 
-                              key={jc.categories.id} 
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary/10 border border-primary/20 text-[10px] font-semibold text-primary"
-                            >
-                              {jc.categories.icon && <span>{jc.categories.icon}</span>}
-                              {jc.categories.name}
-                            </span>
-                          ))}
-                          {job.job_categories.length > 3 && (
-                            <span className="text-[10px] text-muted-foreground font-medium">
-                              +{job.job_categories.length - 3} more
-                            </span>
-                          )}
-                        </div>
-                      )}
+                      {/* COMPANY */}
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-muted-foreground sm:text-xs">
+                        <Building2 className="h-3 w-3 text-primary/70" />
+
+                        <span className="font-bold text-foreground">
+                          {job.companies?.name ||
+                            'Partner Company'}
+                        </span>
+
+                        {job.companies?.is_verified && (
+                          <BadgeCheck className="h-3 w-3 text-blue-500" />
+                        )}
+
+                        <span className="text-border">•</span>
+
+                        <span>
+                          {formatPostedDate(job.posted_at)}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Salary Tag */}
-                  {job.salary_min && job.salary_max && (
-                    <div className="text-right shrink-0">
-                      <div className="flex items-center justify-end text-sm font-black text-emerald-500">
-                        <span>
-                          {job.salary_currency || '$'} {job.salary_min.toLocaleString()} - {job.salary_max.toLocaleString()}
+                  {/* SALARY */}
+                  <div className="hidden shrink-0 text-right sm:block">
+                    {job.salary_min != null &&
+                    job.salary_max != null ? (
+                      <>
+                        <div className="text-xs font-black text-primary">
+                          {formatSalary(
+                            job.salary_currency,
+                            job.salary_min,
+                            job.salary_max,
+                            job.salary_type,
+                          )}
+                        </div>
+
+                        <span className="text-[9px] font-semibold text-muted-foreground">
+                          Estimated compensation
                         </span>
-                        <HelpCircle className="ml-1 h-3.5 w-3.5 text-muted-foreground/60" />
-                      </div>
+                      </>
+                    ) : (
                       <span className="text-[10px] font-bold text-muted-foreground">
-                        {job.salary_type && getSalarySuffix(job.salary_type)}
+                        Competitive
                       </span>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
 
-                {/* Badges */}
-                <div className="mt-3.5 flex flex-wrap gap-1.5">
-                  <span className="rounded-xl border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-extrabold text-primary">
-                    {job.is_remote ? '🌍 Remote' : `📍 ${job.location || 'On-site'}`}
+                {/* META */}
+                <div className="mt-3 flex flex-wrap gap-1.5 pl-1">
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-primary/15 bg-primary/5 px-2 py-1 text-[9px] font-extrabold text-primary">
+                    {job.is_remote ? (
+                      <>
+                        <Globe className="h-3 w-3" />
+                        Remote
+                      </>
+                    ) : (
+                      <>
+                        <MapPin className="h-3 w-3" />
+                        {job.location || 'On-site'}
+                      </>
+                    )}
                   </span>
 
-                  <span className="rounded-xl border border-border/70 bg-muted/30 px-2.5 py-1 text-[10px] font-extrabold text-muted-foreground capitalize">
-                    {job.employment_type?.replace(/-/g, ' ') || 'Contract'}
+                  <span className="inline-flex items-center rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[9px] font-extrabold capitalize text-muted-foreground">
+                    <Briefcase className="mr-1 h-3 w-3" />
+                    {job.employment_type?.replace(
+                      /-/g,
+                      ' ',
+                    ) || 'Contract'}
                   </span>
 
-                  {job.is_featured && (
-                    <span className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[10px] font-extrabold text-amber-500">
-                      ⭐ Featured
-                    </span>
-                  )}
+                  {job.salary_min != null &&
+                    job.salary_max != null && (
+                      <span className="inline-flex items-center rounded-lg border border-blue-500/15 bg-blue-500/5 px-2 py-1 text-[9px] font-extrabold text-blue-500 sm:hidden">
+                        <DollarSign className="mr-0.5 h-3 w-3" />
+                        {formatSalary(
+                          job.salary_currency,
+                          job.salary_min,
+                          job.salary_max,
+                          job.salary_type,
+                        )}
+                      </span>
+                    )}
+                </div>
 
-                  {job.is_urgent && (
-                    <span className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-2.5 py-1 text-[10px] font-extrabold text-rose-500 animate-pulse">
-                      🔥 Urgent
-                    </span>
-                  )}
+                {/* MOBILE APPLY */}
+                <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-3 sm:hidden">
+                  <span className="text-[9px] font-semibold text-muted-foreground">
+                    {job.is_remote
+                      ? 'Remote opportunity'
+                      : job.location || 'On-site opportunity'}
+                  </span>
+
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black text-primary">
+                    View & Apply
+                    <ArrowRight className="h-3 w-3" />
+                  </span>
                 </div>
               </article>
             </Link>
           ))}
         </div>
       ) : (
-        <div className="p-16 text-center rounded-3xl bg-card/40 border border-border/50 backdrop-blur-2xl shadow-xl">
-          <div className="w-16 h-16 rounded-3xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-5 text-3xl shadow-inner border border-primary/20">
-            🔍
+        <div className="rounded-2xl border border-border/60 bg-card p-10 text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Search className="h-5 w-5" />
           </div>
-          <h3 className="font-extrabold text-xl mb-2 font-heading">No matching roles found</h3>
-          <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto mb-8 leading-relaxed">
-            We couldn't find any positions matching your active filters. Try clearing your search query or adjusting your filters.
+
+          <h3 className="text-base font-black text-foreground">
+            No matching jobs
+          </h3>
+
+          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
+            We couldn't find positions matching your current
+            filters. Try changing your search, category, or job
+            type.
           </p>
-          <Link href="/">
-            <Button variant="outline" size="sm" className="rounded-2xl font-bold px-6 py-3 border-border/80 bg-card/60 hover:bg-primary/10">
-              Reset All Filters
+
+          <Link href="/" className="mt-5 inline-flex">
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-xl text-xs font-bold"
+            >
+              Reset filters
             </Button>
           </Link>
         </div>
       )}
 
-      {/* Pagination */}
+      {/* PAGINATION */}
       {totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-8 mt-8 border-t border-border/40">
-          <div className="text-xs text-muted-foreground font-semibold">
-            Page <span className="font-bold text-foreground">{currentPage}</span> of{' '}
-            <span className="font-bold text-foreground">{totalPages}</span>
-          </div>
-          <div className="flex items-center gap-2">
+        <div className="mt-5 flex flex-col gap-3 border-t border-border/50 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[10px] font-semibold text-muted-foreground sm:text-xs">
+            Showing{' '}
+            <span className="font-extrabold text-foreground">
+              {Math.min(
+                (currentPage - 1) * ITEMS_PER_PAGE + 1,
+                totalFilteredJobs || 0,
+              )}
+              –
+              {Math.min(
+                currentPage * ITEMS_PER_PAGE,
+                totalFilteredJobs || 0,
+              )}
+            </span>{' '}
+            of{' '}
+            <span className="font-extrabold text-foreground">
+              {totalFilteredJobs || 0}
+            </span>
+          </p>
+
+          <div className="flex items-center gap-1.5">
             <Link
-              href={buildUrl({ page: String(Math.max(1, currentPage - 1)) })}
+              href={buildUrl({
+                page: String(
+                  Math.max(1, currentPage - 1),
+                ),
+              })}
               className={cn(
-                'px-4 py-2.5 rounded-2xl text-xs font-bold border transition-all duration-300 backdrop-blur-xl',
+                'rounded-lg border px-3 py-2 text-[10px] font-bold transition-all',
                 currentPage <= 1
-                  ? 'border-border/20 text-muted-foreground cursor-not-allowed pointer-events-none opacity-40'
-                  : 'border-border/60 bg-card/60 hover:border-primary/50 hover:bg-primary/10 text-foreground shadow-sm'
+                  ? 'pointer-events-none border-border/30 text-muted-foreground opacity-40'
+                  : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5',
               )}
             >
               Previous
             </Link>
-            <div className="flex items-center gap-1.5">
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                let pageNum;
+
+            {Array.from(
+              {
+                length: Math.min(5, totalPages),
+              },
+              (_, index) => {
+                let pageNumber: number;
+
                 if (totalPages <= 5) {
-                  pageNum = i + 1;
+                  pageNumber = index + 1;
                 } else if (currentPage <= 3) {
-                  pageNum = i + 1;
-                } else if (currentPage >= totalPages - 2) {
-                  pageNum = totalPages - 4 + i;
+                  pageNumber = index + 1;
+                } else if (
+                  currentPage >=
+                  totalPages - 2
+                ) {
+                  pageNumber =
+                    totalPages - 4 + index;
                 } else {
-                  pageNum = currentPage - 2 + i;
+                  pageNumber =
+                    currentPage - 2 + index;
                 }
-                
+
                 return (
                   <Link
-                    key={pageNum}
-                    href={buildUrl({ page: String(pageNum) })}
+                    key={pageNumber}
+                    href={buildUrl({
+                      page: String(pageNumber),
+                    })}
                     className={cn(
-                      'w-10 h-10 rounded-2xl text-xs font-extrabold border transition-all duration-300 flex items-center justify-center shadow-lg',
-                      currentPage === pageNum
-                        ? 'bg-primary text-primary-foreground border-primary shadow-primary/30 scale-110'
-                        : 'border-border/60 bg-card/50 hover:border-primary/40 hover:bg-primary/10 text-foreground'
+                      'flex h-8 w-8 items-center justify-center rounded-lg border text-[10px] font-black transition-all',
+                      currentPage === pageNumber
+                        ? 'border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/20'
+                        : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5',
                     )}
                   >
-                    {pageNum}
+                    {pageNumber}
                   </Link>
                 );
-              })}
-            </div>
+              },
+            )}
+
             <Link
-              href={buildUrl({ page: String(Math.min(totalPages, currentPage + 1)) })}
+              href={buildUrl({
+                page: String(
+                  Math.min(
+                    totalPages,
+                    currentPage + 1,
+                  ),
+                ),
+              })}
               className={cn(
-                'px-4 py-2.5 rounded-2xl text-xs font-bold border transition-all duration-300 backdrop-blur-xl',
+                'rounded-lg border px-3 py-2 text-[10px] font-bold transition-all',
                 currentPage >= totalPages
-                  ? 'border-border/20 text-muted-foreground cursor-not-allowed pointer-events-none opacity-40'
-                  : 'border-border/60 bg-card/60 hover:border-primary/50 hover:bg-primary/10 text-foreground shadow-sm'
+                  ? 'pointer-events-none border-border/30 text-muted-foreground opacity-40'
+                  : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5',
               )}
             >
               Next
@@ -529,90 +810,166 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
           </div>
         </div>
       )}
-
-      <div className="text-center text-xs text-muted-foreground mt-4 font-semibold">
-        Showing results {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalFilteredJobs || 0)}–
-        {Math.min(currentPage * ITEMS_PER_PAGE, totalFilteredJobs || 0)} of {totalFilteredJobs || 0} total roles
-      </div>
     </div>
   );
 }
 
-// ============================================
-// MAIN PAGE COMPONENT
-// ============================================
+/* ============================================================
+   MAIN HOMEPAGE
+============================================================ */
 
-export default async function HomePage({ searchParams }: { searchParams?: Promise<any> | any }) {
-  const params = await searchParams || {};
+export default async function HomePage({
+  searchParams,
+}: PageProps) {
+  const params = (await searchParams) || {};
+
   const currentCategory = params.category || '';
   const currentType = params.type || '';
 
   const supabase = await createClient();
 
-  // 1. GET USER COUNTRY
+  /* ----------------------------------------------------------
+     USER COUNTRY
+  ---------------------------------------------------------- */
+
   const userCountryCode = await getUserCountry();
-  const userCountryName = getCountryName(userCountryCode);
-  const userCountryFlag = getCountryFlag(userCountryCode);
+  const userCountryName = getCountryName(
+    userCountryCode,
+  );
+  const userCountryFlag = getCountryFlag(
+    userCountryCode,
+  );
 
-  // 2. FETCH ALL STATS
-  const { count: totalJobsCount } = await supabase
-    .from('jobs')
-    .select('*', { count: 'exact', head: true })
-    .eq('is_active', true);
+  /* ----------------------------------------------------------
+     CORE STATISTICS
+  ---------------------------------------------------------- */
 
-  const { count: featuredJobsCount } = await supabase
-    .from('jobs')
-    .select('*', { count: 'exact', head: true })
-    .eq('is_active', true)
-    .eq('is_featured', true);
+  const [
+    totalJobsResult,
+    featuredJobsCountResult,
+    urgentJobsCountResult,
+    remoteJobsCountResult,
+    oneTimeGigsCountResult,
+    totalCompaniesResult,
+    totalApplicationsResult,
+    totalUsersResult,
+    talentPoolResult,
+    newJobsTodayResult,
+  ] = await Promise.all([
+    supabase
+      .from('jobs')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      })
+      .eq('is_active', true),
 
-  const { count: urgentJobsCount } = await supabase
-    .from('jobs')
-    .select('*', { count: 'exact', head: true })
-    .eq('is_active', true)
-    .eq('is_urgent', true);
+    supabase
+      .from('jobs')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      })
+      .eq('is_active', true)
+      .eq('is_featured', true),
 
-  const { count: remoteJobsCount } = await supabase
-    .from('jobs')
-    .select('*', { count: 'exact', head: true })
-    .eq('is_active', true)
-    .eq('is_remote', true);
+    supabase
+      .from('jobs')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      })
+      .eq('is_active', true)
+      .eq('is_urgent', true),
 
-  const { count: oneTimeGigsCount } = await supabase
-    .from('jobs')
-    .select('*', { count: 'exact', head: true })
-    .eq('is_active', true)
-    .eq('employment_type', 'one-time-gig');
+    supabase
+      .from('jobs')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      })
+      .eq('is_active', true)
+      .eq('is_remote', true),
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const { count: newJobsToday } = await supabase
-    .from('jobs')
-    .select('*', { count: 'exact', head: true })
-    .eq('is_active', true)
-    .gte('posted_at', today.toISOString());
+    supabase
+      .from('jobs')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      })
+      .eq('is_active', true)
+      .eq(
+        'employment_type',
+        'one-time-gig',
+      ),
 
-  const { count: totalCompaniesCount } = await supabase
-    .from('companies')
-    .select('*', { count: 'exact', head: true });
+    supabase
+      .from('companies')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      }),
 
-  const { data: activeCompaniesData } = await supabase
-    .from('jobs')
-    .select('company_id')
-    .eq('is_active', true)
-    .limit(500);
+    supabase
+      .from('applications')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      }),
 
-  const uniqueActiveCompanies = activeCompaniesData 
-    ? new Set(activeCompaniesData.map(j => j.company_id)).size 
-    : 0;
+    supabase
+      .from('profiles')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      }),
 
-  const { count: totalApplicationsCount } = await supabase
-    .from('applications')
-    .select('*', { count: 'exact', head: true });
+    supabase
+      .from('talent_pool_entries')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      })
+      .eq('is_active', true),
 
-  const { count: totalUsersCount } = await supabase
-    .from('profiles')
-    .select('*', { count: 'exact', head: true });
+    (() => {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      return supabase
+        .from('jobs')
+        .select('*', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('is_active', true)
+        .gte('posted_at', today.toISOString());
+    })(),
+  ]);
+
+  /* ----------------------------------------------------------
+     ACTIVE COMPANIES
+  ---------------------------------------------------------- */
+
+  const { data: activeCompaniesData } =
+    await supabase
+      .from('jobs')
+      .select('company_id')
+      .eq('is_active', true)
+      .limit(500);
+
+  const uniqueActiveCompanies =
+    activeCompaniesData
+      ? new Set(
+          activeCompaniesData
+            .map((job) => job.company_id)
+            .filter(Boolean),
+        ).size
+      : 0;
+
+  /* ----------------------------------------------------------
+     COUNTRIES
+  ---------------------------------------------------------- */
 
   const { data: countriesData } = await supabase
     .from('jobs')
@@ -620,63 +977,120 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
     .eq('is_active', true)
     .limit(500);
 
-  const uniqueCountries = new Set<string>();
+  const uniqueCountries =
+    new Set<string>();
+
   countriesData?.forEach((job: any) => {
-    if (job.countries && Array.isArray(job.countries)) {
-      job.countries.forEach((c: string) => uniqueCountries.add(c));
+    if (
+      job.countries &&
+      Array.isArray(job.countries)
+    ) {
+      job.countries.forEach(
+        (country: string) =>
+          uniqueCountries.add(country),
+      );
     }
   });
 
-  const { count: talentPoolCount } = await supabase
-    .from('talent_pool_entries')
-    .select('*', { count: 'exact', head: true })
-    .eq('is_active', true);
+  /* ----------------------------------------------------------
+     FINAL STATS OBJECT
+  ---------------------------------------------------------- */
 
   const stats: Stats = {
-    total_jobs: totalJobsCount || 0,
-    active_jobs: totalJobsCount || 0,
-    featured_jobs: featuredJobsCount || 0,
-    urgent_jobs: urgentJobsCount || 0,
-    total_companies: totalCompaniesCount || 0,
-    active_companies: uniqueActiveCompanies || 0,
-    total_applications: totalApplicationsCount || 0,
-    total_users: totalUsersCount || 0,
-    new_jobs_today: newJobsToday || 0,
-    one_time_gigs: oneTimeGigsCount || 0,
-    remote_jobs: remoteJobsCount || 0,
-    countries: uniqueCountries.size || 0,
-    talent_pool_count: talentPoolCount || 0,
+    total_jobs:
+      totalJobsResult.count || 0,
+
+    active_jobs:
+      totalJobsResult.count || 0,
+
+    featured_jobs:
+      featuredJobsCountResult.count || 0,
+
+    urgent_jobs:
+      urgentJobsCountResult.count || 0,
+
+    total_companies:
+      totalCompaniesResult.count || 0,
+
+    active_companies:
+      uniqueActiveCompanies,
+
+    total_applications:
+      totalApplicationsResult.count || 0,
+
+    total_users:
+      totalUsersResult.count || 0,
+
+    new_jobs_today:
+      newJobsTodayResult.count || 0,
+
+    one_time_gigs:
+      oneTimeGigsCountResult.count || 0,
+
+    remote_jobs:
+      remoteJobsCountResult.count || 0,
+
+    countries:
+      uniqueCountries.size,
+
+    talent_pool_count:
+      talentPoolResult.count || 0,
   };
 
-  // 3. FETCH CATEGORIES WITH COUNTS
-  const { data: categoryData } = await supabase
-    .from('job_categories')
-    .select(`
-      category_id,
-      categories (
-        id,
-        name,
-        slug,
-        icon,
-        is_active
-      )
-    `);
+  /* ----------------------------------------------------------
+     CATEGORIES + COUNTS
+  ---------------------------------------------------------- */
 
-  const categoryCounts: Record<string, number> = {};
-  const categoryMap: Record<string, Category> = {};
+  const { data: categoryData } =
+    await supabase
+      .from('job_categories')
+      .select(
+        `
+          category_id,
+          categories (
+            id,
+            name,
+            slug,
+            icon,
+            is_active
+          )
+        `,
+      );
+
+  const categoryCounts: Record<
+    string,
+    number
+  > = {};
+
+  const categoryMap: Record<
+    string,
+    Category
+  > = {};
 
   if (categoryData) {
     categoryData.forEach((item: any) => {
-      const cat = item.categories;
-      if (cat && cat.is_active !== false) {
-        const catId = cat.id;
-        categoryCounts[catId] = (categoryCounts[catId] || 0) + 1;
-        if (!categoryMap[catId]) {
-          categoryMap[catId] = {
-            id: cat.id,
-            name: cat.name,
-            slug: cat.slug,
-            icon: cat.icon || '📋',
+      const category =
+        item.categories;
+
+      if (
+        category &&
+        category.is_active !== false
+      ) {
+        const categoryId =
+          category.id;
+
+        categoryCounts[categoryId] =
+          (categoryCounts[
+            categoryId
+          ] || 0) + 1;
+
+        if (!categoryMap[categoryId]) {
+          categoryMap[categoryId] = {
+            id: category.id,
+            name: category.name,
+            slug: category.slug,
+            icon:
+              category.icon || '📋',
             count: 0,
           };
         }
@@ -684,267 +1098,859 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
     });
   }
 
-  for (const [id, count] of Object.entries(categoryCounts)) {
-    if (categoryMap[id]) {
-      categoryMap[id].count = count;
-    }
-  }
-
-  const categories = Object.values(categoryMap)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 10);
-
-  // 4. FETCH COMPANIES WITH JOB COUNTS
-  const { data: companiesData } = await supabase
-    .from('companies')
-    .select('id, name, slug, logo_url, is_verified')
-    .eq('is_verified', true)
-    .limit(20);
-
-  const companiesWithCounts = await Promise.all(
-    (companiesData || []).map(async (company: any) => {
-      const { count } = await supabase
-        .from('jobs')
-        .select('*', { count: 'exact', head: true })
-        .eq('company_id', company.id)
-        .eq('is_active', true);
-      
-      return {
-        ...company,
-        job_count: count || 0,
-      };
-    })
+  Object.entries(categoryCounts).forEach(
+    ([id, count]) => {
+      if (categoryMap[id]) {
+        categoryMap[id].count = count;
+      }
+    },
   );
 
-  const companies = companiesWithCounts
-    .sort((a, b) => (b.job_count || 0) - (a.job_count || 0))
-    .slice(0, 12);
+  const categories =
+    Object.values(categoryMap)
+      .sort(
+        (a, b) =>
+          b.count - a.count,
+      )
+      .slice(0, 10);
 
-  const buildUrl = (overrideParams: Record<string, string>) => {
-    const urlParams = new URLSearchParams();
-    Object.entries(overrideParams).forEach(([key, value]) => {
-      if (value) urlParams.set(key, value);
-    });
-    return `/?${urlParams.toString()}`;
+  /* ----------------------------------------------------------
+     VERIFIED COMPANIES + JOB COUNTS
+  ---------------------------------------------------------- */
+
+  const { data: companiesData } =
+    await supabase
+      .from('companies')
+      .select(
+        `
+          id,
+          name,
+          slug,
+          logo_url,
+          is_verified
+        `,
+      )
+      .eq('is_verified', true)
+      .limit(20);
+
+  const companiesWithCounts =
+    await Promise.all(
+      (companiesData || []).map(
+        async (company: any) => {
+          const { count } =
+            await supabase
+              .from('jobs')
+              .select('*', {
+                count: 'exact',
+                head: true,
+              })
+              .eq(
+                'company_id',
+                company.id,
+              )
+              .eq(
+                'is_active',
+                true,
+              );
+
+          return {
+            ...company,
+            job_count: count || 0,
+          };
+        },
+      ),
+    );
+
+  const companies =
+    companiesWithCounts
+      .sort(
+        (a, b) =>
+          (b.job_count || 0) -
+          (a.job_count || 0),
+      )
+      .slice(0, 12);
+
+  /* ----------------------------------------------------------
+     FEATURED JOBS
+  ---------------------------------------------------------- */
+
+  const { data: featuredJobs } =
+    await supabase
+      .from('jobs')
+      .select(
+        `
+          id,
+          title,
+          slug,
+          company_id,
+          employment_type,
+          salary_min,
+          salary_max,
+          salary_currency,
+          salary_type,
+          is_remote,
+          location,
+          is_featured,
+          posted_at,
+          companies (
+            name,
+            slug,
+            logo_url
+          )
+        `,
+      )
+      .eq('is_active', true)
+      .eq('is_featured', true)
+      .order('posted_at', {
+        ascending: false,
+      })
+      .limit(6);
+
+  /* ----------------------------------------------------------
+     HOME URL BUILDER
+  ---------------------------------------------------------- */
+
+  const buildUrl = (
+    overrideParams: Record<
+      string,
+      string
+    >,
+  ) => {
+    const urlParams =
+      new URLSearchParams();
+
+    if (params.category) {
+      urlParams.set(
+        'category',
+        params.category,
+      );
+    }
+
+    if (params.type) {
+      urlParams.set(
+        'type',
+        params.type,
+      );
+    }
+
+    if (params.q) {
+      urlParams.set(
+        'q',
+        params.q,
+      );
+    }
+
+    if (params.sort) {
+      urlParams.set(
+        'sort',
+        params.sort,
+      );
+    }
+
+    if (params.remote) {
+      urlParams.set(
+        'remote',
+        params.remote,
+      );
+    }
+
+    if (params.country) {
+      urlParams.set(
+        'country',
+        params.country,
+      );
+    }
+
+    Object.entries(
+      overrideParams,
+    ).forEach(
+      ([key, value]) => {
+        if (value) {
+          urlParams.set(
+            key,
+            value,
+          );
+        } else {
+          urlParams.delete(key);
+        }
+      },
+    );
+
+    const query =
+      urlParams.toString();
+
+    return query
+      ? `/?${query}`
+      : '/';
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-primary-foreground relative overflow-hidden">
-      {/* AMBIENT BACKGROUND GLOWS */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1200px] h-[550px] bg-gradient-to-b from-primary/20 via-primary/5 to-transparent rounded-full blur-[160px] opacity-90" />
-        <div className="absolute top-64 -left-32 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[140px]" />
-        <div className="absolute top-96 -right-32 w-[500px] h-[500px] bg-blue-500/10 rounded-full blur-[150px]" />
+    <main className="min-h-screen overflow-hidden bg-background font-sans text-foreground">
+      {/* =====================================================
+          PREMIUM BACKGROUND
+      ===================================================== */}
+
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute left-1/2 top-[-260px] h-[600px] w-[1000px] -translate-x-1/2 rounded-full bg-primary/[0.08] blur-[150px]" />
+
+        <div className="absolute -left-48 top-[420px] h-[420px] w-[420px] rounded-full bg-primary/[0.045] blur-[130px]" />
+
+        <div className="absolute -right-48 top-[700px] h-[420px] w-[420px] rounded-full bg-blue-500/[0.04] blur-[130px]" />
       </div>
 
-      <div className="container mx-auto px-4 max-w-4xl pt-6 pb-12">
-        {/* Top Banner - New Certification */}
-        <div className="border-b border-primary/20 bg-primary/10 px-4 py-2 text-center text-xs font-bold text-primary dark:text-primary mb-4 rounded-2xl">
-          <span className="mr-2 rounded bg-primary px-1.5 py-0.5 text-[10px] font-black text-white">
-            NEW
-          </span>
-          Prove what you know with the Certified AI Training Fundamentals exam.{' '}
-          <Link href="/academy" className="underline font-extrabold hover:text-primary/80">
-            Get certified
-          </Link>
-        </div>
+      {/* =====================================================
+          TOP ANNOUNCEMENT
+      ===================================================== */}
 
-        {/* Header */}
-        <div className="space-y-1">
-          <span className="text-[10px] font-black uppercase tracking-widest text-primary">
-            AI TRAINING JOB BOARD
-          </span>
-          <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
-            Remote AI Training & <br className="sm:hidden" />
-            <span className="bg-gradient-to-r from-primary via-primary-400 to-sky-400 bg-clip-text text-transparent">
+      <div className="border-b border-primary/10 bg-primary/[0.035] px-4 py-2 text-center">
+        <span className="mr-2 inline-flex rounded-md bg-primary px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-primary-foreground">
+          Live
+        </span>
+
+        <span className="text-[10px] font-bold text-muted-foreground sm:text-xs">
+          {stats.new_jobs_today > 0
+            ? `${stats.new_jobs_today} new AI opportunities were posted today.`
+            : 'Discover verified remote AI opportunities.'}
+        </span>
+
+        <Link
+          href="/jobs"
+          className="ml-2 text-[10px] font-extrabold text-primary hover:underline sm:text-xs"
+        >
+          Explore jobs
+        </Link>
+      </div>
+
+      {/* =====================================================
+          MAIN CONTAINER
+      ===================================================== */}
+
+      <div className="mx-auto max-w-5xl px-4 pb-14 pt-6 sm:pt-8">
+
+        {/* ===================================================
+            HEADER
+        =================================================== */}
+
+        <header className="flex items-start justify-between gap-5">
+          <div className="min-w-0">
+            <span className="text-[9px] font-black uppercase tracking-[0.2em] text-primary">
+              AI TRAINING JOB BOARD
+            </span>
+
+            <h1 className="mt-1 text-2xl font-black leading-tight tracking-[-0.035em] text-foreground sm:text-3xl">
+              Remote AI Training &
+              <br className="sm:hidden" />{' '}
               Data Annotation Jobs
-            </span>
-          </h1>
-          <p className="text-xs font-semibold text-muted-foreground">
-            {stats.total_jobs} roles from {stats.active_companies} platforms •{' '}
-            {stats.new_jobs_today > 0 && (
-              <span className="text-emerald-500">{stats.new_jobs_today} new today</span>
-            )}
-          </p>
-        </div>
+            </h1>
 
-        {/* Employment Type Tabs */}
-        <div className="mt-6 flex border-b border-border/60 overflow-x-auto scrollbar-none gap-6">
-          <Link href={buildUrl({ type: '', page: '1' })} className="relative shrink-0 pb-3">
-            <span className={cn(
-              'text-xs font-extrabold transition-colors sm:text-sm',
-              !currentType ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-            )}>
-              All Roles
-            </span>
-            {!currentType && <div className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-primary" />}
-          </Link>
-          <Link href={buildUrl({ type: 'contract', page: '1' })} className="relative shrink-0 pb-3">
-            <span className={cn(
-              'text-xs font-extrabold transition-colors sm:text-sm',
-              currentType === 'contract' ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-            )}>
-              Contract
-            </span>
-            {currentType === 'contract' && <div className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-primary" />}
-          </Link>
-          <Link href={buildUrl({ type: 'one-time-gig', page: '1' })} className="relative shrink-0 pb-3">
-            <span className={cn(
-              'text-xs font-extrabold transition-colors sm:text-sm',
-              currentType === 'one-time-gig' ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-            )}>
-              One-Time Gigs
-              {stats.one_time_gigs > 0 && (
-                <span className="ml-1 text-[9px] font-black uppercase text-amber-500">NEW!</span>
-              )}
-            </span>
-            {currentType === 'one-time-gig' && <div className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-primary" />}
-          </Link>
-          <Link href={buildUrl({ type: 'full-time', page: '1' })} className="relative shrink-0 pb-3">
-            <span className={cn(
-              'text-xs font-extrabold transition-colors sm:text-sm',
-              currentType === 'full-time' ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-            )}>
-              Full-Time
-            </span>
-            {currentType === 'full-time' && <div className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-primary" />}
-          </Link>
-        </div>
-
-        {/* Search Bar */}
-        <div className="mt-4 flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <JobSearch />
+            <p className="mt-1.5 text-[10px] font-semibold text-muted-foreground sm:text-xs">
+              {stats.total_jobs.toLocaleString()} active
+              roles from {stats.active_companies}{' '}
+              platforms
+            </p>
           </div>
-          <Link href="/jobs">
-            <Button variant="outline" className="h-11 w-11 shrink-0 rounded-xl border-border/70 bg-card/70 hover:bg-primary/10 hover:border-primary/40 gap-2.5 font-bold transition-all backdrop-blur-md shadow-sm">
-              <FilterIcon className="h-4 w-4 text-primary" />
-            </Button>
+
+          <Link
+            href="/jobs"
+            className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3.5 py-2 text-[10px] font-extrabold text-foreground shadow-sm transition-all hover:border-primary/30 hover:bg-primary/5 sm:inline-flex"
+          >
+            View jobs
+            <ArrowRight className="h-3.5 w-3.5 text-primary" />
           </Link>
-        </div>
+        </header>
 
-        {/* Popular Categories */}
-        <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          <span className="text-xs font-bold text-muted-foreground shrink-0">Popular:</span>
-          {categories.slice(0, 6).map((cat) => (
-            <Link key={cat.id} href={buildUrl({ category: cat.slug, page: '1', type: currentType })}>
-              <button className="flex shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-bold hover:border-primary/40 hover:bg-primary/5 transition-all">
-                <span>{cat.icon || '📋'}</span>
-                <span>{cat.name}</span>
-                <span className="text-[10px] text-muted-foreground">({cat.count})</span>
-              </button>
-            </Link>
-          ))}
-        </div>
+        {/* ===================================================
+            JOB TYPE TABS
+        =================================================== */}
 
-        {/* Top Partner Platforms */}
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-2 scrollbar-none">
-          {companies.slice(0, 8).map((comp: any) => (
-            <Link key={comp.id} href={`/companies/${comp.slug}`}>
-              <div className="flex shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-card px-3 py-1.5 text-xs font-extrabold shadow-xs hover:border-primary/40 hover:bg-primary/5 transition-all">
-                <div className="w-5 h-5 rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-[10px] font-bold overflow-hidden">
-                  {comp.logo_url ? (
-                    <img src={comp.logo_url} alt={comp.name} className="w-full h-full object-cover" />
-                  ) : (
-                    comp.name.charAt(0)
+        <div className="mt-5 flex overflow-x-auto border-b border-border/60 scrollbar-none">
+          {[
+            ['All', ''],
+            ['Contract', 'contract'],
+            ['One-Time Gigs', 'one-time-gig'],
+            ['Full-Time', 'full-time'],
+          ].map(
+            ([label, value]) => {
+              const active =
+                currentType === value;
+
+              return (
+                <Link
+                  key={label}
+                  href={buildUrl({
+                    type: value,
+                    page: '1',
+                  })}
+                  className="relative mr-5 shrink-0 pb-2.5"
+                >
+                  <span
+                    className={cn(
+                      'text-[10px] font-black transition-colors sm:text-xs',
+                      active
+                        ? 'text-primary'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {label}
+
+                    {value ===
+                      'one-time-gig' &&
+                      stats.one_time_gigs >
+                        0 && (
+                        <span className="ml-1 rounded-md bg-primary/10 px-1 py-0.5 text-[7px] font-black text-primary">
+                          {stats.one_time_gigs}
+                        </span>
+                      )}
+                  </span>
+
+                  {active && (
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-primary" />
                   )}
-                </div>
-                <span>{comp.name}</span>
-                {comp.is_verified && <BadgeCheck className="h-3 w-3 text-emerald-400" />}
-              </div>
-            </Link>
-          ))}
+                </Link>
+              );
+            },
+          )}
         </div>
 
-        {/* Location Banner */}
-        <LocationBannerClient 
-          countryCode={userCountryCode}
-          countryName={userCountryName}
-          countryFlag={userCountryFlag}
-        />
+        {/* ===================================================
+            SEARCH CONSOLE
+        =================================================== */}
 
-        {/* Talent Pool Teaser */}
-        <TalentPoolTeaser count={stats.talent_pool_count} />
+        <section className="mt-4 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
+          <div className="p-3.5 sm:p-4">
 
-        {/* Job Feed */}
-        <Suspense fallback={<JobFeedSkeleton />}>
-          <JobFeed searchParams={searchParams} newJobsToday={stats.new_jobs_today} />
-        </Suspense>
+            {/* SEARCH */}
+            <div className="flex gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
 
-        {/* Features & Stats */}
-        <section className="py-16 mt-8 border-t border-border/50">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-5 mb-14">
-            <div className="p-6 rounded-3xl bg-card/60 border border-border/60 text-center backdrop-blur-2xl shadow-xl shadow-primary/5 hover:border-primary/50 transition-all">
-              <div className="text-3xl sm:text-4xl font-extrabold text-primary mb-1.5">{stats.total_jobs}+</div>
-              <div className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Active Jobs</div>
-            </div>
-            <div className="p-6 rounded-3xl bg-card/60 border border-border/60 text-center backdrop-blur-2xl shadow-xl shadow-emerald-500/5 hover:border-emerald-500/50 transition-all">
-              <div className="text-3xl sm:text-4xl font-extrabold text-emerald-400 mb-1.5">{stats.active_companies}+</div>
-              <div className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Top Platforms</div>
-            </div>
-            <div className="p-6 rounded-3xl bg-card/60 border border-border/60 text-center backdrop-blur-2xl shadow-xl shadow-amber-500/5 hover:border-amber-500/50 transition-all">
-              <div className="text-3xl sm:text-4xl font-extrabold text-amber-400 mb-1.5">{stats.total_applications}+</div>
-              <div className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Placements</div>
-            </div>
-            <div className="p-6 rounded-3xl bg-card/60 border border-border/60 text-center backdrop-blur-2xl shadow-xl shadow-sky-500/5 hover:border-sky-500/50 transition-all">
-              <div className="text-3xl sm:text-4xl font-extrabold text-sky-400 mb-1.5">{stats.one_time_gigs}</div>
-              <div className="text-xs text-muted-foreground font-bold uppercase tracking-wider">One-Time Gigs</div>
-            </div>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-6">
-            <div className="p-8 rounded-[2.5rem] bg-card/50 border border-border/60 backdrop-blur-2xl hover:border-primary/50 transition-all duration-300 shadow-2xl group">
-              <div className="w-14 h-14 rounded-2xl bg-primary/20 flex items-center justify-center mb-5 text-primary group-hover:scale-110 transition-transform shadow-inner border border-primary/30">
-                <GlobeIcon className="h-7 w-7" />
+                <div className="min-w-0">
+                  <JobSearch />
+                </div>
               </div>
-              <h4 className="font-extrabold text-lg mb-2">Country Prioritization</h4>
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Automatically filtered and matched for regional compliance and eligibility in your territory.
-              </p>
+
+              <Link
+                href="/jobs"
+                className="hidden shrink-0 sm:block"
+              >
+                <Button
+                  variant="outline"
+                  className="h-10 rounded-xl border-border/70 px-3.5 text-[10px] font-bold"
+                >
+                  <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5 text-primary" />
+                  Filters
+                </Button>
+              </Link>
             </div>
 
-            <div className="p-8 rounded-[2.5rem] bg-card/50 border border-border/60 backdrop-blur-2xl hover:border-emerald-500/50 transition-all duration-300 shadow-2xl group">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 flex items-center justify-center mb-5 text-emerald-400 group-hover:scale-110 transition-transform shadow-inner border border-emerald-500/30">
-                <ShieldIcon className="h-7 w-7" />
+            {/* CATEGORIES */}
+            <div className="mt-3.5 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              <span className="mr-1 flex shrink-0 items-center gap-1 text-[9px] font-extrabold uppercase tracking-wide text-muted-foreground">
+                <Layers className="h-3 w-3 text-primary" />
+                Popular
+              </span>
+
+              {categories.map(
+                (category) => {
+                  const selected =
+                    currentCategory ===
+                    category.slug;
+
+                  return (
+                    <Link
+                      key={
+                        category.id
+                      }
+                      href={buildUrl({
+                        category:
+                          selected
+                            ? ''
+                            : category.slug,
+                        page: '1',
+                      })}
+                      className={cn(
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[9px] font-extrabold transition-all',
+                        selected
+                          ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                          : 'border-border/60 bg-background text-foreground hover:border-primary/30 hover:bg-primary/5',
+                      )}
+                    >
+                      <span>
+                        {category.icon ||
+                          '📋'}
+                      </span>
+
+                      <span>
+                        {category.name}
+                      </span>
+
+                      <span
+                        className={cn(
+                          'rounded-md px-1 py-0.5 text-[8px]',
+                          selected
+                            ? 'bg-primary-foreground/15 text-primary-foreground'
+                            : 'bg-muted text-muted-foreground',
+                        )}
+                      >
+                        {
+                          category.count
+                        }
+                      </span>
+                    </Link>
+                  );
+                },
+              )}
+            </div>
+
+            {/* PLATFORM STRIP */}
+            <div className="mt-3 border-t border-border/50 pt-3">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground">
+                  <Cpu className="h-3 w-3 text-primary" />
+                  Top Platforms
+                </span>
+
+                <Link
+                  href="/companies"
+                  className="flex items-center gap-1 text-[9px] font-extrabold text-primary hover:underline"
+                >
+                  View all
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
               </div>
-              <h4 className="font-extrabold text-lg mb-2">100% Free & Direct Links</h4>
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Connect straight to official employer applications with zero placement fees or middlemen.
-              </p>
-            </div>
 
-            <div className="p-8 rounded-[2.5rem] bg-card/50 border border-border/60 backdrop-blur-2xl hover:border-amber-500/50 transition-all duration-300 shadow-2xl group">
-              <div className="w-14 h-14 rounded-2xl bg-amber-500/20 flex items-center justify-center mb-5 text-amber-400 group-hover:scale-110 transition-transform shadow-inner border border-amber-500/30">
-                <ZapIcon className="h-7 w-7" />
+              <div className="flex gap-1.5 overflow-x-auto scrollbar-none">
+                {companies.map(
+                  (company: any) => (
+                    <Link
+                      key={
+                        company.id
+                      }
+                      href={`/companies/${company.slug}`}
+                      className="group flex shrink-0 items-center gap-1.5 rounded-lg border border-border/60 bg-background px-2.5 py-1.5 transition-all hover:border-primary/30 hover:bg-primary/5"
+                    >
+                      <span className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-md border border-primary/10 bg-primary/5 text-[8px] font-black text-primary">
+                        {company.logo_url ? (
+                          <img
+                            src={
+                              company.logo_url
+                            }
+                            alt={
+                              company.name
+                            }
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          company.name
+                            ?.charAt(
+                              0,
+                            )
+                            ?.toUpperCase()
+                        )}
+                      </span>
+
+                      <span className="text-[9px] font-extrabold text-foreground group-hover:text-primary">
+                        {company.name}
+                      </span>
+
+                      {company.is_verified && (
+                        <BadgeCheck className="h-3 w-3 text-blue-500" />
+                      )}
+
+                      <span className="rounded bg-muted px-1 py-0.5 text-[7px] font-black text-muted-foreground">
+                        {
+                          company.job_count
+                        }
+                      </span>
+                    </Link>
+                  ),
+                )}
               </div>
-              <h4 className="font-extrabold text-lg mb-2">Real-Time Aggregation</h4>
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Fresh opportunities indexed continuously from {stats.active_companies}+ top-tier AI platforms.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap justify-center items-center gap-8 md:gap-12 mt-12 pt-10 border-t border-border/50 text-xs sm:text-sm text-muted-foreground font-bold">
-            <div className="flex items-center gap-2.5">
-              <CheckCircleIcon className="h-4 w-4 text-emerald-400" />
-              <span>Verified Companies</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <ShieldIcon className="h-4 w-4 text-primary" />
-              <span>Secure Applications</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <ClockIcon className="h-4 w-4 text-amber-400" />
-              <span>Real-time Sync</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <UsersIcon className="h-4 w-4 text-sky-400" />
-              <span>{stats.total_users}+ Community</span>
             </div>
           </div>
         </section>
+
+        {/* ===================================================
+            LOCATION
+        =================================================== */}
+
+        <LocationBanner
+          countryCode={
+            userCountryCode
+          }
+          countryName={
+            userCountryName
+          }
+          countryFlag={
+            userCountryFlag
+          }
+        />
       </div>
-    </div>
+
+      {/* =====================================================
+          TALENT POOL
+      ===================================================== */}
+
+      <TalentPoolTeaser
+        count={
+          stats.talent_pool_count
+        }
+      />
+
+      {/* =====================================================
+          FEATURED JOBS
+      ===================================================== */}
+
+      {featuredJobs &&
+        featuredJobs.length > 0 && (
+          <section className="border-b border-border/50 bg-muted/[0.14]">
+            <div className="mx-auto max-w-5xl px-4 py-6">
+              <div className="mb-3.5 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
+                    <Star className="h-3.5 w-3.5 fill-current" />
+                  </div>
+
+                  <div>
+                    <h2 className="text-sm font-black tracking-tight">
+                      Featured Roles
+                    </h2>
+
+                    <p className="text-[9px] font-semibold text-muted-foreground">
+                      Hand-picked opportunities
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  href="/jobs?featured=true"
+                  className="flex items-center gap-1 text-[9px] font-extrabold text-primary hover:underline"
+                >
+                  View all
+                  <ChevronRight className="h-3 w-3" />
+                </Link>
+              </div>
+
+              <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+                {featuredJobs
+                  .slice(0, 3)
+                  .map(
+                    (job: any) => (
+                      <Link
+                        key={job.id}
+                        href={`/jobs/${job.slug}`}
+                        className="group"
+                      >
+                        <article className="relative h-full overflow-hidden rounded-2xl border border-border/60 bg-card p-3.5 transition-all hover:border-primary/35 hover:shadow-lg hover:shadow-primary/5">
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/40 text-xs font-black text-primary">
+                                {job.companies
+                                  ?.logo_url ? (
+                                  <img
+                                    src={
+                                      job
+                                        .companies
+                                        .logo_url
+                                    }
+                                    alt={
+                                      job
+                                        .companies
+                                        .name ||
+                                      'Company'
+                                    }
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  job.companies?.name
+                                    ?.charAt(
+                                      0,
+                                    )
+                                    ?.toUpperCase() ||
+                                  'C'
+                                )}
+                              </div>
+
+                              <div className="min-w-0">
+                                <h3 className="line-clamp-2 text-[11px] font-black leading-tight group-hover:text-primary">
+                                  {job.title}
+                                </h3>
+
+                                <p className="mt-0.5 truncate text-[9px] font-bold text-muted-foreground">
+                                  {job.companies
+                                    ?.name ||
+                                    'Partner Company'}
+                                </p>
+                              </div>
+                            </div>
+
+                            <Badge className="shrink-0 rounded-md border-primary/15 bg-primary/10 px-1.5 py-0 text-[7px] font-black text-primary">
+                              Featured
+                            </Badge>
+                          </div>
+
+                          <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-2.5">
+                            <span className="text-[9px] font-bold text-muted-foreground">
+                              {job.is_remote
+                                ? '🌍 Remote'
+                                : `📍 ${
+                                    job.location ||
+                                    'On-site'
+                                  }`}
+                            </span>
+
+                            {job.salary_min !=
+                              null &&
+                            job.salary_max !=
+                              null ? (
+                              <span className="text-[9px] font-black text-primary">
+                                {formatSalary(
+                                  job.salary_currency,
+                                  job.salary_min,
+                                  job.salary_max,
+                                  job.salary_type,
+                                )}
+                              </span>
+                            ) : (
+                              <span className="text-[8px] font-semibold text-muted-foreground">
+                                Competitive
+                              </span>
+                            )}
+                          </div>
+                        </article>
+                      </Link>
+                    ),
+                  )}
+              </div>
+            </div>
+          </section>
+        )}
+
+      {/* =====================================================
+          MAIN PRODUCTION FEED
+      ===================================================== */}
+
+      <section className="py-6">
+        <div className="mx-auto max-w-5xl px-4">
+          <Suspense
+            fallback={
+              <JobFeedSkeleton />
+            }
+          >
+            <JobFeed
+              searchParams={
+                searchParams
+              }
+              newJobsToday={
+                stats.new_jobs_today
+              }
+            />
+          </Suspense>
+        </div>
+      </section>
+
+      {/* =====================================================
+          STATS
+      ===================================================== */}
+
+      <section className="border-t border-border/50 bg-muted/[0.12]">
+        <div className="mx-auto max-w-5xl px-4 py-8">
+          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+            {[
+              {
+                value:
+                  stats.total_jobs,
+                label:
+                  'Active Jobs',
+                icon: Briefcase,
+              },
+              {
+                value:
+                  stats.active_companies,
+                label:
+                  'Platforms',
+                icon: Building2,
+              },
+              {
+                value:
+                  stats.remote_jobs,
+                label:
+                  'Remote Roles',
+                icon: Globe,
+              },
+              {
+                value:
+                  stats.one_time_gigs,
+                label:
+                  'One-Time Gigs',
+                icon: Zap,
+              },
+            ].map(
+              ({
+                value,
+                label,
+                icon: Icon,
+              }) => (
+                <div
+                  key={label}
+                  className="rounded-2xl border border-border/60 bg-card p-4 text-center"
+                >
+                  <div className="mx-auto mb-2 flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Icon className="h-3.5 w-3.5" />
+                  </div>
+
+                  <div className="text-xl font-black tracking-tight text-foreground sm:text-2xl">
+                    {value.toLocaleString()}
+                  </div>
+
+                  <div className="mt-0.5 text-[8px] font-black uppercase tracking-wider text-muted-foreground sm:text-[9px]">
+                    {label}
+                  </div>
+                </div>
+              ),
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================
+          VALUE PROPOSITION
+      ===================================================== */}
+
+      <section className="border-t border-border/50">
+        <div className="mx-auto max-w-5xl px-4 py-8">
+          <div className="mb-5 text-center">
+            <span className="text-[9px] font-black uppercase tracking-[0.18em] text-primary">
+              WHY USE AI SEEKER
+            </span>
+
+            <h2 className="mt-1 text-xl font-black tracking-tight sm:text-2xl">
+              Built for the modern AI workforce
+            </h2>
+
+            <p className="mx-auto mt-1.5 max-w-xl text-[10px] font-medium leading-relaxed text-muted-foreground sm:text-xs">
+              One focused place to discover verified AI
+              training, data annotation, evaluation, and
+              expert opportunities.
+            </p>
+          </div>
+
+          <div className="grid gap-2.5 md:grid-cols-3">
+            {[
+              {
+                icon: Globe,
+                title:
+                  'Location-aware discovery',
+                text:
+                  'Find opportunities based on regional eligibility and where you can actually work.',
+              },
+              {
+                icon: Shield,
+                title:
+                  'Verified employers',
+                text:
+                  'Discover listings from vetted companies and established AI platforms.',
+              },
+              {
+                icon: Zap,
+                title:
+                  'Fresh opportunities',
+                text:
+                  'Our job feed continuously surfaces new roles from multiple AI networks.',
+              },
+            ].map(
+              ({
+                icon: Icon,
+                title,
+                text,
+              }) => (
+                <div
+                  key={title}
+                  className="rounded-2xl border border-border/60 bg-card p-5"
+                >
+                  <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Icon className="h-4 w-4" />
+                  </div>
+
+                  <h3 className="text-sm font-black">
+                    {title}
+                  </h3>
+
+                  <p className="mt-1.5 text-[10px] font-medium leading-relaxed text-muted-foreground">
+                    {text}
+                  </p>
+                </div>
+              ),
+            )}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 border-t border-border/50 pt-5 text-[9px] font-bold text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+              Verified Companies
+            </span>
+
+            <span className="flex items-center gap-1.5">
+              <Shield className="h-3.5 w-3.5 text-primary" />
+              Secure Applications
+            </span>
+
+            <span className="flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-primary" />
+              Fresh Job Sync
+            </span>
+
+            <span className="flex items-center gap-1.5">
+              <Users className="h-3.5 w-3.5 text-primary" />
+              {stats.total_users.toLocaleString()}+
+              Community
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* =====================================================
+          NEWSLETTER
+      ===================================================== */}
+
+      <section className="border-t border-border/50">
+        <div className="mx-auto max-w-5xl px-4 py-8">
+          <div className="overflow-hidden rounded-2xl border border-primary/15 bg-primary/[0.04] p-5 sm:p-6">
+            <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+              <div className="max-w-xl">
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-wider text-primary">
+                  <Mail className="h-3 w-3" />
+                  AI Intelligence Dispatch
+                </div>
+
+                <h2 className="text-lg font-black tracking-tight sm:text-xl">
+                  Get high-paying AI jobs in your inbox
+                </h2>
+
+                <p className="mt-1 text-[10px] font-medium leading-relaxed text-muted-foreground sm:text-xs">
+                  New opportunities, salary insights, and
+                  useful AI job resources delivered directly
+                  to you.
+                </p>
+              </div>
+
+              <div className="flex w-full max-w-md gap-2">
+                <input
+                  type="email"
+                  placeholder="name@domain.com"
+                  aria-label="Email address"
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-border/70 bg-background px-3.5 text-[10px] font-semibold text-foreground outline-none transition-all placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/10"
+                />
+
+                <Button className="h-10 shrink-0 rounded-xl bg-primary px-4 text-[10px] font-black shadow-md shadow-primary/20">
+                  <Rocket className="mr-1.5 h-3.5 w-3.5" />
+                  Subscribe
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
   );
 }
