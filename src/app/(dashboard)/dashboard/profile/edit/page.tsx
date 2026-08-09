@@ -1,5 +1,3 @@
-// app/(dashboard)/dashboard/profile/edit/page.tsx
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -74,13 +72,6 @@ import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -109,9 +100,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
-// ✅ FIX 1: Removed unused 'format' import
 import { getInitials } from '@/lib/utils';
-// ✅ FIX 2: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
@@ -828,10 +817,8 @@ function EditProfileContent() {
               <div className="flex flex-col items-center">
                 <div className="relative">
                   <div className="w-32 h-32 rounded-2xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground font-bold text-5xl flex items-center justify-center border-4 border-background shadow-xl">
-                    {/* ✅ FIX 3: Use getInitials helper */}
                     {getInitials(formData.full_name || user?.email || 'U')}
                   </div>
-                  {/* ✅ FIX 4: Added aria-label */}
                   <button
                     type="button"
                     className="absolute -bottom-1 -right-1 p-2 rounded-xl bg-primary text-primary-foreground hover:scale-105 transition-transform shadow-md"
@@ -903,20 +890,17 @@ function EditProfileContent() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-muted-foreground">Country</label>
-                    <Select
+                    {/* ✅ NATIVE SELECT */}
+                    <select
                       value={formData.country}
-                      onValueChange={(value) => handleChange('country', value)}
+                      onChange={(e) => handleChange('country', e.target.value)}
+                      className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                     >
-                      <SelectTrigger className="bg-background/50">
-                        <SelectValue placeholder="Select country..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="">Select country...</SelectItem>
-                        {COUNTRY_OPTIONS.map((c) => (
-                          <SelectItem key={c} value={c}>{c}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      <option value="">Select country...</option>
+                      {COUNTRY_OPTIONS.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="space-y-1.5">
@@ -944,25 +928,19 @@ function EditProfileContent() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground">Experience Level</label>
-                <Select
+                {/* ✅ NATIVE SELECT */}
+                <select
                   value={formData.experience_level}
-                  onValueChange={(value) => handleChange('experience_level', value)}
+                  onChange={(e) => handleChange('experience_level', e.target.value)}
+                  className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                 >
-                  <SelectTrigger className="bg-background/50">
-                    <SelectValue placeholder="Select level..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">Select level...</SelectItem>
-                    {EXPERIENCE_LEVELS.map((lvl) => (
-                      <SelectItem key={lvl.value} value={lvl.value}>
-                        <span className="flex items-center gap-2">
-                          <span>{lvl.icon}</span>
-                          {lvl.label}
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <option value="">Select level...</option>
+                  {EXPERIENCE_LEVELS.map((lvl) => (
+                    <option key={lvl.value} value={lvl.value}>
+                      {lvl.icon} {lvl.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="space-y-1.5">
@@ -987,22 +965,17 @@ function EditProfileContent() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground">Highest Education</label>
-                <Select
+                {/* ✅ NATIVE SELECT */}
+                <select
                   value={formData.highest_education}
-                  onValueChange={(value) => handleChange('highest_education', value)}
+                  onChange={(e) => handleChange('highest_education', e.target.value)}
+                  className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
                 >
-                  <SelectTrigger className="bg-background/50">
-                    <SelectValue placeholder="Select degree..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">Select degree...</SelectItem>
-                    {EDUCATION_OPTIONS.map((edu) => (
-                      <SelectItem key={edu.value} value={edu.value}>
-                        {edu.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <option value="">Select degree...</option>
+                  {EDUCATION_OPTIONS.map((edu) => (
+                    <option key={edu.value} value={edu.value}>{edu.label}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="space-y-1.5">
@@ -1322,7 +1295,7 @@ function EditProfileContent() {
 }
 
 // ============================================
-// ✅ FIX: MAIN EXPORT WITH ERROR BOUNDARY
+// MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================
 
 export default function EditProfilePage() {
