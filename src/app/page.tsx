@@ -349,7 +349,7 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
         </div>
       </div>
 
-      {/* JOB CARDS */}
+      {/* JOB CARDS WITH CATEGORIES */}
       {jobsList && jobsList.length > 0 ? (
         <div className="space-y-3.5">
           {jobsList.map((job: any) => (
@@ -386,7 +386,7 @@ async function JobFeed({ searchParams, newJobsToday }: { searchParams: Promise<a
                         </span>
                       </div>
 
-                      {/* Category Tags */}
+                      {/* ✅ CATEGORY TAGS - DISPLAYED HERE */}
                       {job.job_categories && job.job_categories.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 mt-2">
                           {job.job_categories.slice(0, 3).map((jc: any) => (
