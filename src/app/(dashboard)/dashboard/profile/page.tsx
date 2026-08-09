@@ -125,6 +125,16 @@ interface ProfileStats {
   languages_count: number;
 }
 
+interface RpcProfileStats {
+  total_applications?: number | string | null;
+  total_saved_jobs?: number | string | null;
+  total_certificates?: number | string | null;
+  profile_completion?: number | string | null;
+  experience_years?: number | string | null;
+  skills_count?: number | string | null;
+  languages_count?: number | string | null;
+}
+
 type TabKey =
   | 'overview'
   | 'professional'
@@ -164,7 +174,10 @@ const EXPERIENCE_LEVEL_OPTIONS = [
   { value: 'mid', label: 'Mid Level' },
   { value: 'senior', label: 'Senior Level' },
   { value: 'lead', label: 'Team Lead' },
-  { value: 'director', label: 'Director / Executive' },
+  {
+    value: 'director',
+    label: 'Director / Executive',
+  },
 ];
 
 const EDUCATION_OPTIONS = [
@@ -374,7 +387,10 @@ function getInitials(
 }
 
 function getExperienceYears(
-  experienceLevel: string | null | undefined
+  experienceLevel:
+    | string
+    | null
+    | undefined
 ): number {
   const map: Record<string, number> = {
     entry: 1,
@@ -418,6 +434,32 @@ function calculateProfileCompletion(
   return Math.round(
     (filled / fields.length) * 100
   );
+}
+
+function normalizeCountryName(
+  country: unknown
+): string {
+  if (typeof country === 'string') {
+    return country;
+  }
+
+  if (
+    country &&
+    typeof country === 'object' &&
+    'name' in country
+  ) {
+    const name = (
+      country as {
+        name?: unknown;
+      }
+    ).name;
+
+    return typeof name === 'string'
+      ? name
+      : '';
+  }
+
+  return '';
 }
 
 /* =========================================================
@@ -604,15 +646,26 @@ function ProfileContent() {
     addSuccess,
   } = useToast();
 
-  const {
-    country: defaultCountry,
-  } = useCountry();
+  const countryContext = useCountry();
 
   /*
    * IMPORTANT:
    *
-   * The Supabase client must never be recreated
-   * during renders.
+   * useCountry().country is a Country object in the
+   * current provider implementation.
+   *
+   * Normalize it to a string once.
+   */
+  const defaultCountryName = useMemo(
+    () =>
+      normalizeCountryName(
+        countryContext?.country
+      ),
+    [countryContext?.country]
+  );
+
+  /*
+   * Supabase client is created once.
    */
   const supabase = useMemo(
     () => createClient(),
@@ -620,13 +673,8 @@ function ProfileContent() {
   );
 
   /*
-   * Keep toast functions in refs.
-   *
-   * Some provider implementations recreate these
-   * functions when their provider state changes.
-   *
-   * Keeping them in refs prevents them from becoming
-   * dependencies of the profile fetching callback.
+   * Toast refs prevent provider function identity
+   * changes from triggering profile fetches.
    */
   const addErrorRef =
     useRef(addError);
@@ -673,7 +721,9 @@ function ProfileContent() {
 
   const [formData, setFormData] =
     useState<FormData>(() =>
-      createEmptyFormData(defaultCountry?.name || '')
+      createEmptyFormData(
+        defaultCountryName
+      )
     );
 
   const [skillInput, setSkillInput] =
@@ -714,11 +764,9 @@ function ProfileContent() {
       setIsLoading(true);
 
       try {
-        /*
-         * ---------------------------------------------------
-         * PROFILE
-         * ---------------------------------------------------
-         */
+        /* ---------------------------------------------------
+           PROFILE
+        --------------------------------------------------- */
 
         const {
           data: profileData,
@@ -738,32 +786,28 @@ function ProfileContent() {
 
         setProfile(normalizedProfile);
 
-        /*
-         * ---------------------------------------------------
-         * FORM
-         * ---------------------------------------------------
-         */
+        /* ---------------------------------------------------
+           FORM
+        --------------------------------------------------- */
 
         if (normalizedProfile) {
           setFormData(
             profileToFormData(
               normalizedProfile,
-              defaultCountry || ''
+              defaultCountryName
             )
           );
         } else {
           setFormData(
             createEmptyFormData(
-              defaultCountry || ''
+              defaultCountryName
             )
           );
         }
 
-        /*
-         * ---------------------------------------------------
-         * USER PLATFORMS
-         * ---------------------------------------------------
-         */
+        /* ---------------------------------------------------
+           USER PLATFORMS
+        --------------------------------------------------- */
 
         const {
           data: platformsData,
@@ -781,28 +825,29 @@ function ProfileContent() {
 
           setUserPlatforms([]);
         } else {
-          setUserPlatforms(
+          const platformNames =
             (platformsData || [])
               .map(
-                (platform: {
-                  platform_name: string | null;
-                }) =>
+                (platform) =>
                   platform.platform_name
               )
               .filter(
                 (
                   platform
                 ): platform is string =>
-                  Boolean(platform)
-              )
+                  typeof platform ===
+                    'string' &&
+                  platform.trim().length > 0
+              );
+
+          setUserPlatforms(
+            platformNames
           );
         }
 
-        /*
-         * ---------------------------------------------------
-         * PROFILE STATS RPC
-         * ---------------------------------------------------
-         */
+        /* ---------------------------------------------------
+           PROFILE STATS RPC
+        --------------------------------------------------- */
 
         const {
           data: statsData,
@@ -815,18 +860,13 @@ function ProfileContent() {
         );
 
         /*
-         * ---------------------------------------------------
-         * RPC FALLBACK
-         *
-         * If the RPC isn't available or fails, the profile
-         * page still works.
-         * ---------------------------------------------------
+         * If RPC fails, use direct count queries.
          */
-
         if (
           statsError ||
           !statsData ||
-          statsData.length === 0
+          (Array.isArray(statsData) &&
+            statsData.length === 0)
         ) {
           if (statsError) {
             console.warn(
@@ -857,7 +897,9 @@ function ProfileContent() {
               .eq('user_id', userId),
 
             supabase
-              .from('academy_certificates')
+              .from(
+                'academy_certificates'
+              )
               .select('*', {
                 count: 'exact',
                 head: true,
@@ -872,13 +914,15 @@ function ProfileContent() {
 
           setStats({
             total_applications:
-              applicationsResult.count || 0,
+              applicationsResult.count ||
+              0,
 
             total_saved_jobs:
               savedJobsResult.count || 0,
 
             total_certificates:
-              certificatesResult.count || 0,
+              certificatesResult.count ||
+              0,
 
             profile_completion:
               completion,
@@ -898,24 +942,27 @@ function ProfileContent() {
           });
         } else {
           const rpcStats =
-            Array.isArray(statsData)
+            (Array.isArray(statsData)
               ? statsData[0]
-              : statsData;
+              : statsData) as RpcProfileStats | null;
 
           setStats({
             total_applications:
               Number(
-                rpcStats?.total_applications || 0
+                rpcStats?.total_applications ??
+                  0
               ),
 
             total_saved_jobs:
               Number(
-                rpcStats?.total_saved_jobs || 0
+                rpcStats?.total_saved_jobs ??
+                  0
               ),
 
             total_certificates:
               Number(
-                rpcStats?.total_certificates || 0
+                rpcStats?.total_certificates ??
+                  0
               ),
 
             profile_completion:
@@ -934,15 +981,21 @@ function ProfileContent() {
                   )
               ),
 
-            skills_count: Number(
-              rpcStats?.skills_count ??
-                (normalizedProfile?.skills?.length || 0)
-            ),
+            skills_count:
+              Number(
+                rpcStats?.skills_count ??
+                  normalizedProfile?.skills
+                    ?.length ??
+                  0
+              ),
 
-            languages_count: Number(
-              rpcStats?.languages_count ??
-                (normalizedProfile?.languages?.length || 0)
-            ),
+            languages_count:
+              Number(
+                rpcStats?.languages_count ??
+                  normalizedProfile?.languages
+                    ?.length ??
+                  0
+              ),
           });
         }
       } catch (error) {
@@ -960,28 +1013,24 @@ function ProfileContent() {
     }, [
       user?.id,
       supabase,
-      defaultCountry,
+      defaultCountryName,
     ]);
 
-  /*
-   * IMPORTANT:
-   *
-   * This effect depends ONLY on the stable profile
-   * dependencies above.
-   *
-   * It does NOT depend on toast functions.
-   *
-   * This prevents the repeated fetch/render cycle.
-   */
+  /* =======================================================
+     FETCH EFFECT
+  ======================================================= */
+
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading) {
+      return;
+    }
 
     if (!user?.id) {
       setIsLoading(false);
       return;
     }
 
-    fetchProfileData();
+    void fetchProfileData();
   }, [
     authLoading,
     user?.id,
@@ -1017,7 +1066,9 @@ function ProfileContent() {
     const trimmed =
       inputValue.trim();
 
-    if (!trimmed) return;
+    if (!trimmed) {
+      return;
+    }
 
     setFormData((previous) => {
       const current =
@@ -1068,21 +1119,24 @@ function ProfileContent() {
 
   const handleStartEditing =
     () => {
-      /*
-       * Always rebuild the form from the currently
-       * loaded profile before entering edit mode.
-       *
-       * This prevents stale form data.
-       */
       if (profile) {
         setFormData(
           profileToFormData(
             profile,
-            defaultCountry || ''
+            defaultCountryName
+          )
+        );
+      } else {
+        setFormData(
+          createEmptyFormData(
+            defaultCountryName
           )
         );
       }
 
+      setSkillInput('');
+      setLanguageInput('');
+      setInterestInput('');
       setIsEditing(true);
     };
 
@@ -1092,20 +1146,17 @@ function ProfileContent() {
 
   const handleCancelEditing =
     () => {
-      /*
-       * Restore the form to the database-backed profile.
-       */
       if (profile) {
         setFormData(
           profileToFormData(
             profile,
-            defaultCountry || ''
+            defaultCountryName
           )
         );
       } else {
         setFormData(
           createEmptyFormData(
-            defaultCountry || ''
+            defaultCountryName
           )
         );
       }
@@ -1131,7 +1182,9 @@ function ProfileContent() {
         return;
       }
 
-      if (isSaving) return;
+      if (isSaving) {
+        return;
+      }
 
       setIsSaving(true);
 
@@ -1235,30 +1288,61 @@ function ProfileContent() {
           throw error;
         }
 
-        /*
-         * Immediately update local profile state using
-         * the exact row returned by Supabase.
-         */
-        setProfile(
-          savedProfile as Profile
-        );
+        const normalizedSavedProfile =
+          savedProfile as Profile;
 
         /*
-         * Synchronize the form with the saved database row.
+         * Update local state immediately.
          */
+        setProfile(
+          normalizedSavedProfile
+        );
+
         setFormData(
           profileToFormData(
-            savedProfile as Profile,
-            defaultCountry || ''
+            normalizedSavedProfile,
+            defaultCountryName
           )
         );
 
-        setIsEditing(false);
-
         /*
-         * Refresh statistics and related profile data.
+         * Recalculate visible statistics locally.
+         * This avoids an unnecessary second profile
+         * request after saving.
          */
-        await fetchProfileData();
+        setStats((previous) => ({
+          total_applications:
+            previous?.total_applications ||
+            0,
+
+          total_saved_jobs:
+            previous?.total_saved_jobs ||
+            0,
+
+          total_certificates:
+            previous?.total_certificates ||
+            0,
+
+          profile_completion:
+            calculateProfileCompletion(
+              normalizedSavedProfile
+            ),
+
+          experience_years:
+            getExperienceYears(
+              normalizedSavedProfile.experience_level
+            ),
+
+          skills_count:
+            normalizedSavedProfile.skills
+              ?.length || 0,
+
+          languages_count:
+            normalizedSavedProfile.languages
+              ?.length || 0,
+        }));
+
+        setIsEditing(false);
 
         addSuccessRef.current(
           'Profile updated successfully! 🎉'
@@ -1272,7 +1356,7 @@ function ProfileContent() {
         const message =
           error instanceof Error
             ? error.message
-            : 'Failed to save profile';
+            : 'Failed to save profile.';
 
         console.error(
           'Profile save details:',
@@ -1350,10 +1434,6 @@ function ProfileContent() {
         const filePath =
           `${user.id}/${Date.now()}.${extension}`;
 
-        /*
-         * Upload directly under the authenticated
-         * user's folder.
-         */
         const {
           error: uploadError,
         } = await supabase.storage
@@ -1383,30 +1463,37 @@ function ProfileContent() {
           publicUrlData.publicUrl;
 
         const {
+          data: updatedProfile,
           error: updateError,
         } = await supabase
           .from('profiles')
           .update({
             avatar_url:
               avatarUrl,
-
             updated_at:
               new Date().toISOString(),
           })
-          .eq(
-            'id',
-            user.id
-          );
+          .eq('id', user.id)
+          .select('*')
+          .single();
 
         if (updateError) {
           throw updateError;
         }
 
-        /*
-         * Refresh profile from Supabase so every displayed
-         * field is guaranteed to be synchronized.
-         */
-        await fetchProfileData();
+        const normalizedProfile =
+          updatedProfile as Profile;
+
+        setProfile(
+          normalizedProfile
+        );
+
+        setFormData(
+          profileToFormData(
+            normalizedProfile,
+            defaultCountryName
+          )
+        );
 
         addSuccessRef.current(
           'Profile photo updated successfully! 🎉'
@@ -1441,11 +1528,12 @@ function ProfileContent() {
         return '';
       }
 
-      return `${window.location.origin}/profile/${
+      const identifier =
         profile?.username ||
         user?.id ||
-        ''
-      }`;
+        '';
+
+      return `${window.location.origin}/profile/${identifier}`;
     }, [
       profile?.username,
       user?.id,
@@ -1461,7 +1549,9 @@ function ProfileContent() {
         const url =
           getProfileUrl();
 
-        if (!url) return;
+        if (!url) {
+          return;
+        }
 
         await navigator.clipboard.writeText(
           url
@@ -1551,14 +1641,11 @@ function ProfileContent() {
         ================================================= */}
 
         <Card className="relative overflow-hidden rounded-3xl border-border/50 bg-card/80 shadow-xl backdrop-blur-xl">
-
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
-
             <div className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
           </div>
 
-          {/* COVER */}
           <div className="relative h-32 overflow-hidden sm:h-44 md:h-52">
             <div className="absolute inset-0 bg-gradient-to-br from-primary/25 via-primary/10 to-amber-500/10" />
 
@@ -1567,15 +1654,16 @@ function ProfileContent() {
             </div>
           </div>
 
-          {/* HERO CONTENT */}
           <div className="relative px-5 pb-7 sm:px-7 lg:px-8">
             <div className="-mt-16 sm:-mt-20">
               <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
 
                 {/* IDENTITY */}
+
                 <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-left">
 
                   {/* AVATAR */}
+
                   <div className="group relative shrink-0">
                     <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-3xl border-4 border-background bg-gradient-to-br from-primary to-primary/70 text-3xl font-bold text-primary-foreground shadow-2xl sm:h-32 sm:w-32 sm:text-4xl">
                       {profile?.avatar_url ? (
@@ -1628,6 +1716,7 @@ function ProfileContent() {
                   </div>
 
                   {/* DETAILS */}
+
                   <div className="min-w-0 pb-1">
                     <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                       <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
@@ -1672,9 +1761,11 @@ function ProfileContent() {
                       {profile?.country && (
                         <span className="flex items-center gap-1.5">
                           <MapPin className="h-3.5 w-3.5 text-primary" />
+
                           {profile.city
                             ? `${profile.city}, `
                             : ''}
+
                           {
                             profile.country
                           }
@@ -1686,6 +1777,7 @@ function ProfileContent() {
                           0 && (
                           <span className="flex items-center gap-1.5">
                             <Clock className="h-3.5 w-3.5 text-primary" />
+
                             {
                               stats.experience_years
                             }
@@ -1696,6 +1788,7 @@ function ProfileContent() {
 
                     <div className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground sm:justify-start">
                       <Mail className="h-3.5 w-3.5" />
+
                       <span className="max-w-[280px] truncate">
                         {user.email}
                       </span>
@@ -1704,6 +1797,7 @@ function ProfileContent() {
                 </div>
 
                 {/* ACTIONS */}
+
                 <div className="flex w-full items-center justify-center gap-2.5 lg:w-auto lg:justify-end">
                   {!isEditing ? (
                     <>
@@ -1738,10 +1832,12 @@ function ProfileContent() {
                         className="gap-2"
                       >
                         <Edit3 className="h-4 w-4" />
-                        <span className="hidden xs:inline">
+
+                        <span className="hidden sm:inline">
                           Edit Profile
                         </span>
-                        <span className="xs:hidden">
+
+                        <span className="sm:hidden">
                           Edit
                         </span>
                       </Button>
@@ -1891,13 +1987,12 @@ function ProfileContent() {
 
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
 
-          {/* =================================================
-              SIDEBAR
-          ================================================= */}
+          {/* SIDEBAR */}
 
           <aside className="space-y-6 lg:col-span-4">
 
             {/* ACCOUNT */}
+
             <Card className="rounded-2xl border-border/50 bg-card/80 p-5 shadow-sm backdrop-blur-xl sm:p-6">
               <div className="mb-4">
                 <h3 className="font-semibold">
@@ -1967,6 +2062,7 @@ function ProfileContent() {
             </Card>
 
             {/* SOCIAL */}
+
             <Card className="rounded-2xl border-border/50 bg-card/80 p-5 shadow-sm backdrop-blur-xl sm:p-6">
               <div className="mb-4">
                 <h3 className="font-semibold">
@@ -2048,6 +2144,7 @@ function ProfileContent() {
             </Card>
 
             {/* PLATFORMS */}
+
             <Card className="rounded-2xl border-border/50 bg-card/80 p-5 shadow-sm backdrop-blur-xl sm:p-6">
               <div className="mb-4">
                 <h3 className="font-semibold">
@@ -2083,13 +2180,12 @@ function ProfileContent() {
             </Card>
           </aside>
 
-          {/* =================================================
-              RIGHT CONTENT
-          ================================================= */}
+          {/* RIGHT CONTENT */}
 
           <section className="space-y-6 lg:col-span-8">
 
             {/* TABS */}
+
             <div className="sticky top-2 z-20">
               <div className="flex gap-1 overflow-x-auto rounded-2xl border border-border/50 bg-muted/80 p-1.5 shadow-sm backdrop-blur-xl">
                 {tabs.map((tab) => {
@@ -2114,7 +2210,6 @@ function ProfileContent() {
                       )}
                     >
                       <Icon className="h-4 w-4" />
-
                       <span>
                         {tab.label}
                       </span>
@@ -2143,7 +2238,6 @@ function ProfileContent() {
 
                 {isEditing ? (
                   <div className="space-y-6">
-
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
                         <label className="text-xs font-medium text-muted-foreground">
@@ -2301,6 +2395,7 @@ function ProfileContent() {
                             {profile.city
                               ? `${profile.city}, `
                               : ''}
+
                             {
                               profile.country
                             }
@@ -2313,6 +2408,7 @@ function ProfileContent() {
                             className="gap-2 px-3 py-2"
                           >
                             <Clock className="h-3.5 w-3.5 text-primary" />
+
                             {
                               profile.timezone
                             }
@@ -2344,9 +2440,7 @@ function ProfileContent() {
 
                 {isEditing ? (
                   <div className="space-y-7">
-
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-
                       <div>
                         <label className="text-xs font-medium text-muted-foreground">
                           Experience Level
@@ -2584,7 +2678,6 @@ function ProfileContent() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-
                     <div className="rounded-2xl border border-border/50 bg-background/40 p-5">
                       <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
                         <Briefcase className="h-3.5 w-3.5" />
@@ -2681,6 +2774,7 @@ function ProfileContent() {
                   <div className="space-y-7">
 
                     {/* SKILLS */}
+
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">
                         Skills
@@ -2733,9 +2827,7 @@ function ProfileContent() {
                         {formData.skills.map(
                           (skill) => (
                             <Badge
-                              key={
-                                skill
-                              }
+                              key={skill}
                               variant="secondary"
                               className="gap-1.5 border-primary/20 bg-primary/10 px-3 py-1.5 text-primary"
                             >
@@ -2761,6 +2853,7 @@ function ProfileContent() {
                     </div>
 
                     {/* LANGUAGES */}
+
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">
                         Languages
@@ -2813,9 +2906,7 @@ function ProfileContent() {
                         {formData.languages.map(
                           (language) => (
                             <Badge
-                              key={
-                                language
-                              }
+                              key={language}
                               variant="outline"
                               className="gap-1.5 px-3 py-1.5"
                             >
@@ -2840,6 +2931,7 @@ function ProfileContent() {
                     </div>
 
                     {/* INTERESTS */}
+
                     <div>
                       <label className="text-xs font-medium text-muted-foreground">
                         Interests
@@ -2920,7 +3012,6 @@ function ProfileContent() {
                   </div>
                 ) : (
                   <div className="space-y-7">
-
                     <div>
                       <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Core Skills
@@ -3066,9 +3157,7 @@ function ProfileContent() {
 
                       <button
                         type="button"
-                        disabled={
-                          !isEditing
-                        }
+                        disabled={!isEditing}
                         onClick={() =>
                           handleInputChange(
                             item.key,
