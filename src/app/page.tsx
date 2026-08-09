@@ -1904,7 +1904,7 @@ export default async function HomePage({
                 'One-Time Gigs',
                 Zap,
               ],
-            ].map(
+            ] as const}.map(
               ([
                 value,
                 label,
@@ -1912,7 +1912,7 @@ export default async function HomePage({
               ]) => (
                 <div
                   key={
-                    label as string
+                    label
                   }
                   className="rounded-2xl border border-border/60 bg-card p-4 text-center"
                 >
