@@ -1904,7 +1904,7 @@ export default async function HomePage({
                 'One-Time Gigs',
                 Zap,
               ],
-            ] as const}.map(
+            ].map(
               ([
                 value,
                 label,
