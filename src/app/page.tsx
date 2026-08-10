@@ -522,12 +522,142 @@ async function JobFeed({
       isRemote: job.is_remote || false,
       isUrgent: job.is_urgent || false,
       experienceLevel: undefined,
-      // ✅ Add saved status - will be determined by the client component
-      saved: false,
     };
   };
 
   const transformedJobs = jobsList?.map(transformJobForCard) || [];
+
+  // ✅ Custom render for homepage - no save button, "View & Apply" button
+  const renderHomeJobCard = (job: any) => {
+    return (
+      <div className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-4.5 sm:p-5 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5">
+        {/* Blue accent line */}
+        <div className="absolute inset-y-0 left-0 w-1 bg-primary opacity-0 transition-opacity group-hover:opacity-100" />
+
+        <div className="flex flex-col gap-3 pl-1">
+          {/* Top Row: Logo + Title + Salary */}
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex min-w-0 gap-3.5 flex-1">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/40 text-base font-black text-primary">
+                {job.companyLogo ? (
+                  <img
+                    src={job.companyLogo}
+                    alt={job.company || 'Company'}
+                    className="h-full w-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  job.company?.charAt(0)?.toUpperCase() || 'C'
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="line-clamp-2 text-base font-black leading-tight tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-lg">
+                    {job.title}
+                  </h3>
+
+                  {job.isFeatured && (
+                    <Badge className="shrink-0 rounded-md border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-black text-amber-500">
+                      Featured
+                    </Badge>
+                  )}
+
+                  {job.isUrgent && (
+                    <Badge className="shrink-0 rounded-md border-red-500/20 bg-red-500/10 px-2 py-0.5 text-[10px] font-black text-red-500">
+                      Urgent
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-muted-foreground">
+                  <Building2 className="h-4 w-4 text-primary/70" />
+                  <span className="font-bold text-foreground">
+                    {job.company || 'Partner Company'}
+                  </span>
+                  {job.companyVerified && (
+                    <BadgeCheck className="h-4 w-4 text-blue-500" />
+                  )}
+                  <span className="text-border">•</span>
+                  <span>{job.postedTime}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Salary - Desktop */}
+            <div className="hidden sm:block shrink-0 text-right">
+              {job.salaryMin != null && job.salaryMax != null ? (
+                <>
+                  <div className="text-sm font-black text-primary sm:text-base">
+                    {job.salary}
+                  </div>
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Estimated compensation
+                  </span>
+                </>
+              ) : (
+                <span className="text-xs font-bold text-muted-foreground">
+                  Competitive
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Meta Tags */}
+          <div className="flex flex-wrap gap-2 pl-1">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-primary/15 bg-primary/5 px-2.5 py-1 text-xs font-extrabold text-primary">
+              {job.isRemote ? (
+                <>
+                  <Globe className="h-3.5 w-3.5" />
+                  Remote
+                </>
+              ) : (
+                <>
+                  <MapPin className="h-3.5 w-3.5" />
+                  {job.location || 'On-site'}
+                </>
+              )}
+            </span>
+
+            <span className="inline-flex items-center rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1 text-xs font-extrabold capitalize text-muted-foreground">
+              <Briefcase className="mr-1.5 h-3.5 w-3.5" />
+              {job.type?.replace(/-/g, ' ') || 'Contract'}
+            </span>
+
+            {/* Salary - Mobile */}
+            {job.salaryMin != null && job.salaryMax != null && (
+              <span className="inline-flex items-center rounded-lg border border-blue-500/15 bg-blue-500/5 px-2.5 py-1 text-xs font-extrabold text-blue-500 sm:hidden">
+                <DollarSign className="mr-1 h-3.5 w-3.5" />
+                {job.salary}
+              </span>
+            )}
+
+            {/* Category tags */}
+            {job.category.slice(0, 2).map((cat) => (
+              <span key={cat} className="inline-flex items-center rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1 text-xs font-extrabold text-muted-foreground">
+                {cat}
+              </span>
+            ))}
+          </div>
+
+          {/* Bottom Row: Actions - ✅ No Save button, just "View & Apply" */}
+          <div className="mt-1 flex items-center justify-between border-t border-border/40 pt-3">
+            <Link href={`/jobs/${job.slug}`}>
+              <Button
+                size="sm"
+                className="rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 transition-all cursor-pointer"
+              >
+                View & Apply
+                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div>
@@ -580,18 +710,10 @@ async function JobFeed({
         </div>
       </div>
 
-      {/* JOB CARDS - Using JobCard Component with save support */}
+      {/* JOB CARDS - Custom Homepage Cards (No Save) */}
       {transformedJobs.length > 0 ? (
         <div className="space-y-3.5">
-          {transformedJobs.map((job) => (
-            <JobCard
-              key={job.id}
-              job={job}
-              viewMode="list"
-              className="shadow-sm"
-              // ✅ Save handlers will be handled by client-side components
-            />
-          ))}
+          {transformedJobs.map((job) => renderHomeJobCard(job))}
         </div>
       ) : (
         <div className="rounded-2xl border border-border/60 bg-card p-12 text-center">
