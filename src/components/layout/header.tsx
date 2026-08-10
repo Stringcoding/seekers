@@ -137,10 +137,12 @@ export const Header = () => {
 >
   <div className="relative flex items-center justify-center">
     <img 
-      src="/logoseeker.svg" 
-      alt="AI Seeker Logo" 
-      className="h-12 w-auto md:h-14 lg:h-16 object-contain transition-transform group-hover:scale-105"
-    />
+  src="/logoseeker.svg" 
+  alt="AI Seeker Logo" 
+  width="160"
+  height="40"
+  className="object-contain transition-transform group-hover:scale-105"
+/>
   </div>
 </Link>
 
