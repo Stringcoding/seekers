@@ -84,6 +84,7 @@ interface BlogPost {
   published_at: string | null;
   created_at: string;
   updated_at: string;
+  deleted_at: string | null;  // ✅ ADDED for soft delete
   tags: string[];
   category: string;
   meta_description: string | null;
@@ -192,7 +193,6 @@ function AdminBlogContent() {
     setIsLoading(true);
 
     try {
-      // ✅ FIXED: Added post_type and deleted_at filters
       let query = supabase
         .from('blog_posts')
         .select(`
@@ -202,8 +202,8 @@ function AdminBlogContent() {
             email
           )
         `, { count: 'exact' })
-        .eq('post_type', 'blog')  // ✅ ADDED: Only blog posts
-        .is('deleted_at', null);   // ✅ ADDED: Soft delete filter
+        .eq('post_type', 'blog')
+        .is('deleted_at', null);  // ✅ Soft delete filter
 
       // Apply search
       if (searchQuery) {
@@ -304,12 +304,11 @@ function AdminBlogContent() {
     if (!isAdmin) return;
 
     try {
-      // ✅ FIXED: Added post_type and deleted_at filters
       const { data, error } = await supabase
         .from('blog_posts')
         .select('is_published, views, tags')
-        .eq('post_type', 'blog')  // ✅ ADDED: Only blog posts
-        .is('deleted_at', null);   // ✅ ADDED: Soft delete filter
+        .eq('post_type', 'blog')
+        .is('deleted_at', null);  // ✅ Soft delete filter
 
       if (error) throw error;
 
@@ -383,26 +382,30 @@ function AdminBlogContent() {
     );
   };
 
+  // ✅ FIXED: Bulk delete with soft delete
   const handleBulkAction = async (action: 'publish' | 'unpublish' | 'delete') => {
     if (selectedPosts.length === 0) return;
 
     const actionLabels = {
       publish: 'publish',
       unpublish: 'unpublish',
-      delete: 'delete',
+      delete: 'move to trash',
     };
 
     if (action === 'delete') {
-      if (!confirm(`Are you sure you want to delete ${selectedPosts.length} posts?`)) return;
+      if (!confirm(`Are you sure you want to move ${selectedPosts.length} posts to trash?`)) return;
     }
 
     setIsBulkAction(true);
 
     try {
       if (action === 'delete') {
+        // ✅ SOFT DELETE - Set deleted_at timestamp
         const { error } = await supabase
           .from('blog_posts')
-          .delete()
+          .update({
+            deleted_at: new Date().toISOString(),
+          })
           .in('id', selectedPosts);
 
         if (error) throw error;
@@ -419,9 +422,10 @@ function AdminBlogContent() {
         if (error) throw error;
       }
 
+      // ✅ Force refresh after bulk action
+      await fetchPosts();
+      await fetchStats();
       setSelectedPosts([]);
-      fetchPosts();
-      fetchStats();
       addSuccess(`${selectedPosts.length} posts ${actionLabels[action]}ed successfully`);
     } catch (error: any) {
       console.error('Error performing bulk action:', error);
@@ -432,7 +436,7 @@ function AdminBlogContent() {
   };
 
   // ============================================
-  // DELETE POST
+  // DELETE POST - ✅ FIXED with soft delete
   // ============================================
 
   const handleDeletePost = async () => {
@@ -441,16 +445,23 @@ function AdminBlogContent() {
     setIsDeleting(true);
 
     try {
+      // ✅ SOFT DELETE - Set deleted_at timestamp
       const { error } = await supabase
         .from('blog_posts')
-        .delete()
+        .update({
+          deleted_at: new Date().toISOString(),
+        })
         .eq('id', postToDelete.id);
 
       if (error) throw error;
 
+      // ✅ Remove from local state
       setPosts(prev => prev.filter(p => p.id !== postToDelete.id));
-      fetchStats();
-      addSuccess('Post deleted successfully');
+      
+      // ✅ Update stats
+      await fetchStats();
+      
+      addSuccess('Post moved to trash successfully');
       setDeleteDialogOpen(false);
       setPostToDelete(null);
     } catch (error: any) {
@@ -478,8 +489,8 @@ function AdminBlogContent() {
 
       if (error) throw error;
 
-      fetchPosts();
-      fetchStats();
+      await fetchPosts();
+      await fetchStats();
       addSuccess(`Post ${newStatus ? 'published' : 'unpublished'} successfully`);
     } catch (error: any) {
       console.error('Error toggling publish status:', error);
@@ -505,12 +516,12 @@ function AdminBlogContent() {
           category: post.category,
           cover_image: post.cover_image,
           is_published: false,
-          post_type: 'blog',  // ✅ ADDED: Ensure post_type is set
+          post_type: 'blog',
         });
 
       if (error) throw error;
 
-      fetchPosts();
+      await fetchPosts();
       addSuccess('Post duplicated successfully');
     } catch (error: any) {
       console.error('Error duplicating post:', error);
@@ -1195,13 +1206,14 @@ function AdminBlogContent() {
         </div>
       )}
 
-      {/* Delete Confirmation Dialog */}
+      {/* ✅ FIXED: Delete Confirmation Dialog - Updated message */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Post</DialogTitle>
+            <DialogTitle>Move to Trash</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{postToDelete?.title}"? This action cannot be undone.
+              Are you sure you want to move "{postToDelete?.title}" to trash? 
+              You can restore it later from the trash section.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -1216,12 +1228,12 @@ function AdminBlogContent() {
               {isDeleting ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Deleting...
+                  Moving to Trash...
                 </>
               ) : (
                 <>
                   <Trash2 className="h-4 w-4 mr-2" />
-                  Delete
+                  Move to Trash
                 </>
               )}
             </Button>
