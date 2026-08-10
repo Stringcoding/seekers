@@ -156,10 +156,34 @@ const NAV_ITEMS: NavItem[] = [
     icon: <Globe className="h-4 w-4" />,
   },
   {
-    label: 'Blog',
-    href: '/admin/blog',
-    icon: <FileText className="h-4 w-4" />,
-  },
+  label: 'Blog',
+  href: '/admin/blog',
+  icon: <FileText className="h-4 w-4" />,
+  badge: 'Manage',
+  badgeColor: 'primary',
+  children: [
+    {
+      label: 'All Posts',
+      href: '/admin/blog',
+      icon: <FileText className="h-3.5 w-3.5" />,
+    },
+    {
+      label: 'Create Post',
+      href: '/admin/blog/new',
+      icon: <Plus className="h-3.5 w-3.5" />,
+    },
+    {
+      label: 'Categories',
+      href: '/admin/blog/categories',
+      icon: <Layers className="h-3.5 w-3.5" />,
+    },
+    {
+      label: 'Comments',
+      href: '/admin/blog/comments',
+      icon: <MessageSquare className="h-3.5 w-3.5" />,
+    },
+  ],
+},
   {
     label: 'Categories',
     href: '/admin/categories',
