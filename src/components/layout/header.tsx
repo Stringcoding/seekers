@@ -138,10 +138,10 @@ export const Header = () => {
               {/* ✅ REPLACED: Logo with SVG */}
               <div className="relative flex items-center justify-center">
                 <img 
-                  src="/logoseeker.svg" 
-                  alt="AI Seeker Logo" 
-                  className="h-9 w-auto md:h-10 lg:h-11 object-contain transition-transform group-hover:scale-105"
-                />
+  src="/logoseeker.svg" 
+  alt="AI Seeker Logo" 
+  className="h-12 w-auto md:h-14 lg:h-16 object-contain transition-transform group-hover:scale-105"
+/>
               </div>
             </Link>
 
