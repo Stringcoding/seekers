@@ -153,47 +153,7 @@ function buildQueryUrl(
   return query ? `/?${query}` : '/';
 }
 
-/* ============================================================
-   LOCATION BANNER - COMPRESSED
-============================================================ */
 
-function LocationBanner({
-  countryName,
-  countryFlag,
-}: {
-  countryCode: string;
-  countryName: string;
-  countryFlag: string;
-}) {
-  return (
-    <div className="mt-4 flex flex-col gap-2 rounded-xl border border-primary/15 bg-primary/[0.04] px-4 py-2.5 transition-all duration-300 hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-2.5">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
-          <MapPin className="h-3.5 w-3.5" />
-        </div>
-
-        <div>
-          <span className="block text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
-            Jobs detected for
-          </span>
-
-          <span className="mt-0 flex items-center gap-1.5 text-sm font-extrabold text-foreground">
-            <span className="text-base">{countryFlag}</span>
-            {countryName}
-          </span>
-        </div>
-      </div>
-
-      <Link
-        href="/jobs"
-        className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg border border-primary/20 bg-background/80 px-3 py-1.5 text-[11px] font-bold text-primary transition-all hover:border-primary/40 hover:bg-primary/10 sm:self-auto"
-      >
-        <Globe className="h-3.5 w-3.5" />
-        Browse all locations
-      </Link>
-    </div>
-  );
-}
 /* ============================================================
    JOB FEED SKELETON
 ============================================================ */
@@ -329,6 +289,49 @@ async function JobFeed({
       { count: 'exact' },
     )
     .eq('is_active', true);
+
+
+/* ============================================================
+   LOCATION BANNER - COMPRESSED
+============================================================ */
+
+function LocationBanner({
+  countryName,
+  countryFlag,
+}: {
+  countryCode: string;
+  countryName: string;
+  countryFlag: string;
+}) {
+  return (
+    <div className="mt-4 flex flex-col gap-2 rounded-xl border border-primary/15 bg-primary/[0.04] px-4 py-2.5 transition-all duration-300 hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
+          <MapPin className="h-3.5 w-3.5" />
+        </div>
+
+        <div>
+          <span className="block text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
+            Jobs detected for
+          </span>
+
+          <span className="mt-0 flex items-center gap-1.5 text-sm font-extrabold text-foreground">
+            <span className="text-base">{countryFlag}</span>
+            {countryName}
+          </span>
+        </div>
+      </div>
+
+      <Link
+        href="/jobs"
+        className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg border border-primary/20 bg-background/80 px-3 py-1.5 text-[11px] font-bold text-primary transition-all hover:border-primary/40 hover:bg-primary/10 sm:self-auto"
+      >
+        <Globe className="h-3.5 w-3.5" />
+        Browse all locations
+      </Link>
+    </div>
+  );
+}
 
   /* ----------------------------------------------------------
      CATEGORY FILTER
