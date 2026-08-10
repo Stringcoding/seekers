@@ -522,6 +522,8 @@ async function JobFeed({
       isRemote: job.is_remote || false,
       isUrgent: job.is_urgent || false,
       experienceLevel: undefined,
+      // ✅ Add saved status - will be determined by the client component
+      saved: false,
     };
   };
 
@@ -532,15 +534,15 @@ async function JobFeed({
       {/* FEED HEADER */}
       <div className="mb-5 flex flex-col gap-3 border-b border-border/50 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-black tracking-tight text-foreground sm:text-2xl">
+          <Link href="/jobs" className="flex items-center gap-2.5 group">
+            <h2 className="text-xl font-black tracking-tight text-foreground sm:text-2xl group-hover:text-primary transition-colors">
               Active Jobs
             </h2>
 
-            <Badge className="rounded-lg border-primary/15 bg-primary/10 px-2.5 py-0.5 text-xs font-extrabold text-primary">
+            <Badge className="rounded-lg border-primary/15 bg-primary/10 px-2.5 py-0.5 text-xs font-extrabold text-primary group-hover:bg-primary/20 transition-colors">
               {totalFilteredJobs || 0}
             </Badge>
-          </div>
+          </Link>
 
           <p className="mt-1 text-xs sm:text-sm font-medium text-muted-foreground">
             Real jobs from verified AI training and data platforms
@@ -578,7 +580,7 @@ async function JobFeed({
         </div>
       </div>
 
-      {/* JOB CARDS - Using JobCard Component */}
+      {/* JOB CARDS - Using JobCard Component with save support */}
       {transformedJobs.length > 0 ? (
         <div className="space-y-3.5">
           {transformedJobs.map((job) => (
@@ -587,6 +589,7 @@ async function JobFeed({
               job={job}
               viewMode="list"
               className="shadow-sm"
+              // ✅ Save handlers will be handled by client-side components
             />
           ))}
         </div>
