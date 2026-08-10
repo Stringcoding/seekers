@@ -764,23 +764,23 @@ function BlogContent() {
                   viewMode === 'list' && 'flex flex-col md:flex-row'
                 )}
               >
-                {/* Cover Image */}
-                <Link href={`/blog/${post.slug}`} className={cn(
-                  'relative overflow-hidden',
-                  viewMode === 'list' ? 'md:w-48 md:h-auto h-48 flex-shrink-0' : 'h-48'
-                )}>
-                  {post.cover_image ? (
-                    <img
-                      src={post.cover_image}
-                      alt={post.featured_image_alt || post.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
-                      <BookOpen className="h-12 w-12 text-primary/30" />
-                    </div>
-                  )}
-                </Link>
+                {/* Cover Image - ✅ Only show this once */}
+<Link href={`/blog/${post.slug}`} className={cn(
+  'relative overflow-hidden',
+  viewMode === 'list' ? 'md:w-48 md:h-auto h-48 flex-shrink-0' : 'h-48'
+)}>
+  {post.cover_image ? (
+    <img
+      src={post.cover_image}
+      alt={post.featured_image_alt || post.title}
+      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+    />
+  ) : (
+    <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
+      <BookOpen className="h-12 w-12 text-primary/30" />
+    </div>
+  )}
+</Link>
 
                 {/* Content */}
                 <div className="p-5 flex flex-col flex-1">
