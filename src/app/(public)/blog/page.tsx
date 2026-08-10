@@ -750,141 +750,126 @@ function BlogContent() {
       </section>
 
       {/* Blog Posts Grid */}
-      <section className="container mx-auto px-4 py-8 max-w-6xl">
-        {posts.length > 0 ? (
-          <div className={cn(
-            'grid gap-6',
-            viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
+<section className="container mx-auto px-4 py-8 max-w-6xl">
+  {posts.length > 0 ? (
+    <div className={cn(
+      'grid gap-6',
+      viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
+    )}>
+      {posts.map((post) => (
+        <div
+          key={post.id}
+          className={cn(
+            'group bg-background rounded-xl border hover:border-primary/40 transition-all hover:shadow-lg overflow-hidden',
+            viewMode === 'list' && 'flex flex-col md:flex-row'
+          )}
+        >
+          {/* ✅ Cover Image - Only show this */}
+          <Link href={`/blog/${post.slug}`} className={cn(
+            'relative overflow-hidden',
+            viewMode === 'list' ? 'md:w-48 md:h-auto h-48 flex-shrink-0' : 'h-48'
           )}>
-            {posts.map((post) => (
-              <div
-                key={post.id}
-                className={cn(
-                  'group bg-background rounded-xl border hover:border-primary/40 transition-all hover:shadow-lg overflow-hidden',
-                  viewMode === 'list' && 'flex flex-col md:flex-row'
-                )}
-              >
-                {/* Cover Image - ✅ Only show this once */}
-<Link href={`/blog/${post.slug}`} className={cn(
-  'relative overflow-hidden',
-  viewMode === 'list' ? 'md:w-48 md:h-auto h-48 flex-shrink-0' : 'h-48'
-)}>
-  {post.cover_image ? (
-    <img
-      src={post.cover_image}
-      alt={post.featured_image_alt || post.title}
-      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-    />
-  ) : (
-    <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
-      <BookOpen className="h-12 w-12 text-primary/30" />
-    </div>
-  )}
-</Link>
-
-                {/* Content */}
-                <div className="p-5 flex flex-col flex-1">
-                  {/* Tags */}
-                  {post.tags && post.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                      {post.tags.slice(0, 2).map((tag) => (
-                        <Badge key={tag} variant="secondary" className="text-[10px]">
-                          {tag}
-                        </Badge>
-                      ))}
-                      {post.tags.length > 2 && (
-                        <Badge variant="secondary" className="text-[10px]">
-                          +{post.tags.length - 2}
-                        </Badge>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Title */}
-                  <Link href={`/blog/${post.slug}`}>
-                    <h3 className="text-lg font-bold group-hover:text-primary transition-colors line-clamp-2 mb-2">
-                      {post.title}
-                    </h3>
-                  </Link>
-
-                  {/* Excerpt */}
-                  <p className="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">
-                    {post.excerpt}
-                  </p>
-
-                  {/* Meta */}
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-3 border-t">
-                    <span className="flex items-center gap-1.5">
-                      <User className="h-3.5 w-3.5" />
-                      {post.author_name}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {post.published_at && getTimeAgo(post.published_at)}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5" />
-                      {post.read_time || 5} min
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <Eye className="h-3.5 w-3.5" />
-                      {post.views}
-                    </span>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex items-center justify-between mt-3 pt-3 border-t">
-                    <Link href={`/blog/${post.slug}`}>
-                      <Button variant="ghost" size="sm" className="text-xs gap-1 h-8">
-                        Read More
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </Link>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => handleShare(post)}
-                        className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                        aria-label="Share"
-                      >
-                        <Share2 className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => toggleSavePost(post.id)}
-                        className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                        aria-label={savedPosts.has(post.id) ? 'Unsave' : 'Save'}
-                      >
-                        {savedPosts.has(post.id) ? (
-                          <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
-                        ) : (
-                          <Star className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                </div>
+            {post.cover_image ? (
+              <img
+                src={post.cover_image}
+                alt={post.featured_image_alt || post.title}
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
+                <BookOpen className="h-12 w-12 text-primary/30" />
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-16 border rounded-xl bg-muted/10">
-            <BookOpen className="h-12 w-12 mx-auto text-muted-foreground/60 mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No articles found</h3>
-            <p className="text-sm text-muted-foreground max-w-md mx-auto mb-6">
-              {searchQuery || selectedCategory !== 'All'
-                ? "We couldn't find any articles matching your criteria. Try adjusting your filters."
-                : "Check back soon for new articles and insights."}
-            </p>
-            {(searchQuery || selectedCategory !== 'All') && (
-              <Button variant="outline" onClick={clearFilters} className="gap-2">
-                <X className="h-4 w-4" />
-                Clear Filters
-              </Button>
             )}
-          </div>
-        )}
-      </section>
+          </Link>
 
+          {/* ✅ Content - No image here, only text */}
+          <div className="p-5 flex flex-col flex-1">
+            {/* Tags */}
+            {post.tags && post.tags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mb-3">
+                {post.tags.slice(0, 2).map((tag) => (
+                  <Badge key={tag} variant="secondary" className="text-[10px]">
+                    {tag}
+                  </Badge>
+                ))}
+                {post.tags.length > 2 && (
+                  <Badge variant="secondary" className="text-[10px]">
+                    +{post.tags.length - 2}
+                  </Badge>
+                )}
+              </div>
+            )}
+
+            {/* ✅ Title */}
+            <Link href={`/blog/${post.slug}`}>
+              <h3 className="text-lg font-bold group-hover:text-primary transition-colors line-clamp-2 mb-2">
+                {post.title}
+              </h3>
+            </Link>
+
+            {/* ✅ Excerpt - Strip any images from excerpt */}
+            <p className="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">
+              {post.excerpt?.replace(/<img[^>]*>/g, '') || 'No excerpt available'}
+            </p>
+
+            {/* Meta */}
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-3 border-t">
+              <span className="flex items-center gap-1.5">
+                <User className="h-3.5 w-3.5" />
+                {post.author_name}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Calendar className="h-3.5 w-3.5" />
+                {post.published_at && getTimeAgo(post.published_at)}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                {post.read_time || 5} min
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Eye className="h-3.5 w-3.5" />
+                {post.views}
+              </span>
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center justify-between mt-3 pt-3 border-t">
+              <Link href={`/blog/${post.slug}`}>
+                <Button variant="ghost" size="sm" className="text-xs gap-1 h-8">
+                  Read More
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => handleShare(post)}
+                  className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                  aria-label="Share"
+                >
+                  <Share2 className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => toggleSavePost(post.id)}
+                  className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                  aria-label={savedPosts.has(post.id) ? 'Unsave' : 'Save'}
+                >
+                  {savedPosts.has(post.id) ? (
+                    <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                  ) : (
+                    <Star className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  ) : (
+    // ... empty state
+  )}
+</section>
       {/* Share Dialog */}
       <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
         <DialogContent>
