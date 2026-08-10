@@ -34,13 +34,6 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -786,26 +779,28 @@ function AdminCreateBlogPostContent() {
                     {formData.is_published ? 'Published' : 'Draft'}
                   </Badge>
                 </div>
+
+                {/* ✅ FIXED: Native HTML select for Category */}
                 <div>
                   <label className="text-xs font-medium text-muted-foreground block mb-1">
                     Category <span className="text-destructive">*</span>
                   </label>
-                  <Select
+                  <select
+                    name="category"
                     value={formData.category}
-                    onValueChange={(value) => setFormData(prev => ({ ...prev, category: value }))}
+                    onChange={handleChange}
                     disabled={isFormDisabled}
+                    className={cn(
+                      'mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer',
+                      errors.category && 'border-destructive'
+                    )}
                   >
-                    <SelectTrigger className={cn(errors.category && 'border-destructive')}>
-                      <SelectValue placeholder="Select category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CATEGORY_OPTIONS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    {CATEGORY_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                   {errors.category && (
                     <p className="text-xs text-destructive mt-1 flex items-center gap-1">
                       <AlertCircle className="h-3 w-3" />
@@ -813,6 +808,7 @@ function AdminCreateBlogPostContent() {
                     </p>
                   )}
                 </div>
+
                 <div>
                   <label className="text-xs font-medium text-muted-foreground block mb-1">
                     Read Time (minutes)
