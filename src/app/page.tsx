@@ -502,22 +502,22 @@ async function JobFeed({
     }
 
     return {
-      id: job.id,
-      title: job.title,
-      slug: job.slug,
+      id: job.id || '',
+      title: job.title || 'Untitled Position',
+      slug: job.slug || '',
       company: job.companies?.name || 'Partner Company',
       companyLogo: job.companies?.logo_url || undefined,
       companyVerified: job.companies?.is_verified || false,
       location: job.location || 'Remote',
-      salary: salaryDisplay,
+      salary: salaryDisplay || 'Competitive',
       salaryMin: salaryMin || undefined,
       salaryMax: salaryMax || undefined,
-      salaryCurrency: salaryCurrency,
-      salaryType: salaryType,
-      postedAt: job.posted_at,
-      postedTime: formatPostedDate(job.posted_at),
-      type: job.employment_type as 'contract' | 'full-time' | 'one-time-gig' | 'part-time' | 'freelance',
-      category: ['AI Training'],
+      salaryCurrency: salaryCurrency || '$',
+      salaryType: salaryType || 'hourly',
+      postedAt: job.posted_at || new Date().toISOString(),
+      postedTime: formatPostedDate(job.posted_at) || 'Recently',
+      type: (job.employment_type as 'contract' | 'full-time' | 'one-time-gig' | 'part-time' | 'freelance') || 'contract',
+      category: job.category || ['AI Training'],
       isFeatured: job.is_featured || false,
       isRemote: job.is_remote || false,
       isUrgent: job.is_urgent || false,
@@ -527,10 +527,30 @@ async function JobFeed({
 
   const transformedJobs = jobsList?.map(transformJobForCard) || [];
 
-  // ✅ Custom render for homepage - Desktop optimized with 2-column grid
+  // ✅ FIXED: renderHomeJobCard with proper null/undefined handling
   const renderHomeJobCard = (job: any) => {
+    // Ensure category is always an array
     const categories = Array.isArray(job.category) ? job.category : ['AI Training'];
     
+    // Ensure job has all required fields with fallbacks
+    const jobData = {
+      ...job,
+      company: job.company || 'Partner Company',
+      location: job.location || 'Remote',
+      postedTime: job.postedTime || 'Recently',
+      type: job.type || 'contract',
+      salary: job.salary || 'Competitive',
+      salaryMin: job.salaryMin ?? undefined,
+      salaryMax: job.salaryMax ?? undefined,
+      isFeatured: job.isFeatured ?? false,
+      isRemote: job.isRemote ?? false,
+      isUrgent: job.isUrgent ?? false,
+      companyVerified: job.companyVerified ?? false,
+      companyLogo: job.companyLogo ?? undefined,
+      slug: job.slug || '',
+      title: job.title || 'Untitled Position',
+    };
+
     return (
       <div className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 h-full flex flex-col">
         {/* Blue accent line */}
@@ -541,33 +561,33 @@ async function JobFeed({
           <div className="flex items-start gap-3.5">
             {/* Company Logo */}
             <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/40 text-base font-black text-primary">
-              {job.companyLogo ? (
+              {jobData.companyLogo ? (
                 <img
-                  src={job.companyLogo}
-                  alt={job.company || 'Company'}
+                  src={jobData.companyLogo}
+                  alt={jobData.company}
                   className="h-full w-full object-cover"
                   onError={(e) => {
                     (e.target as HTMLImageElement).style.display = 'none';
                   }}
                 />
               ) : (
-                job.company?.charAt(0)?.toUpperCase() || 'C'
+                jobData.company.charAt(0)?.toUpperCase() || 'C'
               )}
             </div>
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <h3 className="line-clamp-2 text-base font-black leading-tight tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-lg">
-                  {job.title}
+                  {jobData.title}
                 </h3>
 
-                {job.isFeatured && (
+                {jobData.isFeatured && (
                   <Badge className="shrink-0 rounded-md border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-black text-amber-500">
                     Featured
                   </Badge>
                 )}
 
-                {job.isUrgent && (
+                {jobData.isUrgent && (
                   <Badge className="shrink-0 rounded-md border-red-500/20 bg-red-500/10 px-2 py-0.5 text-[10px] font-black text-red-500">
                     Urgent
                   </Badge>
@@ -577,13 +597,13 @@ async function JobFeed({
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-muted-foreground">
                 <Building2 className="h-3.5 w-3.5 text-primary/70" />
                 <span className="font-bold text-foreground">
-                  {job.company || 'Partner Company'}
+                  {jobData.company}
                 </span>
-                {job.companyVerified && (
+                {jobData.companyVerified && (
                   <BadgeCheck className="h-3.5 w-3.5 text-blue-500" />
                 )}
                 <span className="text-border">•</span>
-                <span>{job.postedTime}</span>
+                <span>{jobData.postedTime}</span>
               </div>
             </div>
           </div>
@@ -591,7 +611,7 @@ async function JobFeed({
           {/* Meta Tags */}
           <div className="flex flex-wrap gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-lg border border-primary/15 bg-primary/5 px-2.5 py-1 text-xs font-extrabold text-primary">
-              {job.isRemote ? (
+              {jobData.isRemote ? (
                 <>
                   <Globe className="h-3.5 w-3.5" />
                   Remote
@@ -599,14 +619,14 @@ async function JobFeed({
               ) : (
                 <>
                   <MapPin className="h-3.5 w-3.5" />
-                  {job.location || 'On-site'}
+                  {jobData.location}
                 </>
               )}
             </span>
 
             <span className="inline-flex items-center rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1 text-xs font-extrabold capitalize text-muted-foreground">
               <Briefcase className="mr-1.5 h-3.5 w-3.5" />
-              {job.type?.replace(/-/g, ' ') || 'Contract'}
+              {jobData.type?.replace(/-/g, ' ') || 'Contract'}
             </span>
 
             {/* Category tags */}
@@ -621,10 +641,10 @@ async function JobFeed({
           <div className="mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border/40">
             {/* Salary - Desktop prominent */}
             <div className="flex flex-col">
-              {job.salaryMin != null && job.salaryMax != null ? (
+              {jobData.salaryMin != null && jobData.salaryMax != null ? (
                 <>
                   <span className="text-base font-black text-primary sm:text-lg">
-                    {job.salary}
+                    {jobData.salary}
                   </span>
                   <span className="text-[10px] text-muted-foreground font-medium">
                     Estimated compensation
@@ -637,7 +657,7 @@ async function JobFeed({
               )}
             </div>
 
-            <Link href={`/jobs/${job.slug}`}>
+            <Link href={`/jobs/${jobData.slug}`}>
               <Button
                 size="sm"
                 className="rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 transition-all cursor-pointer w-full sm:w-auto"
