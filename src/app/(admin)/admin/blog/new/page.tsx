@@ -768,64 +768,78 @@ function AdminCreateBlogPostContent() {
           {/* Sidebar */}
           <div className="space-y-4">
             {/* Publish Settings */}
-            <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
-              <h3 className="font-semibold text-sm mb-3">Publish Settings</h3>
-              <div className="space-y-3">
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground block mb-1">
-                    Status
-                  </label>
-                  <Badge variant={formData.is_published ? 'default' : 'secondary'} className="text-xs">
-                    {formData.is_published ? 'Published' : 'Draft'}
-                  </Badge>
-                </div>
+<Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
+  <h3 className="font-semibold text-sm mb-3">Publish Settings</h3>
+  <div className="space-y-3">
+    {/* ✅ FIXED: Status is now a selectable dropdown */}
+    <div>
+      <label className="text-xs font-medium text-muted-foreground block mb-1">
+        Status
+      </label>
+      <select
+        value={formData.is_published ? 'published' : 'draft'}
+        onChange={(e) => {
+          const isPublished = e.target.value === 'published';
+          setFormData(prev => ({ 
+            ...prev, 
+            is_published: isPublished,
+            published_at: isPublished ? new Date().toISOString() : null 
+          }));
+        }}
+        disabled={isFormDisabled}
+        className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+      >
+        <option value="draft">📝 Draft</option>
+        <option value="published">🚀 Published</option>
+      </select>
+    </div>
 
-                {/* ✅ FIXED: Native HTML select for Category */}
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground block mb-1">
-                    Category <span className="text-destructive">*</span>
-                  </label>
-                  <select
-                    name="category"
-                    value={formData.category}
-                    onChange={handleChange}
-                    disabled={isFormDisabled}
-                    className={cn(
-                      'mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer',
-                      errors.category && 'border-destructive'
-                    )}
-                  >
-                    {CATEGORY_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.category && (
-                    <p className="text-xs text-destructive mt-1 flex items-center gap-1">
-                      <AlertCircle className="h-3 w-3" />
-                      {errors.category}
-                    </p>
-                  )}
-                </div>
+    {/* ✅ FIXED: Native HTML select for Category */}
+    <div>
+      <label className="text-xs font-medium text-muted-foreground block mb-1">
+        Category <span className="text-destructive">*</span>
+      </label>
+      <select
+        name="category"
+        value={formData.category}
+        onChange={handleChange}
+        disabled={isFormDisabled}
+        className={cn(
+          'mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer',
+          errors.category && 'border-destructive'
+        )}
+      >
+        {CATEGORY_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {errors.category && (
+        <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+          <AlertCircle className="h-3 w-3" />
+          {errors.category}
+        </p>
+      )}
+    </div>
 
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground block mb-1">
-                    Read Time (minutes)
-                  </label>
-                  <Input
-                    name="read_time"
-                    type="number"
-                    min="1"
-                    max="60"
-                    value={formData.read_time}
-                    onChange={handleChange}
-                    disabled={isFormDisabled}
-                    className="text-sm"
-                  />
-                </div>
-              </div>
-            </Card>
+    <div>
+      <label className="text-xs font-medium text-muted-foreground block mb-1">
+        Read Time (minutes)
+      </label>
+      <Input
+        name="read_time"
+        type="number"
+        min="1"
+        max="60"
+        value={formData.read_time}
+        onChange={handleChange}
+        disabled={isFormDisabled}
+        className="text-sm"
+      />
+    </div>
+  </div>
+</Card>
 
             {/* Cover Image */}
             <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
