@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Bookmark,
@@ -126,6 +126,11 @@ export const JobCard = ({
 }: JobCardProps) => {
   const [isSaved, setIsSaved] = useState(job.saved || false);
   const [isSharing, setIsSharing] = useState(false);
+
+  // ✅ Sync with parent when job.saved changes
+  useEffect(() => {
+    setIsSaved(job.saved || false);
+  }, [job.saved]);
 
   // Handle bookmark save action
   const handleSave = (e: React.MouseEvent) => {
@@ -512,10 +517,16 @@ export const JobCard = ({
                 </button>
               )}
 
+              {/* ✅ Save button with proper visual feedback */}
               <button
                 type="button"
                 onClick={handleSave}
-                className="p-2 rounded-lg hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+                className={cn(
+                  "p-2 rounded-lg transition-colors",
+                  isSaved 
+                    ? "text-primary hover:bg-primary/10" 
+                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                )}
                 aria-label={isSaved ? 'Remove from saved' : 'Save job'}
                 title={isSaved ? 'Remove from saved' : 'Save job'}
               >
@@ -526,7 +537,7 @@ export const JobCard = ({
                 )}
               </button>
 
-              {/* ✅ FIXED: Apply button navigates to job detail */}
+              {/* Apply button */}
               <Link href={`/jobs/${job.slug}`} onClick={(e) => e.stopPropagation()}>
                 <Button
                   size="sm"
