@@ -34,6 +34,7 @@ import {
   Star,
   ArrowRight,
   ExternalLink,
+  CheckCircle2, // ✅ ADDED for verified badge
 } from 'lucide-react';
 import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
@@ -84,6 +85,7 @@ interface BlogPost {
   comment_count?: number;
   like_count?: number;
   is_saved?: boolean;
+  is_admin_author?: boolean; // ✅ ADDED for admin verification
 }
 
 interface Category {
@@ -199,7 +201,8 @@ function BlogContent() {
           profiles!blog_posts_author_id_fkey (
             full_name,
             avatar_url,
-            role
+            role,
+            is_admin
           )
         `)
         .eq('is_published', true)
@@ -249,9 +252,12 @@ function BlogContent() {
 
       if (postsError) throw postsError;
 
-      // Transform posts with author data
+      // ✅ Transform posts with author data and admin check
       const transformedPosts: BlogPost[] = (postsData || []).map((post: any) => {
         const profile = post.profiles || {};
+        const isAdminAuthor = profile.role === 'admin' || 
+                              profile.role === 'Admin' || 
+                              profile.is_admin === true;
         return {
           ...post,
           author_name: profile.full_name || 'Anonymous',
@@ -259,6 +265,7 @@ function BlogContent() {
           author_role: profile.role || 'Contributor',
           comment_count: post.comment_count || 0,
           like_count: post.like_count || 0,
+          is_admin_author: isAdminAuthor, // ✅ Store admin status
         };
       });
 
@@ -277,9 +284,13 @@ function BlogContent() {
         const featured = featuredData[0];
         const { data: authorData } = await supabase
           .from('profiles')
-          .select('full_name, avatar_url, role')
+          .select('full_name, avatar_url, role, is_admin')
           .eq('id', featured.author_id)
           .single();
+
+        const isAdminAuthor = authorData?.role === 'admin' || 
+                              authorData?.role === 'Admin' || 
+                              authorData?.is_admin === true;
 
         setFeaturedPost({
           ...featured,
@@ -288,6 +299,7 @@ function BlogContent() {
           author_role: authorData?.role || 'Contributor',
           comment_count: featured.comment_count || 0,
           like_count: featured.like_count || 0,
+          is_admin_author: isAdminAuthor, // ✅ Store admin status
         });
       } else {
         setFeaturedPost(null);
@@ -559,6 +571,10 @@ function BlogContent() {
                     <span className="flex items-center gap-1.5">
                       <User className="h-3.5 w-3.5" />
                       {featuredPost.author_name}
+                      {/* ✅ Admin Verified Badge on Featured Post */}
+                      {featuredPost.is_admin_author && (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-500 fill-emerald-500/20" />
+                      )}
                     </span>
                     <span className="flex items-center gap-1.5">
                       <Calendar className="h-3.5 w-3.5" />
@@ -763,7 +779,7 @@ function BlogContent() {
                   viewMode === 'list' && 'flex flex-col md:flex-row'
                 )}
               >
-                {/* ✅ Cover Image - Only ONE image per card */}
+                {/* Cover Image */}
                 <Link href={`/blog/${post.slug}`} className={cn(
                   'relative overflow-hidden',
                   viewMode === 'list' ? 'md:w-48 md:h-auto h-48 flex-shrink-0' : 'h-48'
@@ -779,20 +795,20 @@ function BlogContent() {
                       <BookOpen className="h-12 w-12 text-primary/30" />
                     </div>
                   )}
-                  {/* ✅ Click indicator overlay */}
+                  {/* Click indicator overlay */}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
                     <div className="bg-white/90 dark:bg-black/80 rounded-full p-2.5 shadow-lg transform scale-90 group-hover:scale-100 transition-transform duration-300">
                       <ExternalLink className="h-5 w-5 text-primary" />
                     </div>
                   </div>
-                  {/* ✅ Read more indicator - subtle arrow */}
+                  {/* Read more indicator */}
                   <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm text-white text-[10px] font-medium px-2.5 py-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center gap-1">
                     Read More
                     <ArrowRight className="h-3 w-3" />
                   </div>
                 </Link>
 
-                {/* ✅ Content - No duplicate images */}
+                {/* Content */}
                 <div className="p-5 flex flex-col flex-1">
                   {/* Category Badge */}
                   {post.category && (
@@ -824,16 +840,20 @@ function BlogContent() {
                     </h3>
                   </Link>
 
-                  {/* Excerpt - Strip images */}
+                  {/* Excerpt */}
                   <p className="text-sm text-muted-foreground line-clamp-2 mb-3 flex-1">
                     {post.excerpt?.replace(/<img[^>]*>/g, '') || 'No excerpt available'}
                   </p>
 
-                  {/* Meta */}
+                  {/* ✅ Meta with Admin Verified Badge */}
                   <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-3 border-t">
                     <span className="flex items-center gap-1.5">
                       <User className="h-3 w-3" />
                       {post.author_name}
+                      {/* ✅ Admin Verified Badge - small icon only */}
+                      {post.is_admin_author && (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 fill-emerald-500/20" />
+                      )}
                     </span>
                     <span className="flex items-center gap-1.5">
                       <Calendar className="h-3 w-3" />
