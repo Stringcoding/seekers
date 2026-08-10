@@ -497,7 +497,7 @@ async function JobFeed({
 
       {transformedJobs.length > 0 ? (
         <div className="space-y-3.5 lg:space-y-4">
-          // app/page.tsx - In the JobFeed component
+          
 
 {transformedJobs.map((job) => (
   <JobCard
