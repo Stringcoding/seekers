@@ -70,23 +70,18 @@ interface TagOption {
   label: string;
 }
 
+interface BlogCategory {
+  id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+}
+
 // =============================================
 // CONSTANTS
 // =============================================
 
-const CATEGORY_OPTIONS = [
-  { value: 'AI Training', label: 'AI Training' },
-  { value: 'Career Guide', label: 'Career Guide' },
-  { value: 'Industry News', label: 'Industry News' },
-  { value: 'Tips & Tricks', label: 'Tips & Tricks' },
-  { value: 'Company Spotlight', label: 'Company Spotlight' },
-  { value: 'Remote Work', label: 'Remote Work' },
-  { value: 'Interviews', label: 'Interviews' },
-  { value: 'AI Safety', label: 'AI Safety' },
-  { value: 'Productivity', label: 'Productivity' },
-  { value: 'Community', label: 'Community' },
-];
-
+// ✅ Only keep TAG_OPTIONS (these are tags, not categories)
 const TAG_OPTIONS: TagOption[] = [
   { value: 'AI Training', label: 'AI Training' },
   { value: 'RLHF', label: 'RLHF' },
@@ -128,12 +123,16 @@ function AdminCreateBlogPostContent() {
     content: '',
     cover_image: null,
     tags: [],
-    category: 'AI Training',
+    category: '',
     meta_description: '',
     read_time: 5,
     is_published: false,
     published_at: null,
   });
+
+  // ✅ NEW: State for categories from database
+  const [blogCategories, setBlogCategories] = useState<BlogCategory[]>([]);
+  const [isLoadingCategories, setIsLoadingCategories] = useState(true);
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -155,6 +154,46 @@ function AdminCreateBlogPostContent() {
       addError('Access denied. Admin privileges required.');
     }
   }, [user, authLoading, isAdmin, router, addError]);
+
+  // ============================================
+  // FETCH CATEGORIES FROM DATABASE
+  // ============================================
+
+  const fetchCategories = useCallback(async () => {
+    if (!isAdmin) return;
+
+    setIsLoadingCategories(true);
+
+    try {
+      const { data, error } = await supabase
+        .from('blog_categories')
+        .select('id, name, slug, is_active')
+        .eq('is_active', true)
+        .order('name', { ascending: true });
+
+      if (error) throw error;
+
+      setBlogCategories(data || []);
+
+      // ✅ Set default category if none selected and categories exist
+      if (data && data.length > 0 && !formData.category) {
+        setFormData(prev => ({ ...prev, category: data[0].name }));
+      }
+
+    } catch (error: any) {
+      console.error('Error fetching blog categories:', error);
+      addError('Failed to load categories');
+    } finally {
+      setIsLoadingCategories(false);
+    }
+  }, [isAdmin, supabase, addError, formData.category]);
+
+  // Fetch categories on mount
+  useEffect(() => {
+    if (isAdmin) {
+      fetchCategories();
+    }
+  }, [isAdmin, fetchCategories]);
 
   // ============================================
   // GENERATE SLUG
@@ -356,7 +395,7 @@ function AdminCreateBlogPostContent() {
       newErrors.content = 'Content should be at least 100 characters';
     }
     if (!formData.category) {
-      newErrors.category = 'Category is required';
+      newErrors.category = 'Please select a category';
     }
     if (formData.meta_description.length > 160) {
       newErrors.meta_description = 'Meta description must be less than 160 characters';
@@ -486,7 +525,7 @@ function AdminCreateBlogPostContent() {
   // LOADING STATE
   // ============================================
 
-  if (authLoading) {
+  if (authLoading || isLoadingCategories) {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
@@ -768,78 +807,85 @@ function AdminCreateBlogPostContent() {
           {/* Sidebar */}
           <div className="space-y-4">
             {/* Publish Settings */}
-<Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
-  <h3 className="font-semibold text-sm mb-3">Publish Settings</h3>
-  <div className="space-y-3">
-    {/* ✅ FIXED: Status is now a selectable dropdown */}
-    <div>
-      <label className="text-xs font-medium text-muted-foreground block mb-1">
-        Status
-      </label>
-      <select
-        value={formData.is_published ? 'published' : 'draft'}
-        onChange={(e) => {
-          const isPublished = e.target.value === 'published';
-          setFormData(prev => ({ 
-            ...prev, 
-            is_published: isPublished,
-            published_at: isPublished ? new Date().toISOString() : null 
-          }));
-        }}
-        disabled={isFormDisabled}
-        className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
-      >
-        <option value="draft">📝 Draft</option>
-        <option value="published">🚀 Published</option>
-      </select>
-    </div>
+            <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
+              <h3 className="font-semibold text-sm mb-3">Publish Settings</h3>
+              <div className="space-y-3">
+                {/* Status */}
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground block mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={formData.is_published ? 'published' : 'draft'}
+                    onChange={(e) => {
+                      const isPublished = e.target.value === 'published';
+                      setFormData(prev => ({ 
+                        ...prev, 
+                        is_published: isPublished,
+                        published_at: isPublished ? new Date().toISOString() : null 
+                      }));
+                    }}
+                    disabled={isFormDisabled}
+                    className="mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer"
+                  >
+                    <option value="draft">📝 Draft</option>
+                    <option value="published">🚀 Published</option>
+                  </select>
+                </div>
 
-    {/* ✅ FIXED: Native HTML select for Category */}
-    <div>
-      <label className="text-xs font-medium text-muted-foreground block mb-1">
-        Category <span className="text-destructive">*</span>
-      </label>
-      <select
-        name="category"
-        value={formData.category}
-        onChange={handleChange}
-        disabled={isFormDisabled}
-        className={cn(
-          'mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer',
-          errors.category && 'border-destructive'
-        )}
-      >
-        {CATEGORY_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      {errors.category && (
-        <p className="text-xs text-destructive mt-1 flex items-center gap-1">
-          <AlertCircle className="h-3 w-3" />
-          {errors.category}
-        </p>
-      )}
-    </div>
+                {/* ✅ FIXED: Category dropdown from database */}
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground block mb-1">
+                    Category <span className="text-destructive">*</span>
+                  </label>
+                  <select
+                    name="category"
+                    value={formData.category}
+                    onChange={handleChange}
+                    disabled={isFormDisabled || blogCategories.length === 0}
+                    className={cn(
+                      'mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer',
+                      errors.category && 'border-destructive'
+                    )}
+                  >
+                    <option value="">Select a category...</option>
+                    {blogCategories.map((category) => (
+                      <option key={category.id} value={category.name}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.category && (
+                    <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      {errors.category}
+                    </p>
+                  )}
+                  {blogCategories.length === 0 && (
+                    <p className="text-xs text-amber-500 mt-1 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      No categories found. Please create a category first.
+                    </p>
+                  )}
+                </div>
 
-    <div>
-      <label className="text-xs font-medium text-muted-foreground block mb-1">
-        Read Time (minutes)
-      </label>
-      <Input
-        name="read_time"
-        type="number"
-        min="1"
-        max="60"
-        value={formData.read_time}
-        onChange={handleChange}
-        disabled={isFormDisabled}
-        className="text-sm"
-      />
-    </div>
-  </div>
-</Card>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground block mb-1">
+                    Read Time (minutes)
+                  </label>
+                  <Input
+                    name="read_time"
+                    type="number"
+                    min="1"
+                    max="60"
+                    value={formData.read_time}
+                    onChange={handleChange}
+                    disabled={isFormDisabled}
+                    className="text-sm"
+                  />
+                </div>
+              </div>
+            </Card>
 
             {/* Cover Image */}
             <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
