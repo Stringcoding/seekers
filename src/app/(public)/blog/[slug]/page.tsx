@@ -29,6 +29,7 @@ import {
   ExternalLink,
   Grid3x3,
   List,
+  CheckCircle2, // ✅ ADDED for verified badge
 } from 'lucide-react';
 
 // ✅ REACT ICONS FOR SOCIAL MEDIA
@@ -91,6 +92,7 @@ interface BlogPost {
   like_count?: number;
   is_saved?: boolean;
   is_liked?: boolean;
+  is_admin_author?: boolean; // ✅ ADDED for admin verification
 }
 
 interface RelatedPost {
@@ -160,7 +162,8 @@ function BlogDetailContent() {
             full_name,
             avatar_url,
             role,
-            bio
+            bio,
+            is_admin
           )
         `)
         .eq('slug', slug)
@@ -177,12 +180,19 @@ function BlogDetailContent() {
 
       // Transform post data
       const profile = postData.profiles || {};
+      
+      // ✅ Check if author is admin
+      const isAdminAuthor = profile.role === 'admin' || 
+                            profile.role === 'Admin' || 
+                            profile.is_admin === true;
+
       const transformedPost: BlogPost = {
         ...postData,
         author_name: profile.full_name || 'Anonymous',
         author_avatar: profile.avatar_url || undefined,
         author_role: profile.role || 'Contributor',
         author_bio: profile.bio || undefined,
+        is_admin_author: isAdminAuthor,
         comment_count: postData.comment_count || 0,
         like_count: postData.like_count || 0,
       };
@@ -383,7 +393,7 @@ function BlogDetailContent() {
   };
 
   // ============================================
-  // ✅ FIXED: HANDLE COMMENT - Auto-approve comments
+  // HANDLE COMMENT
   // ============================================
 
   const handleCommentSubmit = async () => {
@@ -403,15 +413,14 @@ function BlogDetailContent() {
     setIsSubmittingComment(true);
 
     try {
-      // ✅ FIXED: Set is_approved to true for auto-approval
       const { data, error } = await supabase
         .from('blog_comments')
         .insert({
           post_id: post.id,
           user_id: user.id,
           content: commentText.trim(),
-          is_approved: true,  // ✅ Auto-approve comments
-          status: 'approved',  // ✅ Also set status to approved
+          is_approved: true,
+          status: 'approved',
         })
         .select(`
           *,
@@ -606,7 +615,7 @@ function BlogDetailContent() {
             </div>
           )}
 
-          {/* Author Card */}
+          {/* ✅ Author Card with Admin Verified Badge */}
           <div className="flex items-center gap-4 p-4 rounded-xl bg-muted/20 border mb-8">
             <div className="w-12 h-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-lg font-bold text-primary">
               {post.author_avatar ? (
@@ -616,7 +625,16 @@ function BlogDetailContent() {
               )}
             </div>
             <div>
-              <div className="font-semibold text-sm">{post.author_name}</div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-semibold text-sm">{post.author_name}</span>
+                {/* ✅ Admin Verified Badge */}
+                {post.is_admin_author && (
+                  <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20 gap-1">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Verified Admin
+                  </Badge>
+                )}
+              </div>
               <div className="text-xs text-muted-foreground">{post.author_role || 'Contributor'}</div>
               {post.author_bio && (
                 <p className="text-xs text-muted-foreground mt-1">{post.author_bio}</p>
