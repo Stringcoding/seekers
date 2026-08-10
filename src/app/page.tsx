@@ -154,7 +154,7 @@ function buildQueryUrl(
 }
 
 /* ============================================================
-   LOCATION BANNER
+   LOCATION BANNER - COMPRESSED
 ============================================================ */
 
 function LocationBanner({
@@ -166,19 +166,19 @@ function LocationBanner({
   countryFlag: string;
 }) {
   return (
-    <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-primary/15 bg-primary/[0.04] p-5 transition-all duration-300 hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-3.5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
-          <MapPin className="h-5 w-5" />
+    <div className="mt-4 flex flex-col gap-2 rounded-xl border border-primary/15 bg-primary/[0.04] px-4 py-2.5 transition-all duration-300 hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
+          <MapPin className="h-3.5 w-3.5" />
         </div>
 
         <div>
-          <span className="block text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+          <span className="block text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
             Jobs detected for
           </span>
 
-          <span className="mt-0.5 flex items-center gap-2 text-base font-extrabold text-foreground">
-            <span className="text-lg">{countryFlag}</span>
+          <span className="mt-0 flex items-center gap-1.5 text-sm font-extrabold text-foreground">
+            <span className="text-base">{countryFlag}</span>
             {countryName}
           </span>
         </div>
@@ -186,15 +186,14 @@ function LocationBanner({
 
       <Link
         href="/jobs"
-        className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-primary/20 bg-background/80 px-4 py-2.5 text-xs font-bold text-primary transition-all hover:border-primary/40 hover:bg-primary/10 sm:self-auto"
+        className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg border border-primary/20 bg-background/80 px-3 py-1.5 text-[11px] font-bold text-primary transition-all hover:border-primary/40 hover:bg-primary/10 sm:self-auto"
       >
-        <Globe className="h-4 w-4" />
+        <Globe className="h-3.5 w-3.5" />
         Browse all locations
       </Link>
     </div>
   );
 }
-
 /* ============================================================
    JOB FEED SKELETON
 ============================================================ */
@@ -222,39 +221,39 @@ function JobFeedSkeleton() {
 }
 
 /* ============================================================
-   TALENT POOL TEASER
+   TALENT POOL TEASER - COMPRESSED
 ============================================================ */
 
 function TalentPoolTeaser({ count }: { count: number }) {
   return (
-    <section className="border-y border-border/50 bg-muted/[0.18]">
-      <div className="mx-auto max-w-6xl px-4 py-6">
-        <div className="flex flex-col gap-4 rounded-2xl border border-primary/15 bg-primary/[0.035] p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
-              <UserPlus className="h-6 w-6" />
+    <section className="border-y border-border/50 bg-muted/[0.12]">
+      <div className="mx-auto max-w-5xl px-4 py-3">
+        <div className="flex flex-col gap-2 rounded-xl border border-primary/15 bg-primary/[0.035] px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
+              <UserPlus className="h-4 w-4" />
             </div>
 
             <div>
-              <h3 className="text-base font-extrabold text-foreground">
+              <h3 className="text-sm font-extrabold text-foreground">
                 Join the AI Talent Pool
               </h3>
 
-              <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground">
+              <p className="text-[11px] font-medium text-muted-foreground">
                 <span className="font-extrabold text-primary">
                   {count}+
                 </span>{' '}
-                AI specialists already discovered by employers.
+                AI specialists already discovered
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <Link href="/talent-pool">
               <Button
                 variant="outline"
                 size="sm"
-                className="h-10 rounded-xl border-border/70 px-4 text-xs font-bold"
+                className="h-8 rounded-lg border-border/70 px-3 text-[11px] font-bold"
               >
                 Browse Talent
               </Button>
@@ -263,9 +262,9 @@ function TalentPoolTeaser({ count }: { count: number }) {
             <Link href="/dashboard/talent-pool">
               <Button
                 size="sm"
-                className="h-10 rounded-xl bg-primary px-4.5 text-xs font-bold shadow-md shadow-primary/20"
+                className="h-8 rounded-lg bg-primary px-3.5 text-[11px] font-bold shadow-sm shadow-primary/20"
               >
-                <UserPlus className="mr-2 h-4 w-4" />
+                <UserPlus className="mr-1.5 h-3.5 w-3.5" />
                 Join Pool
               </Button>
             </Link>
