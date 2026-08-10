@@ -66,6 +66,8 @@ interface Category {
   slug: string;
   icon: string | null;
   count: number;
+  is_featured: boolean;
+  sort_order: number;
 }
 
 interface Stats {
@@ -944,82 +946,60 @@ export default async function HomePage({
       talentPoolResult.count || 0,
   };
 
-  /* ----------------------------------------------------------
-     CATEGORIES + COUNTS
-  ---------------------------------------------------------- */
+  /* ==========================================================
+     ✅ FIXED: CATEGORIES - LOAD ALL (including 0 jobs)
+     ========================================================== */
 
-  const { data: categoryData } =
-    await supabase
-      .from('job_categories')
-      .select(
-        `
-          category_id,
-          categories (
-            id,
-            name,
-            slug,
-            icon,
-            is_active
-          )
-        `,
-      );
+  // 1. Load ALL categories from the categories table
+  const { data: allCategoriesData } = await supabase
+    .from('categories')
+    .select('id, name, slug, icon, is_featured, sort_order')
+    .eq('is_active', true)
+    .order('is_featured', { ascending: false })
+    .order('sort_order', { ascending: true });
 
-  const categoryCounts: Record<
-    string,
-    number
-  > = {};
+  // 2. Get job counts per category
+  const { data: jobCategoryData } = await supabase
+    .from('job_categories')
+    .select(`
+      category_id,
+      jobs!inner (id)
+    `)
+    .eq('jobs.is_active', true)
+    .eq('jobs.status', 'published')
+    .is('jobs.deleted_at', null);
 
-  const categoryMap: Record<
-    string,
-    Category
-  > = {};
+  // 3. Build job count map
+  const jobCountMap: Record<string, number> = {};
+  jobCategoryData?.forEach((item: any) => {
+    jobCountMap[item.category_id] = (jobCountMap[item.category_id] || 0) + 1;
+  });
 
-  if (categoryData) {
-    categoryData.forEach((item: any) => {
-      const category =
-        item.categories;
+  // 4. Map categories with counts
+  const categories: Category[] = allCategoriesData?.map((cat: any) => ({
+    id: cat.id,
+    name: cat.name,
+    slug: cat.slug,
+    icon: cat.icon || '📋',
+    count: jobCountMap[cat.id] || 0,
+    is_featured: cat.is_featured || false,
+    sort_order: cat.sort_order || 0,
+  })) || [];
 
-      if (
-        category &&
-        category.is_active !== false
-      ) {
-        const categoryId =
-          category.id;
+  // 5. Sort: Featured first, then by sort_order
+  const displayCategories = categories
+    .sort((a, b) => {
+      // Featured first
+      if (a.is_featured && !b.is_featured) return -1;
+      if (!a.is_featured && b.is_featured) return 1;
+      // Then by sort_order
+      return (a.sort_order || 0) - (b.sort_order || 0);
+    })
+    .slice(0, 10);
 
-        categoryCounts[categoryId] =
-          (categoryCounts[
-            categoryId
-          ] || 0) + 1;
-
-        if (!categoryMap[categoryId]) {
-          categoryMap[categoryId] = {
-            id: category.id,
-            name: category.name,
-            slug: category.slug,
-            icon:
-              category.icon || '📋',
-            count: 0,
-          };
-        }
-      }
-    });
-  }
-
-  Object.entries(categoryCounts).forEach(
-    ([id, count]) => {
-      if (categoryMap[id]) {
-        categoryMap[id].count = count;
-      }
-    },
-  );
-
-  const categories =
-    Object.values(categoryMap)
-      .sort(
-        (a, b) =>
-          b.count - a.count,
-      )
-      .slice(0, 10);
+  /* ==========================================================
+     END OF FIXED CATEGORIES SECTION
+     ========================================================== */
 
   /* ----------------------------------------------------------
      VERIFIED COMPANIES + JOB COUNTS
@@ -1350,14 +1330,14 @@ export default async function HomePage({
               </Link>
             </div>
 
-            {/* CATEGORIES */}
+            {/* ✅ FIXED: CATEGORIES - Now using displayCategories */}
             <div className="mt-4 flex items-center gap-2 overflow-x-auto scrollbar-none">
               <span className="mr-1 flex shrink-0 items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
                 <Layers className="h-3.5 w-3.5 text-primary" />
                 Popular
               </span>
 
-              {categories.map(
+              {displayCategories.map(
                 (category) => {
                   const selected =
                     currentCategory ===
