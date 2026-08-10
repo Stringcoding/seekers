@@ -635,11 +635,11 @@ async function JobFeed({
             )}
 
             {/* Category tags */}
-            {job.category.slice(0, 2).map((cat) => (
-              <span key={cat} className="inline-flex items-center rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1 text-xs font-extrabold text-muted-foreground">
-                {cat}
-              </span>
-            ))}
+{job.category.slice(0, 2).map((cat: string) => (
+  <span key={cat} className="inline-flex items-center rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1 text-xs font-extrabold text-muted-foreground">
+    {cat}
+  </span>
+))}
           </div>
 
           {/* Bottom Row: Actions - ✅ No Save button, just "View & Apply" */}
