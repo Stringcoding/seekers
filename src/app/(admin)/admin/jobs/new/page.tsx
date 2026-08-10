@@ -116,6 +116,8 @@ interface Category {
   name: string;
   slug: string;
   icon: string | null;
+  is_featured: boolean;
+  sort_order: number;
 }
 
 interface JobFormData {
@@ -477,12 +479,13 @@ function NewJobPageContent() {
       if (companiesError) throw companiesError;
       setCompanies(companiesData || []);
 
-      // Fetch categories
+      // ✅ FIXED: Fetch categories with is_featured and sort_order
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('categories')
-        .select('id, name, slug, icon')
+        .select('id, name, slug, icon, is_featured, sort_order')
         .eq('is_active', true)
-        .order('name');
+        .order('is_featured', { ascending: false })
+        .order('sort_order', { ascending: true });
 
       if (categoriesError) throw categoriesError;
       setCategories(categoriesData || []);
@@ -601,6 +604,10 @@ function NewJobPageContent() {
 
     if (!formData.employment_type) {
       errors.employment_type = 'Employment type is required';
+    }
+
+    if (formData.category_ids.length === 0) {
+      errors.category_ids = 'Please select at least one category';
     }
 
     if (formData.salary_min && formData.salary_max && formData.salary_min > formData.salary_max) {
@@ -796,6 +803,10 @@ function NewJobPageContent() {
       </div>
     );
   }
+
+  // Separate featured and non-featured categories
+  const featuredCategories = categories.filter(c => c.is_featured);
+  const otherCategories = categories.filter(c => !c.is_featured);
 
   return (
     <TooltipProvider>
@@ -1071,7 +1082,6 @@ function NewJobPageContent() {
                                 Select the organization responsible for publishing this job listing.
                               </p>
                             )}
-                            {/* ✅ NATIVE SELECT - Matching Edit Job style */}
                             <select
                               value={formData.company_id}
                               onChange={(e) => handleFormChange('company_id', e.target.value)}
@@ -1200,7 +1210,6 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Listing Status
                             </label>
-                            {/* ✅ NATIVE SELECT */}
                             <select
                               value={formData.status}
                               onChange={(e) => handleFormChange('status', e.target.value)}
@@ -1284,7 +1293,6 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Employment Type <span className="text-destructive">*</span>
                             </label>
-                            {/* ✅ NATIVE SELECT */}
                             <select
                               value={formData.employment_type}
                               onChange={(e) => handleFormChange('employment_type', e.target.value)}
@@ -1308,7 +1316,6 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Experience Level
                             </label>
-                            {/* ✅ NATIVE SELECT */}
                             <select
                               value={formData.experience_level}
                               onChange={(e) => handleFormChange('experience_level', e.target.value)}
@@ -1449,27 +1456,71 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Job Categories
                             </label>
-                            <div className="flex flex-wrap gap-2 p-4 rounded-2xl bg-background/60 border border-white/10">
-                              {categories.map((category) => {
-                                const isSelected = formData.category_ids.includes(category.id);
-                                return (
-                                  <button
-                                    key={category.id}
-                                    type="button"
-                                    onClick={() => toggleCategory(category.id)}
-                                    className={cn(
-                                      'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 border',
-                                      isSelected
-                                        ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20'
-                                        : 'bg-background/40 hover:bg-muted/40 text-muted-foreground border-white/10 hover:border-white/20'
-                                    )}
-                                  >
-                                    {category.icon && <span>{category.icon}</span>}
-                                    {category.name}
-                                  </button>
-                                );
-                              })}
-                            </div>
+                            
+                            {/* ✅ FIXED: Show Featured Categories first */}
+                            {featuredCategories.length > 0 && (
+                              <div className="mb-3">
+                                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                  <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500/20" />
+                                  Featured Categories
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                  {featuredCategories.map((category) => {
+                                    const isSelected = formData.category_ids.includes(category.id);
+                                    return (
+                                      <button
+                                        key={category.id}
+                                        type="button"
+                                        onClick={() => toggleCategory(category.id)}
+                                        className={cn(
+                                          'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 border',
+                                          isSelected
+                                            ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20'
+                                            : 'bg-background/40 hover:bg-muted/40 text-muted-foreground border-white/10 hover:border-white/20'
+                                        )}
+                                      >
+                                        {category.icon && <span>{category.icon}</span>}
+                                        {category.name}
+                                        {!isSelected && (
+                                          <Badge variant="outline" className="text-[8px] px-1 py-0 bg-amber-500/10 text-amber-500 border-amber-500/20 ml-0.5">
+                                            ⭐
+                                          </Badge>
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* All Other Categories */}
+                            {otherCategories.length > 0 && (
+                              <div>
+                                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">All Categories</p>
+                                <div className="flex flex-wrap gap-2">
+                                  {otherCategories.map((category) => {
+                                    const isSelected = formData.category_ids.includes(category.id);
+                                    return (
+                                      <button
+                                        key={category.id}
+                                        type="button"
+                                        onClick={() => toggleCategory(category.id)}
+                                        className={cn(
+                                          'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 border',
+                                          isSelected
+                                            ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20'
+                                            : 'bg-background/40 hover:bg-muted/40 text-muted-foreground border-white/10 hover:border-white/20'
+                                        )}
+                                      >
+                                        {category.icon && <span>{category.icon}</span>}
+                                        {category.name}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+
                             {formData.category_ids.length > 0 && (
                               <p className="text-xs text-muted-foreground mt-2 font-medium">
                                 ✓ {formData.category_ids.length} category{formData.category_ids.length > 1 ? 'ies' : ''} selected
@@ -1550,7 +1601,6 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Payment Type
                             </label>
-                            {/* ✅ NATIVE SELECT */}
                             <select
                               value={formData.payment_type}
                               onChange={(e) => handleFormChange('payment_type', e.target.value)}
@@ -1568,7 +1618,6 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Project Type
                             </label>
-                            {/* ✅ NATIVE SELECT */}
                             <select
                               value={formData.project_type}
                               onChange={(e) => handleFormChange('project_type', e.target.value)}
@@ -1586,7 +1635,6 @@ function NewJobPageContent() {
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                               Estimated Duration
                             </label>
-                            {/* ✅ NATIVE SELECT */}
                             <select
                               value={formData.duration}
                               onChange={(e) => handleFormChange('duration', e.target.value)}
@@ -1641,7 +1689,6 @@ function NewJobPageContent() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Currency
                           </label>
-                          {/* ✅ NATIVE SELECT */}
                           <select
                             value={formData.salary_currency}
                             onChange={(e) => handleFormChange('salary_currency', e.target.value)}
@@ -1699,7 +1746,6 @@ function NewJobPageContent() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Pay Period / Type
                           </label>
-                          {/* ✅ NATIVE SELECT */}
                           <select
                             value={formData.salary_type}
                             onChange={(e) => handleFormChange('salary_type', e.target.value)}
@@ -1735,7 +1781,6 @@ function NewJobPageContent() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Minimum Education Level
                           </label>
-                          {/* ✅ NATIVE SELECT */}
                           <select
                             value={formData.min_education}
                             onChange={(e) => handleFormChange('min_education', e.target.value)}
@@ -1754,7 +1799,6 @@ function NewJobPageContent() {
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
                             Team Size
                           </label>
-                          {/* ✅ NATIVE SELECT */}
                           <select
                             value={formData.team_size}
                             onChange={(e) => handleFormChange('team_size', e.target.value)}
