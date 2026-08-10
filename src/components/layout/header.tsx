@@ -135,19 +135,13 @@ export const Header = () => {
               href="/"
               className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
             >
+              {/* ✅ REPLACED: Logo with SVG */}
               <div className="relative flex items-center justify-center">
-                <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-gradient-to-tr from-primary via-primary/90 to-blue-600 flex items-center justify-center shadow-lg shadow-primary/25 group-hover:scale-105 transition-transform">
-                  <Sparkles className="h-4 w-4 text-primary-foreground" />
-                </div>
-                <div className="absolute inset-0 rounded-xl bg-primary/20 animate-ping pointer-events-none opacity-20" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-base md:text-lg font-extrabold tracking-tight text-foreground leading-none font-heading">
-                  AI<span className="text-primary">Seeker</span>
-                </span>
-                <span className="text-[9px] md:text-[10px] font-semibold text-muted-foreground tracking-widest uppercase mt-0.5">
-                  Job Portal
-                </span>
+                <img 
+                  src="/logoseeker.svg" 
+                  alt="AI Seeker Logo" 
+                  className="h-9 w-auto md:h-10 lg:h-11 object-contain transition-transform group-hover:scale-105"
+                />
               </div>
             </Link>
 
