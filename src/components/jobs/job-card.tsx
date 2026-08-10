@@ -1,4 +1,5 @@
-// app/components/jobs/job-card.tsx
+// components/jobs/job-card.tsx
+
 'use client';
 
 import { useState } from 'react';
@@ -165,13 +166,6 @@ export const JobCard = ({
     }
   };
 
-  // Handle apply action
-  const handleApply = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    onApply?.();
-  };
-
   // Handle preview action
   const handlePreview = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -200,7 +194,7 @@ export const JobCard = ({
   };
 
   // ============================================
-  // GRID VIEW - Matching Homepage Style
+  // GRID VIEW
   // ============================================
   if (viewMode === 'grid') {
     return (
@@ -213,7 +207,7 @@ export const JobCard = ({
           "group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-4.5 sm:p-5 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5",
           className
         )}>
-          {/* Blue accent line - matches homepage */}
+          {/* Blue accent line */}
           <div className="absolute inset-y-0 left-0 w-1 bg-primary opacity-0 transition-opacity group-hover:opacity-100" />
 
           <div className="flex items-start justify-between gap-4 pl-1">
@@ -328,15 +322,15 @@ export const JobCard = ({
             )}
           </div>
 
-          {/* MOBILE APPLY */}
+          {/* MOBILE APPLY - Fixed */}
           <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-3 sm:hidden">
             <span className="text-xs font-medium text-muted-foreground">
               {job.isRemote ? 'Remote opportunity' : job.location || 'On-site opportunity'}
             </span>
-            <span className="inline-flex items-center gap-1 text-xs font-black text-primary">
+            <Link href={`/jobs/${job.slug}`} className="inline-flex items-center gap-1 text-xs font-black text-primary hover:underline">
               View & Apply
               <ArrowRight className="h-3.5 w-3.5" />
-            </span>
+            </Link>
           </div>
         </article>
       </Link>
@@ -344,7 +338,7 @@ export const JobCard = ({
   }
 
   // ============================================
-  // LIST VIEW - Matching Homepage Style (flattened)
+  // LIST VIEW
   // ============================================
   return (
     <Link
@@ -532,14 +526,16 @@ export const JobCard = ({
                 )}
               </button>
 
-              <Button
-                size="sm"
-                onClick={handleApply}
-                className="rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 transition-all"
-              >
-                Apply
-                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-              </Button>
+              {/* ✅ FIXED: Apply button navigates to job detail */}
+              <Link href={`/jobs/${job.slug}`} onClick={(e) => e.stopPropagation()}>
+                <Button
+                  size="sm"
+                  className="rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 transition-all cursor-pointer"
+                >
+                  Apply
+                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                </Button>
+              </Link>
             </div>
           </div>
         </div>
