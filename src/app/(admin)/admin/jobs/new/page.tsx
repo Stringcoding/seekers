@@ -488,6 +488,8 @@ function NewJobPageContent() {
         .order('sort_order', { ascending: true });
 
       if (categoriesError) throw categoriesError;
+      
+      console.log('📋 Categories loaded:', categoriesData?.length || 0);
       setCategories(categoriesData || []);
 
     } catch (error: any) {
@@ -565,12 +567,25 @@ function NewJobPageContent() {
   };
 
   const toggleCategory = (categoryId: string) => {
-    setFormData(prev => ({
-      ...prev,
-      category_ids: prev.category_ids.includes(categoryId)
+    setFormData(prev => {
+      const newIds = prev.category_ids.includes(categoryId)
         ? prev.category_ids.filter(id => id !== categoryId)
-        : [...prev.category_ids, categoryId]
-    }));
+        : [...prev.category_ids, categoryId];
+      
+      // ✅ Debug log
+      console.log('🔄 Selected category IDs:', newIds);
+      console.log('🔄 Selected count:', newIds.length);
+      
+      return {
+        ...prev,
+        category_ids: newIds
+      };
+    });
+    
+    // Clear error when a category is selected
+    if (formErrors.category_ids) {
+      setFormErrors(prev => ({ ...prev, category_ids: '' }));
+    }
   };
 
   const toggleHelp = (field: string) => {
@@ -606,6 +621,7 @@ function NewJobPageContent() {
       errors.employment_type = 'Employment type is required';
     }
 
+    // ✅ FIXED: Category validation
     if (formData.category_ids.length === 0) {
       errors.category_ids = 'Please select at least one category';
     }
@@ -616,16 +632,32 @@ function NewJobPageContent() {
     }
 
     setFormErrors(errors);
+    
+    // ✅ Log errors for debugging
+    if (Object.keys(errors).length > 0) {
+      console.log('❌ Form validation errors:', errors);
+    } else {
+      console.log('✅ Form validation passed');
+    }
+    
     return Object.keys(errors).length === 0;
   };
 
   // ============================================
-  // SUBMIT JOB - FIXED: Removed RPC calls
+  // SUBMIT JOB - FIXED WITH DEBUGGING
   // ============================================
 
   const submitJob = async (data: JobFormData, publish: boolean = false) => {
     const status = publish ? 'published' : 'draft';
     const submitData = { ...data, status };
+
+    // ✅ Log the data being submitted
+    console.log('📋 Submitting job with:', {
+      title: submitData.title,
+      category_ids: submitData.category_ids,
+      category_ids_length: submitData.category_ids.length,
+      categories: submitData.category,
+    });
 
     if (!validateForm()) {
       addError('Please fix the errors before submitting');
@@ -635,7 +667,7 @@ function NewJobPageContent() {
     setIsSubmitting(true);
 
     try {
-      // ✅ Check if slug exists using direct query (removed RPC)
+      // ✅ Check if slug exists using direct query
       const { data: existing, error: checkError } = await supabase
         .from('jobs')
         .select('slug')
@@ -688,6 +720,9 @@ function NewJobPageContent() {
         applications_count: 0,
       };
 
+      // ✅ Log the job data being inserted
+      console.log('📝 Job data to insert:', jobData);
+
       const { data: result, error } = await supabase
         .from('jobs')
         .insert(jobData)
@@ -695,31 +730,41 @@ function NewJobPageContent() {
         .single();
 
       if (error) {
-        console.error('Supabase error:', error);
+        console.error('❌ Supabase error:', error);
         throw error;
       }
 
-      // Link categories
+      console.log('✅ Job created with ID:', result.id);
+
+      // ✅ Link categories
       if (submitData.category_ids.length > 0 && result) {
         const categoryLinks = submitData.category_ids.map(categoryId => ({
           job_id: result.id,
           category_id: categoryId
         }));
 
+        console.log('🔗 Linking categories:', categoryLinks);
+
         const { error: categoryError } = await supabase
           .from('job_categories')
           .insert(categoryLinks);
 
         if (categoryError) {
-          console.warn('Category linking error:', categoryError);
+          console.error('❌ Category linking error:', categoryError);
+          // ✅ Don't throw, just warn - the job was created
+          addError('Job created but categories failed to link. Please edit the job to add categories.');
+        } else {
+          console.log('✅ Categories linked successfully!');
         }
+      } else {
+        console.warn('⚠️ No categories to link. category_ids:', submitData.category_ids);
       }
 
       addSuccess(`✅ Job ${status === 'published' ? 'published' : 'created as draft'} successfully!`);
       router.push('/admin/jobs');
 
     } catch (error: any) {
-      console.error('Error creating job:', error);
+      console.error('❌ Error creating job:', error);
 
       let errorMessage = 'Failed to create job';
       if (error.code === '23505') {
@@ -735,7 +780,7 @@ function NewJobPageContent() {
   };
 
   // ============================================
-  // HANDLE SUBMIT - FIXED: Proper form submission
+  // HANDLE SUBMIT
   // ============================================
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -745,14 +790,17 @@ function NewJobPageContent() {
   };
 
   // ============================================
-  // HANDLE SAVE DRAFT - FIXED: No setTimeout hack
+  // HANDLE SAVE DRAFT
   // ============================================
 
   const handleSaveDraft = async () => {
-    // Update status to draft and submit
     const draftData = { ...formData, status: 'draft' };
     await submitJob(draftData, false);
   };
+
+  // Separate featured and non-featured categories
+  const featuredCategories = categories.filter(c => c.is_featured);
+  const otherCategories = categories.filter(c => !c.is_featured);
 
   // Loading state
   if (isLoading || authLoading) {
@@ -803,10 +851,6 @@ function NewJobPageContent() {
       </div>
     );
   }
-
-  // Separate featured and non-featured categories
-  const featuredCategories = categories.filter(c => c.is_featured);
-  const otherCategories = categories.filter(c => !c.is_featured);
 
   return (
     <TooltipProvider>
@@ -1454,17 +1498,25 @@ function NewJobPageContent() {
 
                           <div>
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-2">
-                              Job Categories
+                              Job Categories <span className="text-destructive">*</span>
                             </label>
                             
-                            {/* ✅ FIXED: Show Featured Categories first */}
+                            {/* ✅ Show error if no category selected */}
+                            {formErrors.category_ids && (
+                              <p className="text-xs text-destructive mt-1 flex items-center gap-1 font-medium">
+                                <AlertCircle className="h-3.5 w-3.5" />
+                                {formErrors.category_ids}
+                              </p>
+                            )}
+                            
+                            {/* ✅ Featured Categories */}
                             {featuredCategories.length > 0 && (
                               <div className="mb-3">
                                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
                                   <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500/20" />
                                   Featured Categories
                                 </p>
-                                <div className="flex flex-wrap gap-2">
+                                <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-muted/10 border border-border/30">
                                   {featuredCategories.map((category) => {
                                     const isSelected = formData.category_ids.includes(category.id);
                                     return (
@@ -1475,17 +1527,13 @@ function NewJobPageContent() {
                                         className={cn(
                                           'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 border',
                                           isSelected
-                                            ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20'
-                                            : 'bg-background/40 hover:bg-muted/40 text-muted-foreground border-white/10 hover:border-white/20'
+                                            ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20 ring-2 ring-primary/30'
+                                            : 'bg-background/60 hover:bg-muted/40 text-muted-foreground border-border/50 hover:border-primary/30'
                                         )}
                                       >
                                         {category.icon && <span>{category.icon}</span>}
                                         {category.name}
-                                        {!isSelected && (
-                                          <Badge variant="outline" className="text-[8px] px-1 py-0 bg-amber-500/10 text-amber-500 border-amber-500/20 ml-0.5">
-                                            ⭐
-                                          </Badge>
-                                        )}
+                                        {isSelected && <Check className="h-3 w-3 ml-0.5" />}
                                       </button>
                                     );
                                   })}
@@ -1493,11 +1541,11 @@ function NewJobPageContent() {
                               </div>
                             )}
 
-                            {/* All Other Categories */}
+                            {/* ✅ All Other Categories */}
                             {otherCategories.length > 0 && (
                               <div>
                                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">All Categories</p>
-                                <div className="flex flex-wrap gap-2">
+                                <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-muted/10 border border-border/30">
                                   {otherCategories.map((category) => {
                                     const isSelected = formData.category_ids.includes(category.id);
                                     return (
@@ -1508,12 +1556,13 @@ function NewJobPageContent() {
                                         className={cn(
                                           'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 border',
                                           isSelected
-                                            ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20'
-                                            : 'bg-background/40 hover:bg-muted/40 text-muted-foreground border-white/10 hover:border-white/20'
+                                            ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20 ring-2 ring-primary/30'
+                                            : 'bg-background/60 hover:bg-muted/40 text-muted-foreground border-border/50 hover:border-primary/30'
                                         )}
                                       >
                                         {category.icon && <span>{category.icon}</span>}
                                         {category.name}
+                                        {isSelected && <Check className="h-3 w-3 ml-0.5" />}
                                       </button>
                                     );
                                   })}
@@ -1522,8 +1571,9 @@ function NewJobPageContent() {
                             )}
 
                             {formData.category_ids.length > 0 && (
-                              <p className="text-xs text-muted-foreground mt-2 font-medium">
-                                ✓ {formData.category_ids.length} category{formData.category_ids.length > 1 ? 'ies' : ''} selected
+                              <p className="text-xs text-emerald-500 mt-2 font-medium flex items-center gap-1">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {formData.category_ids.length} category{formData.category_ids.length > 1 ? 'ies' : ''} selected
                               </p>
                             )}
                           </div>
