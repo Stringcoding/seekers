@@ -447,7 +447,7 @@ async function JobFeed({
       isRemote: job.is_remote || false,
       isUrgent: job.is_urgent || false,
       experienceLevel: undefined,
-      saved: false,
+      // ✅ REMOVED: saved: false - No save icon on homepage
     };
   };
 
@@ -503,6 +503,7 @@ async function JobFeed({
               job={job}
               viewMode="list"
               className="shadow-sm lg:rounded-2xl lg:shadow-[0_8px_30px_rgba(0,0,0,0.035)] lg:transition-all lg:hover:-translate-y-0.5 lg:hover:shadow-lg"
+              // ✅ REMOVED: onSave prop - No save icon on homepage
             />
           ))}
         </div>
