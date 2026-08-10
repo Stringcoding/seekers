@@ -497,15 +497,17 @@ async function JobFeed({
 
       {transformedJobs.length > 0 ? (
         <div className="space-y-3.5 lg:space-y-4">
-          {transformedJobs.map((job) => (
-            <JobCard
-              key={job.id}
-              job={job}
-              viewMode="list"
-              className="shadow-sm lg:rounded-2xl lg:shadow-[0_8px_30px_rgba(0,0,0,0.035)] lg:transition-all lg:hover:-translate-y-0.5 lg:hover:shadow-lg"
-              // ✅ REMOVED: onSave prop - No save icon on homepage
-            />
-          ))}
+          // app/page.tsx - In the JobFeed component
+
+{transformedJobs.map((job) => (
+  <JobCard
+    key={job.id}
+    job={job}
+    viewMode="list"
+    className="shadow-sm lg:rounded-2xl lg:shadow-[0_8px_30px_rgba(0,0,0,0.035)] lg:transition-all lg:hover:-translate-y-0.5 lg:hover:shadow-lg"
+    showSave={false} // ✅ Hide save button on homepage
+  />
+))}
         </div>
       ) : (
         <div className="rounded-2xl border border-border/60 bg-card p-12 text-center lg:p-16">
