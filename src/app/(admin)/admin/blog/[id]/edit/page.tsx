@@ -37,13 +37,6 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -80,23 +73,18 @@ interface TagOption {
   label: string;
 }
 
+interface BlogCategory {
+  id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+}
+
 // =============================================
 // CONSTANTS
 // =============================================
 
-const CATEGORY_OPTIONS = [
-  { value: 'AI Training', label: 'AI Training' },
-  { value: 'Career Guide', label: 'Career Guide' },
-  { value: 'Industry News', label: 'Industry News' },
-  { value: 'Tips & Tricks', label: 'Tips & Tricks' },
-  { value: 'Company Spotlight', label: 'Company Spotlight' },
-  { value: 'Remote Work', label: 'Remote Work' },
-  { value: 'Interviews', label: 'Interviews' },
-  { value: 'AI Safety', label: 'AI Safety' },
-  { value: 'Productivity', label: 'Productivity' },
-  { value: 'Community', label: 'Community' },
-];
-
+// ✅ Only keep TAG_OPTIONS (these are tags, not categories)
 const TAG_OPTIONS: TagOption[] = [
   { value: 'AI Training', label: 'AI Training' },
   { value: 'RLHF', label: 'RLHF' },
@@ -141,12 +129,16 @@ function AdminEditBlogPostContent() {
     content: '',
     cover_image: null,
     tags: [],
-    category: 'AI Training',
+    category: '',
     meta_description: '',
     read_time: 5,
     is_published: false,
     published_at: null,
   });
+
+  // ✅ NEW: State for categories from database
+  const [blogCategories, setBlogCategories] = useState<BlogCategory[]>([]);
+  const [isLoadingCategories, setIsLoadingCategories] = useState(true);
 
   const [originalPost, setOriginalPost] = useState<FormData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -172,6 +164,33 @@ function AdminEditBlogPostContent() {
       addError('Access denied. Admin privileges required.');
     }
   }, [user, authLoading, isAdmin, router, addError]);
+
+  // ============================================
+  // FETCH CATEGORIES FROM DATABASE
+  // ============================================
+
+  const fetchCategories = useCallback(async () => {
+    if (!isAdmin) return;
+
+    setIsLoadingCategories(true);
+
+    try {
+      const { data, error } = await supabase
+        .from('blog_categories')
+        .select('id, name, slug, is_active')
+        .eq('is_active', true)
+        .order('name', { ascending: true });
+
+      if (error) throw error;
+
+      setBlogCategories(data || []);
+    } catch (error: any) {
+      console.error('Error fetching blog categories:', error);
+      addError('Failed to load categories');
+    } finally {
+      setIsLoadingCategories(false);
+    }
+  }, [isAdmin, supabase, addError]);
 
   // ============================================
   // FETCH POST
@@ -202,7 +221,7 @@ function AdminEditBlogPostContent() {
         content: data.content || '',
         cover_image: data.cover_image || null,
         tags: data.tags || [],
-        category: data.category || 'AI Training',
+        category: data.category || '',
         meta_description: data.meta_description || '',
         read_time: data.read_time || 5,
         is_published: data.is_published || false,
@@ -223,11 +242,13 @@ function AdminEditBlogPostContent() {
     }
   }, [postId, supabase, addError, router]);
 
+  // Fetch categories and post on mount
   useEffect(() => {
     if (postId && isAdmin) {
+      fetchCategories();
       fetchPost();
     }
-  }, [postId, isAdmin, fetchPost]);
+  }, [postId, isAdmin, fetchCategories, fetchPost]);
 
   // ============================================
   // GENERATE SLUG
@@ -417,7 +438,7 @@ function AdminEditBlogPostContent() {
       newErrors.content = 'Content should be at least 100 characters';
     }
     if (!formData.category) {
-      newErrors.category = 'Category is required';
+      newErrors.category = 'Please select a category';
     }
     if (formData.meta_description.length > 160) {
       newErrors.meta_description = 'Meta description must be less than 160 characters';
@@ -628,7 +649,7 @@ function AdminEditBlogPostContent() {
   // LOADING STATE
   // ============================================
 
-  if (isLoading || authLoading) {
+  if (isLoading || isLoadingCategories || authLoading) {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
@@ -963,36 +984,43 @@ function AdminEditBlogPostContent() {
                     </p>
                   )}
                 </div>
+
+                {/* ✅ FIXED: Category dropdown from database */}
                 <div>
                   <label className="text-xs font-medium text-muted-foreground block mb-1">
                     Category <span className="text-destructive">*</span>
                   </label>
-                  <Select
+                  <select
+                    name="category"
                     value={formData.category}
-                    onValueChange={(value) => {
-                      setFormData(prev => ({ ...prev, category: value }));
-                      setHasChanges(true);
-                    }}
-                    disabled={isFormDisabled}
+                    onChange={handleChange}
+                    disabled={isFormDisabled || blogCategories.length === 0}
+                    className={cn(
+                      'mt-1.5 w-full h-12 rounded-xl bg-background/50 border border-white/10 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer',
+                      errors.category && 'border-destructive'
+                    )}
                   >
-                    <SelectTrigger className={cn(errors.category && 'border-destructive')}>
-                      <SelectValue placeholder="Select category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CATEGORY_OPTIONS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <option value="">Select a category...</option>
+                    {blogCategories.map((category) => (
+                      <option key={category.id} value={category.name}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
                   {errors.category && (
                     <p className="text-xs text-destructive mt-1 flex items-center gap-1">
                       <AlertCircle className="h-3 w-3" />
                       {errors.category}
                     </p>
                   )}
+                  {blogCategories.length === 0 && (
+                    <p className="text-xs text-amber-500 mt-1 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      No categories found. Please create a category first.
+                    </p>
+                  )}
                 </div>
+
                 <div>
                   <label className="text-xs font-medium text-muted-foreground block mb-1">
                     Read Time (minutes)
@@ -1014,8 +1042,7 @@ function AdminEditBlogPostContent() {
             {/* Cover Image */}
             <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
               <h3 className="font-semibold text-sm mb-3">Cover Image</h3>
-              <div
-                className={cn(
+              <div                className={cn(
                   'relative border-2 border-dashed rounded-lg p-4 text-center transition-all cursor-pointer',
                   coverImagePreview
                     ? 'border-primary/50 bg-primary/5'
