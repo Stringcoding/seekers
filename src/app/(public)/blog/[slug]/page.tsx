@@ -80,7 +80,7 @@ interface BlogPost {
   updated_at: string;
   tags: string[];
   category: string;
-  post_type: 'blog' | 'guide' | 'case_study' | 'news'; // ✅ ADDED: post_type
+  post_type: 'blog' | 'guide' | 'case_study' | 'news';
   meta_description: string | null;
   featured_image_alt: string | null;
   author_name?: string;
@@ -152,7 +152,6 @@ function BlogDetailContent() {
 
     try {
       // 1. Fetch post with author
-      // ✅ FIXED: Added post_type filter
       const { data: postData, error: postError } = await supabase
         .from('blog_posts')
         .select(`
@@ -166,7 +165,7 @@ function BlogDetailContent() {
         `)
         .eq('slug', slug)
         .eq('is_published', true)
-        .eq('post_type', 'blog') // ✅ ONLY blog posts
+        .eq('post_type', 'blog')
         .single();
 
       if (postError) throw postError;
@@ -226,13 +225,12 @@ function BlogDetailContent() {
       }
 
       // 4. Fetch related posts (same tags)
-      // ✅ FIXED: Added post_type filter
       if (postData.tags && postData.tags.length > 0) {
         const { data: relatedData, error: relatedError } = await supabase
           .from('blog_posts')
           .select('id, slug, title, excerpt, cover_image, published_at, views, read_time, tags')
           .eq('is_published', true)
-          .eq('post_type', 'blog') // ✅ ONLY blog posts
+          .eq('post_type', 'blog')
           .neq('id', postData.id)
           .contains('tags', postData.tags.slice(0, 2))
           .limit(3)
@@ -385,7 +383,7 @@ function BlogDetailContent() {
   };
 
   // ============================================
-  // HANDLE COMMENT
+  // ✅ FIXED: HANDLE COMMENT - Auto-approve comments
   // ============================================
 
   const handleCommentSubmit = async () => {
@@ -405,13 +403,15 @@ function BlogDetailContent() {
     setIsSubmittingComment(true);
 
     try {
+      // ✅ FIXED: Set is_approved to true for auto-approval
       const { data, error } = await supabase
         .from('blog_comments')
         .insert({
           post_id: post.id,
           user_id: user.id,
           content: commentText.trim(),
-          is_approved: true,
+          is_approved: true,  // ✅ Auto-approve comments
+          status: 'approved',  // ✅ Also set status to approved
         })
         .select(`
           *,
