@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   Search,
   Calendar,
@@ -33,6 +32,8 @@ import {
   Zap,
   Flame,
   Star,
+  ArrowRight,
+  ExternalLink,
 } from 'lucide-react';
 import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
@@ -51,7 +52,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-// ✅ ADDED: Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
@@ -461,18 +461,6 @@ function BlogContent() {
   };
 
   // ============================================
-  // FORMAT DATE
-  // ============================================
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  };
-
-  // ============================================
   // LOADING STATE
   // ============================================
 
@@ -565,7 +553,7 @@ function BlogContent() {
                     {featuredPost.title}
                   </h2>
                   <p className="text-sm text-muted-foreground line-clamp-3">
-                    {featuredPost.excerpt}
+                    {featuredPost.excerpt?.replace(/<img[^>]*>/g, '') || 'No excerpt available'}
                   </p>
                   <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1.5">
@@ -584,6 +572,10 @@ function BlogContent() {
                       <Eye className="h-3.5 w-3.5" />
                       {featuredPost.views} views
                     </span>
+                    <span className="flex items-center gap-1.5">
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      {featuredPost.comment_count || 0} comments
+                    </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {featuredPost.tags?.slice(0, 3).map((tag) => (
@@ -592,19 +584,26 @@ function BlogContent() {
                       </Badge>
                     ))}
                   </div>
+                  <div className="flex items-center gap-2 pt-2">
+                    <span className="text-xs font-medium text-primary flex items-center gap-1">
+                      Read Full Article
+                      <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                    </span>
+                  </div>
                 </div>
                 <div className="relative aspect-video md:aspect-auto rounded-xl overflow-hidden bg-muted/20">
                   {featuredPost.cover_image ? (
                     <img
                       src={featuredPost.cover_image}
                       alt={featuredPost.featured_image_alt || featuredPost.title}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-primary/5">
                       <BookOpen className="h-16 w-16 text-primary/30" />
                     </div>
                   )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
               </div>
             </div>
@@ -644,7 +643,7 @@ function BlogContent() {
 
             {/* Actions */}
             <div className="flex items-center gap-2 w-full md:w-auto justify-end">
-              {/* ✅ NATIVE HTML SELECT: Category Filter */}
+              {/* Native HTML Select: Category */}
               <select
                 value={selectedCategory}
                 onChange={(e) => {
@@ -660,7 +659,7 @@ function BlogContent() {
                 ))}
               </select>
 
-              {/* ✅ NATIVE HTML SELECT: Sort */}
+              {/* Native HTML Select: Sort */}
               <select
                 value={selectedSort}
                 onChange={(e) => {
@@ -750,126 +749,163 @@ function BlogContent() {
       </section>
 
       {/* Blog Posts Grid */}
-<section className="container mx-auto px-4 py-8 max-w-6xl">
-  {posts.length > 0 ? (
-    <div className={cn(
-      'grid gap-6',
-      viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
-    )}>
-      {posts.map((post) => (
-        <div
-          key={post.id}
-          className={cn(
-            'group bg-background rounded-xl border hover:border-primary/40 transition-all hover:shadow-lg overflow-hidden',
-            viewMode === 'list' && 'flex flex-col md:flex-row'
-          )}
-        >
-          {/* ✅ Cover Image - Only show this */}
-          <Link href={`/blog/${post.slug}`} className={cn(
-            'relative overflow-hidden',
-            viewMode === 'list' ? 'md:w-48 md:h-auto h-48 flex-shrink-0' : 'h-48'
+      <section className="container mx-auto px-4 py-8 max-w-6xl">
+        {posts.length > 0 ? (
+          <div className={cn(
+            'grid gap-6',
+            viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
           )}>
-            {post.cover_image ? (
-              <img
-                src={post.cover_image}
-                alt={post.featured_image_alt || post.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-              />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
-                <BookOpen className="h-12 w-12 text-primary/30" />
-              </div>
-            )}
-          </Link>
-
-          {/* ✅ Content - No image here, only text */}
-          <div className="p-5 flex flex-col flex-1">
-            {/* Tags */}
-            {post.tags && post.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mb-3">
-                {post.tags.slice(0, 2).map((tag) => (
-                  <Badge key={tag} variant="secondary" className="text-[10px]">
-                    {tag}
-                  </Badge>
-                ))}
-                {post.tags.length > 2 && (
-                  <Badge variant="secondary" className="text-[10px]">
-                    +{post.tags.length - 2}
-                  </Badge>
+            {posts.map((post) => (
+              <div
+                key={post.id}
+                className={cn(
+                  'group bg-background rounded-xl border hover:border-primary/40 hover:shadow-lg transition-all duration-300 overflow-hidden',
+                  viewMode === 'list' && 'flex flex-col md:flex-row'
                 )}
-              </div>
-            )}
-
-            {/* ✅ Title */}
-            <Link href={`/blog/${post.slug}`}>
-              <h3 className="text-lg font-bold group-hover:text-primary transition-colors line-clamp-2 mb-2">
-                {post.title}
-              </h3>
-            </Link>
-
-            {/* ✅ Excerpt - Strip any images from excerpt */}
-            <p className="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">
-              {post.excerpt?.replace(/<img[^>]*>/g, '') || 'No excerpt available'}
-            </p>
-
-            {/* Meta */}
-            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-3 border-t">
-              <span className="flex items-center gap-1.5">
-                <User className="h-3.5 w-3.5" />
-                {post.author_name}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5" />
-                {post.published_at && getTimeAgo(post.published_at)}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5" />
-                {post.read_time || 5} min
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Eye className="h-3.5 w-3.5" />
-                {post.views}
-              </span>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center justify-between mt-3 pt-3 border-t">
-              <Link href={`/blog/${post.slug}`}>
-                <Button variant="ghost" size="sm" className="text-xs gap-1 h-8">
-                  Read More
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
-
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => handleShare(post)}
-                  className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                  aria-label="Share"
-                >
-                  <Share2 className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => toggleSavePost(post.id)}
-                  className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                  aria-label={savedPosts.has(post.id) ? 'Unsave' : 'Save'}
-                >
-                  {savedPosts.has(post.id) ? (
-                    <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+              >
+                {/* ✅ Cover Image - Only ONE image per card */}
+                <Link href={`/blog/${post.slug}`} className={cn(
+                  'relative overflow-hidden',
+                  viewMode === 'list' ? 'md:w-48 md:h-auto h-48 flex-shrink-0' : 'h-48'
+                )}>
+                  {post.cover_image ? (
+                    <img
+                      src={post.cover_image}
+                      alt={post.featured_image_alt || post.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
                   ) : (
-                    <Star className="h-4 w-4" />
+                    <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
+                      <BookOpen className="h-12 w-12 text-primary/30" />
+                    </div>
                   )}
-                </button>
+                  {/* ✅ Click indicator overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+                    <div className="bg-white/90 dark:bg-black/80 rounded-full p-2.5 shadow-lg transform scale-90 group-hover:scale-100 transition-transform duration-300">
+                      <ExternalLink className="h-5 w-5 text-primary" />
+                    </div>
+                  </div>
+                  {/* ✅ Read more indicator - subtle arrow */}
+                  <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm text-white text-[10px] font-medium px-2.5 py-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center gap-1">
+                    Read More
+                    <ArrowRight className="h-3 w-3" />
+                  </div>
+                </Link>
+
+                {/* ✅ Content - No duplicate images */}
+                <div className="p-5 flex flex-col flex-1">
+                  {/* Category Badge */}
+                  {post.category && (
+                    <Badge variant="outline" className="text-[10px] mb-2 self-start border-primary/30 text-primary">
+                      {post.category}
+                    </Badge>
+                  )}
+
+                  {/* Tags */}
+                  {post.tags && post.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {post.tags.slice(0, 2).map((tag) => (
+                        <Badge key={tag} variant="secondary" className="text-[9px]">
+                          {tag}
+                        </Badge>
+                      ))}
+                      {post.tags.length > 2 && (
+                        <Badge variant="secondary" className="text-[9px]">
+                          +{post.tags.length - 2}
+                        </Badge>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Title */}
+                  <Link href={`/blog/${post.slug}`}>
+                    <h3 className="text-lg font-bold group-hover:text-primary transition-colors line-clamp-2 mb-2">
+                      {post.title}
+                    </h3>
+                  </Link>
+
+                  {/* Excerpt - Strip images */}
+                  <p className="text-sm text-muted-foreground line-clamp-2 mb-3 flex-1">
+                    {post.excerpt?.replace(/<img[^>]*>/g, '') || 'No excerpt available'}
+                  </p>
+
+                  {/* Meta */}
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-3 border-t">
+                    <span className="flex items-center gap-1.5">
+                      <User className="h-3 w-3" />
+                      {post.author_name}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Calendar className="h-3 w-3" />
+                      {post.published_at && getTimeAgo(post.published_at)}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="h-3 w-3" />
+                      {post.read_time || 5}m
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <MessageSquare className="h-3 w-3" />
+                      {post.comment_count || 0}
+                    </span>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center justify-between mt-3 pt-3 border-t">
+                    <Link href={`/blog/${post.slug}`}>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        className="text-xs gap-1 h-8 hover:text-primary group-hover:gap-2 transition-all"
+                      >
+                        Read More
+                        <ChevronRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
+                      </Button>
+                    </Link>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => handleShare(post)}
+                        className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        aria-label="Share"
+                      >
+                        <Share2 className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => toggleSavePost(post.id)}
+                        className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        aria-label={savedPosts.has(post.id) ? 'Unsave' : 'Save'}
+                      >
+                        {savedPosts.has(post.id) ? (
+                          <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                        ) : (
+                          <Star className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
+            ))}
           </div>
-        </div>
-      ))}
-    </div>
-  ) : (
-    // ... empty state
-  )}
-</section>
+        ) : (
+          <div className="text-center py-16 border rounded-xl bg-muted/10">
+            <BookOpen className="h-12 w-12 mx-auto text-muted-foreground/60 mb-4" />
+            <h3 className="text-lg font-semibold mb-2">No articles found</h3>
+            <p className="text-sm text-muted-foreground max-w-md mx-auto mb-6">
+              {searchQuery || selectedCategory !== 'All'
+                ? "We couldn't find any articles matching your criteria. Try adjusting your filters."
+                : "Check back soon for new articles and insights."}
+            </p>
+            {(searchQuery || selectedCategory !== 'All') && (
+              <Button variant="outline" onClick={clearFilters} className="gap-2">
+                <X className="h-4 w-4" />
+                Clear Filters
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* Share Dialog */}
       <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
         <DialogContent>
