@@ -104,7 +104,6 @@ import { JobSearch } from '@/components/jobs/job-search';
 import { EmptyState } from '@/components/shared/empty-state';
 import { Pagination } from '@/components/shared/pagination';
 import { Breadcrumb } from '@/components/shared/breadcrumb';
-// ✅ FIX 1: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
@@ -198,7 +197,6 @@ const EXPERIENCE_LEVELS = [
   { value: 'director', label: 'Director', icon: '🎯' },
 ];
 
-// ✅ FIX 2: Removed 'popular' from sort options since views_count doesn't exist
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
   { value: 'oldest', label: 'Oldest First' },
@@ -374,7 +372,29 @@ function JobsContent() {
   }, []);
 
   // ============================================
-  // FETCH JOBS - FIXED
+  // FETCH SAVED JOBS
+  // ============================================
+
+  const fetchSavedJobs = useCallback(async () => {
+    if (!user) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('saved_jobs')
+        .select('job_id')
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+
+      const savedSet = new Set(data?.map(item => item.job_id) || []);
+      setSavedJobs(savedSet);
+    } catch (error) {
+      console.error('Error fetching saved jobs:', error);
+    }
+  }, [user, supabase]);
+
+  // ============================================
+  // FETCH JOBS
   // ============================================
 
   const fetchJobs = useCallback(async (loadMore = false) => {
@@ -465,7 +485,7 @@ function JobsContent() {
         query = query.eq('is_featured', true);
       }
 
-      // ✅ FIX 3: Apply sorting - removed 'popular' option
+      // Apply sorting
       switch (sortBy) {
         case 'newest':
           query = query.order('posted_at', { ascending: false });
@@ -683,33 +703,12 @@ function JobsContent() {
   }, [user, supabase, searchHistory]);
 
   // ============================================
-  // FETCH SAVED JOBS
-  // ============================================
-
-  const fetchSavedJobs = useCallback(async () => {
-    if (!user) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('saved_jobs')
-        .select('job_id')
-        .eq('user_id', user.id);
-
-      if (error) throw error;
-
-      const savedSet = new Set(data?.map(item => item.job_id) || []);
-      setSavedJobs(savedSet);
-    } catch (error) {
-      console.error('Error fetching saved jobs:', error);
-    }
-  }, [user, supabase]);
-
-  // ============================================
   // EFFECTS
   // ============================================
 
   useEffect(() => {
     fetchJobs();
+    fetchSavedJobs();
     
     const trackPageView = async () => {
       try {
@@ -735,7 +734,7 @@ function JobsContent() {
   }, [fetchSavedJobs]);
 
   // ============================================
-  // SAVE/UNSAVE JOB
+  // ✅ FIXED: SAVE/UNSAVE JOB
   // ============================================
 
   const toggleSaveJob = async (jobId: string) => {
@@ -1101,7 +1100,7 @@ function JobsContent() {
       countries: job.countries,
       referralUrl: job.referral_url,
       applicationUrl: job.application_url,
-      saved: savedJobs.has(job.id),
+      saved: savedJobs.has(job.id), // ✅ Pass saved status
       expiresAt: job.expires_at,
       estimatedApplicationTime: job.estimated_application_time,
       isAvailableInCountry: userCountry ? job.countries?.some(c => 
@@ -2113,7 +2112,7 @@ function JobsContent() {
 }
 
 // ============================================
-// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// ✅ MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================
 
 export default function JobsPage() {
