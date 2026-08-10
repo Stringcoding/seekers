@@ -71,6 +71,7 @@ interface JobCardProps {
   onPreview?: () => void;
   onAlert?: () => void;
   className?: string;
+  showSave?: boolean; // ✅ ADDED: Control save button visibility
 }
 
 // ============================================
@@ -123,6 +124,7 @@ export const JobCard = ({
   onPreview,
   onAlert,
   className,
+  showSave = true, // ✅ Default to true for backwards compatibility
 }: JobCardProps) => {
   const [isSaved, setIsSaved] = useState(job.saved || false);
   const [isSharing, setIsSharing] = useState(false);
@@ -199,7 +201,7 @@ export const JobCard = ({
   };
 
   // ============================================
-  // GRID VIEW - ✅ WITH SAVE BUTTON
+  // GRID VIEW
   // ============================================
   if (viewMode === 'grid') {
     return (
@@ -293,25 +295,27 @@ export const JobCard = ({
                 )}
               </div>
 
-              {/* ✅ SAVE BUTTON - Grid View */}
-              <button
-                type="button"
-                onClick={handleSave}
-                className={cn(
-                  "p-2 rounded-lg transition-colors shrink-0",
-                  isSaved 
-                    ? "text-primary hover:bg-primary/10" 
-                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                )}
-                aria-label={isSaved ? 'Remove from saved' : 'Save job'}
-                title={isSaved ? 'Remove from saved' : 'Save job'}
-              >
-                {isSaved ? (
-                  <BookmarkCheck className="h-5 w-5 text-primary fill-primary" />
-                ) : (
-                  <Bookmark className="h-5 w-5" />
-                )}
-              </button>
+              {/* ✅ SAVE BUTTON - Grid View (conditionally rendered) */}
+              {showSave && (
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className={cn(
+                    "p-2 rounded-lg transition-colors shrink-0",
+                    isSaved 
+                      ? "text-primary hover:bg-primary/10" 
+                      : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                  )}
+                  aria-label={isSaved ? 'Remove from saved' : 'Save job'}
+                  title={isSaved ? 'Remove from saved' : 'Save job'}
+                >
+                  {isSaved ? (
+                    <BookmarkCheck className="h-5 w-5 text-primary fill-primary" />
+                  ) : (
+                    <Bookmark className="h-5 w-5" />
+                  )}
+                </button>
+              )}
             </div>
           </div>
 
@@ -356,25 +360,27 @@ export const JobCard = ({
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
 
-            {/* ✅ SAVE BUTTON - Mobile Grid View */}
-            <button
-              type="button"
-              onClick={handleSave}
-              className={cn(
-                "p-1.5 rounded-lg transition-colors",
-                isSaved 
-                  ? "text-primary hover:bg-primary/10" 
-                  : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
-              )}
-              aria-label={isSaved ? 'Remove from saved' : 'Save job'}
-              title={isSaved ? 'Remove from saved' : 'Save job'}
-            >
-              {isSaved ? (
-                <BookmarkCheck className="h-4 w-4 text-primary fill-primary" />
-              ) : (
-                <Bookmark className="h-4 w-4" />
-              )}
-            </button>
+            {/* ✅ SAVE BUTTON - Mobile Grid View (conditionally rendered) */}
+            {showSave && (
+              <button
+                type="button"
+                onClick={handleSave}
+                className={cn(
+                  "p-1.5 rounded-lg transition-colors",
+                  isSaved 
+                    ? "text-primary hover:bg-primary/10" 
+                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                )}
+                aria-label={isSaved ? 'Remove from saved' : 'Save job'}
+                title={isSaved ? 'Remove from saved' : 'Save job'}
+              >
+                {isSaved ? (
+                  <BookmarkCheck className="h-4 w-4 text-primary fill-primary" />
+                ) : (
+                  <Bookmark className="h-4 w-4" />
+                )}
+              </button>
+            )}
           </div>
         </article>
       </Link>
@@ -382,7 +388,7 @@ export const JobCard = ({
   }
 
   // ============================================
-  // LIST VIEW - ✅ WITH SAVE BUTTON
+  // LIST VIEW
   // ============================================
   return (
     <Link
@@ -473,25 +479,27 @@ export const JobCard = ({
                 )}
               </div>
 
-              {/* ✅ SAVE BUTTON - List View Desktop */}
-              <button
-                type="button"
-                onClick={handleSave}
-                className={cn(
-                  "p-2 rounded-lg transition-colors shrink-0",
-                  isSaved 
-                    ? "text-primary hover:bg-primary/10" 
-                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                )}
-                aria-label={isSaved ? 'Remove from saved' : 'Save job'}
-                title={isSaved ? 'Remove from saved' : 'Save job'}
-              >
-                {isSaved ? (
-                  <BookmarkCheck className="h-5 w-5 text-primary fill-primary" />
-                ) : (
-                  <Bookmark className="h-5 w-5" />
-                )}
-              </button>
+              {/* ✅ SAVE BUTTON - List View Desktop (conditionally rendered) */}
+              {showSave && (
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className={cn(
+                    "p-2 rounded-lg transition-colors shrink-0",
+                    isSaved 
+                      ? "text-primary hover:bg-primary/10" 
+                      : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                  )}
+                  aria-label={isSaved ? 'Remove from saved' : 'Save job'}
+                  title={isSaved ? 'Remove from saved' : 'Save job'}
+                >
+                  {isSaved ? (
+                    <BookmarkCheck className="h-5 w-5 text-primary fill-primary" />
+                  ) : (
+                    <Bookmark className="h-5 w-5" />
+                  )}
+                </button>
+              )}
             </div>
           </div>
 
@@ -578,25 +586,27 @@ export const JobCard = ({
                 </button>
               )}
 
-              {/* ✅ SAVE BUTTON - List View Mobile */}
-              <button
-                type="button"
-                onClick={handleSave}
-                className={cn(
-                  "p-2 rounded-lg transition-colors sm:hidden",
-                  isSaved 
-                    ? "text-primary hover:bg-primary/10" 
-                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                )}
-                aria-label={isSaved ? 'Remove from saved' : 'Save job'}
-                title={isSaved ? 'Remove from saved' : 'Save job'}
-              >
-                {isSaved ? (
-                  <BookmarkCheck className="h-4 w-4 text-primary fill-primary" />
-                ) : (
-                  <Bookmark className="h-4 w-4" />
-                )}
-              </button>
+              {/* ✅ SAVE BUTTON - List View Mobile (conditionally rendered) */}
+              {showSave && (
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className={cn(
+                    "p-2 rounded-lg transition-colors sm:hidden",
+                    isSaved 
+                      ? "text-primary hover:bg-primary/10" 
+                      : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                  )}
+                  aria-label={isSaved ? 'Remove from saved' : 'Save job'}
+                  title={isSaved ? 'Remove from saved' : 'Save job'}
+                >
+                  {isSaved ? (
+                    <BookmarkCheck className="h-4 w-4 text-primary fill-primary" />
+                  ) : (
+                    <Bookmark className="h-4 w-4" />
+                  )}
+                </button>
+              )}
 
               {/* Apply button */}
               <Link href={`/jobs/${job.slug}`} onClick={(e) => e.stopPropagation()}>
