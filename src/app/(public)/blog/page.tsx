@@ -44,13 +44,6 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -81,7 +74,7 @@ interface BlogPost {
   updated_at: string;
   tags: string[];
   category: string;
-  post_type: 'blog' | 'guide' | 'case_study' | 'news'; // ✅ FIXED: Added post_type
+  post_type: 'blog' | 'guide' | 'case_study' | 'news';
   meta_description: string | null;
   featured_image_alt: string | null;
   // Joined fields
@@ -111,20 +104,6 @@ interface Stats {
 // =============================================
 // CONSTANTS
 // =============================================
-
-const CATEGORIES = [
-  'All',
-  'AI Training',
-  'Career Guide',
-  'Industry News',
-  'Tips & Tricks',
-  'Company Spotlight',
-  'Remote Work',
-  'Interviews',
-  'AI Safety',
-  'Productivity',
-  'Community',
-];
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
@@ -213,7 +192,6 @@ function BlogContent() {
     setIsLoading(true);
 
     try {
-      // ✅ FIXED: Added post_type filter
       let query = supabase
         .from('blog_posts')
         .select(`
@@ -225,7 +203,7 @@ function BlogContent() {
           )
         `)
         .eq('is_published', true)
-        .eq('post_type', 'blog') // ✅ ONLY blog posts
+        .eq('post_type', 'blog')
         .order('published_at', { ascending: false });
 
       // Apply search
@@ -239,7 +217,7 @@ function BlogContent() {
         );
       }
 
-      // ✅ FIXED: Use category column instead of tags
+      // Apply category filter
       if (selectedCategory !== 'All') {
         query = query.eq('category', selectedCategory);
       }
@@ -286,7 +264,7 @@ function BlogContent() {
 
       setPosts(transformedPosts);
 
-      // ✅ FIXED: Get featured post (most viewed) - only from blog posts
+      // Get featured post (most viewed)
       const { data: featuredData, error: featuredError } = await supabase
         .from('blog_posts')
         .select('*')
@@ -297,7 +275,6 @@ function BlogContent() {
 
       if (!featuredError && featuredData && featuredData.length > 0) {
         const featured = featuredData[0];
-        // Get author info
         const { data: authorData } = await supabase
           .from('profiles')
           .select('full_name, avatar_url, role')
@@ -316,7 +293,7 @@ function BlogContent() {
         setFeaturedPost(null);
       }
 
-      // ✅ FIXED: Fetch categories with counts using category column
+      // Fetch categories with counts
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('blog_posts')
         .select('category')
@@ -346,7 +323,7 @@ function BlogContent() {
         setCategories(categoryList);
       }
 
-      // ✅ FIXED: Calculate stats - only for blog posts
+      // Calculate stats
       const { count: totalCount, error: countError } = await supabase
         .from('blog_posts')
         .select('*', { count: 'exact', head: true })
@@ -478,6 +455,18 @@ function BlogContent() {
     if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
     return new Date(dateString).toLocaleDateString('en-US', {
       month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
+
+  // ============================================
+  // FORMAT DATE
+  // ============================================
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'long',
       day: 'numeric',
       year: 'numeric',
     });
@@ -655,39 +644,37 @@ function BlogContent() {
 
             {/* Actions */}
             <div className="flex items-center gap-2 w-full md:w-auto justify-end">
-              {/* Category Filter */}
-              <Select value={selectedCategory} onValueChange={(value) => {
-                setSelectedCategory(value);
-                setCurrentPage(1);
-              }}>
-                <SelectTrigger className="w-[140px] h-10 rounded-xl border-border/60 bg-background/50 text-xs">
-                  <SelectValue placeholder="Category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.slice(0, 10).map((category) => (
-                    <SelectItem key={category.id} value={category.name}>
-                      {category.name} ({category.count})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {/* ✅ NATIVE HTML SELECT: Category Filter */}
+              <select
+                value={selectedCategory}
+                onChange={(e) => {
+                  setSelectedCategory(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="h-10 px-3 rounded-xl bg-background/50 border border-border/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer min-w-[140px]"
+              >
+                {categories.slice(0, 10).map((category) => (
+                  <option key={category.id} value={category.name}>
+                    {category.name} ({category.count})
+                  </option>
+                ))}
+              </select>
 
-              {/* Sort */}
-              <Select value={selectedSort} onValueChange={(value) => {
-                setSelectedSort(value);
-                setCurrentPage(1);
-              }}>
-                <SelectTrigger className="w-[130px] h-10 rounded-xl border-border/60 bg-background/50 text-xs">
-                  <SelectValue placeholder="Sort by" />
-                </SelectTrigger>
-                <SelectContent>
-                  {SORT_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {/* ✅ NATIVE HTML SELECT: Sort */}
+              <select
+                value={selectedSort}
+                onChange={(e) => {
+                  setSelectedSort(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="h-10 px-3 rounded-xl bg-background/50 border border-border/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer min-w-[130px]"
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
 
               {/* Refresh */}
               <Button
@@ -792,11 +779,6 @@ function BlogContent() {
                     <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
                       <BookOpen className="h-12 w-12 text-primary/30" />
                     </div>
-                  )}
-                  {post.is_published && (
-                    <Badge className="absolute top-2 left-2 text-[10px] bg-emerald-500/90 border-emerald-500/30">
-                      Published
-                    </Badge>
                   )}
                 </Link>
 
@@ -982,14 +964,11 @@ export default function BlogPage() {
       showReport={true}
       onError={(error, errorInfo) => {
         console.error('Blog page error:', error);
-        // Send to Sentry or other error tracking in production
         if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
-          // Send to your error tracking service
-          // Example: Sentry.captureException(error, { extra: { component: 'BlogPage', errorInfo } });
+          // Send to Sentry or other error tracking in production
         }
       }}
       onReset={() => {
-        // Refresh the page to reset state
         window.location.reload();
       }}
     >
