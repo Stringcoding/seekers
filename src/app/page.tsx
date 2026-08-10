@@ -42,7 +42,7 @@ import {
 import Link from 'next/link';
 import { Suspense } from 'react';
 
-export const revalidate = 300;
+export const revalidate = 120; // 2 minutes
 
 /* ============================================================
    TYPES
