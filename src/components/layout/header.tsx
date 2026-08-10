@@ -130,20 +130,19 @@ export const Header = () => {
         <div className="container mx-auto px-4 max-w-7xl">
           <div className="flex items-center justify-between h-12 md:h-14">
 
-            {/* Brand Logo */}
-            <Link
-              href="/"
-              className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
-            >
-              {/* ✅ REPLACED: Logo with SVG */}
-              <div className="relative flex items-center justify-center">
-                <img 
-  src="/logoseeker.svg" 
-  alt="AI Seeker Logo" 
-  className="h-12 w-auto md:h-14 lg:h-16 object-contain transition-transform group-hover:scale-105"
-/>
-              </div>
-            </Link>
+            {/* LOGO SECTION */}
+          <Link href="/" className="flex items-center space-x-3 group transition-transform hover:scale-105">
+            <div className="relative w-10 h-10 flex items-center justify-center">
+              {/* Background glow for logo */}
+              <div className="absolute inset-0 bg-purple-500/30 blur-lg rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
+              <Image
+                src="/logoseeker.svg"
+                alt="Ai-seekers"
+                width={40}
+                height={40}
+                className="relative z-10 w-full h-full object-contain"
+                priority
+              />
 
             {/* Desktop Navigation Links */}
             <nav className="hidden lg:flex items-center gap-1 bg-muted/40 border border-white/10 dark:border-white/5 p-1.5 rounded-full backdrop-blur-xl shadow-inner" aria-label="Main navigation">
