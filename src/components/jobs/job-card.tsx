@@ -199,7 +199,7 @@ export const JobCard = ({
   };
 
   // ============================================
-  // GRID VIEW
+  // GRID VIEW - ✅ WITH SAVE BUTTON
   // ============================================
   if (viewMode === 'grid') {
     return (
@@ -269,27 +269,49 @@ export const JobCard = ({
               </div>
             </div>
 
-            {/* RIGHT SECTION - Salary */}
-            <div className="hidden shrink-0 text-right sm:block">
-              {job.salaryMin != null && job.salaryMax != null ? (
-                <>
-                  <div className="text-sm font-black text-primary sm:text-base">
-                    {formatSalaryDisplay(job)}
-                    {job.salaryType && (
-                      <span className="ml-1 text-xs font-medium text-muted-foreground">
-                        {getSalaryTypeLabel(job.salaryType)}
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Estimated compensation
+            {/* RIGHT SECTION - Salary + Save Button */}
+            <div className="hidden sm:flex shrink-0 text-right items-center gap-2">
+              <div>
+                {job.salaryMin != null && job.salaryMax != null ? (
+                  <>
+                    <div className="text-sm font-black text-primary sm:text-base">
+                      {formatSalaryDisplay(job)}
+                      {job.salaryType && (
+                        <span className="ml-1 text-xs font-medium text-muted-foreground">
+                          {getSalaryTypeLabel(job.salaryType)}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Estimated compensation
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs font-bold text-muted-foreground">
+                    Competitive
                   </span>
-                </>
-              ) : (
-                <span className="text-xs font-bold text-muted-foreground">
-                  Competitive
-                </span>
-              )}
+                )}
+              </div>
+
+              {/* ✅ SAVE BUTTON - Grid View */}
+              <button
+                type="button"
+                onClick={handleSave}
+                className={cn(
+                  "p-2 rounded-lg transition-colors shrink-0",
+                  isSaved 
+                    ? "text-primary hover:bg-primary/10" 
+                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                )}
+                aria-label={isSaved ? 'Remove from saved' : 'Save job'}
+                title={isSaved ? 'Remove from saved' : 'Save job'}
+              >
+                {isSaved ? (
+                  <BookmarkCheck className="h-5 w-5 text-primary fill-primary" />
+                ) : (
+                  <Bookmark className="h-5 w-5" />
+                )}
+              </button>
             </div>
           </div>
 
@@ -327,15 +349,32 @@ export const JobCard = ({
             )}
           </div>
 
-          {/* MOBILE APPLY - Fixed */}
-          <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-3 sm:hidden">
-            <span className="text-xs font-medium text-muted-foreground">
-              {job.isRemote ? 'Remote opportunity' : job.location || 'On-site opportunity'}
-            </span>
+          {/* MOBILE ACTIONS - View & Apply + Save */}
+          <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-3">
             <Link href={`/jobs/${job.slug}`} className="inline-flex items-center gap-1 text-xs font-black text-primary hover:underline">
               View & Apply
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
+
+            {/* ✅ SAVE BUTTON - Mobile Grid View */}
+            <button
+              type="button"
+              onClick={handleSave}
+              className={cn(
+                "p-1.5 rounded-lg transition-colors",
+                isSaved 
+                  ? "text-primary hover:bg-primary/10" 
+                  : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              )}
+              aria-label={isSaved ? 'Remove from saved' : 'Save job'}
+              title={isSaved ? 'Remove from saved' : 'Save job'}
+            >
+              {isSaved ? (
+                <BookmarkCheck className="h-4 w-4 text-primary fill-primary" />
+              ) : (
+                <Bookmark className="h-4 w-4" />
+              )}
+            </button>
           </div>
         </article>
       </Link>
@@ -343,7 +382,7 @@ export const JobCard = ({
   }
 
   // ============================================
-  // LIST VIEW
+  // LIST VIEW - ✅ WITH SAVE BUTTON
   // ============================================
   return (
     <Link
@@ -359,7 +398,7 @@ export const JobCard = ({
         <div className="absolute inset-y-0 left-0 w-1 bg-primary opacity-0 transition-opacity group-hover:opacity-100" />
 
         <div className="flex flex-col gap-3 pl-1">
-          {/* Top Row: Logo + Title + Salary */}
+          {/* Top Row: Logo + Title + Salary + Save */}
           <div className="flex items-start justify-between gap-4">
             <div className="flex min-w-0 gap-3.5 flex-1">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/40 text-base font-black text-primary">
@@ -410,27 +449,49 @@ export const JobCard = ({
               </div>
             </div>
 
-            {/* Salary - Desktop */}
-            <div className="hidden sm:block shrink-0 text-right">
-              {job.salaryMin != null && job.salaryMax != null ? (
-                <>
-                  <div className="text-sm font-black text-primary sm:text-base">
-                    {formatSalaryDisplay(job)}
-                    {job.salaryType && (
-                      <span className="ml-1 text-xs font-medium text-muted-foreground">
-                        {getSalaryTypeLabel(job.salaryType)}
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Estimated compensation
+            {/* Salary + Save Button */}
+            <div className="hidden sm:flex shrink-0 text-right items-center gap-2">
+              <div>
+                {job.salaryMin != null && job.salaryMax != null ? (
+                  <>
+                    <div className="text-sm font-black text-primary sm:text-base">
+                      {formatSalaryDisplay(job)}
+                      {job.salaryType && (
+                        <span className="ml-1 text-xs font-medium text-muted-foreground">
+                          {getSalaryTypeLabel(job.salaryType)}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Estimated compensation
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs font-bold text-muted-foreground">
+                    Competitive
                   </span>
-                </>
-              ) : (
-                <span className="text-xs font-bold text-muted-foreground">
-                  Competitive
-                </span>
-              )}
+                )}
+              </div>
+
+              {/* ✅ SAVE BUTTON - List View Desktop */}
+              <button
+                type="button"
+                onClick={handleSave}
+                className={cn(
+                  "p-2 rounded-lg transition-colors shrink-0",
+                  isSaved 
+                    ? "text-primary hover:bg-primary/10" 
+                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                )}
+                aria-label={isSaved ? 'Remove from saved' : 'Save job'}
+                title={isSaved ? 'Remove from saved' : 'Save job'}
+              >
+                {isSaved ? (
+                  <BookmarkCheck className="h-5 w-5 text-primary fill-primary" />
+                ) : (
+                  <Bookmark className="h-5 w-5" />
+                )}
+              </button>
             </div>
           </div>
 
@@ -517,12 +578,12 @@ export const JobCard = ({
                 </button>
               )}
 
-              {/* ✅ Save button with proper visual feedback */}
+              {/* ✅ SAVE BUTTON - List View Mobile */}
               <button
                 type="button"
                 onClick={handleSave}
                 className={cn(
-                  "p-2 rounded-lg transition-colors",
+                  "p-2 rounded-lg transition-colors sm:hidden",
                   isSaved 
                     ? "text-primary hover:bg-primary/10" 
                     : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
