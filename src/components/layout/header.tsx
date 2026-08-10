@@ -139,7 +139,7 @@ export const Header = () => {
     <img 
   src="/logoseeker.svg" 
   alt="AI Seeker Logo" 
-  width="160"
+  width="120"
   height="40"
   className="object-contain transition-transform group-hover:scale-105"
 />
