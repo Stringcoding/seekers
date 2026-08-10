@@ -120,6 +120,8 @@ interface Category {
   slug: string;
   icon: string | null;
   parent_id: string | null;
+  is_featured: boolean;
+  sort_order: number;
 }
 
 interface JobFormData {
@@ -491,13 +493,17 @@ function EditJobPageContent() {
       if (companiesError) throw companiesError;
       setCompanies(companiesData || []);
 
+      // ✅ FIXED: Fetch categories with is_featured and sort_order
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('categories')
-        .select('id, name, slug, icon, parent_id')
+        .select('id, name, slug, icon, parent_id, is_featured, sort_order')
         .eq('is_active', true)
-        .order('name');
+        .order('is_featured', { ascending: false })
+        .order('sort_order', { ascending: true });
 
       if (categoriesError) throw categoriesError;
+      
+      console.log('📋 Categories loaded for edit:', categoriesData?.length || 0);
       setCategories(categoriesData || []);
 
       const populatedData: JobFormData = {
@@ -618,19 +624,33 @@ function EditJobPageContent() {
     }));
   };
 
+  // ✅ FIXED: toggleCategory with debug logs
   const toggleCategory = (categoryId: string) => {
-    setFormData(prev => ({
-      ...prev,
-      category_ids: prev.category_ids.includes(categoryId)
+    setFormData(prev => {
+      const newIds = prev.category_ids.includes(categoryId)
         ? prev.category_ids.filter(id => id !== categoryId)
-        : [...prev.category_ids, categoryId]
-    }));
+        : [...prev.category_ids, categoryId];
+      
+      console.log('🔄 Edit - Selected category IDs:', newIds);
+      console.log('🔄 Edit - Selected count:', newIds.length);
+      
+      return {
+        ...prev,
+        category_ids: newIds
+      };
+    });
+    
+    // Clear error when a category is selected
+    if (formErrors.category_ids) {
+      setFormErrors(prev => ({ ...prev, category_ids: '' }));
+    }
   };
 
   const toggleHelp = (field: string) => {
     setShowHelp(prev => ({ ...prev, [field]: !prev[field] }));
   };
 
+  // ✅ FIXED: validateForm with category validation
   const validateForm = () => {
     const errors: Record<string, string> = {};
 
@@ -660,6 +680,7 @@ function EditJobPageContent() {
       errors.employment_type = 'Employment type is required';
     }
 
+    // ✅ Category validation
     if (formData.category_ids.length === 0) {
       errors.category_ids = 'Please select at least one category';
     }
@@ -674,11 +695,28 @@ function EditJobPageContent() {
     }
 
     setFormErrors(errors);
+    
+    // ✅ Log errors for debugging
+    if (Object.keys(errors).length > 0) {
+      console.log('❌ Edit - Form validation errors:', errors);
+    } else {
+      console.log('✅ Edit - Form validation passed');
+    }
+    
     return Object.keys(errors).length === 0;
   };
 
+  // ✅ FIXED: handleSubmit with debug logs
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // ✅ Log the data being submitted
+    console.log('📋 Edit - Submitting job with:', {
+      title: formData.title,
+      category_ids: formData.category_ids,
+      category_ids_length: formData.category_ids.length,
+      categories: formData.category,
+    });
 
     if (!validateForm()) {
       addError('Please fix the errors before submitting');
@@ -742,41 +780,54 @@ function EditJobPageContent() {
         updated_at: new Date().toISOString(),
       };
 
+      console.log('📝 Edit - Update data:', updateData);
+
       const { error } = await supabase
         .from('jobs')
         .update(updateData)
         .eq('id', jobId);
 
       if (error) {
-        console.error('❌ Supabase error:', error);
+        console.error('❌ Edit - Supabase error:', error);
         throw error;
       }
 
+      // ✅ Delete existing category links
       await supabase
         .from('job_categories')
         .delete()
         .eq('job_id', jobId);
 
+      // ✅ Insert new category links
       if (formData.category_ids.length > 0) {
         const categoryLinks = formData.category_ids.map(categoryId => ({
           job_id: jobId,
           category_id: categoryId
         }));
 
+        console.log('🔗 Edit - Linking categories:', categoryLinks);
+
         const { error: categoryError } = await supabase
           .from('job_categories')
           .insert(categoryLinks);
 
         if (categoryError) {
-          console.warn('⚠️ Category linking error:', categoryError);
+          console.error('❌ Edit - Category linking error:', categoryError);
+          addError('Job updated but categories failed to link. Please try again.');
+          setIsSubmitting(false);
+          return;
+        } else {
+          console.log('✅ Edit - Categories linked successfully!');
         }
+      } else {
+        console.warn('⚠️ Edit - No categories to link. category_ids:', formData.category_ids);
       }
 
       addSuccess('✅ Job and categories updated successfully!');
       router.push('/admin/jobs');
 
     } catch (error: any) {
-      console.error('❌ Error updating job:', error);
+      console.error('❌ Edit - Error updating job:', error);
 
       let errorMessage = 'Failed to update job';
       if (error.code === '23505') {
@@ -831,6 +882,10 @@ function EditJobPageContent() {
     };
     return labels[status] || status;
   };
+
+  // Separate featured and non-featured categories
+  const featuredCategories = categories.filter(c => c.is_featured);
+  const otherCategories = categories.filter(c => !c.is_featured);
 
   // Loading state
   if (isLoading || authLoading) {
@@ -1449,7 +1504,7 @@ function EditJobPageContent() {
                 </TabsContent>
 
                 {/* ============================================
-                    TAB 2: DETAILS (FULL)
+                    TAB 2: DETAILS (FULL) - ✅ FIXED CATEGORIES
                 ============================================ */}
                 <TabsContent value="details" className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1532,6 +1587,7 @@ function EditJobPageContent() {
                           )}
                         </div>
 
+                        {/* ✅ FIXED: Categories with featured grouping */}
                         <div>
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Categories <span className="text-destructive">*</span>
@@ -1542,29 +1598,71 @@ function EditJobPageContent() {
                               {formErrors.category_ids}
                             </p>
                           )}
-                          <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-muted/20 border border-border/50 mt-1.5">
-                            {categories.map((category) => {
-                              const isSelected = formData.category_ids.includes(category.id);
-                              return (
-                                <button
-                                  key={category.id}
-                                  type="button"
-                                  onClick={() => toggleCategory(category.id)}
-                                  className={cn(
-                                    'px-3 py-1.5 rounded-lg text-xs font-medium transition-all',
-                                    isSelected
-                                      ? 'bg-primary text-primary-foreground shadow-sm'
-                                      : 'bg-background hover:bg-muted text-muted-foreground border border-border/50'
-                                  )}
-                                >
-                                  {category.icon && <span className="mr-1">{category.icon}</span>}
-                                  {category.name}
-                                </button>
-                              );
-                            })}
-                          </div>
+                          
+                          {/* Featured Categories */}
+                          {featuredCategories.length > 0 && (
+                            <div className="mb-3">
+                              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500/20" />
+                                Featured Categories
+                              </p>
+                              <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-muted/10 border border-border/30 mt-1.5">
+                                {featuredCategories.map((category) => {
+                                  const isSelected = formData.category_ids.includes(category.id);
+                                  return (
+                                    <button
+                                      key={category.id}
+                                      type="button"
+                                      onClick={() => toggleCategory(category.id)}
+                                      className={cn(
+                                        'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 border',
+                                        isSelected
+                                          ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20 ring-2 ring-primary/30'
+                                          : 'bg-background/60 hover:bg-muted/40 text-muted-foreground border-border/50 hover:border-primary/30'
+                                      )}
+                                    >
+                                      {category.icon && <span>{category.icon}</span>}
+                                      {category.name}
+                                      {isSelected && <Check className="h-3 w-3 ml-0.5" />}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* All Other Categories */}
+                          {otherCategories.length > 0 && (
+                            <div>
+                              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">All Categories</p>
+                              <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-muted/10 border border-border/30 mt-1.5">
+                                {otherCategories.map((category) => {
+                                  const isSelected = formData.category_ids.includes(category.id);
+                                  return (
+                                    <button
+                                      key={category.id}
+                                      type="button"
+                                      onClick={() => toggleCategory(category.id)}
+                                      className={cn(
+                                        'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 border',
+                                        isSelected
+                                          ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20 ring-2 ring-primary/30'
+                                          : 'bg-background/60 hover:bg-muted/40 text-muted-foreground border-border/50 hover:border-primary/30'
+                                      )}
+                                    >
+                                      {category.icon && <span>{category.icon}</span>}
+                                      {category.name}
+                                      {isSelected && <Check className="h-3 w-3 ml-0.5" />}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
                           {formData.category_ids.length > 0 && (
-                            <p className="text-xs text-muted-foreground mt-2">
+                            <p className="text-xs text-emerald-500 mt-2 font-medium flex items-center gap-1">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
                               {formData.category_ids.length} category{formData.category_ids.length > 1 ? 'ies' : ''} selected
                             </p>
                           )}
