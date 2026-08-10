@@ -146,7 +146,8 @@ interface CategoryStats {
 // CONSTANTS & HELPERS
 // =============================================
 
-const CATEGORY_INFO: Record<string, CategoryInfo> = {
+// ✅ KEPT as fallback only - for categories not in database
+const FALLBACK_CATEGORY_INFO: Record<string, CategoryInfo> = {
     'writing': {
         icon: <BookOpen className="h-6 w-6 text-purple-600 dark:text-purple-400" />,
         description: 'AI content writing, technical copywriting, and prompt drafting roles.',
@@ -265,7 +266,8 @@ const CATEGORY_INFO: Record<string, CategoryInfo> = {
 };
 
 const getCategoryDisplayName = (slug: string): string => {
-    return CATEGORY_INFO[slug]?.name || slug.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase());
+    // Use fallback if not in DB yet
+    return FALLBACK_CATEGORY_INFO[slug]?.name || slug.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase());
 };
 
 const SALARY_TYPE_LABELS: Record<string, string> = {
@@ -315,6 +317,8 @@ function CategoryContent() {
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [categoryName, setCategoryName] = useState('');
+    const [categoryIcon, setCategoryIcon] = useState<string | null>(null);
+    const [categoryDescription, setCategoryDescription] = useState<string | null>(null);
     const [categoryInfo, setCategoryInfo] = useState<CategoryInfo | null>(null);
     const [categoryStats, setCategoryStats] = useState<CategoryStats | null>(null);
     const [relatedCategories, setRelatedCategories] = useState<any[]>([]);
@@ -358,7 +362,7 @@ function CategoryContent() {
     }, [searchQuery]);
 
     // ============================================
-    // FETCH CATEGORY JOBS
+    // FETCH CATEGORY JOBS - ✅ FIXED: Uses database data
     // ============================================
 
     const fetchCategoryJobs = useCallback(async () => {
@@ -366,6 +370,7 @@ function CategoryContent() {
         setIsRefreshing(false);
 
         try {
+            // ✅ Get category from database
             const { data: categoryData, error: categoryError } = await supabase
                 .from('categories')
                 .select('id, name, icon, description')
@@ -376,12 +381,23 @@ function CategoryContent() {
             if (categoryError) throw categoryError;
 
             setCategoryName(categoryData.name);
+            setCategoryIcon(categoryData.icon);
+            setCategoryDescription(categoryData.description);
+
+            // ✅ Use database icon and description instead of hardcoded
+            const fallbackInfo = FALLBACK_CATEGORY_INFO[slug];
+            
             setCategoryInfo({
-                icon: CATEGORY_INFO[slug]?.icon || <Hash className="h-6 w-6 text-primary" />,
-                description: categoryData.description || CATEGORY_INFO[slug]?.description || `Explore ${categoryData.name} opportunities.`,
+                icon: categoryData.icon ? (
+                    <span className="text-3xl">{categoryData.icon}</span>
+                ) : (
+                    fallbackInfo?.icon || <Hash className="h-6 w-6 text-primary" />
+                ),
+                description: categoryData.description || fallbackInfo?.description || `Explore ${categoryData.name} opportunities.`,
                 name: categoryData.name,
             });
 
+            // ✅ Get job IDs from job_categories table
             const { data: jobCategoryData, error: jobCategoryError } = await supabase
                 .from('job_categories')
                 .select('job_id')
@@ -398,7 +414,7 @@ function CategoryContent() {
                 return;
             }
 
-            // ✅ FIXED: Added deleted_at filter
+            // ✅ Fetch jobs with all required fields
             const { data: jobsData, error: jobsError } = await supabase
                 .from('jobs')
                 .select(`
@@ -437,7 +453,7 @@ function CategoryContent() {
                 .in('id', jobIds)
                 .eq('is_active', true)
                 .eq('status', 'published')
-                .is('deleted_at', null)  // ✅ ADDED: Soft delete filter
+                .is('deleted_at', null)
                 .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
             if (jobsError) throw jobsError;
@@ -561,6 +577,7 @@ function CategoryContent() {
                 avgSalary,
             });
 
+            // ✅ Get related categories from database
             const { data: relatedCatData } = await supabase
                 .from('categories')
                 .select('id, name, slug, icon')
@@ -992,14 +1009,18 @@ function CategoryContent() {
 
                             <div className="flex items-start md:items-center gap-5">
                                 <div className="p-4 rounded-2xl bg-card/80 border border-border/60 shadow-lg shadow-primary/5 ring-1 ring-border/50 backdrop-blur-md">
-                                    {CATEGORY_INFO[slug]?.icon || <Hash className="h-7 w-7 text-primary" />}
+                                    {categoryIcon ? (
+                                        <span className="text-3xl">{categoryIcon}</span>
+                                    ) : (
+                                        <Hash className="h-7 w-7 text-primary" />
+                                    )}
                                 </div>
                                 <div className="space-y-2">
                                     <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/80 bg-clip-text text-transparent">
-                                        {getCategoryDisplayName(slug)} Jobs
+                                        {categoryName || getCategoryDisplayName(slug)} Jobs
                                     </h1>
                                     <p className="text-muted-foreground text-sm max-w-2xl leading-relaxed">
-                                        No active positions available in this category at the moment. Check back soon or explore other domains.
+                                        {categoryDescription || `No active positions available in ${categoryName || getCategoryDisplayName(slug)} at the moment.`}
                                     </p>
                                 </div>
                             </div>
@@ -1013,7 +1034,7 @@ function CategoryContent() {
                         </div>
                         <h3 className="text-lg font-semibold mb-2">No roles available</h3>
                         <p className="text-sm text-muted-foreground max-w-md mx-auto mb-8 leading-relaxed">
-                            There are currently no active opportunities in <span className="font-semibold text-foreground">{getCategoryDisplayName(slug)}</span>. Create a job alert to be notified when new positions drop.
+                            There are currently no active opportunities in <span className="font-semibold text-foreground">{categoryName || getCategoryDisplayName(slug)}</span>. Create a job alert to be notified when new positions drop.
                         </p>
                         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                             <Button size="sm" onClick={() => setIsAlertDialogOpen(true)} className="gap-2 text-xs font-medium w-full sm:w-auto shadow-sm">
@@ -1033,7 +1054,7 @@ function CategoryContent() {
     }
 
     const displayName = categoryName || getCategoryDisplayName(slug);
-    const info = categoryInfo || CATEGORY_INFO[slug];
+    const info = categoryInfo || FALLBACK_CATEGORY_INFO[slug];
 
     // ============================================
     // MAIN RENDER
@@ -1062,7 +1083,11 @@ function CategoryContent() {
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                                 <div className="flex items-start md:items-center gap-5">
                                     <div className="p-4 rounded-2xl bg-card/90 border border-border/60 shadow-xl shadow-primary/5 ring-1 ring-border/50 backdrop-blur-xl shrink-0">
-                                        {info?.icon || <Hash className="h-7 w-7 text-primary" />}
+                                        {categoryIcon ? (
+                                            <span className="text-3xl">{categoryIcon}</span>
+                                        ) : (
+                                            info?.icon || <Hash className="h-7 w-7 text-primary" />
+                                        )}
                                     </div>
                                     <div className="space-y-1.5">
                                         <div className="flex flex-wrap items-center gap-3">
@@ -1074,7 +1099,7 @@ function CategoryContent() {
                                             </Badge>
                                         </div>
                                         <p className="text-muted-foreground text-sm max-w-2xl leading-relaxed">
-                                            {info?.description || `Explore vetted remote AI training, evaluation, and domain expert roles in ${displayName}.`}
+                                            {categoryDescription || info?.description || `Explore vetted remote AI training, evaluation, and domain expert roles in ${displayName}.`}
                                         </p>
 
                                         {/* Category Metrics Dashboard */}
@@ -1535,7 +1560,7 @@ function CategoryContent() {
                     )}
                 </section>
 
-                {/* Related Categories Grid */}
+                {/* Related Categories Grid - ✅ Uses database icons */}
                 {relatedCategories.length > 0 && (
                     <section className="container mx-auto px-4 py-12 max-w-6xl border-t border-border/60">
                         <h2 className="text-lg font-bold mb-6 tracking-tight">Explore Related Categories</h2>
@@ -1547,7 +1572,11 @@ function CategoryContent() {
                                     className="p-5 rounded-2xl bg-card/80 border border-border/60 hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5 transition-all duration-300 text-center group backdrop-blur-xl flex flex-col items-center justify-center"
                                 >
                                     <div className="p-3 rounded-xl bg-primary/10 text-primary mb-3 group-hover:scale-110 transition-transform duration-300 shadow-inner">
-                                        {CATEGORY_INFO[cat.slug]?.icon || <Hash className="h-6 w-6" />}
+                                        {cat.icon ? (
+                                            <span className="text-3xl">{cat.icon}</span>
+                                        ) : (
+                                            <Hash className="h-6 w-6" />
+                                        )}
                                     </div>
                                     <p className="text-xs font-semibold truncate w-full text-foreground group-hover:text-primary transition-colors">{cat.name}</p>
                                 </Link>
