@@ -1,3 +1,5 @@
+// app/(dashboard)/dashboard/page.tsx
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -31,6 +33,8 @@ import {
   ArrowDownRight,
   Loader2,
   Rocket,
+  Globe,
+  MapPin,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -66,7 +70,9 @@ import {
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
+import { useCountry } from '@/providers/country-provider';
 import { createClient } from '@/lib/supabase/client';
+import { getCountryName, getCountryFlag } from '@/lib/utils/country';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
@@ -126,6 +132,8 @@ interface DashboardStats {
   successfulApplications: number;
   unreadNotifications: number;
   profileCompletion: number;
+  jobsInCountry: number;
+  worldwideJobs: number;
 }
 
 interface Profile {
@@ -163,7 +171,9 @@ interface SavedJob {
     slug: string | null;
     is_remote: boolean;
     is_featured: boolean;
+    is_worldwide: boolean;
     employment_type: string | null;
+    countries: string[];
     companies: {
       name: string;
       logo_url: string | null;
@@ -187,7 +197,9 @@ interface Application {
     slug: string | null;
     is_remote: boolean;
     is_featured: boolean;
+    is_worldwide: boolean;
     employment_type: string | null;
+    countries: string[];
     companies: {
       name: string;
       logo_url: string | null;
@@ -231,6 +243,8 @@ interface RecommendedJob {
   salary_currency: string | null;
   is_remote: boolean;
   is_featured: boolean;
+  is_worldwide: boolean;
+  countries: string[];
   type: string | null;
   match_score: number;
 }
@@ -367,23 +381,14 @@ function SectionHeader({
 function DashboardContent() {
   const router = useRouter();
   const { user, loading: authLoading, signOut } = useAuth();
+  const { selectedCountry, selectedCountryName, selectedCountryFlag, isWorldwide: userIsWorldwide } = useCountry();
   const { addError, addSuccess } = useToast();
 
-  /*
-   * IMPORTANT:
-   * Keep one Supabase client for the lifetime of this component.
-   * Creating createClient() directly during every render can make
-   * callbacks/effects unstable.
-   */
   const supabaseRef = useRef(createClient());
   const supabase = supabaseRef.current;
 
   const dashboardRef = useRef<HTMLDivElement>(null);
-
-  // Prevent overlapping refreshes.
   const refreshInProgressRef = useRef(false);
-
-  // Prevent showing "Dashboard refreshed" repeatedly from automatic refreshes.
   const mountedRef = useRef(false);
 
   // ============================================
@@ -403,21 +408,54 @@ function DashboardContent() {
     successfulApplications: 0,
     unreadNotifications: 0,
     profileCompletion: 0,
+    jobsInCountry: 0,
+    worldwideJobs: 0,
   });
 
   const [recentActivity, setRecentActivity] = useState<Activity[]>([]);
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
-  const [recentApplications, setRecentApplications] = useState<Application[]>(
-    []
-  );
+  const [recentApplications, setRecentApplications] = useState<Application[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [recommendedJobs, setRecommendedJobs] = useState<RecommendedJob[]>([]);
 
-  const [activeTab, setActiveTab] = useState<
-    'overview' | 'saved' | 'applications'
-  >('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'saved' | 'applications'>('overview');
 
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+
+  // ============================================
+  // FETCH COUNTRY JOB COUNTS
+  // ============================================
+
+  const fetchCountryJobCounts = useCallback(async () => {
+    if (!user) return;
+
+    try {
+      const userCountry = userIsWorldwide ? 'WW' : selectedCountry;
+
+      // Get jobs in user's country + worldwide
+      const { count: jobsInCountry } = await supabase
+        .from('jobs')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_active', true)
+        .eq('status', 'published')
+        .or(`countries.cs.{${userCountry}},is_worldwide.eq.true`);
+
+      const { count: worldwideJobs } = await supabase
+        .from('jobs')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_active', true)
+        .eq('status', 'published')
+        .eq('is_worldwide', true);
+
+      setStats((prev) => ({
+        ...prev,
+        jobsInCountry: jobsInCountry || 0,
+        worldwideJobs: worldwideJobs || 0,
+      }));
+    } catch (error) {
+      console.warn('Failed to fetch country job counts:', error);
+    }
+  }, [user, supabase, selectedCountry, userIsWorldwide]);
 
   // ============================================
   // FETCH SAVED JOBS ONLY
@@ -444,7 +482,9 @@ function DashboardContent() {
             slug,
             is_remote,
             is_featured,
+            is_worldwide,
             employment_type,
+            countries,
             companies:company_id (
               name,
               logo_url
@@ -467,8 +507,7 @@ function DashboardContent() {
           return {
             id: item.id || '',
             job_id: item.job_id || '',
-            created_at:
-              item.created_at || new Date().toISOString(),
+            created_at: item.created_at || new Date().toISOString(),
             jobs: jobData
               ? {
                   id: jobData.id || '',
@@ -477,18 +516,17 @@ function DashboardContent() {
                   location: jobData.location || null,
                   salary_min: jobData.salary_min ?? null,
                   salary_max: jobData.salary_max ?? null,
-                  salary_currency:
-                    jobData.salary_currency || null,
+                  salary_currency: jobData.salary_currency || null,
                   slug: jobData.slug || null,
                   is_remote: jobData.is_remote || false,
                   is_featured: jobData.is_featured || false,
-                  employment_type:
-                    jobData.employment_type || null,
+                  is_worldwide: jobData.is_worldwide || false,
+                  employment_type: jobData.employment_type || null,
+                  countries: jobData.countries || [],
                   companies: jobData.companies
                     ? {
                         name: jobData.companies.name || '',
-                        logo_url:
-                          jobData.companies.logo_url || null,
+                        logo_url: jobData.companies.logo_url || null,
                       }
                     : null,
                 }
@@ -499,12 +537,6 @@ function DashboardContent() {
 
       setSavedJobs(transformedSavedJobs);
 
-      /*
-       * Do not depend exclusively on the RPC for saved-job count.
-       *
-       * The actual saved_jobs table is the source of truth for the
-       * saved jobs displayed on this dashboard.
-       */
       const { count, error: countError } = await supabase
         .from('saved_jobs')
         .select('id', {
@@ -518,18 +550,9 @@ function DashboardContent() {
           ...prev,
           savedJobsCount: count || 0,
         }));
-      } else {
-        /*
-         * If count query fails, the list is still correct.
-         * Keep the current count instead of destroying it.
-         */
-        console.warn(
-          'Could not fetch saved jobs count:',
-          countError
-        );
       }
     } catch (error) {
-      console.error('Unexpected saved jobs error:', error);
+      console.warn('Unexpected saved jobs error:', error);
     }
   }, [user, supabase]);
 
@@ -541,11 +564,7 @@ function DashboardContent() {
     async (options?: { silent?: boolean }) => {
       if (!user) return;
 
-      /*
-       * Prevent multiple simultaneous full dashboard requests.
-       */
       if (refreshInProgressRef.current) return;
-
       refreshInProgressRef.current = true;
 
       const silent = options?.silent ?? false;
@@ -559,10 +578,7 @@ function DashboardContent() {
         // 1. PROFILE
         // ======================================
 
-        const {
-          data: profileData,
-          error: profileError,
-        } = await supabase
+        const { data: profileData, error: profileError } = await supabase
           .from('profiles')
           .select('*')
           .eq('id', user.id)
@@ -576,10 +592,7 @@ function DashboardContent() {
         // 2. DASHBOARD STATS
         // ======================================
 
-        const {
-          data: statsData,
-          error: statsError,
-        } = await supabase.rpc(
+        const { data: statsData, error: statsError } = await supabase.rpc(
           'get_user_dashboard_stats',
           {
             p_user_id: user.id,
@@ -587,10 +600,7 @@ function DashboardContent() {
         );
 
         if (statsError) {
-          console.warn(
-            'Dashboard stats RPC failed:',
-            statsError
-          );
+          console.warn('Dashboard stats RPC failed:', statsError);
         }
 
         // ======================================
@@ -623,32 +633,25 @@ function DashboardContent() {
 
         setStats((prev) => ({
           ...prev,
-          applicationsCount:
-            statsData?.applications_count ??
-            prev.applicationsCount,
-          pendingApplications:
-            statsData?.pending_applications ??
-            prev.pendingApplications,
-          reviewedApplications:
-            statsData?.reviewed_applications ??
-            prev.reviewedApplications,
-          successfulApplications:
-            statsData?.successful_applications ??
-            prev.successfulApplications,
-          unreadNotifications:
-            statsData?.unread_notifications ??
-            prev.unreadNotifications,
+          applicationsCount: statsData?.applications_count ?? prev.applicationsCount,
+          pendingApplications: statsData?.pending_applications ?? prev.pendingApplications,
+          reviewedApplications: statsData?.reviewed_applications ?? prev.reviewedApplications,
+          successfulApplications: statsData?.successful_applications ?? prev.successfulApplications,
+          unreadNotifications: statsData?.unread_notifications ?? prev.unreadNotifications,
           profileCompletion: completion,
         }));
 
         // ======================================
-        // 3. RECENT ACTIVITY
+        // 3. COUNTRY JOB COUNTS
         // ======================================
 
-        const {
-          data: activityData,
-          error: activityError,
-        } = await supabase.rpc(
+        await fetchCountryJobCounts();
+
+        // ======================================
+        // 4. RECENT ACTIVITY
+        // ======================================
+
+        const { data: activityData, error: activityError } = await supabase.rpc(
           'get_user_recent_activity',
           {
             p_user_id: user.id,
@@ -657,53 +660,37 @@ function DashboardContent() {
         );
 
         if (activityError) {
-          console.warn(
-            'Recent activity RPC failed:',
-            activityError
-          );
+          console.warn('Recent activity RPC failed:', activityError);
         }
 
         setRecentActivity(activityData || []);
 
         // ======================================
-        // 4. RECOMMENDED JOBS
+        // 5. RECOMMENDED JOBS
         // ======================================
 
-        const {
-          data: recommendedData,
-          error: recommendedError,
-        } = await supabase
+        const { data: recommendedData, error: recommendedError } = await supabase
           .from('recommended_jobs')
           .select('*')
           .limit(3);
 
         if (recommendedError) {
-          console.warn(
-            'Recommended jobs query failed:',
-            recommendedError
-          );
+          console.warn('Recommended jobs query failed:', recommendedError);
         }
 
         setRecommendedJobs(recommendedData || []);
 
         // ======================================
-        // 5. SAVED JOBS
+        // 6. SAVED JOBS
         // ======================================
-        //
-        // This is intentionally fetched independently.
-        // It guarantees the dashboard list and count are synced
-        // with saved_jobs even if the stats RPC is stale.
-        //
+
         await fetchSavedJobs();
 
         // ======================================
-        // 6. APPLICATIONS
+        // 7. APPLICATIONS
         // ======================================
 
-        const {
-          data: applicationsData,
-          error: applicationsError,
-        } = await supabase
+        const { data: applicationsData, error: applicationsError } = await supabase
           .from('applications')
           .select(`
             id,
@@ -721,7 +708,9 @@ function DashboardContent() {
               slug,
               is_remote,
               is_featured,
+              is_worldwide,
               employment_type,
+              countries,
               companies:company_id (
                 name,
                 logo_url
@@ -733,10 +722,7 @@ function DashboardContent() {
           .limit(5);
 
         if (applicationsError) {
-          console.warn(
-            'Applications query failed:',
-            applicationsError
-          );
+          console.warn('Applications query failed:', applicationsError);
         }
 
         const transformedApplications: Application[] = (
@@ -748,38 +734,26 @@ function DashboardContent() {
             id: item.id || '',
             job_id: item.job_id || '',
             status: item.status || 'pending',
-            applied_at:
-              item.applied_at ||
-              new Date().toISOString(),
+            applied_at: item.applied_at || new Date().toISOString(),
             jobs: jobData
               ? {
                   id: jobData.id || '',
                   title: jobData.title || '',
-                  company_id:
-                    jobData.company_id || '',
-                  location:
-                    jobData.location || null,
-                  salary_min:
-                    jobData.salary_min ?? null,
-                  salary_max:
-                    jobData.salary_max ?? null,
-                  salary_currency:
-                    jobData.salary_currency || null,
+                  company_id: jobData.company_id || '',
+                  location: jobData.location || null,
+                  salary_min: jobData.salary_min ?? null,
+                  salary_max: jobData.salary_max ?? null,
+                  salary_currency: jobData.salary_currency || null,
                   slug: jobData.slug || null,
-                  is_remote:
-                    jobData.is_remote || false,
-                  is_featured:
-                    jobData.is_featured || false,
-                  employment_type:
-                    jobData.employment_type || null,
+                  is_remote: jobData.is_remote || false,
+                  is_featured: jobData.is_featured || false,
+                  is_worldwide: jobData.is_worldwide || false,
+                  employment_type: jobData.employment_type || null,
+                  countries: jobData.countries || [],
                   companies: jobData.companies
                     ? {
-                        name:
-                          jobData.companies.name ||
-                          '',
-                        logo_url:
-                          jobData.companies
-                            .logo_url || null,
+                        name: jobData.companies.name || '',
+                        logo_url: jobData.companies.logo_url || null,
                       }
                     : null,
                 }
@@ -787,18 +761,13 @@ function DashboardContent() {
           };
         });
 
-        setRecentApplications(
-          transformedApplications
-        );
+        setRecentApplications(transformedApplications);
 
         // ======================================
-        // 7. NOTIFICATIONS
+        // 8. NOTIFICATIONS
         // ======================================
 
-        const {
-          data: notificationsData,
-          error: notificationsError,
-        } = await supabase
+        const { data: notificationsData, error: notificationsError } = await supabase
           .from('notifications')
           .select('*')
           .eq('user_id', user.id)
@@ -809,25 +778,15 @@ function DashboardContent() {
           .limit(10);
 
         if (notificationsError) {
-          console.warn(
-            'Notifications query failed:',
-            notificationsError
-          );
+          console.warn('Notifications query failed:', notificationsError);
         }
 
-        setNotifications(
-          notificationsData || []
-        );
+        setNotifications(notificationsData || []);
       } catch (error: any) {
-        console.error(
-          'Error fetching dashboard data:',
-          error
-        );
+        console.error('Error fetching dashboard data:', error);
 
         if (!silent) {
-          addError(
-            'Failed to load dashboard data'
-          );
+          addError('Failed to load dashboard data');
         }
       } finally {
         refreshInProgressRef.current = false;
@@ -835,12 +794,7 @@ function DashboardContent() {
         setIsRefreshing(false);
       }
     },
-    [
-      user,
-      supabase,
-      fetchSavedJobs,
-      addError,
-    ]
+    [user, supabase, fetchSavedJobs, fetchCountryJobCounts, addError]
   );
 
   // ============================================
@@ -862,18 +816,6 @@ function DashboardContent() {
   // ============================================
   // REALTIME SAVED JOB SYNC
   // ============================================
-  //
-  // This is the most important fix.
-  //
-  // Whenever the user saves/removes a job from another page,
-  // Supabase sends INSERT/DELETE events for saved_jobs.
-  //
-  // The dashboard then:
-  // 1. Refreshes the saved-job list.
-  // 2. Refreshes the exact saved-job count.
-  //
-  // No page reload is required.
-  //
 
   useEffect(() => {
     if (!user) return;
@@ -889,29 +831,13 @@ function DashboardContent() {
           filter: `user_id=eq.${user.id}`,
         },
         async (payload) => {
-          console.log(
-            'Saved job realtime change:',
-            payload.eventType
-          );
+          console.log('Saved job realtime change:', payload.eventType);
 
-          /*
-           * Small delay allows the database transaction to settle
-           * before the follow-up SELECT.
-           */
-          await new Promise((resolve) =>
-            setTimeout(resolve, 150)
-          );
+          await new Promise((resolve) => setTimeout(resolve, 150));
 
           await fetchSavedJobs();
 
-          /*
-           * Also refresh the RPC-backed stats because another
-           * part of the dashboard may depend on it.
-           */
-          const {
-            data: statsData,
-            error: statsError,
-          } = await supabase.rpc(
+          const { data: statsData, error: statsError } = await supabase.rpc(
             'get_user_dashboard_stats',
             {
               p_user_id: user.id,
@@ -921,30 +847,17 @@ function DashboardContent() {
           if (!statsError && statsData) {
             setStats((prev) => ({
               ...prev,
-              applicationsCount:
-                statsData.applications_count ??
-                prev.applicationsCount,
-              pendingApplications:
-                statsData.pending_applications ??
-                prev.pendingApplications,
-              reviewedApplications:
-                statsData.reviewed_applications ??
-                prev.reviewedApplications,
-              successfulApplications:
-                statsData.successful_applications ??
-                prev.successfulApplications,
-              unreadNotifications:
-                statsData.unread_notifications ??
-                prev.unreadNotifications,
+              applicationsCount: statsData.applications_count ?? prev.applicationsCount,
+              pendingApplications: statsData.pending_applications ?? prev.pendingApplications,
+              reviewedApplications: statsData.reviewed_applications ?? prev.reviewedApplications,
+              successfulApplications: statsData.successful_applications ?? prev.successfulApplications,
+              unreadNotifications: statsData.unread_notifications ?? prev.unreadNotifications,
             }));
           }
         }
       )
       .subscribe((status) => {
-        console.log(
-          'Saved jobs realtime status:',
-          status
-        );
+        console.log('Saved jobs realtime status:', status);
       });
 
     return () => {
@@ -955,18 +868,11 @@ function DashboardContent() {
   // ============================================
   // VISIBILITY REFRESH
   // ============================================
-  //
-  // This handles cases where Realtime is temporarily unavailable,
-  // such as mobile browser backgrounding, connection changes,
-  // sleeping tabs, etc.
-  //
 
   useEffect(() => {
     if (!user) return;
 
-    let refreshTimeout: ReturnType<
-      typeof setTimeout
-    > | null = null;
+    let refreshTimeout: ReturnType<typeof setTimeout> | null = null;
 
     const scheduleRefresh = () => {
       if (refreshTimeout) {
@@ -981,9 +887,7 @@ function DashboardContent() {
     };
 
     const handleVisibilityChange = () => {
-      if (
-        document.visibilityState === 'visible'
-      ) {
+      if (document.visibilityState === 'visible') {
         scheduleRefresh();
       }
     };
@@ -992,26 +896,12 @@ function DashboardContent() {
       scheduleRefresh();
     };
 
-    document.addEventListener(
-      'visibilitychange',
-      handleVisibilityChange
-    );
-
-    window.addEventListener(
-      'focus',
-      handleFocus
-    );
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
 
     return () => {
-      document.removeEventListener(
-        'visibilitychange',
-        handleVisibilityChange
-      );
-
-      window.removeEventListener(
-        'focus',
-        handleFocus
-      );
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
 
       if (refreshTimeout) {
         clearTimeout(refreshTimeout);
@@ -1026,25 +916,17 @@ function DashboardContent() {
   const handleLogout = async () => {
     try {
       await signOut();
-
       addSuccess('Logged out successfully');
-
       router.push('/');
     } catch (error) {
-      console.error(
-        'Error logging out:',
-        error
-      );
-
+      console.error('Error logging out:', error);
       addError('Failed to log out');
     }
 
     setShowLogoutDialog(false);
   };
 
-  const handleRemoveSavedJob = async (
-    savedJobId: string
-  ) => {
+  const handleRemoveSavedJob = async (savedJobId: string) => {
     try {
       const { error } = await supabase
         .from('saved_jobs')
@@ -1054,43 +936,21 @@ function DashboardContent() {
 
       if (error) throw error;
 
-      /*
-       * Optimistic UI update.
-       * The Realtime DELETE event will also arrive and
-       * call fetchSavedJobs(), keeping everything in sync.
-       */
-      setSavedJobs((prev) =>
-        prev.filter(
-          (job) => job.id !== savedJobId
-        )
-      );
+      setSavedJobs((prev) => prev.filter((job) => job.id !== savedJobId));
 
       setStats((prev) => ({
         ...prev,
-        savedJobsCount: Math.max(
-          0,
-          prev.savedJobsCount - 1
-        ),
+        savedJobsCount: Math.max(0, prev.savedJobsCount - 1),
       }));
 
-      addSuccess(
-        'Job removed from saved list'
-      );
+      addSuccess('Job removed from saved list');
     } catch (error: any) {
-      console.error(
-        'Error removing saved job:',
-        error
-      );
-
-      addError(
-        'Failed to remove saved job'
-      );
+      console.error('Error removing saved job:', error);
+      addError('Failed to remove saved job');
     }
   };
 
-  const handleMarkNotificationRead = async (
-    notificationId: string
-  ) => {
+  const handleMarkNotificationRead = async (notificationId: string) => {
     try {
       const { error } = await supabase
         .from('notifications')
@@ -1104,77 +964,48 @@ function DashboardContent() {
       if (error) throw error;
 
       setNotifications((prev) =>
-        prev.filter(
-          (notification) =>
-            notification.id !== notificationId
-        )
+        prev.filter((notification) => notification.id !== notificationId)
       );
 
       setStats((prev) => ({
         ...prev,
-        unreadNotifications: Math.max(
-          0,
-          prev.unreadNotifications - 1
-        ),
+        unreadNotifications: Math.max(0, prev.unreadNotifications - 1),
       }));
     } catch (error: any) {
-      console.error(
-        'Error marking notification as read:',
-        error
-      );
+      console.error('Error marking notification as read:', error);
     }
   };
 
-  const handleMarkAllNotificationsRead =
-    async () => {
-      if (notifications.length === 0) return;
+  const handleMarkAllNotificationsRead = async () => {
+    if (notifications.length === 0) return;
 
-      try {
-        const notificationIds =
-          notifications.map(
-            (notification) =>
-              notification.id
-          );
+    try {
+      const notificationIds = notifications.map((notification) => notification.id);
 
-        const { error } = await supabase
-          .from('notifications')
-          .update({
-            is_read: true,
-            read_at:
-              new Date().toISOString(),
-          })
-          .in(
-            'id',
-            notificationIds
-          )
-          .eq(
-            'user_id',
-            user?.id
-          );
+      const { error } = await supabase
+        .from('notifications')
+        .update({
+          is_read: true,
+          read_at: new Date().toISOString(),
+        })
+        .in('id', notificationIds)
+        .eq('user_id', user?.id);
 
-        if (error) throw error;
+      if (error) throw error;
 
-        setNotifications([]);
+      setNotifications([]);
 
-        setStats((prev) => ({
-          ...prev,
-          unreadNotifications: 0,
-        }));
+      setStats((prev) => ({
+        ...prev,
+        unreadNotifications: 0,
+      }));
 
-        addSuccess(
-          'All notifications marked as read'
-        );
-      } catch (error: any) {
-        console.error(
-          'Error marking all notifications as read:',
-          error
-        );
-
-        addError(
-          'Failed to mark notifications as read'
-        );
-      }
-    };
+      addSuccess('All notifications marked as read');
+    } catch (error: any) {
+      console.error('Error marking all notifications as read:', error);
+      addError('Failed to mark notifications as read');
+    }
+  };
 
   // ============================================
   // HELPERS
@@ -1190,101 +1021,48 @@ function DashboardContent() {
     }
   };
 
-  const getStatusColor = (
-    status: string
-  ) => {
-    const colors: Record<
-      string,
-      string
-    > = {
-      pending:
-        'bg-amber-500/10 text-amber-400 border-amber-500/20',
-      reviewed:
-        'bg-blue-500/10 text-blue-400 border-blue-500/20',
-      shortlisted:
-        'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-      rejected:
-        'bg-rose-500/10 text-rose-400 border-rose-500/20',
-      hired:
-        'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
-      accepted:
-        'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+  const getStatusColor = (status: string) => {
+    const colors: Record<string, string> = {
+      pending: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+      reviewed: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+      shortlisted: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+      rejected: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+      hired: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+      accepted: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
     };
 
-    return (
-      colors[status] ||
-      'bg-muted/30 text-muted-foreground border-border/50'
-    );
+    return colors[status] || 'bg-muted/30 text-muted-foreground border-border/50';
   };
 
-  const getActionIcon = (
-    actionType: string
-  ) => {
-    const icons: Record<
-      string,
-      React.ReactNode
-    > = {
-      saved_job: (
-        <Bookmark className="h-4 w-4" />
-      ),
-      applied_job: (
-        <Briefcase className="h-4 w-4" />
-      ),
-      profile_updated: (
-        <User className="h-4 w-4" />
-      ),
-      course_enrolled: (
-        <Bookmark className="h-4 w-4" />
-      ),
-      certificate_issued: (
-        <Award className="h-4 w-4" />
-      ),
+  const getActionIcon = (actionType: string) => {
+    const icons: Record<string, React.ReactNode> = {
+      saved_job: <Bookmark className="h-4 w-4" />,
+      applied_job: <Briefcase className="h-4 w-4" />,
+      profile_updated: <User className="h-4 w-4" />,
+      course_enrolled: <Bookmark className="h-4 w-4" />,
+      certificate_issued: <Award className="h-4 w-4" />,
     };
 
-    return (
-      icons[actionType] || (
-        <Zap className="h-4 w-4" />
-      )
-    );
+    return icons[actionType] || <Zap className="h-4 w-4" />;
   };
 
-  const getActionLabel = (
-    actionType: string
-  ) => {
-    const labels: Record<
-      string,
-      string
-    > = {
-      saved_job:
-        'Saved a new job listing',
-      applied_job:
-        'Submitted an application',
-      profile_updated:
-        'Updated your profile',
-      course_enrolled:
-        'Enrolled in a course',
-      certificate_issued:
-        'Earned a certificate',
+  const getActionLabel = (actionType: string) => {
+    const labels: Record<string, string> = {
+      saved_job: 'Saved a new job listing',
+      applied_job: 'Submitted an application',
+      profile_updated: 'Updated your profile',
+      course_enrolled: 'Enrolled in a course',
+      certificate_issued: 'Earned a certificate',
     };
 
-    return (
-      labels[actionType] ||
-      actionType?.replace(
-        /_/g,
-        ' '
-      ) ||
-      'Activity recorded'
-    );
+    return labels[actionType] || actionType?.replace(/_/g, ' ') || 'Activity recorded';
   };
 
   // ============================================
   // LOADING STATE
   // ============================================
 
-  if (
-    isLoading ||
-    authLoading
-  ) {
+  if (isLoading || authLoading) {
     return (
       <div className="min-h-screen">
         <div className="container mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -1295,14 +1073,9 @@ function DashboardContent() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-            {[...Array(4)].map(
-              (_, index) => (
-                <Skeleton
-                  key={index}
-                  className="h-32 rounded-2xl bg-muted/40"
-                />
-              )
-            )}
+            {[...Array(4)].map((_, index) => (
+              <Skeleton key={index} className="h-32 rounded-2xl bg-muted/40" />
+            ))}
           </div>
 
           <Skeleton className="h-36 w-full rounded-2xl bg-muted/40" />
@@ -1329,11 +1102,12 @@ function DashboardContent() {
   // MAIN RENDER
   // ============================================
 
+  const userCountry = userIsWorldwide ? 'WW' : selectedCountry;
+  const displayCountryName = userIsWorldwide ? 'Worldwide' : (getCountryName(selectedCountry) || selectedCountry);
+  const displayCountryFlag = userIsWorldwide ? '🌍' : (getCountryFlag(selectedCountry) || '🌍');
+
   return (
-    <div
-      ref={dashboardRef}
-      className="relative min-h-screen overflow-hidden pb-16"
-    >
+    <div ref={dashboardRef} className="relative min-h-screen overflow-hidden pb-16">
       {/* Ambient background */}
       <div className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[420px] w-[90%] -translate-x-1/2 rounded-full bg-gradient-to-br from-primary/10 via-indigo-500/5 to-purple-500/10 blur-[120px]" />
 
@@ -1353,17 +1127,13 @@ function DashboardContent() {
               <h1 className="max-w-3xl text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
                 Welcome back,{' '}
                 <span className="bg-gradient-to-r from-primary via-primary/80 to-purple-500 bg-clip-text text-transparent">
-                  {profile?.full_name ||
-                    'User'}
+                  {profile?.full_name || 'User'}
                 </span>{' '}
                 👋
               </h1>
 
               <p className="mt-2 max-w-2xl text-xs leading-6 text-muted-foreground sm:text-sm">
-                Track your opportunities,
-                applications, profile progress,
-                and AI career activity from one
-                place.
+                Track your opportunities, applications, profile progress, and AI career activity from one place.
               </p>
             </div>
 
@@ -1377,9 +1147,7 @@ function DashboardContent() {
                       onClick={() => {
                         setIsRefreshing(true);
                         fetchDashboardData();
-                        addSuccess(
-                          'Dashboard refreshed'
-                        );
+                        addSuccess('Dashboard refreshed');
                       }}
                       disabled={isRefreshing}
                       className="h-10 flex-1 gap-2 rounded-xl px-3 sm:flex-none"
@@ -1390,59 +1158,36 @@ function DashboardContent() {
                         <RefreshCw className="h-4 w-4" />
                       )}
 
-                      <span className="hidden sm:inline">
-                        Refresh
-                      </span>
+                      <span className="hidden sm:inline">Refresh</span>
                     </Button>
                   </TooltipTrigger>
 
-                  <TooltipContent>
-                    Refresh dashboard data
-                  </TooltipContent>
+                  <TooltipContent>Refresh dashboard data</TooltipContent>
                 </Tooltip>
               </TooltipProvider>
 
-              <Link
-                href="/jobs"
-                className="flex-1 sm:flex-none"
-              >
+              <Link href="/jobs" className="flex-1 sm:flex-none">
                 <Button className="h-10 w-full gap-2 rounded-xl px-4 shadow-lg shadow-primary/20 sm:w-auto">
                   <Search className="h-4 w-4" />
-                  <span>
-                    Find Opportunities
-                  </span>
+                  <span>Find Opportunities</span>
                 </Button>
               </Link>
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-10 w-10 shrink-0 rounded-xl"
-                  >
+                  <Button variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl">
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
 
-                <DropdownMenuContent
-                  align="end"
-                  sideOffset={8}
-                  className="w-52 rounded-xl"
-                >
-                  <DropdownMenuLabel>
-                    Account
-                  </DropdownMenuLabel>
+                <DropdownMenuContent align="end" sideOffset={8} className="w-52 rounded-xl">
+                  <DropdownMenuLabel>Account</DropdownMenuLabel>
 
                   <DropdownMenuSeparator />
 
                   <DropdownMenuItem
                     className="cursor-pointer gap-2 rounded-lg"
-                    onClick={() =>
-                      router.push(
-                        '/dashboard/profile'
-                      )
-                    }
+                    onClick={() => router.push('/dashboard/profile')}
                   >
                     <User className="h-4 w-4" />
                     Profile
@@ -1450,11 +1195,7 @@ function DashboardContent() {
 
                   <DropdownMenuItem
                     className="cursor-pointer gap-2 rounded-lg"
-                    onClick={() =>
-                      router.push(
-                        '/dashboard/settings'
-                      )
-                    }
+                    onClick={() => router.push('/dashboard/settings')}
                   >
                     <Settings className="h-4 w-4" />
                     Settings
@@ -1463,11 +1204,7 @@ function DashboardContent() {
                   <DropdownMenuSeparator />
 
                   <DropdownMenuItem
-                    onClick={() =>
-                      setShowLogoutDialog(
-                        true
-                      )
-                    }
+                    onClick={() => setShowLogoutDialog(true)}
                     className="cursor-pointer gap-2 rounded-lg text-rose-500 focus:text-rose-500"
                   >
                     <LogOut className="h-4 w-4" />
@@ -1479,66 +1216,63 @@ function DashboardContent() {
           </div>
         </header>
 
+        {/* COUNTRY BANNER */}
+        <div className="mb-6 rounded-2xl border border-primary/10 bg-primary/[0.035] px-4 py-3 sm:px-5 sm:py-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Globe className="h-4 w-4 lg:h-5 lg:w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold">
+                  Browsing: {displayCountryFlag} {displayCountryName}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {stats.jobsInCountry} jobs available in your country · {stats.worldwideJobs} worldwide
+                </p>
+              </div>
+            </div>
+            <Link href="/dashboard/settings/country">
+              <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-bold">
+                Change Country
+              </Button>
+            </Link>
+          </div>
+        </div>
+
         {/* STATS */}
         <section className="mb-6 sm:mb-8">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <StatsCard
               label="Saved Jobs"
-              value={
-                stats.savedJobsCount
-              }
-              icon={
-                <Bookmark className="h-4 w-4 text-primary" />
-              }
+              value={stats.savedJobsCount}
+              icon={<Bookmark className="h-4 w-4 text-primary" />}
               color="border-primary/20 bg-primary/10 text-primary"
-              onClick={() =>
-                setActiveTab('saved')
-              }
+              onClick={() => setActiveTab('saved')}
             />
 
             <StatsCard
               label="Applications"
-              value={
-                stats.applicationsCount
-              }
-              icon={
-                <Briefcase className="h-4 w-4 text-purple-400" />
-              }
+              value={stats.applicationsCount}
+              icon={<Briefcase className="h-4 w-4 text-purple-400" />}
               color="border-purple-500/20 bg-purple-500/10 text-purple-400"
-              onClick={() =>
-                setActiveTab(
-                  'applications'
-                )
-              }
+              onClick={() => setActiveTab('applications')}
             />
 
             <StatsCard
               label="In Review"
-              value={
-                stats.pendingApplications
-              }
-              icon={
-                <ClockIcon className="h-4 w-4 text-amber-400" />
-              }
+              value={stats.pendingApplications}
+              icon={<ClockIcon className="h-4 w-4 text-amber-400" />}
               color="border-amber-500/20 bg-amber-500/10 text-amber-400"
               subValue={`${stats.reviewedApplications} reviewed`}
             />
 
             <StatsCard
               label="Notifications"
-              value={
-                stats.unreadNotifications
-              }
-              icon={
-                <Bell className="h-4 w-4 text-rose-400" />
-              }
+              value={stats.unreadNotifications}
+              icon={<Bell className="h-4 w-4 text-rose-400" />}
               color="border-rose-500/20 bg-rose-500/10 text-rose-400"
-              subValue={
-                stats.unreadNotifications >
-                0
-                  ? 'Unread'
-                  : 'All caught up'
-              }
+              subValue={stats.unreadNotifications > 0 ? 'Unread' : 'All caught up'}
             />
           </div>
         </section>
@@ -1556,9 +1290,7 @@ function DashboardContent() {
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-bold sm:text-base">
-                      Profile Completion
-                    </h2>
+                    <h2 className="text-sm font-bold sm:text-base">Profile Completion</h2>
 
                     <Badge
                       variant="outline"
@@ -1569,49 +1301,31 @@ function DashboardContent() {
                   </div>
 
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Complete your profile to
-                    improve your visibility to
-                    employers.
+                    Complete your profile to improve your visibility to employers.
                   </p>
                 </div>
               </div>
 
               <div className="flex-1 lg:px-4">
                 <div className="mb-2 flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">
-                    Profile strength
-                  </span>
-
-                  <span className="font-semibold text-primary">
-                    {stats.profileCompletion}%
-                  </span>
+                  <span className="text-muted-foreground">Profile strength</span>
+                  <span className="font-semibold text-primary">{stats.profileCompletion}%</span>
                 </div>
 
-                <Progress
-                  value={
-                    stats.profileCompletion
-                  }
-                  className="h-2"
-                />
+                <Progress value={stats.profileCompletion} className="h-2" />
               </div>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
                 <span className="text-xs font-medium text-primary">
-                  {stats.profileCompletion <
-                  50
+                  {stats.profileCompletion < 50
                     ? '📝 Complete your profile'
-                    : stats.profileCompletion <
-                      80
+                    : stats.profileCompletion < 80
                     ? '💪 Almost there!'
                     : '🎉 Great profile!'}
                 </span>
 
                 <Link href="/dashboard/profile/edit">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-9 w-full gap-2 rounded-xl sm:w-auto"
-                  >
+                  <Button size="sm" variant="outline" className="h-9 w-full gap-2 rounded-xl sm:w-auto">
                     <Edit className="h-3.5 w-3.5" />
                     Update Profile
                   </Button>
@@ -1630,19 +1344,11 @@ function DashboardContent() {
             {/* Tabs */}
             <div className="sticky top-2 z-20">
               <div className="flex w-full overflow-x-auto rounded-2xl border border-border/50 bg-background/80 p-1.5 shadow-sm backdrop-blur-xl sm:w-fit">
-                {(
-                  [
-                    'overview',
-                    'saved',
-                    'applications',
-                  ] as const
-                ).map((tab) => (
+                {(['overview', 'saved', 'applications'] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
-                    onClick={() =>
-                      setActiveTab(tab)
-                    }
+                    onClick={() => setActiveTab(tab)}
                     className={cn(
                       'min-w-[110px] rounded-xl px-4 py-2.5 text-[11px] font-bold uppercase tracking-wide transition-all sm:min-w-[125px]',
                       activeTab === tab
@@ -1650,26 +1356,20 @@ function DashboardContent() {
                         : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
                     )}
                   >
-                    {tab ===
-                    'overview'
-                      ? 'Activity'
-                      : tab}
+                    {tab === 'overview' ? 'Activity' : tab}
                   </button>
                 ))}
               </div>
             </div>
 
             {/* OVERVIEW */}
-            {activeTab ===
-              'overview' && (
+            {activeTab === 'overview' && (
               <div className="space-y-6">
 
                 {/* Activity */}
                 <Card className="rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
                   <SectionHeader
-                    icon={
-                      <Activity className="h-4 w-4" />
-                    }
+                    icon={<Activity className="h-4 w-4" />}
                     title="Recent Activity"
                     description="Your latest activity across the platform"
                     action={
@@ -1680,54 +1380,36 @@ function DashboardContent() {
                   />
 
                   <div className="pt-5">
-                    {recentActivity.length >
-                    0 ? (
+                    {recentActivity.length > 0 ? (
                       <div className="relative space-y-0">
                         <div className="absolute bottom-6 left-4 top-6 w-px bg-border/50" />
 
-                        {recentActivity.map(
-                          (
-                            activity,
-                            index
-                          ) => (
-                            <div
-                              key={
-                                activity.id
-                              }
-                              className="relative flex gap-4 pb-5 last:pb-0"
-                            >
-                              <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
-                                {getActionIcon(
-                                  activity.action_type
-                                )}
-                              </div>
-
-                              <div className="min-w-0 flex-1 pt-0.5">
-                                <p className="text-sm font-semibold">
-                                  {getActionLabel(
-                                    activity.action_type
-                                  )}
-                                </p>
-
-                                <p className="mt-1 text-[11px] text-muted-foreground">
-                                  {getTimeAgo(
-                                    activity.created_at
-                                  )}
-                                </p>
-                              </div>
-
-                              {index ===
-                                0 && (
-                                <Badge
-                                  variant="outline"
-                                  className="hidden h-6 shrink-0 border-primary/20 bg-primary/5 text-[9px] text-primary sm:flex"
-                                >
-                                  Latest
-                                </Badge>
-                              )}
+                        {recentActivity.map((activity, index) => (
+                          <div key={activity.id} className="relative flex gap-4 pb-5 last:pb-0">
+                            <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                              {getActionIcon(activity.action_type)}
                             </div>
-                          )
-                        )}
+
+                            <div className="min-w-0 flex-1 pt-0.5">
+                              <p className="text-sm font-semibold">
+                                {getActionLabel(activity.action_type)}
+                              </p>
+
+                              <p className="mt-1 text-[11px] text-muted-foreground">
+                                {getTimeAgo(activity.created_at)}
+                              </p>
+                            </div>
+
+                            {index === 0 && (
+                              <Badge
+                                variant="outline"
+                                className="hidden h-6 shrink-0 border-primary/20 bg-primary/5 text-[9px] text-primary sm:flex"
+                              >
+                                Latest
+                              </Badge>
+                            )}
+                          </div>
+                        ))}
                       </div>
                     ) : (
                       <div className="rounded-2xl border border-dashed border-border/60 bg-muted/10 px-5 py-10 text-center">
@@ -1735,16 +1417,10 @@ function DashboardContent() {
                           <Activity className="h-6 w-6 opacity-60" />
                         </div>
 
-                        <p className="text-sm font-semibold">
-                          No recent activity
-                        </p>
+                        <p className="text-sm font-semibold">No recent activity</p>
 
                         <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
-                          Explore job postings
-                          and interact with
-                          opportunities to
-                          populate your
-                          activity.
+                          Explore job postings and interact with opportunities to populate your activity.
                         </p>
                       </div>
                     )}
@@ -1754,9 +1430,7 @@ function DashboardContent() {
                 {/* Recommended */}
                 <Card className="rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
                   <SectionHeader
-                    icon={
-                      <Sparkles className="h-4 w-4 text-purple-400" />
-                    }
+                    icon={<Sparkles className="h-4 w-4 text-purple-400" />}
                     title="Recommended AI Roles"
                     description="Opportunities selected for your profile"
                     action={
@@ -1764,136 +1438,109 @@ function DashboardContent() {
                         href="/jobs"
                         className="flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
                       >
-                        <span className="hidden sm:inline">
-                          View all
-                        </span>
+                        <span className="hidden sm:inline">View all</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     }
                   />
 
                   <div className="grid gap-3 pt-5">
-                    {recommendedJobs.length >
-                    0 ? (
-                      recommendedJobs.map(
-                        (job) => (
-                          <div
-                            key={job.id}
-                            className="group rounded-2xl border border-border/40 bg-muted/10 p-4 transition-all duration-300 hover:border-primary/30 hover:bg-muted/20 hover:shadow-sm sm:p-5"
-                          >
-                            <div className="flex gap-4">
-                              <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary sm:flex">
-                                <Briefcase className="h-5 w-5" />
+                    {recommendedJobs.length > 0 ? (
+                      recommendedJobs.map((job) => (
+                        <div
+                          key={job.id}
+                          className="group rounded-2xl border border-border/40 bg-muted/10 p-4 transition-all duration-300 hover:border-primary/30 hover:bg-muted/20 hover:shadow-sm sm:p-5"
+                        >
+                          <div className="flex gap-4">
+                            <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary sm:flex">
+                              <Briefcase className="h-5 w-5" />
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                <div className="min-w-0">
+                                  <h4 className="truncate text-sm font-bold sm:text-base">
+                                    {job.title}
+                                  </h4>
+
+                                  <p className="mt-1 truncate text-xs text-muted-foreground">
+                                    {job.company}
+                                    {' • '}
+                                    {job.is_remote ? 'Remote' : job.location || 'On-site'}
+                                  </p>
+                                </div>
+
+                                <Badge className="w-fit border-emerald-500/20 bg-emerald-500/10 text-[10px] text-emerald-400">
+                                  {job.match_score}% Match
+                                </Badge>
                               </div>
 
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                                  <div className="min-w-0">
-                                    <h4 className="truncate text-sm font-bold sm:text-base">
-                                      {job.title}
-                                    </h4>
-
-                                    <p className="mt-1 truncate text-xs text-muted-foreground">
-                                      {job.company}
-                                      {' • '}
-                                      {job.is_remote
-                                        ? 'Remote'
-                                        : job.location ||
-                                          'On-site'}
-                                    </p>
-                                  </div>
-
-                                  <Badge className="w-fit border-emerald-500/20 bg-emerald-500/10 text-[10px] text-emerald-400">
-                                    {
-                                      job.match_score
-                                    }
-                                    % Match
+                              {/* ✅ Country Eligibility Badge */}
+                              <div className="mt-2 flex flex-wrap items-center gap-2">
+                                {job.is_worldwide ? (
+                                  <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[10px] font-bold">
+                                    🌍 Worldwide
                                   </Badge>
-                                </div>
-
-                                <div className="mt-3 flex flex-wrap items-center gap-2">
-                                  {job.salary && (
-                                    <span className="text-xs font-semibold text-primary">
-                                      {
-                                        job.salary
-                                      }
-                                    </span>
-                                  )}
-
-                                  {job.is_featured && (
-                                    <Badge className="border-amber-500/20 bg-amber-500/10 text-[10px] text-amber-400">
-                                      Featured
+                                ) : job.countries && job.countries.length > 0 ? (
+                                  job.countries.slice(0, 2).map((country) => (
+                                    <Badge key={country} variant="outline" className="text-[9px]">
+                                      {country}
                                     </Badge>
-                                  )}
+                                  ))
+                                ) : null}
+                              </div>
 
-                                  {job.type && (
-                                    <Badge
-                                      variant="outline"
-                                      className="text-[10px]"
-                                    >
-                                      {
-                                        job.type
-                                      }
-                                    </Badge>
-                                  )}
-                                </div>
+                              <div className="mt-3 flex flex-wrap items-center gap-2">
+                                {job.salary && (
+                                  <span className="text-xs font-semibold text-primary">
+                                    {job.salary}
+                                  </span>
+                                )}
 
-                                <div className="mt-4 flex gap-2 border-t border-border/30 pt-3">
-                                  <Link
-                                    href={`/jobs/${job.slug}`}
-                                    className="flex-1 sm:flex-none"
-                                  >
-                                    <Button
-                                      size="sm"
-                                      className="h-9 w-full gap-1.5 rounded-xl text-xs sm:w-auto"
-                                    >
-                                      <Eye className="h-3.5 w-3.5" />
-                                      View
-                                    </Button>
-                                  </Link>
+                                {job.is_featured && (
+                                  <Badge className="border-amber-500/20 bg-amber-500/10 text-[10px] text-amber-400">
+                                    Featured
+                                  </Badge>
+                                )}
 
-                                  <Link
-                                    href={`/jobs/${job.slug}`}
-                                    className="flex-1 sm:flex-none"
-                                  >
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs sm:w-auto"
-                                    >
-                                      <Briefcase className="h-3.5 w-3.5" />
-                                      Apply
-                                    </Button>
-                                  </Link>
-                                </div>
+                                {job.type && (
+                                  <Badge variant="outline" className="text-[10px]">
+                                    {job.type}
+                                  </Badge>
+                                )}
+                              </div>
+
+                              <div className="mt-4 flex gap-2 border-t border-border/30 pt-3">
+                                <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
+                                  <Button size="sm" className="h-9 w-full gap-1.5 rounded-xl text-xs sm:w-auto">
+                                    <Eye className="h-3.5 w-3.5" />
+                                    View
+                                  </Button>
+                                </Link>
+
+                                <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
+                                  <Button size="sm" variant="outline" className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs sm:w-auto">
+                                    <Briefcase className="h-3.5 w-3.5" />
+                                    Apply
+                                  </Button>
+                                </Link>
                               </div>
                             </div>
                           </div>
-                        )
-                      )
+                        </div>
+                      ))
                     ) : (
                       <div className="rounded-2xl border border-dashed border-border/60 bg-muted/10 px-5 py-10 text-center">
                         <Rocket className="mx-auto mb-3 h-8 w-8 text-muted-foreground/40" />
 
-                        <p className="text-sm font-semibold">
-                          No recommendations
-                          yet
-                        </p>
+                        <p className="text-sm font-semibold">No recommendations yet</p>
 
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Browse available
-                          roles while we
-                          find suitable
-                          opportunities
-                          for you.
+                          Browse available roles while we find suitable opportunities for you.
                         </p>
 
                         <Link href="/jobs">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="mt-4 rounded-xl"
-                          >
+                          <Button size="sm" variant="outline" className="mt-4 rounded-xl">
                             Browse Jobs
                           </Button>
                         </Link>
@@ -1908,150 +1555,119 @@ function DashboardContent() {
             {activeTab === 'saved' && (
               <Card className="rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
                 <SectionHeader
-                  icon={
-                    <Bookmark className="h-4 w-4" />
-                  }
+                  icon={<Bookmark className="h-4 w-4" />}
                   title="Saved Opportunities"
                   description={`${stats.savedJobsCount} saved ${
-                    stats.savedJobsCount ===
-                    1
-                      ? 'opportunity'
-                      : 'opportunities'
+                    stats.savedJobsCount === 1 ? 'opportunity' : 'opportunities'
                   }`}
                   action={
                     <Link
                       href="/jobs"
                       className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                     >
-                      <span className="hidden sm:inline">
-                        Browse
-                      </span>
+                      <span className="hidden sm:inline">Browse</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   }
                 />
 
                 <div className="pt-5">
-                  {savedJobs.length >
-                  0 ? (
+                  {savedJobs.length > 0 ? (
                     <div className="space-y-3">
-                      {savedJobs.map(
-                        (savedJob) => {
-                          const job =
-                            savedJob.jobs;
-                          const company =
-                            job?.companies;
+                      {savedJobs.map((savedJob) => {
+                        const job = savedJob.jobs;
+                        const company = job?.companies;
 
-                          return (
-                            <div
-                              key={
-                                savedJob.id
-                              }
-                              className="group rounded-2xl border border-border/40 bg-muted/10 p-4 transition-all hover:border-primary/30 hover:bg-muted/20"
-                            >
-                              <div className="flex gap-3">
-                                <div className="hidden h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-background sm:flex">
-                                  {company?.logo_url ? (
-                                    <img
-                                      src={
-                                        company.logo_url
-                                      }
-                                      alt={
-                                        company.name ||
-                                        'Company'
-                                      }
-                                      className="h-full w-full object-cover"
-                                    />
-                                  ) : (
-                                    <Briefcase className="h-5 w-5 text-muted-foreground" />
-                                  )}
-                                </div>
+                        return (
+                          <div
+                            key={savedJob.id}
+                            className="group rounded-2xl border border-border/40 bg-muted/10 p-4 transition-all hover:border-primary/30 hover:bg-muted/20"
+                          >
+                            <div className="flex gap-3">
+                              <div className="hidden h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-background sm:flex">
+                                {company?.logo_url ? (
+                                  <img
+                                    src={company.logo_url}
+                                    alt={company.name || 'Company'}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <Briefcase className="h-5 w-5 text-muted-foreground" />
+                                )}
+                              </div>
 
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0">
-                                      <h4 className="truncate text-sm font-bold">
-                                        {job?.title ||
-                                          'Untitled Role'}
-                                      </h4>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <h4 className="truncate text-sm font-bold">
+                                      {job?.title || 'Untitled Role'}
+                                    </h4>
 
-                                      <p className="mt-1 truncate text-xs text-muted-foreground">
-                                        {company?.name ||
-                                          'Company'}
-                                        {' • '}
-                                        {job?.is_remote
-                                          ? 'Remote'
-                                          : job?.location ||
-                                            'On-site'}
-                                      </p>
-                                    </div>
-
-                                    <Button
-                                      size="icon"
-                                      variant="ghost"
-                                      onClick={() =>
-                                        handleRemoveSavedJob(
-                                          savedJob.id
-                                        )
-                                      }
-                                      className="h-8 w-8 shrink-0 rounded-xl text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500"
-                                      aria-label="Remove saved job"
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
+                                    <p className="mt-1 truncate text-xs text-muted-foreground">
+                                      {company?.name || 'Company'}
+                                      {' • '}
+                                      {job?.is_remote ? 'Remote' : job?.location || 'On-site'}
+                                    </p>
                                   </div>
 
-                                  <p className="mt-2 text-xs font-semibold text-primary">
-                                    {job?.salary_min !=
-                                      null &&
-                                    job?.salary_max !=
-                                      null
-                                      ? `${
-                                          job.salary_currency ||
-                                          '$'
-                                        }${job.salary_min.toLocaleString()} - ${
-                                          job.salary_currency ||
-                                          '$'
-                                        }${job.salary_max.toLocaleString()}`
-                                      : 'Salary not listed'}
-                                  </p>
-
-                                  {job?.slug && (
-                                    <div className="mt-4 flex gap-2 border-t border-border/30 pt-3">
-                                      <Link
-                                        href={`/jobs/${job.slug}`}
-                                        className="flex-1 sm:flex-none"
-                                      >
-                                        <Button
-                                          size="sm"
-                                          className="h-9 w-full gap-1.5 rounded-xl text-xs sm:w-auto"
-                                        >
-                                          <Eye className="h-3.5 w-3.5" />
-                                          View Role
-                                        </Button>
-                                      </Link>
-
-                                      <Link
-                                        href={`/jobs/${job.slug}`}
-                                        className="flex-1 sm:flex-none"
-                                      >
-                                        <Button
-                                          size="sm"
-                                          variant="outline"
-                                          className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs sm:w-auto"
-                                        >
-                                          <Briefcase className="h-3.5 w-3.5" />
-                                          Apply
-                                        </Button>
-                                      </Link>
-                                    </div>
-                                  )}
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    onClick={() => handleRemoveSavedJob(savedJob.id)}
+                                    className="h-8 w-8 shrink-0 rounded-xl text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500"
+                                    aria-label="Remove saved job"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
                                 </div>
+
+                                {/* ✅ Country Eligibility */}
+                                {job && (job.is_worldwide || (job.countries && job.countries.length > 0)) && (
+                                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                    {job.is_worldwide ? (
+                                      <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[9px] font-bold">
+                                        🌍 Worldwide
+                                      </Badge>
+                                    ) : (
+                                      job.countries.slice(0, 2).map((country) => (
+                                        <Badge key={country} variant="outline" className="text-[9px]">
+                                          {country}
+                                        </Badge>
+                                      ))
+                                    )}
+                                  </div>
+                                )}
+
+                                <p className="mt-2 text-xs font-semibold text-primary">
+                                  {job?.salary_min != null && job?.salary_max != null
+                                    ? `${job.salary_currency || '$'}${job.salary_min.toLocaleString()} - ${
+                                        job.salary_currency || '$'
+                                      }${job.salary_max.toLocaleString()}`
+                                    : 'Salary not listed'}
+                                </p>
+
+                                {job?.slug && (
+                                  <div className="mt-4 flex gap-2 border-t border-border/30 pt-3">
+                                    <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
+                                      <Button size="sm" className="h-9 w-full gap-1.5 rounded-xl text-xs sm:w-auto">
+                                        <Eye className="h-3.5 w-3.5" />
+                                        View Role
+                                      </Button>
+                                    </Link>
+
+                                    <Link href={`/jobs/${job.slug}`} className="flex-1 sm:flex-none">
+                                      <Button size="sm" variant="outline" className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs sm:w-auto">
+                                        <Briefcase className="h-3.5 w-3.5" />
+                                        Apply
+                                      </Button>
+                                    </Link>
+                                  </div>
+                                )}
                               </div>
                             </div>
-                          );
-                        }
-                      )}
+                          </div>
+                        );
+                      })}
                     </div>
                   ) : (
                     <div className="rounded-2xl border border-dashed border-border/60 bg-muted/10 px-5 py-12 text-center">
@@ -2059,22 +1675,14 @@ function DashboardContent() {
                         <Bookmark className="h-6 w-6 text-muted-foreground/60" />
                       </div>
 
-                      <p className="text-sm font-semibold">
-                        No saved jobs yet
-                      </p>
+                      <p className="text-sm font-semibold">No saved jobs yet</p>
 
                       <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
-                        Save interesting
-                        opportunities while
-                        searching so you can
-                        easily return to them.
+                        Save interesting opportunities while searching so you can easily return to them.
                       </p>
 
                       <Link href="/jobs">
-                        <Button
-                          size="sm"
-                          className="mt-4 gap-2 rounded-xl"
-                        >
+                        <Button size="sm" className="mt-4 gap-2 rounded-xl">
                           <Search className="h-3.5 w-3.5" />
                           Browse Jobs
                         </Button>
@@ -2086,105 +1694,93 @@ function DashboardContent() {
             )}
 
             {/* APPLICATIONS */}
-            {activeTab ===
-              'applications' && (
+            {activeTab === 'applications' && (
               <Card className="rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
                 <SectionHeader
-                  icon={
-                    <Briefcase className="h-4 w-4 text-purple-400" />
-                  }
+                  icon={<Briefcase className="h-4 w-4 text-purple-400" />}
                   title="Submitted Applications"
                   description="Track the progress of your applications"
                   action={
-                    <Badge
-                      variant="outline"
-                      className="border-border/50 text-[10px]"
-                    >
-                      {
-                        recentApplications.length
-                      }{' '}
-                      Recent
+                    <Badge variant="outline" className="border-border/50 text-[10px]">
+                      {recentApplications.length} Recent
                     </Badge>
                   }
                 />
 
                 <div className="pt-5">
-                  {recentApplications.length >
-                  0 ? (
+                  {recentApplications.length > 0 ? (
                     <div className="space-y-3">
-                      {recentApplications.map(
-                        (app) => {
-                          const job =
-                            app.jobs;
-                          const company =
-                            job?.companies;
-                          const status =
-                            app.status ||
-                            'pending';
+                      {recentApplications.map((app) => {
+                        const job = app.jobs;
+                        const company = job?.companies;
+                        const status = app.status || 'pending';
 
-                          return (
-                            <div
-                              key={app.id}
-                              className="rounded-2xl border border-border/40 bg-muted/10 p-4 transition-all hover:border-primary/30 hover:bg-muted/20"
-                            >
-                              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                                <div className="min-w-0">
-                                  <h4 className="truncate text-sm font-bold">
-                                    {job?.title ||
-                                      'Position'}
-                                  </h4>
+                        return (
+                          <div
+                            key={app.id}
+                            className="rounded-2xl border border-border/40 bg-muted/10 p-4 transition-all hover:border-primary/30 hover:bg-muted/20"
+                          >
+                            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                              <div className="min-w-0">
+                                <h4 className="truncate text-sm font-bold">
+                                  {job?.title || 'Position'}
+                                </h4>
 
-                                  <p className="mt-1 truncate text-xs text-muted-foreground">
-                                    {company?.name ||
-                                      'Company'}
-                                    {' • '}
-                                    {job?.is_remote
-                                      ? 'Remote'
-                                      : job?.location ||
-                                        'On-site'}
-                                  </p>
+                                <p className="mt-1 truncate text-xs text-muted-foreground">
+                                  {company?.name || 'Company'}
+                                  {' • '}
+                                  {job?.is_remote ? 'Remote' : job?.location || 'On-site'}
+                                </p>
 
-                                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                                    <Badge
-                                      className={cn(
-                                        'rounded-lg px-2.5 py-1 text-[10px] font-bold',
-                                        getStatusColor(
-                                          status
-                                        )
-                                      )}
-                                    >
-                                      {status.toUpperCase()}
-                                    </Badge>
-
-                                    <span className="text-[11px] text-muted-foreground">
-                                      Applied{' '}
-                                      {getTimeAgo(
-                                        app.applied_at
-                                      )}
-                                    </span>
+                                {/* ✅ Country Eligibility */}
+                                {job && (job.is_worldwide || (job.countries && job.countries.length > 0)) && (
+                                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                    {job.is_worldwide ? (
+                                      <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[9px] font-bold">
+                                        🌍 Worldwide
+                                      </Badge>
+                                    ) : (
+                                      job.countries.slice(0, 2).map((country) => (
+                                        <Badge key={country} variant="outline" className="text-[9px]">
+                                          {country}
+                                        </Badge>
+                                      ))
+                                    )}
                                   </div>
-                                </div>
-
-                                {job?.slug && (
-                                  <Link
-                                    href={`/jobs/${job.slug}`}
-                                    className="w-full sm:w-auto"
-                                  >
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs sm:w-auto"
-                                    >
-                                      <Eye className="h-3.5 w-3.5" />
-                                      View Posting
-                                    </Button>
-                                  </Link>
                                 )}
+
+                                <div className="mt-3 flex flex-wrap items-center gap-2">
+                                  <Badge
+                                    className={cn(
+                                      'rounded-lg px-2.5 py-1 text-[10px] font-bold',
+                                      getStatusColor(status)
+                                    )}
+                                  >
+                                    {status.toUpperCase()}
+                                  </Badge>
+
+                                  <span className="text-[11px] text-muted-foreground">
+                                    Applied {getTimeAgo(app.applied_at)}
+                                  </span>
+                                </div>
                               </div>
+
+                              {job?.slug && (
+                                <Link href={`/jobs/${job.slug}`} className="w-full sm:w-auto">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs sm:w-auto"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                    View Posting
+                                  </Button>
+                                </Link>
+                              )}
                             </div>
-                          );
-                        }
-                      )}
+                          </div>
+                        );
+                      })}
                     </div>
                   ) : (
                     <div className="rounded-2xl border border-dashed border-border/60 bg-muted/10 px-5 py-12 text-center">
@@ -2192,22 +1788,13 @@ function DashboardContent() {
                         <Briefcase className="h-6 w-6 text-muted-foreground/60" />
                       </div>
 
-                      <p className="text-sm font-semibold">
-                        No applications
-                        submitted yet
-                      </p>
+                      <p className="text-sm font-semibold">No applications submitted yet</p>
 
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Start exploring
-                        opportunities and
-                        submit your first
-                        application.
+                        Start exploring opportunities and submit your first application.
                       </p>
 
-                      <Link
-                        href="/jobs"
-                        className="mt-3 inline-flex text-xs font-semibold text-primary hover:underline"
-                      >
+                      <Link href="/jobs" className="mt-3 inline-flex text-xs font-semibold text-primary hover:underline">
                         Find opportunities →
                       </Link>
                     </div>
@@ -2230,20 +1817,12 @@ function DashboardContent() {
                     <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/20 to-purple-500/20 text-xl font-bold text-primary shadow-inner sm:h-20 sm:w-20">
                       {profile?.avatar_url ? (
                         <img
-                          src={
-                            profile.avatar_url
-                          }
-                          alt={
-                            profile.full_name ||
-                            'Avatar'
-                          }
+                          src={profile.avatar_url}
+                          alt={profile.full_name || 'Avatar'}
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        getInitials(
-                          profile?.full_name ||
-                            'U'
-                        )
+                        getInitials(profile?.full_name || 'U')
                       )}
                     </div>
 
@@ -2256,62 +1835,41 @@ function DashboardContent() {
 
                   <div className="min-w-0">
                     <h3 className="truncate text-base font-bold">
-                      {profile?.full_name ||
-                        'User Profile'}
+                      {profile?.full_name || 'User Profile'}
                     </h3>
 
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      @
-                      {profile?.username ||
-                        'user'}
+                      @{profile?.username || 'user'}
                     </p>
 
                     {profile?.current_occupation && (
                       <p className="mt-2 truncate text-[11px] font-medium text-primary">
-                        {
-                          profile.current_occupation
-                        }
+                        {profile.current_occupation}
                       </p>
                     )}
                   </div>
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Badge
-                    variant="outline"
-                    className="border-border/50 bg-muted/20 text-[10px]"
-                  >
-                    {profile?.experience_level
-                      ? `${profile.experience_level} level`
-                      : 'Experience not set'}
+                  <Badge variant="outline" className="border-border/50 bg-muted/20 text-[10px]">
+                    {profile?.experience_level ? `${profile.experience_level} level` : 'Experience not set'}
                   </Badge>
 
-                  <Badge
-                    variant="outline"
-                    className="border-border/50 bg-muted/20 text-[10px]"
-                  >
-                    {profile?.country ||
-                      'Location pending'}
+                  <Badge variant="outline" className="border-border/50 bg-muted/20 text-[10px]">
+                    {profile?.country || 'Location pending'}
                   </Badge>
                 </div>
 
                 <div className="mt-5 grid grid-cols-2 gap-2">
                   <Link href="/dashboard/profile">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs"
-                    >
+                    <Button size="sm" variant="outline" className="h-9 w-full gap-1.5 rounded-xl border-border/60 text-xs">
                       <User className="h-3.5 w-3.5" />
                       View
                     </Button>
                   </Link>
 
                   <Link href="/dashboard/profile/edit">
-                    <Button
-                      size="sm"
-                      className="h-9 w-full gap-1.5 rounded-xl text-xs"
-                    >
+                    <Button size="sm" className="h-9 w-full gap-1.5 rounded-xl text-xs">
                       <Edit className="h-3.5 w-3.5" />
                       Edit
                     </Button>
@@ -2323,22 +1881,16 @@ function DashboardContent() {
             {/* Quick shortcuts */}
             <Card className="rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
               <div className="mb-4">
-                <h4 className="text-xs font-bold uppercase tracking-[0.12em]">
-                  Quick Shortcuts
-                </h4>
+                <h4 className="text-xs font-bold uppercase tracking-[0.12em]">Quick Shortcuts</h4>
 
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  Jump directly to the tools
-                  you use most.
+                  Jump directly to the tools you use most.
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <Link href="/jobs">
-                  <Button
-                    variant="outline"
-                    className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs"
-                  >
+                  <Button variant="outline" className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs">
                     <Search className="h-3.5 w-3.5 text-primary" />
                     Search
                   </Button>
@@ -2346,15 +1898,10 @@ function DashboardContent() {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setActiveTab('saved')
-                  }
+                  onClick={() => setActiveTab('saved')}
                   className="w-full"
                 >
-                  <Button
-                    variant="outline"
-                    className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs"
-                  >
+                  <Button variant="outline" className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs">
                     <Bookmark className="h-3.5 w-3.5 text-amber-400" />
                     Saved
                   </Button>
@@ -2362,27 +1909,17 @@ function DashboardContent() {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setActiveTab(
-                      'applications'
-                    )
-                  }
+                  onClick={() => setActiveTab('applications')}
                   className="w-full"
                 >
-                  <Button
-                    variant="outline"
-                    className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs"
-                  >
+                  <Button variant="outline" className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs">
                     <Briefcase className="h-3.5 w-3.5 text-purple-400" />
                     Applications
                   </Button>
                 </button>
 
                 <Link href="/dashboard/talent-pool">
-                  <Button
-                    variant="outline"
-                    className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs"
-                  >
+                  <Button variant="outline" className="h-11 w-full justify-start gap-2 rounded-xl border-border/50 text-xs">
                     <Users className="h-3.5 w-3.5 text-emerald-400" />
                     Talent Pool
                   </Button>
@@ -2399,9 +1936,7 @@ function DashboardContent() {
                       <Bell className="h-4 w-4" />
                     </div>
 
-                    <h4 className="text-sm font-bold">
-                      Notifications
-                    </h4>
+                    <h4 className="text-sm font-bold">Notifications</h4>
                   </div>
 
                   <p className="mt-1 text-[11px] text-muted-foreground">
@@ -2409,13 +1944,10 @@ function DashboardContent() {
                   </p>
                 </div>
 
-                {notifications.length >
-                  0 && (
+                {notifications.length > 0 && (
                   <button
                     type="button"
-                    onClick={
-                      handleMarkAllNotificationsRead
-                    }
+                    onClick={handleMarkAllNotificationsRead}
                     className="text-[10px] font-semibold text-primary hover:underline"
                   >
                     Clear all
@@ -2424,74 +1956,52 @@ function DashboardContent() {
               </div>
 
               <div className="pt-4">
-                {notifications.length >
-                0 ? (
+                {notifications.length > 0 ? (
                   <div className="max-h-[360px] space-y-2.5 overflow-y-auto pr-1">
-                    {notifications
-                      .slice(0, 5)
-                      .map(
-                        (
-                          notification
-                        ) => (
-                          <div
-                            key={
-                              notification.id
-                            }
-                            className="rounded-xl border border-border/30 bg-muted/20 p-3"
-                          >
-                            <div className="flex items-start gap-2">
-                              <div className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                    {notifications.slice(0, 5).map((notification) => (
+                      <div
+                        key={notification.id}
+                        className="rounded-xl border border-border/30 bg-muted/20 p-3"
+                      >
+                        <div className="flex items-start gap-2">
+                          <div className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
 
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-start justify-between gap-2">
-                                  <p className="text-xs font-semibold leading-snug">
-                                    {
-                                      notification.title
-                                    }
-                                  </p>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs font-semibold leading-snug">
+                                {notification.title}
+                              </p>
 
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleMarkNotificationRead(
-                                        notification.id
-                                      )
-                                    }
-                                    className="shrink-0 rounded-lg p-1 text-muted-foreground hover:bg-background hover:text-foreground"
-                                    aria-label="Mark notification as read"
-                                  >
-                                    <X className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
-
-                                <p className="mt-1 line-clamp-3 text-[11px] leading-5 text-muted-foreground">
-                                  {
-                                    notification.message
-                                  }
-                                </p>
-
-                                <p className="mt-2 text-[9px] text-muted-foreground">
-                                  {getTimeAgo(
-                                    notification.created_at
-                                  )}
-                                </p>
-                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleMarkNotificationRead(notification.id)}
+                                className="shrink-0 rounded-lg p-1 text-muted-foreground hover:bg-background hover:text-foreground"
+                                aria-label="Mark notification as read"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
                             </div>
+
+                            <p className="mt-1 line-clamp-3 text-[11px] leading-5 text-muted-foreground">
+                              {notification.message}
+                            </p>
+
+                            <p className="mt-2 text-[9px] text-muted-foreground">
+                              {getTimeAgo(notification.created_at)}
+                            </p>
                           </div>
-                        )
-                      )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ) : (
                   <div className="rounded-xl border border-dashed border-border/50 bg-muted/10 px-4 py-6 text-center">
                     <CheckCircle2 className="mx-auto mb-2 h-6 w-6 text-emerald-400/80" />
 
-                    <p className="text-xs font-semibold">
-                      All caught up!
-                    </p>
+                    <p className="text-xs font-semibold">All caught up!</p>
 
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      You have no unread
-                      notifications.
+                      You have no unread notifications.
                     </p>
                   </div>
                 )}
@@ -2507,9 +2017,7 @@ function DashboardContent() {
                   DISCOVERY STATUS
                 </Badge>
 
-                <h4 className="text-sm font-bold">
-                  Talent Pool Visibility
-                </h4>
+                <h4 className="text-sm font-bold">Talent Pool Visibility</h4>
 
                 <p className="mt-2 text-xs leading-5 text-muted-foreground">
                   {profile?.opt_in_talent_pool
@@ -2517,17 +2025,12 @@ function DashboardContent() {
                     : 'Opt into the talent pool to allow employers to discover your profile directly.'}
                 </p>
 
-                <Link
-                  href="/dashboard/talent-pool"
-                  className="mt-4 block"
-                >
+                <Link href="/dashboard/talent-pool" className="mt-4 block">
                   <Button
                     size="sm"
                     className="h-10 w-full gap-2 rounded-xl text-xs font-semibold"
                   >
-                    {profile?.opt_in_talent_pool
-                      ? 'Manage Settings'
-                      : 'Opt In Now'}
+                    {profile?.opt_in_talent_pool ? 'Manage Settings' : 'Opt In Now'}
 
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
@@ -2538,8 +2041,7 @@ function DashboardContent() {
         </div>
 
         {/* SUCCESS RATE */}
-        {stats.successfulApplications >
-          0 && (
+        {stats.successfulApplications > 0 && (
           <section className="mt-6 sm:mt-8">
             <Card className="rounded-2xl border-emerald-500/20 bg-gradient-to-r from-emerald-500/5 via-emerald-500/10 to-emerald-500/5 p-5 shadow-sm sm:p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -2549,18 +2051,12 @@ function DashboardContent() {
                   </div>
 
                   <div>
-                    <p className="text-sm font-bold">
-                      Application Success
-                      Rate
-                    </p>
+                    <p className="text-sm font-bold">Application Success Rate</p>
 
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {stats.applicationsCount >
-                      0
+                      {stats.applicationsCount > 0
                         ? `${Math.round(
-                            (stats.successfulApplications /
-                              stats.applicationsCount) *
-                              100
+                            (stats.successfulApplications / stats.applicationsCount) * 100
                           )}% of your applications were successful`
                         : 'Start applying to see your success rate'}
                     </p>
@@ -2568,10 +2064,7 @@ function DashboardContent() {
                 </div>
 
                 <Badge className="w-fit border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-emerald-400">
-                  {
-                    stats.successfulApplications
-                  }{' '}
-                  successful
+                  {stats.successfulApplications} successful
                 </Badge>
               </div>
             </Card>
@@ -2580,12 +2073,7 @@ function DashboardContent() {
       </div>
 
       {/* LOGOUT DIALOG */}
-      <AlertDialog
-        open={showLogoutDialog}
-        onOpenChange={
-          setShowLogoutDialog
-        }
-      >
+      <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
         <AlertDialogContent className="w-[calc(100%-2rem)] max-w-lg rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
@@ -2594,20 +2082,16 @@ function DashboardContent() {
             </AlertDialogTitle>
 
             <AlertDialogDescription className="leading-6">
-              Are you sure you want to log
-              out of your account?
+              Are you sure you want to log out of your account?
               <br />
               <span className="text-sm text-muted-foreground">
-                You'll need to sign in again
-                to access your dashboard.
+                You'll need to sign in again to access your dashboard.
               </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
 
           <AlertDialogFooter className="flex-col gap-2 sm:flex-row">
-            <AlertDialogCancel className="w-full rounded-xl sm:w-auto">
-              Cancel
-            </AlertDialogCancel>
+            <AlertDialogCancel className="w-full rounded-xl sm:w-auto">Cancel</AlertDialogCancel>
 
             <AlertDialogAction
               onClick={handleLogout}
@@ -2632,16 +2116,9 @@ export default function DashboardPage() {
       variant="hero"
       showReport={true}
       onError={(error) => {
-        console.error(
-          'Dashboard error:',
-          error
-        );
+        console.error('Dashboard error:', error);
 
-        if (
-          typeof window !== 'undefined' &&
-          process.env.NODE_ENV ===
-            'production'
-        ) {
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
           // Send to your error tracking service
         }
       }}
