@@ -3076,3 +3076,84 @@ src/app/(public)/categories/[country]/page.tsx i need a production ready code
 src/app/(public)/jobs/worldwide/page.tsx i need a production ready code 
 src/app/(dashboard)/dashboard/settings/country/page.tsx i need a production ready code 
 src/lib/actions/analytics/track-country.ts i need a production ready code 
+
+Do You Want Me to Create:
+Country Banner — components/country/country-banner.tsx
+
+Country Quick Switcher — components/country/country-quick-switcher.tsx
+
+Job Section Header — components/jobs/job-section-header.tsx
+
+Job Empty State — components/jobs/job-empty-state.tsx
+
+Country Job Count — components/jobs/country-job-count.tsx
+
+Country Category Section — components/categories/country-category-section.tsx
+
+6
+#	Page	Status	Path
+1	Homepage	✅ Complete	app/page.tsx
+2	Country Jobs Page	✅ Complete	app/(public)/jobs/[country]/page.tsx
+3	Worldwide Jobs Page	✅ Complete	app/(public)/jobs/worldwide/page.tsx
+4	Categories by Country	✅ Complete	app/(public)/categories/[country]/page.tsx
+5	Job Detail Page	❌ NEEDED	app/(public)/jobs/[slug]/page.tsx
+6	All Jobs Page	❌ NEEDED	app/(public)/jobs/page.tsx
+7	All Categories Page	❌ NEEDED	app/(public)/categories/page.tsx
+8	Company Profile Page	❌ NEEDED	app/(public)/companies/[slug]/page.tsx
+9	All Companies Page	❌ NEEDED	app/(public)/companies/page.tsx
+10	Search Results Page	❌ NEEDED	app/(public)/search/page.tsx
+🟡 Admin Pages (Need Country Support)
+#	Page	Status	Path
+11	Admin Dashboard	❓ Unknown	app/(admin)/admin/page.tsx
+12	Admin Jobs List	⚠️ NEEDS MODIFICATION	app/(admin)/admin/jobs/page.tsx
+13	Admin Create Job	⚠️ NEEDS MODIFICATION	app/(admin)/admin/jobs/new/page.tsx
+14	Admin Edit Job	⚠️ NEEDS MODIFICATION	app/(admin)/admin/jobs/[id]/edit/page.tsx
+15	Admin Companies List	⚠️ NEEDS MODIFICATION	app/(admin)/admin/companies/page.tsx
+16	Admin Create Company	⚠️ NEEDS MODIFICATION	app/(admin)/admin/companies/new/page.tsx
+17	Admin Edit Company	⚠️ NEEDS MODIFICATION	app/(admin)/admin/companies/[id]/edit/page.tsx
+
+Dashboard Pages Status
+Core Dashboard Pages (Country-Aware)
+#	Page	Status	Path	Needs Country?
+1	Dashboard Home	⚠️ Unknown	app/(dashboard)/dashboard/page.tsx	Yes — Show country-specific stats
+2	Saved Jobs	⚠️ Needs Review	app/(dashboard)/dashboard/saved-jobs/page.tsx	Yes — Show eligibility for saved jobs
+3	Applications	⚠️ Needs Review	app/(dashboard)/dashboard/applications/page.tsx	Yes — Show country context for each app
+4	Profile	⚠️ Needs Review	app/(dashboard)/dashboard/profile/page.tsx	Yes — Show preferred country
+5	Profile Edit	⚠️ Needs Review	app/(dashboard)/dashboard/profile/edit/page.tsx	Yes — Country selection field
+6	Talent Pool	⚠️ Needs Review	app/(dashboard)/dashboard/talent-pool/page.tsx	Yes — Country filter for talent
+7	Academy Progress	⚠️ Needs Review	app/(dashboard)/dashboard/academy/progress/page.tsx	Maybe — Not country-specific
+8	Academy Certificates	⚠️ Needs Review	app/(dashboard)/dashboard/academy/certificates/page.tsx	Maybe — Not country-specific
+9	Academy Exams	⚠️ Needs Review	app/(dashboard)/dashboard/academy/exams/page.tsx	Maybe — Not country-specific
+10	Academy Settings	⚠️ Needs Review	app/(dashboard)/dashboard/academy/settings/page.tsx	Maybe — Not country-specific
+11	Settings	⚠️ Needs Review	app/(dashboard)/dashboard/settings/page.tsx	Yes — Show country settings
+12	Country Settings	✅ Complete	app/(dashboard)/dashboard/settings/country/page.tsx	Yes — Full country management
+🎯 Dashboard Pages That Need Country Support
+High Priority (Must Have)
+#	Page	What Needs Country Support
+1	Dashboard Home	Show country-specific job count, recommended jobs for country
+2	Saved Jobs	Show eligibility badge for each saved job (eligible/not eligible)
+3	Applications	Show which country you applied from, job eligibility status
+4	Profile	Show preferred country, country selection dropdown
+5	Profile Edit	Country selection dropdown with all supported countries
+6	Talent Pool	Country filter, show user's country
+Low Priority (Nice to Have)
+#	Page	What Needs Country Support
+7	Academy Progress	None — Not country-specific
+8	Academy Certificates	None — Not country-specific
+9	Academy Exams	None — Not country-specific
+10	Academy Settings	None — Not country-specific
+11	Settings	Link to country settings page
+🚀 Let's Review What We Need to Create/Modify
+Pages to Create (If Missing)
+#	Page	Path
+1	Dashboard Home	app/(dashboard)/dashboard/page.tsx
+2	Profile Page	app/(dashboard)/dashboard/profile/page.tsx
+3	Profile Edit	app/(dashboard)/dashboard/profile/edit/page.tsx
+Pages to Modify (Add Country Support)
+#	Page	Path
+4	Saved Jobs	app/(dashboard)/dashboard/saved-jobs/page.tsx
+5	Applications	app/(dashboard)/dashboard/applications/page.tsx
+6	Talent Pool	app/(dashboard)/dashboard/talent-pool/page.tsx
+Pages Already Complete
+#	Page	Path
+7	Country Settings	app/(dashboard)/dashboard/settings/country/page.tsx ✅
