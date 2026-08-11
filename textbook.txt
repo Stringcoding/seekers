@@ -3067,3 +3067,12 @@ Country actions	src/lib/actions/country/*.ts	✅ Needs creation
 Country utils	src/lib/utils/country.ts	✅ Needs creation
 Country constants	src/lib/constants/countries.ts	✅ Needs creation
 Proxy (IP detection)	proxy.ts	✅ Needs creation
+
+src/components/country/country-selector.tsx i need a production ready code 
+src/components/country/country-dropdown.tsx i need a production ready code 
+src/components/jobs/job-card.tsx i need a production ready code 
+src/app/(public)/jobs/[country]/page.tsx i need a production ready code 
+src/app/(public)/categories/[country]/page.tsx i need a production ready code 
+src/app/(public)/jobs/worldwide/page.tsx i need a production ready code 
+src/app/(dashboard)/dashboard/settings/country/page.tsx i need a production ready code 
+src/lib/actions/analytics/track-country.ts i need a production ready code 

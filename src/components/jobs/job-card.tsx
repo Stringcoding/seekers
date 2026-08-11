@@ -1,8 +1,6 @@
-// components/jobs/job-card.tsx
-
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import {
   Bookmark,
@@ -23,10 +21,19 @@ import {
   Globe,
   ArrowRight,
   BadgeCheck,
+  Lock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
+import { useCountry } from '@/providers/country-provider';
+import {
+  isJobEligibleForCountry,
+  getJobEligibilityBadges,
+  formatCountryDisplay,
+  getCountryFlag,
+  getCountryName,
+} from '@/lib/utils/country';
 
 // ============================================
 // TYPES
@@ -60,6 +67,10 @@ export interface Job {
   saved?: boolean;
   applied?: boolean;
   companyVerified?: boolean;
+  // ✅ NEW: Country eligibility fields
+  countries?: string[];
+  isWorldwide?: boolean;
+  eligibilityUnknown?: boolean;
 }
 
 interface JobCardProps {
@@ -71,7 +82,8 @@ interface JobCardProps {
   onPreview?: () => void;
   onAlert?: () => void;
   className?: string;
-  showSave?: boolean; // ✅ ADDED: Control save button visibility
+  showSave?: boolean;
+  showEligibility?: boolean; // ✅ NEW: Control eligibility display
 }
 
 // ============================================
@@ -112,7 +124,118 @@ const getTimeAgo = (dateString: string) => {
 };
 
 // ============================================
-// COMPONENT
+// SUB-COMPONENTS
+// ============================================
+
+/**
+ * Eligibility Badges Component
+ * Displays country eligibility badges for a job
+ */
+const EligibilityBadges: React.FC<{
+  job: Job;
+  userCountry: string;
+  showLabel?: boolean;
+}> = ({ job, userCountry, showLabel = true }) => {
+  const isEligible = isJobEligibleForCountry(job, userCountry);
+  const badges = getJobEligibilityBadges(job);
+
+  // If no eligibility info and not worldwide
+  if (job.eligibilityUnknown && !job.isWorldwide) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600 text-[10px] font-bold">
+          <Lock className="h-3 w-3 mr-1" />
+          Eligibility unknown
+        </Badge>
+      </div>
+    );
+  }
+
+  // If worldwide
+  if (job.isWorldwide) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <Badge className="bg-blue-500/10 text-blue-700 border-blue-500/20 text-[10px] font-bold">
+          <Globe className="h-3 w-3 mr-1" />
+          Worldwide
+        </Badge>
+        {showLabel && (
+          <span className="text-[10px] font-medium text-muted-foreground">
+            Open to all countries
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  // If has countries
+  if (badges.length > 0) {
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        {badges.slice(0, 3).map((badge) => (
+          <Badge
+            key={badge.code}
+            className={cn(
+              'text-[10px] font-bold border',
+              badge.code === userCountry
+                ? 'bg-green-500/15 text-green-700 border-green-500/30'
+                : 'bg-muted/50 text-muted-foreground border-border/50'
+            )}
+          >
+            {badge.flag} {badge.code}
+          </Badge>
+        ))}
+        {badges.length > 3 && (
+          <Badge variant="outline" className="text-[10px] font-bold border-border/50">
+            +{badges.length - 3} more
+          </Badge>
+        )}
+        {showLabel && (
+          <span className="text-[10px] font-medium text-muted-foreground ml-1">
+            {isEligible ? '✅ You can apply' : '❌ Check eligibility'}
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  return null;
+};
+
+/**
+ * Eligibility Status Badge
+ * Shows if user is eligible for this job
+ */
+const EligibilityStatus: React.FC<{
+  job: Job;
+  userCountry: string;
+}> = ({ job, userCountry }) => {
+  const isEligible = isJobEligibleForCountry(job, userCountry);
+
+  // Don't show if worldwide or no country info
+  if (job.isWorldwide) return null;
+  if (!job.countries || job.countries.length === 0) return null;
+  if (job.eligibilityUnknown) return null;
+
+  if (isEligible) {
+    return (
+      <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-500/20 text-[10px] font-bold">
+        <CheckCircle2 className="h-3 w-3 mr-1" />
+        Eligible
+      </Badge>
+    );
+  }
+
+  return (
+    <Badge variant="outline" className="border-red-500/30 bg-red-500/5 text-red-600 text-[10px] font-bold">
+      <Lock className="h-3 w-3 mr-1" />
+      Not Eligible
+    </Badge>
+  );
+};
+
+// ============================================
+// MAIN COMPONENT
 // ============================================
 
 export const JobCard = ({
@@ -124,8 +247,10 @@ export const JobCard = ({
   onPreview,
   onAlert,
   className,
-  showSave = true, // ✅ Default to true for backwards compatibility
+  showSave = true,
+  showEligibility = true,
 }: JobCardProps) => {
+  const { selectedCountry, isWorldwide: userIsWorldwide } = useCountry();
   const [isSaved, setIsSaved] = useState(job.saved || false);
   const [isSharing, setIsSharing] = useState(false);
 
@@ -133,6 +258,19 @@ export const JobCard = ({
   useEffect(() => {
     setIsSaved(job.saved || false);
   }, [job.saved]);
+
+  // Determine user's country for eligibility
+  const userCountry = userIsWorldwide ? 'WW' : selectedCountry;
+
+  // Check if job is eligible for user
+  const isEligible = useMemo(() => {
+    return isJobEligibleForCountry(job, userCountry);
+  }, [job, userCountry]);
+
+  // Get eligibility badges
+  const eligibilityBadges = useMemo(() => {
+    return getJobEligibilityBadges(job);
+  }, [job]);
 
   // Handle bookmark save action
   const handleSave = (e: React.MouseEvent) => {
@@ -147,7 +285,7 @@ export const JobCard = ({
   const handleShare = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    
+
     if (onShare) {
       onShare();
       return;
@@ -212,6 +350,7 @@ export const JobCard = ({
       >
         <article className={cn(
           "group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-4.5 sm:p-5 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5",
+          !isEligible && !job.isWorldwide && job.countries && job.countries.length > 0 && "opacity-75 hover:opacity-100",
           className
         )}>
           {/* Blue accent line */}
@@ -254,6 +393,11 @@ export const JobCard = ({
                       Urgent
                     </Badge>
                   )}
+
+                  {/* ✅ Eligibility Status */}
+                  {showEligibility && (
+                    <EligibilityStatus job={job} userCountry={userCountry} />
+                  )}
                 </div>
 
                 {/* Company */}
@@ -295,15 +439,14 @@ export const JobCard = ({
                 )}
               </div>
 
-              {/* ✅ SAVE BUTTON - Grid View (conditionally rendered) */}
               {showSave && (
                 <button
                   type="button"
                   onClick={handleSave}
                   className={cn(
                     "p-2 rounded-lg transition-colors shrink-0",
-                    isSaved 
-                      ? "text-primary hover:bg-primary/10" 
+                    isSaved
+                      ? "text-primary hover:bg-primary/10"
                       : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
                   )}
                   aria-label={isSaved ? 'Remove from saved' : 'Save job'}
@@ -319,8 +462,15 @@ export const JobCard = ({
             </div>
           </div>
 
+          {/* ✅ ELIGIBILITY BADGES */}
+          {showEligibility && (
+            <div className="mt-3 pl-1">
+              <EligibilityBadges job={job} userCountry={userCountry} showLabel={false} />
+            </div>
+          )}
+
           {/* META - Tags */}
-          <div className="mt-4 flex flex-wrap gap-2 pl-1">
+          <div className="mt-3 flex flex-wrap gap-2 pl-1">
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-primary/15 bg-primary/5 px-2.5 py-1 text-xs font-extrabold text-primary">
               {job.isRemote ? (
                 <>
@@ -360,15 +510,14 @@ export const JobCard = ({
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
 
-            {/* ✅ SAVE BUTTON - Mobile Grid View (conditionally rendered) */}
             {showSave && (
               <button
                 type="button"
                 onClick={handleSave}
                 className={cn(
                   "p-1.5 rounded-lg transition-colors",
-                  isSaved 
-                    ? "text-primary hover:bg-primary/10" 
+                  isSaved
+                    ? "text-primary hover:bg-primary/10"
                     : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
                 )}
                 aria-label={isSaved ? 'Remove from saved' : 'Save job'}
@@ -398,6 +547,7 @@ export const JobCard = ({
     >
       <article className={cn(
         "group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-4.5 sm:p-5 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5",
+        !isEligible && !job.isWorldwide && job.countries && job.countries.length > 0 && "opacity-75 hover:opacity-100",
         className
       )}>
         {/* Blue accent line */}
@@ -439,6 +589,11 @@ export const JobCard = ({
                       Urgent
                     </Badge>
                   )}
+
+                  {/* ✅ Eligibility Status */}
+                  {showEligibility && (
+                    <EligibilityStatus job={job} userCountry={userCountry} />
+                  )}
                 </div>
 
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-muted-foreground">
@@ -479,15 +634,14 @@ export const JobCard = ({
                 )}
               </div>
 
-              {/* ✅ SAVE BUTTON - List View Desktop (conditionally rendered) */}
               {showSave && (
                 <button
                   type="button"
                   onClick={handleSave}
                   className={cn(
                     "p-2 rounded-lg transition-colors shrink-0",
-                    isSaved 
-                      ? "text-primary hover:bg-primary/10" 
+                    isSaved
+                      ? "text-primary hover:bg-primary/10"
                       : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
                   )}
                   aria-label={isSaved ? 'Remove from saved' : 'Save job'}
@@ -502,6 +656,13 @@ export const JobCard = ({
               )}
             </div>
           </div>
+
+          {/* ✅ ELIGIBILITY BADGES - List View */}
+          {showEligibility && (
+            <div className="pl-1">
+              <EligibilityBadges job={job} userCountry={userCountry} showLabel={true} />
+            </div>
+          )}
 
           {/* Meta Tags */}
           <div className="flex flex-wrap gap-2 pl-1">
@@ -586,15 +747,14 @@ export const JobCard = ({
                 </button>
               )}
 
-              {/* ✅ SAVE BUTTON - List View Mobile (conditionally rendered) */}
               {showSave && (
                 <button
                   type="button"
                   onClick={handleSave}
                   className={cn(
                     "p-2 rounded-lg transition-colors sm:hidden",
-                    isSaved 
-                      ? "text-primary hover:bg-primary/10" 
+                    isSaved
+                      ? "text-primary hover:bg-primary/10"
                       : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
                   )}
                   aria-label={isSaved ? 'Remove from saved' : 'Save job'}
@@ -612,10 +772,21 @@ export const JobCard = ({
               <Link href={`/jobs/${job.slug}`} onClick={(e) => e.stopPropagation()}>
                 <Button
                   size="sm"
-                  className="rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 transition-all cursor-pointer"
+                  className={cn(
+                    "rounded-xl px-4 py-2 text-xs font-black shadow-md transition-all cursor-pointer",
+                    isEligible || job.isWorldwide || !job.countries || job.countries.length === 0
+                      ? "bg-primary text-primary-foreground hover:bg-primary/90 shadow-primary/20"
+                      : "bg-muted text-muted-foreground hover:bg-muted/80 shadow-none cursor-not-allowed"
+                  )}
+                  disabled={!isEligible && !job.isWorldwide && job.countries && job.countries.length > 0}
                 >
-                  Apply
-                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                  {isEligible || job.isWorldwide || !job.countries || job.countries.length === 0
+                    ? 'Apply'
+                    : 'Not Eligible'
+                  }
+                  {(isEligible || job.isWorldwide || !job.countries || job.countries.length === 0) && (
+                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                  )}
                 </Button>
               </Link>
             </div>

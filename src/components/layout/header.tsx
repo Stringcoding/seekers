@@ -18,14 +18,21 @@ import {
   ChevronRight,
   LayoutDashboard,
   LogOut,
-  Zap
+  Zap,
+  Globe,
+  MapPin,
+  ChevronDown,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
+import { useCountry } from '@/providers/country-provider';
+import { CountrySelector } from '@/components/country/country-selector';
+import { formatCountryDisplay } from '@/lib/utils/country';
 
 export const Header = () => {
   const pathname = usePathname();
   const { user, loading, signOut } = useAuth();
+  const { selectedCountry, selectedCountryFlag, selectedCountryName, isWorldwide } = useCountry();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -115,6 +122,12 @@ export const Header = () => {
     await signOut();
   };
 
+  // Get display country
+  const getDisplayCountry = () => {
+    if (isWorldwide) return '🌍 Worldwide';
+    return formatCountryDisplay(selectedCountry);
+  };
+
   if (!mounted) return null;
 
   return (
@@ -131,20 +144,20 @@ export const Header = () => {
           <div className="flex items-center justify-between h-12 md:h-14">
 
             {/* Brand Logo */}
-<Link
-  href="/"
-  className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
->
-  <div className="relative flex items-center justify-center">
-    <img 
-  src="/logoseeker.svg" 
-  alt="AI Seeker Logo" 
-  width="120"
-  height="40"
-  className="object-contain transition-transform group-hover:scale-105"
-/>
-  </div>
-</Link>
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
+            >
+              <div className="relative flex items-center justify-center">
+                <img
+                  src="/logoseeker.svg"
+                  alt="AI Seeker Logo"
+                  width="120"
+                  height="40"
+                  className="object-contain transition-transform group-hover:scale-105"
+                />
+              </div>
+            </Link>
 
             {/* Desktop Navigation Links */}
             <nav className="hidden lg:flex items-center gap-1 bg-muted/40 border border-white/10 dark:border-white/5 p-1.5 rounded-full backdrop-blur-xl shadow-inner" aria-label="Main navigation">
@@ -188,6 +201,11 @@ export const Header = () => {
 
             {/* Desktop Actions */}
             <div className="flex items-center gap-2.5 md:gap-3">
+              {/* Country Selector - Desktop */}
+              <div className="hidden md:block">
+                <CountrySelector />
+              </div>
+
               <ThemeToggle />
 
               <div className="hidden md:flex items-center gap-2.5 pl-3 border-l border-white/10 dark:border-white/5">
@@ -283,6 +301,15 @@ export const Header = () => {
         aria-label="Mobile navigation menu"
       >
         <div className="container mx-auto px-4 space-y-4 max-h-[75vh] overflow-y-auto scrollbar-thin scrollbar-thumb-muted">
+          {/* Mobile Country Selector */}
+          <div className="border-b border-white/10 dark:border-white/5 pb-4 mb-1">
+            <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+              <MapPin className="h-3 w-3" />
+              Browse by Country
+            </p>
+            <CountrySelector />
+          </div>
+
           <div className="grid gap-1.5">
             {navItems.map((item) => {
               const active = isActive(item.href);
@@ -301,8 +328,8 @@ export const Header = () => {
                     <div
                       className={cn(
                         'p-2 rounded-xl transition-all duration-200 flex-shrink-0',
-                        active 
-                          ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105' 
+                        active
+                          ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105'
                           : 'bg-muted/60 text-muted-foreground group-hover:text-foreground group-hover:bg-muted'
                       )}
                     >

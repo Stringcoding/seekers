@@ -1,38 +1,42 @@
 export interface Country {
-  code: string;
+  // Identification
+  code: string; // ISO 3166-1 alpha-2 (2 letters)
+  iso3: string; // ISO 3166-1 alpha-3 (3 letters)
+  numericCode: number; // ISO 3166-1 numeric
+
+  // Names
   name: string;
-  flag: string;
-  currency?: string;
-  phoneCode?: string;
-  isPopular?: boolean;
-  isSupported?: boolean;
-  displayOrder?: number;
-}
+  officialName: string;
+  nativeName: string;
 
-export interface CountryPreference {
-  userId?: string;
-  countryCode: string;
-  isWorldwide: boolean;
-  source: 'ip' | 'manual' | 'saved' | 'profile';
-  lastUpdated: Date;
-}
+  // Display
+  flag: string; // Emoji flag
+  emoji: string;
+  flagSvgUrl: string;
 
-export interface CountryStats {
-  countryCode: string;
-  totalJobs: number;
-  featuredJobs: number;
-  remoteJobs: number;
-  oneTimeGigs?: number;
-  contractJobs?: number;
-  fullTimeJobs?: number;
-  totalCompanies: number;
-  newToday: number;
-  categories?: {
-    categoryId: string;
-    count: number;
-  }[];
-  companies?: {
-    companyId: string;
-    count: number;
-  }[];
+  // Location
+  region: string;
+  subregion: string;
+  continent: string;
+  capital: string;
+
+  // Currency
+  currencyCode: string;
+  currencyName: string;
+  currencySymbol: string;
+
+  // Contact
+  phoneCode: string;
+  tld: string;
+  timezone: string[];
+
+  // Platform settings
+  isPopular: boolean;
+  isSupported: boolean;
+  displayOrder: number;
+
+  // Demographics
+  population: number;
+  areaKm2: number;
+  languages: string[];
 }
