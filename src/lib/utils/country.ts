@@ -1,130 +1,162 @@
-// lib/utils/country.ts
+import { COUNTRIES } from '@/lib/constants/countries';
 
-/**
- * Get the user's country from their IP address using a geolocation API
- * This is server-side compatible for Server Components
- */
-export async function getUserCountry(): Promise<string> {
-  try {
-    // Option 1: Use freegeoip.app (free, no API key needed)
-    const response = await fetch('https://freegeoip.app/json/', {
-      headers: {
-        'Accept': 'application/json',
-      },
-      next: { revalidate: 3600 } // Cache for 1 hour
-    });
-    
-    if (!response.ok) {
-      throw new Error('Failed to fetch country');
-    }
-    
-    const data = await response.json();
-    return data.country_code || 'US'; // Fallback to US
-  } catch (error) {
-    console.error('Error detecting country:', error);
-    
-    // Option 2: Fallback to Cloudflare's header (if using Cloudflare)
-    // Use with edge functions or middleware
-    
-    return 'US'; // Fallback
-  }
+export function getCountryName(code: string): string | null {
+  const country = COUNTRIES.find((c) => c.code === code);
+  return country?.name || null;
 }
 
-/**
- * Get full country name from country code
- */
-export function getCountryName(countryCode: string): string {
-  const countryMap: Record<string, string> = {
-    'US': 'United States',
-    'GB': 'United Kingdom',
-    'CA': 'Canada',
-    'AU': 'Australia',
-    'DE': 'Germany',
-    'FR': 'France',
-    'IN': 'India',
-    'NG': 'Nigeria',
-    'KE': 'Kenya',
-    'ZA': 'South Africa',
-    'BR': 'Brazil',
-    'MX': 'Mexico',
-    'JP': 'Japan',
-    'CN': 'China',
-    'SG': 'Singapore',
-    'NZ': 'New Zealand',
-    'IE': 'Ireland',
-    'NL': 'Netherlands',
-    'SE': 'Sweden',
-    'NO': 'Norway',
-    'DK': 'Denmark',
-    'FI': 'Finland',
-    'ES': 'Spain',
-    'IT': 'Italy',
-    'PT': 'Portugal',
-    'PL': 'Poland',
-    'CZ': 'Czech Republic',
-    'AT': 'Austria',
-    'CH': 'Switzerland',
-    'BE': 'Belgium',
-    'LU': 'Luxembourg',
-    'PH': 'Philippines',
-    'EG': 'Egypt',
-    'GH': 'Ghana',
-    'UG': 'Uganda',
-    'TZ': 'Tanzania',
-    'ZW': 'Zimbabwe',
-    'PK': 'Pakistan',
-    'BD': 'Bangladesh',
-    'VN': 'Vietnam',
-    'TH': 'Thailand',
-    'MY': 'Malaysia',
-    'ID': 'Indonesia',
-    'AE': 'UAE',
-    'SA': 'Saudi Arabia',
-    'IL': 'Israel',
-    'TR': 'Turkey',
-    'MA': 'Morocco',
-    'TN': 'Tunisia',
-    'DZ': 'Algeria',
-    'AR': 'Argentina',
-    'CL': 'Chile',
-    'CO': 'Colombia',
-    'PE': 'Peru',
-    'UY': 'Uruguay',
-    'PY': 'Paraguay',
-    'BO': 'Bolivia',
-    'EC': 'Ecuador',
-    'VE': 'Venezuela',
-    'CR': 'Costa Rica',
-    'PA': 'Panama',
-    'GT': 'Guatemala',
-    'HN': 'Honduras',
-    'NI': 'Nicaragua',
-    'SV': 'El Salvador',
-    'DO': 'Dominican Republic',
-    'PR': 'Puerto Rico',
-    'CU': 'Cuba',
-    'JM': 'Jamaica',
-    'TT': 'Trinidad and Tobago',
-    'BS': 'Bahamas',
-    'BB': 'Barbados',
-    'LC': 'Saint Lucia',
-    'VC': 'Saint Vincent and the Grenadines',
-    'GD': 'Grenada',
-    'DM': 'Dominica',
-    'KN': 'Saint Kitts and Nevis',
-    'AG': 'Antigua and Barbuda',
+export function getCountryFlag(code: string): string | null {
+  const country = COUNTRIES.find((c) => c.code === code);
+  return country?.flag || null;
+}
+
+export function getCountryCurrency(code: string): string | null {
+  const country = COUNTRIES.find((c) => c.code === code);
+  return country?.currency || null;
+}
+
+export function getCountryPhoneCode(code: string): string | null {
+  const country = COUNTRIES.find((c) => c.code === code);
+  return country?.phoneCode || null;
+}
+
+export function getCountryByCode(code: string) {
+  return COUNTRIES.find((c) => c.code === code) || null;
+}
+
+export function getSupportedCountries() {
+  return COUNTRIES.filter((c) => c.isSupported !== false);
+}
+
+export function getPopularCountries() {
+  return COUNTRIES.filter((c) => c.isPopular).sort(
+    (a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)
+  );
+}
+
+export function getCountrySlug(code: string): string {
+  const slugMap: Record<string, string> = {
+    NG: 'nigeria',
+    US: 'united-states',
+    GB: 'united-kingdom',
+    CA: 'canada',
+    IN: 'india',
+    KE: 'kenya',
+    GH: 'ghana',
+    ZA: 'south-africa',
+    AU: 'australia',
+    DE: 'germany',
+    PH: 'philippines',
+    BR: 'brazil',
+    FR: 'france',
+    MX: 'mexico',
+    IT: 'italy',
+    ES: 'spain',
+    PT: 'portugal',
+    NL: 'netherlands',
+    SE: 'sweden',
+    NO: 'norway',
+    DK: 'denmark',
+    FI: 'finland',
+    IE: 'ireland',
+    CH: 'switzerland',
+    AT: 'austria',
+    BE: 'belgium',
+    PL: 'poland',
+    RO: 'romania',
+    HU: 'hungary',
+    CZ: 'czech-republic',
+    GR: 'greece',
+    JP: 'japan',
+    KR: 'south-korea',
+    SG: 'singapore',
+    MY: 'malaysia',
+    TH: 'thailand',
+    VN: 'vietnam',
+    ID: 'indonesia',
+    PK: 'pakistan',
+    BD: 'bangladesh',
+    LK: 'sri-lanka',
+    AE: 'uae',
+    SA: 'saudi-arabia',
+    IL: 'israel',
+    TR: 'turkey',
+    AR: 'argentina',
+    CO: 'colombia',
+    CL: 'chile',
+    PE: 'peru',
+    UY: 'uruguay',
+    PY: 'paraguay',
+    EC: 'ecuador',
+    BO: 'bolivia',
+    VE: 'venezuela',
+    NZ: 'new-zealand',
   };
-  
-  return countryMap[countryCode] || countryCode;
+
+  return slugMap[code] || code.toLowerCase();
 }
 
-/**
- * Get flag emoji for a country code
- */
-export function getCountryFlag(countryCode: string): string {
-  const codePoints = countryCode
-    .toUpperCase()
-    .split('')
-    .map(char => 127397 + char.charCodeAt(0));
-  return String.fromCodePoint(...codePoints);
+export function getCountryBySlug(slug: string): any {
+  const slugToCode: Record<string, string> = {
+    nigeria: 'NG',
+    'united-states': 'US',
+    usa: 'US',
+    'united-kingdom': 'GB',
+    uk: 'GB',
+    canada: 'CA',
+    india: 'IN',
+    kenya: 'KE',
+    ghana: 'GH',
+    'south-africa': 'ZA',
+    australia: 'AU',
+    germany: 'DE',
+    philippines: 'PH',
+    brazil: 'BR',
+    france: 'FR',
+    mexico: 'MX',
+    italy: 'IT',
+    spain: 'ES',
+    portugal: 'PT',
+    netherlands: 'NL',
+    sweden: 'SE',
+    norway: 'NO',
+    denmark: 'DK',
+    finland: 'FI',
+    ireland: 'IE',
+    switzerland: 'CH',
+    austria: 'AT',
+    belgium: 'BE',
+    poland: 'PL',
+    romania: 'RO',
+    hungary: 'HU',
+    'czech-republic': 'CZ',
+    greece: 'GR',
+    japan: 'JP',
+    'south-korea': 'KR',
+    singapore: 'SG',
+    malaysia: 'MY',
+    thailand: 'TH',
+    vietnam: 'VN',
+    indonesia: 'ID',
+    pakistan: 'PK',
+    bangladesh: 'BD',
+    'sri-lanka': 'LK',
+    uae: 'AE',
+    'saudi-arabia': 'SA',
+    israel: 'IL',
+    turkey: 'TR',
+    argentina: 'AR',
+    colombia: 'CO',
+    chile: 'CL',
+    peru: 'PE',
+    uruguay: 'UY',
+    paraguay: 'PY',
+    ecuador: 'EC',
+    bolivia: 'BO',
+    venezuela: 'VE',
+    'new-zealand': 'NZ',
+  };
+
+  const code = slugToCode[slug.toLowerCase()] || slug.toUpperCase();
+  return getCountryByCode(code);
 }
