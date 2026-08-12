@@ -3,11 +3,31 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+
     "dev": "next dev --webpack",
+
     "build": "next build",
+
     "start": "next start",
-    "lint": "biome check",
-    "format": "biome format --write"
+
+    "format": "biome format --write .",
+
+    "format:check": "biome format .",
+
+    "lint": "biome check .",
+
+    "lint:eslint": "eslint .",
+
+    "typecheck": "tsc --noEmit",
+
+    "lint:all": "concurrently \"npm:lint\" \"npm:lint:eslint\" \"npm:typecheck\"",
+
+    "fix": "biome check --write . && eslint . --fix",
+
+    "validate": "npm run lint:all",
+
+    "pre-commit": "npm run fix && npm run typecheck"
+
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.23",
