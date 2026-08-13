@@ -1,13 +1,12 @@
-
 {
   // ===== BIOME CONFIGURATION =====
   "biome.enabled": true,
-  
+
   // ===== FORMATTING =====
   "editor.formatOnSave": true,
   "editor.formatOnPaste": false,
   "editor.formatOnType": false,
-  
+
   "[javascript]": {
     "editor.defaultFormatter": "biomejs.biome"
   },
@@ -26,13 +25,13 @@
   "[jsonc]": {
     "editor.defaultFormatter": "biomejs.biome"
   },
-  
+
   // ===== CODE ACTIONS ON SAVE =====
   "editor.codeActionsOnSave": {
     "source.organizeImports.biome": "explicit",
     "source.fixAll.biome": "explicit"
   },
-  
+
   // ===== ESLINT CONFIGURATION =====
   "eslint.enable": true,
   "eslint.validate": [
@@ -41,16 +40,15 @@
     "typescript",
     "typescriptreact"
   ],
-  "eslint.run": "onSave", // ✅ Changed from "onType" to "onSave"
-  "eslint.format.enable": false, // ✅ Biome handles formatting
-  "eslint.codeActionsOnSave.rules": null, // ✅ Let Biome handle fixes
-  
+  "eslint.run": "onSave",
+  "eslint.format.enable": false,
+
   // ===== TYPESCRIPT =====
   "typescript.tsdk": "node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
   "typescript.preferences.importModuleSpecifier": "relative",
   "typescript.preferences.quoteStyle": "single",
-  
+
   // ===== GENERAL EDITOR =====
   "editor.tabSize": 2,
   "editor.detectIndentation": false,
