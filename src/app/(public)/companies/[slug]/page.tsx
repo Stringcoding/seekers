@@ -1,3 +1,5 @@
+// src/app/(public)/companies/[slug]/page.tsx
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -41,6 +43,8 @@ import {
   Search,
   Mail,
   FileText,
+  Heart,
+  Flag,
 } from 'lucide-react';
 import { FaTwitter, FaFacebook, FaGithub, FaLinkedin } from "react-icons/fa";
 import { Button } from '@/components/ui/button';
@@ -52,6 +56,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useCountry } from '@/providers/country-provider';
+import { isJobEligibleForCountry, getJobEligibilityBadges } from '@/lib/utils/country';
 import {
   Select,
   SelectContent,
@@ -75,6 +80,7 @@ import {
 } from '@/components/ui/dialog';
 import { JobCard } from '@/components/jobs/job-card';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+import { trackJobView, trackApplication } from '@/lib/actions/analytics/track-country';
 
 // =============================================
 // TYPES
@@ -134,6 +140,7 @@ interface Job {
   postedTime: string;
   postedAt: string;
   isRemote: boolean;
+  isWorldwide: boolean;
   isFeatured: boolean;
   isUrgent: boolean;
   category: string[];
@@ -144,6 +151,7 @@ interface Job {
   applicationUrl?: string | null;
   expiresAt?: string | null;
   estimatedApplicationTime?: number | null;
+  countries?: string[];
 }
 
 // =============================================
@@ -172,7 +180,7 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
   } else if (max) {
     display = `Up to ${currency}${max.toLocaleString()}`;
   }
-  
+
   const suffix = getSalaryTypeLabel(salaryType);
   return suffix ? `${display} ${suffix}` : display;
 };
@@ -186,16 +194,16 @@ function CompanyDetailContent() {
   const router = useRouter();
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
-  const { country } = useCountry();
+  const { selectedCountry, isWorldwide: userIsWorldwide } = useCountry();
   const supabase = createClient();
 
   const slug = params.slug as string;
-  const countryCode = country?.code || null;
+  const userCountry = userIsWorldwide ? 'WW' : selectedCountry;
 
   // ============================================
   // STATE DECLARATIONS
   // ============================================
-  
+
   const [company, setCompany] = useState<Company | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaved, setIsSaved] = useState(false);
@@ -204,10 +212,12 @@ function CompanyDetailContent() {
   const [activeTab, setActiveTab] = useState<'jobs' | 'about' | 'reviews'>('jobs');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [selectedJobType, setSelectedJobType] = useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isAlertDialogOpen, setIsAlertDialogOpen] = useState(false);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [viewTracked, setViewTracked] = useState(false);
   const [logoError, setLogoError] = useState(false);
+  const [jobEligibilityMap, setJobEligibilityMap] = useState<Record<string, boolean>>({});
 
   // ============================================
   // FETCH COMPANY DATA
@@ -254,6 +264,7 @@ function CompanyDetailContent() {
           salary_currency,
           salary_type,
           is_remote,
+          is_worldwide,
           is_featured,
           is_urgent,
           experience_level,
@@ -264,6 +275,7 @@ function CompanyDetailContent() {
           expires_at,
           estimated_application_time,
           category,
+          countries,
           status
         `)
         .eq('company_id', companyData.id)
@@ -315,6 +327,9 @@ function CompanyDetailContent() {
             job.salary_type
           );
 
+          // Check eligibility
+          const isEligible = isJobEligibleForCountry(job, userCountry);
+
           return {
             id: job.id,
             title: job.title,
@@ -329,6 +344,7 @@ function CompanyDetailContent() {
             postedTime: postedTime,
             postedAt: job.posted_at,
             isRemote: job.is_remote || false,
+            isWorldwide: job.is_worldwide || false,
             isFeatured: job.is_featured || false,
             isUrgent: job.is_urgent || false,
             category: categories,
@@ -339,16 +355,25 @@ function CompanyDetailContent() {
             applicationUrl: job.application_url,
             expiresAt: job.expires_at,
             estimatedApplicationTime: job.estimated_application_time,
+            countries: job.countries || [],
+            isEligible: isEligible,
           };
         })
       );
 
+      // Build eligibility map
+      const eligibilityMap: Record<string, boolean> = {};
+      jobsWithCategories.forEach((job) => {
+        eligibilityMap[job.id] = job.isEligible;
+      });
+      setJobEligibilityMap(eligibilityMap);
+
       // Check if company accepts user's country
-      const isAvailableInCountry = countryCode ? 
-        (companyData.countries_accepted || []).some((c: string) => 
-          c.toLowerCase() === countryCode.toLowerCase() ||
-          c.toLowerCase().includes(countryCode.toLowerCase())
-        ) || false : false;
+      const isAvailableInCountry = userCountry && userCountry !== 'WW' ?
+        (companyData.countries_accepted || []).some((c: string) =>
+          c.toLowerCase() === userCountry.toLowerCase() ||
+          c.toLowerCase().includes(userCountry.toLowerCase())
+        ) || false : true;
 
       // Build company object
       const companyWithDetails: Company = {
@@ -381,7 +406,7 @@ function CompanyDetailContent() {
 
       setCompany(companyWithDetails);
 
-      // Track company view
+      // Track company view with country analytics
       if (!viewTracked) {
         await supabase.from('user_activity').insert({
           user_id: user?.id || null,
@@ -391,7 +416,7 @@ function CompanyDetailContent() {
           metadata: {
             source: 'company_detail',
             slug: slug,
-            country: countryCode,
+            country: userCountry,
           },
         });
         setViewTracked(true);
@@ -404,7 +429,7 @@ function CompanyDetailContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [slug, supabase, addError, router, user, countryCode, viewTracked]);
+  }, [slug, supabase, addError, router, user, userCountry, viewTracked]);
 
   useEffect(() => {
     if (slug) {
@@ -553,6 +578,21 @@ function CompanyDetailContent() {
     }
 
     try {
+      // Track application with country context
+      await trackApplication({
+        userId: user.id,
+        jobId: job.id,
+        jobTitle: job.title,
+        companyId: company?.id,
+        companyName: company?.name,
+        countryCode: userCountry,
+        category: job.category[0] || job.categoryArray[0] || null,
+        isWorldwide: job.isWorldwide || false,
+        applicationType: job.referralUrl ? 'referral' : 'direct',
+        pageUrl: `/companies/${company?.slug}`,
+      });
+
+      // User activity
       await supabase.from('user_activity').insert({
         user_id: user.id,
         action_type: 'application_click',
@@ -564,7 +604,7 @@ function CompanyDetailContent() {
           source: 'company_detail',
           company: company?.name,
           timestamp: new Date().toISOString(),
-          country: countryCode,
+          country: userCountry,
         },
       });
 
@@ -572,7 +612,7 @@ function CompanyDetailContent() {
         await supabase.from('referral_clicks').insert({
           job_id: job.id,
           user_id: user.id,
-          country: countryCode || '',
+          country: userCountry || '',
           user_agent: navigator.userAgent,
           clicked_at: new Date().toISOString(),
         });
@@ -593,16 +633,24 @@ function CompanyDetailContent() {
   };
 
   // ============================================
-  // GET UNIQUE JOB TYPES
+  // GET UNIQUE JOB TYPES AND CATEGORIES
   // ============================================
 
-  const jobTypes = company?.jobs 
+  const jobTypes = company?.jobs
     ? ['all', ...new Set(company.jobs.map(j => j.type))]
     : ['all'];
 
+  const jobCategories = company?.jobs
+    ? ['all', ...new Set(company.jobs.flatMap(j => [...j.category, ...j.categoryArray]))]
+    : ['all'];
+
   const filteredJobs = company?.jobs?.filter(job => {
-    if (selectedJobType === 'all') return true;
-    return job.type === selectedJobType;
+    if (selectedJobType !== 'all' && job.type !== selectedJobType) return false;
+    if (selectedCategory !== 'all') {
+      const allCategories = [...job.category, ...job.categoryArray];
+      if (!allCategories.some(cat => cat.toLowerCase().includes(selectedCategory.toLowerCase()))) return false;
+    }
+    return true;
   }) || [];
 
   // ============================================
@@ -631,11 +679,12 @@ function CompanyDetailContent() {
       isFeatured: job.isFeatured,
       isRemote: job.isRemote,
       isUrgent: job.isUrgent,
+      isWorldwide: job.isWorldwide || false,
+      countries: job.countries || [],
       experienceLevel: job.experienceLevel as 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined,
       views: 0,
       applicationCount: 0,
       requiredSkills: job.requiredSkills,
-      countries: [],
       referralUrl: job.referralUrl,
       applicationUrl: job.applicationUrl,
       saved: false,
@@ -720,7 +769,7 @@ function CompanyDetailContent() {
         {/* Hero Header */}
         <section className="relative overflow-hidden bg-gradient-to-br from-primary/10 via-background to-muted/20 border-b border-border/40">
           <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
-          
+
           <div className="container mx-auto px-4 py-10 md:py-16 max-w-6xl relative z-10">
             <div className="grid lg:grid-cols-3 gap-8 items-start">
 
@@ -730,9 +779,9 @@ function CompanyDetailContent() {
                   {/* Logo with fallback */}
                   <div className="w-18 h-18 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-background to-muted border border-border/80 shadow-lg shadow-primary/5 flex items-center justify-center text-3xl sm:text-4xl font-black text-primary shrink-0 backdrop-blur-md group transition-all duration-300 hover:scale-105 overflow-hidden">
                     {company.logo_url && !logoError ? (
-                      <img 
-                        src={company.logo_url} 
-                        alt={company.name} 
+                      <img
+                        src={company.logo_url}
+                        alt={company.name}
                         className="w-12 h-12 object-contain rounded-xl"
                         onError={handleLogoError}
                       />
@@ -948,13 +997,27 @@ function CompanyDetailContent() {
                 <div className="flex items-center gap-3 flex-wrap">
                   {/* Job Type Filter */}
                   <Select value={selectedJobType} onValueChange={setSelectedJobType}>
-                    <SelectTrigger className="w-[150px] h-10 text-xs font-semibold rounded-xl bg-muted/40 backdrop-blur-md border-border/80 shadow-xs hover:border-primary/40 transition-colors">
+                    <SelectTrigger className="w-[130px] h-10 text-xs font-semibold rounded-xl bg-muted/40 backdrop-blur-md border-border/80 shadow-xs hover:border-primary/40 transition-colors">
                       <SelectValue placeholder="All Types" />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-border/80 shadow-xl">
                       {jobTypes.map((type) => (
                         <SelectItem key={type} value={type} className="text-xs font-medium py-2">
                           {type === 'all' ? 'All Types' : type.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {/* Category Filter */}
+                  <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                    <SelectTrigger className="w-[130px] h-10 text-xs font-semibold rounded-xl bg-muted/40 backdrop-blur-md border-border/80 shadow-xs hover:border-primary/40 transition-colors">
+                      <SelectValue placeholder="All Categories" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-border/80 shadow-xl">
+                      {jobCategories.map((cat) => (
+                        <SelectItem key={cat} value={cat} className="text-xs font-medium py-2">
+                          {cat === 'all' ? 'All Categories' : cat}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -997,6 +1060,7 @@ function CompanyDetailContent() {
                         key={job.id}
                         job={transformJobForCard(job)}
                         viewMode="grid"
+                        showEligibility={true}
                       />
                     ) : (
                       <div key={job.id} className="p-6 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 hover:border-primary/40 transition-all duration-300 space-y-4 shadow-sm hover:shadow-xl hover:shadow-primary/5">
@@ -1009,6 +1073,12 @@ function CompanyDetailContent() {
                               <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold"><DollarSign className="h-3.5 w-3.5" /> {job.salary}</span>
                               <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-primary/80" /> {job.location}</span>
                               <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /> {job.postedTime}</span>
+                              {job.isWorldwide && (
+                                <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[10px] font-bold">🌍 Worldwide</Badge>
+                              )}
+                              {!job.isWorldwide && job.countries && job.countries.length > 0 && job.isEligible && (
+                                <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold">✅ Eligible</Badge>
+                              )}
                             </div>
                           </div>
                           <Badge variant="secondary" className="text-xs font-semibold px-2.5 py-1 shrink-0 capitalize bg-secondary/80">
@@ -1057,12 +1127,22 @@ function CompanyDetailContent() {
                                 <TooltipContent>Referral link available</TooltipContent>
                               </Tooltip>
                             )}
-                            <Button 
-                              size="sm" 
-                              className="text-xs h-9 px-4 gap-1.5 font-bold shadow-md shadow-primary/10 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                            <Button
+                              size="sm"
+                              className={cn(
+                                "text-xs h-9 px-4 gap-1.5 font-bold shadow-md transition-all",
+                                job.isEligible || job.isWorldwide
+                                  ? "shadow-primary/10 hover:scale-[1.02] active:scale-[0.98]"
+                                  : "opacity-50 cursor-not-allowed shadow-none"
+                              )}
                               onClick={() => handleApply(job)}
+                              disabled={!job.isEligible && !job.isWorldwide}
                             >
-                              Apply Now <ChevronRight className="h-3.5 w-3.5" />
+                              {job.isEligible || job.isWorldwide ? (
+                                <>Apply Now <ChevronRight className="h-3.5 w-3.5" /></>
+                              ) : (
+                                <>Not Eligible</>
+                              )}
                             </Button>
                           </div>
                         </div>
@@ -1223,10 +1303,9 @@ function CompanyDetailContent() {
                 </div>
               </div>
 
-              {/* ✅ FIX 6: Individual Reviews - Fixed TypeScript error */}
+              {/* Individual Reviews */}
               <div className="space-y-4">
                 {(company.reviewCount ?? 0) > 0 ? (
-                  // Placeholder for real reviews
                   <div className="p-6 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-md text-center space-y-2 transition-all duration-300">
                     <Star className="h-8 w-8 text-amber-500 mx-auto" />
                     <p className="text-sm text-muted-foreground font-medium">
@@ -1373,7 +1452,7 @@ function CompanyDetailContent() {
 
 export default function CompanyDetailPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
       showReport={true}
       onError={(error, errorInfo) => {

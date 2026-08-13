@@ -1,3 +1,5 @@
+// src/app/(public)/companies/page.tsx
+
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -9,7 +11,6 @@ import {
   ChevronDown,
   Search,
   Share2,
-  Zap,
   X,
   Star,
   SlidersHorizontal,
@@ -78,7 +79,6 @@ import {
   Hash,
 } from 'lucide-react';
 
-// ✅ REACT-ICONS FOR SOCIAL MEDIA
 import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
 
 import { Button } from '@/components/ui/button';
@@ -90,6 +90,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useCountry } from '@/providers/country-provider';
+import { getCountryName, getCountryFlag } from '@/lib/utils/country';
 import {
   Select,
   SelectContent,
@@ -113,6 +114,7 @@ import {
 } from '@/components/ui/dialog';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+import { trackCountryView } from '@/lib/actions/analytics/track-country';
 
 // =============================================
 // TYPES
@@ -170,26 +172,24 @@ const SORT_OPTIONS = [
   { value: 'rating', label: 'Highest Rated' },
   { value: 'pay', label: 'Highest Pay' },
   { value: 'newest', label: 'Newest First' },
-  { value: 'oldest', label: 'Oldest First' },
   { value: 'applications', label: 'Most Applications' },
 ];
 
 const POPULAR_SEARCHES = ['AI Training', 'Data Annotation', 'Machine Learning', 'Remote', 'Python'];
 
 // =============================================
-// ✅ FIX: Fixed category mapping function
+// HELPERS
 // =============================================
 
-const buildCategoryMap = (jobCategoryData: any[]): Record<string, string[]> => {
+function buildCategoryMap(jobCategoryData: any[]): Record<string, string[]> {
   const map: Record<string, string[]> = {};
-  
+
   if (!jobCategoryData) return map;
-  
+
   for (const item of jobCategoryData) {
     const jobId = item.job_id;
-    // ✅ Handle categories properly - it can be array or object
     const categories = item.categories;
-    
+
     if (Array.isArray(categories)) {
       for (const cat of categories) {
         const catName = cat?.name;
@@ -210,9 +210,9 @@ const buildCategoryMap = (jobCategoryData: any[]): Record<string, string[]> => {
       }
     }
   }
-  
+
   return map;
-};
+}
 
 // =============================================
 // CONTENT COMPONENT
@@ -221,9 +221,11 @@ const buildCategoryMap = (jobCategoryData: any[]): Record<string, string[]> => {
 function CompaniesContent() {
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
-  const { country } = useCountry();
+  const { selectedCountry, isWorldwide: userIsWorldwide } = useCountry();
   const supabase = createClient();
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const userCountry = userIsWorldwide ? 'WW' : selectedCountry;
 
   const [companies, setCompanies] = useState<Company[]>([]);
   const [stats, setStats] = useState<any>(null);
@@ -251,7 +253,6 @@ function CompaniesContent() {
   const [logoErrors, setLogoErrors] = useState<Record<string, boolean>>({});
 
   const ITEMS_PER_PAGE = 9;
-  const countryCode = country?.code || null;
   const debouncedSearch = useDebounce(searchQuery, 300);
 
   // ============================================
@@ -291,15 +292,17 @@ function CompaniesContent() {
       if (companiesError) throw companiesError;
 
       const companyIds = companiesData?.map(c => c.id) || [];
-      
+
+      // Fetch jobs for companies
       const { data: jobsData } = await supabase
         .from('jobs')
-        .select('company_id, applications_count, views_count, employment_type, salary_min, salary_max, salary_currency, posted_at')
+        .select('company_id, applications_count, views_count, employment_type, salary_min, salary_max, salary_currency, posted_at, is_worldwide, countries')
         .in('company_id', companyIds)
         .eq('is_active', true)
         .eq('status', 'published')
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
+      // Get job counts
       const { data: jobCounts } = await supabase
         .from('jobs')
         .select('company_id', { count: 'exact' })
@@ -308,6 +311,7 @@ function CompaniesContent() {
         .eq('status', 'published')
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
+      // Get job IDs for categories
       const { data: jobIds } = await supabase
         .from('jobs')
         .select('id, company_id')
@@ -331,7 +335,6 @@ function CompaniesContent() {
           .eq('categories.is_active', true);
 
         if (jobCategoryData) {
-          // ✅ FIX: Use the helper function
           categoriesMap = buildCategoryMap(jobCategoryData);
         }
       }
@@ -357,7 +360,7 @@ function CompaniesContent() {
 
       const companiesWithData = (companiesData || []).map((company: any) => {
         const companyJobs = jobsByCompany[company.id] || [];
-        
+
         let totalApps = 0;
         let totalViews = 0;
         const employmentTypes = new Set<string>();
@@ -380,11 +383,11 @@ function CompaniesContent() {
         }
 
         const categoriesList = categoriesMap[company.id] || ['AI Training'];
-        const isAvailableInCountry = countryCode ? 
-          (company.countries_accepted || []).some((c: string) => 
-            c.toLowerCase() === countryCode.toLowerCase() ||
-            c.toLowerCase().includes(countryCode.toLowerCase())
-          ) || false : false;
+        const isAvailableInCountry = userCountry && userCountry !== 'WW' ?
+          (company.countries_accepted || []).some((c: string) =>
+            c.toLowerCase() === userCountry.toLowerCase() ||
+            c.toLowerCase().includes(userCountry.toLowerCase())
+          ) || false : true;
 
         return {
           ...company,
@@ -427,7 +430,7 @@ function CompaniesContent() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [supabase, addError, countryCode]);
+  }, [supabase, addError, userCountry]);
 
   useEffect(() => {
     fetchCompanies();
@@ -468,6 +471,17 @@ function CompaniesContent() {
     if (recentlyViewed.includes(company.id)) return;
 
     try {
+      await trackCountryView({
+        userId: user?.id,
+        countryCode: userCountry,
+        pageUrl: `/companies/${company.slug}`,
+        metadata: {
+          companyId: company.id,
+          companyName: company.name,
+          source: 'companies_page',
+        },
+      });
+
       await supabase.from('user_activity').insert({
         user_id: user?.id || null,
         action_type: 'view_company',
@@ -476,7 +490,7 @@ function CompaniesContent() {
         metadata: {
           source: 'companies_page',
           timestamp: new Date().toISOString(),
-          country: countryCode,
+          country: userCountry,
         },
       });
 
@@ -493,7 +507,7 @@ function CompaniesContent() {
 
   const handleShare = async (company: Company) => {
     const url = `${window.location.origin}/companies/${company.slug}`;
-    
+
     try {
       if (navigator.share) {
         await navigator.share({
@@ -643,7 +657,8 @@ function CompaniesContent() {
 
   const sortedCompanies = useMemo(() => {
     return [...filteredCompanies].sort((a, b) => {
-      if (countryCode) {
+      // Country availability first
+      if (userCountry && userCountry !== 'WW') {
         const aAvailable = a.isAvailableInCountry || false;
         const bAvailable = b.isAvailableInCountry || false;
         if (aAvailable && !bAvailable) return -1;
@@ -663,15 +678,13 @@ function CompaniesContent() {
           return bPay - aPay;
         case 'newest':
           return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-        case 'oldest':
-          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
         case 'applications':
           return (b.total_applications || 0) - (a.total_applications || 0);
         default:
           return 0;
       }
     });
-  }, [filteredCompanies, sortBy, countryCode]);
+  }, [filteredCompanies, sortBy, userCountry]);
 
   const paginatedCompanies = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -708,18 +721,18 @@ function CompaniesContent() {
 
   const CompanyLogo = ({ company, className }: { company: Company; className?: string }) => {
     const hasError = logoErrors[company.id];
-    
+
     if (company.logo_url && !hasError) {
       return (
-        <img 
-          src={company.logo_url} 
-          alt={company.name} 
+        <img
+          src={company.logo_url}
+          alt={company.name}
           className={className || "w-full h-full object-cover"}
           onError={() => handleLogoError(company.id)}
         />
       );
     }
-    
+
     return (
       <span className="text-lg font-bold">{company.name.charAt(0)}</span>
     );
@@ -813,7 +826,7 @@ function CompaniesContent() {
 
               {/* Keyboard Shortcut Hint */}
               <p className="text-xs text-muted-foreground/70 pt-1">
-                Press <kbd className="px-2 py-0.5 rounded-md bg-card border border-border/80 text-[10px] font-mono shadow-2xs">Ctrl + K</kbd> to search anywhere
+                Press <kbd className="px-2 py-0.5 rounded-md bg-card border border-border/80 text-[10px] font-mono shadow-2xs">⌘K</kbd> to search anywhere
               </p>
             </div>
           </div>
@@ -865,11 +878,11 @@ function CompaniesContent() {
         )}
 
         {/* Country Detection Banner */}
-        {countryCode && (
+        {userCountry && userCountry !== 'WW' && (
           <div className="container mx-auto px-4 pt-4 max-w-6xl">
             <div className="flex items-center gap-2.5 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-4 py-3 rounded-xl border border-emerald-500/20 shadow-2xs backdrop-blur-md">
               <Globe className="h-4 w-4 shrink-0" />
-              <span>Showing companies that accept remote talent and applicants from <strong>{countryCode}</strong></span>
+              <span>Showing companies that accept remote talent and applicants from <strong>{userCountry}</strong></span>
             </div>
           </div>
         )}
@@ -965,7 +978,7 @@ function CompaniesContent() {
                 <Input
                   ref={searchInputRef}
                   type="text"
-                  placeholder="Search companies... (Ctrl+K)"
+                  placeholder="Search companies... (⌘K)"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-10 pr-8 py-2 h-10 text-xs bg-card/60 backdrop-blur-md border-border/80 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/50 shadow-2xs"
@@ -1212,9 +1225,9 @@ function CompaniesContent() {
             <div className="flex items-center justify-between mb-6">
               <p className="text-xs font-medium text-muted-foreground">
                 Showing <span className="font-bold text-foreground text-sm">{sortedCompanies.length}</span> verified platforms
-                {countryCode && (
+                {userCountry && userCountry !== 'WW' && (
                   <span className="ml-1.5 text-emerald-500 font-semibold">
-                    • {sortedCompanies.filter(c => c.isAvailableInCountry).length} available in {countryCode}
+                    • {sortedCompanies.filter(c => c.isAvailableInCountry).length} available in {userCountry}
                   </span>
                 )}
               </p>
@@ -1243,13 +1256,6 @@ function CompaniesContent() {
                           <Badge variant="outline" className="text-[9px] border-emerald-500/40 text-emerald-500 py-0.5 px-2 bg-emerald-500/5 font-bold shadow-2xs">
                             Available
                           </Badge>
-                        </div>
-                      )}
-
-                      {/* Saved indicator */}
-                      {savedCompanies.has(company.id) && !company.isAvailableInCountry && (
-                        <div className="absolute top-4 right-4 z-10">
-                          <BadgeCheck className="h-4 w-4 text-primary" />
                         </div>
                       )}
 
@@ -1505,7 +1511,7 @@ function CompaniesContent() {
                         )}
                         {previewCompany.isAvailableInCountry && (
                           <Badge variant="outline" className="text-[9px] border-emerald-500/40 text-emerald-500 py-0 px-2 bg-emerald-500/5 font-bold">
-                            Available in {countryCode}
+                            Available in {userCountry}
                           </Badge>
                         )}
                       </DialogDescription>
@@ -1723,7 +1729,7 @@ function CompaniesContent() {
 
 export default function CompaniesPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
       showReport={true}
       onError={(error, errorInfo) => {

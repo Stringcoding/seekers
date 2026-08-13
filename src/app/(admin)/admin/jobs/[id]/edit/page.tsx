@@ -100,6 +100,8 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+import { getCountryName, getCountryFlag, getCountrySlug } from '@/lib/utils/country';
+import { COUNTRIES as SUPPORTED_COUNTRIES } from '@/lib/constants/countries';
 import ErrorBoundary from '@/components/shared/error-boundary';
 
 // ============================================
@@ -137,7 +139,9 @@ interface JobFormData {
   company_id: string;
   location: string;
   is_remote: boolean;
+  is_worldwide: boolean;
   countries: string[];
+  eligibility_unknown: boolean;
 
   // Employment
   employment_type: string;
@@ -168,8 +172,6 @@ interface JobFormData {
   duration: string;
   required_skills: string[];
   category: string[];
-
-  // Tracking
   category_ids: string[];
 
   // Premium fields
@@ -182,7 +184,7 @@ interface JobFormData {
 }
 
 // ============================================
-// CONSTANTS
+// CONSTANTS (Same as Create Page)
 // ============================================
 
 const EMPLOYMENT_TYPES = [
@@ -220,20 +222,6 @@ const CURRENCIES = [
   { value: 'INR', label: 'INR - Indian Rupee', symbol: '₹' },
   { value: 'PHP', label: 'PHP - Philippine Peso', symbol: '₱' },
   { value: 'ZAR', label: 'ZAR - South African Rand', symbol: 'R' },
-];
-
-const COUNTRIES = [
-  'Worldwide', 'United States', 'Canada', 'United Kingdom', 'Germany', 'France',
-  'Australia', 'New Zealand', 'Ireland', 'Netherlands', 'Sweden',
-  'Norway', 'Denmark', 'Finland', 'Spain', 'Italy',
-  'Portugal', 'Poland', 'Czech Republic', 'Austria', 'Switzerland',
-  'Belgium', 'Luxembourg', 'Singapore', 'Japan', 'South Korea',
-  'India', 'Philippines', 'Nigeria', 'Kenya', 'South Africa',
-  'Brazil', 'Mexico', 'Argentina', 'Chile', 'Colombia',
-  'UAE', 'Saudi Arabia', 'Israel', 'Turkey', 'Egypt',
-  'Morocco', 'Tunisia', 'Algeria', 'Ghana', 'Uganda',
-  'Tanzania', 'Zimbabwe', 'Pakistan', 'Bangladesh', 'Vietnam',
-  'Thailand', 'Malaysia', 'Indonesia'
 ];
 
 const JOB_STATUSES = [
@@ -316,6 +304,19 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
   return suffix ? `${display} ${suffix}` : display;
 };
 
+const generateSlug = (title: string): string => {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+};
+
+// Get country display name
+const getCountryDisplayName = (code: string): string => {
+  const country = SUPPORTED_COUNTRIES.find(c => c.code === code);
+  return country?.name || code;
+};
+
 // ============================================
 // COMPONENT
 // ============================================
@@ -355,7 +356,9 @@ function EditJobPageContent() {
     company_id: '',
     location: '',
     is_remote: true,
-    countries: ['Worldwide'],
+    is_worldwide: false,
+    countries: [],
+    eligibility_unknown: false,
     employment_type: 'contract',
     experience_level: '',
     salary_min: null,
@@ -412,7 +415,6 @@ function EditJobPageContent() {
     const progress = Math.round((filledCount / requiredFields.length) * 100);
     setFormProgress(progress);
 
-    // Check if form is dirty
     if (originalJob) {
       const isDirty = JSON.stringify(formData) !== JSON.stringify(originalJob);
       setIsDirty(isDirty);
@@ -435,30 +437,10 @@ function EditJobPageContent() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isDirty]);
 
-  // Handle route changes with unsaved changes
-  useEffect(() => {
-    const handleRouteChange = (url: string) => {
-      if (isDirty && !confirm('You have unsaved changes. Are you sure you want to leave?')) {
-        window.history.pushState(null, '', window.location.pathname);
-      }
-    };
-
-    const handlePopState = () => {
-      if (isDirty && !confirm('You have unsaved changes. Are you sure you want to leave?')) {
-        window.history.pushState(null, '', window.location.pathname);
-      }
-    };
-
-    window.addEventListener('popstate', handlePopState);
-
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-    };
-  }, [isDirty]);
-
   const fetchData = async () => {
     setIsLoading(true);
     try {
+      // Fetch job data
       const { data: jobData, error: jobError } = await supabase
         .from('jobs')
         .select(`
@@ -476,6 +458,7 @@ function EditJobPageContent() {
 
       if (jobError) throw jobError;
 
+      // Fetch job categories
       const { data: jobCategories, error: catError } = await supabase
         .from('job_categories')
         .select('category_id')
@@ -485,6 +468,7 @@ function EditJobPageContent() {
 
       const categoryIds = jobCategories?.map((item: any) => item.category_id) || [];
 
+      // Fetch companies
       const { data: companiesData, error: companiesError } = await supabase
         .from('companies')
         .select('id, name, slug, logo_url, is_verified')
@@ -493,7 +477,7 @@ function EditJobPageContent() {
       if (companiesError) throw companiesError;
       setCompanies(companiesData || []);
 
-      // ✅ FIXED: Fetch categories with is_featured and sort_order
+      // Fetch categories
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('categories')
         .select('id, name, slug, icon, parent_id, is_featured, sort_order')
@@ -502,10 +486,9 @@ function EditJobPageContent() {
         .order('sort_order', { ascending: true });
 
       if (categoriesError) throw categoriesError;
-      
-      console.log('📋 Categories loaded for edit:', categoriesData?.length || 0);
       setCategories(categoriesData || []);
 
+      // ✅ Populate form data with country fields
       const populatedData: JobFormData = {
         title: jobData.title || '',
         slug: jobData.slug || '',
@@ -516,7 +499,9 @@ function EditJobPageContent() {
         company_id: jobData.company_id || '',
         location: jobData.location || '',
         is_remote: jobData.is_remote !== undefined ? jobData.is_remote : true,
-        countries: jobData.countries || ['Worldwide'],
+        is_worldwide: jobData.is_worldwide || false,
+        countries: jobData.countries || [],
+        eligibility_unknown: jobData.eligibility_unknown || false,
         employment_type: jobData.employment_type || 'contract',
         experience_level: jobData.experience_level || '',
         salary_min: jobData.salary_min,
@@ -556,13 +541,6 @@ function EditJobPageContent() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const generateSlug = (title: string) => {
-    return title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
   };
 
   const handleFormChange = (field: keyof JobFormData, value: any) => {
@@ -624,23 +602,16 @@ function EditJobPageContent() {
     }));
   };
 
-  // ✅ FIXED: toggleCategory with debug logs
   const toggleCategory = (categoryId: string) => {
     setFormData(prev => {
       const newIds = prev.category_ids.includes(categoryId)
         ? prev.category_ids.filter(id => id !== categoryId)
         : [...prev.category_ids, categoryId];
-      
-      console.log('🔄 Edit - Selected category IDs:', newIds);
-      console.log('🔄 Edit - Selected count:', newIds.length);
-      
       return {
         ...prev,
         category_ids: newIds
       };
     });
-    
-    // Clear error when a category is selected
     if (formErrors.category_ids) {
       setFormErrors(prev => ({ ...prev, category_ids: '' }));
     }
@@ -650,7 +621,6 @@ function EditJobPageContent() {
     setShowHelp(prev => ({ ...prev, [field]: !prev[field] }));
   };
 
-  // ✅ FIXED: validateForm with category validation
   const validateForm = () => {
     const errors: Record<string, string> = {};
 
@@ -680,13 +650,12 @@ function EditJobPageContent() {
       errors.employment_type = 'Employment type is required';
     }
 
-    // ✅ Category validation
     if (formData.category_ids.length === 0) {
       errors.category_ids = 'Please select at least one category';
     }
 
-    if (formData.countries.length === 0) {
-      errors.countries = 'Please select at least one country';
+    if (!formData.is_worldwide && formData.countries.length === 0) {
+      errors.countries = 'Please select at least one country or mark as worldwide';
     }
 
     if (formData.salary_min && formData.salary_max && formData.salary_min > formData.salary_max) {
@@ -695,28 +664,11 @@ function EditJobPageContent() {
     }
 
     setFormErrors(errors);
-    
-    // ✅ Log errors for debugging
-    if (Object.keys(errors).length > 0) {
-      console.log('❌ Edit - Form validation errors:', errors);
-    } else {
-      console.log('✅ Edit - Form validation passed');
-    }
-    
     return Object.keys(errors).length === 0;
   };
 
-  // ✅ FIXED: handleSubmit with debug logs
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    // ✅ Log the data being submitted
-    console.log('📋 Edit - Submitting job with:', {
-      title: formData.title,
-      category_ids: formData.category_ids,
-      category_ids_length: formData.category_ids.length,
-      categories: formData.category,
-    });
 
     if (!validateForm()) {
       addError('Please fix the errors before submitting');
@@ -726,6 +678,7 @@ function EditJobPageContent() {
     setIsSubmitting(true);
 
     try {
+      // Check if slug exists (excluding current job)
       const { data: existingJob } = await supabase
         .from('jobs')
         .select('id, slug')
@@ -749,7 +702,9 @@ function EditJobPageContent() {
         company_id: formData.company_id,
         location: formData.location.trim() || null,
         is_remote: formData.is_remote,
-        countries: formData.countries.length > 0 ? formData.countries : ['Worldwide'],
+        is_worldwide: formData.is_worldwide,
+        countries: formData.is_worldwide ? [] : (formData.countries.length > 0 ? formData.countries : null),
+        eligibility_unknown: formData.eligibility_unknown,
         employment_type: formData.employment_type,
         experience_level: formData.experience_level || null,
         salary_min: formData.salary_min,
@@ -780,58 +735,45 @@ function EditJobPageContent() {
         updated_at: new Date().toISOString(),
       };
 
-      console.log('📝 Edit - Update data:', updateData);
-
       const { error } = await supabase
         .from('jobs')
         .update(updateData)
         .eq('id', jobId);
 
-      if (error) {
-        console.error('❌ Edit - Supabase error:', error);
-        throw error;
-      }
+      if (error) throw error;
 
-      // ✅ Delete existing category links
+      // Delete existing category links
       await supabase
         .from('job_categories')
         .delete()
         .eq('job_id', jobId);
 
-      // ✅ Insert new category links
+      // Insert new category links
       if (formData.category_ids.length > 0) {
         const categoryLinks = formData.category_ids.map(categoryId => ({
           job_id: jobId,
           category_id: categoryId
         }));
 
-        console.log('🔗 Edit - Linking categories:', categoryLinks);
-
         const { error: categoryError } = await supabase
           .from('job_categories')
           .insert(categoryLinks);
 
         if (categoryError) {
-          console.error('❌ Edit - Category linking error:', categoryError);
-          addError('Job updated but categories failed to link. Please try again.');
-          setIsSubmitting(false);
-          return;
-        } else {
-          console.log('✅ Edit - Categories linked successfully!');
+          console.error('Category linking error:', categoryError);
+          addError('Job updated but categories failed to link.');
         }
-      } else {
-        console.warn('⚠️ Edit - No categories to link. category_ids:', formData.category_ids);
       }
 
-      addSuccess('✅ Job and categories updated successfully!');
+      addSuccess('✅ Job updated successfully!');
       router.push('/admin/jobs');
 
     } catch (error: any) {
-      console.error('❌ Edit - Error updating job:', error);
+      console.error('Error updating job:', error);
 
       let errorMessage = 'Failed to update job';
       if (error.code === '23505') {
-        errorMessage = 'A job with this slug already exists. Please change the title.';
+        errorMessage = 'A job with this slug already exists.';
       } else if (error.message) {
         errorMessage = error.message;
       }
@@ -937,9 +879,8 @@ function EditJobPageContent() {
     );
   }
 
-  // ============================================
-  // MAIN RENDER - FULL COMPLETE FORM WITH NATIVE SELECTS
-  // ============================================
+  // Get country options
+  const countryOptions = SUPPORTED_COUNTRIES.map(c => c.code);
 
   return (
     <TooltipProvider>
@@ -1070,6 +1011,29 @@ function EditJobPageContent() {
                   )}
                 </div>
 
+                {/* ✅ Country Eligibility Preview */}
+                <div>
+                  <p className="text-sm text-muted-foreground">Country Eligibility</p>
+                  <div className="flex flex-wrap gap-2 mt-1">
+                    {formData.is_worldwide ? (
+                      <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30">🌍 Worldwide</Badge>
+                    ) : formData.countries.length > 0 ? (
+                      formData.countries.map(country => (
+                        <Badge key={country} variant="outline" className="bg-primary/10 border-primary/20">
+                          {country}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-sm text-muted-foreground">No countries selected</span>
+                    )}
+                    {formData.eligibility_unknown && (
+                      <Badge variant="outline" className="bg-amber-500/10 text-amber-400 border-amber-500/20">
+                        Eligibility Unknown
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
                 {formData.description && (
                   <div>
                     <p className="text-sm text-muted-foreground">Description</p>
@@ -1120,7 +1084,7 @@ function EditJobPageContent() {
               </div>
             </Card>
           ) : (
-            // FULL FORM MODE - ALL TABS WITH NATIVE SELECTS
+            // FULL FORM MODE
             <form onSubmit={handleSubmit} className="space-y-6">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <TabsList className="grid grid-cols-4 gap-2 p-1 bg-muted/30 rounded-2xl mb-6">
@@ -1142,13 +1106,10 @@ function EditJobPageContent() {
                   </TabsTrigger>
                 </TabsList>
 
-                {/* ============================================
-                    TAB 1: BASIC INFORMATION (FULL)
-                ============================================ */}
+                {/* BASIC TAB */}
                 <TabsContent value="basic" className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="lg:col-span-2 space-y-6">
-                      {/* Basic Information Card */}
                       <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
                         <div className="flex items-center justify-between pb-3 border-b border-white/10">
                           <div className="flex items-center gap-2">
@@ -1255,17 +1216,10 @@ function EditJobPageContent() {
                             {formErrors.company_id && (
                               <p className="text-xs text-destructive mt-1">{formErrors.company_id}</p>
                             )}
-                            {companies.length === 0 && (
-                              <p className="text-xs text-amber-500 mt-1 flex items-center gap-1">
-                                <AlertCircle className="h-3 w-3" />
-                                No companies found. Please create a company first.
-                              </p>
-                            )}
                           </div>
                         </div>
                       </Card>
 
-                      {/* Description & Requirements Card */}
                       <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
                         <div className="flex items-center justify-between pb-3 border-b border-white/10">
                           <div className="flex items-center gap-2">
@@ -1425,7 +1379,6 @@ function EditJobPageContent() {
                         </div>
                       </Card>
 
-                      {/* Employment & Location Card */}
                       <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-4">
                         <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                           <Building2 className="h-5 w-5 text-primary" />
@@ -1503,9 +1456,7 @@ function EditJobPageContent() {
                   </div>
                 </TabsContent>
 
-                {/* ============================================
-                    TAB 2: DETAILS (FULL) - ✅ FIXED CATEGORIES
-                ============================================ */}
+                {/* DETAILS TAB - WITH COUNTRY ELIGIBILITY */}
                 <TabsContent value="details" className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="lg:col-span-2 space-y-6">
@@ -1587,7 +1538,6 @@ function EditJobPageContent() {
                           )}
                         </div>
 
-                        {/* ✅ FIXED: Categories with featured grouping */}
                         <div>
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Categories <span className="text-destructive">*</span>
@@ -1598,7 +1548,7 @@ function EditJobPageContent() {
                               {formErrors.category_ids}
                             </p>
                           )}
-                          
+
                           {/* Featured Categories */}
                           {featuredCategories.length > 0 && (
                             <div className="mb-3">
@@ -1669,65 +1619,107 @@ function EditJobPageContent() {
                         </div>
                       </Card>
 
+                      {/* ✅ Country Eligibility Card */}
                       <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
                         <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                           <Globe className="h-5 w-5 text-primary" />
-                          <h3 className="font-semibold">Countries</h3>
+                          <h3 className="font-semibold">🌍 Country Eligibility</h3>
                         </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Countries Hiring From <span className="text-destructive">*</span>
-                          </label>
-                          {formErrors.countries && (
-                            <p className="text-xs text-destructive mt-1 flex items-center gap-1">
-                              <AlertCircle className="h-3 w-3" />
-                              {formErrors.countries}
-                            </p>
-                          )}
-                          <div className="flex flex-wrap gap-1.5 mt-2 p-3 rounded-xl bg-muted/20 border border-border/50 min-h-[40px]">
-                            {formData.countries.map((country) => (
-                              <span
-                                key={country}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/20 text-xs"
-                              >
-                                {country}
-                                <button
-                                  type="button"
-                                  onClick={() => removeCountry(country)}
-                                  className="hover:text-destructive transition-colors"
-                                >
-                                  <X className="h-3 w-3" />
-                                </button>
-                              </span>
-                            ))}
-                          </div>
-                          <div className="flex gap-2 mt-2">
-                            <Input
-                              value={countryInput}
-                              onChange={(e) => setCountryInput(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  addCountry();
+                        <div className="space-y-4">
+                          {/* Worldwide Toggle */}
+                          <label className="flex items-center gap-3 cursor-pointer p-4 rounded-2xl bg-background/60 border border-white/10 hover:border-primary/40 transition-all">
+                            <input
+                              type="checkbox"
+                              checked={formData.is_worldwide}
+                              onChange={(e) => {
+                                handleFormChange('is_worldwide', e.target.checked);
+                                if (e.target.checked) {
+                                  handleFormChange('countries', []);
                                 }
                               }}
-                              placeholder="Add country..."
-                              className="flex-1 rounded-xl bg-background/50 border-white/10 text-sm"
+                              className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40 cursor-pointer"
                             />
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={addCountry}
-                              className="shrink-0 rounded-xl"
-                              size="sm"
-                            >
-                              Add
-                            </Button>
-                          </div>
-                          <p className="text-[10px] text-muted-foreground mt-1">
-                            Add countries where candidates can be based
-                          </p>
+                            <span className="text-sm font-semibold flex items-center gap-2">
+                              <Globe className="h-4 w-4 text-blue-500" />
+                              Worldwide - Open to all countries
+                            </span>
+                          </label>
+
+                          {/* Eligibility Unknown Toggle */}
+                          <label className="flex items-center gap-3 cursor-pointer p-4 rounded-2xl bg-background/60 border border-white/10 hover:border-primary/40 transition-all">
+                            <input
+                              type="checkbox"
+                              checked={formData.eligibility_unknown}
+                              onChange={(e) => handleFormChange('eligibility_unknown', e.target.checked)}
+                              className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40 cursor-pointer"
+                            />
+                            <span className="text-sm font-semibold flex items-center gap-2">
+                              <AlertCircle className="h-4 w-4 text-amber-500" />
+                              Eligibility Unknown - We don't have country data for this job
+                            </span>
+                          </label>
+
+                          {/* Specific Countries */}
+                          {!formData.is_worldwide && (
+                            <div className="space-y-3">
+                              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                Select Eligible Countries <span className="text-destructive">*</span>
+                              </label>
+                              {formErrors.countries && (
+                                <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                                  <AlertCircle className="h-3 w-3" />
+                                  {formErrors.countries}
+                                </p>
+                              )}
+                              <div className="flex flex-wrap gap-2 p-4 rounded-2xl bg-background/60 border border-white/10 min-h-[60px] items-center">
+                                {formData.countries.map((country) => (
+                                  <span
+                                    key={country}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-semibold text-primary"
+                                  >
+                                    {country}
+                                    <button
+                                      type="button"
+                                      onClick={() => removeCountry(country)}
+                                      className="hover:text-destructive transition-colors ml-0.5 p-0.5 rounded-full hover:bg-primary/20"
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  </span>
+                                ))}
+                                {formData.countries.length === 0 && (
+                                  <span className="text-xs text-muted-foreground italic">No countries selected</span>
+                                )}
+                              </div>
+
+                              <div className="flex gap-2">
+                                <select
+                                  value={countryInput}
+                                  onChange={(e) => setCountryInput(e.target.value)}
+                                  className="flex-1 h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50"
+                                >
+                                  <option value="">Select a country...</option>
+                                  {countryOptions
+                                    .filter(c => !formData.countries.includes(c))
+                                    .map((code) => (
+                                      <option key={code} value={code}>
+                                        {getCountryDisplayName(code)}
+                                      </option>
+                                    ))}
+                                </select>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={addCountry}
+                                  disabled={!countryInput}
+                                  className="h-12 px-6 rounded-2xl bg-background/60 border-white/10 font-semibold hover:bg-card shrink-0"
+                                >
+                                  Add Country
+                                </Button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </Card>
                     </div>
@@ -1841,9 +1833,7 @@ function EditJobPageContent() {
                   </div>
                 </TabsContent>
 
-                {/* ============================================
-                    TAB 3: COMPENSATION (FULL)
-                ============================================ */}
+                {/* COMPENSATION TAB */}
                 <TabsContent value="compensation" className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
@@ -1990,9 +1980,7 @@ function EditJobPageContent() {
                   </div>
                 </TabsContent>
 
-                {/* ============================================
-                    TAB 4: ADVANCED (FULL)
-                ============================================ */}
+                {/* ADVANCED TAB */}
                 <TabsContent value="advanced" className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
@@ -2082,9 +2070,7 @@ function EditJobPageContent() {
                 </TabsContent>
               </Tabs>
 
-              {/* ============================================
-                  FORM ACTIONS FOOTER - SAVE CHANGES BUTTON
-              ============================================ */}
+              {/* Form Actions Footer */}
               <div className="flex items-center justify-between gap-3 pt-4 border-t border-white/10">
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="text-[10px]">

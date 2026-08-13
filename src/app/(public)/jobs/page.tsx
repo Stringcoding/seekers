@@ -1,34 +1,40 @@
+// src/app/(public)/jobs/page.tsx
+
 import { createClient } from '@/lib/supabase/server';
 import { JobCard } from '@/components/jobs/job-card';
 import { JobFilters } from '@/components/jobs/job-filters';
 import { Pagination } from '@/components/shared/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { CountrySelector } from '@/components/country/country-selector';
+import { getCountryPreference } from '@/lib/actions/country/get-country-preference';
+import { getCountryName, getCountryFlag, getCountrySlug } from '@/lib/utils/country';
 import {
   Globe,
   MapPin,
-  ArrowLeft,
   Filter,
   SlidersHorizontal,
-  ChevronDown,
-  Sparkles,
   Briefcase,
   Building2,
   Zap,
   TrendingUp,
   Users,
-  Award
+  Award,
+  Sparkles,
+  ChevronDown,
+  ArrowLeft,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Metadata } from 'next';
+import { headers } from 'next/headers';
 
 // ============================================================
 // TYPES
 // ============================================================
 
-interface WorldwideJobsPageProps {
+interface AllJobsPageProps {
   searchParams: Promise<{
     page?: string;
     category?: string;
@@ -36,6 +42,7 @@ interface WorldwideJobsPageProps {
     remote?: string;
     type?: string;
     q?: string;
+    country?: string;
   }>;
 }
 
@@ -103,47 +110,108 @@ function formatPostedDate(date?: string | null) {
   }
 }
 
+function getCountryFromUrl(countryParam?: string): string | null {
+  if (!countryParam) return null;
+
+  // Check if it's a country code (2 letters) or slug
+  if (countryParam.length === 2) {
+    return countryParam.toUpperCase();
+  }
+
+  // Try to map slug to country code
+  const slugMap: Record<string, string> = {
+    nigeria: 'NG',
+    'united-states': 'US',
+    usa: 'US',
+    'united-kingdom': 'GB',
+    uk: 'GB',
+    canada: 'CA',
+    india: 'IN',
+    kenya: 'KE',
+    ghana: 'GH',
+    'south-africa': 'ZA',
+    australia: 'AU',
+    germany: 'DE',
+    philippines: 'PH',
+    brazil: 'BR',
+  };
+
+  return slugMap[countryParam.toLowerCase()] || null;
+}
+
 // ============================================================
 // METADATA GENERATION
 // ============================================================
 
-export const metadata: Metadata = {
-  title: '🌍 Worldwide AI Jobs | AI Seeker',
-  description: 'Discover remote AI training, data annotation, and machine learning jobs available worldwide. Global AI opportunities from top platforms with no country restrictions.',
-  keywords: [
-    'worldwide AI jobs',
-    'global remote jobs',
-    'AI training worldwide',
-    'data annotation global',
-    'machine learning jobs',
-    'remote AI careers',
-    'international AI jobs',
-    'work from anywhere',
-  ],
-  openGraph: {
-    title: '🌍 Worldwide AI Jobs',
-    description: 'Discover remote AI training, data annotation, and machine learning jobs available worldwide. Global AI opportunities from top platforms.',
-    url: 'https://aiseeker.com/jobs/worldwide',
-    type: 'website',
-    images: [
-      {
-        url: '/Seekers.jpg',
-        width: 1200,
-        height: 630,
-        alt: 'Worldwide AI Jobs',
+export async function generateMetadata({ searchParams }: AllJobsPageProps): Promise<Metadata> {
+  const params = await searchParams;
+  const countryParam = params.country;
+  const countryCode = getCountryFromUrl(countryParam);
+
+  if (countryCode) {
+    const countryName = getCountryName(countryCode) || countryCode;
+    const countryFlag = getCountryFlag(countryCode) || '🌍';
+
+    return {
+      title: `${countryFlag} AI Jobs in ${countryName} | AI Seeker`,
+      description: `Browse AI training, data annotation, and machine learning jobs available in ${countryName}. Find remote AI opportunities from top platforms.`,
+      keywords: [
+        `${countryName} AI jobs`,
+        `remote AI jobs ${countryName}`,
+        `AI training ${countryName}`,
+        `data annotation ${countryName}`,
+        `machine learning jobs ${countryName}`,
+      ],
+      openGraph: {
+        title: `${countryFlag} AI Jobs in ${countryName}`,
+        description: `Browse AI training, data annotation, and machine learning jobs available in ${countryName}.`,
+        url: `https://aiseeker.com/jobs?country=${countryParam}`,
+        type: 'website',
+        images: [
+          {
+            url: '/Seekers.jpg',
+            width: 1200,
+            height: 630,
+            alt: `AI Jobs in ${countryName}`,
+          },
+        ],
       },
+      alternates: {
+        canonical: `https://aiseeker.com/jobs?country=${countryParam}`,
+      },
+    };
+  }
+
+  return {
+    title: 'AI Jobs | AI Seeker',
+    description: 'Browse AI training, data annotation, and machine learning jobs from top global platforms. Find remote AI opportunities personalized to your country.',
+    keywords: [
+      'AI jobs',
+      'remote AI training',
+      'data annotation jobs',
+      'machine learning jobs',
+      'AI trainer',
+      'prompt engineering',
     ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: '🌍 Worldwide AI Jobs',
-    description: 'Discover remote AI training, data annotation, and machine learning jobs available worldwide.',
-    images: ['/Seekers.jpg'],
-  },
-  alternates: {
-    canonical: 'https://aiseeker.com/jobs/worldwide',
-  },
-};
+    openGraph: {
+      title: 'AI Jobs | AI Seeker',
+      description: 'Browse AI training, data annotation, and machine learning jobs from top global platforms.',
+      url: 'https://aiseeker.com/jobs',
+      type: 'website',
+      images: [
+        {
+          url: '/Seekers.jpg',
+          width: 1200,
+          height: 630,
+          alt: 'AI Jobs',
+        },
+      ],
+    },
+    alternates: {
+      canonical: 'https://aiseeker.com/jobs',
+    },
+  };
+}
 
 // ============================================================
 // REVALIDATION
@@ -205,9 +273,10 @@ function StatBadge({ icon: Icon, label, value }: { icon: any; label: string; val
 // MAIN COMPONENT
 // ============================================================
 
-export default async function WorldwideJobsPage({
+export default async function AllJobsPage({
   searchParams,
-}: WorldwideJobsPageProps) {
+}: AllJobsPageProps) {
+  const params = await searchParams;
   const {
     page = '1',
     category,
@@ -215,7 +284,8 @@ export default async function WorldwideJobsPage({
     remote,
     type,
     q,
-  } = await searchParams;
+    country: countryParam,
+  } = params;
 
   const currentPage = parseInt(page, 10) || 1;
   const ITEMS_PER_PAGE = 12;
@@ -225,7 +295,40 @@ export default async function WorldwideJobsPage({
   const supabase = await createClient();
 
   // ============================================================
-  // Build query - Worldwide jobs only
+  // GET USER COUNTRY PREFERENCE
+  // ============================================================
+
+  const headersList = await headers();
+  const userAgent = headersList.get('user-agent') || '';
+  const isBot = /bot|crawl|spider|facebook|twitter|googlebot|bingbot|slurp|duckduckbot|baiduspider|yandexbot/i.test(userAgent);
+
+  // Get user's country preference (if not a bot)
+  let userCountry = 'US';
+  let userCountryName = 'United States';
+  let userCountryFlag = '🇺🇸';
+
+  if (!isBot) {
+    try {
+      const preference = await getCountryPreference();
+      if (preference && !preference.isWorldwide) {
+        userCountry = preference.countryCode;
+        userCountryName = getCountryName(preference.countryCode) || 'United States';
+        userCountryFlag = getCountryFlag(preference.countryCode) || '🇺🇸';
+      }
+    } catch (error) {
+      console.error('Error getting country preference:', error);
+    }
+  }
+
+  // Override with URL parameter if provided
+  const urlCountryCode = getCountryFromUrl(countryParam);
+  const effectiveCountry = urlCountryCode || userCountry;
+  const effectiveCountryName = getCountryName(effectiveCountry) || effectiveCountry;
+  const effectiveCountryFlag = getCountryFlag(effectiveCountry) || '🌍';
+  const effectiveCountrySlug = getCountrySlug(effectiveCountry);
+
+  // ============================================================
+  // Build query - All active jobs with country filtering
   // ============================================================
 
   let query = supabase
@@ -258,7 +361,7 @@ export default async function WorldwideJobsPage({
     )
     .eq('is_active', true)
     .eq('status', 'published')
-    .eq('is_worldwide', true);
+    .or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
 
   // ============================================================
   // Apply filters
@@ -287,7 +390,7 @@ export default async function WorldwideJobsPage({
     }
   }
 
-  // Remote filter (all worldwide jobs are remote, but keep filter for consistency)
+  // Remote filter
   if (remote === 'true') {
     query = query.eq('is_remote', true);
   }
@@ -333,8 +436,8 @@ export default async function WorldwideJobsPage({
   const { data: jobs, count, error } = await query;
 
   if (error) {
-    console.error('❌ Worldwide jobs query error:', error);
-    throw new Error('Failed to load worldwide jobs');
+    console.error('❌ All jobs query error:', error);
+    throw new Error('Failed to load jobs');
   }
 
   const totalJobs = count || 0;
@@ -344,21 +447,20 @@ export default async function WorldwideJobsPage({
   // Get additional stats
   // ============================================================
 
-  // Get total worldwide jobs count (for stats)
-  const { count: totalWorldwideJobs } = await supabase
+  // Get total active jobs count
+  const { count: totalActiveJobs } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
-    .eq('status', 'published')
-    .eq('is_worldwide', true);
+    .eq('status', 'published');
 
-  // Get companies with worldwide jobs
+  // Get companies with active jobs
   const { data: companyJobs } = await supabase
     .from('jobs')
     .select('company_id')
     .eq('is_active', true)
     .eq('status', 'published')
-    .eq('is_worldwide', true);
+    .or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
 
   const uniqueCompanies = new Set(companyJobs?.map((j) => j.company_id).filter(Boolean) || []);
 
@@ -368,7 +470,7 @@ export default async function WorldwideJobsPage({
     .select('employment_type')
     .eq('is_active', true)
     .eq('status', 'published')
-    .eq('is_worldwide', true);
+    .or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
 
   const typeCounts: Record<string, number> = {};
   typeData?.forEach((job) => {
@@ -425,8 +527,8 @@ export default async function WorldwideJobsPage({
       isFeatured: job.is_featured || false,
       isRemote: job.is_remote || false,
       isUrgent: job.is_urgent || false,
-      isWorldwide: true,
-      countries: [],
+      isWorldwide: job.is_worldwide || false,
+      countries: job.countries || [],
       experienceLevel: undefined,
     };
   });
@@ -443,6 +545,7 @@ export default async function WorldwideJobsPage({
     if (remote) urlParams.set('remote', remote);
     if (type) urlParams.set('type', type);
     if (q) urlParams.set('q', q);
+    if (countryParam) urlParams.set('country', countryParam);
 
     Object.entries(overrideParams).forEach(([key, value]) => {
       if (value) urlParams.set(key, value);
@@ -457,44 +560,59 @@ export default async function WorldwideJobsPage({
   // Render
   // ============================================================
 
+  const hasCountryFilter = !!countryParam;
+  const isWorldwideFilter = countryParam === 'worldwide';
+
   return (
     <div className="min-h-screen bg-background">
       {/* Hero Section */}
-      <section className="border-b border-border/50 bg-gradient-to-br from-blue-500/[0.05] via-transparent to-purple-500/[0.05]">
+      <section className="border-b border-border/50 bg-muted/[0.05]">
         <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8 lg:py-12">
-          {/* Back Button */}
-          <Link
-            href="/jobs"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors mb-4"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to all jobs
-          </Link>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-3xl lg:h-16 lg:w-16">
+                {isWorldwideFilter ? '🌍' : hasCountryFilter ? effectiveCountryFlag : '💼'}
+              </div>
 
-          <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500/20 to-purple-500/20 text-3xl lg:h-16 lg:w-16">
-              🌍
-            </div>
-
-            <div className="min-w-0">
-              <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl">
-                Worldwide AI Jobs
-              </h1>
-              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                <span className="font-bold text-foreground">
-                  {totalWorldwideJobs?.toLocaleString() || 0} global opportunities
-                </span>
-                <span className="text-border">•</span>
-                <span>
-                  🌍 Open to applicants worldwide
-                </span>
-                <span className="text-border">•</span>
-                <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[10px] font-bold">
-                  <Globe className="h-3 w-3 mr-1" />
-                  No country restrictions
-                </Badge>
+              <div className="min-w-0">
+                <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl">
+                  {isWorldwideFilter
+                    ? '🌍 Worldwide AI Jobs'
+                    : hasCountryFilter
+                      ? `${effectiveCountryFlag} AI Jobs in ${effectiveCountryName}`
+                      : 'All AI Jobs'
+                  }
+                </h1>
+                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+                  <span className="font-bold text-foreground">
+                    {totalJobs.toLocaleString()} opportunities
+                  </span>
+                  <span className="text-border">•</span>
+                  <span>
+                    {hasCountryFilter
+                      ? `${effectiveCountryFlag} Eligible + 🌍 Worldwide`
+                      : 'All eligible opportunities'
+                    }
+                  </span>
+                  <span className="text-border">•</span>
+                  <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-bold">
+                    Live
+                  </Badge>
+                </div>
               </div>
             </div>
+
+            {/* Country Selector - Desktop */}
+            <div className="hidden lg:flex lg:items-center lg:gap-3">
+              <span className="text-xs font-medium text-muted-foreground">Browse by:</span>
+              <CountrySelector variant="default" />
+            </div>
+          </div>
+
+          {/* Country Selector - Mobile */}
+          <div className="mt-4 flex items-center gap-2 lg:hidden">
+            <span className="text-xs font-medium text-muted-foreground">Browse by:</span>
+            <CountrySelector variant="compact" />
           </div>
         </div>
       </section>
@@ -506,7 +624,7 @@ export default async function WorldwideJobsPage({
             <StatBadge
               icon={Briefcase}
               label="Total Jobs"
-              value={totalWorldwideJobs || 0}
+              value={totalActiveJobs || 0}
             />
             <StatBadge
               icon={Building2}
@@ -516,7 +634,7 @@ export default async function WorldwideJobsPage({
             <StatBadge
               icon={Globe}
               label="Remote Roles"
-              value={totalWorldwideJobs || 0}
+              value={jobs?.filter((j: any) => j.is_remote).length || 0}
             />
             <StatBadge
               icon={Zap}
@@ -546,31 +664,52 @@ export default async function WorldwideJobsPage({
                 />
               </div>
 
-              {/* Worldwide Info */}
-              <div className="rounded-2xl border border-blue-500/10 bg-blue-500/[0.04] p-5">
-                <div className="flex items-center gap-2 mb-3">
-                  <Globe className="h-4 w-4 text-blue-500" />
-                  <h4 className="text-sm font-black text-foreground">Global Opportunities</h4>
+              {/* Country Info */}
+              {hasCountryFilter && !isWorldwideFilter && (
+                <div className="rounded-2xl border border-primary/10 bg-primary/[0.035] p-5">
+                  <div className="flex items-center gap-2 mb-3">
+                    <MapPin className="h-4 w-4 text-primary" />
+                    <h4 className="text-sm font-black text-foreground">{effectiveCountryFlag} {effectiveCountryName}</h4>
+                  </div>
+                  <ul className="space-y-2 text-xs text-muted-foreground">
+                    <li className="flex items-start gap-2">
+                      <span className="text-primary mt-0.5">•</span>
+                      <span>Jobs eligible in {effectiveCountryName}</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-primary mt-0.5">•</span>
+                      <span>🌍 Worldwide jobs included</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-primary mt-0.5">•</span>
+                      <span>Change country above to browse other regions</span>
+                    </li>
+                  </ul>
                 </div>
-                <ul className="space-y-2 text-xs text-muted-foreground">
-                  <li className="flex items-start gap-2">
-                    <span className="text-blue-500 mt-0.5">•</span>
-                    <span>No country restrictions</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-blue-500 mt-0.5">•</span>
-                    <span>Remote-first positions</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-blue-500 mt-0.5">•</span>
-                    <span>Global timezone friendly</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-blue-500 mt-0.5">•</span>
-                    <span>International teams</span>
-                  </li>
-                </ul>
-              </div>
+              )}
+
+              {isWorldwideFilter && (
+                <div className="rounded-2xl border border-blue-500/10 bg-blue-500/[0.04] p-5">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Globe className="h-4 w-4 text-blue-500" />
+                    <h4 className="text-sm font-black text-foreground">Global Opportunities</h4>
+                  </div>
+                  <ul className="space-y-2 text-xs text-muted-foreground">
+                    <li className="flex items-start gap-2">
+                      <span className="text-blue-500 mt-0.5">•</span>
+                      <span>No country restrictions</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-blue-500 mt-0.5">•</span>
+                      <span>Remote-first positions</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-blue-500 mt-0.5">•</span>
+                      <span>Open to applicants worldwide</span>
+                    </li>
+                  </ul>
+                </div>
+              )}
 
               {/* Trust Badge */}
               <div className="rounded-2xl border border-primary/10 bg-primary/[0.035] p-5">
@@ -579,7 +718,7 @@ export default async function WorldwideJobsPage({
                   <span className="text-xs font-black uppercase tracking-wider text-primary">Verified</span>
                 </div>
                 <p className="mt-2 text-xs font-medium leading-relaxed text-muted-foreground">
-                  All worldwide jobs are verified and open to international applicants with no location restrictions.
+                  All jobs are verified and from vetted AI platforms and companies.
                 </p>
               </div>
             </div>
@@ -633,7 +772,7 @@ export default async function WorldwideJobsPage({
               {/* Desktop job count */}
               <div className="hidden text-sm text-muted-foreground lg:block">
                 Showing <span className="font-bold text-foreground">{Math.min(totalJobs, ITEMS_PER_PAGE)}</span> of{' '}
-                <span className="font-bold text-foreground">{totalJobs.toLocaleString()}</span> worldwide jobs
+                <span className="font-bold text-foreground">{totalJobs.toLocaleString()}</span> jobs
               </div>
             </div>
 
@@ -654,24 +793,33 @@ export default async function WorldwideJobsPage({
                 </div>
               ) : (
                 <div className="rounded-2xl border border-border/60 bg-card p-12 text-center lg:p-16">
-                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/10 text-4xl">
-                    🌍
+                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-4xl">
+                    {hasCountryFilter ? effectiveCountryFlag : '💼'}
                   </div>
-                  <h3 className="text-lg font-black text-foreground">No worldwide jobs found</h3>
+                  <h3 className="text-lg font-black text-foreground">
+                    {hasCountryFilter
+                      ? `No jobs found in ${effectiveCountryName}`
+                      : 'No jobs found'
+                    }
+                  </h3>
                   <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                    We couldn't find any global AI opportunities right now. Check back later or explore country-specific jobs.
+                    {hasCountryFilter
+                      ? `We couldn't find any AI jobs currently available in ${effectiveCountryName}. Try adjusting your filters or browse worldwide opportunities.`
+                      : 'We couldn\'t find any jobs matching your current filters. Try adjusting your search criteria.'
+                    }
                   </p>
                   <div className="mt-6 flex flex-wrap justify-center gap-3">
+                    {hasCountryFilter && (
+                      <Link href="/jobs/worldwide">
+                        <Button variant="outline" className="rounded-xl text-sm font-bold">
+                          <Globe className="mr-2 h-4 w-4" />
+                          Browse Worldwide
+                        </Button>
+                      </Link>
+                    )}
                     <Link href="/jobs">
-                      <Button variant="outline" className="rounded-xl text-sm font-bold">
-                        <Briefcase className="mr-2 h-4 w-4" />
-                        Browse All Jobs
-                      </Button>
-                    </Link>
-                    <Link href="/categories">
                       <Button className="rounded-xl text-sm font-bold">
-                        <Filter className="mr-2 h-4 w-4" />
-                        Browse Categories
+                        Reset Filters
                       </Button>
                     </Link>
                   </div>
@@ -690,7 +838,7 @@ export default async function WorldwideJobsPage({
                   </span>{' '}
                   of{' '}
                   <span className="font-bold text-foreground">{totalJobs.toLocaleString()}</span>{' '}
-                  worldwide jobs
+                  jobs
                 </p>
 
                 <div className="flex items-center gap-2">
@@ -746,33 +894,33 @@ export default async function WorldwideJobsPage({
         </div>
       </div>
 
-      {/* Why Worldwide Section */}
+      {/* Why Use AI Seeker Section */}
       <section className="border-t border-border/50 bg-muted/[0.08]">
         <div className="mx-auto max-w-7xl px-4 py-12 lg:px-8 lg:py-16">
           <h2 className="text-center text-2xl font-black tracking-tight mb-8">
-            Why Choose Worldwide AI Jobs?
+            Why Use AI Seeker?
           </h2>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 icon: Globe,
-                title: 'No Location Limits',
-                description: 'Apply from anywhere in the world with no country restrictions.',
-              },
-              {
-                icon: TrendingUp,
-                title: 'Global Opportunities',
-                description: 'Access the best AI jobs from companies around the world.',
-              },
-              {
-                icon: Users,
-                title: 'International Teams',
-                description: 'Work with diverse, global teams across multiple timezones.',
+                title: 'Location-Aware',
+                description: 'Find jobs you can actually apply for based on your country.',
               },
               {
                 icon: Award,
                 title: 'Verified Employers',
                 description: 'All opportunities are from vetted AI platforms and companies.',
+              },
+              {
+                icon: TrendingUp,
+                title: 'Fresh Opportunities',
+                description: 'New jobs added daily from multiple AI networks.',
+              },
+              {
+                icon: Sparkles,
+                title: 'AI-Focused',
+                description: 'Specialized in AI training, data annotation, and machine learning.',
               },
             ].map((item) => (
               <div

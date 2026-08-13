@@ -104,6 +104,7 @@ import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useCountry } from '@/providers/country-provider';
 import JobSaveButton from '@/components/jobs/job-save-button';
+import { isJobEligibleForCountry, getJobEligibilityBadges, formatCountryDisplay } from '@/lib/utils/country';
 import {
   Tooltip,
   TooltipContent,
@@ -131,6 +132,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+import { trackJobView, trackApplication } from '@/lib/actions/analytics/track-country';
 
 // ============================================
 // TYPES
@@ -146,6 +148,7 @@ interface Job {
   benefits: string;
   location: string | null;
   is_remote: boolean;
+  is_worldwide: boolean;
   employment_type: string;
   salary_min: number | null;
   salary_max: number | null;
@@ -200,14 +203,15 @@ interface RelatedJob {
   salary_currency: string | null;
   salary_type: string | null;
   is_remote: boolean;
+  is_worldwide: boolean;
   employment_type: string;
   is_featured: boolean;
   posted_at: string;
   application_count: number;
   categories: string[];
+  countries: string[];
 }
 
-// ✅ FIX: Added ActivityLog interface
 interface ActivityLog {
   action_type: string;
   created_at: string;
@@ -232,7 +236,7 @@ const getSalaryTypeLabel = (type?: string | null): string => {
 
 const formatSalaryDisplay = (job: Job | null) => {
   if (!job) return 'Competitive';
-  
+
   let salaryDisplay = 'Competitive';
   if (job.salary_min && job.salary_max) {
     const currency = job.salary_currency || '$';
@@ -244,14 +248,14 @@ const formatSalaryDisplay = (job: Job | null) => {
     const currency = job.salary_currency || '$';
     salaryDisplay = `Up to ${currency}${job.salary_max.toLocaleString()}`;
   }
-  
+
   const suffix = getSalaryTypeLabel(job.salary_type);
   return suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
 };
 
 const formatRelatedSalary = (job: RelatedJob) => {
   if (job.salary) return job.salary;
-  
+
   let salaryDisplay = 'Competitive';
   if (job.salary_min && job.salary_max) {
     const currency = job.salary_currency || '$';
@@ -260,7 +264,7 @@ const formatRelatedSalary = (job: RelatedJob) => {
     const currency = job.salary_currency || '$';
     salaryDisplay = `${currency}${job.salary_min.toLocaleString()}+`;
   }
-  
+
   const suffix = getSalaryTypeLabel(job.salary_type);
   return suffix ? `${salaryDisplay} ${suffix}` : salaryDisplay;
 };
@@ -274,7 +278,7 @@ function JobDetailContent() {
   const router = useRouter();
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
-  const { country } = useCountry();
+  const { selectedCountry, isWorldwide: userIsWorldwide } = useCountry();
   const supabase = createClient();
   const slug = params.slug as string;
 
@@ -295,8 +299,11 @@ function JobDetailContent() {
   const [viewTracked, setViewTracked] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [isReporting, setIsReporting] = useState(false);
+  const [eligibilityBadges, setEligibilityBadges] = useState<{ code: string; name: string; flag: string }[]>([]);
+  const [isEligible, setIsEligible] = useState(false);
 
-  const countryCode = country?.code || null;
+  // Determine user's country for eligibility
+  const userCountry = userIsWorldwide ? 'WW' : selectedCountry;
 
   // ============================================
   // FETCH JOB DATA
@@ -319,6 +326,7 @@ function JobDetailContent() {
             benefits,
             location,
             is_remote,
+            is_worldwide,
             employment_type,
             salary_min,
             salary_max,
@@ -373,6 +381,7 @@ function JobDetailContent() {
           return;
         }
 
+        // Get categories
         const { data: categoryData, error: categoryError } = await supabase
           .from('job_categories')
           .select(`
@@ -388,6 +397,7 @@ function JobDetailContent() {
         const categories = categoryData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
         const categoryArray = jobData.category || [];
 
+        // Get activity log
         const { data: activityData } = await supabase
           .from('user_activity')
           .select('action_type, created_at')
@@ -400,8 +410,9 @@ function JobDetailContent() {
           setActivityLog(activityData);
         }
 
-        const rawCompany = Array.isArray(jobData.companies) 
-          ? jobData.companies[0] 
+        // Parse company
+        const rawCompany = Array.isArray(jobData.companies)
+          ? jobData.companies[0]
           : jobData.companies;
 
         const company = rawCompany ? {
@@ -429,6 +440,7 @@ function JobDetailContent() {
           benefits: jobData.benefits || '',
           location: jobData.location,
           is_remote: jobData.is_remote !== undefined ? jobData.is_remote : true,
+          is_worldwide: jobData.is_worldwide || false,
           employment_type: jobData.employment_type || 'contract',
           salary_min: jobData.salary_min,
           salary_max: jobData.salary_max,
@@ -460,11 +472,30 @@ function JobDetailContent() {
 
         setJob(jobWithDetails);
 
+        // ✅ Set eligibility badges
+        const badges = getJobEligibilityBadges(jobWithDetails);
+        setEligibilityBadges(badges);
+        setIsEligible(isJobEligibleForCountry(jobWithDetails, userCountry));
+
+        // ✅ Track view
         if (!viewTracked) {
           await supabase
             .from('jobs')
             .update({ views_count: (jobData.views_count || 0) + 1 })
             .eq('id', jobData.id);
+
+          // Track with country analytics
+          await trackJobView({
+            userId: user?.id,
+            jobId: jobData.id,
+            jobTitle: jobData.title,
+            companyId: jobData.company_id,
+            companyName: rawCompany?.name,
+            countryCode: userCountry,
+            category: categories[0] || categoryArray[0] || null,
+            isWorldwide: jobData.is_worldwide || false,
+            pageUrl: `/jobs/${slug}`,
+          });
 
           if (user) {
             await supabase.from('user_activity').insert({
@@ -475,13 +506,14 @@ function JobDetailContent() {
               metadata: {
                 source: 'job_detail',
                 slug: slug,
-                country: countryCode,
+                country: userCountry,
               },
             });
           }
           setViewTracked(true);
         }
 
+        // ✅ Fetch related jobs
         const { data: relatedData, error: relatedError } = await supabase
           .from('jobs')
           .select(`
@@ -494,10 +526,12 @@ function JobDetailContent() {
             salary_currency,
             salary_type,
             is_remote,
+            is_worldwide,
             employment_type,
             is_featured,
             posted_at,
             applications_count,
+            countries,
             companies (
               name
             )
@@ -506,7 +540,7 @@ function JobDetailContent() {
           .eq('is_active', true)
           .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
           .neq('id', jobData.id)
-          .limit(4)
+          .limit(6)
           .order('posted_at', { ascending: false });
 
         if (!relatedError && relatedData) {
@@ -517,11 +551,11 @@ function JobDetailContent() {
                 .select(`categories(name)`)
                 .eq('job_id', r.id)
                 .eq('categories.is_active', true);
-              
+
               const relCategories = relCatData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
               const relCompany = Array.isArray(r.companies) ? r.companies[0] : r.companies;
               const companyName = relCompany?.name || 'Unknown';
-              
+
               return {
                 id: r.id,
                 title: r.title,
@@ -534,15 +568,18 @@ function JobDetailContent() {
                 salary_currency: r.salary_currency || 'USD',
                 salary_type: r.salary_type || 'hourly',
                 is_remote: r.is_remote || false,
+                is_worldwide: r.is_worldwide || false,
                 employment_type: r.employment_type || 'contract',
                 is_featured: r.is_featured || false,
                 posted_at: r.posted_at,
                 application_count: r.applications_count || 0,
                 categories: relCategories,
+                countries: r.countries || [],
               };
             })
           );
 
+          // Sort by relevance (matching categories first)
           const sortedRelated = relatedWithCategories.sort((a, b) => {
             const aMatch = a.categories.some((cat: string) => categories.includes(cat)) ? 1 : 0;
             const bMatch = b.categories.some((cat: string) => categories.includes(cat)) ? 1 : 0;
@@ -552,6 +589,7 @@ function JobDetailContent() {
           setRelatedJobs(sortedRelated);
         }
 
+        // ✅ Check if saved
         if (user) {
           const { data: savedData } = await supabase
             .from('saved_jobs')
@@ -563,6 +601,7 @@ function JobDetailContent() {
           setIsSaved(!!savedData);
         }
 
+        // ✅ Skill match score
         if (user && jobData.required_skills?.length > 0) {
           const { data: profileData } = await supabase
             .from('profiles')
@@ -573,7 +612,7 @@ function JobDetailContent() {
           if (profileData?.skills) {
             const userSkills = profileData.skills || [];
             const requiredSkills = jobData.required_skills || [];
-            const matchedSkills = requiredSkills.filter((skill: string) => 
+            const matchedSkills = requiredSkills.filter((skill: string) =>
               userSkills.some((us: string) => us.toLowerCase() === skill.toLowerCase())
             );
             const score = Math.round((matchedSkills.length / requiredSkills.length) * 100);
@@ -593,7 +632,7 @@ function JobDetailContent() {
     if (slug) {
       fetchJob();
     }
-  }, [slug, supabase, addError, router, user, countryCode, viewTracked]);
+  }, [slug, supabase, addError, router, user, userCountry, viewTracked]);
 
   // ============================================
   // HANDLERS
@@ -668,6 +707,7 @@ function JobDetailContent() {
         metadata: {
           reason: reportReason,
           reported_at: new Date().toISOString(),
+          country: userCountry,
         },
       });
 
@@ -687,9 +727,24 @@ function JobDetailContent() {
     if (!job) return;
 
     setIsApplying(true);
-    
+
     // ✅ Track activity only if logged in
     if (user) {
+      // Track application with country context
+      trackApplication({
+        userId: user.id,
+        jobId: job.id,
+        jobTitle: job.title,
+        companyId: job.company?.id,
+        companyName: job.company?.name,
+        countryCode: userCountry,
+        category: job.categories[0] || job.category_array[0] || null,
+        isWorldwide: job.is_worldwide || false,
+        applicationType: job.referral_url ? 'referral' : 'direct',
+        pageUrl: `/jobs/${job.slug}`,
+      });
+
+      // User activity
       supabase.from('user_activity').insert({
         user_id: user.id,
         action_type: 'applied_job',
@@ -699,15 +754,16 @@ function JobDetailContent() {
           has_referral: !!job.referral_url,
           source: 'job_detail',
           timestamp: new Date().toISOString(),
-          country: countryCode,
+          country: userCountry,
         },
       });
 
+      // Referral click tracking
       if (job.referral_url) {
         supabase.from('referral_clicks').insert({
           job_id: job.id,
           user_id: user.id,
-          country: countryCode || '',
+          country: userCountry || '',
           user_agent: navigator.userAgent,
           clicked_at: new Date().toISOString(),
         }).then(() => {
@@ -718,7 +774,7 @@ function JobDetailContent() {
 
     setTimeout(() => {
       setIsApplying(false);
-      
+
       if (job?.referral_url) {
         window.open(job.referral_url, '_blank');
       } else if (job?.application_url) {
@@ -793,17 +849,6 @@ function JobDetailContent() {
     return diff <= 3 && diff >= 0;
   };
 
-  const isAvailableInCountry = (job: Job): boolean => {
-    if (!countryCode) return false;
-    if (job.is_remote) return true;
-    if (job.countries?.length === 0) return true;
-    
-    return job.countries?.some((c: string) => 
-      c.toLowerCase() === countryCode.toLowerCase() ||
-      c.toLowerCase().includes(countryCode.toLowerCase())
-    ) || false;
-  };
-
   // ============================================
   // LOADING STATE
   // ============================================
@@ -847,7 +892,6 @@ function JobDetailContent() {
   }
 
   const daysUntilDeadline = getDaysUntil(job.application_deadline);
-  const isAvailable = isAvailableInCountry(job);
 
   return (
     <TooltipProvider>
@@ -876,17 +920,17 @@ function JobDetailContent() {
         {/* ==========================================
             MAIN JOB DETAIL CONTENT
         ========================================== */}
-        
+
         <div className="container mx-auto px-4 py-8 max-w-6xl">
           <div className="grid lg:grid-cols-3 gap-8">
-            
+
             {/* LEFT COLUMN - Job Details */}
             <div className="lg:col-span-2 space-y-8">
-              
+
               {/* Job Header Card */}
               <div className="relative overflow-hidden rounded-3xl bg-card/60 backdrop-blur-2xl border border-border/50 shadow-2xl p-6 md:p-8">
                 <div className="absolute -right-20 -top-20 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
-                
+
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 relative z-10">
                   <div className="flex-1">
                     <div className="flex items-center gap-3 flex-wrap mb-3">
@@ -914,12 +958,34 @@ function JobDetailContent() {
                           Expired
                         </Badge>
                       )}
+                      {/* ✅ Eligibility Badge */}
+                      {!job.is_worldwide && job.countries && job.countries.length > 0 && (
+                        <Badge className={cn(
+                          "gap-1.5",
+                          isEligible
+                            ? "bg-emerald-500/20 text-emerald-600 border-emerald-500/30"
+                            : "bg-amber-500/20 text-amber-600 border-amber-500/30"
+                        )}>
+                          {isEligible ? (
+                            <CheckCircle2 className="h-3 w-3" />
+                          ) : (
+                            <AlertCircle className="h-3 w-3" />
+                          )}
+                          {isEligible ? 'You can apply' : 'Check eligibility'}
+                        </Badge>
+                      )}
+                      {job.is_worldwide && (
+                        <Badge className="bg-blue-500/20 text-blue-600 border-blue-500/30 gap-1.5">
+                          <Globe className="h-3 w-3" />
+                          Worldwide
+                        </Badge>
+                      )}
                     </div>
-                    
+
                     <h1 className="text-2xl md:text-3xl lg:text-4xl font-extrabold font-heading tracking-tight leading-tight">
                       {job.title}
                     </h1>
-                    
+
                     <div className="flex items-center gap-3 mt-2.5 flex-wrap">
                       <Link href={`/companies/${job.company?.slug}`} className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary transition-colors group">
                         <Building2 className="h-4 w-4 text-muted-foreground/70 group-hover:text-primary transition-colors" />
@@ -946,7 +1012,7 @@ function JobDetailContent() {
                       size="default"
                       initialSaved={isSaved}
                     />
-                    
+
                     <Button
                       variant="outline"
                       size="icon"
@@ -955,7 +1021,7 @@ function JobDetailContent() {
                     >
                       <Share2 className="h-4 w-4" />
                     </Button>
-                    
+
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
@@ -979,6 +1045,34 @@ function JobDetailContent() {
                     </DropdownMenu>
                   </div>
                 </div>
+
+                {/* ✅ Eligibility Badges - Country Display */}
+                {eligibilityBadges.length > 0 && !job.is_worldwide && (
+                  <div className="mt-4 p-3 rounded-xl bg-muted/20 border border-border/30">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-medium text-muted-foreground">Eligible Countries:</span>
+                      {eligibilityBadges.map((badge) => (
+                        <Badge
+                          key={badge.code}
+                          className={cn(
+                            "text-xs font-bold",
+                            badge.code === userCountry && isEligible
+                              ? "bg-emerald-500/20 text-emerald-600 border-emerald-500/30"
+                              : "bg-muted/50 text-muted-foreground border-border/30"
+                          )}
+                        >
+                          {badge.flag} {badge.code}
+                        </Badge>
+                      ))}
+                      {isEligible && (
+                        <Badge className="bg-emerald-500/20 text-emerald-600 border-emerald-500/30 ml-1">
+                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                          You can apply
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* Job Stats Row */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-border/40">
@@ -1012,11 +1106,11 @@ function JobDetailContent() {
                     </div>
                     <Progress value={skillMatchScore} className="h-1.5 mt-2" />
                     <p className="text-xs text-muted-foreground mt-1.5">
-                      {skillMatchScore >= 80 
-                        ? 'Excellent match! You have most of the required skills.' 
-                        : skillMatchScore >= 50 
-                        ? 'Good match. Consider highlighting your relevant experience.' 
-                        : 'You may want to review the required skills and highlight your related experience.'}
+                      {skillMatchScore >= 80
+                        ? 'Excellent match! You have most of the required skills.'
+                        : skillMatchScore >= 50
+                          ? 'Good match. Consider highlighting your relevant experience.'
+                          : 'You may want to review the required skills and highlight your related experience.'}
                     </p>
                   </div>
                 )}
@@ -1045,7 +1139,6 @@ function JobDetailContent() {
 
                 {/* OVERVIEW TAB */}
                 <TabsContent value="overview" className="mt-6 space-y-6 focus-visible:outline-none focus-visible:ring-0">
-                  {/* Description */}
                   {job.description && (
                     <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-border/50 shadow-xl">
                       <h3 className="font-bold text-base mb-4 flex items-center gap-2">
@@ -1058,7 +1151,6 @@ function JobDetailContent() {
                     </Card>
                   )}
 
-                  {/* Responsibilities */}
                   {job.responsibilities && (
                     <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-border/50 shadow-xl">
                       <h3 className="font-bold text-base mb-4 flex items-center gap-2">
@@ -1076,7 +1168,6 @@ function JobDetailContent() {
                     </Card>
                   )}
 
-                  {/* Benefits */}
                   {job.benefits && (
                     <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-border/50 shadow-xl">
                       <h3 className="font-bold text-base mb-4 flex items-center gap-2">
@@ -1193,7 +1284,6 @@ function JobDetailContent() {
                     </Card>
                   )}
 
-                  {/* Categories */}
                   {[...job.categories, ...job.category_array].length > 0 && (
                     <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-border/50 shadow-xl">
                       <h3 className="font-bold text-base mb-4 flex items-center gap-2">
@@ -1298,7 +1388,7 @@ function JobDetailContent() {
                     </Link>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {relatedJobs.map((related) => (
+                    {relatedJobs.slice(0, 4).map((related) => (
                       <Link
                         key={related.id}
                         href={`/jobs/${related.slug}`}
@@ -1327,6 +1417,18 @@ function JobDetailContent() {
                           <span>{getEmploymentTypeLabel(related.employment_type)}</span>
                         </div>
                         <div className="flex flex-wrap gap-1 mt-2">
+                          {/* ✅ Show eligibility badge on related jobs */}
+                          {related.is_worldwide && (
+                            <Badge className="text-[9px] px-1.5 py-0 border-blue-500/20 bg-blue-500/10 text-blue-600">
+                              🌍 Worldwide
+                            </Badge>
+                          )}
+                          {!related.is_worldwide && related.countries && related.countries.length > 0 && (
+                            <Badge className="text-[9px] px-1.5 py-0 border-border/30">
+                              {related.countries.slice(0, 2).join(', ')}
+                              {related.countries.length > 2 && ` +${related.countries.length - 2}`}
+                            </Badge>
+                          )}
                           {related.categories.slice(0, 2).map((cat, idx) => (
                             <Badge key={idx} variant="outline" className="text-[9px] px-1.5 py-0 border-border/30">
                               {cat}
@@ -1347,7 +1449,7 @@ function JobDetailContent() {
 
             {/* RIGHT COLUMN - Sidebar */}
             <div className="lg:col-span-1 space-y-6">
-              
+
               {/* Apply Card */}
               <Card className="p-6 rounded-3xl bg-card/60 backdrop-blur-2xl border border-border/50 shadow-2xl sticky top-24">
                 <div className="space-y-4">
@@ -1392,10 +1494,52 @@ function JobDetailContent() {
 
                   <Separator className="bg-border/30" />
 
+                  {/* ✅ Eligibility Message */}
+                  {!job.is_worldwide && job.countries && job.countries.length > 0 && (
+                    <div className={cn(
+                      "p-3 rounded-xl text-xs font-medium",
+                      isEligible
+                        ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                        : "bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400"
+                    )}>
+                      <div className="flex items-center gap-2">
+                        {isEligible ? (
+                          <CheckCircle2 className="h-4 w-4" />
+                        ) : (
+                          <AlertCircle className="h-4 w-4" />
+                        )}
+                        <span>
+                          {isEligible
+                            ? `You're eligible to apply from ${formatCountryDisplay(userCountry)}`
+                            : `This job may not be available in ${formatCountryDisplay(userCountry)}`}
+                        </span>
+                      </div>
+                      {!isEligible && (
+                        <p className="mt-1 text-[10px] opacity-70">
+                          Check the eligibility badges above for accepted countries
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {job.is_worldwide && (
+                    <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-medium">
+                      <div className="flex items-center gap-2">
+                        <Globe className="h-4 w-4" />
+                        <span>Open to applicants worldwide</span>
+                      </div>
+                    </div>
+                  )}
+
                   <Button
                     onClick={handleApply}
-                    disabled={isApplying || isExpired(job.expires_at)}
-                    className="w-full h-12 rounded-2xl font-bold text-sm gap-2 shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all"
+                    disabled={isApplying || isExpired(job.expires_at) || (!isEligible && !job.is_worldwide && job.countries && job.countries.length > 0)}
+                    className={cn(
+                      "w-full h-12 rounded-2xl font-bold text-sm gap-2 shadow-lg transition-all",
+                      isEligible || job.is_worldwide || !job.countries || job.countries.length === 0
+                        ? "shadow-primary/25 hover:shadow-primary/40"
+                        : "opacity-60 cursor-not-allowed shadow-none"
+                    )}
                   >
                     {isApplying ? (
                       <>
@@ -1406,6 +1550,11 @@ function JobDetailContent() {
                       <>
                         <AlertCircle className="h-4 w-4" />
                         This Job Has Expired
+                      </>
+                    ) : !isEligible && !job.is_worldwide && job.countries && job.countries.length > 0 ? (
+                      <>
+                        <AlertCircle className="h-4 w-4" />
+                        Not Eligible in Your Country
                       </>
                     ) : (
                       <>
@@ -1445,15 +1594,6 @@ function JobDetailContent() {
                       Applying via referral link supports this platform
                     </p>
                   )}
-
-                  {!isAvailable && !job.is_remote && (
-                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                      <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                        <AlertCircle className="h-3.5 w-3.5" />
-                        This job may not be available in your country
-                      </p>
-                    </div>
-                  )}
                 </div>
               </Card>
 
@@ -1475,12 +1615,18 @@ function JobDetailContent() {
                     <span className="text-muted-foreground">Work Type</span>
                     <span className="font-semibold">{job.is_remote ? 'Remote' : 'On-site'}</span>
                   </div>
-                  {job.countries && job.countries.length > 0 && !job.is_remote && (
+                  {job.countries && job.countries.length > 0 && !job.is_worldwide && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Countries</span>
                       <span className="font-semibold text-xs max-w-[120px] text-right truncate">
                         {job.countries.join(', ')}
                       </span>
+                    </div>
+                  )}
+                  {job.is_worldwide && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Availability</span>
+                      <span className="font-semibold text-xs text-blue-600">🌍 Worldwide</span>
                     </div>
                   )}
                   {job.estimated_application_time && (
@@ -1673,8 +1819,8 @@ function JobDetailContent() {
               <Button variant="outline" size="sm" onClick={() => setShowReportDialog(false)} className="text-xs font-semibold">
                 Cancel
               </Button>
-              <Button 
-                variant="destructive" 
+              <Button
+                variant="destructive"
                 size="sm"
                 onClick={handleReportJob}
                 disabled={!reportReason || isReporting}
@@ -1706,7 +1852,7 @@ function JobDetailContent() {
 
 export default function JobDetailPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
       showReport={true}
       onError={(error, errorInfo) => {
