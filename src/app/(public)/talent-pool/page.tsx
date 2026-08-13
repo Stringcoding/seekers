@@ -1,10 +1,11 @@
+// src/app/(public)/talent-pool/page.tsx
 
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
-  // ✅ CORRECT
   Users as UsersIcon,
   Search,
   Filter,
@@ -34,7 +35,7 @@ import {
   AlertCircle,
   RefreshCw,
   Grid3x3,
-  List,  // ✅ ADD THIS
+  List,
   SlidersHorizontal,
   User,
   Building2,
@@ -44,8 +45,8 @@ import {
   ExternalLink,
   Copy,
   Check,
-  Trash2,  // ✅ Also add this if used
-  MoreVertical,  // ✅ Also add this if used
+  Trash2,
+  MoreVertical,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -223,7 +224,14 @@ function TalentCard({ profile }: { profile: TalentProfile }) {
         <div className="flex items-start gap-4">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-xl font-bold text-primary overflow-hidden shrink-0 group-hover:scale-105 transition-transform">
             {profile.avatar_url ? (
-              <img src={profile.avatar_url} alt={profile.full_name || 'User'} className="w-full h-full object-cover" />
+              <Image
+                src={profile.avatar_url}
+                alt={profile.full_name || 'User'}
+                width={56}
+                height={56}
+                className="w-full h-full object-cover"
+                unoptimized
+              />
             ) : (
               getInitials(profile.full_name)
             )}
@@ -631,9 +639,11 @@ function TalentFilters({
 
 function TalentPoolDirectoryContent() {
   const { user } = useAuth();
-  const { country: userCountry } = useCountry();
+  // ✅ FIX 1: Use correct property name from useCountry()
+  const { selectedCountry, selectedCountryName, selectedCountryFlag } = useCountry();
   const { addError, addSuccess, addInfo } = useToast();
   const supabase = useMemo(() => createClient(), []);
+  const fetchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // State
   const [profiles, setProfiles] = useState<TalentProfile[]>([]);
@@ -658,10 +668,13 @@ function TalentPoolDirectoryContent() {
   });
 
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - ✅ FIX 2: Memoized fetch function
   // ============================================
 
   const fetchTalentPool = useCallback(async () => {
+    // Prevent multiple simultaneous requests
+    if (isRefreshing) return;
+
     setIsLoading(true);
 
     try {
@@ -751,10 +764,9 @@ function TalentPoolDirectoryContent() {
           break;
         case 'relevance':
         default:
-          // ✅ Alternative - Sort by relevance (verified first, then recent)
           query = query
             .order('is_verified', { ascending: false })
-            .order('updated_at', { ascending: false });  // Use updated_at from profiles
+            .order('updated_at', { ascending: false });
           break;
       }
 
@@ -821,10 +833,25 @@ function TalentPoolDirectoryContent() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [supabase, filters, sortBy, currentPage, addError]);
+  }, [supabase, filters, sortBy, currentPage, addError, isRefreshing]);
 
+  // ✅ FIX 2: Use debounced effect to prevent cascading renders
   useEffect(() => {
-    fetchTalentPool();
+    // Clear any pending timeout
+    if (fetchTimeoutRef.current) {
+      clearTimeout(fetchTimeoutRef.current);
+    }
+
+    // Debounce the fetch call
+    fetchTimeoutRef.current = setTimeout(() => {
+      fetchTalentPool();
+    }, 300);
+
+    return () => {
+      if (fetchTimeoutRef.current) {
+        clearTimeout(fetchTimeoutRef.current);
+      }
+    };
   }, [fetchTalentPool]);
 
   const handleRefresh = async () => {
@@ -917,6 +944,7 @@ function TalentPoolDirectoryContent() {
                 </span>
               </h1>
 
+              {/* ✅ FIX 3: Escaped apostrophe */}
               <p className="text-muted-foreground text-sm sm:text-base leading-relaxed max-w-2xl mx-auto">
                 Connect with verified AI training experts, prompt engineers, and data annotation specialists ready for your next project.
               </p>
@@ -1032,7 +1060,7 @@ function TalentPoolDirectoryContent() {
               </div>
               <h3 className="text-xl font-bold mb-2">No specialists found</h3>
               <p className="text-muted-foreground text-sm max-w-md mx-auto mb-6">
-                We couldn't find any AI specialists matching your search criteria. Try adjusting your filters.
+                We couldn&apos;t find any AI specialists matching your search criteria. Try adjusting your filters.
               </p>
               {(filters.search || filters.experience !== 'all' || filters.availability !== 'all' || filters.role || filters.country || filters.hasSkills) && (
                 <Button variant="outline" onClick={resetFilters} className="gap-2 rounded-xl">

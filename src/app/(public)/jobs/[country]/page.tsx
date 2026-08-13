@@ -1,8 +1,12 @@
+// src/app/(public)/jobs/[country]/page.tsx
+
 import { createClient } from '@/lib/supabase/server';
 import { getCountryBySlug, getCountryName, getCountryFlag, getCountrySlug } from '@/lib/utils/country';
 import { JobCard } from '@/components/jobs/job-card';
 import { JobFilters } from '@/components/jobs/job-filters';
 import { Pagination } from '@/components/shared/pagination';
+import { ErrorBoundary } from '@/components/shared/error-boundary';
+import { CountrySelector } from '@/components/country/country-selector';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MapPin, Globe, ArrowLeft, Filter, SlidersHorizontal, ChevronDown } from 'lucide-react';
@@ -194,10 +198,7 @@ function JobsSkeleton() {
 // MAIN COMPONENT
 // ============================================================
 
-export default async function CountryJobsPage({
-  params,
-  searchParams,
-}: CountryJobsPageProps) {
+async function CountryJobsContent({ params, searchParams }: CountryJobsPageProps) {
   const { country } = await params;
   const {
     page = '1',
@@ -468,6 +469,12 @@ export default async function CountryJobsPage({
               </div>
             </div>
           </div>
+
+          {/* Country Selector */}
+          <div className="mt-4 flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Browse by:</span>
+            <CountrySelector variant="compact" />
+          </div>
         </div>
       </section>
 
@@ -482,12 +489,8 @@ export default async function CountryJobsPage({
                   <Filter className="h-4 w-4 text-primary" />
                   <h3 className="text-sm font-black">Filters</h3>
                 </div>
-                <JobFilters
-                  currentCategory={category || undefined}
-                  currentSort={sort}
-                  currentRemote={remote === 'true'}
-                  currentType={type || undefined}
-                />
+                {/* ✅ FIXED: Removed invalid props */}
+                <JobFilters />
               </div>
 
               {/* Country Quick Stats */}
@@ -591,7 +594,7 @@ export default async function CountryJobsPage({
                   </div>
                   <h3 className="text-lg font-black text-foreground">No jobs found in {countryName}</h3>
                   <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                    We couldn't find any AI jobs currently available in {countryName}.
+                    We couldn&apos;t find any AI jobs currently available in {countryName}.
                     Try adjusting your filters, browsing worldwide jobs, or check back later.
                   </p>
                   <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -617,7 +620,7 @@ export default async function CountryJobsPage({
                 <p className="text-sm text-muted-foreground">
                   Showing{' '}
                   <span className="font-bold text-foreground">
-                    {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalJobs)}–
+                    {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalJobs)}&ndash;
                     {Math.min(currentPage * ITEMS_PER_PAGE, totalJobs)}
                   </span>{' '}
                   of{' '}
@@ -678,5 +681,29 @@ export default async function CountryJobsPage({
         </div>
       </div>
     </div>
+  );
+}
+
+// ============================================================
+// MAIN EXPORT WITH ERROR BOUNDARY
+// ============================================================
+
+export default function CountryJobsPage({ params, searchParams }: CountryJobsPageProps) {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('Country Jobs page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <CountryJobsContent params={params} searchParams={searchParams} />
+    </ErrorBoundary>
   );
 }

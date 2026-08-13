@@ -1,3 +1,5 @@
+// src/app/(public)/search/page.tsx
+
 import { createClient } from '@/lib/supabase/server';
 import { getCountryPreference } from '@/lib/actions/country/get-country-preference';
 import { getCountryName, getCountryFlag, getCountrySlug } from '@/lib/utils/country';
@@ -6,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Pagination } from '@/components/shared/pagination';
+import { ErrorBoundary } from '@/components/shared/error-boundary'; // ✅ ADDED
 import {
     Search,
     Globe,
@@ -118,7 +121,6 @@ function getSearchParamValue(param: string | undefined): string {
 function getCountryFromParam(countryParam?: string): string | null {
     if (!countryParam) return null;
 
-    // Check if it's a country code (2 letters) or slug
     if (countryParam.length === 2) {
         return countryParam.toUpperCase();
     }
@@ -276,7 +278,6 @@ async function SearchResults({ searchParams }: SearchPageProps) {
     const from = (page - 1) * ITEMS_PER_PAGE;
     const to = from + ITEMS_PER_PAGE - 1;
 
-    // Redirect if no search query
     if (!query) {
         redirect('/jobs');
     }
@@ -310,7 +311,6 @@ async function SearchResults({ searchParams }: SearchPageProps) {
         }
     }
 
-    // Override with URL parameter if provided
     const urlCountryCode = getCountryFromParam(countryParam);
     const effectiveCountry = urlCountryCode || userCountry;
     const effectiveCountryName = getCountryName(effectiveCountry) || effectiveCountry;
@@ -359,7 +359,6 @@ async function SearchResults({ searchParams }: SearchPageProps) {
     // APPLY FILTERS
     // ============================================================
 
-    // Category filter
     if (category) {
         const { data: categoryData } = await supabase
             .from('categories')
@@ -382,12 +381,10 @@ async function SearchResults({ searchParams }: SearchPageProps) {
         }
     }
 
-    // Employment type filter
     if (type) {
         searchQuery = searchQuery.eq('employment_type', type);
     }
 
-    // Remote filter
     if (remote === 'true') {
         searchQuery = searchQuery.eq('is_remote', true);
     }
@@ -397,8 +394,6 @@ async function SearchResults({ searchParams }: SearchPageProps) {
     // ============================================================
 
     if (sort === 'relevance') {
-        // For relevance, we want to keep the most relevant jobs first
-        // We'll sort by title match first, then featured, then date
         searchQuery = searchQuery
             .order('is_featured', { ascending: false })
             .order('posted_at', { ascending: false });
@@ -436,7 +431,6 @@ async function SearchResults({ searchParams }: SearchPageProps) {
     // GET ADDITIONAL STATS
     // ============================================================
 
-    // Get total search count (without pagination)
     const { count: totalSearchResults } = await supabase
         .from('jobs')
         .select('*', { count: 'exact', head: true })
@@ -445,7 +439,6 @@ async function SearchResults({ searchParams }: SearchPageProps) {
         .or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`)
         .or(`title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%,requirements.ilike.%${safeQuery}%`);
 
-    // Get companies with matching jobs
     const { data: companyJobs } = await supabase
         .from('jobs')
         .select('company_id')
@@ -551,7 +544,7 @@ async function SearchResults({ searchParams }: SearchPageProps) {
 
                             <div className="min-w-0">
                                 <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl">
-                                    Search Results for "{query}"
+                                    Search Results for &quot;{query}&quot;
                                 </h1>
                                 <div className="mt-1.5 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                                     <span className="font-bold text-foreground">
@@ -570,7 +563,6 @@ async function SearchResults({ searchParams }: SearchPageProps) {
                             </div>
                         </div>
 
-                        {/* Back to Jobs */}
                         <Link
                             href="/jobs"
                             className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors"
@@ -649,7 +641,7 @@ async function SearchResults({ searchParams }: SearchPageProps) {
                                         >
                                             <option value="">All Categories</option>
                                             <option value="ai-writing">✍️ AI Writing</option>
-                                            <option value="ai-tech">💻 AI & Tech</option>
+                                            <option value="ai-tech">💻 AI &amp; Tech</option>
                                             <option value="ai-training">🧠 AI Training</option>
                                             <option value="data-annotation">🏷️ Data Annotation</option>
                                             <option value="programming">⚡ Programming</option>
@@ -717,7 +709,6 @@ async function SearchResults({ searchParams }: SearchPageProps) {
                                     </div>
                                 </div>
 
-                                {/* Active Filters */}
                                 {(category || type || remote) && (
                                     <div className="mt-4 pt-4 border-t border-border/60">
                                         <div className="flex flex-wrap gap-2">
@@ -759,7 +750,6 @@ async function SearchResults({ searchParams }: SearchPageProps) {
                                 )}
                             </div>
 
-                            {/* Search Info */}
                             <div className="rounded-2xl border border-blue-500/10 bg-blue-500/[0.04] p-5">
                                 <div className="flex items-center gap-2 mb-3">
                                     <Search className="h-4 w-4 text-blue-500" />
@@ -768,7 +758,7 @@ async function SearchResults({ searchParams }: SearchPageProps) {
                                 <ul className="space-y-2 text-xs text-muted-foreground">
                                     <li className="flex items-start gap-2">
                                         <span className="text-blue-500 mt-0.5">•</span>
-                                        <span>Use specific keywords like "Python" or "Data Annotation"</span>
+                                        <span>Use specific keywords like &quot;Python&quot; or &quot;Data Annotation&quot;</span>
                                     </li>
                                     <li className="flex items-start gap-2">
                                         <span className="text-blue-500 mt-0.5">•</span>
@@ -776,7 +766,7 @@ async function SearchResults({ searchParams }: SearchPageProps) {
                                     </li>
                                     <li className="flex items-start gap-2">
                                         <span className="text-blue-500 mt-0.5">•</span>
-                                        <span>Sort by "Top Pay" for highest paying roles</span>
+                                        <span>Sort by &quot;Top Pay&quot; for highest paying roles</span>
                                     </li>
                                 </ul>
                             </div>
@@ -832,14 +822,12 @@ async function SearchResults({ searchParams }: SearchPageProps) {
                                 })}
                             </div>
 
-                            {/* Desktop job count */}
                             <div className="hidden text-sm text-muted-foreground lg:block">
                                 Showing <span className="font-bold text-foreground">{Math.min(totalJobs, ITEMS_PER_PAGE)}</span> of{' '}
                                 <span className="font-bold text-foreground">{totalJobs.toLocaleString()}</span> search results
                             </div>
                         </div>
 
-                        {/* Search Query Display - Mobile */}
                         <div className="mb-4 flex items-center gap-2 p-3 rounded-xl bg-primary/5 border border-primary/20 lg:hidden">
                             <Search className="h-4 w-4 text-primary" />
                             <span className="text-sm font-medium">{query}</span>
@@ -873,7 +861,7 @@ async function SearchResults({ searchParams }: SearchPageProps) {
                                     </div>
                                     <h3 className="text-lg font-black text-foreground">No results found</h3>
                                     <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                                        We couldn't find any AI jobs matching "{query}"
+                                        We couldn&apos;t find any AI jobs matching &quot;{query}&quot;
                                         {effectiveCountry && ` in ${effectiveCountryName}`}.
                                         Try adjusting your search terms or filters.
                                     </p>
@@ -900,7 +888,7 @@ async function SearchResults({ searchParams }: SearchPageProps) {
                                 <p className="text-sm text-muted-foreground">
                                     Showing{' '}
                                     <span className="font-bold text-foreground">
-                                        {Math.min((page - 1) * ITEMS_PER_PAGE + 1, totalJobs)}–
+                                        {Math.min((page - 1) * ITEMS_PER_PAGE + 1, totalJobs)}&ndash;
                                         {Math.min(page * ITEMS_PER_PAGE, totalJobs)}
                                     </span>{' '}
                                     of{' '}
@@ -916,8 +904,7 @@ async function SearchResults({ searchParams }: SearchPageProps) {
                                                 : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5'
                                             }`}
                                     >
-                                        Previous
-                                    </Link>
+                                        Previous                                    </Link>
 
                                     {Array.from({ length: Math.min(5, totalPages) }, (_, index) => {
                                         let pageNumber: number;
@@ -965,25 +952,39 @@ async function SearchResults({ searchParams }: SearchPageProps) {
 }
 
 // ============================================================
-// MAIN EXPORT
+// ✅ MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================================
 
 export default function SearchPage({ searchParams }: SearchPageProps) {
     return (
-        <Suspense fallback={
-            <div className="min-h-screen bg-background">
-                <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
-                    <Skeleton className="h-12 w-64 mb-4" />
-                    <Skeleton className="h-4 w-48 mb-8" />
-                    <div className="space-y-4">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                            <Skeleton key={i} className="h-32 rounded-2xl" />
-                        ))}
+        <ErrorBoundary
+            variant="hero"
+            showReport={true}
+            onError={(error, errorInfo) => {
+                console.error('Search page error:', error);
+                if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+                    // Send to error tracking
+                }
+            }}
+            onReset={() => {
+                window.location.reload();
+            }}
+        >
+            <Suspense fallback={
+                <div className="min-h-screen bg-background">
+                    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+                        <Skeleton className="h-12 w-64 mb-4" />
+                        <Skeleton className="h-4 w-48 mb-8" />
+                        <div className="space-y-4">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                                <Skeleton key={i} className="h-32 rounded-2xl" />
+                            ))}
+                        </div>
                     </div>
                 </div>
-            </div>
-        }>
-            <SearchResults searchParams={searchParams} />
-        </Suspense>
+            }>
+                <SearchResults searchParams={searchParams} />
+            </Suspense>
+        </ErrorBoundary>
     );
 }

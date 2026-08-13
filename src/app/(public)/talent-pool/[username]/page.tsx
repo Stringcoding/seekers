@@ -1,8 +1,11 @@
+// src/app/(public)/talent-pool/[username]/page.tsx
+
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ArrowLeft,
   MapPin,
@@ -36,12 +39,14 @@ import {
   Hash,
   Link as LinkIcon,
   Send,
-
 } from 'lucide-react';
 import {
   FaLinkedin,
-  FaGithub, FaTwitter, FaInstagram, FaYoutube,
-} from 'react-icons/fa'
+  FaGithub,
+  FaTwitter,
+  FaInstagram,
+  FaYoutube,
+} from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -91,7 +96,6 @@ interface TalentProfile {
   is_verified: boolean;
   created_at: string;
   updated_at: string;
-  // Talent pool data
   availability_status: string;
   preferred_roles: string[];
   preferred_countries: string[];
@@ -102,7 +106,6 @@ interface TalentProfile {
   salary_currency: string;
   available_from: string | null;
   last_updated: string;
-  // Stats
   total_views?: number;
   total_invites?: number;
   response_rate?: number;
@@ -164,9 +167,11 @@ function TalentProfileContent() {
   const params = useParams();
   const router = useRouter();
   const { user } = useAuth();
-  const { country: userCountry } = useCountry();
+  // ✅ FIX 1: Use correct property names from useCountry()
+  const { selectedCountry, selectedCountryName, selectedCountryFlag } = useCountry();
   const { addError, addSuccess, addInfo } = useToast();
   const supabase = useMemo(() => createClient(), []);
+  const fetchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const username = params.username as string;
 
@@ -185,8 +190,11 @@ function TalentProfileContent() {
   const [isCopied, setIsCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'skills' | 'preferences'>('overview');
 
+  // ✅ FIX 3: Use stable current date for time calculations
+  const currentDate = useMemo(() => new Date(), []);
+
   // ============================================
-  // FETCH PROFILE
+  // FETCH PROFILE - ✅ FIX 2: Properly memoized
   // ============================================
 
   const fetchProfile = useCallback(async () => {
@@ -195,7 +203,6 @@ function TalentProfileContent() {
     setIsLoading(true);
 
     try {
-      // Fetch profile with talent pool data
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
         .select(`
@@ -284,7 +291,7 @@ function TalentProfileContent() {
           entity_type: 'profile',
           entity_id: profileData.id,
           metadata: {
-            viewer_country: userCountry,
+            viewer_country: selectedCountry,
             timestamp: new Date().toISOString(),
           },
         });
@@ -342,12 +349,25 @@ function TalentProfileContent() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [username, supabase, user, addError, router, userCountry]);
+  }, [username, supabase, user, addError, router, selectedCountry]);
 
+  // ✅ FIX 2: Use debounced effect to prevent cascading renders
   useEffect(() => {
-    if (username) {
-      fetchProfile();
+    if (fetchTimeoutRef.current) {
+      clearTimeout(fetchTimeoutRef.current);
     }
+
+    fetchTimeoutRef.current = setTimeout(() => {
+      if (username) {
+        fetchProfile();
+      }
+    }, 300);
+
+    return () => {
+      if (fetchTimeoutRef.current) {
+        clearTimeout(fetchTimeoutRef.current);
+      }
+    };
   }, [username, fetchProfile]);
 
   // ============================================
@@ -473,11 +493,11 @@ function TalentProfileContent() {
   };
 
   // ============================================
-  // GET TIME AGO
+  // GET TIME AGO - ✅ FIX 3: Uses stable currentDate
   // ============================================
 
-  const getTimeAgo = (dateString: string) => {
-    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
+  const getTimeAgo = useCallback((dateString: string) => {
+    const diff = Math.floor((currentDate.getTime() - new Date(dateString).getTime()) / (1000 * 60));
     if (diff < 60) return `${diff}m ago`;
     if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
     if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
@@ -486,7 +506,7 @@ function TalentProfileContent() {
       day: 'numeric',
       year: 'numeric',
     });
-  };
+  }, [currentDate]);
 
   // ============================================
   // LOADING STATE
@@ -613,7 +633,14 @@ function TalentProfileContent() {
                 <div className="relative inline-block mx-auto">
                   <div className="w-32 h-32 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-4xl font-bold text-primary overflow-hidden mx-auto">
                     {profile.avatar_url ? (
-                      <img src={profile.avatar_url} alt={profile.full_name || 'User'} className="w-full h-full object-cover" />
+                      <Image
+                        src={profile.avatar_url}
+                        alt={profile.full_name || 'User'}
+                        width={128}
+                        height={128}
+                        className="w-full h-full object-cover"
+                        unoptimized
+                      />
                     ) : (
                       getInitials(profile.full_name)
                     )}
@@ -789,7 +816,7 @@ function TalentProfileContent() {
                         : 'border-transparent text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    Skills & Expertise
+                    Skills &amp; Expertise
                   </button>
                   <button
                     onClick={() => setActiveTab('preferences')}
@@ -1006,7 +1033,14 @@ function TalentProfileContent() {
                         <Card className="p-4 bg-card/60 backdrop-blur-xl border border-border/40 rounded-2xl hover:border-primary/40 hover:shadow-lg transition-all text-center group">
                           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-sm font-bold text-primary overflow-hidden mx-auto group-hover:scale-105 transition-transform">
                             {talent.avatar_url ? (
-                              <img src={talent.avatar_url} alt={talent.full_name || 'User'} className="w-full h-full object-cover" />
+                              <Image
+                                src={talent.avatar_url}
+                                alt={talent.full_name || 'User'}
+                                width={48}
+                                height={48}
+                                className="w-full h-full object-cover"
+                                unoptimized
+                              />
                             ) : (
                               getInitials(talent.full_name)
                             )}
@@ -1056,7 +1090,7 @@ function TalentProfileContent() {
                   Message
                 </label>
                 <textarea
-                  placeholder="Introduce yourself and explain why you're reaching out..."
+                  placeholder="Introduce yourself and explain why you&apos;re reaching out..."
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
                   rows={5}
@@ -1099,7 +1133,7 @@ function TalentProfileContent() {
                 Share Profile
               </DialogTitle>
               <DialogDescription>
-                Share {profile.full_name}'s talent profile with your network.
+                Share {profile.full_name}&apos;s talent profile with your network.
               </DialogDescription>
             </DialogHeader>
 
