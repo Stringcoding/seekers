@@ -3,31 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-
     "dev": "next dev --webpack",
-
     "build": "next build",
-
     "start": "next start",
-
     "format": "biome format --write .",
-
     "format:check": "biome format .",
-
     "lint": "biome check .",
-
     "lint:eslint": "eslint .",
-
     "typecheck": "tsc --noEmit",
-
     "lint:all": "concurrently \"npm:lint\" \"npm:lint:eslint\" \"npm:typecheck\"",
-
     "fix": "biome check --write . && eslint . --fix",
-
     "validate": "npm run lint:all",
-
     "pre-commit": "npm run fix && npm run typecheck"
-
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.23",
@@ -62,7 +49,11 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
+    "concurrently": "^10.0.4",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.2.11",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "typescript-eslint": "^8.67.0"
   }
 }
