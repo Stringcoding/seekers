@@ -11,7 +11,7 @@ export default function CountryNotFound() {
                 </div>
                 <h1 className="text-3xl font-black tracking-tight">Country Not Found</h1>
                 <p className="mt-2 text-muted-foreground">
-                    We couldn't find the country you're looking for. Please check the URL or browse all jobs.
+                    We could not find the country you are looking for. Please check the URL or browse all jobs.
                 </p>
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
                     <Link href="/jobs">

@@ -6,6 +6,7 @@ import { JobCard } from '@/components/jobs/job-card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
+import Image from 'next/image';
 import {
   getDetectedCountry,
   getCountryPreference,
@@ -471,9 +472,9 @@ async function JobFeed({
             <Search className="h-6 w-6" />
           </div>
           <h3 className="text-lg font-black text-foreground">No matching jobs</h3>
-          <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-muted-foreground sm:text-sm">
-            We couldn't find positions matching your current filters. Try changing your search, category, or job type.
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+  Find AI training, evaluation, data annotation and expert opportunities from leading platforms.
+</p>
           <Link href="/" className="mt-6 inline-flex">
             <Button variant="outline" size="sm" className="rounded-xl text-xs font-bold sm:text-sm">
               Reset filters
@@ -1049,7 +1050,7 @@ export default async function HomePage({ searchParams }: PageProps) {
                   >
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md border border-primary/10 bg-primary/5 text-xs font-black text-primary lg:h-7 lg:w-7">
                       {company.logo_url ? (
-                        <img src={company.logo_url} alt={company.name} className="h-full w-full object-cover" />
+                        <Image src={company.logo_url} alt={company.name} className="h-full w-full object-cover" />
                       ) : (
                         company.name?.charAt(0)?.toUpperCase()
                       )}
@@ -1222,7 +1223,7 @@ export default async function HomePage({ searchParams }: PageProps) {
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/40 text-sm font-black text-primary lg:h-11 lg:w-11 lg:rounded-xl">
                           {job.companies?.logo_url ? (
-                            <img
+                            <Image
                               src={job.companies.logo_url}
                               alt={job.companies.name || 'Company'}
                               className="h-full w-full object-cover"

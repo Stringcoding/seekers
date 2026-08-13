@@ -1,410 +1,155 @@
-src
- ┣ app
- ┃ ┣ (admin)
- ┃ ┃ ┗ admin
- ┃ ┃ ┃ ┣ academy
- ┃ ┃ ┃ ┃ ┣ analytics
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ certificates
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ course
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ enrollments
- ┃ ┃ ┃ ┃ ┃ ┣ new
- ┃ ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ new
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ revenue
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ [courseId]
- ┃ ┃ ┃ ┃ ┃ ┣ edit
- ┃ ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┃ ┣ exam
- ┃ ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┃ ┗ lessons
- ┃ ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ analytics
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ blog
- ┃ ┃ ┃ ┃ ┣ categories
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ comments
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ new
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ [id]
- ┃ ┃ ┃ ┃ ┃ ┗ edit
- ┃ ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ categories
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ companies
- ┃ ┃ ┃ ┃ ┣ new
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ [id]
- ┃ ┃ ┃ ┃ ┃ ┗ edit
- ┃ ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ jobs
- ┃ ┃ ┃ ┃ ┣ new
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ [id]
- ┃ ┃ ┃ ┃ ┃ ┗ edit
- ┃ ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ referrals
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ settings
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ talent-pool
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ users
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ layout.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┣ (auth)
- ┃ ┃ ┣ callback
- ┃ ┃ ┃ ┗ route.ts
- ┃ ┃ ┣ forgot-password
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ reset-password
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ sign-in
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ sign-up
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┗ verify-email
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┣ (dashboard)
- ┃ ┃ ┗ dashboard
- ┃ ┃ ┃ ┣ academy
- ┃ ┃ ┃ ┃ ┣ certificates
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ exams
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ progress
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ settings
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ applications
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ profile
- ┃ ┃ ┃ ┃ ┣ edit
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ saved-jobs
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ settings
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ talent-pool
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ layout.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┣ (public)
- ┃ ┃ ┣ about
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ academy
- ┃ ┃ ┃ ┣ certificate
- ┃ ┃ ┃ ┃ ┣ verify
- ┃ ┃ ┃ ┃ ┃ ┗ [number]
- ┃ ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┗ [id]
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┣ [course-slug]
- ┃ ┃ ┃ ┃ ┣ exam
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┣ learn
- ┃ ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ blog
- ┃ ┃ ┃ ┣ [slug]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ categories
- ┃ ┃ ┃ ┗ [slug]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ companies
- ┃ ┃ ┃ ┣ [slug]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ contact
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ full-time-roles
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ guides
- ┃ ┃ ┃ ┣ [slug]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ jobs
- ┃ ┃ ┃ ┣ [slug]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┣ one-time-gigs
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┗ talent-pool
- ┃ ┃ ┃ ┣ [username]
- ┃ ┃ ┃ ┃ ┗ page.tsx
- ┃ ┃ ┃ ┗ page.tsx
- ┃ ┣ api
- ┃ ┃ ┗ lemon-squeezy
- ┃ ┃ ┃ ┣ create- checkout
- ┃ ┃ ┃ ┃ ┗ route.ts
- ┃ ┃ ┃ ┗ webhook
- ┃ ┃ ┃ ┃ ┗ route.ts
- ┃ ┣ apple-touch-icon.png
- ┃ ┣ favicon.ico
- ┃ ┣ globals.css
- ┃ ┣ layout.tsx
- ┃ ┗ page.tsx
- ┣ components
- ┃ ┣ academy
- ┃ ┃ ┣ certification-badge.tsx
- ┃ ┃ ┣ course-card.tsx
- ┃ ┃ ┗ course-progress.tsx
- ┃ ┣ admin
- ┃ ┃ ┣ companies
- ┃ ┃ ┃ ┣ company-create-form.tsx
- ┃ ┃ ┃ ┣ company-edit-form.tsx
- ┃ ┃ ┃ ┗ company-management.tsx
- ┃ ┃ ┣ admin-stats.tsx
- ┃ ┃ ┗ recent-jobs.tsx
- ┃ ┣ analytics
- ┃ ┃ ┣ country-stats.tsx
- ┃ ┃ ┣ job-stats.tsx
- ┃ ┃ ┗ referral-stats.tsx
- ┃ ┣ blog
- ┃ ┃ ┗ blog-list.tsx
- ┃ ┣ companies
- ┃ ┃ ┣ company-card.tsx
- ┃ ┃ ┣ company-detail.tsx
- ┃ ┃ ┣ company-list.tsx
- ┃ ┃ ┗ company-logo.tsx
- ┃ ┣ dashboard
- ┃ ┃ ┣ application-list.tsx
- ┃ ┃ ┣ dashboard-stats.tsx
- ┃ ┃ ┗ saved-jobs-preview.tsx
- ┃ ┣ forms
- ┃ ┃ ┣ email-subscription.tsx
- ┃ ┃ ┣ job-alert-form.tsx
- ┃ ┃ ┗ search-bar.tsx
- ┃ ┣ gigs
- ┃ ┃ ┣ gig-card.tsx
- ┃ ┃ ┗ gig-list.tsx
- ┃ ┣ jobs
- ┃ ┃ ┣ category-section.tsx
- ┃ ┃ ┣ featured-jobs.tsx
- ┃ ┃ ┣ job-apply-button.tsx
- ┃ ┃ ┣ job-card.tsx
- ┃ ┃ ┣ job-detail.tsx
- ┃ ┃ ┣ job-filters.tsx
- ┃ ┃ ┣ job-list.tsx
- ┃ ┃ ┣ job-reference-id.tsx
- ┃ ┃ ┣ job-save-button.tsx
- ┃ ┃ ┣ job-search.tsx
- ┃ ┃ ┗ saved-job-list.tsx
- ┃ ┣ layout
- ┃ ┃ ┣ admin-header.tsx
- ┃ ┃ ┣ country-selector.tsx
- ┃ ┃ ┣ footer.tsx
- ┃ ┃ ┣ header.tsx
- ┃ ┃ ┣ layout-content.tsx
- ┃ ┃ ┣ mobile-nav.tsx
- ┃ ┃ ┗ sidebar.tsx
- ┃ ┣ modals
- ┃ ┃ ┣ apply-modal.tsx
- ┃ ┃ ┣ report-job-modal.tsx
- ┃ ┃ ┗ share-job-modal.tsx
- ┃ ┣ profile
- ┃ ┃ ┣ language-selector.tsx
- ┃ ┃ ┣ platform-selector.tsx
- ┃ ┃ ┣ profile-avatar.tsx
- ┃ ┃ ┣ profile-completeness.tsx
- ┃ ┃ ┣ profile-completion.tsx
- ┃ ┃ ┣ profile-form.tsx
- ┃ ┃ ┗ talent-pool-opt-in.tsx
- ┃ ┣ shared
- ┃ ┃ ┣ breadcrumb.tsx
- ┃ ┃ ┣ empty-state.tsx
- ┃ ┃ ┣ error-boundary.tsx
- ┃ ┃ ┣ loading-spinner.tsx
- ┃ ┃ ┣ pagination.tsx
- ┃ ┃ ┗ theme-toggle.tsx
- ┃ ┗ ui
- ┃ ┃ ┣ alert-dialog.tsx
- ┃ ┃ ┣ avatar.tsx
- ┃ ┃ ┣ badge.tsx
- ┃ ┃ ┣ button.tsx
- ┃ ┃ ┣ card.tsx
- ┃ ┃ ┣ choices-select.tsx
- ┃ ┃ ┣ dialog.tsx
- ┃ ┃ ┣ dropdown-menu.tsx
- ┃ ┃ ┣ input.tsx
- ┃ ┃ ┣ label.tsx
- ┃ ┃ ┣ progress.tsx
- ┃ ┃ ┣ scroll-area.tsx
- ┃ ┃ ┣ select.tsx
- ┃ ┃ ┣ separator.tsx
- ┃ ┃ ┣ skeleton.tsx
- ┃ ┃ ┣ switch.tsx
- ┃ ┃ ┣ table.tsx
- ┃ ┃ ┣ tabs.tsx
- ┃ ┃ ┣ textarea.tsx
- ┃ ┃ ┣ toast.tsx
- ┃ ┃ ┗ tooltip.tsx
- ┣ lib
- ┃ ┣ actions
- ┃ ┃ ┣ analytics
- ┃ ┃ ┣ auth
- ┃ ┃ ┣ companies
- ┃ ┃ ┣ jobs
- ┃ ┃ ┗ profile
- ┃ ┣ constants
- ┃ ┃ ┣ categories.ts
- ┃ ┃ ┣ countries.ts
- ┃ ┃ ┣ employment-types.ts
- ┃ ┃ ┣ experience-levels.ts
- ┃ ┃ ┣ platforms.ts
- ┃ ┃ ┗ routes.ts
- ┃ ┣ hooks
- ┃ ┃ ┣ use-auth.ts
- ┃ ┃ ┣ use-country.ts
- ┃ ┃ ┣ use-debounce.ts
- ┃ ┃ ┣ use-filters.ts
- ┃ ┃ ┣ use-jobs.ts
- ┃ ┃ ┣ use-local-storage.ts
- ┃ ┃ ┣ use-profile.ts
- ┃ ┃ ┗ use-toast.ts
- ┃ ┣ lemon-squeezy
- ┃ ┃ ┗ client.ts
- ┃ ┣ supabase
- ┃ ┃ ┣ client.ts
- ┃ ┃ ┣ server.ts
- ┃ ┃ ┗ types.ts
- ┃ ┗ utils
- ┃ ┃ ┣ cn.ts
- ┃ ┃ ┣ country.ts
- ┃ ┃ ┣ index.ts
- ┃ ┃ ┗ profile.ts
- ┣ providers
- ┃ ┣ auth-provider.tsx
- ┃ ┣ country-provider.tsx
- ┃ ┣ theme-provider.tsx
- ┃ ┗ toast-provider.tsx
- ┣ styles
- ┃ ┗ globals.css
- ┗ types
- ┃ ┣ analytics.ts
- ┃ ┣ category.ts
- ┃ ┣ company.ts
- ┃ ┣ gig.ts
- ┃ ┣ index.ts
- ┃ ┣ job.ts
- ┃ ┣ profile.ts
- ┃ ┗ user.ts
+## Objective
 
-                                                                                                                                                                                                                                   |
+Please thoroughly review the provided codebase, identify and resolve all existing errors and issues, and ensure the application meets **production-ready standards** for both functionality and UI/UX.
 
-CountryProvider	src/providers/country-provider.tsx	✅ Needs creation
-Country actions	src/lib/actions/country/*.ts	✅ Needs creation
-Country utils	src/lib/utils/country.ts	✅ Needs creation
-Country constants	src/lib/constants/countries.ts	✅ Needs creation
-Proxy (IP detection)	proxy.ts	✅ Needs creation
+### 1. Debugging and Issue Resolution
 
-src/components/country/country-selector.tsx i need a production ready code 
-src/components/country/country-dropdown.tsx i need a production ready code 
-src/components/jobs/job-card.tsx i need a production ready code 
-src/app/(public)/jobs/[country]/page.tsx i need a production ready code 
-src/app/(public)/categories/[country]/page.tsx i need a production ready code 
-src/app/(public)/jobs/worldwide/page.tsx i need a production ready code 
-src/app/(dashboard)/dashboard/settings/country/page.tsx i need a production ready code 
-src/lib/actions/analytics/track-country.ts i need a production ready code 
+* Carefully inspect the existing implementation and identify the root cause of the reported errors.
+* Resolve the issues properly rather than applying temporary workarounds.
+* Check for related errors that may not yet be visible but could cause failures in production.
+* Review the browser console, terminal/build output, TypeScript errors, ESLint/Biome errors, runtime errors, API/database errors, and Next.js/server-side errors where applicable.
+* Ensure the fix does not introduce regressions or break existing functionality.
+* Verify that all affected components, pages, hooks, utilities, API calls, database interactions, and state-management logic continue to work correctly.
+* Where appropriate, improve error handling, loading states, empty states, and fallback behavior.
 
-Do You Want Me to Create:
-Country Banner — components/country/country-banner.tsx
+### 2. Production-Ready UI/UX Review
 
-Country Quick Switcher — components/country/country-quick-switcher.tsx
+Please evaluate the current UI/UX critically rather than assuming that the existing design is production-ready.
 
-Job Section Header — components/jobs/job-section-header.tsx
+Review the application for:
 
-Job Empty State — components/jobs/job-empty-state.tsx
+* Overall visual consistency
+* Layout and spacing
+* Typography and hierarchy
+* Color system and contrast
+* Component consistency
+* Buttons, forms, inputs, dropdowns, modals, cards, and navigation
+* Responsive behavior across mobile, tablet, laptop, and large desktop screens
+* Accessibility and keyboard navigation
+* Loading, error, empty, and success states
+* Micro-interactions and user feedback
+* Navigation and information architecture
+* Visual hierarchy and ease of use
+* Touch-friendly interactions on mobile
+* Performance-conscious UI implementation
+* Professional SaaS/product-level design standards
 
-Country Job Count — components/jobs/country-job-count.tsx
+If any part of the UI/UX does not meet modern production standards, **enhance it appropriately**.
 
-Country Category Section — components/categories/country-category-section.tsx
+Do not redesign components unnecessarily if the existing design is already good. Preserve the application's established branding and visual direction while improving areas that genuinely need improvement.
 
-6
-#	Page	Status	Path
-1	Homepage	✅ Complete	app/page.tsx
-2	Country Jobs Page	✅ Complete	app/(public)/jobs/[country]/page.tsx
-3	Worldwide Jobs Page	✅ Complete	app/(public)/jobs/worldwide/page.tsx
-4	Categories by Country	✅ Complete	app/(public)/categories/[country]/page.tsx
-5	Job Detail Page	❌ NEEDED	app/(public)/jobs/[slug]/page.tsx (done)
-6	All Jobs Page	❌ NEEDED	app/(public)/jobs/page.tsx (done)
-7	All Categories Page	❌ NEEDED	app/(public)/categories/page.tsx (done)
-8	Company Profile Page	❌ NEEDED	app/(public)/companies/[slug]/page.tsx (Done)
-9	All Companies Page	❌ NEEDED	app/(public)/companies/page.tsx (done)
-10	Search Results Page	❌ NEEDED	app/(public)/search/page.tsx (done)
-What would you like me to create next?
+### 3. Modern UI/UX Standards
 
+The final interface should feel like a polished, modern production application rather than a prototype.
 
+Use:
 
-Admin Create/Edit Job — app/(admin)/admin/jobs/new/page.tsx and app/(admin)/admin/jobs/[id]/edit/page.tsx (done)
-🟡 Admin Pages (Need Country Support)
-#	Page	Status	Path
-11	Admin Dashboard	❓ Unknown	app/(admin)/admin/page.tsx
-12	Admin Jobs List	⚠️ NEEDS MODIFICATION	app/(admin)/admin/jobs/page.tsx
-13	Admin Create Job	⚠️ NEEDS MODIFICATION	app/(admin)/admin/jobs/new/page.tsx
-14	Admin Edit Job	⚠️ NEEDS MODIFICATION	app/(admin)/admin/jobs/[id]/edit/page.tsx
-15	Admin Companies List	⚠️ NEEDS MODIFICATION	app/(admin)/admin/companies/page.tsx
-16	Admin Create Company	⚠️ NEEDS MODIFICATION	app/(admin)/admin/companies/new/page.tsx
-17	Admin Edit Company	⚠️ NEEDS MODIFICATION	app/(admin)/admin/companies/[id]/edit/page.tsx
+* Clean and consistent spacing
+* Strong visual hierarchy
+* Responsive layouts
+* Consistent component patterns
+* Appropriate border radius, shadows, borders, and surfaces
+* Clear primary and secondary actions
+* Professional form design
+* Useful feedback states
+* Smooth but subtle transitions
+* Accessible contrast and readable typography
+* Proper mobile-first behavior
+* Consistent design tokens and reusable components
 
-Dashboard Pages Status
-Core Dashboard Pages (Country-Aware)
-#	Page	Status	Path	Needs Country?
-1	Dashboard Home	⚠️ Unknown	app/(dashboard)/dashboard/page.tsx	Yes — Show country-specific stats
-2	Saved Jobs	⚠️ Needs Review	app/(dashboard)/dashboard/saved-jobs/page.tsx	Yes — Show eligibility for saved jobs
-3	Applications	⚠️ Needs Review	app/(dashboard)/dashboard/applications/page.tsx	Yes — Show country context for each app
-4	Profile	⚠️ Needs Review	app/(dashboard)/dashboard/profile/page.tsx	Yes — Show preferred country
-5	Profile Edit	⚠️ Needs Review	app/(dashboard)/dashboard/profile/edit/page.tsx	Yes — Country selection field
-6	Talent Pool	⚠️ Needs Review	app/(dashboard)/dashboard/talent-pool/page.tsx	Yes — Country filter for talent
-7	Academy Progress	⚠️ Needs Review	app/(dashboard)/dashboard/academy/progress/page.tsx	Maybe — Not country-specific
-8	Academy Certificates	⚠️ Needs Review	app/(dashboard)/dashboard/academy/certificates/page.tsx	Maybe — Not country-specific
-9	Academy Exams	⚠️ Needs Review	app/(dashboard)/dashboard/academy/exams/page.tsx	Maybe — Not country-specific
-10	Academy Settings	⚠️ Needs Review	app/(dashboard)/dashboard/academy/settings/page.tsx	Maybe — Not country-specific
-11	Settings	⚠️ Needs Review	app/(dashboard)/dashboard/settings/page.tsx	Yes — Show country settings
-12	Country Settings	✅ Complete	app/(dashboard)/dashboard/settings/country/page.tsx	Yes — Full country management
-🎯 Dashboard Pages That Need Country Support
-High Priority (Must Have)
-#	Page	What Needs Country Support
-1	Dashboard Home	Show country-specific job count, recommended jobs for country
-2	Saved Jobs	Show eligibility badge for each saved job (eligible/not eligible)
-3	Applications	Show which country you applied from, job eligibility status
-4	Profile	Show preferred country, country selection dropdown
-5	Profile Edit	Country selection dropdown with all supported countries
-6	Talent Pool	Country filter, show user's country
-Low Priority (Nice to Have)
-#	Page	What Needs Country Support
-7	Academy Progress	None — Not country-specific
-8	Academy Certificates	None — Not country-specific
-9	Academy Exams	None — Not country-specific
-10	Academy Settings	None — Not country-specific
-11	Settings	Link to country settings page
-🚀 Let's Review What We Need to Create/Modify
-Pages to Create (If Missing)
-#	Page	Path
-1	Dashboard Home	app/(dashboard)/dashboard/page.tsx
-2	Profile Page	app/(dashboard)/dashboard/profile/page.tsx
-3	Profile Edit	app/(dashboard)/dashboard/profile/edit/page.tsx
-Pages to Modify (Add Country Support)
-#	Page	Path
-4	Saved Jobs	app/(dashboard)/dashboard/saved-jobs/page.tsx
-5	Applications	app/(dashboard)/dashboard/applications/page.tsx
-6	Talent Pool	app/(dashboard)/dashboard/talent-pool/page.tsx
-Pages Already Complete
-#	Page	Path
-7	Country Settings	app/(dashboard)/dashboard/settings/country/page.tsx ✅
+Avoid unnecessary visual effects, excessive animations, inconsistent spacing, clutter, or design elements that negatively affect usability or performance.
+
+### 4. Responsive Design
+
+Verify every affected screen at different viewport sizes.
+
+The UI should work correctly on:
+
+* Mobile phones
+* Tablets
+* Laptops
+* Desktop monitors
+* Large screens
+
+Make sure there are no:
+
+* Horizontal overflows
+* Broken layouts
+* Overlapping elements
+* Cut-off content
+* Incorrect spacing
+* Unusable buttons or inputs
+* Mobile navigation issues
+* Fixed-width components that break smaller screens
+
+### 5. Code Quality
+
+While resolving the issue, maintain clean and maintainable code.
+
+* Follow the existing project's architecture and conventions.
+* Avoid unnecessary duplication.
+* Reuse existing components where appropriate.
+* Keep components modular and maintainable.
+* Use appropriate TypeScript types where TypeScript is being used.
+* Remove unused imports, variables, and dead code.
+* Avoid suppressing errors with `any`, `@ts-ignore`, or similar workarounds unless there is a legitimate reason.
+* Do not introduce unnecessary dependencies.
+* Preserve existing business logic unless a change is required to fix a bug or improve correctness.
+
+### 6. Regression and Production Verification
+
+After making the changes, verify that:
+
+* The application runs successfully in development.
+* Type checking passes.
+* Linting/formatting passes.
+* The production build succeeds.
+* The affected page/component loads without runtime errors.
+* Existing functionality still works.
+* API/database operations behave correctly.
+* Authentication and authorization behavior remain intact.
+* Loading, success, error, and empty states work correctly.
+* The UI remains responsive.
+
+The goal is not simply to make the current error disappear. The goal is to leave the affected functionality in a **stable, maintainable, production-ready state**.
+
+### 7. Important Implementation Rule
+
+Before changing anything, first understand the existing architecture and determine the actual root cause of the problem.
+
+Do not:
+
+* Guess at the cause of the error.
+* Rewrite working functionality unnecessarily.
+* Replace the entire page without understanding the existing implementation.
+* Remove business logic simply to make the error disappear.
+* Hide errors instead of fixing them.
+* Introduce temporary hacks.
+
+Instead:
+
+1. Inspect the relevant files and dependencies.
+2. Identify the root cause.
+3. Explain what is causing the issue.
+4. Implement the correct fix.
+5. Review the surrounding code for related problems.
+6. Improve the UI/UX where necessary.
+7. Run the appropriate validation checks.
+8. Confirm that the final implementation is production-ready.
+
+### Final Deliverable
+
+Provide the **fully corrected and enhanced implementation**, including any necessary code changes.
+
+Also provide a concise summary of:
+
+* The root cause of each major issue.
+* What was changed.
+* Why the changes solve the problem.
+* What UI/UX improvements were made.
+* Any additional issues discovered during the review.
+* The validation/tests that were performed.
+* Any remaining issues that require attention.
+
+The final result should be **functionally stable, visually polished, responsive, accessible, maintainable, and suitable for production deployment**.
+

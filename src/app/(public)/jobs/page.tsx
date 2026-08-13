@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { CountrySelector } from '@/components/country/country-selector';
 import { getCountryPreference } from '@/lib/actions/country/get-country-preference';
 import { getCountryName, getCountryFlag, getCountrySlug } from '@/lib/utils/country';
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 import {
   Globe,
   MapPin,
@@ -113,12 +114,10 @@ function formatPostedDate(date?: string | null) {
 function getCountryFromUrl(countryParam?: string): string | null {
   if (!countryParam) return null;
 
-  // Check if it's a country code (2 letters) or slug
   if (countryParam.length === 2) {
     return countryParam.toUpperCase();
   }
 
-  // Try to map slug to country code
   const slugMap: Record<string, string> = {
     nigeria: 'NG',
     'united-states': 'US',
@@ -273,9 +272,7 @@ function StatBadge({ icon: Icon, label, value }: { icon: any; label: string; val
 // MAIN COMPONENT
 // ============================================================
 
-export default async function AllJobsPage({
-  searchParams,
-}: AllJobsPageProps) {
+async function AllJobsContent({ searchParams }: AllJobsPageProps) {
   const params = await searchParams;
   const {
     page = '1',
@@ -302,7 +299,6 @@ export default async function AllJobsPage({
   const userAgent = headersList.get('user-agent') || '';
   const isBot = /bot|crawl|spider|facebook|twitter|googlebot|bingbot|slurp|duckduckbot|baiduspider|yandexbot/i.test(userAgent);
 
-  // Get user's country preference (if not a bot)
   let userCountry = 'US';
   let userCountryName = 'United States';
   let userCountryFlag = '🇺🇸';
@@ -320,7 +316,6 @@ export default async function AllJobsPage({
     }
   }
 
-  // Override with URL parameter if provided
   const urlCountryCode = getCountryFromUrl(countryParam);
   const effectiveCountry = urlCountryCode || userCountry;
   const effectiveCountryName = getCountryName(effectiveCountry) || effectiveCountry;
@@ -328,7 +323,7 @@ export default async function AllJobsPage({
   const effectiveCountrySlug = getCountrySlug(effectiveCountry);
 
   // ============================================================
-  // Build query - All active jobs with country filtering
+  // Build query
   // ============================================================
 
   let query = supabase
@@ -367,7 +362,6 @@ export default async function AllJobsPage({
   // Apply filters
   // ============================================================
 
-  // Category filter
   if (category) {
     const { data: categoryData } = await supabase
       .from('categories')
@@ -390,17 +384,14 @@ export default async function AllJobsPage({
     }
   }
 
-  // Remote filter
   if (remote === 'true') {
     query = query.eq('is_remote', true);
   }
 
-  // Employment type filter
   if (type) {
     query = query.eq('employment_type', type);
   }
 
-  // Search query
   if (q && q.trim()) {
     const safeQuery = q.trim().replace(/[%_]/g, '').slice(0, 100);
     if (safeQuery) {
@@ -417,7 +408,6 @@ export default async function AllJobsPage({
   } else if (sort === 'salary') {
     query = query.order('salary_max', { ascending: false, nullsFirst: false });
   } else {
-    // Default: featured first, then posted date
     query = query
       .order('is_featured', { ascending: false })
       .order('posted_at', { ascending: false });
@@ -447,14 +437,12 @@ export default async function AllJobsPage({
   // Get additional stats
   // ============================================================
 
-  // Get total active jobs count
   const { count: totalActiveJobs } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
     .eq('status', 'published');
 
-  // Get companies with active jobs
   const { data: companyJobs } = await supabase
     .from('jobs')
     .select('company_id')
@@ -464,7 +452,6 @@ export default async function AllJobsPage({
 
   const uniqueCompanies = new Set(companyJobs?.map((j) => j.company_id).filter(Boolean) || []);
 
-  // Get job type distribution
   const { data: typeData } = await supabase
     .from('jobs')
     .select('employment_type')
@@ -602,14 +589,12 @@ export default async function AllJobsPage({
               </div>
             </div>
 
-            {/* Country Selector - Desktop */}
             <div className="hidden lg:flex lg:items-center lg:gap-3">
               <span className="text-xs font-medium text-muted-foreground">Browse by:</span>
               <CountrySelector variant="default" />
             </div>
           </div>
 
-          {/* Country Selector - Mobile */}
           <div className="mt-4 flex items-center gap-2 lg:hidden">
             <span className="text-xs font-medium text-muted-foreground">Browse by:</span>
             <CountrySelector variant="compact" />
@@ -656,15 +641,9 @@ export default async function AllJobsPage({
                   <Filter className="h-4 w-4 text-primary" />
                   <h3 className="text-sm font-black">Filters</h3>
                 </div>
-                <JobFilters
-                  currentCategory={category || undefined}
-                  currentSort={sort}
-                  currentRemote={remote === 'true'}
-                  currentType={type || undefined}
-                />
+                <JobFilters />
               </div>
 
-              {/* Country Info */}
               {hasCountryFilter && !isWorldwideFilter && (
                 <div className="rounded-2xl border border-primary/10 bg-primary/[0.035] p-5">
                   <div className="flex items-center gap-2 mb-3">
@@ -711,7 +690,6 @@ export default async function AllJobsPage({
                 </div>
               )}
 
-              {/* Trust Badge */}
               <div className="rounded-2xl border border-primary/10 bg-primary/[0.035] p-5">
                 <div className="flex items-center gap-2">
                   <Award className="h-4 w-4 text-primary" />
@@ -769,7 +747,6 @@ export default async function AllJobsPage({
                 })}
               </div>
 
-              {/* Desktop job count */}
               <div className="hidden text-sm text-muted-foreground lg:block">
                 Showing <span className="font-bold text-foreground">{Math.min(totalJobs, ITEMS_PER_PAGE)}</span> of{' '}
                 <span className="font-bold text-foreground">{totalJobs.toLocaleString()}</span> jobs
@@ -805,7 +782,7 @@ export default async function AllJobsPage({
                   <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
                     {hasCountryFilter
                       ? `We couldn't find any AI jobs currently available in ${effectiveCountryName}. Try adjusting your filters or browse worldwide opportunities.`
-                      : 'We couldn\'t find any jobs matching your current filters. Try adjusting your search criteria.'
+                      : `We couldn't find any jobs matching your current filters. Try adjusting your search criteria.`
                     }
                   </p>
                   <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -833,7 +810,7 @@ export default async function AllJobsPage({
                 <p className="text-sm text-muted-foreground">
                   Showing{' '}
                   <span className="font-bold text-foreground">
-                    {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalJobs)}–
+                    {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalJobs)}&ndash;
                     {Math.min(currentPage * ITEMS_PER_PAGE, totalJobs)}
                   </span>{' '}
                   of{' '}
@@ -938,5 +915,29 @@ export default async function AllJobsPage({
         </div>
       </section>
     </div>
+  );
+}
+
+// ============================================================
+// MAIN EXPORT WITH ERROR BOUNDARY
+// ============================================================
+
+export default function AllJobsPage({ searchParams }: AllJobsPageProps) {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error, errorInfo) => {
+        console.error('All Jobs page error:', error);
+        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+          // Send to error tracking service
+        }
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <AllJobsContent searchParams={searchParams} />
+    </ErrorBoundary>
   );
 }
