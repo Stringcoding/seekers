@@ -1,0 +1,656 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import {
+  Target,
+  Clock,
+  Users,
+  Star,
+  CheckCircle2,
+  Lock,
+  Crown,
+  ArrowRight,
+  Eye,
+  Share2,
+  Copy,
+  Check,
+  Calendar,
+  FileText,
+  Award,
+  Brain,
+  Trophy,
+  Medal,
+  Gem,
+  Diamond,
+  ArrowUpRight,
+  ArrowDownRight,
+  Activity,
+  Timer,
+  MessageCircle,
+  Heart,
+  Plus,
+  Minus,
+  ChevronDown,
+  ChevronUp,
+  LayoutGrid,
+  Sparkle,
+  Wand2,
+  Settings,
+  Bookmark,
+  Tag,
+  SortAsc,
+  SortDesc,
+  Columns,
+  FileSpreadsheet,
+  Printer,
+  Send,
+  Archive,
+  Undo2,
+  Redo2,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Minimize2,
+  GripVertical,
+  GripHorizontal,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  List as ListIcon,
+  ListOrdered,
+  Quote,
+  Code as CodeIcon,
+  Link as LinkIcon,
+  Image as ImageIcon,
+  Video,
+  Music,
+  File,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  FilePlus,
+  FileMinus,
+  FileCheck,
+  FileX,
+  FileSearch,
+  FileText as FileTextIcon,
+  FileSpreadsheet,
+  Image as ImageIcon2,
+  Video as VideoIcon,
+  Music as MusicIcon,
+  FileArchive,
+  FileKey,
+  FileLock,
+  Undo2 as UndoIcon,
+  Redo2 as RedoIcon,
+  GripVertical as GripVerticalIcon,
+  GripHorizontal as GripHorizontalIcon,
+  HelpCircle,
+  XCircle,
+  Circle,
+  FilterX,
+  DollarSign,
+  Shield,
+  Zap,
+  Flame,
+  Rocket,
+  Sparkles,
+  Wand2 as Wand2Icon
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils/cn';
+
+// =============================================
+// TYPES - Aligned with V2 Schema
+// =============================================
+
+interface Assessment {
+  id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  assessment_type: 'practice' | 'course' | 'professional' | 'certification';
+  question_count: number;
+  duration_minutes: number;
+  passing_percentage: number;
+  max_attempts: number;
+  is_paid: boolean;
+  price: number;
+  currency: string;
+  status: 'draft' | 'published' | 'archived';
+  created_at: string;
+  updated_at: string;
+  // Aggregated
+  attempt_count?: number;
+  completed_count?: number;
+  pass_count?: number;
+  avg_score?: number;
+  // Course info
+  course_id?: string | null;
+  course_title?: string | null;
+  course_slug?: string | null;
+}
+
+interface UserProgress {
+  status?: 'not_started' | 'in_progress' | 'completed' | 'passed' | 'failed';
+  best_score?: number | null;
+  attempts_count?: number;
+  last_attempt_at?: string | null;
+  is_passed?: boolean;
+}
+
+interface AssessmentCardProps {
+  assessment: Assessment;
+  userProgress?: UserProgress;
+  onClick?: () => void;
+  onStart?: (assessmentId: string) => void;
+  onContinue?: (assessmentId: string) => void;
+  onCopyLink?: (slug: string) => void;
+  viewMode?: 'grid' | 'list';
+  className?: string;
+  copiedId?: string | null;
+  isSelected?: boolean;
+  onToggleSelect?: (id: string) => void;
+  showActions?: boolean;
+}
+
+// =============================================
+// CONSTANTS
+// =============================================
+
+const TYPE_CONFIG = {
+  practice: {
+    label: 'Practice',
+    emoji: '📝',
+    color: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+    description: 'Test your knowledge with unlimited practice',
+    icon: Brain
+  },
+  course: {
+    label: 'Course Assessment',
+    emoji: '📚',
+    color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+    description: 'Complete your course with a final assessment',
+    icon: BookOpen
+  },
+  professional: {
+    label: 'Professional',
+    emoji: '🏆',
+    color: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+    description: 'Validate your skills with professional assessment',
+    icon: Trophy
+  },
+  certification: {
+    label: 'Certification',
+    emoji: '🎓',
+    color: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
+    description: 'Earn a certification with official examination',
+    icon: Award
+  },
+};
+
+const STATUS_CONFIG = {
+  not_started: {
+    label: 'Not Started',
+    icon: Circle,
+    className: 'bg-muted/10 text-muted-foreground border-border/20'
+  },
+  in_progress: {
+    label: 'In Progress',
+    icon: Clock,
+    className: 'bg-blue-500/10 text-blue-500 border-blue-500/20'
+  },
+  passed: {
+    label: 'Passed',
+    icon: CheckCircle2,
+    className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+  },
+  failed: {
+    label: 'Failed',
+    icon: XCircle,
+    className: 'bg-rose-500/10 text-rose-500 border-rose-500/20'
+  },
+  completed: {
+    label: 'Completed',
+    icon: CheckCircle2,
+    className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+  },
+};
+
+// =============================================
+// UTILITY FUNCTIONS
+// =============================================
+
+const formatCurrency = (amount: number, currency: string = 'USD'): string => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
+const formatDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+};
+
+const getStatusConfig = (status?: string) => {
+  if (!status) return STATUS_CONFIG.not_started;
+  return STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.not_started;
+};
+
+// =============================================
+// MAIN COMPONENT
+// =============================================
+
+export function AssessmentCard({
+  assessment,
+  userProgress,
+  onClick,
+  onStart,
+  onContinue,
+  onCopyLink,
+  viewMode = 'grid',
+  className,
+  copiedId,
+  isSelected,
+  onToggleSelect,
+  showActions = true,
+}: AssessmentCardProps) {
+  const [isHovered, setIsHovered] = useState(false);
+  const [showShare, setShowShare] = useState(false);
+
+  const typeConfig = TYPE_CONFIG[assessment.assessment_type as keyof typeof TYPE_CONFIG] || TYPE_CONFIG.practice;
+  const statusConfig = getStatusConfig(userProgress?.status);
+
+  const handleStart = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onStart) onStart(assessment.id);
+  };
+
+  const handleContinue = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onContinue) onContinue(assessment.id);
+  };
+
+  const handleCopyLink = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onCopyLink) onCopyLink(assessment.slug);
+  };
+
+  const handleToggleSelect = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onToggleSelect) onToggleSelect(assessment.id);
+  };
+
+  const handleCardClick = () => {
+    if (onClick) onClick();
+  };
+
+  // Determine button state
+  const getButtonState = () => {
+    const status = userProgress?.status;
+    if (status === 'in_progress') {
+      return { label: 'Continue', variant: 'default', icon: Clock };
+    }
+    if (status === 'passed' || status === 'completed') {
+      return { label: 'Review', variant: 'outline', icon: Eye };
+    }
+    if (userProgress?.attempts_count && userProgress.attempts_count > 0) {
+      return { label: 'Retry', variant: 'default', icon: RefreshCw };
+    }
+    return { label: 'Start Assessment', variant: 'default', icon: Target };
+  };
+
+  const buttonState = getButtonState();
+
+  // List view
+  if (viewMode === 'list') {
+    return (
+      <Card
+        className={cn(
+          "overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 transition-all duration-300",
+          "hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/5",
+          isHovered && "transform scale-[1.01]",
+          isSelected && "border-primary ring-2 ring-primary/20",
+          className
+        )}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        onClick={handleCardClick}
+      >
+        <div className="flex flex-col md:flex-row gap-4 p-4">
+          {/* Icon/Type */}
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <div className={cn(
+              "h-12 w-12 rounded-xl flex items-center justify-center text-2xl",
+              typeConfig.color
+            )}>
+              {typeConfig.emoji}
+            </div>
+            {onToggleSelect && (
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={() => onToggleSelect(assessment.id)}
+                className="rounded border-border/60"
+                onClick={(e) => e.stopPropagation()}
+              />
+            )}
+          </div>
+
+          {/* Content */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge className={cn('text-[10px] font-medium border-0', typeConfig.color)}>
+                    {typeConfig.emoji} {typeConfig.label}
+                  </Badge>
+                  <Badge className={statusConfig.className}>
+                    <statusConfig.icon className="h-3 w-3 mr-1" />
+                    {statusConfig.label}
+                  </Badge>
+                  {assessment.is_paid && assessment.price > 0 && (
+                    <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
+                      <DollarSign className="h-3 w-3 mr-1" />
+                      {formatCurrency(assessment.price, assessment.currency)}
+                    </Badge>
+                  )}
+                </div>
+                <Link href={`/academy/assessments/${assessment.slug}`}>
+                  <h3 className="font-semibold hover:text-primary transition-colors mt-1">
+                    {assessment.title}
+                  </h3>
+                </Link>
+                {assessment.description && (
+                  <p className="text-sm text-muted-foreground line-clamp-2 mt-0.5">
+                    {assessment.description}
+                  </p>
+                )}
+                {assessment.course_title && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    📚 {assessment.course_title}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Stats */}
+            <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1">
+                <FileText className="h-3.5 w-3.5" />
+                {assessment.question_count} questions
+              </span>
+              <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+              <span className="flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" />
+                {assessment.duration_minutes} min
+              </span>
+              <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+              <span className="flex items-center gap-1">
+                <Target className="h-3.5 w-3.5" />
+                {assessment.passing_percentage}% to pass
+              </span>
+              {assessment.attempt_count !== undefined && assessment.attempt_count > 0 && (
+                <>
+                  <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+                  <span className="flex items-center gap-1">
+                    <Users className="h-3.5 w-3.5" />
+                    {assessment.attempt_count} attempts
+                  </span>
+                </>
+              )}
+              {userProgress?.best_score !== undefined && userProgress.best_score !== null && (
+                <>
+                  <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+                  <span className={cn(
+                    "flex items-center gap-1 font-medium",
+                    userProgress.is_passed ? "text-emerald-500" : "text-amber-500"
+                  )}>
+                    <Star className="h-3.5 w-3.5 fill-amber-500" />
+                    Best: {userProgress.best_score}%
+                  </span>
+                </>
+              )}
+              <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+              <span className="flex items-center gap-1">
+                <Calendar className="h-3.5 w-3.5" />
+                {formatDate(assessment.created_at)}
+              </span>
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center gap-2 mt-3">
+              <Button
+                size="sm"
+                variant={buttonState.variant as any}
+                onClick={handleStart}
+                className="gap-2 rounded-xl shadow-lg shadow-primary/20"
+              >
+                <buttonState.icon className="h-3.5 w-3.5" />
+                {buttonState.label}
+              </Button>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-9 w-9 rounded-xl border-border/40 hover:border-primary/30 transition-all"
+                      onClick={handleCopyLink}
+                    >
+                      {copiedId === assessment.slug ? (
+                        <Check className="h-4 w-4 text-emerald-500" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Copy link</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+              <Link href={`/academy/assessments/${assessment.slug}`}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 rounded-xl text-muted-foreground hover:text-primary transition-colors"
+                >
+                  <Eye className="h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
+  // Grid view
+  return (
+    <Card
+      className={cn(
+        "overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 transition-all duration-300 group",
+        "hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/5",
+        isHovered && "transform scale-[1.02]",
+        isSelected && "border-primary ring-2 ring-primary/20",
+        className
+      )}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onClick={handleCardClick}
+    >
+      <div className="p-5 space-y-4">
+        {/* Header */}
+        <div className="flex items-start justify-between">
+          <div className="flex flex-wrap gap-1.5">
+            <Badge className={cn('text-[10px] font-medium border-0', typeConfig.color)}>
+              {typeConfig.emoji} {typeConfig.label}
+            </Badge>
+            {assessment.is_paid && assessment.price > 0 && (
+              <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
+                <DollarSign className="h-3 w-3 mr-1" />
+                {formatCurrency(assessment.price, assessment.currency)}
+              </Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-1">
+            <Badge className={statusConfig.className}>
+              <statusConfig.icon className="h-3 w-3 mr-1" />
+              {statusConfig.label}
+            </Badge>
+            {onToggleSelect && (
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={() => onToggleSelect(assessment.id)}
+                className="rounded border-border/60 ml-1"
+                onClick={(e) => e.stopPropagation()}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Title */}
+        <Link href={`/academy/assessments/${assessment.slug}`}>
+          <h3 className="font-bold text-lg hover:text-primary transition-colors line-clamp-1">
+            {assessment.title}
+          </h3>
+        </Link>
+
+        {/* Description */}
+        {assessment.description && (
+          <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">
+            {assessment.description}
+          </p>
+        )}
+
+        {assessment.course_title && (
+          <p className="text-xs text-muted-foreground">
+            📚 {assessment.course_title}
+          </p>
+        )}
+
+        {/* Stats */}
+        <div className="flex flex-wrap gap-2 text-xs text-muted-foreground pt-2 border-t border-border/30">
+          <span className="flex items-center gap-1">
+            <FileText className="h-3.5 w-3.5" />
+            {assessment.question_count}
+          </span>
+          <span className="flex items-center gap-1">
+            <Clock className="h-3.5 w-3.5" />
+            {assessment.duration_minutes}m
+          </span>
+          <span className="flex items-center gap-1">
+            <Target className="h-3.5 w-3.5" />
+            {assessment.passing_percentage}%
+          </span>
+          {assessment.attempt_count !== undefined && assessment.attempt_count > 0 && (
+            <span className="flex items-center gap-1 ml-auto">
+              <Users className="h-3.5 w-3.5" />
+              {assessment.attempt_count}
+            </span>
+          )}
+        </div>
+
+        {/* User Progress */}
+        {userProgress?.best_score !== undefined && userProgress.best_score !== null && (
+          <div className="space-y-1">
+            <div className="flex justify-between text-xs">
+              <span className="text-muted-foreground">Best score</span>
+              <span className={cn(
+                "font-medium",
+                userProgress.is_passed ? "text-emerald-500" : "text-amber-500"
+              )}>
+                {userProgress.best_score}%
+              </span>
+            </div>
+            <Progress 
+              value={userProgress.best_score} 
+              className="h-1.5" 
+              indicatorClassName={userProgress.is_passed ? "bg-emerald-500" : "bg-amber-500"}
+            />
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="flex items-center gap-2 pt-1">
+          <Button
+            onClick={handleStart}
+            className={cn(
+              "flex-1 gap-2 rounded-xl h-10 font-semibold shadow-lg transition-all",
+              userProgress?.status === 'passed' || userProgress?.status === 'completed'
+                ? "bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-emerald-500/30"
+                : "bg-gradient-to-r from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/50"
+            )}
+            size="sm"
+          >
+            <buttonState.icon className="h-3.5 w-3.5" />
+            {buttonState.label}
+          </Button>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 flex-shrink-0 rounded-xl border-border/40 hover:border-primary/30 transition-all"
+                  onClick={handleCopyLink}
+                >
+                  {copiedId === assessment.slug ? (
+                    <Check className="h-4 w-4 text-emerald-500" />
+                  ) : (
+                    <Share2 className="h-4 w-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Share</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          <Link href={`/academy/assessments/${assessment.slug}`}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 flex-shrink-0 rounded-xl text-muted-foreground hover:text-primary transition-colors"
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+          </Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// =============================================
+// EXPORT
+// =============================================
+
+export default AssessmentCard;
