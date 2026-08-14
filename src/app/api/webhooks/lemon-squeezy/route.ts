@@ -4,6 +4,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { verifyWebhookSignature, parseWebhookEvent, WEBHOOK_EVENTS } from '@/lib/payment/lemon-squeezy/webhook';
 import { getAcademyProductFromLemonSqueezy } from '@/lib/payment/lemon-squeezy/products';
+import { 
+  sendPaymentConfirmationEmail, 
+  sendReceiptEmail, 
+  sendAccessGrantedEmail 
+} from '@/lib/email';
 
 // =============================================
 // WEBHOOK HANDLER
@@ -102,6 +107,7 @@ export async function POST(request: NextRequest) {
  * - Create purchase record
  * - Create entitlement
  * - Create enrollment (if course)
+ * - Send email notifications
  */
 async function handleOrderCreated(data: any) {
   const order = data.attributes;
@@ -204,14 +210,27 @@ async function handleOrderCreated(data: any) {
   console.log(`✅ Entitlement created: ${entitlement.id}`);
 
   // 4. If it's a course, create enrollment
+  let enrollmentId = null;
   if (mapping.resourceType === 'course') {
-    await createEnrollment(userId, mapping.resourceId, purchase.id, order);
+    const enrollment = await createEnrollment(userId, mapping.resourceId, purchase.id, order);
+    enrollmentId = enrollment?.id || null;
   }
 
   // 5. If it's an exam, log it
   if (mapping.resourceType === 'exam') {
     console.log(`✅ Assessment entitlement granted for exam: ${mapping.resourceId}`);
   }
+
+  // 6. Send email notifications
+  await sendPaymentEmails(userId, {
+    orderId,
+    resourceTitle: mapping.resourceType === 'course' ? 'Course Purchase' : 'Assessment Purchase',
+    resourceType: mapping.resourceType,
+    resourceId: mapping.resourceId,
+    amount: order.total || 0,
+    currency: order.currency || 'USD',
+    expiryDate: getExpiryForResourceType(mapping.resourceType),
+  });
 }
 
 /**
@@ -314,7 +333,7 @@ async function handleSubscriptionCreated(data: any) {
   if (planId) {
     const { data: plan } = await supabaseAdmin
       .from('academy_subscription_plans')
-      .select('id, max_assessments_per_month, max_courses_per_month')
+      .select('id, max_assessments_per_month, max_courses_per_month, name')
       .eq('id', planId)
       .single();
 
@@ -334,6 +353,7 @@ async function handleSubscriptionCreated(data: any) {
 
     planDetails = {
       id: planId || 'default',
+      name: 'Premium Subscription',
       max_assessments_per_month: 5,
       max_courses_per_month: 0,
     };
@@ -377,6 +397,9 @@ async function handleSubscriptionCreated(data: any) {
 
   // Create entitlement for subscription
   await createSubscriptionEntitlement(purchase.user_id, planDetails, newSubscription.id);
+
+  // Send subscription confirmation email
+  await sendSubscriptionEmail(purchase.user_id, planDetails, subscriptionId);
 }
 
 /**
@@ -547,6 +570,158 @@ async function createSubscriptionEntitlement(
 }
 
 // =============================================
+// EMAIL NOTIFICATION FUNCTIONS
+// =============================================
+
+/**
+ * Send payment confirmation emails
+ */
+async function sendPaymentEmails(
+  userId: string,
+  data: {
+    orderId: string;
+    resourceTitle: string;
+    resourceType: string;
+    resourceId: string;
+    amount: number;
+    currency: string;
+    expiryDate: string | null;
+  }
+) {
+  try {
+    // Get user profile
+    const { data: profile } = await supabaseAdmin
+      .from('profiles')
+      .select('full_name, email')
+      .eq('id', userId)
+      .single();
+
+    if (!profile) {
+      console.error('❌ User profile not found for email notifications');
+      return;
+    }
+
+    const userName = profile.full_name || 'User';
+    const userEmail = profile.email;
+
+    if (!userEmail) {
+      console.error('❌ No email address for user:', userId);
+      return;
+    }
+
+    const accessUrl = `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/academy`;
+    const resourceTypeLabel = data.resourceType === 'course' ? 'Course' : 'Assessment';
+    const features = data.resourceType === 'course' 
+      ? [
+          'Full course access',
+          'Certificate of completion',
+          'Practice quizzes',
+          'Lifetime access',
+        ]
+      : [
+          'Full assessment access',
+          'Certificate on passing',
+          'Multiple attempts included',
+          'Detailed score report',
+        ];
+
+    // 1. Send payment confirmation email
+    await sendPaymentConfirmationEmail({
+      user_name: userName,
+      user_email: userEmail,
+      resource_title: data.resourceTitle,
+      resource_type: data.resourceType === 'course' ? 'course' : 'assessment',
+      amount: data.amount,
+      currency: data.currency,
+      transaction_id: data.orderId,
+      access_url: accessUrl,
+      expiry_date: data.expiryDate || undefined,
+    });
+
+    console.log(`✅ Payment confirmation email sent to ${userEmail}`);
+
+    // 2. Send receipt email
+    await sendReceiptEmail({
+      user_name: userName,
+      user_email: userEmail,
+      resource_title: data.resourceTitle,
+      resource_type: data.resourceType === 'course' ? 'course' : 'assessment',
+      amount: data.amount,
+      currency: data.currency,
+      transaction_id: data.orderId,
+      purchase_date: new Date().toISOString(),
+      payment_method: 'Credit Card / Lemon Squeezy',
+    });
+
+    console.log(`✅ Receipt email sent to ${userEmail}`);
+
+    // 3. Send access granted email
+    await sendAccessGrantedEmail({
+      user_name: userName,
+      user_email: userEmail,
+      resource_title: data.resourceTitle,
+      resource_type: data.resourceType === 'course' ? 'course' : 'assessment',
+      access_url: accessUrl,
+      expiry_date: data.expiryDate || undefined,
+      features: features,
+    });
+
+    console.log(`✅ Access granted email sent to ${userEmail}`);
+
+  } catch (emailError) {
+    console.error('❌ Failed to send email notifications:', emailError);
+    // Don't fail the webhook if email fails
+  }
+}
+
+/**
+ * Send subscription confirmation email
+ */
+async function sendSubscriptionEmail(
+  userId: string,
+  planDetails: any,
+  subscriptionId: string
+) {
+  try {
+    // Get user profile
+    const { data: profile } = await supabaseAdmin
+      .from('profiles')
+      .select('full_name, email')
+      .eq('id', userId)
+      .single();
+
+    if (!profile || !profile.email) {
+      console.error('❌ User profile not found for subscription email');
+      return;
+    }
+
+    const userName = profile.full_name || 'User';
+    const userEmail = profile.email;
+
+    // Send subscription confirmation email
+    await sendAccessGrantedEmail({
+      user_name: userName,
+      user_email: userEmail,
+      resource_title: `${planDetails.name || 'Premium'} Subscription`,
+      resource_type: 'subscription',
+      access_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/academy`,
+      expiry_date: null,
+      features: [
+        `${planDetails.max_assessments_per_month || 5} assessments per month`,
+        'Premium course access',
+        'Certificate on completion',
+        'Priority support',
+      ],
+    });
+
+    console.log(`✅ Subscription confirmation email sent to ${userEmail}`);
+
+  } catch (emailError) {
+    console.error('❌ Failed to send subscription email:', emailError);
+  }
+}
+
+// =============================================
 // HELPER FUNCTIONS
 // =============================================
 
@@ -614,7 +789,7 @@ async function createEnrollment(
 
   if (existing) {
     console.log(`✅ User already enrolled in course: ${courseId}`);
-    return;
+    return existing;
   }
 
   const { data, error } = await supabaseAdmin
@@ -634,10 +809,11 @@ async function createEnrollment(
 
   if (error) {
     console.error('❌ Failed to create enrollment:', error);
-    return;
+    return null;
   }
 
   console.log(`✅ Enrollment created: ${data.id}`);
+  return data;
 }
 
 function getAttemptsForResourceType(resourceType: string): number {

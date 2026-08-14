@@ -22,6 +22,8 @@ import {
   Globe,
   MapPin,
   ChevronDown,
+  Crown,
+  Target,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
@@ -104,6 +106,14 @@ export const Header = () => {
       description: 'Guides & prompt training courses',
       badge: 'Free'
     },
+    // 🔥 ADD SUBSCRIPTIONS - AFTER ACADEMY
+    {
+      href: '/academy/subscriptions',
+      label: 'Subscriptions',
+      icon: <Crown className="h-4 w-4" />,
+      description: 'Premium learning plans & certifications',
+      badge: 'Premium'
+    },
     {
       href: '/blog',
       label: 'Blog',
@@ -163,6 +173,8 @@ export const Header = () => {
             <nav className="hidden lg:flex items-center gap-1 bg-muted/40 border border-white/10 dark:border-white/5 p-1.5 rounded-full backdrop-blur-xl shadow-inner" aria-label="Main navigation">
               {navItems.map((item) => {
                 const active = isActive(item.href);
+                const isSubscriptions = item.href === '/academy/subscriptions';
+                
                 return (
                   <Link
                     key={item.href}
@@ -170,24 +182,41 @@ export const Header = () => {
                     className={cn(
                       'relative px-4 py-1.5 rounded-full text-xs font-medium transition-all duration-200 group flex items-center gap-2',
                       active
-                        ? 'text-primary bg-background shadow-md shadow-primary/10 font-semibold border border-primary/20'
+                        ? isSubscriptions
+                          ? 'text-amber-500 bg-amber-500/10 shadow-md shadow-amber-500/20 font-semibold border border-amber-500/30'
+                          : 'text-primary bg-background shadow-md shadow-primary/10 font-semibold border border-primary/20'
                         : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
                     )}
                   >
-                    <span className={cn('transition-colors', active ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')}>
+                    <span className={cn(
+                      'transition-colors',
+                      active 
+                        ? isSubscriptions 
+                          ? 'text-amber-500' 
+                          : 'text-primary' 
+                        : 'text-muted-foreground group-hover:text-foreground'
+                    )}>
                       {item.icon}
                     </span>
                     <span>{item.label}</span>
 
                     {item.badge && (
-                      <Badge className="text-[9px] px-1.5 py-0.2 bg-primary/15 text-primary border border-primary/20 font-semibold h-4">
+                      <Badge className={cn(
+                        'text-[9px] px-1.5 py-0.2 font-semibold h-4 border',
+                        isSubscriptions
+                          ? 'bg-amber-500/20 text-amber-500 border-amber-500/30'
+                          : 'bg-primary/15 text-primary border-primary/20'
+                      )}>
                         {item.badge}
                       </Badge>
                     )}
 
                     {/* Active Bottom Dot */}
                     {active && (
-                      <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-primary rounded-full animate-pulse shadow-sm shadow-primary" />
+                      <span className={cn(
+                        'absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full animate-pulse shadow-sm',
+                        isSubscriptions ? 'bg-amber-500 shadow-amber-500' : 'bg-primary shadow-primary'
+                      )} />
                     )}
 
                     {/* Tooltip on Hover */}
@@ -313,6 +342,8 @@ export const Header = () => {
           <div className="grid gap-1.5">
             {navItems.map((item) => {
               const active = isActive(item.href);
+              const isSubscriptions = item.href === '/academy/subscriptions';
+              
               return (
                 <Link
                   key={item.href}
@@ -320,7 +351,9 @@ export const Header = () => {
                   className={cn(
                     'flex items-center justify-between p-3 rounded-2xl transition-all duration-200 text-xs font-medium group',
                     active
-                      ? 'bg-primary/12 text-primary font-semibold shadow-sm shadow-primary/5'
+                      ? isSubscriptions
+                        ? 'bg-amber-500/15 text-amber-500 font-semibold shadow-sm shadow-amber-500/10 border border-amber-500/20'
+                        : 'bg-primary/12 text-primary font-semibold shadow-sm shadow-primary/5'
                       : 'text-foreground hover:bg-muted/60'
                   )}
                 >
@@ -329,7 +362,9 @@ export const Header = () => {
                       className={cn(
                         'p-2 rounded-xl transition-all duration-200 flex-shrink-0',
                         active
-                          ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105'
+                          ? isSubscriptions
+                            ? 'bg-amber-500 text-white shadow-md shadow-amber-500/30 scale-105'
+                            : 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105'
                           : 'bg-muted/60 text-muted-foreground group-hover:text-foreground group-hover:bg-muted'
                       )}
                     >
@@ -337,9 +372,19 @@ export const Header = () => {
                     </div>
                     <div className="truncate">
                       <div className="flex items-center gap-2 font-semibold">
-                        <span className="truncate">{item.label}</span>
+                        <span className={cn(
+                          'truncate',
+                          active && isSubscriptions ? 'text-amber-500' : ''
+                        )}>
+                          {item.label}
+                        </span>
                         {item.badge && (
-                          <Badge className="text-[9px] px-1.5 py-0.5 bg-primary/15 text-primary border border-primary/20 font-semibold h-4">
+                          <Badge className={cn(
+                            'text-[9px] px-1.5 py-0.5 font-semibold h-4',
+                            isSubscriptions
+                              ? 'bg-amber-500/20 text-amber-500 border-amber-500/30'
+                              : 'bg-primary/15 text-primary border-primary/20'
+                          )}>
                             {item.badge}
                           </Badge>
                         )}
@@ -349,7 +394,10 @@ export const Header = () => {
                       </p>
                     </div>
                   </div>
-                  <ChevronRight className={cn('h-4 w-4 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5', active && 'text-primary')} />
+                  <ChevronRight className={cn(
+                    'h-4 w-4 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5',
+                    active && isSubscriptions ? 'text-amber-500' : active ? 'text-primary' : ''
+                  )} />
                 </Link>
               );
             })}
