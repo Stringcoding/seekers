@@ -107,7 +107,268 @@ import {
   Printer as PrinterIcon,
   Share2,
   Copy,
-  Check
+  Check,
+  DollarSign,
+  Shield,
+  CreditCard,
+  ShoppingBag,
+  ExternalLink,
+  Mail,
+  Twitter,
+  Linkedin,
+  Facebook,
+  Instagram,
+  Youtube,
+  Github,
+  MessageSquare,
+  Globe,
+  MapPin,
+  Phone,
+  User,
+  Settings as SettingsIcon,
+  Bookmark as BookmarkIcon,
+  Tag as TagIcon,
+  SortAsc as SortAscIcon,
+  SortDesc as SortDescIcon,
+  Columns as ColumnsIcon,
+  FileSpreadsheet as FileSpreadsheetIcon2,
+  Printer as PrinterIcon2,
+  Send as SendIcon,
+  Archive as ArchiveIcon,
+  Undo2 as Undo2Icon,
+  Redo2 as Redo2Icon,
+  ZoomIn as ZoomInIcon,
+  ZoomOut as ZoomOutIcon,
+  Maximize2 as Maximize2Icon,
+  Minimize2 as Minimize2Icon,
+  GripVertical as GripVerticalIcon,
+  GripHorizontal as GripHorizontalIcon,
+  AlignLeft as AlignLeftIcon,
+  AlignCenter as AlignCenterIcon,
+  AlignRight as AlignRightIcon,
+  AlignJustify as AlignJustifyIcon,
+  Bold as BoldIcon,
+  Italic as ItalicIcon,
+  Underline as UnderlineIcon,
+  Strikethrough as StrikethroughIcon,
+  List as ListIcon2,
+  ListOrdered as ListOrderedIcon,
+  Quote as QuoteIcon,
+  Code as CodeIcon2,
+  Link as LinkIcon2,
+  Image as ImageIcon3,
+  Video as VideoIcon2,
+  Music as MusicIcon2,
+  File as FileIcon,
+  Folder as FolderIcon,
+  FolderOpen as FolderOpenIcon,
+  FolderPlus as FolderPlusIcon,
+  FilePlus as FilePlusIcon,
+  FileMinus as FileMinusIcon,
+  FileCheck as FileCheckIcon2,
+  FileX as FileXIcon,
+  FileSearch as FileSearchIcon,
+  FileText as FileTextIcon2,
+  FileSpreadsheet as FileSpreadsheetIcon3,
+  Image as ImageIcon4,
+  Video as VideoIcon3,
+  Music as MusicIcon3,
+  FileArchive as FileArchiveIcon,
+  FileKey as FileKeyIcon,
+  FileLock as FileLockIcon,
+  Pause,
+  XCircle,
+  Circle,
+  FilterX,
+  HelpCircle,
+  AlertTriangle,
+  TrendingUp as TrendingUpIcon,
+  TrendingDown as TrendingDownIcon,
+  BarChart as BarChartIcon,
+  PieChart,
+  LineChart,
+  Activity as ActivityIcon,
+  Database,
+  Cloud,
+  Server,
+  Cpu,
+  Code,
+  Terminal,
+  GitBranch,
+  GitCommit,
+  GitPullRequest,
+  Github as GithubIcon,
+  Linkedin as LinkedinIcon,
+  Twitter as TwitterIcon,
+  Youtube as YoutubeIcon,
+  Instagram as InstagramIcon,
+  Facebook as FacebookIcon,
+  Globe as GlobeIcon,
+  MapPin as MapPinIcon,
+  Phone as PhoneIcon,
+  Mail as MailIcon,
+  MessageSquare as MessageSquareIcon,
+  ThumbsUp,
+  ThumbsDown,
+  Share,
+  MoreHorizontal,
+  MoreVertical,
+  ExternalLink as ExternalLinkIcon,
+  RefreshCw as RefreshCwIcon,
+  Search as SearchIcon,
+  Filter as FilterIcon,
+  Sliders,
+  Menu,
+  Home,
+  LayoutDashboard,
+  FolderTree,
+  FileCode,
+  FileJson,
+  FileMarkdown,
+  FileSpreadsheet as FileSpreadsheetIcon4,
+  FileText as FileTextIcon3,
+  FileVideo,
+  FileAudio,
+  FileImage,
+  FileArchive as FileArchiveIcon2,
+  FileKey as FileKeyIcon2,
+  FileLock as FileLockIcon2,
+  FileCheck as FileCheckIcon3,
+  FileX as FileXIcon2,
+  FileSearch as FileSearchIcon2,
+  FileClock,
+  FileUser,
+  FileCheck2,
+  FileX2,
+  FilePlus2,
+  FileMinus2,
+  FolderTree as FolderTreeIcon,
+  FolderPlus as FolderPlusIcon2,
+  FolderMinus,
+  FolderSearch,
+  FolderCheck,
+  FolderX,
+  FolderClock,
+  FolderUser,
+  FolderLock as FolderLockIcon2,
+  FolderKey,
+  FolderHeart,
+  FolderStar,
+  FolderCog,
+  FolderGit,
+  FolderCloud,
+  FolderDatabase,
+  FolderServer,
+  FolderCode,
+  FolderTerminal,
+  FolderGlobe,
+  FolderMap,
+  FolderPhone,
+  FolderMail,
+  FolderMessage,
+  FolderShare,
+  FolderMore,
+  FolderRefresh,
+  FolderSearch as FolderSearchIcon2,
+  FolderFilter,
+  FolderSliders,
+  FolderX as FolderXIcon3,
+  FolderCheck as FolderCheckIcon4,
+  FolderPlus as FolderPlusIcon3,
+  FolderMinus as FolderMinusIcon2,
+  FolderClock as FolderClockIcon2,
+  FolderUser as FolderUserIcon2,
+  FolderLock as FolderLockIcon3,
+  FolderKey as FolderKeyIcon3,
+  FolderHeart as FolderHeartIcon2,
+  FolderStar as FolderStarIcon2,
+  FolderCog as FolderCogIcon2,
+  FolderGit as FolderGitIcon2,
+  FolderCloud as FolderCloudIcon2,
+  FolderDatabase as FolderDatabaseIcon2,
+  FolderServer as FolderServerIcon2,
+  FolderCode as FolderCodeIcon2,
+  FolderTerminal as FolderTerminalIcon2,
+  FolderGlobe as FolderGlobeIcon2,
+  FolderMap as FolderMapIcon2,
+  FolderPhone as FolderPhoneIcon2,
+  FolderMail as FolderMailIcon2,
+  FolderMessage as FolderMessageIcon2,
+  FolderShare as FolderShareIcon2,
+  FolderMore as FolderMoreIcon2,
+  FolderRefresh as FolderRefreshIcon2,
+  DollarSign as DollarSignIcon,
+  Shield as ShieldIcon,
+  CreditCard as CreditCardIcon,
+  ShoppingBag as ShoppingBagIcon,
+  Loader2 as Loader2Icon,
+  RefreshCw as RefreshCwIcon2,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
+  ExternalLink as ExternalLinkIcon2,
+  Mail as MailIcon2,
+  Twitter as TwitterIcon2,
+  Linkedin as LinkedinIcon2,
+  Facebook as FacebookIcon2,
+  Instagram as InstagramIcon2,
+  Youtube as YoutubeIcon2,
+  Github as GithubIcon2,
+  MessageSquare as MessageSquareIcon2,
+  Globe as GlobeIcon2,
+  MapPin as MapPinIcon2,
+  Phone as PhoneIcon2,
+  User as UserIcon,
+  Settings as SettingsIcon2,
+  Bookmark as BookmarkIcon2,
+  Tag as TagIcon2,
+  SortAsc as SortAscIcon2,
+  SortDesc as SortDescIcon2,
+  Columns as ColumnsIcon2,
+  FileSpreadsheet as FileSpreadsheetIcon5,
+  Printer as PrinterIcon3,
+  Send as SendIcon2,
+  Archive as ArchiveIcon2,
+  Undo2 as Undo2Icon2,
+  Redo2 as Redo2Icon2,
+  ZoomIn as ZoomInIcon2,
+  ZoomOut as ZoomOutIcon2,
+  Maximize2 as Maximize2Icon2,
+  Minimize2 as Minimize2Icon2,
+  GripVertical as GripVerticalIcon2,
+  GripHorizontal as GripHorizontalIcon2,
+  AlignLeft as AlignLeftIcon2,
+  AlignCenter as AlignCenterIcon2,
+  AlignRight as AlignRightIcon2,
+  AlignJustify as AlignJustifyIcon2,
+  Bold as BoldIcon2,
+  Italic as ItalicIcon2,
+  Underline as UnderlineIcon2,
+  Strikethrough as StrikethroughIcon2,
+  List as ListIcon3,
+  ListOrdered as ListOrderedIcon2,
+  Quote as QuoteIcon2,
+  Code as CodeIcon3,
+  Link as LinkIcon3,
+  Image as ImageIcon5,
+  Video as VideoIcon4,
+  Music as MusicIcon4,
+  File as FileIcon2,
+  Folder as FolderIcon2,
+  FolderOpen as FolderOpenIcon2,
+  FolderPlus as FolderPlusIcon4,
+  FilePlus as FilePlusIcon2,
+  FileMinus as FileMinusIcon2,
+  FileCheck as FileCheckIcon5,
+  FileX as FileXIcon3,
+  FileSearch as FileSearchIcon3,
+  FileText as FileTextIcon4,
+  FileSpreadsheet as FileSpreadsheetIcon6,
+  Image as ImageIcon6,
+  Video as VideoIcon5,
+  Music as MusicIcon5,
+  FileArchive as FileArchiveIcon3,
+  FileKey as FileKeyIcon4,
+  FileLock as FileLockIcon4
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -177,6 +438,9 @@ interface Credential {
     slug: string;
     assessment_type: string;
     passing_percentage: number;
+    is_paid: boolean;
+    price: number;
+    currency: string;
     course: {
       title: string;
       slug: string;
@@ -187,6 +451,20 @@ interface Credential {
     passed: boolean;
   };
   verification_count: number;
+  // Payment info
+  purchase_id?: string;
+  amount_paid?: number;
+  currency?: string;
+  payment_status?: 'pending' | 'paid' | 'failed' | 'refunded';
+}
+
+interface Purchase {
+  id: string;
+  product_id: string;
+  amount: number;
+  currency: string;
+  status: 'pending' | 'completed' | 'failed' | 'refunded' | 'disputed';
+  created_at: string;
 }
 
 interface Stats {
@@ -198,6 +476,8 @@ interface Stats {
   professional: number;
   course: number;
   total_verifications: number;
+  total_paid_credentials: number;
+  total_spent: number;
 }
 
 // =============================================
@@ -249,16 +529,33 @@ const STATUS_CONFIG = {
   },
 };
 
+const PAYMENT_STATUS_CONFIG = {
+  paid: { label: 'Paid', icon: CheckCircle2, color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
+  pending: { label: 'Pending', icon: Clock, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
+  failed: { label: 'Failed', icon: XCircle, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
+  refunded: { label: 'Refunded', icon: ArrowUpRight, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
+};
+
 const SORT_OPTIONS = [
   { value: 'recent', label: 'Most Recent' },
   { value: 'oldest', label: 'Oldest First' },
   { value: 'title', label: 'Title' },
   { value: 'type', label: 'Type' },
+  { value: 'price', label: 'Price' },
 ];
 
 // =============================================
 // UTILITY FUNCTIONS
 // =============================================
+
+const formatCurrency = (amount: number, currency: string = 'USD'): string => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -290,16 +587,20 @@ function MyCredentialsContent() {
 
   // State
   const [credentials, setCredentials] = useState<Credential[]>([]);
+  const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [paymentFilter, setPaymentFilter] = useState('all');
   const [sortBy, setSortBy] = useState('recent');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showShareDialog, setShowShareDialog] = useState(false);
   const [selectedCredentialId, setSelectedCredentialId] = useState<string | null>(null);
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  const [selectedCredentialForPayment, setSelectedCredentialForPayment] = useState<Credential | null>(null);
 
   // ============================================
   // FETCH DATA
@@ -321,6 +622,9 @@ function MyCredentialsContent() {
             slug,
             assessment_type,
             passing_percentage,
+            is_paid,
+            price,
+            currency,
             academy_courses!left (
               title,
               slug
@@ -337,12 +641,27 @@ function MyCredentialsContent() {
 
       if (credentialsError) throw credentialsError;
 
-      // Process credentials
+      // 2. Fetch purchases to check payment status
+      const { data: purchasesData, error: purchasesError } = await supabase
+        .from('academy_purchases')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('status', 'completed')
+        .order('created_at', { ascending: false });
+
+      if (!purchasesError && purchasesData) {
+        setPurchases(purchasesData);
+      }
+
+      // 3. Process credentials with payment info
       const processedCredentials = credentialsData?.map((cred: any) => {
         const exam = cred.academy_exams;
         const course = exam?.academy_courses;
         const result = cred.academy_assessment_results;
         const verificationCount = cred.academy_credential_verifications?.[0]?.count || 0;
+
+        // Find purchase for this exam
+        const purchase = purchasesData?.find(p => p.product_id === exam?.id);
 
         return {
           ...cred,
@@ -352,12 +671,16 @@ function MyCredentialsContent() {
           },
           result: result || { percentage: 0, passed: false },
           verification_count: verificationCount,
+          purchase_id: purchase?.id || null,
+          amount_paid: purchase?.amount || null,
+          currency: purchase?.currency || exam?.currency || 'USD',
+          payment_status: purchase ? 'paid' : (exam?.is_paid ? 'pending' : 'not_required'),
         };
       }) || [];
 
       setCredentials(processedCredentials);
 
-      // 2. Calculate stats
+      // 4. Calculate stats
       const total = processedCredentials.length;
       const active = processedCredentials.filter((c: any) => c.status === 'active').length;
       const expired = processedCredentials.filter((c: any) => c.status === 'expired').length;
@@ -372,6 +695,9 @@ function MyCredentialsContent() {
         0
       );
 
+      const totalPaidCredentials = processedCredentials.filter((c: any) => c.payment_status === 'paid').length;
+      const totalSpent = purchasesData?.reduce((sum, p) => sum + (p.amount || 0), 0) || 0;
+
       setStats({
         total,
         active,
@@ -381,6 +707,8 @@ function MyCredentialsContent() {
         professional,
         course,
         total_verifications: totalVerifications,
+        total_paid_credentials: totalPaidCredentials,
+        total_spent: totalSpent,
       });
 
     } catch (error: any) {
@@ -407,6 +735,10 @@ function MyCredentialsContent() {
     return STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.active;
   };
 
+  const getPaymentStatusConfig = (status: string) => {
+    return PAYMENT_STATUS_CONFIG[status as keyof typeof PAYMENT_STATUS_CONFIG] || PAYMENT_STATUS_CONFIG.pending;
+  };
+
   const copyLink = async (credentialId: string) => {
     const url = `${window.location.origin}/academy/certificates/${credentialId}`;
     await navigator.clipboard.writeText(url);
@@ -418,6 +750,11 @@ function MyCredentialsContent() {
   const shareCredential = (credentialId: string) => {
     setSelectedCredentialId(credentialId);
     setShowShareDialog(true);
+  };
+
+  const viewPaymentDetails = (credential: Credential) => {
+    setSelectedCredentialForPayment(credential);
+    setShowPaymentDialog(true);
   };
 
   // ============================================
@@ -448,6 +785,17 @@ function MyCredentialsContent() {
       filtered = filtered.filter(c => c.status === statusFilter);
     }
 
+    // Payment filter
+    if (paymentFilter !== 'all') {
+      if (paymentFilter === 'paid') {
+        filtered = filtered.filter(c => c.payment_status === 'paid');
+      } else if (paymentFilter === 'unpaid') {
+        filtered = filtered.filter(c => c.payment_status === 'pending' || c.payment_status === 'not_required');
+      } else if (paymentFilter === 'free') {
+        filtered = filtered.filter(c => c.payment_status === 'not_required');
+      }
+    }
+
     // Sort
     switch (sortBy) {
       case 'recent':
@@ -465,12 +813,15 @@ function MyCredentialsContent() {
           return (order[a.credential_type as keyof typeof order] || 3) - (order[b.credential_type as keyof typeof order] || 3);
         });
         break;
+      case 'price':
+        filtered.sort((a, b) => (a.amount_paid || 0) - (b.amount_paid || 0));
+        break;
       default:
         break;
     }
 
     return filtered;
-  }, [credentials, searchQuery, typeFilter, statusFilter, sortBy]);
+  }, [credentials, searchQuery, typeFilter, statusFilter, paymentFilter, sortBy]);
 
   // ============================================
   // LOADING STATE
@@ -517,10 +868,10 @@ function MyCredentialsContent() {
         </div>
       </div>
 
-      {/* Stats */}
+      {/* Stats with Payment Stats */}
       {stats && (
         <div className="container mx-auto px-4 py-6 max-w-7xl">
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
             <StatCard
               label="Total"
               value={stats.total}
@@ -540,12 +891,6 @@ function MyCredentialsContent() {
               color="amber"
             />
             <StatCard
-              label="Revoked"
-              value={stats.revoked}
-              icon={X}
-              color="rose"
-            />
-            <StatCard
               label="Certifications"
               value={stats.certifications}
               icon={GraduationCap}
@@ -563,11 +908,23 @@ function MyCredentialsContent() {
               icon={Eye}
               color="blue"
             />
+            <StatCard
+              label="Paid Credentials"
+              value={stats.total_paid_credentials}
+              icon={CreditCard}
+              color="emerald"
+            />
+            <StatCard
+              label="Total Spent"
+              value={formatCurrency(stats.total_spent)}
+              icon={DollarSign}
+              color="rose"
+            />
           </div>
         </div>
       )}
 
-      {/* Filters */}
+      {/* Filters with Payment Filter */}
       <div className="container mx-auto px-4 pb-8 max-w-7xl">
         <div className="flex flex-col md:flex-row gap-4 mb-6">
           <div className="relative flex-1">
@@ -610,6 +967,18 @@ function MyCredentialsContent() {
                 <SelectItem value="active">Active</SelectItem>
                 <SelectItem value="expired">Expired</SelectItem>
                 <SelectItem value="revoked">Revoked</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={paymentFilter} onValueChange={setPaymentFilter}>
+              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+                <SelectValue placeholder="Payment" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="paid">Paid</SelectItem>
+                <SelectItem value="unpaid">Unpaid</SelectItem>
+                <SelectItem value="free">Free</SelectItem>
               </SelectContent>
             </Select>
 
@@ -667,6 +1036,7 @@ function MyCredentialsContent() {
                 setSearchQuery('');
                 setTypeFilter('all');
                 setStatusFilter('all');
+                setPaymentFilter('all');
                 setSortBy('recent');
               }}
               className="text-xs"
@@ -687,6 +1057,10 @@ function MyCredentialsContent() {
             {filteredCredentials.map((credential) => {
               const typeConfig = getTypeConfig(credential.credential_type);
               const statusConfig = getStatusConfig(credential.status);
+              const paymentConfig = getPaymentStatusConfig(credential.payment_status || 'pending');
+              const isPaid = credential.payment_status === 'paid';
+              const isFree = credential.payment_status === 'not_required';
+              const needsPayment = credential.exam?.is_paid && !isPaid && credential.payment_status !== 'not_required';
 
               if (viewMode === 'list') {
                 return (
@@ -695,8 +1069,13 @@ function MyCredentialsContent() {
                     credential={credential}
                     typeConfig={typeConfig}
                     statusConfig={statusConfig}
+                    paymentConfig={paymentConfig}
+                    isPaid={isPaid}
+                    isFree={isFree}
+                    needsPayment={needsPayment}
                     onCopyLink={copyLink}
                     onShare={shareCredential}
+                    onViewPayment={viewPaymentDetails}
                     copiedId={copiedId}
                   />
                 );
@@ -708,8 +1087,13 @@ function MyCredentialsContent() {
                   credential={credential}
                   typeConfig={typeConfig}
                   statusConfig={statusConfig}
+                  paymentConfig={paymentConfig}
+                  isPaid={isPaid}
+                  isFree={isFree}
+                  needsPayment={needsPayment}
                   onCopyLink={copyLink}
                   onShare={shareCredential}
+                  onViewPayment={viewPaymentDetails}
                   copiedId={copiedId}
                 />
               );
@@ -720,10 +1104,12 @@ function MyCredentialsContent() {
             searchQuery={searchQuery}
             typeFilter={typeFilter}
             statusFilter={statusFilter}
+            paymentFilter={paymentFilter}
             onClearFilters={() => {
               setSearchQuery('');
               setTypeFilter('all');
               setStatusFilter('all');
+              setPaymentFilter('all');
             }}
           />
         )}
@@ -758,6 +1144,11 @@ function MyCredentialsContent() {
                     <p className="text-xs text-muted-foreground font-mono mt-1">
                       {credential.credential_number}
                     </p>
+                    {credential.payment_status === 'paid' && (
+                      <Badge className="mt-2 bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[10px]">
+                        ✅ Paid Credential
+                      </Badge>
+                    )}
                   </div>
 
                   <div className="flex flex-col gap-2">
@@ -822,6 +1213,91 @@ function MyCredentialsContent() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Payment Details Dialog */}
+      <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
+              <CreditCard className="h-5 w-5 text-primary" />
+              Payment Details
+            </DialogTitle>
+            <DialogDescription>
+              Payment information for this credential
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            {selectedCredentialForPayment && (
+              <>
+                <div className="p-4 bg-muted/20 rounded-xl border border-border/40">
+                  <p className="font-medium text-sm">{selectedCredentialForPayment.title}</p>
+                  <p className="text-xs text-muted-foreground font-mono mt-1">
+                    {selectedCredentialForPayment.credential_number}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="p-3 bg-muted/10 rounded-xl border border-border/30">
+                    <p className="text-xs text-muted-foreground">Status</p>
+                    <Badge className={selectedCredentialForPayment.payment_status === 'paid' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-amber-500/10 text-amber-500 border-amber-500/20'}>
+                      {selectedCredentialForPayment.payment_status === 'paid' ? '✅ Paid' : 
+                       selectedCredentialForPayment.payment_status === 'not_required' ? 'Free' : 'Pending'}
+                    </Badge>
+                  </div>
+                  <div className="p-3 bg-muted/10 rounded-xl border border-border/30">
+                    <p className="text-xs text-muted-foreground">Amount</p>
+                    <p className="font-bold text-amber-500">
+                      {selectedCredentialForPayment.amount_paid 
+                        ? formatCurrency(selectedCredentialForPayment.amount_paid, selectedCredentialForPayment.currency)
+                        : selectedCredentialForPayment.exam?.is_paid 
+                          ? formatCurrency(selectedCredentialForPayment.exam.price, selectedCredentialForPayment.exam.currency)
+                          : 'Free'}
+                    </p>
+                  </div>
+                </div>
+
+                {selectedCredentialForPayment.purchase_id && (
+                  <div className="p-3 bg-muted/10 rounded-xl border border-border/30">
+                    <p className="text-xs text-muted-foreground">Purchase ID</p>
+                    <p className="text-xs font-mono">{selectedCredentialForPayment.purchase_id}</p>
+                  </div>
+                )}
+
+                {selectedCredentialForPayment.exam?.is_paid && !selectedCredentialForPayment.purchase_id && (
+                  <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 flex items-start gap-2.5">
+                    <AlertCircle className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                    <div className="text-xs text-muted-foreground">
+                      <p className="font-medium text-amber-500">Payment Pending</p>
+                      <p className="leading-relaxed mt-0.5">
+                        This credential is for a premium assessment but payment hasn't been recorded yet.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {selectedCredentialForPayment.exam?.is_paid && selectedCredentialForPayment.purchase_id && (
+                  <div className="bg-emerald-500/5 p-4 rounded-xl border border-emerald-500/20 flex items-start gap-2.5">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                    <div className="text-xs text-muted-foreground">
+                      <p className="font-medium text-emerald-500">Payment Confirmed</p>
+                      <p className="leading-relaxed mt-0.5">
+                        This credential was earned through a paid assessment.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowPaymentDialog(false)} className="rounded-xl">
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -841,14 +1317,14 @@ function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
   };
 
   return (
-    <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-      <div className="flex items-center gap-3">
-        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClasses[color])}>
-          <Icon className="h-4 w-4" />
+    <Card className="p-3 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+      <div className="flex items-center gap-2">
+        <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center", colorClasses[color])}>
+          <Icon className="h-3.5 w-3.5" />
         </div>
-        <div>
-          <p className="text-2xl font-bold">{value}</p>
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
+        <div className="min-w-0">
+          <p className="text-lg font-bold truncate">{value}</p>
+          <p className="text-[8px] text-muted-foreground uppercase tracking-wider truncate">{label}</p>
         </div>
       </div>
     </Card>
@@ -859,8 +1335,13 @@ function CredentialGridItem({
   credential,
   typeConfig,
   statusConfig,
+  paymentConfig,
+  isPaid,
+  isFree,
+  needsPayment,
   onCopyLink,
   onShare,
+  onViewPayment,
   copiedId,
 }: any) {
   return (
@@ -886,33 +1367,23 @@ function CredentialGridItem({
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 rounded-lg"
-                    onClick={() => onCopyLink(credential.id)}
-                  >
-                    {copiedId === credential.id ? (
-                      <Check className="h-4 w-4 text-emerald-500" />
-                    ) : (
-                      <Copy className="h-4 w-4" />
-                    )}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Copy link</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 rounded-lg"
-              onClick={() => onShare(credential.id)}
-            >
-              <Share2 className="h-4 w-4" />
-            </Button>
+            {isPaid && (
+              <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[10px]">
+                <CheckCircle2 className="h-3 w-3 mr-1" />
+                Paid
+              </Badge>
+            )}
+            {isFree && (
+              <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 text-[10px]">
+                Free
+              </Badge>
+            )}
+            {needsPayment && (
+              <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px] animate-pulse">
+                <Lock className="h-3 w-3 mr-1" />
+                Payment Pending
+              </Badge>
+            )}
           </div>
         </div>
       </div>
@@ -953,6 +1424,15 @@ function CredentialGridItem({
             <Eye className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="text-muted-foreground">{credential.verification_count || 0} verifications</span>
           </div>
+          {credential.amount_paid && (
+            <>
+              <div className="w-px h-4 bg-border" />
+              <div className="flex items-center gap-1 text-amber-500">
+                <DollarSign className="h-3.5 w-3.5" />
+                <span>{formatCurrency(credential.amount_paid, credential.currency)}</span>
+              </div>
+            </>
+          )}
         </div>
 
         {credential.exam?.course && (
@@ -973,9 +1453,29 @@ function CredentialGridItem({
             variant="outline"
             size="icon"
             className="h-10 w-10 rounded-xl"
-            onClick={() => window.open(`/academy/certificates/${credential.id}?print=true`, '_blank')}
+            onClick={() => onViewPayment(credential)}
           >
-            <Download className="h-4 w-4" />
+            <CreditCard className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-10 w-10 rounded-xl"
+            onClick={() => onCopyLink(credential.id)}
+          >
+            {copiedId === credential.id ? (
+              <Check className="h-4 w-4 text-emerald-500" />
+            ) : (
+              <Copy className="h-4 w-4" />
+            )}
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-10 w-10 rounded-xl"
+            onClick={() => onShare(credential.id)}
+          >
+            <Share2 className="h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -987,8 +1487,13 @@ function CredentialListItem({
   credential,
   typeConfig,
   statusConfig,
+  paymentConfig,
+  isPaid,
+  isFree,
+  needsPayment,
   onCopyLink,
   onShare,
+  onViewPayment,
   copiedId,
 }: any) {
   return (
@@ -1009,6 +1514,23 @@ function CredentialListItem({
               <statusConfig.icon className="h-3 w-3 mr-1" />
               {statusConfig.label}
             </Badge>
+            {isPaid && (
+              <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[10px]">
+                <CheckCircle2 className="h-3 w-3 mr-1" />
+                Paid
+              </Badge>
+            )}
+            {isFree && (
+              <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 text-[10px]">
+                Free
+              </Badge>
+            )}
+            {needsPayment && (
+              <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px] animate-pulse">
+                <Lock className="h-3 w-3 mr-1" />
+                Payment Pending
+              </Badge>
+            )}
           </div>
           <Link href={`/academy/certificates/${credential.id}`}>
             <h3 className="font-semibold hover:text-primary transition-colors mt-1">
@@ -1039,6 +1561,14 @@ function CredentialListItem({
               <Eye className="h-3.5 w-3.5" />
               {credential.verification_count || 0} verifications
             </span>
+            {credential.amount_paid && (
+              <>
+                <span>•</span>
+                <span className="text-amber-500">
+                  {formatCurrency(credential.amount_paid, credential.currency)}
+                </span>
+              </>
+            )}
             {credential.exam?.course && (
               <>
                 <span>•</span>
@@ -1062,6 +1592,14 @@ function CredentialListItem({
             variant="outline"
             size="icon"
             className="h-9 w-9 rounded-xl"
+            onClick={() => onViewPayment(credential)}
+          >
+            <CreditCard className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 rounded-xl"
             onClick={() => onCopyLink(credential.id)}
           >
             {copiedId === credential.id ? (
@@ -1078,22 +1616,14 @@ function CredentialListItem({
           >
             <Share2 className="h-4 w-4" />
           </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-9 w-9 rounded-xl"
-            onClick={() => window.open(`/academy/certificates/${credential.id}?print=true`, '_blank')}
-          >
-            <Download className="h-4 w-4" />
-          </Button>
         </div>
       </div>
     </Card>
   );
 }
 
-function EmptyState({ searchQuery, typeFilter, statusFilter, onClearFilters }: any) {
-  const hasFilters = searchQuery || typeFilter !== 'all' || statusFilter !== 'all';
+function EmptyState({ searchQuery, typeFilter, statusFilter, paymentFilter, onClearFilters }: any) {
+  const hasFilters = searchQuery || typeFilter !== 'all' || statusFilter !== 'all' || paymentFilter !== 'all';
 
   return (
     <Card className="p-12 text-center bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
@@ -1144,14 +1674,15 @@ function MyCredentialsSkeleton() {
           </div>
           <Skeleton className="h-10 w-32 rounded-xl" />
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 mt-6">
-          {[...Array(7)].map((_, i) => (
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 mt-6">
+          {[...Array(8)].map((_, i) => (
             <Skeleton key={i} className="h-20 rounded-2xl" />
           ))}
         </div>
         <div className="mt-6">
           <div className="flex flex-col md:flex-row gap-4">
             <Skeleton className="h-10 flex-1 rounded-xl" />
+            <Skeleton className="h-10 w-32 rounded-xl" />
             <Skeleton className="h-10 w-32 rounded-xl" />
             <Skeleton className="h-10 w-32 rounded-xl" />
             <Skeleton className="h-10 w-32 rounded-xl" />
