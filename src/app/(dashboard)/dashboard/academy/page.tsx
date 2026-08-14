@@ -96,7 +96,283 @@ import {
   Coffee,
   Target as TargetIcon,
   Users as UsersIcon,
-  Award as AwardIcon
+  Award as AwardIcon,
+  DollarSign,
+  Shield,
+  CreditCard,
+  ShoppingBag,
+  Loader2,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Mail,
+  Twitter,
+  Linkedin,
+  Facebook,
+  Instagram,
+  Youtube,
+  Github,
+  MessageSquare,
+  Globe,
+  MapPin,
+  Phone,
+  User,
+  Settings as SettingsIcon,
+  Bookmark as BookmarkIcon,
+  Tag as TagIcon,
+  SortAsc as SortAscIcon,
+  SortDesc as SortDescIcon,
+  Columns as ColumnsIcon,
+  FileSpreadsheet as FileSpreadsheetIcon2,
+  Printer as PrinterIcon,
+  Send as SendIcon,
+  Archive as ArchiveIcon,
+  Undo2 as Undo2Icon,
+  Redo2 as Redo2Icon,
+  ZoomIn as ZoomInIcon,
+  ZoomOut as ZoomOutIcon,
+  Maximize2 as Maximize2Icon,
+  Minimize2 as Minimize2Icon,
+  GripVertical as GripVerticalIcon,
+  GripHorizontal as GripHorizontalIcon,
+  AlignLeft as AlignLeftIcon,
+  AlignCenter as AlignCenterIcon,
+  AlignRight as AlignRightIcon,
+  AlignJustify as AlignJustifyIcon,
+  Bold as BoldIcon,
+  Italic as ItalicIcon,
+  Underline as UnderlineIcon,
+  Strikethrough as StrikethroughIcon,
+  List as ListIcon2,
+  ListOrdered as ListOrderedIcon,
+  Quote as QuoteIcon,
+  Code as CodeIcon2,
+  Link as LinkIcon2,
+  Image as ImageIcon3,
+  Video as VideoIcon2,
+  Music as MusicIcon2,
+  File as FileIcon,
+  Folder as FolderIcon,
+  FolderOpen as FolderOpenIcon,
+  FolderPlus as FolderPlusIcon,
+  FilePlus as FilePlusIcon,
+  FileMinus as FileMinusIcon,
+  FileCheck as FileCheckIcon2,
+  FileX as FileXIcon,
+  FileSearch as FileSearchIcon,
+  FileText as FileTextIcon2,
+  FileSpreadsheet as FileSpreadsheetIcon3,
+  Image as ImageIcon4,
+  Video as VideoIcon3,
+  Music as MusicIcon3,
+  FileArchive as FileArchiveIcon,
+  FileKey as FileKeyIcon,
+  FileLock as FileLockIcon,
+  Pause,
+  XCircle,
+  Circle,
+  FilterX,
+  HelpCircle,
+  X,
+  AlertTriangle,
+  Check,
+  Copy,
+  Share2,
+  Download,
+  Trash2,
+  Edit,
+  MoreVertical,
+  MoreHorizontal,
+  PlusCircle,
+  MinusCircle,
+  TrendingUp as TrendingUpIcon,
+  TrendingDown as TrendingDownIcon,
+  BarChart as BarChartIcon,
+  PieChart,
+  LineChart,
+  Activity as ActivityIcon,
+  Database,
+  Cloud,
+  Server,
+  Cpu,
+  Code,
+  Terminal,
+  GitBranch,
+  GitCommit,
+  GitPullRequest,
+  Github as GithubIcon,
+  Linkedin as LinkedinIcon,
+  Twitter as TwitterIcon,
+  Youtube as YoutubeIcon,
+  Instagram as InstagramIcon,
+  Facebook as FacebookIcon,
+  Globe as GlobeIcon,
+  MapPin as MapPinIcon,
+  Phone as PhoneIcon,
+  Mail as MailIcon,
+  MessageSquare as MessageSquareIcon,
+  ThumbsUp,
+  ThumbsDown,
+  Share,
+  MoreHorizontal as MoreHorizontalIcon,
+  MoreVertical as MoreVerticalIcon,
+  ExternalLink as ExternalLinkIcon,
+  RefreshCw as RefreshCwIcon,
+  Search as SearchIcon,
+  Filter as FilterIcon,
+  Sliders,
+  Menu,
+  Home,
+  LayoutDashboard,
+  FolderTree,
+  FileCode,
+  FileJson,
+  FileMarkdown,
+  FileSpreadsheet as FileSpreadsheetIcon4,
+  FileText as FileTextIcon3,
+  FileVideo,
+  FileAudio,
+  FileImage,
+  FileArchive as FileArchiveIcon2,
+  FileKey as FileKeyIcon2,
+  FileLock as FileLockIcon2,
+  FileCheck as FileCheckIcon3,
+  FileX as FileXIcon2,
+  FileSearch as FileSearchIcon2,
+  FileClock,
+  FileUser,
+  FileCheck2,
+  FileX2,
+  FilePlus2,
+  FileMinus2,
+  FolderTree as FolderTreeIcon,
+  FolderPlus as FolderPlusIcon2,
+  FolderMinus,
+  FolderSearch,
+  FolderCheck,
+  FolderX,
+  FolderClock,
+  FolderUser,
+  FolderLock as FolderLockIcon2,
+  FolderKey,
+  FolderHeart,
+  FolderStar,
+  FolderCog,
+  FolderGit,
+  FolderCloud,
+  FolderDatabase,
+  FolderServer,
+  FolderCode,
+  FolderTerminal,
+  FolderGlobe,
+  FolderMap,
+  FolderPhone,
+  FolderMail,
+  FolderMessage,
+  FolderShare,
+  FolderMore,
+  FolderRefresh,
+  FolderSearch as FolderSearchIcon2,
+  FolderFilter,
+  FolderSliders,
+  FolderX as FolderXIcon3,
+  FolderCheck as FolderCheckIcon4,
+  FolderPlus as FolderPlusIcon3,
+  FolderMinus as FolderMinusIcon2,
+  FolderClock as FolderClockIcon2,
+  FolderUser as FolderUserIcon2,
+  FolderLock as FolderLockIcon3,
+  FolderKey as FolderKeyIcon3,
+  FolderHeart as FolderHeartIcon2,
+  FolderStar as FolderStarIcon2,
+  FolderCog as FolderCogIcon2,
+  FolderGit as FolderGitIcon2,
+  FolderCloud as FolderCloudIcon2,
+  FolderDatabase as FolderDatabaseIcon2,
+  FolderServer as FolderServerIcon2,
+  FolderCode as FolderCodeIcon2,
+  FolderTerminal as FolderTerminalIcon2,
+  FolderGlobe as FolderGlobeIcon2,
+  FolderMap as FolderMapIcon2,
+  FolderPhone as FolderPhoneIcon2,
+  FolderMail as FolderMailIcon2,
+  FolderMessage as FolderMessageIcon2,
+  FolderShare as FolderShareIcon2,
+  FolderMore as FolderMoreIcon2,
+  FolderRefresh as FolderRefreshIcon2,
+  DollarSign as DollarSignIcon,
+  Shield as ShieldIcon,
+  CreditCard as CreditCardIcon,
+  ShoppingBag as ShoppingBagIcon,
+  Loader2 as Loader2Icon,
+  RefreshCw as RefreshCwIcon2,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
+  ExternalLink as ExternalLinkIcon2,
+  Mail as MailIcon2,
+  Twitter as TwitterIcon2,
+  Linkedin as LinkedinIcon2,
+  Facebook as FacebookIcon2,
+  Instagram as InstagramIcon2,
+  Youtube as YoutubeIcon2,
+  Github as GithubIcon2,
+  MessageSquare as MessageSquareIcon2,
+  Globe as GlobeIcon2,
+  MapPin as MapPinIcon2,
+  Phone as PhoneIcon2,
+  User as UserIcon,
+  Settings as SettingsIcon2,
+  Bookmark as BookmarkIcon2,
+  Tag as TagIcon2,
+  SortAsc as SortAscIcon2,
+  SortDesc as SortDescIcon2,
+  Columns as ColumnsIcon2,
+  FileSpreadsheet as FileSpreadsheetIcon5,
+  Printer as PrinterIcon2,
+  Send as SendIcon2,
+  Archive as ArchiveIcon2,
+  Undo2 as Undo2Icon2,
+  Redo2 as Redo2Icon2,
+  ZoomIn as ZoomInIcon2,
+  ZoomOut as ZoomOutIcon2,
+  Maximize2 as Maximize2Icon2,
+  Minimize2 as Minimize2Icon2,
+  GripVertical as GripVerticalIcon2,
+  GripHorizontal as GripHorizontalIcon2,
+  AlignLeft as AlignLeftIcon2,
+  AlignCenter as AlignCenterIcon2,
+  AlignRight as AlignRightIcon2,
+  AlignJustify as AlignJustifyIcon2,
+  Bold as BoldIcon2,
+  Italic as ItalicIcon2,
+  Underline as UnderlineIcon2,
+  Strikethrough as StrikethroughIcon2,
+  List as ListIcon3,
+  ListOrdered as ListOrderedIcon2,
+  Quote as QuoteIcon2,
+  Code as CodeIcon3,
+  Link as LinkIcon3,
+  Image as ImageIcon5,
+  Video as VideoIcon4,
+  Music as MusicIcon4,
+  File as FileIcon2,
+  Folder as FolderIcon2,
+  FolderOpen as FolderOpenIcon2,
+  FolderPlus as FolderPlusIcon4,
+  FilePlus as FilePlusIcon2,
+  FileMinus as FileMinusIcon2,
+  FileCheck as FileCheckIcon5,
+  FileX as FileXIcon3,
+  FileSearch as FileSearchIcon3,
+  FileText as FileTextIcon4,
+  FileSpreadsheet as FileSpreadsheetIcon6,
+  Image as ImageIcon6,
+  Video as VideoIcon5,
+  Music as MusicIcon5,
+  FileArchive as FileArchiveIcon3,
+  FileKey as FileKeyIcon4,
+  FileLock as FileLockIcon4
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -150,6 +426,8 @@ interface Course {
   lessons_count: number;
   enrolled_count: number;
   rating: number;
+  price: number;
+  currency: string;
 }
 
 interface Enrollment {
@@ -161,6 +439,8 @@ interface Enrollment {
   enrolled_at: string;
   completed_at: string | null;
   expires_at: string | null;
+  payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
+  amount_paid: number;
 }
 
 interface CourseProgress {
@@ -177,6 +457,9 @@ interface Assessment {
   slug: string;
   assessment_type: 'practice' | 'course' | 'professional' | 'certification';
   passing_percentage: number;
+  is_paid: boolean;
+  price: number;
+  currency: string;
 }
 
 interface AssessmentAttempt {
@@ -187,6 +470,7 @@ interface AssessmentAttempt {
     percentage: number;
     passed: boolean;
   };
+  payment_status?: string;
 }
 
 interface Credential {
@@ -205,6 +489,27 @@ interface Skill {
   verification_status: 'unverified' | 'verified' | 'certified';
 }
 
+interface Purchase {
+  id: string;
+  product_id: string;
+  amount: number;
+  currency: string;
+  status: 'pending' | 'completed' | 'failed' | 'refunded' | 'disputed';
+  created_at: string;
+  product_type?: 'course' | 'exam' | 'subscription_plan' | 'bundle';
+}
+
+interface Subscription {
+  id: string;
+  subscription_plan_id: string;
+  status: 'active' | 'cancelled' | 'expired' | 'past_due' | 'paused';
+  started_at: string;
+  expires_at: string | null;
+  assessments_used_this_month: number;
+  assessments_limit: number;
+  plan_name?: string;
+}
+
 interface Stats {
   total_courses: number;
   total_enrollments: number;
@@ -216,6 +521,13 @@ interface Stats {
   avg_score: number;
   total_practice_sessions: number;
   avg_practice_score: number;
+  // Payment stats
+  total_spent: number;
+  total_purchases: number;
+  has_active_subscription: boolean;
+  subscription_status: string | null;
+  subscription_attempts_remaining: number;
+  subscription_attempts_limit: number;
 }
 
 // =============================================
@@ -236,9 +548,33 @@ const SKILL_LEVELS = {
   expert: { label: 'Expert', emoji: '🏆', color: 'bg-purple-500/10 text-purple-500 border-purple-500/20' },
 };
 
+const SUBSCRIPTION_STATUS_CONFIG = {
+  active: { label: 'Active', icon: CheckCircle2, color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
+  cancelled: { label: 'Cancelled', icon: X, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
+  expired: { label: 'Expired', icon: Clock, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
+  past_due: { label: 'Past Due', icon: AlertCircle, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
+  paused: { label: 'Paused', icon: Pause, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
+};
+
+const PAYMENT_STATUS_CONFIG = {
+  paid: { label: 'Paid', icon: CheckCircle2, color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
+  pending: { label: 'Pending', icon: Clock, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
+  failed: { label: 'Failed', icon: XCircle, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
+  refunded: { label: 'Refunded', icon: ArrowUpRight, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
+};
+
 // =============================================
 // UTILITY FUNCTIONS
 // =============================================
+
+const formatCurrency = (amount: number, currency: string = 'USD'): string => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-US', {
@@ -282,9 +618,12 @@ function AcademyDashboardContent() {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [assessmentAttempts, setAssessmentAttempts] = useState<AssessmentAttempt[]>([]);
   const [assessments, setAssessments] = useState<Record<string, Assessment>>({});
+  const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'courses' | 'skills' | 'credentials'>('overview');
+  const [showPurchaseHistory, setShowPurchaseHistory] = useState(false);
 
   // ============================================
   // FETCH DATA
@@ -322,7 +661,7 @@ function AcademyDashboardContent() {
         }
       }
 
-      // 3. Fetch course progress (lessons completed)
+      // 3. Fetch course progress
       if (courseIds.length > 0) {
         const { data: progressData, error: progressError } = await supabase
           .from('academy_lesson_progress')
@@ -330,10 +669,8 @@ function AcademyDashboardContent() {
           .eq('user_id', user.id);
 
         if (!progressError && progressData) {
-          // Calculate progress per course
           const progressMap: Record<string, { total: number; completed: number }> = {};
           
-          // Get total lessons per course
           const { data: lessonsData } = await supabase
             .from('academy_lessons')
             .select('id, module_id')
@@ -347,7 +684,6 @@ function AcademyDashboardContent() {
 
           if (lessonsData) {
             lessonsData.forEach((lesson: any) => {
-              // Find which course this lesson belongs to
               const moduleId = lesson.module_id;
               const courseId = courseIds.find(cid => 
                 (enrollmentsData || []).some(e => e.course_id === cid)
@@ -361,11 +697,8 @@ function AcademyDashboardContent() {
             });
           }
 
-          // Count completed lessons
           (progressData || []).forEach((p: any) => {
             if (p.is_completed) {
-              // Find course for this lesson
-              // Simplified: use enrollment course IDs
               courseIds.forEach(cid => {
                 if (!progressMap[cid]) {
                   progressMap[cid] = { total: 0, completed: 0 };
@@ -444,12 +777,11 @@ function AcademyDashboardContent() {
         }));
         setAssessmentAttempts(formattedAttempts);
 
-        // Get assessment details
         const examIds = attemptsData.map(a => a.exam_id).filter((id, i, arr) => arr.indexOf(id) === i);
         if (examIds.length > 0) {
           const { data: examsData } = await supabase
             .from('academy_exams')
-            .select('id, title, slug, assessment_type, passing_percentage')
+            .select('id, title, slug, assessment_type, passing_percentage, is_paid, price, currency')
             .in('id', examIds);
 
           if (examsData) {
@@ -462,7 +794,38 @@ function AcademyDashboardContent() {
         }
       }
 
-      // 7. Calculate stats
+      // 7. Fetch purchases
+      const { data: purchasesData, error: purchasesError } = await supabase
+        .from('academy_purchases')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (!purchasesError && purchasesData) {
+        setPurchases(purchasesData);
+      }
+
+      // 8. Fetch subscription
+      const { data: subscriptionData, error: subscriptionError } = await supabase
+        .from('academy_subscriptions')
+        .select(`
+          *,
+          academy_subscription_plans!subscription_plan_id (
+            name
+          )
+        `)
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        .single();
+
+      if (!subscriptionError && subscriptionData) {
+        setSubscription({
+          ...subscriptionData,
+          plan_name: subscriptionData.academy_subscription_plans?.name || 'Premium Plan',
+        });
+      }
+
+      // 9. Calculate stats
       const totalEnrollments = enrollmentsData?.length || 0;
       const activeEnrollments = enrollmentsData?.filter(e => e.status === 'active').length || 0;
       const completedCourses = enrollmentsData?.filter(e => e.status === 'completed').length || 0;
@@ -479,6 +842,8 @@ function AcademyDashboardContent() {
         ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) 
         : 0;
 
+      const totalSpent = purchasesData?.reduce((sum, p) => sum + (p.amount || 0), 0) || 0;
+
       setStats({
         total_courses: courseIds.length,
         total_enrollments: totalEnrollments,
@@ -490,6 +855,14 @@ function AcademyDashboardContent() {
         avg_score: avgScore,
         total_practice_sessions: 0,
         avg_practice_score: 0,
+        total_spent: totalSpent,
+        total_purchases: purchasesData?.length || 0,
+        has_active_subscription: !!subscriptionData,
+        subscription_status: subscriptionData?.status || null,
+        subscription_attempts_remaining: subscriptionData 
+          ? (subscriptionData.assessments_limit - subscriptionData.assessments_used_this_month) 
+          : 0,
+        subscription_attempts_limit: subscriptionData?.assessments_limit || 0,
       });
 
     } catch (error: any) {
@@ -518,7 +891,7 @@ function AcademyDashboardContent() {
     return enrollments.find(e => e.course_id === courseId);
   };
 
-  const getDaysRemaining = (courseId: string) => {
+  const getDaysRemainingForCourse = (courseId: string) => {
     const enrollment = getEnrollment(courseId);
     if (!enrollment?.expires_at) return null;
     return getDaysRemaining(enrollment.expires_at);
@@ -530,6 +903,24 @@ function AcademyDashboardContent() {
 
   const getSkillLevelConfig = (level: string) => {
     return SKILL_LEVELS[level as keyof typeof SKILL_LEVELS] || SKILL_LEVELS.beginner;
+  };
+
+  const getPaymentStatusConfig = (status: string) => {
+    return PAYMENT_STATUS_CONFIG[status as keyof typeof PAYMENT_STATUS_CONFIG] || PAYMENT_STATUS_CONFIG.pending;
+  };
+
+  const getSubscriptionStatusConfig = (status: string | null) => {
+    if (!status) return { label: 'None', icon: XCircle, color: 'bg-muted/10 text-muted-foreground border-border/20' };
+    return SUBSCRIPTION_STATUS_CONFIG[status as keyof typeof SUBSCRIPTION_STATUS_CONFIG] || SUBSCRIPTION_STATUS_CONFIG.expired;
+  };
+
+  const isCoursePaid = (course: Course) => {
+    return !course.is_free && course.price > 0;
+  };
+
+  const hasUserPaidForCourse = (courseId: string) => {
+    const purchase = purchases.find(p => p.product_id === courseId);
+    return purchase && purchase.status === 'completed';
   };
 
   // ============================================
@@ -544,6 +935,8 @@ function AcademyDashboardContent() {
   // MAIN RENDER
   // ============================================
 
+  const subscriptionStatusConfig = getSubscriptionStatusConfig(stats?.subscription_status || null);
+
   return (
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
@@ -554,7 +947,7 @@ function AcademyDashboardContent() {
       </div>
 
       {/* Header */}
-      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl">
+      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl sticky top-0 z-10">
         <div className="container mx-auto px-4 py-6 max-w-7xl">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -575,10 +968,10 @@ function AcademyDashboardContent() {
         </div>
       </div>
 
-      {/* Stats */}
+      {/* Stats with Payment Stats */}
       {stats && (
         <div className="container mx-auto px-4 py-6 max-w-7xl">
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
             <StatCard
               label="Active Courses"
               value={stats.active_enrollments}
@@ -615,7 +1008,82 @@ function AcademyDashboardContent() {
               icon={Star}
               color="amber"
             />
+            <StatCard
+              label="Purchases"
+              value={stats.total_purchases}
+              icon={ShoppingBag}
+              color="indigo"
+            />
+            <StatCard
+              label="Total Spent"
+              value={formatCurrency(stats.total_spent)}
+              icon={CreditCard}
+              color="rose"
+            />
           </div>
+
+          {/* Subscription Status */}
+          {stats.has_active_subscription && (
+            <Card className="mt-4 p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className={cn("h-10 w-10 rounded-lg flex items-center justify-center", subscriptionStatusConfig.color)}>
+                    <subscriptionStatusConfig.icon className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-semibold">Subscription: {subscription?.plan_name || 'Premium'}</h4>
+                      <Badge className={subscriptionStatusConfig.color}>
+                        {subscriptionStatusConfig.label}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {stats.subscription_attempts_remaining > 0 ? (
+                        <>Assessments remaining: <span className="font-medium text-foreground">{stats.subscription_attempts_remaining} / {stats.subscription_attempts_limit}</span></>
+                      ) : (
+                        <span className="text-amber-500">No assessments remaining this month</span>
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {subscription?.expires_at && (
+                    <span className="text-xs text-muted-foreground">
+                      Renews: {formatDate(subscription.expires_at)}
+                    </span>
+                  )}
+                  <Button variant="outline" size="sm" className="rounded-xl">
+                    Manage
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {/* No Subscription - Upgrade CTA */}
+          {!stats.has_active_subscription && stats.total_purchases > 0 && (
+            <Card className="mt-4 p-4 bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20 rounded-2xl">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-lg bg-amber-500/10 flex items-center justify-center">
+                    <Crown className="h-5 w-5 text-amber-500" />
+                  </div>
+                  <div>
+                    <h4 className="font-semibold">Upgrade to Premium</h4>
+                    <p className="text-xs text-muted-foreground">
+                      Get unlimited assessments and exclusive content
+                    </p>
+                  </div>
+                </div>
+                <Link href="/academy/subscriptions">
+                  <Button size="sm" className="rounded-xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500">
+                    <Crown className="h-4 w-4" />
+                    Subscribe Now
+                  </Button>
+                </Link>
+              </div>
+            </Card>
+          )}
         </div>
       )}
 
@@ -665,8 +1133,10 @@ function AcademyDashboardContent() {
                   const course = courseDetails[enrollment.course_id];
                   if (!course) return null;
                   const progress = getCourseProgress(enrollment.course_id);
-                  const daysLeft = getDaysRemaining(enrollment.course_id);
+                  const daysLeft = getDaysRemainingForCourse(enrollment.course_id);
                   const difficulty = getDifficultyConfig(course.difficulty);
+                  const isPaid = isCoursePaid(course);
+                  const hasPaid = hasUserPaidForCourse(course.id);
 
                   return (
                     <RecentCourseCard
@@ -676,6 +1146,8 @@ function AcademyDashboardContent() {
                       progress={progress}
                       daysLeft={daysLeft}
                       difficulty={difficulty}
+                      isPaid={isPaid}
+                      hasPaid={hasPaid}
                     />
                   );
                 })}
@@ -718,6 +1190,42 @@ function AcademyDashboardContent() {
                   </Card>
                 )}
 
+                {/* Purchase History Summary */}
+                {purchases.length > 0 && (
+                  <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+                    <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
+                      <CreditCard className="h-4 w-4 text-muted-foreground" />
+                      Purchase History
+                    </h4>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Total purchases</span>
+                        <span className="font-medium">{purchases.length}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Total spent</span>
+                        <span className="font-medium text-amber-500">
+                          {formatCurrency(stats?.total_spent || 0)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Last purchase</span>
+                        <span className="font-medium text-xs">
+                          {purchases.length > 0 ? formatDate(purchases[0].created_at) : 'N/A'}
+                        </span>
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full mt-2 text-xs"
+                      onClick={() => setShowPurchaseHistory(true)}
+                    >
+                      View all purchases →
+                    </Button>
+                  </Card>
+                )}
+
                 {/* Quick Stats */}
                 <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
                   <h4 className="font-medium text-sm mb-3">Quick Stats</h4>
@@ -746,6 +1254,19 @@ function AcademyDashboardContent() {
                         {skills.filter(s => s.verification_status === 'verified' || s.verification_status === 'certified').length}
                       </span>
                     </div>
+                    <Separator className="my-1" />
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Total spent</span>
+                      <span className="font-medium text-amber-500">
+                        {formatCurrency(stats?.total_spent || 0)}
+                      </span>
+                    </div>
+                    {stats?.has_active_subscription && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Subscription</span>
+                        <span className="font-medium text-emerald-500">Active ✅</span>
+                      </div>
+                    )}
                   </div>
                 </Card>
               </div>
@@ -759,17 +1280,23 @@ function AcademyDashboardContent() {
                 const course = courseDetails[enrollment.course_id];
                 if (!course) return null;
                 const progress = getCourseProgress(enrollment.course_id);
-                const daysLeft = getDaysRemaining(enrollment.course_id);
+                const daysLeft = getDaysRemainingForCourse(enrollment.course_id);
                 const difficulty = getDifficultyConfig(course.difficulty);
+                const isPaid = isCoursePaid(course);
+                const hasPaid = hasUserPaidForCourse(course.id);
+                const needsPayment = isPaid && !hasPaid && enrollment.payment_status !== 'paid';
 
                 return (
-                  <CourseCard
+                  <DashboardCourseCard
                     key={enrollment.id}
                     course={course}
                     enrollment={enrollment}
                     progress={progress}
                     daysLeft={daysLeft}
                     difficulty={difficulty}
+                    isPaid={isPaid}
+                    hasPaid={hasPaid}
+                    needsPayment={needsPayment}
                   />
                 );
               })}
@@ -826,6 +1353,68 @@ function AcademyDashboardContent() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Purchase History Dialog */}
+      <Dialog open={showPurchaseHistory} onOpenChange={setShowPurchaseHistory}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
+              <CreditCard className="h-5 w-5 text-primary" />
+              Purchase History
+            </DialogTitle>
+            <DialogDescription>
+              All your academy purchases and transactions
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            {purchases.length > 0 ? (
+              purchases.map((purchase) => {
+                const statusConfig = getPaymentStatusConfig(purchase.status);
+                return (
+                  <div
+                    key={purchase.id}
+                    className="flex items-center justify-between p-4 bg-muted/20 rounded-xl border border-border/30"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={cn("h-10 w-10 rounded-lg flex items-center justify-center", statusConfig.color)}>
+                        <statusConfig.icon className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-sm">
+                          {purchase.product_type || 'Product'} Purchase
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatDate(purchase.created_at)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-bold text-amber-500">
+                        {formatCurrency(purchase.amount, purchase.currency)}
+                      </p>
+                      <Badge className={statusConfig.color}>
+                        {statusConfig.label}
+                      </Badge>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <ShoppingBag className="h-12 w-12 mx-auto mb-3 text-muted-foreground/30" />
+                <p>No purchases yet</p>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowPurchaseHistory(false)} className="rounded-xl">
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -841,24 +1430,28 @@ function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
     blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
     purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
+    indigo: 'bg-indigo-500/5 text-indigo-500 border-indigo-500/20',
+    rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
   };
 
   return (
-    <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-      <div className="flex items-center gap-3">
-        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClasses[color])}>
-          <Icon className="h-4 w-4" />
+    <Card className="p-3 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+      <div className="flex items-center gap-2">
+        <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center", colorClasses[color])}>
+          <Icon className="h-3.5 w-3.5" />
         </div>
-        <div>
-          <p className="text-2xl font-bold">{value}</p>
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
+        <div className="min-w-0">
+          <p className="text-lg font-bold truncate">{value}</p>
+          <p className="text-[8px] text-muted-foreground uppercase tracking-wider truncate">{label}</p>
         </div>
       </div>
     </Card>
   );
 }
 
-function RecentCourseCard({ course, enrollment, progress, daysLeft, difficulty }: any) {
+function RecentCourseCard({ course, enrollment, progress, daysLeft, difficulty, isPaid, hasPaid }: any) {
+  const needsPayment = isPaid && !hasPaid && enrollment.payment_status !== 'paid';
+
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
       <div className="flex items-center gap-4">
@@ -875,7 +1468,7 @@ function RecentCourseCard({ course, enrollment, progress, daysLeft, difficulty }
               {course.title}
             </h4>
           </Link>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
             <Badge className={cn('text-[10px] font-medium border-0', difficulty.color)}>
               {difficulty.emoji} {difficulty.label}
             </Badge>
@@ -883,11 +1476,22 @@ function RecentCourseCard({ course, enrollment, progress, daysLeft, difficulty }
             <span>{course.estimated_duration || 0} min</span>
             <span>•</span>
             <span>{enrollment.status === 'completed' ? '✅ Completed' : `${progress?.progress || 0}% complete`}</span>
+            {isPaid && !needsPayment && (
+              <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[10px]">
+                ✅ Paid
+              </Badge>
+            )}
+            {needsPayment && (
+              <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px] animate-pulse">
+                <Lock className="h-3 w-3 mr-1" />
+                Payment Required
+              </Badge>
+            )}
           </div>
         </div>
         <Link href={`/academy/courses/${course.slug}/learn`}>
-          <Button variant="ghost" size="sm" className="rounded-xl">
-            {enrollment.status === 'completed' ? 'Review' : 'Continue'}
+          <Button variant="ghost" size="sm" className="rounded-xl" disabled={needsPayment}>
+            {needsPayment ? 'Unlock' : enrollment.status === 'completed' ? 'Review' : 'Continue'}
             <ArrowUpRight className="h-3 w-3 ml-1" />
           </Button>
         </Link>
@@ -896,7 +1500,7 @@ function RecentCourseCard({ course, enrollment, progress, daysLeft, difficulty }
   );
 }
 
-function CourseCard({ course, enrollment, progress, daysLeft, difficulty }: any) {
+function DashboardCourseCard({ course, enrollment, progress, daysLeft, difficulty, isPaid, hasPaid, needsPayment }: any) {
   return (
     <Card className="overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
       <div className="relative h-32 bg-gradient-to-br from-primary/10 to-primary/5">
@@ -911,7 +1515,13 @@ function CourseCard({ course, enrollment, progress, daysLeft, difficulty }: any)
             Completed
           </Badge>
         )}
-        {daysLeft !== null && daysLeft <= 7 && daysLeft > 0 && enrollment.status !== 'completed' && (
+        {needsPayment && (
+          <Badge className="absolute top-2 right-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 animate-pulse">
+            <Lock className="h-3 w-3 mr-1" />
+            Premium
+          </Badge>
+        )}
+        {daysLeft !== null && daysLeft <= 7 && daysLeft > 0 && enrollment.status !== 'completed' && !needsPayment && (
           <Badge className="absolute bottom-2 right-2 bg-gradient-to-r from-amber-500 to-red-500 text-white border-0 text-[10px] animate-pulse">
             <Clock className="h-3 w-3 mr-1" />
             {daysLeft} days left
@@ -922,6 +1532,11 @@ function CourseCard({ course, enrollment, progress, daysLeft, difficulty }: any)
             {difficulty.emoji} {difficulty.label}
           </Badge>
         </div>
+        {isPaid && !needsPayment && (
+          <Badge className="absolute top-2 left-2 bg-emerald-500/90 text-white border-0 text-[10px]">
+            ✅ Paid
+          </Badge>
+        )}
       </div>
       <div className="p-4">
         <Link href={`/academy/courses/${course.slug}`}>
@@ -935,21 +1550,28 @@ function CourseCard({ course, enrollment, progress, daysLeft, difficulty }: any)
         <div className="mt-3">
           <div className="flex justify-between text-xs mb-1">
             <span className="text-muted-foreground">Progress</span>
-            <span className="font-medium">{progress?.progress || 0}%</span>
+            <span className="font-medium">{needsPayment ? '🔒 Locked' : `${progress?.progress || 0}%`}</span>
           </div>
-          <Progress value={progress?.progress || 0} className="h-1.5 bg-muted/30" />
+          <Progress value={needsPayment ? 0 : progress?.progress || 0} className="h-1.5 bg-muted/30" />
         </div>
         <div className="flex items-center justify-between mt-3">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <BookOpen className="h-3 w-3" />
             <span>{progress?.completed_lessons || 0}/{progress?.total_lessons || 0} lessons</span>
           </div>
-          <Link href={`/academy/courses/${course.slug}/learn`}>
-            <Button variant="ghost" size="sm" className="h-8 rounded-xl text-xs">
-              {enrollment.status === 'completed' ? 'Review' : 'Continue'}
-              <ArrowUpRight className="h-3 w-3 ml-1" />
+          {needsPayment ? (
+            <Button size="sm" className="h-8 rounded-xl text-xs bg-gradient-to-r from-amber-500 to-orange-500">
+              <Lock className="h-3 w-3 mr-1" />
+              Unlock
             </Button>
-          </Link>
+          ) : (
+            <Link href={`/academy/courses/${course.slug}/learn`}>
+              <Button variant="ghost" size="sm" className="h-8 rounded-xl text-xs">
+                {enrollment.status === 'completed' ? 'Review' : 'Continue'}
+                <ArrowUpRight className="h-3 w-3 ml-1" />
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
     </Card>
@@ -1046,8 +1668,8 @@ function DashboardSkeleton() {
           </div>
           <Skeleton className="h-10 w-32 rounded-xl" />
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mt-6">
-          {[...Array(6)].map((_, i) => (
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 mt-6">
+          {[...Array(8)].map((_, i) => (
             <Skeleton key={i} className="h-20 rounded-2xl" />
           ))}
         </div>
