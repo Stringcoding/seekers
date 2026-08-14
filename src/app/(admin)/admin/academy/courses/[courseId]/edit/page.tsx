@@ -80,7 +80,14 @@ import {
   FileArchive as FileArchiveIcon,
   FileKey as FileKeyIcon,
   FileLock as FileLockIcon,
-  RefreshCw
+  RefreshCw,
+  CreditCard,
+  DollarSign,
+  Shield,
+  HelpCircle,
+  AlertTriangle,
+  Copy,
+  CheckCircle2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -111,6 +118,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -139,6 +148,10 @@ interface CourseFormData {
   instructor: string;
   instructor_avatar: string;
   instructor_bio: string;
+  // Payment fields
+  lemon_squeezy_variant_id: string;
+  lemon_squeezy_product_id: string;
+  enable_payment: boolean;
 }
 
 // =============================================
@@ -172,9 +185,9 @@ const CURRENCY_OPTIONS = [
 ];
 
 const STATUS_OPTIONS = [
-  { value: 'draft', label: 'Draft' },
-  { value: 'published', label: 'Published' },
-  { value: 'archived', label: 'Archived' },
+  { value: 'draft', label: '📝 Draft' },
+  { value: 'published', label: '🚀 Published' },
+  { value: 'archived', label: '📦 Archived' },
 ];
 
 // =============================================
@@ -238,6 +251,9 @@ function AdminEditCourseContent() {
     instructor: '',
     instructor_avatar: '',
     instructor_bio: '',
+    lemon_squeezy_variant_id: '',
+    lemon_squeezy_product_id: '',
+    enable_payment: false,
   });
 
   const [originalSlug, setOriginalSlug] = useState('');
@@ -248,6 +264,8 @@ function AdminEditCourseContent() {
   const [showInstructorFields, setShowInstructorFields] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [activeTab, setActiveTab] = useState('basic');
+  const [testMode, setTestMode] = useState(false);
 
   // ============================================
   // FETCH DATA
@@ -288,6 +306,9 @@ function AdminEditCourseContent() {
         instructor: data.instructor || '',
         instructor_avatar: data.instructor_avatar || '',
         instructor_bio: data.instructor_bio || '',
+        lemon_squeezy_variant_id: data.lemon_squeezy_variant_id || '',
+        lemon_squeezy_product_id: data.lemon_squeezy_product_id || '',
+        enable_payment: data.lemon_squeezy_variant_id ? true : false,
       });
 
       setOriginalSlug(data.slug || '');
@@ -321,6 +342,19 @@ function AdminEditCourseContent() {
         newData.slug = generateSlug(value as string);
       }
 
+      // Auto-enable payment when price is set
+      if (field === 'price' && value > 0 && !prev.is_free) {
+        newData.enable_payment = true;
+      }
+
+      // Disable payment when free
+      if (field === 'is_free' && value === true) {
+        newData.enable_payment = false;
+        newData.price = 0;
+        newData.lemon_squeezy_variant_id = '';
+        newData.lemon_squeezy_product_id = '';
+      }
+
       return newData;
     });
   };
@@ -352,6 +386,18 @@ function AdminEditCourseContent() {
     if (!formData.category) {
       addError('Please select a category');
       return;
+    }
+
+    // Validate payment fields if paid course
+    if (!formData.is_free && formData.price > 0) {
+      if (formData.enable_payment && !formData.lemon_squeezy_variant_id) {
+        addError('Lemon Squeezy Variant ID is required for paid courses');
+        return;
+      }
+      if (formData.enable_payment && !formData.lemon_squeezy_product_id) {
+        addError('Lemon Squeezy Product ID is required for paid courses');
+        return;
+      }
     }
 
     // Check if slug is unique (only if changed)
@@ -390,6 +436,9 @@ function AdminEditCourseContent() {
         instructor: formData.instructor || null,
         instructor_avatar: formData.instructor_avatar || null,
         instructor_bio: formData.instructor_bio || null,
+        // Payment fields
+        lemon_squeezy_variant_id: formData.enable_payment && !formData.is_free ? formData.lemon_squeezy_variant_id : null,
+        lemon_squeezy_product_id: formData.enable_payment && !formData.is_free ? formData.lemon_squeezy_product_id : null,
         updated_by: user?.id,
         updated_at: new Date().toISOString(),
       };
@@ -460,6 +509,14 @@ function AdminEditCourseContent() {
     return config ? config.label : difficulty;
   };
 
+  const isPaymentConfigured = () => {
+    return formData.enable_payment && 
+           !formData.is_free && 
+           formData.price > 0 &&
+           formData.lemon_squeezy_variant_id &&
+           formData.lemon_squeezy_product_id;
+  };
+
   // ============================================
   // CHECK ADMIN ACCESS
   // ============================================
@@ -493,6 +550,8 @@ function AdminEditCourseContent() {
   // MAIN RENDER
   // ============================================
 
+  const isPaymentConfiguredValue = isPaymentConfigured();
+
   return (
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
@@ -503,11 +562,11 @@ function AdminEditCourseContent() {
       </div>
 
       {/* Header */}
-      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl">
+      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl sticky top-0 z-10">
         <div className="container mx-auto px-4 py-4 max-w-5xl">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Link href={`/admin/academy/courses/${courseId}`}>
+              <Link href={`/admin/academy/courses`}>
                 <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-foreground rounded-xl -ml-3">
                   <ChevronLeft className="h-4 w-4" />
                   Back
@@ -516,10 +575,18 @@ function AdminEditCourseContent() {
               <Separator orientation="vertical" className="h-6" />
               <div>
                 <h1 className="text-xl font-semibold">Edit Course</h1>
-                <p className="text-xs text-muted-foreground">Update course information</p>
+                <p className="text-xs text-muted-foreground">Update course information and payment settings</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 mr-2 text-xs text-muted-foreground">
+                <span>Test Mode</span>
+                <Switch
+                  checked={testMode}
+                  onCheckedChange={setTestMode}
+                  className="data-[state=checked]:bg-amber-500"
+                />
+              </div>
               <Button
                 variant="outline"
                 onClick={() => setPreviewDialogOpen(true)}
@@ -560,400 +627,657 @@ function AdminEditCourseContent() {
 
       <div className="container mx-auto px-4 py-8 max-w-5xl">
         <form onSubmit={handleSubmit} className="space-y-8">
-          {/* Basic Information */}
-          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <BookOpen className="h-5 w-5 text-primary" />
-              Basic Information
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="title" className="text-sm font-medium">
-                  Course Title <span className="text-rose-500">*</span>
-                </Label>
-                <Input
-                  id="title"
-                  placeholder="e.g., AI Data Annotation Fundamentals"
-                  value={formData.title}
-                  onChange={(e) => handleChange('title', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="slug" className="text-sm font-medium">
-                  Slug <span className="text-rose-500">*</span>
-                </Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="slug"
-                    placeholder="e.g., ai-data-annotation-fundamentals"
-                    value={formData.slug}
-                    onChange={(e) => handleSlugChange(e.target.value)}
-                    className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                    required
-                  />
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="h-10 w-10 rounded-xl border-border/40"
-                          onClick={() => {
-                            const slug = generateSlug(formData.title);
-                            setFormData(prev => ({ ...prev, slug }));
-                            setIsSlugAutoGenerated(true);
-                          }}
-                        >
-                          <RefreshCw className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Auto-generate from title</TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  URL-friendly identifier. Only lowercase letters, numbers, and hyphens.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-2">
-              <Label htmlFor="short_description" className="text-sm font-medium">
-                Short Description
-              </Label>
-              <Textarea
-                id="short_description"
-                placeholder="Brief description of the course (max 200 characters)"
-                value={formData.short_description}
-                onChange={(e) => handleChange('short_description', e.target.value)}
-                className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[60px] resize-none"
-                maxLength={200}
-              />
-              <p className="text-xs text-muted-foreground text-right">
-                {formData.short_description.length}/200
-              </p>
-            </div>
-
-            <div className="mt-4 space-y-2">
-              <Label htmlFor="description" className="text-sm font-medium">
-                Full Description
-              </Label>
-              <Textarea
-                id="description"
-                placeholder="Detailed description of the course, learning objectives, and what students will learn..."
-                value={formData.description}
-                onChange={(e) => handleChange('description', e.target.value)}
-                className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[150px]"
-              />
-            </div>
-          </Card>
-
-          {/* Course Images */}
-          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <ImageIcon className="h-5 w-5 text-primary" />
-              Course Images
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="thumbnail_url" className="text-sm font-medium">
-                  Thumbnail URL
-                </Label>
-                <Input
-                  id="thumbnail_url"
-                  placeholder="https://example.com/thumbnail.jpg"
-                  value={formData.thumbnail_url}
-                  onChange={(e) => handleChange('thumbnail_url', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                />
-                <p className="text-xs text-muted-foreground">Small image for course cards (recommended: 400x225)</p>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="cover_image_url" className="text-sm font-medium">
-                  Cover Image URL
-                </Label>
-                <Input
-                  id="cover_image_url"
-                  placeholder="https://example.com/cover.jpg"
-                  value={formData.cover_image_url}
-                  onChange={(e) => handleChange('cover_image_url', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                />
-                <p className="text-xs text-muted-foreground">Hero image for course page (recommended: 1200x630)</p>
-              </div>
-            </div>
-
-            {(formData.thumbnail_url || formData.cover_image_url) && (
-              <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                {formData.thumbnail_url && (
-                  <div className="relative aspect-video rounded-xl overflow-hidden border border-border/40 bg-muted/10">
-                    <img
-                      src={formData.thumbnail_url}
-                      alt="Thumbnail preview"
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = '';
-                      }}
-                    />
-                    <p className="absolute bottom-2 left-2 text-xs bg-black/50 text-white px-2 py-1 rounded">Thumbnail</p>
-                  </div>
-                )}
-                {formData.cover_image_url && (
-                  <div className="relative aspect-video rounded-xl overflow-hidden border border-border/40 bg-muted/10">
-                    <img
-                      src={formData.cover_image_url}
-                      alt="Cover preview"
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = '';
-                      }}
-                    />
-                    <p className="absolute bottom-2 left-2 text-xs bg-black/50 text-white px-2 py-1 rounded">Cover</p>
-                  </div>
-                )}
-              </div>
-            )}
-          </Card>
-
-          {/* Course Details */}
-          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Settings className="h-5 w-5 text-primary" />
-              Course Details
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="category" className="text-sm font-medium">
-                  Category <span className="text-rose-500">*</span>
-                </Label>
-                <Select
-                  value={formData.category}
-                  onValueChange={(value) => handleChange('category', value)}
+          {/* Tabs Navigation */}
+          <div className="bg-card/40 backdrop-blur-xl border border-border/40 rounded-2xl p-1">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsList className="w-full justify-start bg-transparent p-0 h-auto gap-1">
+                <TabsTrigger 
+                  value="basic" 
+                  className="data-[state=active]:bg-background/60 rounded-lg px-4 py-2.5 text-sm font-medium transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select a category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CATEGORY_OPTIONS.map((category) => (
-                      <SelectItem key={category} value={category}>
-                        {category}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="difficulty" className="text-sm font-medium">
-                  Difficulty Level
-                </Label>
-                <Select
-                  value={formData.difficulty}
-                  onValueChange={(value: any) => handleChange('difficulty', value)}
+                  <BookOpen className="h-4 w-4 mr-2" />
+                  Basic Info
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="payment" 
+                  className="data-[state=active]:bg-background/60 rounded-lg px-4 py-2.5 text-sm font-medium transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select difficulty" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DIFFICULTY_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                  <CreditCard className="h-4 w-4 mr-2" />
+                  Payment
+                  {isPaymentConfiguredValue && (
+                    <Badge className="ml-2 bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[9px] px-1.5">
+                      Configured
+                    </Badge>
+                  )}
+                  {!formData.is_free && formData.price > 0 && !isPaymentConfiguredValue && (
+                    <Badge className="ml-2 bg-amber-500/10 text-amber-500 border-amber-500/20 text-[9px] px-1.5">
+                      Incomplete
+                    </Badge>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="instructor" 
+                  className="data-[state=active]:bg-background/60 rounded-lg px-4 py-2.5 text-sm font-medium transition-all"
+                >
+                  <Users className="h-4 w-4 mr-2" />
+                  Instructor
+                </TabsTrigger>
+              </TabsList>
 
-              <div className="space-y-2">
-                <Label htmlFor="estimated_duration" className="text-sm font-medium">
-                  Estimated Duration (minutes)
-                </Label>
-                <Input
-                  id="estimated_duration"
-                  type="number"
-                  min="0"
-                  placeholder="60"
-                  value={formData.estimated_duration}
-                  onChange={(e) => handleChange('estimated_duration', parseInt(e.target.value) || 0)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                />
-              </div>
+              {/* Basic Info Tab */}
+              <TabsContent value="basic" className="mt-6 space-y-6">
+                <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+                  <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                    <BookOpen className="h-5 w-5 text-primary" />
+                    Basic Information
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <Label htmlFor="title" className="text-sm font-medium">
+                        Course Title <span className="text-rose-500">*</span>
+                      </Label>
+                      <Input
+                        id="title"
+                        placeholder="e.g., AI Data Annotation Fundamentals"
+                        value={formData.title}
+                        onChange={(e) => handleChange('title', e.target.value)}
+                        className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                        required
+                      />
+                    </div>
 
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Course Type</Label>
-                <div className="flex gap-4 pt-1">
-                  <label className="flex items-center gap-2 text-sm cursor-pointer">
-                    <input
-                      type="radio"
-                      checked={formData.is_free}
-                      onChange={() => handleChange('is_free', true)}
-                      className="rounded-full border-border/60 text-primary focus:ring-primary/20"
-                    />
-                    Free
-                  </label>
-                  <label className="flex items-center gap-2 text-sm cursor-pointer">
-                    <input
-                      type="radio"
-                      checked={!formData.is_free}
-                      onChange={() => handleChange('is_free', false)}
-                      className="rounded-full border-border/60 text-primary focus:ring-primary/20"
-                    />
-                    Paid
-                  </label>
-                </div>
-              </div>
-
-              {!formData.is_free && (
-                <>
-                  <div className="space-y-2">
-                    <Label htmlFor="price" className="text-sm font-medium">
-                      Price
-                    </Label>
-                    <Input
-                      id="price"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="29.99"
-                      value={formData.price}
-                      onChange={(e) => handleChange('price', parseFloat(e.target.value) || 0)}
-                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                    />
+                    <div className="space-y-2">
+                      <Label htmlFor="slug" className="text-sm font-medium">
+                        Slug <span className="text-rose-500">*</span>
+                      </Label>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id="slug"
+                          placeholder="e.g., ai-data-annotation-fundamentals"
+                          value={formData.slug}
+                          onChange={(e) => handleSlugChange(e.target.value)}
+                          className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 flex-1"
+                          required
+                        />
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                className="h-10 w-10 rounded-xl border-border/40 flex-shrink-0"
+                                onClick={() => {
+                                  const slug = generateSlug(formData.title);
+                                  setFormData(prev => ({ ...prev, slug }));
+                                  setIsSlugAutoGenerated(true);
+                                }}
+                              >
+                                <RefreshCw className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Auto-generate from title</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        URL-friendly identifier. Only lowercase letters, numbers, and hyphens.
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="currency" className="text-sm font-medium">
-                      Currency
+                  <div className="mt-4 space-y-2">
+                    <Label htmlFor="short_description" className="text-sm font-medium">
+                      Short Description
                     </Label>
-                    <Select
-                      value={formData.currency}
-                      onValueChange={(value) => handleChange('currency', value)}
+                    <Textarea
+                      id="short_description"
+                      placeholder="Brief description of the course (max 200 characters)"
+                      value={formData.short_description}
+                      onChange={(e) => handleChange('short_description', e.target.value)}
+                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[60px] resize-none"
+                      maxLength={200}
+                    />
+                    <p className="text-xs text-muted-foreground text-right">
+                      {formData.short_description.length}/200
+                    </p>
+                  </div>
+
+                  <div className="mt-4 space-y-2">
+                    <Label htmlFor="description" className="text-sm font-medium">
+                      Full Description
+                    </Label>
+                    <Textarea
+                      id="description"
+                      placeholder="Detailed description of the course, learning objectives, and what students will learn..."
+                      value={formData.description}
+                      onChange={(e) => handleChange('description', e.target.value)}
+                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[150px]"
+                    />
+                  </div>
+                </Card>
+
+                {/* Course Images */}
+                <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+                  <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                    <ImageIcon className="h-5 w-5 text-primary" />
+                    Course Images
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <Label htmlFor="thumbnail_url" className="text-sm font-medium">
+                        Thumbnail URL
+                      </Label>
+                      <Input
+                        id="thumbnail_url"
+                        placeholder="https://example.com/thumbnail.jpg"
+                        value={formData.thumbnail_url}
+                        onChange={(e) => handleChange('thumbnail_url', e.target.value)}
+                        className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                      />
+                      <p className="text-xs text-muted-foreground">Small image for course cards (recommended: 400x225)</p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="cover_image_url" className="text-sm font-medium">
+                        Cover Image URL
+                      </Label>
+                      <Input
+                        id="cover_image_url"
+                        placeholder="https://example.com/cover.jpg"
+                        value={formData.cover_image_url}
+                        onChange={(e) => handleChange('cover_image_url', e.target.value)}
+                        className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                      />
+                      <p className="text-xs text-muted-foreground">Hero image for course page (recommended: 1200x630)</p>
+                    </div>
+                  </div>
+
+                  {(formData.thumbnail_url || formData.cover_image_url) && (
+                    <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {formData.thumbnail_url && (
+                        <div className="relative aspect-video rounded-xl overflow-hidden border border-border/40 bg-muted/10">
+                          <img
+                            src={formData.thumbnail_url}
+                            alt="Thumbnail preview"
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = '';
+                            }}
+                          />
+                          <p className="absolute bottom-2 left-2 text-xs bg-black/50 text-white px-2 py-1 rounded">Thumbnail</p>
+                        </div>
+                      )}
+                      {formData.cover_image_url && (
+                        <div className="relative aspect-video rounded-xl overflow-hidden border border-border/40 bg-muted/10">
+                          <img
+                            src={formData.cover_image_url}
+                            alt="Cover preview"
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = '';
+                            }}
+                          />
+                          <p className="absolute bottom-2 left-2 text-xs bg-black/50 text-white px-2 py-1 rounded">Cover</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </Card>
+
+                {/* Course Details */}
+                <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+                  <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                    <Settings className="h-5 w-5 text-primary" />
+                    Course Details
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <Label htmlFor="category" className="text-sm font-medium">
+                        Category <span className="text-rose-500">*</span>
+                      </Label>
+                      <Select
+                        value={formData.category}
+                        onValueChange={(value) => handleChange('category', value)}
+                      >
+                        <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
+                          <SelectValue placeholder="Select a category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {CATEGORY_OPTIONS.map((category) => (
+                            <SelectItem key={category} value={category}>
+                              {category}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="difficulty" className="text-sm font-medium">
+                        Difficulty Level
+                      </Label>
+                      <Select
+                        value={formData.difficulty}
+                        onValueChange={(value: any) => handleChange('difficulty', value)}
+                      >
+                        <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
+                          <SelectValue placeholder="Select difficulty" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {DIFFICULTY_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="estimated_duration" className="text-sm font-medium">
+                        Estimated Duration (minutes)
+                      </Label>
+                      <Input
+                        id="estimated_duration"
+                        type="number"
+                        min="0"
+                        placeholder="60"
+                        value={formData.estimated_duration}
+                        onChange={(e) => handleChange('estimated_duration', parseInt(e.target.value) || 0)}
+                        className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Course Type</Label>
+                      <div className="flex gap-4 pt-1">
+                        <label className="flex items-center gap-2 text-sm cursor-pointer">
+                          <input
+                            type="radio"
+                            checked={formData.is_free}
+                            onChange={() => {
+                              handleChange('is_free', true);
+                              handleChange('price', 0);
+                              handleChange('enable_payment', false);
+                              handleChange('lemon_squeezy_variant_id', '');
+                              handleChange('lemon_squeezy_product_id', '');
+                            }}
+                            className="rounded-full border-border/60 text-primary focus:ring-primary/20"
+                          />
+                          Free
+                        </label>
+                        <label className="flex items-center gap-2 text-sm cursor-pointer">
+                          <input
+                            type="radio"
+                            checked={!formData.is_free}
+                            onChange={() => handleChange('is_free', false)}
+                            className="rounded-full border-border/60 text-primary focus:ring-primary/20"
+                          />
+                          Paid
+                        </label>
+                      </div>
+                    </div>
+
+                    {!formData.is_free && (
+                      <>
+                        <div className="space-y-2">
+                          <Label htmlFor="price" className="text-sm font-medium">
+                            Price
+                          </Label>
+                          <Input
+                            id="price"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="29.99"
+                            value={formData.price}
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              handleChange('price', val);
+                              if (val > 0) {
+                                handleChange('enable_payment', true);
+                              }
+                            }}
+                            className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="currency" className="text-sm font-medium">
+                            Currency
+                          </Label>
+                          <Select
+                            value={formData.currency}
+                            onValueChange={(value) => handleChange('currency', value)}
+                          >
+                            <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
+                              <SelectValue placeholder="Select currency" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {CURRENCY_OPTIONS.map((option) => (
+                                <SelectItem key={option.value} value={option.value}>
+                                  {option.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </>
+                    )}
+
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Status</Label>
+                      <Select
+                        value={formData.status}
+                        onValueChange={(value: any) => handleChange('status', value)}
+                      >
+                        <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
+                          <SelectValue placeholder="Select status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STATUS_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Featured</Label>
+                      <div className="flex items-center gap-2 pt-1">
+                        <label className="flex items-center gap-2 text-sm cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={formData.is_featured}
+                            onChange={(e) => handleChange('is_featured', e.target.checked)}
+                            className="rounded border-border/60 text-primary focus:ring-primary/20"
+                          />
+                          Feature this course on the homepage
+                        </label>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Featured courses are highlighted on the academy landing page.
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+              </TabsContent>
+
+              {/* Payment Tab */}
+              <TabsContent value="payment" className="mt-6 space-y-6">
+                <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+                  <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                    <CreditCard className="h-5 w-5 text-primary" />
+                    Payment Configuration
+                  </h2>
+                  
+                  <div className="space-y-6">
+                    {/* Course Type */}
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Course Type</Label>
+                      <div className="flex gap-6 pt-1">
+                        <label className="flex items-center gap-2 text-sm cursor-pointer">
+                          <input
+                            type="radio"
+                            checked={formData.is_free}
+                            onChange={() => {
+                              handleChange('is_free', true);
+                              handleChange('price', 0);
+                              handleChange('enable_payment', false);
+                              handleChange('lemon_squeezy_variant_id', '');
+                              handleChange('lemon_squeezy_product_id', '');
+                            }}
+                            className="rounded-full border-border/60 text-primary focus:ring-primary/20"
+                          />
+                          Free
+                        </label>
+                        <label className="flex items-center gap-2 text-sm cursor-pointer">
+                          <input
+                            type="radio"
+                            checked={!formData.is_free}
+                            onChange={() => handleChange('is_free', false)}
+                            className="rounded-full border-border/60 text-primary focus:ring-primary/20"
+                          />
+                          Paid
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Price Configuration */}
+                    {!formData.is_free && (
+                      <>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="space-y-2">
+                            <Label htmlFor="price" className="text-sm font-medium">
+                              Price <span className="text-rose-500">*</span>
+                            </Label>
+                            <Input
+                              id="price"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              placeholder="29.99"
+                              value={formData.price}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value) || 0;
+                                handleChange('price', val);
+                                if (val > 0) {
+                                  handleChange('enable_payment', true);
+                                }
+                              }}
+                              className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label htmlFor="currency" className="text-sm font-medium">
+                              Currency
+                            </Label>
+                            <Select
+                              value={formData.currency}
+                              onValueChange={(value) => handleChange('currency', value)}
+                            >
+                              <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
+                                <SelectValue placeholder="Select currency" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {CURRENCY_OPTIONS.map((option) => (
+                                  <SelectItem key={option.value} value={option.value}>
+                                    {option.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        <Separator className="border-border/40" />
+
+                        {/* Lemon Squeezy Configuration */}
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-sm font-medium">Lemon Squeezy Integration</h3>
+                            <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 text-[9px]">
+                              Required
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Configure Lemon Squeezy product IDs for payment processing.
+                            <Link href="https://docs.lemonsqueezy.com/" target="_blank" className="text-primary hover:underline ml-1">
+                              Learn more →
+                            </Link>
+                          </p>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="space-y-2">
+                              <Label htmlFor="lemon_squeezy_product_id" className="text-sm font-medium">
+                                Product ID <span className="text-rose-500">*</span>
+                              </Label>
+                              <Input
+                                id="lemon_squeezy_product_id"
+                                placeholder="e.g., prod_abc123..."
+                                value={formData.lemon_squeezy_product_id}
+                                onChange={(e) => handleChange('lemon_squeezy_product_id', e.target.value)}
+                                className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 font-mono text-sm"
+                              />
+                              <p className="text-xs text-muted-foreground">
+                                Find this in Lemon Squeezy Dashboard → Products
+                              </p>
+                            </div>
+
+                            <div className="space-y-2">
+                              <Label htmlFor="lemon_squeezy_variant_id" className="text-sm font-medium">
+                                Variant ID <span className="text-rose-500">*</span>
+                              </Label>
+                              <Input
+                                id="lemon_squeezy_variant_id"
+                                placeholder="e.g., var_xyz789..."
+                                value={formData.lemon_squeezy_variant_id}
+                                onChange={(e) => handleChange('lemon_squeezy_variant_id', e.target.value)}
+                                className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 font-mono text-sm"
+                              />
+                              <p className="text-xs text-muted-foreground">
+                                Find this in Lemon Squeezy Dashboard → Products → Variants
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 flex items-start gap-2.5">
+                            <Info className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                            <div className="text-xs text-muted-foreground">
+                              <p className="font-medium text-amber-500">⚠️ Important</p>
+                              <p className="leading-relaxed mt-0.5">
+                                Make sure the product is <strong>published</strong> in Lemon Squeezy 
+                                and has a valid price set. The variant ID must match the one used in your checkout.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Payment Summary */}
+                        <div className="bg-primary/5 p-4 rounded-xl border border-primary/20">
+                          <h4 className="text-sm font-medium mb-2">Payment Summary</h4>
+                          <div className="grid grid-cols-2 gap-2 text-sm">
+                            <div className="text-muted-foreground">Price:</div>
+                            <div className="font-medium text-right">
+                              {formatCurrency(formData.price, formData.currency)}
+                            </div>
+                            <div className="text-muted-foreground">Product ID:</div>
+                            <div className="font-mono text-xs text-right truncate">
+                              {formData.lemon_squeezy_product_id || 'Not set'}
+                            </div>
+                            <div className="text-muted-foreground">Variant ID:</div>
+                            <div className="font-mono text-xs text-right truncate">
+                              {formData.lemon_squeezy_variant_id || 'Not set'}
+                            </div>
+                            <div className="text-muted-foreground">Status:</div>
+                            <div className="text-right">
+                              <Badge className={cn(
+                                "text-[10px]",
+                                isPaymentConfiguredValue
+                                  ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                                  : "bg-amber-500/10 text-amber-500 border-amber-500/20"
+                              )}>
+                                {isPaymentConfiguredValue
+                                  ? '✅ Ready'
+                                  : '⚠️ Incomplete'
+                                }
+                              </Badge>
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {formData.is_free && (
+                      <div className="bg-emerald-500/5 p-4 rounded-xl border border-emerald-500/20 flex items-start gap-2.5">
+                        <Shield className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                        <div className="text-xs text-muted-foreground">
+                          <p className="font-medium text-emerald-500">Free Course</p>
+                          <p className="leading-relaxed mt-0.5">
+                            Students can enroll without payment. No Lemon Squeezy configuration needed.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              </TabsContent>
+
+              {/* Instructor Tab */}
+              <TabsContent value="instructor" className="mt-6">
+                <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-lg font-semibold flex items-center gap-2">
+                      <Users className="h-5 w-5 text-primary" />
+                      Instructor Information
+                    </h2>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowInstructorFields(!showInstructorFields)}
+                      className="rounded-xl"
                     >
-                      <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                        <SelectValue placeholder="Select currency" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CURRENCY_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      {showInstructorFields ? 'Hide' : 'Add Instructor'}
+                    </Button>
                   </div>
-                </>
-              )}
 
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Status</Label>
-                <Select
-                  value={formData.status}
-                  onValueChange={(value: any) => handleChange('status', value)}
-                >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STATUS_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                  {showInstructorFields && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-2">
+                        <Label htmlFor="instructor" className="text-sm font-medium">
+                          Instructor Name
+                        </Label>
+                        <Input
+                          id="instructor"
+                          placeholder="e.g., John Doe"
+                          value={formData.instructor}
+                          onChange={(e) => handleChange('instructor', e.target.value)}
+                          className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                        />
+                      </div>
 
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Featured</Label>
-                <div className="flex items-center gap-2 pt-1">
-                  <label className="flex items-center gap-2 text-sm cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.is_featured}
-                      onChange={(e) => handleChange('is_featured', e.target.checked)}
-                      className="rounded border-border/60 text-primary focus:ring-primary/20"
-                    />
-                    Feature this course on the homepage
-                  </label>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Featured courses are highlighted on the academy landing page.
-                </p>
-              </div>
-            </div>
-          </Card>
+                      <div className="space-y-2">
+                        <Label htmlFor="instructor_avatar" className="text-sm font-medium">
+                          Instructor Avatar URL
+                        </Label>
+                        <Input
+                          id="instructor_avatar"
+                          placeholder="https://example.com/avatar.jpg"
+                          value={formData.instructor_avatar}
+                          onChange={(e) => handleChange('instructor_avatar', e.target.value)}
+                          className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                        />
+                      </div>
 
-          {/* Instructor Information */}
-          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold flex items-center gap-2">
-                <Users className="h-5 w-5 text-primary" />
-                Instructor Information
-              </h2>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowInstructorFields(!showInstructorFields)}
-                className="rounded-xl"
-              >
-                {showInstructorFields ? 'Hide' : 'Add Instructor'}
-              </Button>
-            </div>
-
-            {showInstructorFields && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Label htmlFor="instructor" className="text-sm font-medium">
-                    Instructor Name
-                  </Label>
-                  <Input
-                    id="instructor"
-                    placeholder="e.g., John Doe"
-                    value={formData.instructor}
-                    onChange={(e) => handleChange('instructor', e.target.value)}
-                    className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="instructor_avatar" className="text-sm font-medium">
-                    Instructor Avatar URL
-                  </Label>
-                  <Input
-                    id="instructor_avatar"
-                    placeholder="https://example.com/avatar.jpg"
-                    value={formData.instructor_avatar}
-                    onChange={(e) => handleChange('instructor_avatar', e.target.value)}
-                    className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                  />
-                </div>
-
-                <div className="md:col-span-2 space-y-2">
-                  <Label htmlFor="instructor_bio" className="text-sm font-medium">
-                    Instructor Bio
-                  </Label>
-                  <Textarea
-                    id="instructor_bio"
-                    placeholder="Brief biography of the instructor..."
-                    value={formData.instructor_bio}
-                    onChange={(e) => handleChange('instructor_bio', e.target.value)}
-                    className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[100px]"
-                  />
-                </div>
-              </div>
-            )}
-          </Card>
+                      <div className="md:col-span-2 space-y-2">
+                        <Label htmlFor="instructor_bio" className="text-sm font-medium">
+                          Instructor Bio
+                        </Label>
+                        <Textarea
+                          id="instructor_bio"
+                          placeholder="Brief biography of the instructor..."
+                          value={formData.instructor_bio}
+                          onChange={(e) => handleChange('instructor_bio', e.target.value)}
+                          className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[100px]"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              </TabsContent>
+            </Tabs>
+          </div>
 
           {/* Submit */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-border/40">
-            <Link href={`/admin/academy/courses/${courseId}`}>
+            <Link href={`/admin/academy/courses`}>
               <Button variant="outline" className="rounded-xl gap-2">
+                <X className="h-4 w-4" />
                 Cancel
               </Button>
             </Link>
@@ -989,7 +1313,7 @@ function AdminEditCourseContent() {
           </DialogHeader>
 
           <div className="space-y-6 py-4">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <Badge className={cn(
                 'text-xs font-medium border-0',
                 formData.difficulty === 'beginner' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
@@ -1008,6 +1332,12 @@ function AdminEditCourseContent() {
               <Badge className={formData.status === 'published' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-amber-500/10 text-amber-500 border-amber-500/20'}>
                 {formData.status.charAt(0).toUpperCase() + formData.status.slice(1)}
               </Badge>
+              {!formData.is_free && formData.price > 0 && (
+                <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20">
+                  <DollarSign className="h-3 w-3 mr-1" />
+                  {formatCurrency(formData.price, formData.currency)}
+                </Badge>
+              )}
             </div>
 
             <h3 className="text-2xl font-bold">{formData.title || 'Untitled Course'}</h3>
@@ -1104,6 +1434,15 @@ function AdminEditCourseContent() {
                 <li>This action <strong className="text-rose-500">cannot be undone</strong></li>
               </ul>
             </div>
+            {!formData.is_free && formData.price > 0 && (
+              <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 text-xs text-amber-500 flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <span>
+                  <strong>Note:</strong> This is a paid course. Deleting it will remove all payment configurations.
+                  Consider archiving instead if you want to preserve data.
+                </span>
+              </div>
+            )}
           </div>
 
           <DialogFooter className="gap-2">
