@@ -27,6 +27,146 @@ import {
   Info,
   Eye,
   Share2,
+  DollarSign,
+  Shield,
+  CreditCard,
+  TrendingUp,
+  Zap,
+  Flame,
+  Rocket,
+  Coffee,
+  Target,
+  MessageCircle,
+  Heart,
+  Plus,
+  Minus,
+  ChevronDown,
+  ChevronUp,
+  LayoutGrid,
+  Sparkle,
+  Wand2,
+  Settings,
+  Bookmark,
+  Tag,
+  SortAsc,
+  SortDesc,
+  Columns,
+  FileSpreadsheet,
+  Printer,
+  Send,
+  Archive,
+  Undo2,
+  Redo2,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Minimize2,
+  GripVertical,
+  GripHorizontal,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  List as ListIcon,
+  ListOrdered,
+  Quote,
+  Code as CodeIcon,
+  Link as LinkIcon,
+  Image as ImageIcon,
+  Video,
+  Music,
+  File,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  FilePlus,
+  FileMinus,
+  FileCheck as FileCheckIcon,
+  FileX,
+  FileSearch,
+  FileText as FileTextIcon,
+  FileSpreadsheet as FileSpreadsheetIcon,
+  Image as ImageIcon2,
+  Video as VideoIcon,
+  Music as MusicIcon,
+  FileArchive,
+  FileKey,
+  FileLock as FileLockIcon,
+  Pause,
+  XCircle,
+  Circle,
+  FilterX,
+  HelpCircle,
+  AlertTriangle,
+  AlertCircle as AlertCircleIcon,
+  ArrowUpRight,
+  ArrowDownRight,
+  Activity,
+  Timer,
+  MessageCircle as MessageCircleIcon,
+  Heart as HeartIcon,
+  Plus as PlusIcon,
+  Minus as MinusIcon,
+  ChevronDown as ChevronDownIcon,
+  ChevronUp as ChevronUpIcon,
+  LayoutGrid as LayoutGridIcon,
+  Sparkle as SparkleIcon,
+  Wand2 as Wand2Icon,
+  Settings as SettingsIcon,
+  Bookmark as BookmarkIcon,
+  Tag as TagIcon,
+  SortAsc as SortAscIcon,
+  SortDesc as SortDescIcon,
+  Columns as ColumnsIcon,
+  FileSpreadsheet as FileSpreadsheetIcon2,
+  Printer as PrinterIcon,
+  Send as SendIcon,
+  Archive as ArchiveIcon,
+  Undo2 as Undo2Icon,
+  Redo2 as Redo2Icon,
+  ZoomIn as ZoomInIcon,
+  ZoomOut as ZoomOutIcon,
+  Maximize2 as Maximize2Icon,
+  Minimize2 as Minimize2Icon,
+  GripVertical as GripVerticalIcon,
+  GripHorizontal as GripHorizontalIcon,
+  AlignLeft as AlignLeftIcon,
+  AlignCenter as AlignCenterIcon,
+  AlignRight as AlignRightIcon,
+  AlignJustify as AlignJustifyIcon,
+  Bold as BoldIcon,
+  Italic as ItalicIcon,
+  Underline as UnderlineIcon,
+  Strikethrough as StrikethroughIcon,
+  List as ListIcon2,
+  ListOrdered as ListOrderedIcon,
+  Quote as QuoteIcon,
+  Code as CodeIcon2,
+  Link as LinkIcon2,
+  Image as ImageIcon3,
+  Video as VideoIcon2,
+  Music as MusicIcon2,
+  File as FileIcon,
+  Folder as FolderIcon,
+  FolderOpen as FolderOpenIcon,
+  FolderPlus as FolderPlusIcon,
+  FilePlus as FilePlusIcon,
+  FileMinus as FileMinusIcon,
+  FileCheck as FileCheckIcon2,
+  FileX as FileXIcon,
+  FileSearch as FileSearchIcon,
+  FileText as FileTextIcon2,
+  FileSpreadsheet as FileSpreadsheetIcon3,
+  Image as ImageIcon4,
+  Video as VideoIcon3,
+  Music as MusicIcon3,
+  FileArchive as FileArchiveIcon,
+  FileKey as FileKeyIcon,
+  FileLock as FileLockIcon2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -89,6 +229,9 @@ interface Course {
   rating: number;
   reviews_count: number;
   views: number;
+  // Payment
+  lemon_squeezy_variant_id: string | null;
+  lemon_squeezy_product_id: string | null;
 }
 
 interface Enrollment {
@@ -206,6 +349,7 @@ function AcademyContent() {
   const [userProgress, setUserProgress] = useState<UserProgress[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isEnrolling, setIsEnrolling] = useState(false);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedDifficulty, setSelectedDifficulty] = useState('all');
@@ -226,7 +370,7 @@ function AcademyContent() {
     setIsLoading(true);
 
     try {
-      // 1. Fetch published courses with V2 schema
+      // 1. Fetch published courses with V2 schema including payment fields
       const { data: coursesData, error: coursesError } = await supabase
         .from('academy_courses')
         .select(`
@@ -245,6 +389,8 @@ function AcademyContent() {
         ...course,
         lessons_count: course.academy_lessons?.[0]?.count || 0,
         enrolled_count: course.academy_course_enrollments?.[0]?.count || 0,
+        lemon_squeezy_variant_id: course.lemon_squeezy_variant_id || null,
+        lemon_squeezy_product_id: course.lemon_squeezy_product_id || null,
       })) || [];
 
       setCourses(transformedCourses);
@@ -327,12 +473,13 @@ function AcademyContent() {
   }, [fetchData]);
 
   // ============================================
-  // ENROLLMENT LOGIC
+  // ENROLLMENT LOGIC WITH PAYMENT
   // ============================================
 
   const handleEnroll = async (courseId: string) => {
     if (!user) {
       addError('Please sign in to enroll in courses');
+      router.push(`/sign-in?redirect=/academy`);
       return;
     }
 
@@ -354,6 +501,12 @@ function AcademyContent() {
     }
 
     // Free course - enroll directly
+    await handleFreeEnroll(course);
+  };
+
+  const handleFreeEnroll = async (course: Course) => {
+    if (!user) return;
+
     setIsEnrolling(true);
     try {
       const expiresAt = new Date();
@@ -363,7 +516,7 @@ function AcademyContent() {
         .from('academy_course_enrollments')
         .insert({
           user_id: user.id,
-          course_id: courseId,
+          course_id: course.id,
           status: 'active',
           progress: 0,
           enrolled_at: new Date().toISOString(),
@@ -383,6 +536,63 @@ function AcademyContent() {
       addError('Failed to enroll in course');
     } finally {
       setIsEnrolling(false);
+    }
+  };
+
+  // ============================================
+  // PAYMENT CHECKOUT HANDLER
+  // ============================================
+
+  const handleCheckout = async () => {
+    if (!user || !selectedCourseId) return;
+
+    const course = courses.find(c => c.id === selectedCourseId);
+    if (!course) return;
+
+    setIsProcessingPayment(true);
+    setShowEnrollDialog(false);
+
+    try {
+      // Get the Lemon Squeezy variant ID from the course
+      const variantId = course.lemon_squeezy_variant_id;
+
+      if (!variantId) {
+        addError('Payment configuration missing. Please contact support.');
+        setIsProcessingPayment(false);
+        setShowEnrollDialog(true);
+        return;
+      }
+
+      const response = await fetch('/api/academy/checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          resourceType: 'course',
+          resourceId: course.id,
+          variantId: variantId,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to create checkout');
+      }
+
+      // Redirect to Lemon Squeezy checkout
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+      } else {
+        throw new Error('No checkout URL returned');
+      }
+
+    } catch (error: any) {
+      console.error('Checkout error:', error);
+      addError(error.message || 'Failed to start checkout');
+      setIsProcessingPayment(false);
+      setShowEnrollDialog(true);
     }
   };
 
@@ -477,6 +687,9 @@ function AcademyContent() {
     return <AcademySkeleton />;
   }
 
+  // Featured courses (up to 3)
+  const featuredCourses = courses.filter(c => c.is_featured).slice(0, 3);
+
   return (
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
@@ -488,6 +701,45 @@ function AcademyContent() {
 
       {/* Hero Section */}
       <AcademyHero stats={stats} studentCount={studentCount} />
+
+      {/* Featured Courses Section */}
+      {featuredCourses.length > 0 && (
+        <section className="container mx-auto px-4 py-8 max-w-7xl">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                <Crown className="h-5 w-5 text-amber-500" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold">Featured Courses</h2>
+                <p className="text-sm text-muted-foreground">Handpicked premium courses for you</p>
+              </div>
+            </div>
+            <Link href="/academy/courses">
+              <Button variant="ghost" className="gap-1 text-sm">
+                View all
+                <ArrowUpRight className="h-4 w-4" />
+              </Button>
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {featuredCourses.map((course) => (
+              <CourseCard
+                key={course.id}
+                course={course}
+                isEnrolled={isEnrolled(course.id)}
+                enrollmentStatus={getEnrollmentStatus(course.id)}
+                progress={getCourseProgress(course.id)}
+                daysRemaining={getDaysRemaining(course.id)}
+                onEnroll={handleEnroll}
+                onContinue={handleContinue}
+                viewMode="grid"
+                featured={true}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Search & Filters */}
       <AcademyFilters
@@ -545,17 +797,14 @@ function AcademyContent() {
         )}
       </section>
 
-      {/* Enroll Dialog */}
+      {/* Enroll Dialog with Payment */}
       <EnrollDialog
         open={showEnrollDialog}
         onOpenChange={setShowEnrollDialog}
         courseId={selectedCourseId}
         courses={courses}
-        onConfirm={() => {
-          setShowEnrollDialog(false);
-          // TODO: Integrate payment (Lemon Squeezy)
-          addSuccess('Redirecting to checkout...');
-        }}
+        onConfirm={handleCheckout}
+        isProcessing={isProcessingPayment}
       />
     </div>
   );
@@ -593,6 +842,8 @@ function AcademyHero({ stats, studentCount }: { stats: any; studentCount: number
               <StatBadge icon={Users} label="Students" value={`${studentCount > 0 ? `${studentCount}+` : '15,000+'}`} />
               <StatBadge icon={Award} label="Certifications" value="8" />
               <StatBadge icon={Star} label="Avg Rating" value="4.8" />
+              <StatBadge icon={DollarSign} label="Free Courses" value={stats.free} />
+              <StatBadge icon={Crown} label="Premium" value={stats.paid} />
             </div>
           )}
 
@@ -815,9 +1066,13 @@ function CourseCard({
   onEnroll,
   onContinue,
   viewMode,
+  featured = false,
 }: any) {
   const [isHovered, setIsHovered] = useState(false);
   const [showShare, setShowShare] = useState(false);
+
+  const isPaid = !course.is_free && course.price > 0;
+  const hasEnrolled = isEnrolled;
 
   const handleShare = async () => {
     const url = `${window.location.origin}/academy/courses/${course.slug}`;
@@ -832,6 +1087,7 @@ function CourseCard({
         className={cn(
           "overflow-hidden bg-card/60 backdrop-blur-xl border border-border/40 transition-all duration-300",
           "hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/5",
+          featured && "border-amber-500/30 shadow-amber-500/10",
           isHovered && "transform scale-[1.01]"
         )}
         onMouseEnter={() => setIsHovered(true)}
@@ -856,7 +1112,13 @@ function CourseCard({
                 Featured
               </Badge>
             )}
-            {isEnrolled && (
+            {isPaid && !hasEnrolled && (
+              <Badge className="absolute top-2 left-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 text-[10px] shadow-lg">
+                <DollarSign className="h-3 w-3 mr-1" />
+                Premium
+              </Badge>
+            )}
+            {hasEnrolled && (
               <Badge className="absolute bottom-2 left-2 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white border-0 text-[10px] shadow-lg">
                 <CheckCircle2 className="h-3 w-3 mr-1" />
                 {enrollmentStatus === 'completed' ? 'Completed' : 'Enrolled'}
@@ -866,10 +1128,16 @@ function CourseCard({
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
                   <span>{course.category || 'Uncategorized'}</span>
                   <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
                   <span>{getDifficultyLabel(course.difficulty)}</span>
+                  {isPaid && !hasEnrolled && (
+                    <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
+                      <Lock className="h-3 w-3 mr-1" />
+                      {formatCurrency(course.price, course.currency)}
+                    </Badge>
+                  )}
                 </div>
                 <Link href={`/academy/courses/${course.slug}`}>
                   <h3 className="font-bold text-lg hover:text-primary transition-colors line-clamp-1">
@@ -909,7 +1177,7 @@ function CourseCard({
                 </span>
               )}
             </div>
-            {isEnrolled && (
+            {hasEnrolled && (
               <div className="mt-3">
                 <div className="flex items-center justify-between text-xs mb-1">
                   <span className="text-muted-foreground">Progress</span>
@@ -925,7 +1193,7 @@ function CourseCard({
               </div>
             )}
             <div className="mt-3 flex items-center gap-2">
-              {isEnrolled ? (
+              {hasEnrolled ? (
                 <Button
                   onClick={() => onContinue(course.slug)}
                   className="gap-2 shadow-lg shadow-primary/20 rounded-xl h-9"
@@ -934,28 +1202,23 @@ function CourseCard({
                   <Play className="h-3.5 w-3.5" />
                   {enrollmentStatus === 'completed' ? 'Review Course' : 'Continue Learning'}
                 </Button>
+              ) : isPaid ? (
+                <Button
+                  onClick={() => onEnroll(course.id)}
+                  className="gap-2 rounded-xl h-9 shadow-lg shadow-amber-500/30 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600"
+                  size="sm"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  Enroll - {formatCurrency(course.price, course.currency)}
+                </Button>
               ) : (
                 <Button
                   onClick={() => onEnroll(course.id)}
-                  className={cn(
-                    "gap-2 rounded-xl h-9 shadow-lg transition-all",
-                    course.is_free
-                      ? "bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30"
-                      : "bg-gradient-to-r from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/50"
-                  )}
+                  className="gap-2 rounded-xl h-9 shadow-lg shadow-emerald-500/30 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700"
                   size="sm"
                 >
-                  {course.is_free ? (
-                    <>
-                      <Play className="h-3.5 w-3.5" />
-                      Start Free Course
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="h-3.5 w-3.5" />
-                      Enroll Now
-                    </>
-                  )}
+                  <Play className="h-3.5 w-3.5" />
+                  Start Free Course
                 </Button>
               )}
               <Button
@@ -983,6 +1246,7 @@ function CourseCard({
       className={cn(
         "overflow-hidden bg-card/60 backdrop-blur-xl border border-border/40 transition-all duration-300 group",
         "hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/5",
+        featured && "border-amber-500/30 shadow-amber-500/10",
         isHovered && "transform scale-[1.02]"
       )}
       onMouseEnter={() => setIsHovered(true)}
@@ -1008,7 +1272,13 @@ function CourseCard({
               Featured
             </Badge>
           )}
-          {isEnrolled && (
+          {isPaid && !hasEnrolled && (
+            <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 text-[10px] shadow-lg px-3 py-1">
+              <DollarSign className="h-3 w-3 mr-1" />
+              Premium
+            </Badge>
+          )}
+          {hasEnrolled && (
             <Badge className="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white border-0 text-[10px] shadow-lg px-3 py-1">
               <CheckCircle2 className="h-3 w-3 mr-1" />
               {enrollmentStatus === 'completed' ? 'Completed' : 'Enrolled'}
@@ -1033,7 +1303,7 @@ function CourseCard({
       </div>
 
       <div className="p-5 space-y-3">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
           <span className="font-medium">{course.category || 'Uncategorized'}</span>
           <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
           <span className="flex items-center gap-1">
@@ -1047,6 +1317,15 @@ function CourseCard({
                 <Star className="h-3 w-3 fill-amber-500" />
                 {course.rating.toFixed(1)}
               </span>
+            </>
+          )}
+          {isPaid && !hasEnrolled && (
+            <>
+              <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+              <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
+                <Lock className="h-3 w-3 mr-1" />
+                {formatCurrency(course.price, course.currency)}
+              </Badge>
             </>
           )}
         </div>
@@ -1072,7 +1351,7 @@ function CourseCard({
           </span>
         </div>
 
-        {isEnrolled && (
+        {hasEnrolled && (
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
               <span className="text-muted-foreground">Progress</span>
@@ -1089,7 +1368,7 @@ function CourseCard({
         )}
 
         <div className="flex items-center gap-2 pt-1">
-          {isEnrolled ? (
+          {hasEnrolled ? (
             <Button
               onClick={() => onContinue(course.slug)}
               className="flex-1 gap-2 shadow-lg shadow-primary/20 rounded-xl h-10 font-semibold"
@@ -1098,28 +1377,23 @@ function CourseCard({
               <Play className="h-3.5 w-3.5" />
               {enrollmentStatus === 'completed' ? 'Review Course' : 'Continue Learning'}
             </Button>
+          ) : isPaid ? (
+            <Button
+              onClick={() => onEnroll(course.id)}
+              className="flex-1 gap-2 rounded-xl h-10 font-semibold shadow-lg shadow-amber-500/30 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600"
+              size="sm"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              Enroll - {formatCurrency(course.price, course.currency)}
+            </Button>
           ) : (
             <Button
               onClick={() => onEnroll(course.id)}
-              className={cn(
-                "flex-1 gap-2 rounded-xl h-10 font-semibold shadow-lg transition-all",
-                course.is_free
-                  ? "bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30"
-                  : "bg-gradient-to-r from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/50"
-              )}
+              className="flex-1 gap-2 rounded-xl h-10 font-semibold shadow-lg shadow-emerald-500/30 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700"
               size="sm"
             >
-              {course.is_free ? (
-                <>
-                  <Play className="h-3.5 w-3.5" />
-                  Start Free Course
-                </>
-              ) : (
-                <>
-                  <Lock className="h-3.5 w-3.5" />
-                  Enroll Now
-                </>
-              )}
+              <Play className="h-3.5 w-3.5" />
+              Start Free Course
             </Button>
           )}
           <Button
@@ -1172,7 +1446,7 @@ function EmptyState({ searchQuery, selectedCategory, selectedDifficulty, onClear
   );
 }
 
-function EnrollDialog({ open, onOpenChange, courseId, courses, onConfirm }: any) {
+function EnrollDialog({ open, onOpenChange, courseId, courses, onConfirm, isProcessing }: any) {
   const course = courses.find((c: any) => c.id === courseId);
 
   if (!course) return null;
@@ -1188,7 +1462,7 @@ function EnrollDialog({ open, onOpenChange, courseId, courses, onConfirm }: any)
             Premium Course
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            This is a premium course. You'll be redirected to complete your enrollment.
+            You're about to enroll in a premium course.
           </DialogDescription>
         </DialogHeader>
 
@@ -1202,32 +1476,68 @@ function EnrollDialog({ open, onOpenChange, courseId, courses, onConfirm }: any)
               <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 px-3 py-1">
                 {formatCurrency(course.price, course.currency)}
               </Badge>
-              <Badge variant="outline" className="rounded-full">
+              <Badge variant="outline" className="rounded-full text-xs capitalize">
                 {getDifficultyLabel(course.difficulty)}
               </Badge>
-              <Badge variant="outline" className="rounded-full">
+              <Badge variant="outline" className="rounded-full text-xs">
                 {course.estimated_duration || 0} min
               </Badge>
             </div>
           </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+              <span>Full course access</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+              <span>Certificate of completion</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+              <span>Lifetime access</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+              <span>Practice quizzes</span>
+            </div>
+          </div>
+
           <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20 text-xs text-muted-foreground flex items-start gap-2.5">
-            <Info className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
+            <Shield className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
             <span className="leading-relaxed">
-              You'll be redirected to complete payment and gain full access to this course.
+              You'll be redirected to <strong>Lemon Squeezy</strong> to complete your payment securely.
+              After successful payment, you'll get instant access to this course.
             </span>
           </div>
         </div>
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">
+          <Button 
+            variant="outline" 
+            onClick={() => onOpenChange(false)} 
+            className="rounded-xl"
+            disabled={isProcessing}
+          >
             Cancel
           </Button>
           <Button
             onClick={onConfirm}
-            className="rounded-xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500 shadow-lg shadow-amber-500/30 hover:shadow-amber-500/50 transition-all"
+            disabled={isProcessing}
+            className="rounded-xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500 shadow-lg shadow-amber-500/30 hover:shadow-amber-500/50 transition-all min-w-[140px]"
           >
-            <Lock className="h-4 w-4" />
-            Proceed to Checkout
+            {isProcessing ? (
+              <>
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-background border-t-transparent" />
+                Processing...
+              </>
+            ) : (
+              <>
+                <CreditCard className="h-4 w-4" />
+                Proceed to Checkout
+              </>
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>
