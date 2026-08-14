@@ -58,12 +58,24 @@ export async function POST(request: NextRequest) {
         await handleSubscriptionCreated(data);
         break;
 
+      case WEBHOOK_EVENTS.SUBSCRIPTION_UPDATED:
+        await handleSubscriptionUpdated(data);
+        break;
+
       case WEBHOOK_EVENTS.SUBSCRIPTION_CANCELLED:
         await handleSubscriptionCancelled(data);
         break;
 
       case WEBHOOK_EVENTS.SUBSCRIPTION_EXPIRED:
         await handleSubscriptionExpired(data);
+        break;
+
+      case WEBHOOK_EVENTS.SUBSCRIPTION_PAST_DUE:
+        await handleSubscriptionPastDue(data);
+        break;
+
+      case WEBHOOK_EVENTS.SUBSCRIPTION_RESUMED:
+        await handleSubscriptionResumed(data);
         break;
 
       default:
@@ -101,13 +113,23 @@ async function handleOrderCreated(data: any) {
   const productId = data.relationships?.product?.data?.id;
   const variantId = data.relationships?.variant?.data?.id;
   const userId = order.custom?.user_id || null;
+  const planId = order.custom?.plan_id || null;
 
   if (!userId) {
     console.error('❌ No user_id in order metadata');
     return;
   }
 
-  // Get product mapping from your database
+  // Check if this is a subscription order
+  const isSubscription = !!planId || data.relationships?.subscription?.data;
+
+  if (isSubscription) {
+    // Handle subscription purchase
+    await handleSubscriptionPurchase(userId, orderId, productId, variantId, planId, order);
+    return;
+  }
+
+  // Handle one-time purchase
   const mapping = await getAcademyProductFromLemonSqueezy(productId, variantId);
   if (!mapping) {
     console.error(`❌ No mapping found for product: ${productId}, variant: ${variantId}`);
@@ -259,6 +281,12 @@ async function handleSubscriptionCreated(data: any) {
   const subscriptionId = data.id;
   console.log(`🔄 Processing subscription created: ${subscriptionId}`);
 
+  // Extract data
+  const status = subscription.status || 'active';
+  const startedAt = subscription.started_at || new Date().toISOString();
+  const endsAt = subscription.ends_at || null;
+  const cancelledAt = subscription.cancelled_at || null;
+
   // Get order ID from subscription
   const orderId = data.relationships?.order?.data?.id;
   if (!orderId) {
@@ -269,7 +297,7 @@ async function handleSubscriptionCreated(data: any) {
   // Get the purchase
   const { data: purchase } = await supabaseAdmin
     .from('academy_purchases')
-    .select('user_id, product_id')
+    .select('user_id, product_id, metadata')
     .eq('transaction_reference', orderId)
     .single();
 
@@ -278,22 +306,99 @@ async function handleSubscriptionCreated(data: any) {
     return;
   }
 
+  // Get plan ID from purchase metadata or product
+  const planId = purchase.metadata?.plan_id || null;
+
+  // Get subscription plan details
+  let planDetails = null;
+  if (planId) {
+    const { data: plan } = await supabaseAdmin
+      .from('academy_subscription_plans')
+      .select('id, max_assessments_per_month, max_courses_per_month')
+      .eq('id', planId)
+      .single();
+
+    if (plan) {
+      planDetails = plan;
+    }
+  }
+
+  // If no plan found, create a default plan entry
+  if (!planDetails) {
+    // Get product details to determine plan limits
+    const { data: product } = await supabaseAdmin
+      .from('academy_products')
+      .select('resource_type, resource_id')
+      .eq('id', purchase.product_id)
+      .single();
+
+    planDetails = {
+      id: planId || 'default',
+      max_assessments_per_month: 5,
+      max_courses_per_month: 0,
+    };
+  }
+
+  // Check if subscription already exists
+  const { data: existingSubscription } = await supabaseAdmin
+    .from('academy_subscriptions')
+    .select('id')
+    .eq('payment_provider_subscription_id', subscriptionId)
+    .single();
+
+  if (existingSubscription) {
+    console.log(`✅ Subscription already exists: ${subscriptionId}`);
+    return;
+  }
+
   // Create subscription record
-  await supabaseAdmin
+  const { data: newSubscription, error: subError } = await supabaseAdmin
     .from('academy_subscriptions')
     .insert({
       user_id: purchase.user_id,
-      subscription_plan_id: purchase.product_id,
-      status: subscription.status || 'active',
-      started_at: subscription.started_at || new Date().toISOString(),
-      expires_at: subscription.ends_at || null,
+      subscription_plan_id: planDetails.id,
+      status: status,
+      started_at: startedAt,
+      expires_at: endsAt,
       payment_provider_subscription_id: subscriptionId,
       assessments_used_this_month: 0,
-      assessments_limit: 5, // Default, adjust based on plan
+      assessments_limit: planDetails.max_assessments_per_month || 5,
       usage_reset_at: new Date().toISOString(),
-    });
+    })
+    .select()
+    .single();
+
+  if (subError) {
+    console.error('❌ Failed to create subscription:', subError);
+    return;
+  }
 
   console.log(`✅ Subscription created: ${subscriptionId}`);
+
+  // Create entitlement for subscription
+  await createSubscriptionEntitlement(purchase.user_id, planDetails, newSubscription.id);
+}
+
+/**
+ * Handle SUBSCRIPTION_UPDATED event
+ */
+async function handleSubscriptionUpdated(data: any) {
+  const subscription = data.attributes;
+  const subscriptionId = data.id;
+  console.log(`🔄 Processing subscription updated: ${subscriptionId}`);
+
+  const status = subscription.status || 'active';
+  const endsAt = subscription.ends_at || null;
+  const cancelledAt = subscription.cancelled_at || null;
+
+  await supabaseAdmin
+    .from('academy_subscriptions')
+    .update({
+      status: status,
+      expires_at: endsAt,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('payment_provider_subscription_id', subscriptionId);
 }
 
 /**
@@ -326,6 +431,119 @@ async function handleSubscriptionExpired(data: any) {
       updated_at: new Date().toISOString(),
     })
     .eq('payment_provider_subscription_id', subscriptionId);
+}
+
+/**
+ * Handle SUBSCRIPTION_PAST_DUE event
+ */
+async function handleSubscriptionPastDue(data: any) {
+  const subscriptionId = data.id;
+  console.log(`🔄 Processing subscription past due: ${subscriptionId}`);
+
+  await supabaseAdmin
+    .from('academy_subscriptions')
+    .update({
+      status: 'past_due',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('payment_provider_subscription_id', subscriptionId);
+}
+
+/**
+ * Handle SUBSCRIPTION_RESUMED event
+ */
+async function handleSubscriptionResumed(data: any) {
+  const subscriptionId = data.id;
+  const subscription = data.attributes;
+  console.log(`🔄 Processing subscription resumed: ${subscriptionId}`);
+
+  await supabaseAdmin
+    .from('academy_subscriptions')
+    .update({
+      status: 'active',
+      expires_at: subscription.ends_at || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('payment_provider_subscription_id', subscriptionId);
+}
+
+// =============================================
+// SUBSCRIPTION HELPER FUNCTIONS
+// =============================================
+
+/**
+ * Handle subscription purchase (one-time payment for subscription)
+ */
+async function handleSubscriptionPurchase(
+  userId: string,
+  orderId: string,
+  productId: string,
+  variantId: string,
+  planId: string | null,
+  order: any
+) {
+  console.log(`🔄 Processing subscription purchase: ${orderId}`);
+
+  // Create purchase record
+  const { data: purchase, error: purchaseError } = await supabaseAdmin
+    .from('academy_purchases')
+    .insert({
+      user_id: userId,
+      product_id: productId,
+      amount: order.total || 0,
+      currency: order.currency || 'USD',
+      payment_provider: 'lemon_squeezy',
+      transaction_reference: orderId,
+      status: 'completed',
+      metadata: {
+        lemon_squeezy_order_id: orderId,
+        lemon_squeezy_product_id: productId,
+        lemon_squeezy_variant_id: variantId,
+        plan_id: planId,
+        is_subscription: true,
+        raw_data: order,
+      },
+    })
+    .select()
+    .single();
+
+  if (purchaseError) {
+    console.error('❌ Failed to create subscription purchase:', purchaseError);
+    return;
+  }
+
+  console.log(`✅ Subscription purchase created: ${purchase.id}`);
+}
+
+/**
+ * Create subscription entitlement
+ */
+async function createSubscriptionEntitlement(
+  userId: string,
+  planDetails: any,
+  subscriptionId: string
+) {
+  // Create entitlement for the subscription
+  const { data: entitlement, error: entitlementError } = await supabaseAdmin
+    .from('academy_entitlements')
+    .insert({
+      user_id: userId,
+      resource_type: 'subscription_plan',
+      resource_id: planDetails.id,
+      source: 'subscription',
+      included_attempts: planDetails.max_assessments_per_month || 5,
+      used_attempts: 0,
+      is_active: true,
+    })
+    .select()
+    .single();
+
+  if (entitlementError) {
+    console.error('❌ Failed to create subscription entitlement:', entitlementError);
+    return;
+  }
+
+  console.log(`✅ Subscription entitlement created: ${entitlement.id}`);
 }
 
 // =============================================
