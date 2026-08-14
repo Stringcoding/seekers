@@ -312,3 +312,35 @@ Here's a **complete, organized list** of all pages and components that need paym
 ---
 
 **Which phase would you like to tackle first? 🚀**
+
+
+
+Page	Status	Details
+Academy Dashboard (/dashboard/academy)	⚠️ Not fully integrated	The dashboard stats page wasn't updated with subscription status or usage stats. Only the individual "My Courses" and "My Assessments" pages were updated.
+My Course Detail (/dashboard/academy/courses/[courseId])	✅ Integrated	Shows purchase date, expiry, access status, payment status badge, and "Unlock" button for unpaid courses
+My Credentials (/dashboard/academy/credentials)	❌ Not integrated	This page was never created or updated in our conversation
+📊 Summary Table
+Feature	Status
+Course Listing - Premium Badge	✅ Done
+Assessment Listing - Premium Badge	✅ Done
+Academy Landing - Featured Paid Content	⚠️ Not Done
+Academy Dashboard - Subscription/Usage Stats	⚠️ Not Done
+My Course Detail - Purchase/Access Info	✅ Done
+My Credentials - Payment Indicators	❌ Not Done
+🔴 What's Missing
+Academy Landing Page - Need to update to show payment badges on featured courses/assessments
+
+Academy Dashboard - Need to add subscription status and usage statistics
+
+My Credentials Page - Needs to be created with payment indicators
+
+Would you like me to build these missing pages now? 🚀
+
+
+Feature	Status
+Course Listing - Premium Badge	✅ Done
+Assessment Listing - Premium Badge	✅ Done
+Academy Landing - Featured Paid Content	⚠️ Not Done
+Academy Dashboard - Subscription/Usage Stats	⚠️ Not Done
+My Course Detail - Purchase/Access Info	✅ Done
+My Credentials - Payment Indicators	❌ Not Done
