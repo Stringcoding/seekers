@@ -101,7 +101,13 @@ import {
   Flame,
   Rocket,
   Sparkles,
-  Wand2 as Wand2Icon
+  Wand2 as Wand2Icon,
+  BookOpen,
+  RefreshCw,
+  Loader2,
+  CreditCard,
+  AlertCircle,
+  Pause
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -121,6 +127,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { cn } from '@/lib/utils/cn';
 
 // =============================================
@@ -152,6 +166,9 @@ interface Assessment {
   course_id?: string | null;
   course_title?: string | null;
   course_slug?: string | null;
+  // Payment
+  lemon_squeezy_variant_id?: string | null;
+  lemon_squeezy_product_id?: string | null;
 }
 
 interface UserProgress {
@@ -160,6 +177,10 @@ interface UserProgress {
   attempts_count?: number;
   last_attempt_at?: string | null;
   is_passed?: boolean;
+  payment_status?: 'pending' | 'paid' | 'failed' | 'refunded';
+  amount_paid?: number;
+  has_active_attempt?: boolean;
+  active_attempt_id?: string | null;
 }
 
 interface AssessmentCardProps {
@@ -169,12 +190,14 @@ interface AssessmentCardProps {
   onStart?: (assessmentId: string) => void;
   onContinue?: (assessmentId: string) => void;
   onCopyLink?: (slug: string) => void;
+  onCheckout?: (assessmentId: string) => void;
   viewMode?: 'grid' | 'list';
   className?: string;
   copiedId?: string | null;
   isSelected?: boolean;
   onToggleSelect?: (id: string) => void;
   showActions?: boolean;
+  isProcessing?: boolean;
 }
 
 // =============================================
@@ -241,6 +264,230 @@ const STATUS_CONFIG = {
 };
 
 // =============================================
+// ENROLL BUTTON COMPONENT (Shared)
+// =============================================
+
+interface AssessmentEnrollButtonProps {
+  assessmentId: string;
+  isFree: boolean;
+  price: number;
+  currency: string;
+  isStarted: boolean;
+  isInProgress: boolean;
+  isPassed: boolean;
+  isPaid: boolean;
+  hasPaid: boolean;
+  needsPayment: boolean;
+  onStart?: () => void;
+  onContinue?: () => void;
+  onCheckout?: () => void;
+  isProcessing?: boolean;
+  className?: string;
+  size?: 'sm' | 'default' | 'lg';
+}
+
+export function AssessmentEnrollButton({
+  assessmentId,
+  isFree,
+  price,
+  currency,
+  isStarted,
+  isInProgress,
+  isPassed,
+  isPaid,
+  hasPaid,
+  needsPayment,
+  onStart,
+  onContinue,
+  onCheckout,
+  isProcessing = false,
+  className,
+  size = 'default',
+}: AssessmentEnrollButtonProps) {
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+
+  const handleClick = () => {
+    if (isStarted && isInProgress) {
+      if (onContinue) onContinue();
+      return;
+    }
+
+    if (isPaid && needsPayment) {
+      setShowPaymentDialog(true);
+      return;
+    }
+
+    if (onStart) onStart();
+  };
+
+  const handleCheckoutConfirm = () => {
+    setShowPaymentDialog(false);
+    if (onCheckout) onCheckout();
+  };
+
+  // Button text and styling
+  const getButtonConfig = () => {
+    if (isStarted && isInProgress) {
+      return {
+        text: 'Continue',
+        icon: Clock,
+        color: 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 shadow-amber-500/30',
+      };
+    }
+
+    if (isPassed) {
+      return {
+        text: 'Review',
+        icon: Eye,
+        color: 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30',
+      };
+    }
+
+    if (isStarted && !isInProgress) {
+      return {
+        text: 'Retry',
+        icon: RefreshCw,
+        color: 'bg-gradient-to-r from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/50',
+      };
+    }
+
+    if (isPaid && needsPayment) {
+      return {
+        text: `Unlock - ${formatCurrency(price, currency)}`,
+        icon: Lock,
+        color: 'bg-gradient-to-r from-amber-500 to-orange-500 shadow-amber-500/30 hover:shadow-amber-500/50',
+      };
+    }
+
+    return {
+      text: 'Start Assessment',
+      icon: Target,
+      color: 'bg-gradient-to-r from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/50',
+    };
+  };
+
+  const config = getButtonConfig();
+
+  const sizeClasses = {
+    sm: 'h-8 text-xs px-3',
+    default: 'h-10 text-sm px-4',
+    lg: 'h-12 text-base px-6',
+  };
+
+  return (
+    <>
+      <Button
+        onClick={handleClick}
+        disabled={isProcessing || (isPaid && needsPayment && !onCheckout)}
+        className={cn(
+          "gap-2 rounded-xl font-semibold shadow-lg transition-all",
+          sizeClasses[size],
+          config.color,
+          className
+        )}
+      >
+        {isProcessing ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Processing...
+          </>
+        ) : (
+          <>
+            <config.icon className="h-4 w-4" />
+            {config.text}
+          </>
+        )}
+      </Button>
+
+      {/* Payment Dialog */}
+      <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
+              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                <Crown className="h-5 w-5 text-amber-500" />
+              </div>
+              Premium Assessment
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              You're about to purchase access to this assessment.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="p-5 bg-muted/20 rounded-2xl border border-border/40 space-y-2">
+              <p className="font-bold text-base">Assessment Access</p>
+              <div className="flex items-center gap-2 pt-1">
+                <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 px-3 py-1">
+                  {formatCurrency(price, currency)}
+                </Badge>
+                <Badge variant="outline" className="rounded-full text-xs">
+                  One-time payment
+                </Badge>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <span>Full assessment access</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <span>Certificate on passing</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <span>Multiple attempts included</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <span>Detailed score report</span>
+              </div>
+            </div>
+
+            <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20 text-xs text-muted-foreground flex items-start gap-2.5">
+              <Shield className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
+              <span className="leading-relaxed">
+                You'll be redirected to <strong>Lemon Squeezy</strong> to complete your payment securely.
+              </span>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button 
+              variant="outline" 
+              onClick={() => setShowPaymentDialog(false)} 
+              className="rounded-xl"
+              disabled={isProcessing}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleCheckoutConfirm}
+              disabled={isProcessing}
+              className="rounded-xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500 shadow-lg shadow-amber-500/30 hover:shadow-amber-500/50 transition-all min-w-[140px]"
+            >
+              {isProcessing ? (
+                <>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-background border-t-transparent" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <CreditCard className="h-4 w-4" />
+                  Proceed to Checkout
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+// =============================================
 // UTILITY FUNCTIONS
 // =============================================
 
@@ -277,21 +524,33 @@ export function AssessmentCard({
   onStart,
   onContinue,
   onCopyLink,
+  onCheckout,
   viewMode = 'grid',
   className,
   copiedId,
   isSelected,
   onToggleSelect,
   showActions = true,
+  isProcessing = false,
 }: AssessmentCardProps) {
   const [isHovered, setIsHovered] = useState(false);
-  const [showShare, setShowShare] = useState(false);
 
   const typeConfig = TYPE_CONFIG[assessment.assessment_type as keyof typeof TYPE_CONFIG] || TYPE_CONFIG.practice;
   const statusConfig = getStatusConfig(userProgress?.status);
 
+  const isStarted = userProgress?.status !== undefined && userProgress.status !== 'not_started';
+  const isInProgress = userProgress?.status === 'in_progress';
+  const isPassed = userProgress?.status === 'passed' || userProgress?.is_passed === true;
+  const isPaidAssessment = assessment.is_paid && assessment.price > 0;
+  const hasPaid = userProgress?.payment_status === 'paid' || (userProgress?.amount_paid && userProgress.amount_paid > 0);
+  const needsPayment = isPaidAssessment && !hasPaid && !isStarted;
+
   const handleStart = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isPaidAssessment && needsPayment) {
+      if (onCheckout) onCheckout(assessment.id);
+      return;
+    }
     if (onStart) onStart(assessment.id);
   };
 
@@ -316,15 +575,17 @@ export function AssessmentCard({
 
   // Determine button state
   const getButtonState = () => {
-    const status = userProgress?.status;
-    if (status === 'in_progress') {
+    if (isInProgress) {
       return { label: 'Continue', variant: 'default', icon: Clock };
     }
-    if (status === 'passed' || status === 'completed') {
+    if (isPassed) {
       return { label: 'Review', variant: 'outline', icon: Eye };
     }
-    if (userProgress?.attempts_count && userProgress.attempts_count > 0) {
+    if (isStarted && !isInProgress) {
       return { label: 'Retry', variant: 'default', icon: RefreshCw };
+    }
+    if (isPaidAssessment && needsPayment) {
+      return { label: `Unlock - ${formatCurrency(assessment.price, assessment.currency)}`, variant: 'default', icon: Lock };
     }
     return { label: 'Start Assessment', variant: 'default', icon: Target };
   };
@@ -382,6 +643,12 @@ export function AssessmentCard({
                     <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
                       <DollarSign className="h-3 w-3 mr-1" />
                       {formatCurrency(assessment.price, assessment.currency)}
+                    </Badge>
+                  )}
+                  {needsPayment && (
+                    <Badge className="bg-rose-500/10 text-rose-500 border-rose-500/20 text-[10px] animate-pulse">
+                      <Lock className="h-3 w-3 mr-1" />
+                      Payment Required
                     </Badge>
                   )}
                 </div>
@@ -448,45 +715,55 @@ export function AssessmentCard({
             </div>
 
             {/* Actions */}
-            <div className="flex items-center gap-2 mt-3">
-              <Button
-                size="sm"
-                variant={buttonState.variant as any}
-                onClick={handleStart}
-                className="gap-2 rounded-xl shadow-lg shadow-primary/20"
-              >
-                <buttonState.icon className="h-3.5 w-3.5" />
-                {buttonState.label}
-              </Button>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9 rounded-xl border-border/40 hover:border-primary/30 transition-all"
-                      onClick={handleCopyLink}
-                    >
-                      {copiedId === assessment.slug ? (
-                        <Check className="h-4 w-4 text-emerald-500" />
-                      ) : (
-                        <Copy className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Copy link</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-              <Link href={`/academy/assessments/${assessment.slug}`}>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 rounded-xl text-muted-foreground hover:text-primary transition-colors"
-                >
-                  <Eye className="h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
+            {showActions && (
+              <div className="flex items-center gap-2 mt-3">
+                <AssessmentEnrollButton
+                  assessmentId={assessment.id}
+                  isFree={assessment.is_free !== undefined ? assessment.is_free : !assessment.is_paid}
+                  price={assessment.price}
+                  currency={assessment.currency}
+                  isStarted={isStarted}
+                  isInProgress={isInProgress}
+                  isPassed={isPassed}
+                  isPaid={isPaidAssessment}
+                  hasPaid={!!hasPaid}
+                  needsPayment={needsPayment}
+                  onStart={handleStart}
+                  onContinue={handleContinue}
+                  onCheckout={() => onCheckout && onCheckout(assessment.id)}
+                  isProcessing={isProcessing}
+                  size="sm"
+                />
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-9 rounded-xl border-border/40 hover:border-primary/30 transition-all"
+                        onClick={handleCopyLink}
+                      >
+                        {copiedId === assessment.slug ? (
+                          <Check className="h-4 w-4 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Copy link</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+                <Link href={`/academy/assessments/${assessment.slug}`}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9 rounded-xl text-muted-foreground hover:text-primary transition-colors"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </Card>
@@ -518,6 +795,12 @@ export function AssessmentCard({
               <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
                 <DollarSign className="h-3 w-3 mr-1" />
                 {formatCurrency(assessment.price, assessment.currency)}
+              </Badge>
+            )}
+            {needsPayment && (
+              <Badge className="bg-rose-500/10 text-rose-500 border-rose-500/20 text-[10px] animate-pulse">
+                <Lock className="h-3 w-3 mr-1" />
+                Payment Required
               </Badge>
             )}
           </div>
@@ -578,6 +861,12 @@ export function AssessmentCard({
               {assessment.attempt_count}
             </span>
           )}
+          {assessment.is_paid && assessment.price > 0 && (
+            <span className="flex items-center gap-1 text-amber-500">
+              <DollarSign className="h-3.5 w-3.5" />
+              {formatCurrency(assessment.price, assessment.currency)}
+            </span>
+          )}
         </div>
 
         {/* User Progress */}
@@ -601,49 +890,56 @@ export function AssessmentCard({
         )}
 
         {/* Actions */}
-        <div className="flex items-center gap-2 pt-1">
-          <Button
-            onClick={handleStart}
-            className={cn(
-              "flex-1 gap-2 rounded-xl h-10 font-semibold shadow-lg transition-all",
-              userProgress?.status === 'passed' || userProgress?.status === 'completed'
-                ? "bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-emerald-500/30"
-                : "bg-gradient-to-r from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/50"
-            )}
-            size="sm"
-          >
-            <buttonState.icon className="h-3.5 w-3.5" />
-            {buttonState.label}
-          </Button>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-10 w-10 flex-shrink-0 rounded-xl border-border/40 hover:border-primary/30 transition-all"
-                  onClick={handleCopyLink}
-                >
-                  {copiedId === assessment.slug ? (
-                    <Check className="h-4 w-4 text-emerald-500" />
-                  ) : (
-                    <Share2 className="h-4 w-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Share</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <Link href={`/academy/assessments/${assessment.slug}`}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-10 w-10 flex-shrink-0 rounded-xl text-muted-foreground hover:text-primary transition-colors"
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
-          </Link>
-        </div>
+        {showActions && (
+          <div className="flex items-center gap-2 pt-1">
+            <AssessmentEnrollButton
+              assessmentId={assessment.id}
+              isFree={assessment.is_free !== undefined ? assessment.is_free : !assessment.is_paid}
+              price={assessment.price}
+              currency={assessment.currency}
+              isStarted={isStarted}
+              isInProgress={isInProgress}
+              isPassed={isPassed}
+              isPaid={isPaidAssessment}
+              hasPaid={!!hasPaid}
+              needsPayment={needsPayment}
+              onStart={handleStart}
+              onContinue={handleContinue}
+              onCheckout={() => onCheckout && onCheckout(assessment.id)}
+              isProcessing={isProcessing}
+              size="default"
+              className="flex-1"
+            />
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-10 w-10 flex-shrink-0 rounded-xl border-border/40 hover:border-primary/30 transition-all"
+                    onClick={handleCopyLink}
+                  >
+                    {copiedId === assessment.slug ? (
+                      <Check className="h-4 w-4 text-emerald-500" />
+                    ) : (
+                      <Share2 className="h-4 w-4" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Share</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Link href={`/academy/assessments/${assessment.slug}`}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 flex-shrink-0 rounded-xl text-muted-foreground hover:text-primary transition-colors"
+              >
+                <Eye className="h-4 w-4" />
+              </Button>
+            </Link>
+          </div>
+        )}
       </div>
     </Card>
   );
