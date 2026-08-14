@@ -103,7 +103,87 @@ import {
   Loader2,
   RefreshCw,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  DollarSign,
+  Shield,
+  CreditCard,
+  ShoppingBag,
+  Receipt,
+  FileText,
+  Calendar as CalendarIcon,
+  ExternalLink,
+  Download,
+  Printer as PrinterIcon,
+  Mail,
+  Twitter,
+  Linkedin,
+  Facebook,
+  Instagram,
+  Youtube,
+  Github,
+  MessageSquare,
+  Globe,
+  MapPin,
+  Phone,
+  User,
+  Settings as SettingsIcon,
+  Bookmark as BookmarkIcon,
+  Tag as TagIcon,
+  SortAsc as SortAscIcon,
+  SortDesc as SortDescIcon,
+  Columns as ColumnsIcon,
+  FileSpreadsheet as FileSpreadsheetIcon2,
+  Printer as PrinterIcon2,
+  Send as SendIcon,
+  Archive as ArchiveIcon,
+  Undo2 as Undo2Icon,
+  Redo2 as Redo2Icon,
+  ZoomIn as ZoomInIcon,
+  ZoomOut as ZoomOutIcon,
+  Maximize2 as Maximize2Icon,
+  Minimize2 as Minimize2Icon,
+  GripVertical as GripVerticalIcon,
+  GripHorizontal as GripHorizontalIcon,
+  AlignLeft as AlignLeftIcon,
+  AlignCenter as AlignCenterIcon,
+  AlignRight as AlignRightIcon,
+  AlignJustify as AlignJustifyIcon,
+  Bold as BoldIcon,
+  Italic as ItalicIcon,
+  Underline as UnderlineIcon,
+  Strikethrough as StrikethroughIcon,
+  List as ListIcon2,
+  ListOrdered as ListOrderedIcon,
+  Quote as QuoteIcon,
+  Code as CodeIcon2,
+  Link as LinkIcon2,
+  Image as ImageIcon3,
+  Video as VideoIcon2,
+  Music as MusicIcon2,
+  File as FileIcon,
+  Folder as FolderIcon,
+  FolderOpen as FolderOpenIcon,
+  FolderPlus as FolderPlusIcon,
+  FilePlus as FilePlusIcon,
+  FileMinus as FileMinusIcon,
+  FileCheck as FileCheckIcon2,
+  FileX as FileXIcon,
+  FileSearch as FileSearchIcon,
+  FileText as FileTextIcon2,
+  FileSpreadsheet as FileSpreadsheetIcon3,
+  Image as ImageIcon4,
+  Video as VideoIcon3,
+  Music as MusicIcon3,
+  FileArchive as FileArchiveIcon,
+  FileKey as FileKeyIcon,
+  FileLock as FileLockIcon,
+  Pause,
+  XCircle,
+  Circle,
+  FilterX,
+  HelpCircle,
+  AlertTriangle,
+  AlertCircle as AlertCircleIcon
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -169,6 +249,8 @@ interface Course {
   instructor: string | null;
   instructor_avatar: string | null;
   instructor_bio: string | null;
+  lemon_squeezy_variant_id: string | null;
+  lemon_squeezy_product_id: string | null;
 }
 
 interface Enrollment {
@@ -183,6 +265,21 @@ interface Enrollment {
   expires_at: string | null;
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
   amount_paid: number;
+}
+
+interface Purchase {
+  id: string;
+  user_id: string;
+  product_id: string;
+  product_price_id: string;
+  amount: number;
+  currency: string;
+  payment_provider: string;
+  transaction_reference: string;
+  status: 'pending' | 'completed' | 'failed' | 'refunded' | 'disputed';
+  metadata: any;
+  created_at: string;
+  updated_at: string;
 }
 
 interface Module {
@@ -271,15 +368,41 @@ const STATUS_CONFIG = {
   expired: { label: 'Expired', icon: Clock, className: 'bg-muted/10 text-muted-foreground border-border/20' },
 };
 
+const PAYMENT_STATUS_CONFIG = {
+  paid: { label: 'Paid', icon: CheckCircle2, color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
+  pending: { label: 'Pending', icon: Clock, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
+  failed: { label: 'Failed', icon: XCircle, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
+  refunded: { label: 'Refunded', icon: ArrowUpRight, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
+};
+
 // =============================================
 // UTILITY FUNCTIONS
 // =============================================
+
+const formatCurrency = (amount: number, currency: string = 'USD'): string => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+  });
+};
+
+const formatDateTime = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 };
 
@@ -321,12 +444,14 @@ function MyCourseDetailContent() {
   // State
   const [course, setCourse] = useState<Course | null>(null);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
+  const [purchase, setPurchase] = useState<Purchase | null>(null);
   const [modules, setModules] = useState<Module[]>([]);
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [expandedModules, setExpandedModules] = useState<Set<string>>(new Set());
   const [showUnenrollDialog, setShowUnenrollDialog] = useState(false);
+  const [showReceiptDialog, setShowReceiptDialog] = useState(false);
 
   // ============================================
   // FETCH DATA
@@ -366,7 +491,20 @@ function MyCourseDetailContent() {
       }
       setEnrollment(enrollmentData);
 
-      // 3. Fetch modules with lessons and progress
+      // 3. Fetch purchase for this course
+      const { data: purchaseData, error: purchaseError } = await supabase
+        .from('academy_purchases')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('product_id', courseId)
+        .eq('status', 'completed')
+        .single();
+
+      if (!purchaseError && purchaseData) {
+        setPurchase(purchaseData);
+      }
+
+      // 4. Fetch modules with lessons and progress
       const { data: modulesData, error: modulesError } = await supabase
         .from('academy_modules')
         .select(`
@@ -415,7 +553,7 @@ function MyCourseDetailContent() {
         setExpandedModules(new Set([processedModules[0].id]));
       }
 
-      // 4. Fetch assessments for this course
+      // 5. Fetch assessments for this course
       const { data: assessmentsData, error: assessmentsError } = await supabase
         .from('academy_exams')
         .select(`
@@ -454,7 +592,7 @@ function MyCourseDetailContent() {
         setAssessments(processedAssessments);
       }
 
-      // 5. Calculate stats
+      // 6. Calculate stats
       const totalLessons = processedModules.reduce((sum, m) => sum + m.lessons.length, 0);
       const completedLessons = processedModules.reduce((sum, m) => sum + m.progress.completed, 0);
       const progress = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
@@ -519,6 +657,10 @@ function MyCourseDetailContent() {
     return DIFFICULTY_CONFIG[difficulty as keyof typeof DIFFICULTY_CONFIG] || DIFFICULTY_CONFIG.beginner;
   };
 
+  const getPaymentStatusConfig = (status: string) => {
+    return PAYMENT_STATUS_CONFIG[status as keyof typeof PAYMENT_STATUS_CONFIG] || PAYMENT_STATUS_CONFIG.pending;
+  };
+
   const handleContinueLesson = (lessonId: string) => {
     if (!course) return;
     router.push(`/academy/courses/${course.slug}/learn/${lessonId}`);
@@ -576,6 +718,9 @@ function MyCourseDetailContent() {
 
   const statusConfig = getStatusConfig(enrollment.status);
   const difficultyConfig = getDifficultyConfig(course.difficulty);
+  const paymentStatusConfig = getPaymentStatusConfig(enrollment.payment_status);
+  const isPaid = !course.is_free && course.price > 0;
+  const hasPaid = enrollment.payment_status === 'paid' && enrollment.amount_paid > 0;
 
   // ============================================
   // MAIN RENDER
@@ -591,7 +736,7 @@ function MyCourseDetailContent() {
       </div>
 
       {/* Header */}
-      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl">
+      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl sticky top-0 z-10">
         <div className="container mx-auto px-4 py-4 max-w-7xl">
           <div className="flex items-center gap-4">
             <Link href="/dashboard/academy/courses">
@@ -638,6 +783,18 @@ function MyCourseDetailContent() {
                           <statusConfig.icon className="h-3 w-3 mr-1" />
                           {statusConfig.label}
                         </Badge>
+                        {isPaid && hasPaid && (
+                          <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                            Paid
+                          </Badge>
+                        )}
+                        {isPaid && !hasPaid && (
+                          <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 animate-pulse">
+                            <Clock className="h-3 w-3 mr-1" />
+                            Payment Pending
+                          </Badge>
+                        )}
                         {enrollment.status === 'expired' && (
                           <Badge className="bg-rose-500/10 text-rose-500 border-rose-500/20">
                             <Clock className="h-3 w-3 mr-1" />
@@ -855,6 +1012,16 @@ function MyCourseDetailContent() {
                     {assessments.some(a => !a.passed) ? 'Take Assessment' : 'Review Assessment'}
                   </Button>
                 )}
+                {isPaid && hasPaid && purchase && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setShowReceiptDialog(true)}
+                    className="w-full gap-2 rounded-xl"
+                  >
+                    <Receipt className="h-4 w-4" />
+                    View Receipt
+                  </Button>
+                )}
                 <Button
                   variant="destructive"
                   onClick={() => setShowUnenrollDialog(true)}
@@ -863,6 +1030,73 @@ function MyCourseDetailContent() {
                   <X className="h-4 w-4" />
                   Unenroll
                 </Button>
+              </div>
+            </Card>
+
+            {/* Payment Information */}
+            <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+              <h4 className="font-medium text-sm mb-3 flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-muted-foreground" />
+                Payment Information
+              </h4>
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Status</span>
+                  <Badge className={paymentStatusConfig.color}>
+                    <paymentStatusConfig.icon className="h-3 w-3 mr-1" />
+                    {paymentStatusConfig.label}
+                  </Badge>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Amount</span>
+                  <span className="font-medium">
+                    {enrollment.amount_paid > 0 
+                      ? formatCurrency(enrollment.amount_paid, course.currency)
+                      : isPaid 
+                        ? formatCurrency(course.price, course.currency)
+                        : 'Free'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Payment Date</span>
+                  <span className="font-medium">
+                    {enrollment.enrolled_at ? formatDate(enrollment.enrolled_at) : 'N/A'}
+                  </span>
+                </div>
+                {purchase && purchase.transaction_reference && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Transaction ID</span>
+                    <span className="font-mono text-xs truncate max-w-[120px]">
+                      {purchase.transaction_reference}
+                    </span>
+                  </div>
+                )}
+                {purchase && purchase.payment_provider && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Provider</span>
+                    <span className="font-medium capitalize">
+                      {purchase.payment_provider.replace('_', ' ')}
+                    </span>
+                  </div>
+                )}
+                {isPaid && !hasPaid && (
+                  <div className="bg-amber-500/5 p-3 rounded-xl border border-amber-500/20 flex items-start gap-2">
+                    <AlertCircle className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                    <div className="text-xs text-muted-foreground">
+                      <p className="font-medium text-amber-500">Payment Pending</p>
+                      <p>Please complete your payment to access all features.</p>
+                    </div>
+                  </div>
+                )}
+                {isPaid && hasPaid && (
+                  <div className="bg-emerald-500/5 p-3 rounded-xl border border-emerald-500/20 flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                    <div className="text-xs text-muted-foreground">
+                      <p className="font-medium text-emerald-500">Payment Confirmed</p>
+                      <p>Your payment has been successfully processed.</p>
+                    </div>
+                  </div>
+                )}
               </div>
             </Card>
 
@@ -890,24 +1124,6 @@ function MyCourseDetailContent() {
                   <span className="text-muted-foreground">Students</span>
                   <span className="font-medium">{course.enrolled_count || 0}</span>
                 </div>
-                {course.is_free ? (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Price</span>
-                    <span className="font-medium text-emerald-500">Free</span>
-                  </div>
-                ) : (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Price</span>
-                    <span className="font-medium text-amber-500">
-                      {new Intl.NumberFormat('en-US', {
-                        style: 'currency',
-                        currency: course.currency || 'USD',
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 0,
-                      }).format(course.price || 0)}
-                    </span>
-                  </div>
-                )}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Enrolled</span>
                   <span className="font-medium">{formatDate(enrollment.enrolled_at)}</span>
@@ -948,6 +1164,15 @@ function MyCourseDetailContent() {
                 <li>Any certificates earned will remain in your profile</li>
               </ul>
             </div>
+            {isPaid && hasPaid && (
+              <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 text-xs text-amber-500 flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <span>
+                  <strong>Note:</strong> This was a paid course. Unenrolling does not automatically issue a refund.
+                  Please contact support for refund requests.
+                </span>
+              </div>
+            )}
           </div>
 
           <DialogFooter className="gap-2">
@@ -961,6 +1186,107 @@ function MyCourseDetailContent() {
             >
               <X className="h-4 w-4" />
               Unenroll
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Receipt Dialog */}
+      <Dialog open={showReceiptDialog} onOpenChange={setShowReceiptDialog}>
+        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
+              <Receipt className="h-5 w-5 text-primary" />
+              Payment Receipt
+            </DialogTitle>
+            <DialogDescription>
+              Transaction details for your course purchase
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            {purchase ? (
+              <>
+                <div className="p-4 bg-muted/20 rounded-xl border border-border/40 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Course</span>
+                    <span className="font-medium text-sm">{course.title}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Amount</span>
+                    <span className="font-bold text-lg text-amber-500">
+                      {formatCurrency(purchase.amount, purchase.currency)}
+                    </span>
+                  </div>
+                  <Separator className="border-border/30" />
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Status</span>
+                    <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+                      <CheckCircle2 className="h-3 w-3 mr-1" />
+                      Completed
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Provider</span>
+                    <span className="text-sm font-medium capitalize">
+                      {purchase.payment_provider.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Date</span>
+                    <span className="text-sm">{formatDateTime(purchase.created_at)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Transaction ID</span>
+                    <span className="text-xs font-mono truncate max-w-[140px]">
+                      {purchase.transaction_reference}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <Button
+                    variant="outline"
+                    className="w-full gap-2 rounded-xl"
+                    onClick={() => window.print()}
+                  >
+                    <PrinterIcon className="h-4 w-4" />
+                    Print Receipt
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full gap-2 rounded-xl"
+                    onClick={() => {
+                      navigator.clipboard.writeText(
+                        `AI Seeker Academy Receipt\n\n` +
+                        `Course: ${course.title}\n` +
+                        `Amount: ${formatCurrency(purchase.amount, purchase.currency)}\n` +
+                        `Date: ${formatDateTime(purchase.created_at)}\n` +
+                        `Transaction: ${purchase.transaction_reference}\n` +
+                        `Status: Completed`
+                      );
+                      addSuccess('Receipt copied to clipboard');
+                    }}
+                  >
+                    <Copy className="h-4 w-4" />
+                    Copy Receipt
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <Receipt className="h-12 w-12 mx-auto mb-3 text-muted-foreground/30" />
+                <p>No receipt available for this course.</p>
+                {isPaid && !hasPaid && (
+                  <p className="text-xs mt-2 text-amber-500">Payment is pending.</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowReceiptDialog(false)} className="rounded-xl">
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>
