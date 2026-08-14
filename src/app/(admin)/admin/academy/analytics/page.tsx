@@ -70,7 +70,16 @@ import {
   Clock as ClockIcon,
   Calendar as CalendarIcon,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  CreditCard,
+  ShoppingBag,
+  Wallet,
+  Receipt,
+  Lock,
+  Shield,
+  Sparkles as SparklesIcon,
+  Crown as CrownIcon,
+  Zap as ZapIcon
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -156,6 +165,16 @@ interface AnalyticsData {
   total_revenue: number;
   revenue_this_month: number;
   revenue_this_year: number;
+  revenue_last_month: number;
+  revenue_growth: number;
+  total_paid_enrollments: number;
+  total_free_enrollments: number;
+  avg_order_value: number;
+  highest_revenue_day: number;
+  highest_revenue_date: string | null;
+  
+  // Payment methods
+  payment_methods: Record<string, number>;
   
   // Skills
   total_skills: number;
@@ -167,44 +186,44 @@ interface AnalyticsData {
   avg_practice_score: number;
 }
 
-interface DailyStat {
+interface DailyRevenue {
   date: string;
-  enrollments: number;
-  attempts: number;
-  completions: number;
   revenue: number;
-}
-
-interface CoursePerformance {
-  id: string;
-  title: string;
-  slug: string;
   enrollments: number;
-  completion_rate: number;
-  avg_score: number;
-  certificates: number;
+  paid_enrollments: number;
+  free_enrollments: number;
+  avg_order_value: number;
 }
 
-interface AssessmentPerformance {
-  id: string;
-  title: string;
-  slug: string;
-  attempts: number;
-  pass_rate: number;
-  avg_score: number;
-  completions: number;
+interface RevenueByCourse {
+  course_id: string;
+  course_title: string;
+  revenue: number;
+  enrollments: number;
+  paid_enrollments: number;
 }
 
-interface SkillDistribution {
-  skill: string;
+interface RevenueByMonth {
+  month: string;
+  revenue: number;
+  enrollments: number;
+}
+
+interface PaymentStats {
+  total_transactions: number;
+  successful_transactions: number;
+  failed_transactions: number;
+  refunded_transactions: number;
+  success_rate: number;
+  average_transaction_value: number;
+  total_refunded_amount: number;
+}
+
+interface PaymentMethodStats {
+  method: string;
   count: number;
-  avg_score: number;
-}
-
-interface StudentActivity {
-  date: string;
-  active_users: number;
-  new_users: number;
+  amount: number;
+  percentage: number;
 }
 
 // =============================================
@@ -226,6 +245,8 @@ const CHART_COLORS = {
   rose: '#ef4444',
   blue: '#3b82f6',
   purple: '#8b5cf6',
+  teal: '#14b8a6',
+  indigo: '#4f46e5',
 };
 
 // =============================================
@@ -248,10 +269,44 @@ const formatDate = (dateString: string) => {
   });
 };
 
+const formatFullDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+};
+
 const formatNumber = (num: number) => {
   if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
   if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
   return num.toString();
+};
+
+const getDateRange = (period: string) => {
+  const now = new Date();
+  let startDate = new Date();
+
+  switch (period) {
+    case '7d':
+      startDate.setDate(now.getDate() - 7);
+      break;
+    case '30d':
+      startDate.setDate(now.getDate() - 30);
+      break;
+    case '90d':
+      startDate.setDate(now.getDate() - 90);
+      break;
+    case '1y':
+      startDate.setFullYear(now.getFullYear() - 1);
+      break;
+    case 'all':
+    default:
+      startDate = new Date(0);
+      break;
+  }
+
+  return { startDate, endDate: now };
 };
 
 // =============================================
@@ -266,14 +321,15 @@ function AdminAnalyticsContent() {
 
   // State
   const [data, setData] = useState<AnalyticsData | null>(null);
-  const [dailyStats, setDailyStats] = useState<DailyStat[]>([]);
-  const [coursePerformance, setCoursePerformance] = useState<CoursePerformance[]>([]);
-  const [assessmentPerformance, setAssessmentPerformance] = useState<AssessmentPerformance[]>([]);
-  const [skillDistribution, setSkillDistribution] = useState<SkillDistribution[]>([]);
-  const [studentActivity, setStudentActivity] = useState<StudentActivity[]>([]);
+  const [dailyRevenue, setDailyRevenue] = useState<DailyRevenue[]>([]);
+  const [revenueByCourse, setRevenueByCourse] = useState<RevenueByCourse[]>([]);
+  const [revenueByMonth, setRevenueByMonth] = useState<RevenueByMonth[]>([]);
+  const [paymentStats, setPaymentStats] = useState<PaymentStats | null>(null);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodStats[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [timePeriod, setTimePeriod] = useState('30d');
   const [isExporting, setIsExporting] = useState(false);
+  const [showRevenueDetails, setShowRevenueDetails] = useState(false);
 
   // ============================================
   // FETCH DATA
@@ -284,6 +340,10 @@ function AdminAnalyticsContent() {
     setIsLoading(true);
 
     try {
+      const { startDate, endDate } = getDateRange(timePeriod);
+      const startDateStr = startDate.toISOString();
+      const endDateStr = endDate.toISOString();
+
       // 1. Course stats
       const { data: coursesData } = await supabase
         .from('academy_courses')
@@ -308,7 +368,8 @@ function AdminAnalyticsContent() {
       // 3. Enrollment stats
       const { data: enrollmentsData } = await supabase
         .from('academy_course_enrollments')
-        .select('status, enrolled_at, amount_paid, payment_status');
+        .select('status, enrolled_at, amount_paid, payment_status, course_id')
+        .gte('enrolled_at', startDateStr);
 
       const total_enrollments = enrollmentsData?.length || 0;
       const active_enrollments = enrollmentsData?.filter(e => e.status === 'active').length || 0;
@@ -342,14 +403,16 @@ function AdminAnalyticsContent() {
 
       const { data: attemptsData } = await supabase
         .from('academy_exam_attempts')
-        .select('status');
+        .select('status')
+        .gte('started_at', startDateStr);
 
       const total_attempts = attemptsData?.length || 0;
       const completed_attempts = attemptsData?.filter(a => a.status === 'graded').length || 0;
 
       const { data: resultsData } = await supabase
         .from('academy_assessment_results')
-        .select('passed, percentage');
+        .select('passed, percentage')
+        .gte('created_at', startDateStr);
 
       const totalResults = resultsData?.length || 0;
       const passedResults = resultsData?.filter(r => r.passed).length || 0;
@@ -368,22 +431,220 @@ function AdminAnalyticsContent() {
       const active_certificates = certificatesData?.filter(c => c.status === 'active').length || 0;
       const expired_certificates = certificatesData?.filter(c => c.status === 'expired').length || 0;
 
-      // 6. Revenue
-      const total_revenue = enrollmentsData
-        ?.filter(e => e.payment_status === 'paid')
-        .reduce((sum, e) => sum + (e.amount_paid || 0), 0) || 0;
+      // 6. REVENUE STATS (Payment Analytics)
+      const paidEnrollments = enrollmentsData?.filter(e => e.payment_status === 'paid') || [];
+      const freeEnrollments = enrollmentsData?.filter(e => e.payment_status !== 'paid' || e.amount_paid === 0) || [];
 
-      const revenueThisMonth = enrollmentsData
-        ?.filter(e => e.payment_status === 'paid' && new Date(e.enrolled_at) > oneMonthAgo)
-        .reduce((sum, e) => sum + (e.amount_paid || 0), 0) || 0;
+      const total_revenue = paidEnrollments.reduce((sum, e) => sum + (e.amount_paid || 0), 0);
+      const revenueThisMonth = paidEnrollments
+        .filter(e => new Date(e.enrolled_at) > oneMonthAgo)
+        .reduce((sum, e) => sum + (e.amount_paid || 0), 0);
 
       const oneYearAgo = new Date();
       oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-      const revenueThisYear = enrollmentsData
-        ?.filter(e => e.payment_status === 'paid' && new Date(e.enrolled_at) > oneYearAgo)
-        .reduce((sum, e) => sum + (e.amount_paid || 0), 0) || 0;
+      const revenueThisYear = paidEnrollments
+        .filter(e => new Date(e.enrolled_at) > oneYearAgo)
+        .reduce((sum, e) => sum + (e.amount_paid || 0), 0);
 
-      // 7. Skills
+      // Revenue last month
+      const lastMonthStart = new Date();
+      lastMonthStart.setMonth(lastMonthStart.getMonth() - 1);
+      lastMonthStart.setDate(1);
+      const lastMonthEnd = new Date();
+      lastMonthEnd.setDate(0);
+
+      const revenueLastMonth = paidEnrollments
+        .filter(e => {
+          const date = new Date(e.enrolled_at);
+          return date >= lastMonthStart && date <= lastMonthEnd;
+        })
+        .reduce((sum, e) => sum + (e.amount_paid || 0), 0);
+
+      const revenueGrowth = revenueLastMonth > 0 
+        ? ((revenueThisMonth - revenueLastMonth) / revenueLastMonth) * 100 
+        : 0;
+
+      const total_paid_enrollments = paidEnrollments.length;
+      const total_free_enrollments = freeEnrollments.length;
+      const avg_order_value = total_paid_enrollments > 0 ? total_revenue / total_paid_enrollments : 0;
+
+      // Highest revenue day
+      const revenueByDay = new Map<string, number>();
+      paidEnrollments.forEach(e => {
+        const key = new Date(e.enrolled_at).toISOString().split('T')[0];
+        revenueByDay.set(key, (revenueByDay.get(key) || 0) + (e.amount_paid || 0));
+      });
+
+      let highestRevenueDay = 0;
+      let highestRevenueDate = null;
+      for (const [date, amount] of revenueByDay) {
+        if (amount > highestRevenueDay) {
+          highestRevenueDay = amount;
+          highestRevenueDate = date;
+        }
+      }
+
+      // 7. Payment methods (from metadata)
+      const paymentMethodsMap: Record<string, number> = {};
+      paidEnrollments.forEach(e => {
+        // This assumes payment_method is stored in metadata
+        const method = e.metadata?.payment_method || 'Unknown';
+        paymentMethodsMap[method] = (paymentMethodsMap[method] || 0) + 1;
+      });
+
+      // 8. Daily revenue
+      const dailyMap = new Map<string, DailyRevenue>();
+      
+      for (let i = 0; i < 30; i++) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const key = d.toISOString().split('T')[0];
+        dailyMap.set(key, {
+          date: key,
+          revenue: 0,
+          enrollments: 0,
+          paid_enrollments: 0,
+          free_enrollments: 0,
+          avg_order_value: 0,
+        });
+      }
+
+      enrollmentsData?.forEach(e => {
+        const key = new Date(e.enrolled_at).toISOString().split('T')[0];
+        const stat = dailyMap.get(key);
+        if (stat) {
+          stat.enrollments++;
+          if (e.payment_status === 'paid') {
+            stat.paid_enrollments++;
+            stat.revenue += e.amount_paid || 0;
+          } else {
+            stat.free_enrollments++;
+          }
+        }
+      });
+
+      // Calculate avg order value per day
+      dailyMap.forEach(stat => {
+        stat.avg_order_value = stat.paid_enrollments > 0 ? stat.revenue / stat.paid_enrollments : 0;
+      });
+
+      setDailyRevenue(Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)));
+
+      // 9. Revenue by course
+      const { data: courseRevenueData } = await supabase
+        .from('academy_course_enrollments')
+        .select(`
+          course_id,
+          amount_paid,
+          payment_status,
+          academy_courses!inner (
+            title
+          )
+        `)
+        .eq('payment_status', 'paid')
+        .gte('enrolled_at', startDateStr);
+
+      const courseRevenueMap = new Map<string, { title: string; revenue: number; enrollments: number; paid: number }>();
+      courseRevenueData?.forEach((e: any) => {
+        const courseId = e.course_id;
+        const title = e.academy_courses?.title || 'Unknown';
+        if (!courseRevenueMap.has(courseId)) {
+          courseRevenueMap.set(courseId, { title, revenue: 0, enrollments: 0, paid: 0 });
+        }
+        const stat = courseRevenueMap.get(courseId)!;
+        stat.revenue += e.amount_paid || 0;
+        stat.enrollments++;
+        if (e.payment_status === 'paid') stat.paid++;
+      });
+
+      setRevenueByCourse(
+        Array.from(courseRevenueMap.entries())
+          .map(([course_id, data]) => ({
+            course_id,
+            course_title: data.title,
+            revenue: data.revenue,
+            enrollments: data.enrollments,
+            paid_enrollments: data.paid,
+          }))
+          .sort((a, b) => b.revenue - a.revenue)
+          .slice(0, 10)
+      );
+
+      // 10. Revenue by month
+      const monthlyMap = new Map<string, { revenue: number; enrollments: number }>();
+      paidEnrollments.forEach(e => {
+        const date = new Date(e.enrolled_at);
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        if (!monthlyMap.has(key)) {
+          monthlyMap.set(key, { revenue: 0, enrollments: 0 });
+        }
+        const stat = monthlyMap.get(key)!;
+        stat.revenue += e.amount_paid || 0;
+        stat.enrollments++;
+      });
+
+      setRevenueByMonth(
+        Array.from(monthlyMap.entries())
+          .map(([month, data]) => ({
+            month,
+            revenue: data.revenue,
+            enrollments: data.enrollments,
+          }))
+          .sort((a, b) => a.month.localeCompare(b.month))
+      );
+
+      // 11. Payment Stats
+      const { data: allPurchases } = await supabase
+        .from('academy_purchases')
+        .select('status, amount, created_at')
+        .gte('created_at', startDateStr);
+
+      const totalTransactions = allPurchases?.length || 0;
+      const successfulTransactions = allPurchases?.filter(p => p.status === 'completed').length || 0;
+      const failedTransactions = allPurchases?.filter(p => p.status === 'failed').length || 0;
+      const refundedTransactions = allPurchases?.filter(p => p.status === 'refunded').length || 0;
+      const successRate = totalTransactions > 0 ? (successfulTransactions / totalTransactions) * 100 : 0;
+      const totalRefundedAmount = allPurchases?.filter(p => p.status === 'refunded')
+        .reduce((sum, p) => sum + (p.amount || 0), 0) || 0;
+
+      const avgTransactionValue = successfulTransactions > 0 
+        ? allPurchases?.filter(p => p.status === 'completed')
+          .reduce((sum, p) => sum + (p.amount || 0), 0) / successfulTransactions 
+        : 0;
+
+      setPaymentStats({
+        total_transactions: totalTransactions,
+        successful_transactions: successfulTransactions,
+        failed_transactions: failedTransactions,
+        refunded_transactions: refundedTransactions,
+        success_rate: Math.round(successRate),
+        average_transaction_value: avgTransactionValue,
+        total_refunded_amount: totalRefundedAmount,
+      });
+
+      // 12. Payment methods breakdown
+      const methodMap = new Map<string, { count: number; amount: number }>();
+      allPurchases?.filter(p => p.status === 'completed').forEach(p => {
+        const method = p.metadata?.payment_method || 'Lemon Squeezy';
+        if (!methodMap.has(method)) {
+          methodMap.set(method, { count: 0, amount: 0 });
+        }
+        const stat = methodMap.get(method)!;
+        stat.count++;
+        stat.amount += p.amount || 0;
+      });
+
+      const totalMethodAmount = Array.from(methodMap.values()).reduce((sum, m) => sum + m.amount, 0);
+      setPaymentMethods(
+        Array.from(methodMap.entries()).map(([method, data]) => ({
+          method,
+          count: data.count,
+          amount: data.amount,
+          percentage: totalMethodAmount > 0 ? (data.amount / totalMethodAmount) * 100 : 0,
+        })).sort((a, b) => b.amount - a.amount)
+      );
+
+      // 13. Skills
       const { data: skillsData } = await supabase
         .from('academy_user_skills')
         .select('*');
@@ -393,202 +654,16 @@ function AdminAnalyticsContent() {
       const uniqueUsers = new Set(skillsData?.map(s => s.user_id) || []);
       const avg_skills_per_user = uniqueUsers.size > 0 ? Math.round(total_skills / uniqueUsers.size) : 0;
 
-      // 8. Practice stats
+      // 14. Practice stats
       const { data: practiceData } = await supabase
         .from('academy_practice_sessions')
-        .select('score');
+        .select('score')
+        .gte('started_at', startDateStr);
 
       const total_practice_sessions = practiceData?.length || 0;
       const avg_practice_score = practiceData?.length > 0
         ? Math.round(practiceData.reduce((sum, p) => sum + (p.score || 0), 0) / practiceData.length)
         : 0;
-
-      // 9. Daily stats (last 30 days)
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      const dateStr = thirtyDaysAgo.toISOString();
-
-      const { data: dailyEnrollments } = await supabase
-        .from('academy_course_enrollments')
-        .select('enrolled_at, amount_paid, payment_status')
-        .gt('enrolled_at', dateStr);
-
-      const { data: dailyAttempts } = await supabase
-        .from('academy_exam_attempts')
-        .select('started_at, status')
-        .gt('started_at', dateStr);
-
-      const { data: dailyCompletions } = await supabase
-        .from('academy_assessment_results')
-        .select('created_at')
-        .gt('created_at', dateStr);
-
-      const dailyStatsMap = new Map<string, DailyStat>();
-      
-      for (let i = 0; i < 30; i++) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const key = d.toISOString().split('T')[0];
-        dailyStatsMap.set(key, {
-          date: key,
-          enrollments: 0,
-          attempts: 0,
-          completions: 0,
-          revenue: 0,
-        });
-      }
-
-      dailyEnrollments?.forEach(e => {
-        const key = new Date(e.enrolled_at).toISOString().split('T')[0];
-        const stat = dailyStatsMap.get(key);
-        if (stat) {
-          stat.enrollments++;
-          if (e.payment_status === 'paid') {
-            stat.revenue += e.amount_paid || 0;
-          }
-        }
-      });
-
-      dailyAttempts?.forEach(a => {
-        const key = new Date(a.started_at).toISOString().split('T')[0];
-        const stat = dailyStatsMap.get(key);
-        if (stat) stat.attempts++;
-      });
-
-      dailyCompletions?.forEach(c => {
-        const key = new Date(c.created_at).toISOString().split('T')[0];
-        const stat = dailyStatsMap.get(key);
-        if (stat) stat.completions++;
-      });
-
-      setDailyStats(Array.from(dailyStatsMap.values()).sort((a, b) => a.date.localeCompare(b.date)));
-
-      // 10. Course performance
-      const { data: coursePerfData } = await supabase
-        .from('academy_courses')
-        .select(`
-          id,
-          title,
-          slug,
-          academy_course_enrollments(count),
-          academy_assessment_results(count),
-          academy_assessment_results(percentage)
-        `)
-        .eq('status', 'published')
-        .limit(10);
-
-      const coursePerf = coursePerfData?.map((course: any) => {
-        const results = course.academy_assessment_results || [];
-        const avgScore = results.length > 0
-          ? Math.round(results.reduce((sum: number, r: any) => sum + (r.percentage || 0), 0) / results.length)
-          : 0;
-        return {
-          id: course.id,
-          title: course.title,
-          slug: course.slug,
-          enrollments: course.academy_course_enrollments?.[0]?.count || 0,
-          completion_rate: 0,
-          avg_score: avgScore,
-          certificates: 0,
-        };
-      }) || [];
-
-      setCoursePerformance(coursePerf);
-
-      // 11. Assessment performance
-      const { data: assessmentPerfData } = await supabase
-        .from('academy_exams')
-        .select(`
-          id,
-          title,
-          slug,
-          academy_exam_attempts(count),
-          academy_assessment_results(count),
-          academy_assessment_results(passed, percentage)
-        `)
-        .eq('status', 'published')
-        .limit(10);
-
-      const assessmentPerf = assessmentPerfData?.map((exam: any) => {
-        const results = exam.academy_assessment_results || [];
-        const passed = results.filter((r: any) => r.passed).length;
-        const avgScore = results.length > 0
-          ? Math.round(results.reduce((sum: number, r: any) => sum + (r.percentage || 0), 0) / results.length)
-          : 0;
-        return {
-          id: exam.id,
-          title: exam.title,
-          slug: exam.slug,
-          attempts: exam.academy_exam_attempts?.[0]?.count || 0,
-          pass_rate: results.length > 0 ? Math.round((passed / results.length) * 100) : 0,
-          avg_score: avgScore,
-          completions: results.length,
-        };
-      }) || [];
-
-      setAssessmentPerformance(assessmentPerf);
-
-      // 12. Skill distribution
-      const { data: skillData } = await supabase
-        .from('academy_user_skills')
-        .select(`
-          score,
-          academy_skills!inner (
-            name
-          )
-        `);
-
-      const skillMap = new Map<string, { count: number; totalScore: number }>();
-      skillData?.forEach((s: any) => {
-        const name = s.academy_skills?.name || 'Unknown';
-        if (!skillMap.has(name)) {
-          skillMap.set(name, { count: 0, totalScore: 0 });
-        }
-        const current = skillMap.get(name)!;
-        current.count++;
-        current.totalScore += s.score || 0;
-      });
-
-      const skillDist = Array.from(skillMap.entries()).map(([name, data]) => ({
-        skill: name,
-        count: data.count,
-        avg_score: Math.round(data.totalScore / data.count),
-      })).sort((a, b) => b.count - a.count);
-
-      setSkillDistribution(skillDist);
-
-      // 13. Student activity
-      const { data: activityData } = await supabase
-        .from('user_activity')
-        .select('created_at, user_id')
-        .gt('created_at', dateStr);
-
-      const activityMap = new Map<string, { users: Set<string>; newUsers: number }>();
-      
-      for (let i = 0; i < 30; i++) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const key = d.toISOString().split('T')[0];
-        activityMap.set(key, { users: new Set(), newUsers: 0 });
-      }
-
-      // For simplicity, we'll use enrollments as activity proxy
-      dailyEnrollments?.forEach(e => {
-        const key = new Date(e.enrolled_at).toISOString().split('T')[0];
-        const stat = activityMap.get(key);
-        if (stat) {
-          stat.users.add(e.user_id);
-          stat.newUsers++;
-        }
-      });
-
-      const studentActivityData = Array.from(activityMap.entries()).map(([date, data]) => ({
-        date,
-        active_users: data.users.size,
-        new_users: data.newUsers,
-      })).sort((a, b) => a.date.localeCompare(b.date));
-
-      setStudentActivity(studentActivityData);
 
       // Set data
       setData({
@@ -620,6 +695,14 @@ function AdminAnalyticsContent() {
         total_revenue,
         revenue_this_month: revenueThisMonth,
         revenue_this_year: revenueThisYear,
+        revenue_last_month: revenueLastMonth,
+        revenue_growth: revenueGrowth,
+        total_paid_enrollments,
+        total_free_enrollments,
+        avg_order_value,
+        highest_revenue_day: highestRevenueDay,
+        highest_revenue_date: highestRevenueDate,
+        payment_methods: paymentMethodsMap,
         total_skills,
         verified_skills,
         avg_skills_per_user,
@@ -633,13 +716,13 @@ function AdminAnalyticsContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [isAdmin, supabase, addError]);
+  }, [isAdmin, supabase, addError, timePeriod]);
 
   useEffect(() => {
     if (isAdmin) {
       fetchAnalytics();
     }
-  }, [isAdmin, fetchAnalytics]);
+  }, [isAdmin, fetchAnalytics, timePeriod]);
 
   // ============================================
   // EXPORT
@@ -648,9 +731,10 @@ function AdminAnalyticsContent() {
   const handleExport = async () => {
     setIsExporting(true);
     try {
-      // Create CSV data
+      // Create CSV data with all metrics including payment analytics
       const rows = [
         ['Metric', 'Value'],
+        ['--- ACADEMY OVERVIEW ---', ''],
         ['Total Courses', data?.total_courses || 0],
         ['Published Courses', data?.published_courses || 0],
         ['Draft Courses', data?.draft_courses || 0],
@@ -665,6 +749,7 @@ function AdminAnalyticsContent() {
         ['Completed Enrollments', data?.completed_enrollments || 0],
         ['Expired Enrollments', data?.expired_enrollments || 0],
         ['Dropped Enrollments', data?.dropped_enrollments || 0],
+        ['--- ASSESSMENTS ---', ''],
         ['Total Assessments', data?.total_assessments || 0],
         ['Published Assessments', data?.published_assessments || 0],
         ['Total Attempts', data?.total_attempts || 0],
@@ -673,15 +758,34 @@ function AdminAnalyticsContent() {
         ['Failed Attempts', data?.failed_attempts || 0],
         ['Average Score', `${data?.avg_score || 0}%`],
         ['Pass Rate', `${data?.pass_rate || 0}%`],
+        ['--- CERTIFICATES ---', ''],
         ['Total Certificates', data?.total_certificates || 0],
         ['Active Certificates', data?.active_certificates || 0],
         ['Expired Certificates', data?.expired_certificates || 0],
+        ['--- REVENUE & PAYMENTS ---', ''],
         ['Total Revenue', formatCurrency(data?.total_revenue || 0)],
-        ['Revenue (Month)', formatCurrency(data?.revenue_this_month || 0)],
-        ['Revenue (Year)', formatCurrency(data?.revenue_this_year || 0)],
+        ['Revenue (This Month)', formatCurrency(data?.revenue_this_month || 0)],
+        ['Revenue (This Year)', formatCurrency(data?.revenue_this_year || 0)],
+        ['Revenue (Last Month)', formatCurrency(data?.revenue_last_month || 0)],
+        ['Revenue Growth', `${data?.revenue_growth?.toFixed(1) || 0}%`],
+        ['Total Paid Enrollments', data?.total_paid_enrollments || 0],
+        ['Total Free Enrollments', data?.total_free_enrollments || 0],
+        ['Average Order Value', formatCurrency(data?.avg_order_value || 0)],
+        ['Highest Revenue Day', formatCurrency(data?.highest_revenue_day || 0)],
+        ['Highest Revenue Date', data?.highest_revenue_date || 'N/A'],
+        ['--- TRANSACTIONS ---', ''],
+        ['Total Transactions', paymentStats?.total_transactions || 0],
+        ['Successful Transactions', paymentStats?.successful_transactions || 0],
+        ['Failed Transactions', paymentStats?.failed_transactions || 0],
+        ['Refunded Transactions', paymentStats?.refunded_transactions || 0],
+        ['Success Rate', `${paymentStats?.success_rate || 0}%`],
+        ['Average Transaction Value', formatCurrency(paymentStats?.average_transaction_value || 0)],
+        ['Total Refunded Amount', formatCurrency(paymentStats?.total_refunded_amount || 0)],
+        ['--- SKILLS ---', ''],
         ['Total Skills', data?.total_skills || 0],
         ['Verified Skills', data?.verified_skills || 0],
         ['Avg Skills/User', data?.avg_skills_per_user || 0],
+        ['--- PRACTICE ---', ''],
         ['Total Practice Sessions', data?.total_practice_sessions || 0],
         ['Avg Practice Score', `${data?.avg_practice_score || 0}%`],
       ];
@@ -748,16 +852,16 @@ function AdminAnalyticsContent() {
       </div>
 
       {/* Header */}
-      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl">
+      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl sticky top-0 z-10">
         <div className="container mx-auto px-4 py-6 max-w-7xl">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-bold tracking-tight">Academy Analytics</h1>
               <p className="text-muted-foreground text-sm mt-1">
-                Performance metrics and insights for your academy
+                Performance metrics, revenue insights, and payment analytics
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Select value={timePeriod} onValueChange={setTimePeriod}>
                 <SelectTrigger className="w-[150px] h-10 rounded-xl border-border/60 bg-background/50">
                   <SelectValue placeholder="Time Period" />
@@ -796,6 +900,15 @@ function AdminAnalyticsContent() {
                 )}
                 Export
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowRevenueDetails(true)}
+                className="gap-2 rounded-xl text-amber-500 border-amber-500/30 hover:bg-amber-500/10"
+              >
+                <DollarSign className="h-4 w-4" />
+                Revenue Details
+              </Button>
             </div>
           </div>
         </div>
@@ -804,7 +917,37 @@ function AdminAnalyticsContent() {
       {/* Overview Stats */}
       {data && (
         <div className="container mx-auto px-4 py-6 max-w-7xl">
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+            <StatCard
+              label="Total Revenue"
+              value={formatCurrency(data.total_revenue)}
+              icon={DollarSign}
+              color="amber"
+              change={data.revenue_this_month}
+              changeLabel="this month"
+              isCurrency
+            />
+            <StatCard
+              label="Paid Enrollments"
+              value={data.total_paid_enrollments}
+              icon={CreditCard}
+              color="emerald"
+              change={data.revenue_growth?.toFixed(1) + '%'}
+              changeLabel={data.revenue_growth >= 0 ? 'growth' : 'decline'}
+            />
+            <StatCard
+              label="Avg Order Value"
+              value={formatCurrency(data.avg_order_value)}
+              icon={ShoppingBag}
+              color="blue"
+              isCurrency
+            />
+            <StatCard
+              label="Free Enrollments"
+              value={data.total_free_enrollments}
+              icon={SparklesIcon}
+              color="purple"
+            />
             <StatCard
               label="Total Courses"
               value={data.total_courses}
@@ -822,26 +965,10 @@ function AdminAnalyticsContent() {
               changeLabel="new this month"
             />
             <StatCard
-              label="Enrollments"
-              value={data.total_enrollments}
-              icon={Target}
-              color="emerald"
-              change={data.active_enrollments}
-              changeLabel="active"
-            />
-            <StatCard
-              label="Assessments"
-              value={data.total_assessments}
-              icon={Brain}
-              color="purple"
-              change={data.published_assessments}
-              changeLabel="published"
-            />
-            <StatCard
               label="Pass Rate"
               value={`${data.pass_rate}%`}
               icon={Trophy}
-              color="amber"
+              color="emerald"
               change={data.passed_attempts}
               changeLabel="passed"
             />
@@ -849,18 +976,9 @@ function AdminAnalyticsContent() {
               label="Certificates"
               value={data.total_certificates}
               icon={Award}
-              color="emerald"
+              color="purple"
               change={data.active_certificates}
               changeLabel="active"
-            />
-            <StatCard
-              label="Revenue"
-              value={formatCurrency(data.total_revenue)}
-              icon={DollarSign}
-              color="amber"
-              change={data.revenue_this_month}
-              changeLabel="this month"
-              isCurrency
             />
           </div>
         </div>
@@ -869,15 +987,21 @@ function AdminAnalyticsContent() {
       {/* Charts Section */}
       <div className="container mx-auto px-4 pb-8 max-w-7xl">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Daily Activity */}
+          {/* Daily Revenue Chart */}
           <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-            <h3 className="font-semibold text-sm mb-4">Daily Activity</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-semibold text-sm">Daily Revenue</h3>
+              <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20">
+                <DollarSign className="h-3 w-3 mr-1" />
+                {dailyRevenue.reduce((sum, d) => sum + d.revenue, 0) > 0 
+                  ? formatCurrency(dailyRevenue.reduce((sum, d) => sum + d.revenue, 0))
+                  : 'No revenue'}
+              </Badge>
+            </div>
             <div className="h-64 flex items-end gap-1">
-              {dailyStats.map((stat, index) => {
-                const max = Math.max(
-                  ...dailyStats.map(s => Math.max(s.enrollments, s.attempts, s.completions))
-                );
-                const height = max > 0 ? (stat.enrollments / max) * 100 : 0;
+              {dailyRevenue.map((stat) => {
+                const max = Math.max(...dailyRevenue.map(s => s.revenue), 1);
+                const height = (stat.revenue / max) * 100;
                 return (
                   <div key={stat.date} className="flex-1 flex flex-col items-center gap-1 group">
                     <div className="relative w-full flex flex-col items-center">
@@ -885,16 +1009,17 @@ function AdminAnalyticsContent() {
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <div 
-                              className="w-full bg-primary/20 rounded-t-sm hover:bg-primary/30 transition-all cursor-pointer"
+                              className="w-full bg-gradient-to-t from-amber-500/50 to-amber-500/80 rounded-t-sm hover:from-amber-500/70 hover:to-amber-500 transition-all cursor-pointer"
                               style={{ height: `${Math.max(height, 2)}px` }}
                             />
                           </TooltipTrigger>
                           <TooltipContent>
                             <div className="text-xs">
                               <p className="font-medium">{formatDate(stat.date)}</p>
-                              <p>Enrollments: {stat.enrollments}</p>
-                              <p>Attempts: {stat.attempts}</p>
-                              <p>Completions: {stat.completions}</p>
+                              <p className="text-amber-500 font-medium">Revenue: {formatCurrency(stat.revenue)}</p>
+                              <p>Paid: {stat.paid_enrollments}</p>
+                              <p>Free: {stat.free_enrollments}</p>
+                              <p>Avg Order: {formatCurrency(stat.avg_order_value)}</p>
                             </div>
                           </TooltipContent>
                         </Tooltip>
@@ -904,168 +1029,259 @@ function AdminAnalyticsContent() {
                 );
               })}
             </div>
-            <div className="flex justify-center gap-4 mt-4 text-xs text-muted-foreground">
+            <div className="flex justify-center gap-6 mt-4 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
-                <span className="w-3 h-3 rounded bg-primary/20" />
-                Activity
+                <span className="w-3 h-3 rounded bg-amber-500/50" />
+                Revenue
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-3 h-3 rounded bg-emerald-500/30" />
+                Paid Enrollments
               </span>
             </div>
           </Card>
 
-          {/* Skill Distribution */}
+          {/* Revenue by Course */}
           <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-            <h3 className="font-semibold text-sm mb-4">Skill Distribution</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-semibold text-sm">Top Revenue Courses</h3>
+              <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20">
+                {revenueByCourse.length} courses
+              </Badge>
+            </div>
             <div className="space-y-3">
-              {skillDistribution.slice(0, 6).map((skill) => (
-                <div key={skill.skill}>
+              {revenueByCourse.slice(0, 5).map((course, index) => (
+                <div key={course.course_id}>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">{skill.skill}</span>
-                    <span className="font-medium">{skill.count} users</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-medium text-muted-foreground w-6">
+                        #{index + 1}
+                      </span>
+                      <span className="truncate">{course.course_title}</span>
+                    </div>
+                    <span className="font-medium text-amber-500">
+                      {formatCurrency(course.revenue)}
+                    </span>
                   </div>
                   <div className="mt-1 h-2 bg-muted/30 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-primary to-primary/60 rounded-full transition-all"
-                      style={{ width: `${Math.min((skill.count / (skillDistribution[0]?.count || 1)) * 100, 100)}%` }}
+                      className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full transition-all"
+                      style={{ 
+                        width: `${Math.min((course.revenue / (revenueByCourse[0]?.revenue || 1)) * 100, 100)}%` 
+                      }}
                     />
+                  </div>
+                  <div className="flex justify-between text-[10px] text-muted-foreground mt-0.5">
+                    <span>{course.enrollments} enrollments</span>
+                    <span>{course.paid_enrollments} paid</span>
                   </div>
                 </div>
               ))}
-              {skillDistribution.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-8">No skills data available</p>
+              {revenueByCourse.length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  No course revenue data available
+                </p>
               )}
             </div>
           </Card>
         </div>
 
-        {/* Course Performance */}
-        <Card className="mt-6 p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-          <h3 className="font-semibold text-sm mb-4">Top Performing Courses</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border/50">
-                  <th className="text-left py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Course</th>
-                  <th className="text-right py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Enrollments</th>
-                  <th className="text-right py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Avg Score</th>
-                  <th className="text-right py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Certificates</th>
-                </tr>
-              </thead>
-              <tbody>
-                {coursePerformance.map((course) => (
-                  <tr key={course.id} className="border-b border-border/30 hover:bg-muted/10 transition-colors">
-                    <td className="py-3">
-                      <Link href={`/admin/academy/courses/${course.id}`} className="hover:text-primary transition-colors">
-                        {course.title}
-                      </Link>
-                    </td>
-                    <td className="py-3 text-right">{course.enrollments}</td>
-                    <td className="py-3 text-right">
-                      <span className={cn(
-                        "font-medium",
-                        course.avg_score >= 80 ? "text-emerald-500" :
-                        course.avg_score >= 60 ? "text-amber-500" :
-                        "text-rose-500"
-                      )}>
-                        {course.avg_score}%
-                      </span>
-                    </td>
-                    <td className="py-3 text-right">{course.certificates}</td>
-                  </tr>
-                ))}
-                {coursePerformance.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="py-8 text-center text-muted-foreground">No course data available</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+        {/* Payment Stats Section */}
+        {paymentStats && (
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <PaymentStatCard
+              label="Total Transactions"
+              value={paymentStats.total_transactions}
+              icon={Receipt}
+              color="primary"
+            />
+            <PaymentStatCard
+              label="Success Rate"
+              value={`${paymentStats.success_rate}%`}
+              icon={CheckCircle2}
+              color="emerald"
+              subtext={`${paymentStats.successful_transactions} successful`}
+            />
+            <PaymentStatCard
+              label="Avg Transaction Value"
+              value={formatCurrency(paymentStats.average_transaction_value)}
+              icon={ShoppingBag}
+              color="amber"
+              isCurrency
+            />
+            <PaymentStatCard
+              label="Refunded Amount"
+              value={formatCurrency(paymentStats.total_refunded_amount)}
+              icon={ArrowUpRight}
+              color="rose"
+              isCurrency
+              subtext={`${paymentStats.refunded_transactions} refunds`}
+            />
           </div>
-        </Card>
+        )}
 
-        {/* Assessment Performance */}
-        <Card className="mt-6 p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-          <h3 className="font-semibold text-sm mb-4">Assessment Performance</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border/50">
-                  <th className="text-left py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Assessment</th>
-                  <th className="text-right py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Attempts</th>
-                  <th className="text-right py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Pass Rate</th>
-                  <th className="text-right py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Avg Score</th>
-                </tr>
-              </thead>
-              <tbody>
-                {assessmentPerformance.map((assessment) => (
-                  <tr key={assessment.id} className="border-b border-border/30 hover:bg-muted/10 transition-colors">
-                    <td className="py-3">
-                      <Link href={`/admin/academy/assessments/${assessment.id}`} className="hover:text-primary transition-colors">
-                        {assessment.title}
-                      </Link>
-                    </td>
-                    <td className="py-3 text-right">{assessment.attempts}</td>
-                    <td className="py-3 text-right">
-                      <span className={cn(
-                        "font-medium",
-                        assessment.pass_rate >= 70 ? "text-emerald-500" :
-                        assessment.pass_rate >= 50 ? "text-amber-500" :
-                        "text-rose-500"
-                      )}>
-                        {assessment.pass_rate}%
-                      </span>
-                    </td>
-                    <td className="py-3 text-right">{assessment.avg_score}%</td>
-                  </tr>
-                ))}
-                {assessmentPerformance.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="py-8 text-center text-muted-foreground">No assessment data available</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-
-        {/* Student Activity Chart */}
-        <Card className="mt-6 p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-          <h3 className="font-semibold text-sm mb-4">Student Activity</h3>
-          <div className="h-48 flex items-end gap-1">
-            {studentActivity.map((day) => {
-              const max = Math.max(...studentActivity.map(d => d.active_users));
-              const height = max > 0 ? (day.active_users / max) * 100 : 0;
-              return (
-                <div key={day.date} className="flex-1 flex flex-col items-center gap-1 group">
-                  <div className="relative w-full flex flex-col items-center">
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <div 
-                            className="w-full bg-emerald-500/30 rounded-t-sm hover:bg-emerald-500/50 transition-all cursor-pointer"
-                            style={{ height: `${Math.max(height, 2)}px` }}
-                          />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          <div className="text-xs">
-                            <p className="font-medium">{formatDate(day.date)}</p>
-                            <p>Active: {day.active_users}</p>
-                            <p>New: {day.new_users}</p>
-                          </div>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
+        {/* Payment Methods */}
+        {paymentMethods.length > 0 && (
+          <Card className="mt-6 p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+            <h3 className="font-semibold text-sm mb-4">Payment Methods</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {paymentMethods.map((method) => (
+                <div key={method.method} className="p-4 bg-muted/20 rounded-xl border border-border/30">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                        <CreditCard className="h-4 w-4 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-sm">{method.method}</p>
+                        <p className="text-xs text-muted-foreground">{method.count} transactions</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-bold text-sm text-amber-500">{formatCurrency(method.amount)}</p>
+                      <p className="text-xs text-muted-foreground">{method.percentage.toFixed(1)}%</p>
+                    </div>
+                  </div>
+                  <div className="mt-2 h-1.5 bg-muted/30 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-primary to-primary/60 rounded-full transition-all"
+                      style={{ width: `${method.percentage}%` }}
+                    />
                   </div>
                 </div>
-              );
-            })}
-          </div>
-          <div className="flex justify-center gap-4 mt-4 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <span className="w-3 h-3 rounded bg-emerald-500/30" />
-              Active Students
-            </span>
-          </div>
-        </Card>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {/* Monthly Revenue Trend */}
+        {revenueByMonth.length > 0 && (
+          <Card className="mt-6 p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+            <h3 className="font-semibold text-sm mb-4">Monthly Revenue Trend</h3>
+            <div className="h-48 flex items-end gap-2">
+              {revenueByMonth.map((month) => {
+                const max = Math.max(...revenueByMonth.map(m => m.revenue), 1);
+                const height = (month.revenue / max) * 100;
+                return (
+                  <div key={month.month} className="flex-1 flex flex-col items-center gap-1 group">
+                    <div className="relative w-full flex flex-col items-center">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div 
+                              className="w-full bg-gradient-to-t from-emerald-500/50 to-emerald-500/80 rounded-t-sm hover:from-emerald-500/70 hover:to-emerald-500 transition-all cursor-pointer"
+                              style={{ height: `${Math.max(height, 2)}px` }}
+                            />
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <div className="text-xs">
+                              <p className="font-medium">{month.month}</p>
+                              <p className="text-emerald-500 font-medium">Revenue: {formatCurrency(month.revenue)}</p>
+                              <p>Enrollments: {month.enrollments}</p>
+                            </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </div>
+                    <span className="text-[8px] text-muted-foreground rotate-45 origin-left">
+                      {month.month.slice(-2)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        )}
+
+        {/* Revenue Details Dialog */}
+        <Dialog open={showRevenueDetails} onOpenChange={setShowRevenueDetails}>
+          <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-3 text-xl font-bold">
+                <DollarSign className="h-5 w-5 text-amber-500" />
+                Revenue Details
+              </DialogTitle>
+              <DialogDescription>
+                Comprehensive revenue and payment analytics
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-6 py-4">
+              {data && (
+                <>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div className="p-4 bg-muted/20 rounded-xl border border-border/30">
+                      <p className="text-xs text-muted-foreground">Total Revenue</p>
+                      <p className="text-2xl font-bold text-amber-500">{formatCurrency(data.total_revenue)}</p>
+                    </div>
+                    <div className="p-4 bg-muted/20 rounded-xl border border-border/30">
+                      <p className="text-xs text-muted-foreground">This Month</p>
+                      <p className="text-xl font-bold">{formatCurrency(data.revenue_this_month)}</p>
+                      <p className={cn(
+                        "text-xs",
+                        data.revenue_growth >= 0 ? "text-emerald-500" : "text-rose-500"
+                      )}>
+                        {data.revenue_growth >= 0 ? '↑' : '↓'} {Math.abs(data.revenue_growth).toFixed(1)}% from last month
+                      </p>
+                    </div>
+                    <div className="p-4 bg-muted/20 rounded-xl border border-border/30">
+                      <p className="text-xs text-muted-foreground">This Year</p>
+                      <p className="text-xl font-bold">{formatCurrency(data.revenue_this_year)}</p>
+                    </div>
+                    <div className="p-4 bg-muted/20 rounded-xl border border-border/30">
+                      <p className="text-xs text-muted-foreground">Paid Enrollments</p>
+                      <p className="text-xl font-bold">{data.total_paid_enrollments}</p>
+                    </div>
+                    <div className="p-4 bg-muted/20 rounded-xl border border-border/30">
+                      <p className="text-xs text-muted-foreground">Free Enrollments</p>
+                      <p className="text-xl font-bold">{data.total_free_enrollments}</p>
+                    </div>
+                    <div className="p-4 bg-muted/20 rounded-xl border border-border/30">
+                      <p className="text-xs text-muted-foreground">Avg Order Value</p>
+                      <p className="text-xl font-bold">{formatCurrency(data.avg_order_value)}</p>
+                    </div>
+                  </div>
+
+                  {data.highest_revenue_date && (
+                    <div className="p-4 bg-amber-500/5 rounded-xl border border-amber-500/20">
+                      <p className="text-sm text-muted-foreground">🏆 Highest Revenue Day</p>
+                      <p className="text-lg font-bold text-amber-500">
+                        {formatCurrency(data.highest_revenue_day)} on {formatFullDate(data.highest_revenue_date)}
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {paymentStats && (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-border/40">
+                  <div className="p-3 bg-muted/20 rounded-xl border border-border/30">
+                    <p className="text-xs text-muted-foreground">Success Rate</p>
+                    <p className="text-lg font-bold text-emerald-500">{paymentStats.success_rate}%</p>
+                  </div>
+                  <div className="p-3 bg-muted/20 rounded-xl border border-border/30">
+                    <p className="text-xs text-muted-foreground">Failed</p>
+                    <p className="text-lg font-bold text-rose-500">{paymentStats.failed_transactions}</p>
+                  </div>
+                  <div className="p-3 bg-muted/20 rounded-xl border border-border/30">
+                    <p className="text-xs text-muted-foreground">Refunded</p>
+                    <p className="text-lg font-bold text-blue-500">{paymentStats.refunded_transactions}</p>
+                  </div>
+                  <div className="p-3 bg-muted/20 rounded-xl border border-border/30">
+                    <p className="text-xs text-muted-foreground">Refunded Amount</p>
+                    <p className="text-lg font-bold text-rose-500">{formatCurrency(paymentStats.total_refunded_amount)}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button onClick={() => setShowRevenueDetails(false)} className="rounded-xl">
+                Close
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
@@ -1082,33 +1298,63 @@ function StatCard({ label, value, icon: Icon, color = 'primary', change, changeL
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
     blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
     purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
+    rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
   };
 
-  const isPositive = change && !isCurrency ? change > 0 : true;
+  const isPositive = change && !isCurrency ? parseFloat(change) > 0 : true;
+
+  return (
+    <Card className="p-3 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+      <div className="flex items-center gap-2">
+        <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0", colorClasses[color])}>
+          <Icon className="h-3.5 w-3.5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold truncate">{value}</p>
+          <p className="text-[8px] text-muted-foreground uppercase tracking-wider truncate">{label}</p>
+          {change !== undefined && (
+            <div className="flex items-center gap-1 mt-0.5">
+              {isPositive ? (
+                <TrendingUp className="h-2.5 w-2.5 text-emerald-500" />
+              ) : (
+                <TrendingDown className="h-2.5 w-2.5 text-rose-500" />
+              )}
+              <span className={cn(
+                "text-[8px]",
+                isPositive ? "text-emerald-500" : "text-rose-500"
+              )}>
+                {typeof change === 'string' ? change : formatNumber(change)}
+                {changeLabel && ` ${changeLabel}`}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function PaymentStatCard({ label, value, icon: Icon, color = 'primary', subtext, isCurrency }: any) {
+  const colorClasses = {
+    primary: 'bg-primary/5 text-primary border-primary/20',
+    emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
+    amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
+    blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
+    purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
+    rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
+  };
 
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
       <div className="flex items-center gap-3">
-        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClasses[color])}>
-          <Icon className="h-4 w-4" />
+        <div className={cn("h-10 w-10 rounded-lg flex items-center justify-center", colorClasses[color])}>
+          <Icon className="h-5 w-5" />
         </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-lg font-bold truncate">{value}</p>
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wider truncate">{label}</p>
-          {change !== undefined && (
-            <div className="flex items-center gap-1 mt-0.5">
-              {isPositive ? (
-                <TrendingUp className="h-3 w-3 text-emerald-500" />
-              ) : (
-                <TrendingDown className="h-3 w-3 text-rose-500" />
-              )}
-              <span className={cn(
-                "text-[10px]",
-                isPositive ? "text-emerald-500" : "text-rose-500"
-              )}>
-                {changeLabel || change}
-              </span>
-            </div>
+        <div>
+          <p className="text-sm font-medium">{value}</p>
+          <p className="text-xs text-muted-foreground">{label}</p>
+          {subtext && (
+            <p className="text-[10px] text-muted-foreground">{subtext}</p>
           )}
         </div>
       </div>
@@ -1129,16 +1375,22 @@ function AdminAnalyticsSkeleton() {
             <Skeleton className="h-10 w-32 rounded-xl" />
             <Skeleton className="h-10 w-24 rounded-xl" />
             <Skeleton className="h-10 w-24 rounded-xl" />
+            <Skeleton className="h-10 w-32 rounded-xl" />
           </div>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 mt-6">
-          {[...Array(7)].map((_, i) => (
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 mt-6">
+          {[...Array(8)].map((_, i) => (
             <Skeleton key={i} className="h-24 rounded-2xl" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
           <Skeleton className="h-80 rounded-2xl" />
           <Skeleton className="h-80 rounded-2xl" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-24 rounded-2xl" />
+          ))}
         </div>
         <div className="mt-6">
           <Skeleton className="h-64 rounded-2xl" />

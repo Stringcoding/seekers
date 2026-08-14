@@ -1,0 +1,13 @@
+
+
+Please debug and resolve the current error in the project.
+
+* Identify the **root cause** of the error rather than applying a temporary workaround.
+* Trace the issue through the affected page, component, API/RPC call, Supabase integration, and related logic where necessary.
+* Check the browser console, server logs, build output, and database errors for related issues.
+* Fix the underlying problem while preserving the existing application logic and functionality.
+* Verify that the fix does not introduce TypeScript, ESLint, runtime, Supabase, or build errors.
+* Test the affected page and any related functionality after making the changes.
+* Ensure the final implementation is **production-ready**, stable, and consistent with the existing architecture and UI/UX.
+* If there are multiple related errors, resolve all of them rather than fixing only the first error that appears.
+i need the full fixed and updated complete code

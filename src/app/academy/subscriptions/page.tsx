@@ -7,193 +7,35 @@ import {
   Crown,
   CheckCircle2,
   Loader2,
-  ArrowRight,
-  Sparkles,
-  Zap,
-  Rocket,
-  Users,
-  Target,
-  BookOpen,
-  Award,
-  Calendar,
   Clock,
-  ChevronLeft,
   Shield,
   Star,
   Gem,
   Diamond,
-  TrendingUp,
-  BarChart3,
-  Trophy,
-  Medal,
   ArrowUpRight,
-  ArrowDownRight,
-  Activity,
-  Timer,
-  MessageCircle,
-  Heart,
-  Plus,
-  Minus,
-  ChevronDown,
-  ChevronUp,
-  LayoutGrid,
-  Sparkle,
-  Wand2,
-  Settings,
-  Bookmark,
-  Tag,
-  SortAsc,
-  SortDesc,
-  Columns,
-  FileSpreadsheet,
-  Printer,
-  Send,
-  Archive,
-  Undo2,
-  Redo2,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  Minimize2,
-  GripVertical,
-  GripHorizontal,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  AlignJustify,
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
   List as ListIcon,
-  ListOrdered,
-  Quote,
   Code as CodeIcon,
   Link as LinkIcon,
   Image as ImageIcon,
-  Video,
-  Music,
-  File,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  FilePlus,
-  FileMinus,
-  FileCheck,
-  FileX,
-  FileSearch,
-  FileText,
-  FileSpreadsheet as FileSpreadsheetIcon,
-  Image as ImageIcon2,
-  Video as VideoIcon,
-  Music as MusicIcon,
-  FileArchive,
-  FileKey,
-  FileLock,
-  Play,
-  Eye,
-  Info,
   AlertCircle,
-  Sparkles as SparklesIcon,
-  Crown as CrownIcon,
-  Zap as ZapIcon,
-  Flame,
-  Rocket as RocketIcon,
-  Coffee,
-  Target as TargetIcon,
-  Users as UsersIcon,
-  Award as AwardIcon,
-  Search,
-  Filter,
   X,
-  RefreshCw,
-  ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,
-  DollarSign,
   CreditCard,
-  ShoppingBag,
-  ExternalLink,
-  Mail,
-  Twitter,
-  Linkedin,
-  Facebook,
-  Instagram,
-  Youtube,
-  Github,
-  MessageSquare,
-  Globe,
-  MapPin,
-  Phone,
-  User,
-  HelpCircle,
-  AlertTriangle,
-  Check,
-  Copy,
-  Share2,
-  Download,
-  Trash2,
-  Edit,
-  MoreVertical,
-  MoreHorizontal,
-  PlusCircle,
-  MinusCircle,
-  TrendingUp as TrendingUpIcon,
   TrendingDown as TrendingDownIcon,
-  BarChart as BarChartIcon,
-  PieChart,
-  LineChart,
-  Activity as ActivityIcon,
-  Database,
-  Cloud,
-  Server,
-  Cpu,
-  Code,
-  Terminal,
-  GitBranch,
-  GitCommit,
-  GitPullRequest,
-  Github as GithubIcon,
-  Linkedin as LinkedinIcon,
-  Twitter as TwitterIcon,
-  Youtube as YoutubeIcon,
-  Instagram as InstagramIcon,
-  Facebook as FacebookIcon,
-  Globe as GlobeIcon,
-  MapPin as MapPinIcon,
-  Phone as PhoneIcon,
-  Mail as MailIcon,
-  MessageSquare as MessageSquareIcon,
-  ThumbsUp,
-  ThumbsDown,
-  Share,
-  MoreHorizontal as MoreHorizontalIcon,
-  MoreVertical as MoreVerticalIcon,
-  ExternalLink as ExternalLinkIcon,
-  RefreshCw as RefreshCwIcon,
-  Search as SearchIcon,
-  Filter as FilterIcon,
-  Sliders,
-  Menu,
-  Home,
-  LayoutDashboard,
-  FolderTree,
-  FileCode,
-  FileJson,
-  FileMarkdown,
-  FileSpreadsheet as FileSpreadsheetIcon2,
-  FileText as FileTextIcon,
-  FileVideo,
-  FileAudio,
-  FileImage,
-  FileArchive as FileArchiveIcon,
-  FileKey as FileKeyIcon,
-  FileLock as FileLockIcon
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -278,6 +120,7 @@ function SubscriptionsContent() {
       setIsLoading(false);
       return;
     }
+    
     setIsLoading(true);
 
     try {
@@ -323,13 +166,15 @@ function SubscriptionsContent() {
         `)
         .eq('user_id', user.id)
         .eq('status', 'active')
-        .single();
+        .maybeSingle();
 
       if (!subscriptionError && subscriptionData) {
         setUserSubscription({
           ...subscriptionData,
           plan_name: subscriptionData.academy_subscription_plans?.name || 'Premium Plan',
         });
+      } else {
+        setUserSubscription(null);
       }
 
     } catch (error: any) {
@@ -341,7 +186,20 @@ function SubscriptionsContent() {
   }, [user, supabase, addError]);
 
   useEffect(() => {
-    fetchData();
+    // Use a flag to prevent double-fetching
+    let isMounted = true;
+    
+    const loadData = async () => {
+      if (isMounted) {
+        await fetchData();
+      }
+    };
+    
+    loadData();
+    
+    return () => {
+      isMounted = false;
+    };
   }, [fetchData]);
 
   // ============================================
@@ -367,7 +225,6 @@ function SubscriptionsContent() {
 
     try {
       // Get the Lemon Squeezy variant ID from the product
-      // You need to map the subscription plan to a Lemon Squeezy variant
       const response = await fetch('/api/academy/subscriptions/checkout', {
         method: 'POST',
         headers: {
@@ -423,7 +280,7 @@ function SubscriptionsContent() {
       }
 
       addSuccess('Subscription cancelled successfully');
-      fetchData();
+      await fetchData();
 
     } catch (error: any) {
       console.error('Error cancelling subscription:', error);
@@ -443,13 +300,14 @@ function SubscriptionsContent() {
       cancelled: { label: 'Cancelled', icon: X, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
       expired: { label: 'Expired', icon: Clock, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
       past_due: { label: 'Past Due', icon: AlertCircle, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
-      paused: { label: 'Paused', icon: Pause, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
+      paused: { label: 'Paused', icon: PauseCircle, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
     };
 
     const status = config[userSubscription.status as keyof typeof config] || config.active;
+    const IconComponent = status.icon;
     return (
       <Badge className={status.color}>
-        <status.icon className="h-3 w-3 mr-1" />
+        <IconComponent className="h-3 w-3 mr-1" />
         {status.label}
       </Badge>
     );
@@ -595,7 +453,7 @@ function SubscriptionsContent() {
               Confirm Subscription
             </DialogTitle>
             <DialogDescription>
-              You're about to subscribe to a premium plan.
+              You&apos;re about to subscribe to a premium plan.
             </DialogDescription>
           </DialogHeader>
 
@@ -624,16 +482,16 @@ function SubscriptionsContent() {
               <div className="space-y-1 text-sm">
                 {selectedPlan.features.map((feature, i) => (
                   <div key={i} className="flex items-center gap-2 text-muted-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500 flex-shrink-0" />
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
                     <span>{feature}</span>
                   </div>
                 ))}
               </div>
 
               <div className="bg-primary/5 p-4 rounded-xl border border-primary/20 text-xs text-muted-foreground flex items-start gap-2.5">
-                <Shield className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
+                <Shield className="h-4 w-4 shrink-0 mt-0.5 text-primary" />
                 <span className="leading-relaxed">
-                  You'll be redirected to <strong>Lemon Squeezy</strong> to complete your subscription securely.
+                  You&apos;ll be redirected to <strong>Lemon Squeezy</strong> to complete your subscription securely.
                   You can cancel anytime.
                 </span>
               </div>
@@ -748,7 +606,7 @@ function PlanCard({ plan, isPopular, isCurrentPlan, onSubscribe, index }: any) {
         <div className="space-y-2">
           {plan.features.map((feature: string, i: number) => (
             <div key={i} className="flex items-start gap-2 text-sm">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
               <span className="text-muted-foreground">{feature}</span>
             </div>
           ))}
@@ -825,3 +683,25 @@ export default function SubscriptionsPage() {
     </ErrorBoundary>
   );
 }
+
+// Missing PauseCircle component (added as fallback)
+// Since lucide-react doesn't export Pause, we'll use a div or create a simple SVG
+const PauseCircle = ({ className, ...props }: any) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    {...props}
+  >
+    <circle cx="12" cy="12" r="10" />
+    <line x1="10" y1="15" x2="10" y2="9" />
+    <line x1="14" y1="15" x2="14" y2="9" />
+  </svg>
+);

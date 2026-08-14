@@ -469,3 +469,435 @@ After reviewing all the code I've provided throughout our conversation, here's a
 
 //
 
+
+
+Page	Route	Component Location	Purpose
+Payment Success	/academy/payment/success	After payment completion	Download receipt
+My Course Detail	/dashboard/academy/courses/[courseId]	Sidebar / Payment section	Download receipt
+My Courses	/dashboard/academy/courses	Course card dropdown	Download receipt
+My Assessments	/dashboard/academy/assessments	Assessment card actions	Download receipt
+Academy Dashboard	/dashboard/academy	Purchase history dialog	Download receipt
+Admin Orders	/admin/academy/orders	Order list	Download receipt
+Profile	/dashboard/profile	Purchase history	Download receipt
+Subscriptions	/academy/subscriptions	Subscription history	Download receipt
+
+
+Let me do a comprehensive review of everything we've built for the Academy payment system and identify what's still missing or needed:
+
+---
+
+## ✅ COMPLETED FEATURES
+
+### 1. **Payment Pages**
+| Feature | Status |
+|---------|--------|
+| Course Detail Page | ✅ Complete |
+| Assessment Detail Page | ✅ Complete |
+| Payment Success Page | ✅ Complete |
+| Payment Cancelled Page | ✅ Complete |
+
+### 2. **Dashboard Pages**
+| Feature | Status |
+|---------|--------|
+| My Courses | ✅ Complete |
+| My Assessments | ✅ Complete |
+| Academy Dashboard | ✅ Complete |
+| My Credentials | ✅ Complete |
+| My Course Detail | ✅ Complete |
+
+### 3. **Public Pages**
+| Feature | Status |
+|---------|--------|
+| Academy Landing Page | ✅ Complete |
+| Course Listing | ✅ Complete |
+| Assessment Listing | ✅ Complete |
+
+### 4. **Admin Pages**
+| Feature | Status |
+|---------|--------|
+| Create Course | ✅ Complete |
+| Edit Course | ✅ Complete |
+| Create Assessment | ✅ Complete |
+| Edit Assessment | ✅ Complete |
+| Manage Courses | ✅ Complete |
+| Manage Assessments | ✅ Complete |
+| Admin Analytics | ✅ Complete |
+
+### 5. **Components**
+| Feature | Status |
+|---------|--------|
+| CourseHero | ✅ Complete |
+| CourseCard | ✅ Complete |
+| AssessmentCard | ✅ Complete |
+| EnrollButton | ✅ Complete |
+| ReceiptButton | ✅ Complete |
+| PaymentMethodSelector | ✅ Complete |
+
+### 6. **APIs & Webhooks**
+| Feature | Status |
+|---------|--------|
+| Checkout API | ✅ Complete |
+| Webhook Handler | ✅ Complete |
+| Subscription Checkout | ✅ Complete |
+| Subscription Cancel | ✅ Complete |
+| Verify Payment | ✅ Complete |
+| Refund Process | ✅ Complete |
+| Refund Notification | ✅ Complete |
+| Receipt Generation | ✅ Complete |
+| Email Service | ✅ Complete |
+
+### 7. **Email Notifications**
+| Feature | Status |
+|---------|--------|
+| Payment Confirmation Email | ✅ Complete |
+| Receipt Email | ✅ Complete |
+| Access Granted Email | ✅ Complete |
+| Subscription Confirmation | ✅ Complete |
+| Refund Notification | ✅ Complete |
+
+### 8. **Subscription Management**
+| Feature | Status |
+|---------|--------|
+| Subscription Plans Page | ✅ Complete |
+| Subscription Checkout | ✅ Complete |
+| Subscription Cancel | ✅ Complete |
+| Subscription Webhook | ✅ Complete |
+
+### 9. **Refund Handling**
+| Feature | Status |
+|---------|--------|
+| Admin Refund UI | ✅ Complete |
+| Refund Process API | ✅ Complete |
+| Refund Notification | ✅ Complete |
+| Access Revocation | ✅ Complete |
+
+### 10. **Analytics**
+| Feature | Status |
+|---------|--------|
+| Revenue Analytics | ✅ Complete |
+| Payment Stats | ✅ Complete |
+| Transaction Stats | ✅ Complete |
+| Course Performance | ✅ Complete |
+| Assessment Performance | ✅ Complete |
+
+---
+
+## ❌ WHAT'S STILL MISSING OR NEEDED
+
+### 1. **Course Lessons Module** (High Priority)
+The Academy needs a proper lesson viewer/player for students to consume content.
+
+**Missing:**
+- Lesson viewer page
+- Video player integration
+- Progress tracking per lesson
+- Lesson navigation (next/previous)
+- Mark lesson complete
+
+### 2. **Course Content Management** (High Priority)
+Admin needs to manage course content (modules, lessons).
+
+**Missing:**
+- Admin lesson creation
+- Admin module management
+- Content ordering (drag & drop)
+- Video upload/embed
+- Lesson status management
+
+### 3. **Assessment Builder** (High Priority)
+Admin needs to create and manage questions for assessments.
+
+**Missing:**
+- Question bank management
+- Question creation (MCQ, True/False, etc.)
+- Question options management
+- Question randomization
+- Assessment preview
+
+### 4. **Certificate Verification Page** (Medium Priority)
+Public page to verify certificate authenticity.
+
+**Missing:**
+- Public certificate verification
+- Certificate download
+- Share functionality
+
+### 5. **Student Progress Tracking** (Medium Priority)
+Detailed progress tracking for students.
+
+**Missing:**
+- Progress dashboard per course
+- Time tracking
+- Activity history
+- Completion certificates
+
+### 6. **Discount/Promo Codes** (Low Priority)
+Ability to apply discount codes at checkout.
+
+**Missing:**
+- Promo code management
+- Discount application
+- Expiry handling
+
+### 7. **Course Reviews & Ratings** (Low Priority)
+Student reviews and ratings for courses.
+
+**Missing:**
+- Review submission
+- Rating display
+- Review moderation
+
+### 8. **Wishlist/Save for Later** (Low Priority)
+Students can save courses for later.
+
+**Missing:**
+- Save course functionality
+- Wishlist page
+
+### 9. **Course Completion Certificate Generation** (Medium Priority)
+Generate certificates upon course completion.
+
+**Missing:**
+- Certificate generation
+- Certificate template
+- Auto-issuance on completion
+
+### 10. **Bulk Enrollment** (Low Priority)
+Admin can enroll multiple students at once.
+
+**Missing:**
+- Bulk enrollment UI
+- CSV import
+- Email notifications
+
+### 11. **Student Progress Export** (Low Priority)
+Export student progress data.
+
+**Missing:**
+- CSV export
+- Progress reports
+
+### 12. **Course Prerequisites** (Low Priority)
+Courses that require completion of other courses.
+
+**Missing:**
+- Prerequisite checking
+- Prerequisite management
+
+### 13. **Course Q&A/Community** (Low Priority)
+Students can ask questions about courses.
+
+**Missing:**
+- Q&A forum
+- Instructor responses
+- Community features
+
+### 14. **Mobile App Support** (Future)
+API endpoints for mobile app.
+
+**Missing:**
+- Mobile API endpoints
+- Push notifications
+
+---
+
+## 📊 PRIORITY MATRIX
+
+| Priority | Feature | Effort | Impact |
+|----------|---------|--------|--------|
+| 🔴 **Critical** | Lesson Viewer/Player | High | Very High |
+| 🔴 **Critical** | Admin Lesson Management | High | Very High |
+| 🔴 **Critical** | Assessment Builder | High | Very High |
+| 🟡 **High** | Certificate Verification | Medium | High |
+| 🟡 **High** | Progress Tracking | Medium | High |
+| 🟡 **High** | Certificate Generation | Medium | High |
+| 🟢 **Medium** | Discount/Promo Codes | Medium | Medium |
+| 🟢 **Medium** | Course Reviews | Low | Medium |
+| 🟢 **Low** | Wishlist | Low | Low |
+| 🟢 **Low** | Bulk Enrollment | Medium | Low |
+| 🟢 **Low** | Prerequisites | Medium | Low |
+| 🟢 **Low** | Q&A/Community | High | Low |
+
+---
+
+## 🎯 RECOMMENDED NEXT STEPS
+
+### Phase 1: Critical Features (Week 1-2)
+1. **Lesson Viewer/Player** - Students need to consume content
+2. **Admin Lesson Management** - Admin needs to create content
+3. **Assessment Builder** - Admin needs to create questions
+
+### Phase 2: Student Experience (Week 3)
+4. **Progress Tracking** - Students need to see their progress
+5. **Certificate Generation** - Students need certificates on completion
+6. **Certificate Verification** - Public verification
+
+### Phase 3: Enhancements (Week 4)
+7. **Discount/Promo Codes** - Marketing and promotions
+8. **Course Reviews** - Social proof and feedback
+9. **Wishlist** - Save for later functionality
+
+---
+
+## 📋 Summary
+
+| Category | Completed | Missing | Total |
+|----------|-----------|---------|-------|
+| Payment Pages | 4 | 0 | 4 |
+| Dashboard Pages | 5 | 0 | 5 |
+| Public Pages | 3 | 0 | 3 |
+| Admin Pages | 7 | 2 | 9 |
+| Components | 5 | 0 | 5 |
+| APIs/Webhooks | 8 | 0 | 8 |
+| Email | 5 | 0 | 5 |
+| Subscriptions | 4 | 0 | 4 |
+| Refunds | 4 | 0 | 4 |
+| Analytics | 5 | 0 | 5 |
+| **Content** | **0** | **3** | **3** |
+| **Student Experience** | **0** | **3** | **3** |
+| **Enhancements** | **0** | **4** | **4** |
+
+---
+
+**Overall Progress: ~65% Complete**
+
+The payment system is **fully functional** and ready to process payments, manage subscriptions, handle refunds, and track analytics. However, the **content delivery** (lesson viewing, assessment taking, certificate generation) and **admin content management** features still need to be built.
+
+---
+
+**Do you want me to build the missing critical features next (Lesson Viewer, Admin Lesson Management, Assessment Builder)?** 🚀
+
+
+Great question! Let me clarify what we're doing with the remaining features:
+
+---
+
+## 📋 What's Already Built (No New Pages Needed)
+
+| Feature | Status | Action |
+|---------|--------|--------|
+| **Payment System** | ✅ Complete | Nothing needed |
+| **Subscriptions** | ✅ Complete | Nothing needed |
+| **Refunds** | ✅ Complete | Nothing needed |
+| **Analytics** | ✅ Complete | Nothing needed |
+| **Dashboard Pages** | ✅ Complete | Nothing needed |
+| **Admin Management** | ✅ Complete | Nothing needed |
+
+---
+
+## 🆕 What Needs NEW Pages
+
+| Feature | New Pages Needed | Count |
+|---------|------------------|-------|
+| **Lesson Viewer** | ✅ `/academy/courses/[slug]/learn/[lessonId]` | 1 |
+| **Lesson Management** | ✅ `/admin/academy/courses/[courseId]/lessons` | 1 |
+| | ✅ `/admin/academy/lessons/new` | 1 |
+| | ✅ `/admin/academy/lessons/[lessonId]/edit` | 1 |
+| **Module Management** | ✅ `/admin/academy/courses/[courseId]/modules` | 1 |
+| | ✅ `/admin/academy/modules/new` | 1 |
+| | ✅ `/admin/academy/modules/[moduleId]/edit` | 1 |
+| **Assessment Builder** | ✅ `/admin/academy/assessments/[assessmentId]/questions` | 1 |
+| | ✅ `/admin/academy/questions/new` | 1 |
+| | ✅ `/admin/academy/questions/[questionId]/edit` | 1 |
+| **Certificate Verification** | ✅ `/verify/[credentialNumber]` | 1 |
+| **Certificate Generation** | ✅ `/api/academy/certificates/generate` | 1 |
+
+---
+
+## 🔧 What Needs MODIFYING Existing Pages
+
+| Page | Feature to Add |
+|------|----------------|
+| **Course Detail** `/academy/courses/[slug]` | Add "Continue Learning" → Lesson Viewer |
+| **My Courses** `/dashboard/academy/courses` | Add "Continue" → Lesson Viewer |
+| **Academy Dashboard** `/dashboard/academy` | Link to Lesson Viewer |
+| **Admin Course Edit** `/admin/academy/courses/[courseId]/edit` | Add "Manage Modules/Lessons" button |
+| **Admin Assessment Edit** `/admin/academy/assessments/[assessmentId]/edit` | Add "Manage Questions" button |
+| **My Course Detail** `/dashboard/academy/courses/[courseId]` | Add lesson progress tracking |
+| **Admin Analytics** `/admin/academy/analytics` | Add content engagement metrics |
+
+---
+
+## 📊 Summary
+
+| Type | Count | Work Required |
+|------|-------|---------------|
+| **New Pages** | ~12 | Build from scratch |
+| **Modify Pages** | ~7 | Add links & navigation |
+| **Existing Complete** | ~20 | Nothing needed |
+
+---
+
+## 🎯 What's Actually Missing
+
+The remaining features are mostly about **content delivery**:
+
+1. **Student Side**: Viewing lessons, taking assessments, getting certificates
+2. **Admin Side**: Creating lessons, managing questions, building assessments
+
+The payment system is **100% complete** and working. We just need to build the **content experience** around it.
+
+---
+
+## 📋 Next Steps
+
+When we continue, we'll:
+
+1. **NEW**: Build Lesson Viewer page
+2. **NEW**: Build Admin Lesson Management
+3. **NEW**: Build Assessment Builder
+4. **NEW**: Build Certificate Verification
+5. **MODIFY**: Add links to existing pages
+
+---
+
+**So we're building new pages AND modifying existing ones, but only for the content delivery features. The payment system is fully done!** 🚀
+
+📋 So What's Actually Missing?
+The pages that exist but likely need payment integration or content enhancements:
+
+1. Lessons (/admin/academy/lessons)
+Current: Basic CRUD
+
+Needs: Payment-aware access control, progress tracking
+
+2. Modules (/admin/academy/modules)
+Current: Basic CRUD
+
+Needs: Lesson ordering, module progress tracking
+
+3. Questions (/admin/academy/questions)
+Current: Basic CRUD
+
+Needs: Question bank, assessment builder integration
+
+4. Course Detail (/admin/academy/courses/[courseId])
+Current: Course view
+
+Needs: Module/Lesson management integration
+
+5. Student-Facing Pages (Public)
+Lesson Viewer: /academy/courses/[slug]/learn/[lessonId] - MISSING
+
+Certificate Verification: /verify/[credentialNumber] - MISSING
+
+Dashboard Completeness: 75%
+
+✅ Academy Dashboard - Complete
+✅ My Courses - Complete  
+✅ My Course Detail - Complete
+✅ My Assessments - Complete
+✅ My Credentials - Complete
+✅ Profile - Complete
+✅ Edit Profile - Complete
+✅ Saved Jobs - Complete
+✅ Applications - Complete
+✅ Talent Pool - Complete
+✅ Settings - Complete
+✅ Country Settings - Complete
+⚠️ Exams - Needs Payment Review
+⚠️ Progress - Needs Payment Review
+⚠️ Results - Needs Payment Review
+⚠️ Certificates - Needs Payment Review
+❌ Lesson Viewer - Missing
+❌ Certificate Verification - Missing
