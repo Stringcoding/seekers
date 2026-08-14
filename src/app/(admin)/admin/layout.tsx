@@ -1,36 +1,194 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
-MessageSquare,
-  LayoutDashboard,
-  Briefcase,
-  Building2,
-  Users,
-  Settings,
-  BarChart3,
-  LogOut,
-  ChevronDown,
-  ChevronRight,
-  Menu,
-  X,
-  Home,
-  Bell,
   GraduationCap,
   BookOpen,
+  Target,
+  Brain,
   Award,
+  Users,
+  BarChart3,
   Plus,
   FileText,
-  Layers,
-  Globe,
+  Folder,
+  Settings,
+  ChevronRight,
+  ChevronDown,
+  LayoutDashboard,
+  Clock,
+  Calendar,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  TrendingUp,
+  TrendingDown,
+  DollarSign,
+  Crown,
+  Star,
+  Trophy,
+  Medal,
+  Gem,
+  Diamond,
+  ArrowUpRight,
+  ArrowDownRight,
+  Activity,
+  Timer,
+  MessageCircle,
+  Heart,
+  Sparkles,
+  Wand2,
+  Bookmark,
+  Tag,
+  SortAsc,
+  SortDesc,
+  Columns,
+  FileSpreadsheet,
+  Printer,
+  Send,
+  Archive,
+  Undo2,
+  Redo2,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Minimize2,
+  GripVertical,
+  GripHorizontal,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  List as ListIcon,
+  ListOrdered,
+  Quote,
+  Code as CodeIcon,
+  Link as LinkIcon,
+  Image as ImageIcon,
+  Video,
+  Music,
+  File,
+  Folder as FolderIcon,
+  FolderOpen,
+  FolderPlus,
+  FilePlus,
+  FileMinus,
+  FileCheck,
+  FileX,
+  FileSearch,
+  FileText as FileTextIcon,
+  FileSpreadsheet as FileSpreadsheetIcon,
+  Image as ImageIcon2,
+  Video as VideoIcon,
+  Music as MusicIcon,
+  FileArchive,
+  FileKey,
+  FileLock,
+  Undo2 as UndoIcon,
+  Redo2 as RedoIcon,
+  GripVertical as GripVerticalIcon,
+  GripHorizontal as GripHorizontalIcon,
+  HelpCircle,
+  XCircle as XCircleIcon,
+  Circle,
+  FilterX,
+  DollarSign as DollarSignIcon,
+  Shield,
+  Zap,
+  Flame,
+  Rocket,
+  Sparkles as SparklesIcon,
+  Wand2 as Wand2Icon,
+  Crown as CrownIcon,
+  Trophy as TrophyIcon,
+  Medal as MedalIcon,
+  Gem as GemIcon,
+  Diamond as DiamondIcon,
+  ArrowUpRight as ArrowUpRightIcon,
+  ArrowDownRight as ArrowDownRightIcon,
+  Activity as ActivityIcon,
+  Timer as TimerIcon,
+  MessageCircle as MessageCircleIcon,
+  Heart as HeartIcon,
+  Plus as PlusIcon,
+  Minus,
+  ChevronDown as ChevronDownIcon,
+  ChevronUp,
+  LayoutGrid,
+  Sparkle,
+  Wand2 as Wand2Icon2,
+  Settings as SettingsIcon,
+  Bookmark as BookmarkIcon,
+  Tag as TagIcon,
+  SortAsc as SortAscIcon,
+  SortDesc as SortDescIcon,
+  Columns as ColumnsIcon,
+  FileSpreadsheet as FileSpreadsheetIcon2,
+  Printer as PrinterIcon,
+  Send as SendIcon,
+  Archive as ArchiveIcon,
+  Undo2 as Undo2Icon,
+  Redo2 as Redo2Icon,
+  ZoomIn as ZoomInIcon,
+  ZoomOut as ZoomOutIcon,
+  Maximize2 as Maximize2Icon,
+  Minimize2 as Minimize2Icon,
+  GripVertical as GripVerticalIcon2,
+  GripHorizontal as GripHorizontalIcon2,
+  AlignLeft as AlignLeftIcon,
+  AlignCenter as AlignCenterIcon,
+  AlignRight as AlignRightIcon,
+  AlignJustify as AlignJustifyIcon,
+  Bold as BoldIcon,
+  Italic as ItalicIcon,
+  Underline as UnderlineIcon,
+  Strikethrough as StrikethroughIcon,
+  List as ListIcon2,
+  ListOrdered as ListOrderedIcon,
+  Quote as QuoteIcon,
+  Code as CodeIcon2,
+  Link as LinkIcon2,
+  Image as ImageIcon3,
+  Video as VideoIcon2,
+  Music as MusicIcon2,
+  File as FileIcon,
+  Folder as FolderIcon2,
+  FolderOpen as FolderOpenIcon,
+  FolderPlus as FolderPlusIcon,
+  FilePlus as FilePlusIcon,
+  FileMinus as FileMinusIcon,
+  FileCheck as FileCheckIcon,
+  FileX as FileXIcon,
+  FileSearch as FileSearchIcon,
+  FileText as FileTextIcon2,
+  FileSpreadsheet as FileSpreadsheetIcon3,
+  Image as ImageIcon4,
+  Video as VideoIcon3,
+  Music as MusicIcon3,
+  FileArchive as FileArchiveIcon,
+  FileKey as FileKeyIcon,
+  FileLock as FileLockIcon,
+  Menu,
+  X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,12 +197,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
@@ -63,137 +215,126 @@ interface NavItem {
   children?: NavItem[];
 }
 
-const NAV_ITEMS: NavItem[] = [
+const ACADEMY_NAV_ITEMS: NavItem[] = [
   {
-    label: 'Dashboard',
-    href: '/admin',
+    label: 'Overview',
+    href: '/admin/academy',
     icon: <LayoutDashboard className="h-4 w-4" />,
   },
   {
-    label: 'Jobs',
-    href: '/admin/jobs',
-    icon: <Briefcase className="h-4 w-4" />,
+    label: 'Courses',
+    href: '/admin/academy/courses',
+    icon: <BookOpen className="h-4 w-4" />,
     badge: 'Manage',
-    badgeColor: 'primary',
-    children: [
-      {
-        label: 'All Jobs',
-        href: '/admin/jobs',
-        icon: <Briefcase className="h-3.5 w-3.5" />,
-      },
-      {
-        label: 'Create Job',
-        href: '/admin/jobs/new',
-        icon: <Plus className="h-3.5 w-3.5" />,
-      },
-    ],
-  },
-  {
-    label: 'Academy',
-    href: '/admin/academy',
-    icon: <GraduationCap className="h-4 w-4" />,
-    badge: 'Courses',
     badgeColor: 'primary',
     children: [
       {
         label: 'All Courses',
-        href: '/admin/academy',
+        href: '/admin/academy/courses',
         icon: <BookOpen className="h-3.5 w-3.5" />,
       },
       {
         label: 'Create Course',
-        href: '/admin/academy/new',
+        href: '/admin/academy/courses/new',
         icon: <Plus className="h-3.5 w-3.5" />,
-      },
-      {
-        label: 'Enrollments',
-        href: '/admin/academy/enrollments',
-        icon: <Users className="h-3.5 w-3.5" />,
-      },
-      {
-        label: 'Certificates',
-        href: '/admin/academy/certificates',
-        icon: <Award className="h-3.5 w-3.5" />,
-      },
-      {
-        label: 'Analytics',
-        href: '/admin/academy/analytics',
-        icon: <BarChart3 className="h-3.5 w-3.5" />,
       },
     ],
   },
   {
-    label: 'Companies',
-    href: '/admin/companies',
-    icon: <Building2 className="h-4 w-4" />,
+    label: 'Modules',
+    href: '/admin/academy/modules',
+    icon: <Folder className="h-4 w-4" />,
     badge: 'Manage',
     badgeColor: 'primary',
     children: [
       {
-        label: 'All Companies',
-        href: '/admin/companies',
-        icon: <Building2 className="h-3.5 w-3.5" />,
+        label: 'All Modules',
+        href: '/admin/academy/modules',
+        icon: <Folder className="h-3.5 w-3.5" />,
       },
       {
-        label: 'Create Company',
-        href: '/admin/companies/new',
+        label: 'Create Module',
+        href: '/admin/academy/modules/new',
         icon: <Plus className="h-3.5 w-3.5" />,
       },
     ],
   },
   {
-    label: 'Users',
-    href: '/admin/users',
+    label: 'Lessons',
+    href: '/admin/academy/lessons',
+    icon: <FileText className="h-4 w-4" />,
+    badge: 'Manage',
+    badgeColor: 'primary',
+    children: [
+      {
+        label: 'All Lessons',
+        href: '/admin/academy/lessons',
+        icon: <FileText className="h-3.5 w-3.5" />,
+      },
+      {
+        label: 'Create Lesson',
+        href: '/admin/academy/lessons/new',
+        icon: <Plus className="h-3.5 w-3.5" />,
+      },
+    ],
+  },
+  {
+    label: 'Questions',
+    href: '/admin/academy/questions',
+    icon: <Brain className="h-4 w-4" />,
+    badge: 'Bank',
+    badgeColor: 'primary',
+    children: [
+      {
+        label: 'Question Bank',
+        href: '/admin/academy/questions',
+        icon: <Brain className="h-3.5 w-3.5" />,
+      },
+      {
+        label: 'Create Question',
+        href: '/admin/academy/questions/new',
+        icon: <Plus className="h-3.5 w-3.5" />,
+      },
+    ],
+  },
+  {
+    label: 'Assessments',
+    href: '/admin/academy/assessments',
+    icon: <Target className="h-4 w-4" />,
+    badge: 'Manage',
+    badgeColor: 'primary',
+    children: [
+      {
+        label: 'All Assessments',
+        href: '/admin/academy/assessments',
+        icon: <Target className="h-3.5 w-3.5" />,
+      },
+      {
+        label: 'Create Assessment',
+        href: '/admin/academy/assessments/new',
+        icon: <Plus className="h-3.5 w-3.5" />,
+      },
+    ],
+  },
+  {
+    label: 'Enrollments',
+    href: '/admin/academy/enrollments',
     icon: <Users className="h-4 w-4" />,
   },
   {
+    label: 'Certificates',
+    href: '/admin/academy/certificates',
+    icon: <Award className="h-4 w-4" />,
+  },
+  {
     label: 'Analytics',
-    href: '/admin/analytics',
+    href: '/admin/academy/analytics',
     icon: <BarChart3 className="h-4 w-4" />,
   },
   {
-    label: 'Referrals',
-    href: '/admin/referrals',
-    icon: <Globe className="h-4 w-4" />,
-  },
-  {
-  label: 'Blog',
-  href: '/admin/blog',
-  icon: <FileText className="h-4 w-4" />,
-  badge: 'Manage',
-  badgeColor: 'primary',
-  children: [
-    {
-      label: 'All Posts',
-      href: '/admin/blog',
-      icon: <FileText className="h-3.5 w-3.5" />,
-    },
-    {
-      label: 'Create Post',
-      href: '/admin/blog/new',
-      icon: <Plus className="h-3.5 w-3.5" />,
-    },
-    {
-      label: 'Categories',
-      href: '/admin/blog/categories',
-      icon: <Layers className="h-3.5 w-3.5" />,
-    },
-    {
-      label: 'Comments',
-      href: '/admin/blog/comments',
-      icon: <MessageSquare className="h-3.5 w-3.5" />,
-    },
-  ],
-},
-  {
-    label: 'Categories',
-    href: '/admin/categories',
-    icon: <Layers className="h-4 w-4" />,
-  },
-  {
-    label: 'Settings',
-    href: '/admin/settings',
-    icon: <Settings className="h-4 w-4" />,
+    label: 'Revenue',
+    href: '/admin/academy/revenue',
+    icon: <DollarSign className="h-4 w-4" />,
   },
 ];
 
@@ -201,26 +342,36 @@ const NAV_ITEMS: NavItem[] = [
 // SUB-COMPONENTS
 // =============================================
 
-interface SidebarProps {
+interface AcademySidebarProps {
   isCollapsed: boolean;
   onToggle: () => void;
   pathname: string;
   isMobileMenuOpen: boolean;
   onMobileMenuClose: () => void;
-  onLogout: () => void;
-  userEmail?: string;
 }
 
-function Sidebar({
+function AcademySidebar({
   isCollapsed,
   onToggle,
   pathname,
   isMobileMenuOpen,
   onMobileMenuClose,
-  onLogout,
-  userEmail,
-}: SidebarProps) {
+}: AcademySidebarProps) {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
+
+  // Auto-expand active parent items
+  useEffect(() => {
+    ACADEMY_NAV_ITEMS.forEach((item) => {
+      if (item.children) {
+        const hasActiveChild = item.children.some(child => 
+          pathname?.startsWith(child.href) || pathname === child.href
+        );
+        if (hasActiveChild) {
+          setExpandedItems(prev => new Set(prev).add(item.label));
+        }
+      }
+    });
+  }, [pathname]);
 
   const toggleExpand = (label: string) => {
     setExpandedItems(prev => {
@@ -234,12 +385,12 @@ function Sidebar({
     });
   };
 
-  const isActive = useCallback((href: string) => {
-    if (href === '/admin') {
+  const isActive = (href: string) => {
+    if (href === '/admin/academy') {
       return pathname === href;
     }
     return pathname?.startsWith(href) || pathname === href;
-  }, [pathname]);
+  };
 
   const getBadgeVariant = (color: NavItem['badgeColor']) => {
     switch (color) {
@@ -248,12 +399,6 @@ function Sidebar({
       case 'warning': return 'bg-amber-500/10 text-amber-500 border-amber-500/20';
       case 'destructive': return 'bg-red-500/10 text-red-500 border-red-500/20';
       default: return 'bg-muted text-muted-foreground border-border/20';
-    }
-  };
-
-  const handleNavClick = () => {
-    if (isMobileMenuOpen) {
-      onMobileMenuClose();
     }
   };
 
@@ -268,12 +413,12 @@ function Sidebar({
       <div className="p-4 border-b border-border/40 flex items-center justify-between">
         <div className="flex items-center gap-2.5 overflow-hidden">
           <div className="flex-shrink-0 h-9 w-9 rounded-xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/20">
-            <LayoutDashboard className="h-4 w-4 text-white" />
+            <GraduationCap className="h-4 w-4 text-white" />
           </div>
           {!isCollapsed && (
             <div className="flex flex-col">
-              <span className="font-extrabold text-sm tracking-tight">Admin Panel</span>
-              <span className="text-[10px] text-muted-foreground font-medium">Control Center</span>
+              <span className="font-extrabold text-sm tracking-tight">Academy</span>
+              <span className="text-[10px] text-muted-foreground font-medium">Content Management</span>
             </div>
           )}
         </div>
@@ -303,7 +448,7 @@ function Sidebar({
       {/* Navigation */}
       <ScrollArea className="flex-1 px-3 py-4">
         <div className="space-y-1.5">
-          {NAV_ITEMS.map((item) => {
+          {ACADEMY_NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
             const hasChildren = item.children && item.children.length > 0;
             const isExpanded = expandedItems.has(item.label);
@@ -313,9 +458,7 @@ function Sidebar({
                 {hasChildren ? (
                   <>
                     <button
-                      onClick={() => {
-                        toggleExpand(item.label);
-                      }}
+                      onClick={() => toggleExpand(item.label)}
                       className={cn(
                         "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all group font-medium",
                         active
@@ -349,7 +492,7 @@ function Sidebar({
                           <Link
                             key={child.href}
                             href={child.href}
-                            onClick={handleNavClick}
+                            onClick={onMobileMenuClose}
                             className={cn(
                               "flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all font-medium",
                               isActive(child.href)
@@ -367,7 +510,7 @@ function Sidebar({
                 ) : (
                   <Link
                     href={item.href}
-                    onClick={handleNavClick}
+                    onClick={onMobileMenuClose}
                     className={cn(
                       "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all group font-medium",
                       active
@@ -400,31 +543,50 @@ function Sidebar({
         </div>
       </ScrollArea>
 
-      {/* Bottom User Section */}
+      {/* Bottom - Academy Stats */}
       <div className="p-3 border-t border-border/40 bg-card/40 backdrop-blur-xl">
-        <div className="flex items-center gap-3 p-2 rounded-xl bg-background/50 border border-border/40">
-          <Avatar className="h-9 w-9 rounded-xl border border-primary/20">
-            <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold rounded-xl">
-              {userEmail?.[0]?.toUpperCase() || 'A'}
-            </AvatarFallback>
-          </Avatar>
+        <div className="space-y-2">
           {!isCollapsed && (
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold truncate">Admin User</p>
-              <p className="text-[10px] text-muted-foreground truncate">{userEmail || 'admin@aiseeker.com'}</p>
+            <div className="px-2">
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
+                Academy Stats
+              </p>
             </div>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onLogout}
-            className="h-8 w-8 rounded-lg hover:bg-destructive/10 hover:text-destructive transition-colors flex-shrink-0"
-          >
-            <LogOut className="h-4 w-4" />
-          </Button>
+          <div className="grid grid-cols-2 gap-1.5">
+            <StatBadge 
+              icon={<BookOpen className="h-3 w-3" />} 
+              label="Courses" 
+              count={0}
+              isCollapsed={isCollapsed}
+            />
+            <StatBadge 
+              icon={<Users className="h-3 w-3" />} 
+              label="Students" 
+              count={0}
+              isCollapsed={isCollapsed}
+            />
+          </div>
         </div>
       </div>
     </aside>
+  );
+}
+
+function StatBadge({ icon, label, count, isCollapsed }: any) {
+  return (
+    <div className={cn(
+      "flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-background/50 border border-border/30",
+      isCollapsed && "justify-center px-1.5"
+    )}>
+      {icon}
+      {!isCollapsed && (
+        <>
+          <span className="text-xs font-medium">{count}</span>
+          <span className="text-[9px] text-muted-foreground">{label}</span>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -432,21 +594,45 @@ function Sidebar({
 // MAIN LAYOUT COMPONENT
 // =============================================
 
-export default function AdminLayout({
+export default function AdminAcademyLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, loading: authLoading, isAdmin, signOut } = useAuth();
-  const { addError, addSuccess } = useToast();
+  const { user, loading: authLoading, isAdmin } = useAuth();
+  const { addError } = useToast();
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [stats, setStats] = useState({ courses: 0, students: 0 });
 
-  // ✅ ROBUST AUTH & REFRESH FIX: Wait for authLoading to finish before deciding redirects.
-  // This completely eliminates the false "Logout and login immediately" error on F5 page refreshes.
+  // Fetch stats for sidebar
+  useEffect(() => {
+    const fetchStats = async () => {
+      const supabase = createClient();
+      try {
+        const { count: courses } = await supabase
+          .from('academy_courses')
+          .select('*', { count: 'exact', head: true });
+
+        const { count: students } = await supabase
+          .from('profiles')
+          .select('*', { count: 'exact', head: true });
+
+        setStats({
+          courses: courses || 0,
+          students: students || 0,
+        });
+      } catch (error) {
+        console.error('Error fetching stats:', error);
+      }
+    };
+    fetchStats();
+  }, []);
+
+  // Check admin access
   useEffect(() => {
     if (authLoading) return;
 
@@ -468,32 +654,20 @@ export default function AdminLayout({
     setIsMobileMenuOpen(false);
   }, [pathname]);
 
-  // Handle logout
-  const handleLogout = async () => {
-    try {
-      await signOut();
-      addSuccess('Logged out successfully');
-      router.push('/sign-in');
-    } catch (error) {
-      addError('Failed to logout');
-    }
-  };
-
-  // ✅ Elegant loading spinner during session rehydration
+  // Loading state
   if (authLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="flex flex-col items-center gap-4 p-8 rounded-3xl bg-card/40 backdrop-blur-2xl border border-border/40 shadow-2xl">
           <div className="h-16 w-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center animate-pulse shadow-lg shadow-primary/20">
-            <LayoutDashboard className="h-8 w-8 text-primary" />
+            <GraduationCap className="h-8 w-8 text-primary" />
           </div>
-          <p className="text-sm font-semibold tracking-wide">Initializing Admin Portal...</p>
+          <p className="text-sm font-semibold tracking-wide">Loading Academy...</p>
         </div>
       </div>
     );
   }
 
-  // Prevent flash before redirect
   if (!user || !isAdmin) {
     return null;
   }
@@ -508,7 +682,7 @@ export default function AdminLayout({
 
   return (
     <div className="flex min-h-screen bg-background relative overflow-x-hidden">
-      {/* Mobile Menu Backdrop Overlay */}
+      {/* Mobile Menu Backdrop */}
       {isMobileMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden transition-opacity"
@@ -516,25 +690,23 @@ export default function AdminLayout({
         />
       )}
 
-      {/* Sidebar - Fully Responsive */}
+      {/* Sidebar */}
       <div
         className={cn(
           "fixed inset-y-0 left-0 z-50 h-full transition-transform duration-300 ease-in-out lg:translate-x-0",
           isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <Sidebar
+        <AcademySidebar
           isCollapsed={isCollapsed}
           onToggle={() => setIsCollapsed(!isCollapsed)}
           pathname={pathname || ''}
           isMobileMenuOpen={isMobileMenuOpen}
           onMobileMenuClose={() => setIsMobileMenuOpen(false)}
-          onLogout={handleLogout}
-          userEmail={user?.email}
         />
       </div>
 
-      {/* Main Content Wrapper */}
+      {/* Main Content */}
       <div className={cn(
         "flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out",
         isCollapsed ? "lg:ml-16" : "lg:ml-64"
@@ -543,7 +715,7 @@ export default function AdminLayout({
         <header className="sticky top-0 z-30 border-b border-border/40 bg-background/80 backdrop-blur-xl">
           <div className="flex h-16 items-center justify-between px-4 sm:px-6">
             <div className="flex items-center gap-3">
-              {/* Mobile Menu Toggle Button */}
+              {/* Mobile Menu Toggle */}
               <Button
                 variant="ghost"
                 size="icon"
@@ -553,10 +725,10 @@ export default function AdminLayout({
                 <Menu className="h-5 w-5" />
               </Button>
 
-              {/* Breadcrumb Navigation */}
+              {/* Breadcrumbs */}
               <div className="hidden sm:flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <Link href="/admin" className="hover:text-primary transition-colors">
-                  Admin
+                <Link href="/admin/academy" className="hover:text-primary transition-colors">
+                  Academy
                 </Link>
                 {breadcrumbs.map((crumb, index) => (
                   <div key={crumb.href} className="flex items-center gap-2">
@@ -579,72 +751,30 @@ export default function AdminLayout({
             </div>
 
             <div className="flex items-center gap-3">
-              {/* Notifications */}
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-9 w-9 relative rounded-xl hover:bg-primary/10 hover:text-primary transition-colors">
-                      <Bell className="h-4 w-4" />
-                      <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-destructive animate-pulse" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Notifications</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              {/* Quick Stats */}
+              <div className="hidden md:flex items-center gap-3 text-xs">
+                <Badge variant="outline" className="gap-1.5">
+                  <BookOpen className="h-3 w-3" />
+                  {stats.courses} Courses
+                </Badge>
+                <Badge variant="outline" className="gap-1.5">
+                  <Users className="h-3 w-3" />
+                  {stats.students} Students
+                </Badge>
+              </div>
 
-              <Separator orientation="vertical" className="h-6 bg-border/40" />
-
-              {/* User Dropdown Menu */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="flex items-center gap-2.5 h-10 px-2.5 rounded-xl hover:bg-card/60 transition-all border border-border/40">
-                    <Avatar className="h-7 w-7 rounded-lg border border-primary/20">
-                      <AvatarImage src={user?.user_metadata?.avatar_url} />
-                      <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold rounded-lg">
-                        {user?.email?.[0]?.toUpperCase() || 'A'}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="hidden md:inline text-xs font-bold">
-                      {user?.email?.split('@')[0] || 'Admin'}
-                    </span>
-                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 p-2 rounded-2xl bg-card/90 backdrop-blur-2xl border-border/40 shadow-xl">
-                  <DropdownMenuLabel className="px-3 py-2">
-                    <div className="flex flex-col space-y-1">
-                      <p className="text-xs font-bold leading-none">
-                        {user?.email || 'Admin'}
-                      </p>
-                      <p className="text-[10px] leading-none text-muted-foreground font-medium">
-                        Administrator Access
-                      </p>
-                    </div>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator className="bg-border/40" />
-                  <DropdownMenuItem onClick={() => router.push('/admin/settings')} className="rounded-xl gap-2.5 text-xs font-medium cursor-pointer">
-                    <Settings className="h-4 w-4 text-muted-foreground" />
-                    Settings
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => router.push('/')} className="rounded-xl gap-2.5 text-xs font-medium cursor-pointer">
-                    <Home className="h-4 w-4 text-muted-foreground" />
-                    View Live Site
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator className="bg-border/40" />
-                  <DropdownMenuItem
-                    onClick={handleLogout}
-                    className="rounded-xl gap-2.5 text-xs font-semibold text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    Logout
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {/* Back to Main Admin */}
+              <Link href="/admin">
+                <Button variant="ghost" size="sm" className="gap-1.5 rounded-xl text-xs">
+                  <LayoutDashboard className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Main</span>
+                </Button>
+              </Link>
             </div>
           </div>
         </header>
 
-        {/* Dynamic Page Content */}
+        {/* Page Content */}
         <main className="flex-1 bg-background/40">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 w-full animate-in fade-in-50 duration-300">
             {children}

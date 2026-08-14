@@ -155,3 +155,160 @@ The final result should be **functionally stable, visually polished, responsive,
 
 NOTE:Alway change if the page supports COUNTRY DETECTION AWARENESS. THEN ENCHANCE IT.
 ALWAY GIVE ME THE COMPLETE UPDATED CODE. (COMPLETE CODE PLEASE AND FINISH POLISHING)
+
+
+⚠️ Frontend (Needs Integration)
+□ Course Detail Page - Paid course checkout
+□ Assessment Detail Page - Paid assessment checkout
+□ Course Card - Paid course checkout
+□ Assessment Card - Paid assessment checkout
+□ Payment Success Page (app/academy/payment/success/page.tsx) - NEW
+□ Payment Cancelled Page (app/academy/payment/cancelled/page.tsx) - NEW
+
+
+Component	Status	Action Needed
+Backend APIs	✅ 100% Complete	None - Production ready
+Database Schema	✅ 100% Complete	None - Production ready
+Webhook Handler	✅ 100% Complete	None - Production ready
+Product Mapping	✅ 100% Complete	None - Production ready
+Frontend Integration	⚠️ 40% Complete	Need to connect checkout to pages
+Payment Pages	❌ 0% Complete	Need to create success/cancelled pages
+
+
+# 📋 **PAGES & COMPONENTS REQUIRING PAYMENT INTEGRATION**
+
+Here's a **complete, organized list** of all pages and components that need payment integration, ordered by priority.
+
+---
+
+## 🔴 **HIGH PRIORITY - Critical Path (Must Work First)**
+
+### **1. PUBLIC PAGES**
+
+| Page | Route | Payment Type | What Needs to Change |
+|------|-------|--------------|---------------------|
+| **Course Detail** | `/academy/courses/[slug]` | Course Purchase | Enroll button → Checkout for paid courses |
+| **Assessment Detail** | `/academy/assessments/[slug]` | Assessment Purchase | Start button → Checkout for paid assessments |
+| **Payment Success** | `/academy/payment/success` | All Types | Confirm payment → Redirect to content |
+| **Payment Cancelled** | `/academy/payment/cancelled` | All Types | Show cancellation message → Return to browse |
+
+### **2. DASHBOARD PAGES**
+
+| Page | Route | Payment Type | What Needs to Change |
+|------|-------|--------------|---------------------|
+| **My Courses** | `/dashboard/academy/courses` | Course Purchase | Show course access status, "Upgrade" buttons |
+| **My Assessments** | `/dashboard/academy/assessments` | Assessment Purchase | Show assessment access status, "Buy" buttons |
+
+### **3. ADMIN PAGES**
+
+| Page | Route | Payment Type | What Needs to Change |
+|------|-------|--------------|---------------------|
+| **Create Course** | `/admin/academy/courses/new` | Course Product | Add Lemon Squeezy variant ID field |
+| **Create Assessment** | `/admin/academy/assessments/new` | Assessment Product | Add Lemon Squeezy variant ID field |
+
+### **4. COMPONENTS**
+
+| Component | Location | Payment Type | What Needs to Change |
+|-----------|----------|--------------|---------------------|
+| **CourseHero** | `components/academy/course/CourseHero.tsx` | Course Purchase | Add checkout redirect for paid courses |
+| **AssessmentCard** | `components/academy/shared/AssessmentCard.tsx` | Assessment Purchase | Add checkout redirect for paid assessments |
+| **CourseCard** | `components/academy/shared/CourseCard.tsx` | Course Purchase | Add checkout redirect for paid courses |
+| **EnrollButton** | (New component needed) | All Types | Unified payment button component |
+
+---
+
+## 🟡 **MEDIUM PRIORITY - User Experience**
+
+### **5. PUBLIC PAGES**
+
+| Page | Route | Payment Type | What Needs to Change |
+|------|-------|--------------|---------------------|
+| **Course Listing** | `/academy/courses` | Course Purchase | Show "Premium" badge for paid courses |
+| **Assessment Listing** | `/academy/assessments` | Assessment Purchase | Show "Premium" badge for paid assessments |
+| **Academy Landing** | `/academy` | All Types | Show featured paid courses/assessments |
+
+### **6. DASHBOARD PAGES**
+
+| Page | Route | Payment Type | What Needs to Change |
+|------|-------|--------------|---------------------|
+| **Academy Dashboard** | `/dashboard/academy` | All Types | Show subscription status, usage stats |
+| **My Course Detail** | `/dashboard/academy/courses/[courseId]` | Course Purchase | Show purchase date, expiry, access status |
+| **My Credentials** | `/dashboard/academy/credentials` | Assessment Purchase | Show which assessments were paid |
+
+### **7. COMPONENTS**
+
+| Component | Location | Payment Type | What Needs to Change |
+|-----------|----------|--------------|---------------------|
+| **CourseSidebar** | `components/academy/course/CourseSidebar.tsx` | Course Purchase | Show price, "Buy Now" button |
+| **AssessmentHeader** | `components/academy/assessment/AssessmentHeader.tsx` | Assessment Purchase | Show price, "Buy Now" button |
+| **PriceBadge** | (New component needed) | All Types | Display price with currency formatting |
+
+---
+
+## 🟢 **LOW PRIORITY - Nice to Have**
+
+### **8. PUBLIC PAGES**
+
+| Page | Route | Payment Type | What Needs to Change |
+|------|-------|--------------|---------------------|
+| **Search Results** | `/academy/search` | All Types | Show price badges on search results |
+| **Certificate View** | `/academy/certificates/[credentialId]` | Assessment Purchase | Show which assessment was paid for |
+
+### **9. ADMIN PAGES**
+
+| Page | Route | Payment Type | What Needs to Change |
+|------|-------|--------------|---------------------|
+| **Manage Courses** | `/admin/academy/courses` | Course Product | Show "Paid" badge, revenue stats |
+| **Manage Assessments** | `/admin/academy/assessments` | Assessment Product | Show "Paid" badge, revenue stats |
+| **Analytics** | `/admin/academy/analytics` | All Types | Show revenue charts, payment stats |
+| **Edit Course** | `/admin/academy/courses/[courseId]/edit` | Course Product | Add/Edit Lemon Squeezy variant ID |
+| **Edit Assessment** | `/admin/academy/assessments/[assessmentId]/edit` | Assessment Product | Add/Edit Lemon Squeezy variant ID |
+
+### **10. COMPONENTS**
+
+| Component | Location | Payment Type | What Needs to Change |
+|-----------|----------|--------------|---------------------|
+| **AdminStats** | `components/academy/admin/AdminStats.tsx` | All Types | Show revenue metrics |
+| **AssessmentResult** | `components/academy/assessment/AssessmentResult.tsx` | Assessment Purchase | Show "Premium Assessment" badge |
+| **CourseProgress** | `components/academy/course/CourseProgress.tsx` | Course Purchase | Show course type (free/paid) |
+
+---
+
+## 📊 **SUMMARY TABLE**
+
+| Category | High Priority | Medium Priority | Low Priority | Total |
+|----------|---------------|-----------------|--------------|-------|
+| **Public Pages** | 4 | 3 | 1 | 8 |
+| **Dashboard Pages** | 2 | 3 | 0 | 5 |
+| **Admin Pages** | 2 | 0 | 3 | 5 |
+| **Components** | 4 | 3 | 3 | 10 |
+| **New Components** | 1 | 1 | 0 | 2 |
+| **TOTAL** | **13** | **10** | **7** | **30** |
+
+---
+
+## 🚀 **RECOMMENDED WORK ORDER**
+
+### **Phase 1: Foundation (High Priority)**
+1. ✅ `Payment Success Page` - Critical for user experience
+2. ✅ `Payment Cancelled Page` - Critical for user experience
+3. ✅ `Course Detail Page` - Main purchase flow
+4. ✅ `Assessment Detail Page` - Main purchase flow
+5. ✅ `CourseHero Component` - Core purchase button
+
+### **Phase 2: Dashboard Integration (Medium Priority)**
+6. ✅ `My Courses Page` - Show access status
+7. ✅ `My Assessments Page` - Show access status
+8. ✅ `CourseSidebar Component` - Show price
+9. ✅ `AssessmentHeader Component` - Show price
+10. ✅ `CourseCard & AssessmentCard` - Show premium badges
+
+### **Phase 3: Admin & Refinements (Low Priority)**
+11. ✅ `Admin Create/Edit Pages` - Add variant ID fields
+12. ✅ `Analytics Page` - Revenue tracking
+13. ✅ `Search Results` - Price badges
+14. ✅ `Certificate View` - Payment metadata
+
+---
+
+**Which phase would you like to tackle first? 🚀**
