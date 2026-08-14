@@ -115,7 +115,11 @@ import {
   Award as AwardIcon,
   Star as StarIcon,
   CheckCircle2 as CheckCircleIcon,
-  Play as PlayIcon
+  Play as PlayIcon,
+  CreditCard,
+  Loader2,
+  AlertCircle,
+  Pause
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -135,6 +139,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { cn } from '@/lib/utils/cn';
 
 // =============================================
@@ -169,6 +181,9 @@ interface Course {
   instructor: string | null;
   instructor_avatar: string | null;
   instructor_bio: string | null;
+  // Payment
+  lemon_squeezy_variant_id: string | null;
+  lemon_squeezy_product_id: string | null;
 }
 
 interface UserProgress {
@@ -178,6 +193,8 @@ interface UserProgress {
   total_lessons?: number;
   days_remaining?: number | null;
   current_lesson_id?: string | null;
+  payment_status?: 'pending' | 'paid' | 'failed' | 'refunded';
+  amount_paid?: number;
 }
 
 interface CourseCardProps {
@@ -187,12 +204,14 @@ interface CourseCardProps {
   onEnroll?: (courseId: string) => void;
   onContinue?: (slug: string) => void;
   onCopyLink?: (slug: string) => void;
+  onCheckout?: (courseId: string) => void;
   viewMode?: 'grid' | 'list';
   className?: string;
   copiedId?: string | null;
   isSelected?: boolean;
   onToggleSelect?: (id: string) => void;
   showActions?: boolean;
+  isProcessing?: boolean;
 }
 
 // =============================================
@@ -295,7 +314,213 @@ const getStatusConfig = (status?: string) => {
 };
 
 // =============================================
-// MAIN COMPONENT
+// ENROLL BUTTON COMPONENT (Unified Payment Button)
+// =============================================
+
+interface EnrollButtonProps {
+  courseId: string;
+  isFree: boolean;
+  price: number;
+  currency: string;
+  isEnrolled: boolean;
+  isCompleted: boolean;
+  isPaid: boolean;
+  hasPaid: boolean;
+  needsPayment: boolean;
+  onEnroll?: () => void;
+  onContinue?: () => void;
+  onCheckout?: () => void;
+  isProcessing?: boolean;
+  className?: string;
+  size?: 'default' | 'sm' | 'lg';
+}
+
+export function EnrollButton({
+  courseId,
+  isFree,
+  price,
+  currency,
+  isEnrolled,
+  isCompleted,
+  isPaid,
+  hasPaid,
+  needsPayment,
+  onEnroll,
+  onContinue,
+  onCheckout,
+  isProcessing = false,
+  className,
+  size = 'default',
+}: EnrollButtonProps) {
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+
+  const handleClick = () => {
+    if (isEnrolled) {
+      if (onContinue) onContinue();
+      return;
+    }
+
+    if (isPaid && needsPayment) {
+      setShowPaymentDialog(true);
+      return;
+    }
+
+    if (onEnroll) onEnroll();
+  };
+
+  const handleCheckoutConfirm = () => {
+    setShowPaymentDialog(false);
+    if (onCheckout) onCheckout();
+  };
+
+  // Button text and styling
+  const getButtonConfig = () => {
+    if (isEnrolled) {
+      return {
+        text: isCompleted ? 'Review Course' : 'Continue Learning',
+        icon: isCompleted ? Eye : Play,
+        color: 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30',
+      };
+    }
+
+    if (isPaid && needsPayment) {
+      return {
+        text: `Enroll - ${formatCurrency(price, currency)}`,
+        icon: Lock,
+        color: 'bg-gradient-to-r from-amber-500 to-orange-500 shadow-amber-500/30 hover:shadow-amber-500/50',
+      };
+    }
+
+    return {
+      text: 'Start Free Course',
+      icon: Play,
+      color: 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30',
+    };
+  };
+
+  const config = getButtonConfig();
+
+  const sizeClasses = {
+    sm: 'h-8 text-xs px-3',
+    default: 'h-10 text-sm px-4',
+    lg: 'h-12 text-base px-6',
+  };
+
+  return (
+    <>
+      <Button
+        onClick={handleClick}
+        disabled={isProcessing || (isPaid && needsPayment && !onCheckout)}
+        className={cn(
+          "gap-2 rounded-xl font-semibold shadow-lg transition-all",
+          sizeClasses[size],
+          config.color,
+          className
+        )}
+      >
+        {isProcessing ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Processing...
+          </>
+        ) : (
+          <>
+            <config.icon className="h-4 w-4" />
+            {config.text}
+          </>
+        )}
+      </Button>
+
+      {/* Payment Dialog */}
+      <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
+              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                <Crown className="h-5 w-5 text-amber-500" />
+              </div>
+              Premium Course
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              You're about to enroll in a premium course.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="p-5 bg-muted/20 rounded-2xl border border-border/40 space-y-2">
+              <p className="font-bold text-base">Course Enrollment</p>
+              <div className="flex items-center gap-2 pt-1">
+                <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 px-3 py-1">
+                  {formatCurrency(price, currency)}
+                </Badge>
+                <Badge variant="outline" className="rounded-full text-xs">
+                  One-time payment
+                </Badge>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <span>Full course access</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <span>Certificate of completion</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <span>Lifetime access</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <span>Practice quizzes</span>
+              </div>
+            </div>
+
+            <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20 text-xs text-muted-foreground flex items-start gap-2.5">
+              <Shield className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
+              <span className="leading-relaxed">
+                You'll be redirected to <strong>Lemon Squeezy</strong> to complete your payment securely.
+              </span>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button 
+              variant="outline" 
+              onClick={() => setShowPaymentDialog(false)} 
+              className="rounded-xl"
+              disabled={isProcessing}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleCheckoutConfirm}
+              disabled={isProcessing}
+              className="rounded-xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500 shadow-lg shadow-amber-500/30 hover:shadow-amber-500/50 transition-all min-w-[140px]"
+            >
+              {isProcessing ? (
+                <>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-background border-t-transparent" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <CreditCard className="h-4 w-4" />
+                  Proceed to Checkout
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+// =============================================
+// MAIN COURSE CARD COMPONENT
 // =============================================
 
 export function CourseCard({
@@ -305,15 +530,16 @@ export function CourseCard({
   onEnroll,
   onContinue,
   onCopyLink,
+  onCheckout,
   viewMode = 'grid',
   className,
   copiedId,
   isSelected,
   onToggleSelect,
   showActions = true,
+  isProcessing = false,
 }: CourseCardProps) {
   const [isHovered, setIsHovered] = useState(false);
-  const [showShare, setShowShare] = useState(false);
 
   const difficultyConfig = getDifficultyConfig(course.difficulty);
   const statusConfig = getStatusConfig(userProgress?.status);
@@ -321,6 +547,9 @@ export function CourseCard({
   const isEnrolled = userProgress?.status && userProgress.status !== 'not_enrolled';
   const isCompleted = userProgress?.status === 'completed';
   const progress = userProgress?.progress || 0;
+  const isPaidCourse = !course.is_free && course.price > 0;
+  const hasPaid = userProgress?.payment_status === 'paid' || (userProgress?.amount_paid && userProgress.amount_paid > 0);
+  const needsPayment = isPaidCourse && !hasPaid && !isEnrolled;
 
   const handleEnroll = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -330,6 +559,11 @@ export function CourseCard({
   const handleContinue = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (onContinue) onContinue(course.slug);
+  };
+
+  const handleCheckout = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onCheckout) onCheckout(course.id);
   };
 
   const handleCopyLink = (e: React.MouseEvent) => {
@@ -401,6 +635,12 @@ export function CourseCard({
               <Badge className="absolute bottom-2 left-2 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white border-0 text-[10px] shadow-lg">
                 <CheckCircle2 className="h-3 w-3 mr-1" />
                 {isCompleted ? 'Completed' : 'Enrolled'}
+              </Badge>
+            )}
+            {needsPayment && (
+              <Badge className="absolute bottom-2 right-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 text-[10px] shadow-lg animate-pulse">
+                <Lock className="h-3 w-3 mr-1" />
+                Premium
               </Badge>
             )}
             {onToggleSelect && (
@@ -515,68 +755,54 @@ export function CourseCard({
             )}
 
             {/* Actions */}
-            <div className="flex items-center gap-2 mt-3">
-              {isEnrolled ? (
-                <Button
+            {showActions && (
+              <div className="flex items-center gap-2 mt-3">
+                <EnrollButton
+                  courseId={course.id}
+                  isFree={course.is_free}
+                  price={course.price}
+                  currency={course.currency}
+                  isEnrolled={!!isEnrolled}
+                  isCompleted={!!isCompleted}
+                  isPaid={isPaidCourse}
+                  hasPaid={!!hasPaid}
+                  needsPayment={needsPayment}
+                  onEnroll={handleEnroll}
+                  onContinue={handleContinue}
+                  onCheckout={handleCheckout}
+                  isProcessing={isProcessing}
                   size="sm"
-                  onClick={handleContinue}
-                  className="gap-2 rounded-xl shadow-lg shadow-primary/20"
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  {isCompleted ? 'Review Course' : 'Continue Learning'}
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant={course.is_free ? 'default' : 'outline'}
-                  onClick={handleEnroll}
-                  className={cn(
-                    "gap-2 rounded-xl shadow-lg",
-                    course.is_free && "shadow-emerald-500/30 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700"
-                  )}
-                >
-                  {course.is_free ? (
-                    <>
-                      <Play className="h-3.5 w-3.5" />
-                      Start Free Course
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="h-3.5 w-3.5" />
-                      Enroll Now
-                    </>
-                  )}
-                </Button>
-              )}
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9 rounded-xl border-border/40 hover:border-primary/30 transition-all"
-                      onClick={handleCopyLink}
-                    >
-                      {copiedId === course.slug ? (
-                        <Check className="h-4 w-4 text-emerald-500" />
-                      ) : (
-                        <Copy className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Copy link</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-              <Link href={`/academy/courses/${course.slug}`}>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 rounded-xl text-muted-foreground hover:text-primary transition-colors"
-                >
-                  <Eye className="h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
+                />
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-9 rounded-xl border-border/40 hover:border-primary/30 transition-all"
+                        onClick={handleCopyLink}
+                      >
+                        {copiedId === course.slug ? (
+                          <Check className="h-4 w-4 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Copy link</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+                <Link href={`/academy/courses/${course.slug}`}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9 rounded-xl text-muted-foreground hover:text-primary transition-colors"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </Card>
@@ -624,6 +850,12 @@ export function CourseCard({
             <Badge className="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white border-0 text-[10px] shadow-lg px-3 py-1">
               <CheckCircle2 className="h-3 w-3 mr-1" />
               {isCompleted ? 'Completed' : 'Enrolled'}
+            </Badge>
+          )}
+          {needsPayment && (
+            <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 text-[10px] shadow-lg px-3 py-1 animate-pulse">
+              <Lock className="h-3 w-3 mr-1" />
+              Premium
             </Badge>
           )}
         </div>
@@ -743,69 +975,55 @@ export function CourseCard({
         )}
 
         {/* Actions */}
-        <div className="flex items-center gap-2 pt-1">
-          {isEnrolled ? (
-            <Button
-              onClick={handleContinue}
-              className="flex-1 gap-2 rounded-xl h-10 font-semibold shadow-lg shadow-primary/20"
-              size="sm"
-            >
-              <Play className="h-3.5 w-3.5" />
-              {isCompleted ? 'Review Course' : 'Continue Learning'}
-            </Button>
-          ) : (
-            <Button
-              onClick={handleEnroll}
-              className={cn(
-                "flex-1 gap-2 rounded-xl h-10 font-semibold shadow-lg transition-all",
-                course.is_free
-                  ? "bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30"
-                  : "bg-gradient-to-r from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/50"
-              )}
-              size="sm"
-            >
-              {course.is_free ? (
-                <>
-                  <Play className="h-3.5 w-3.5" />
-                  Start Free Course
-                </>
-              ) : (
-                <>
-                  <Lock className="h-3.5 w-3.5" />
-                  Enroll Now
-                </>
-              )}
-            </Button>
-          )}
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-10 w-10 flex-shrink-0 rounded-xl border-border/40 hover:border-primary/30 transition-all"
-                  onClick={handleCopyLink}
-                >
-                  {copiedId === course.slug ? (
-                    <Check className="h-4 w-4 text-emerald-500" />
-                  ) : (
-                    <Share2 className="h-4 w-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Share</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <Link href={`/academy/courses/${course.slug}`}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-10 w-10 flex-shrink-0 rounded-xl text-muted-foreground hover:text-primary transition-colors"
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
-          </Link>
-        </div>
+        {showActions && (
+          <div className="flex items-center gap-2 pt-1">
+            <EnrollButton
+              courseId={course.id}
+              isFree={course.is_free}
+              price={course.price}
+              currency={course.currency}
+              isEnrolled={!!isEnrolled}
+              isCompleted={!!isCompleted}
+              isPaid={isPaidCourse}
+              hasPaid={!!hasPaid}
+              needsPayment={needsPayment}
+              onEnroll={handleEnroll}
+              onContinue={handleContinue}
+              onCheckout={handleCheckout}
+              isProcessing={isProcessing}
+              size="default"
+              className="flex-1"
+            />
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-10 w-10 flex-shrink-0 rounded-xl border-border/40 hover:border-primary/30 transition-all"
+                    onClick={handleCopyLink}
+                  >
+                    {copiedId === course.slug ? (
+                      <Check className="h-4 w-4 text-emerald-500" />
+                    ) : (
+                      <Share2 className="h-4 w-4" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Share</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <Link href={`/academy/courses/${course.slug}`}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 flex-shrink-0 rounded-xl text-muted-foreground hover:text-primary transition-colors"
+              >
+                <Eye className="h-4 w-4" />
+              </Button>
+            </Link>
+          </div>
+        )}
       </div>
     </Card>
   );
