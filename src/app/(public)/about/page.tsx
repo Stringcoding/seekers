@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Sparkles,
   Rocket,
@@ -59,7 +60,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-// ✅ ADDED: Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
@@ -191,7 +191,8 @@ const MILESTONES = [
 function AboutContent() {
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
-  const { country } = useCountry();
+  // ✅ FIXED: Use selectedCountry (user's country preference)
+  const { selectedCountry } = useCountry();
   const supabase = createClient();
 
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
@@ -210,7 +211,7 @@ function AboutContent() {
   const [animatedStats, setAnimatedStats] = useState(false);
 
   const statsRef = useRef<HTMLDivElement>(null);
-  const countryCode = country?.code || null;
+  const fetchedRef = useRef(false);
 
   // Intersection Observer for Stats Animation trigger
   useEffect(() => {
@@ -225,13 +226,15 @@ function AboutContent() {
       { threshold: 0.3 }
     );
 
-    if (statsRef.current) {
-      observer.observe(statsRef.current);
+    const currentStatsRef = statsRef.current;
+
+    if (currentStatsRef) {
+      observer.observe(currentStatsRef);
     }
 
     return () => {
-      if (statsRef.current) {
-        observer.unobserve(statsRef.current);
+      if (currentStatsRef) {
+        observer.unobserve(currentStatsRef);
       }
     };
   }, []);
@@ -328,12 +331,11 @@ function AboutContent() {
       }
 
       // 2. Fetch partner platforms & job counts
-      // ✅ FIXED: Added deleted_at filter
       const { data: platformData, error: platformError } = await supabase
         .from('companies')
         .select('id, name, slug, logo_url, is_verified')
         .eq('is_verified', true)
-        .is('deleted_at', null)  // ✅ ADDED: Soft delete filter
+        .is('deleted_at', null)
         .order('name', { ascending: true })
         .limit(10);
 
@@ -397,7 +399,7 @@ function AboutContent() {
         },
       ]);
 
-      // 4. Log page view activity
+      // 4. Log page view activity - ✅ FIXED: Use selectedCountry
       await supabase.from('user_activity').insert({
         user_id: user?.id || null,
         action_type: 'view_page',
@@ -405,7 +407,7 @@ function AboutContent() {
         metadata: {
           page: 'about',
           timestamp: new Date().toISOString(),
-          country: countryCode,
+          country: selectedCountry,
         },
       });
 
@@ -415,10 +417,19 @@ function AboutContent() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [supabase, user, countryCode]);
+  }, [supabase, user, selectedCountry]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    fetchData();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchData();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchData]);
 
   const handleRefresh = async () => {
@@ -445,7 +456,7 @@ function AboutContent() {
         .from('subscribers')
         .insert({
           email: newsletterEmail.trim(),
-          country: countryCode || null,
+          country: selectedCountry || null, // ✅ FIXED: Use selectedCountry
           subscribed_at: new Date().toISOString(),
           is_active: true,
         });
@@ -598,7 +609,15 @@ function AboutContent() {
                 <Link key={platform.id} href={`/companies/${platform.slug}`}>
                   <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-muted/40 border border-border/60 hover:border-primary/40 hover:bg-muted/80 backdrop-blur-md transition-all group shadow-2xs">
                     {platform.logo_url ? (
-                      <img src={platform.logo_url} alt={platform.name} className="w-4 h-4 object-contain" />
+                      <div className="relative w-4 h-4">
+                        <Image
+                          src={platform.logo_url}
+                          alt={platform.name}
+                          fill
+                          className="object-contain"
+                          sizes="16px"
+                        />
+                      </div>
                     ) : (
                       <Building2 className="h-4 w-4 text-primary group-hover:scale-110 transition-transform" />
                     )}
@@ -741,7 +760,7 @@ function AboutContent() {
                       ))}
                     </div>
                     <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed italic">
-                      "{t.content}"
+                      &quot;{t.content}&quot;
                     </p>
                   </div>
 

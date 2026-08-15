@@ -11,3 +11,7 @@ Please debug and resolve the current error in the project.
 * Ensure the final implementation is **production-ready**, stable, and consistent with the existing architecture and UI/UX.
 * If there are multiple related errors, resolve all of them rather than fixing only the first error that appears.
 i need the full fixed and updated complete code
+
+TAKE NOTE: always ask if code,pages,database from supabase or component exist before concluding. and we decide if we create or remove or add which depends. 
+
+I need the full fixed and updated complete code.

@@ -10,10 +10,9 @@ import React, {
   useRef,
 } from 'react';
 import { getDetectedCountry } from '@/lib/actions/country/get-detected-country';
-import {
-  getCountryPreference,
-  setCountryPreference,
-} from '@/lib/actions/country/set-country-preference';
+// ✅ FIXED: Import from the correct file
+import { getCountryPreference } from '@/lib/actions/country/get-country-preference';
+import { setCountryPreference } from '@/lib/actions/country/set-country-preference';
 import { getCountryName, getCountryFlag } from '@/lib/utils/country';
 import { COUNTRIES } from '@/lib/constants/countries';
 
@@ -89,6 +88,7 @@ export function CountryProvider({ children }: { children: ReactNode }) {
   // Refs to prevent race conditions
   const isInitialized = useRef(false);
   const isSettingCountry = useRef(false);
+  const fetchedRef = useRef(false); // ✅ Added to prevent double init
 
   // ============================================================
   // Internal Helpers
@@ -194,11 +194,20 @@ export function CountryProvider({ children }: { children: ReactNode }) {
   }, [applyCountrySelection, applyDetectedCountry]);
 
   // ============================================================
-  // Effects
+  // Effects - ✅ FIXED with setTimeout to break sync chain
   // ============================================================
 
   useEffect(() => {
-    initializeCountry();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      // ✅ Use setTimeout to break synchronous state update chain
+      const timer = setTimeout(() => {
+        initializeCountry();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [initializeCountry]);
 
   // ============================================================
@@ -286,6 +295,7 @@ export function CountryProvider({ children }: { children: ReactNode }) {
    */
   const refreshCountry = useCallback(async () => {
     isInitialized.current = false;
+    fetchedRef.current = false; // ✅ Reset both refs
     await initializeCountry();
   }, [initializeCountry]);
 

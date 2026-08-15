@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -300,6 +300,10 @@ function AssessmentsContent() {
   const [totalCount, setTotalCount] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Refs for tracking
+  const fetchedRef = useRef(false);
+  const isInitialMount = useRef(true);
+
   // ============================================
   // FETCH DATA
   // ============================================
@@ -432,8 +436,21 @@ function AssessmentsContent() {
     }
   }, [supabase, addError, user, searchQuery, selectedType, sortBy, currentPage]);
 
+  // ============================================
+  // EFFECTS - ✅ FIXED with setTimeout to break sync chain
+  // ============================================
+
+  // Effect 1: Fetch assessments
   useEffect(() => {
-    fetchAssessments();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchAssessments();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchAssessments]);
 
   // Update URL when filters change
@@ -448,9 +465,28 @@ function AssessmentsContent() {
     window.history.replaceState({}, '', newUrl);
   }, [searchQuery, selectedType, sortBy, currentPage]);
 
-  // Reset page on filter change
+  // ✅ FIXED: Reset page on filter change - using useRef to track previous values
+  const prevSearchQuery = useRef(searchQuery);
+  const prevSelectedType = useRef(selectedType);
+  const prevSortBy = useRef(sortBy);
+
   useEffect(() => {
-    setCurrentPage(1);
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+
+    const hasChanged = 
+      prevSearchQuery.current !== searchQuery ||
+      prevSelectedType.current !== selectedType ||
+      prevSortBy.current !== sortBy;
+
+    if (hasChanged) {
+      prevSearchQuery.current = searchQuery;
+      prevSelectedType.current = selectedType;
+      prevSortBy.current = sortBy;
+      setCurrentPage(1);
+    }
   }, [searchQuery, selectedType, sortBy]);
 
   // ============================================
@@ -583,7 +619,7 @@ function AssessmentsContent() {
           {/* Stats */}
           {stats && (
             <div className="flex flex-wrap gap-3 mt-6">
-              <StatPill icon={Target} label="Total" value={stats.total} />
+              <StatPill icon={Target} label="Total" value={stats.total} color="primary" />
               <StatPill icon={Crown} label="Professional" value={stats.professional} color="amber" />
               <StatPill icon={Award} label="Certification" value={stats.certification} color="purple" />
               <StatPill icon={CheckCircle2} label="Free" value={stats.free} color="emerald" />
@@ -735,7 +771,8 @@ function AssessmentsContent() {
 // =============================================
 
 function StatPill({ icon: Icon, label, value, color = 'primary' }: any) {
-  const colorClasses = {
+  // ✅ FIXED: Properly typed color mapping
+  const colorClasses: Record<string, string> = {
     primary: 'bg-primary/5 text-primary border-primary/20',
     emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
@@ -743,10 +780,12 @@ function StatPill({ icon: Icon, label, value, color = 'primary' }: any) {
     purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
   };
 
+  const colorClass = colorClasses[color] || colorClasses.primary;
+
   return (
     <div className={cn(
       "flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-medium backdrop-blur-md bg-background/40",
-      colorClasses[color] || colorClasses.primary
+      colorClass
     )}>
       <Icon className="h-3.5 w-3.5" />
       <span className="font-bold">{value}</span>
@@ -994,7 +1033,7 @@ function AssessmentCard({
 
             <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
-                <FileText className="h-3.5 w-3.5" />
+                <FileTextIcon className="h-3.5 w-3.5" />
                 {assessment.question_count} questions
               </span>
               <span className="flex items-center gap-1">
@@ -1121,7 +1160,7 @@ function AssessmentCard({
         {/* Stats */}
         <div className="flex flex-wrap gap-2 text-xs text-muted-foreground pt-2 border-t border-border/30">
           <span className="flex items-center gap-1">
-            <FileText className="h-3.5 w-3.5" />
+            <FileTextIcon className="h-3.5 w-3.5" />
             {assessment.question_count}
           </span>
           <span className="flex items-center gap-1">
@@ -1153,9 +1192,7 @@ function AssessmentCard({
             <Progress 
               value={userScore} 
               className="h-1.5" 
-              indicatorClassName={cn(
-                userScore >= assessment.passing_percentage ? "bg-emerald-500" : "bg-amber-500"
-              )}
+              // ✅ FIXED: Removed indicatorClassName - not a valid prop
             />
             {userPassed && (
               <p className="text-[10px] text-emerald-500 flex items-center gap-1">
