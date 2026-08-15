@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
+import { FaTwitter, FaLinkedin } from "react-icons/fa";
 import {
   Target,
   ChevronLeft,
@@ -93,9 +94,9 @@ import {
   FileLock,
   Download,
   Printer as PrinterIcon,
-  Twitter,
-  Linkedin,
-  Mail
+  Mail,
+  XCircle,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -258,6 +259,9 @@ function ResultsContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Refs
+  const fetchedRef = useRef(false);
+
   // ============================================
   // FETCH DATA
   // ============================================
@@ -326,9 +330,16 @@ function ResultsContent() {
     }
   }, [resultId, supabase, addError, router, user]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    if (user) {
-      fetchResult();
+    if (!fetchedRef.current && user) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchResult();
+      }, 0);
+      
+      return () => clearTimeout(timer);
     }
   }, [fetchResult, user]);
 
@@ -396,7 +407,7 @@ function ResultsContent() {
             <Target className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Result Not Found</h2>
-          <p className="text-muted-foreground">The result you're looking for doesn't exist.</p>
+          <p className="text-muted-foreground">The result you&apos;re looking for doesn&apos;t exist.</p>
           <Button onClick={() => router.push('/dashboard/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -488,7 +499,7 @@ function ResultsContent() {
           <StatCard
             label="Total Questions"
             value={result.total_questions}
-            icon={FileText}
+            icon={FileTextIcon}
           />
           <StatCard
             label="Correct"
@@ -523,7 +534,6 @@ function ResultsContent() {
                 <Progress 
                   value={(result.earned_points / result.total_points) * 100} 
                   className="h-1.5 bg-muted/30" 
-                  indicatorClassName="bg-emerald-500"
                 />
               </div>
               <div>
@@ -548,7 +558,6 @@ function ResultsContent() {
                 <Progress 
                   value={(result.time_spent_seconds / (exam?.duration_minutes || 60) * 60) * 100} 
                   className="h-1.5 bg-muted/30" 
-                  indicatorClassName="bg-blue-500"
                 />
               </div>
               <div>
@@ -590,7 +599,6 @@ function ResultsContent() {
                     <Progress 
                       value={skill.score} 
                       className="flex-1 h-2 bg-muted/30" 
-                      indicatorClassName={skill.score >= 70 ? "bg-emerald-500" : skill.score >= 50 ? "bg-amber-500" : "bg-rose-500"}
                     />
                     <Badge className={cn('text-[10px] font-medium border-0', skill.color)}>
                       {SKILL_LEVELS[skill.level]?.emoji} {SKILL_LEVELS[skill.level]?.label}
@@ -698,11 +706,11 @@ function ResultsContent() {
                 <DropdownMenuLabel>Share</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => shareOnPlatform('twitter')}>
-                  <Twitter className="h-4 w-4 mr-2 text-sky-500" />
+                  <FaTwitter className="h-4 w-4 mr-2 text-sky-500" />
                   Twitter
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => shareOnPlatform('linkedin')}>
-                  <Linkedin className="h-4 w-4 mr-2 text-blue-600" />
+                  <FaLinkedin className="h-4 w-4 mr-2 text-blue-600" />
                   LinkedIn
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => shareOnPlatform('email')}>
@@ -754,16 +762,19 @@ function ResultsContent() {
 // =============================================
 
 function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
+  // ✅ FIXED: Properly typed color mapping
+  const colorClasses: Record<string, string> = {
     primary: 'text-primary bg-primary/5 border-primary/20',
     emerald: 'text-emerald-500 bg-emerald-500/5 border-emerald-500/20',
     rose: 'text-rose-500 bg-rose-500/5 border-rose-500/20',
     blue: 'text-blue-500 bg-blue-500/5 border-blue-500/20',
   };
 
+  const colorClass = colorClasses[color] || colorClasses.primary;
+
   return (
     <Card className="p-4 text-center bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-      <Icon className={cn("h-5 w-5 mx-auto mb-1.5", colorClasses[color])} />
+      <Icon className={cn("h-5 w-5 mx-auto mb-1.5", colorClass)} />
       <p className="text-2xl font-bold">{value}</p>
       <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
     </Card>

@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ArrowLeft,
   Calendar,
@@ -29,7 +30,7 @@ import {
   ExternalLink,
   Grid3x3,
   List,
-  CheckCircle2, // ✅ ADDED for verified badge
+  CheckCircle2,
 } from 'lucide-react';
 
 // ✅ REACT ICONS FOR SOCIAL MEDIA
@@ -58,7 +59,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-// ✅ ADDED: Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
@@ -92,7 +92,7 @@ interface BlogPost {
   like_count?: number;
   is_saved?: boolean;
   is_liked?: boolean;
-  is_admin_author?: boolean; // ✅ ADDED for admin verification
+  is_admin_author?: boolean;
 }
 
 interface RelatedPost {
@@ -145,6 +145,9 @@ function BlogDetailContent() {
   const [likeCount, setLikeCount] = useState(0);
   const [viewTracked, setViewTracked] = useState(false);
 
+  // Refs
+  const fetchedRef = useRef(false);
+
   // ============================================
   // FETCH BLOG POST
   // ============================================
@@ -181,7 +184,6 @@ function BlogDetailContent() {
       // Transform post data
       const profile = postData.profiles || {};
       
-      // ✅ Check if author is admin
       const isAdminAuthor = profile.role === 'admin' || 
                             profile.role === 'Admin' || 
                             profile.is_admin === true;
@@ -292,9 +294,16 @@ function BlogDetailContent() {
     }
   }, [slug, supabase, addError, router, user, viewTracked]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    if (slug) {
-      fetchBlogPost();
+    if (!fetchedRef.current && slug) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchBlogPost();
+      }, 0);
+      
+      return () => clearTimeout(timer);
     }
   }, [slug, fetchBlogPost]);
 
@@ -467,11 +476,12 @@ function BlogDetailContent() {
   };
 
   // ============================================
-  // GET TIME AGO
+  // GET TIME AGO - ✅ FIXED with useCallback
   // ============================================
 
-  const getTimeAgo = (dateString: string) => {
-    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
+  const getTimeAgo = useCallback((dateString: string) => {
+    const now = Date.now();
+    const diff = Math.floor((now - new Date(dateString).getTime()) / (1000 * 60));
     if (diff < 60) return `${diff}m ago`;
     if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
     if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
@@ -480,7 +490,7 @@ function BlogDetailContent() {
       day: 'numeric',
       year: 'numeric',
     });
-  };
+  }, []);
 
   // ============================================
   // FORMAT CONTENT (Simple markdown to HTML)
@@ -604,22 +614,30 @@ function BlogDetailContent() {
             </span>
           </div>
 
-          {/* Cover Image */}
+          {/* Cover Image - ✅ FIXED with Image component */}
           {post.cover_image && (
             <div className="relative aspect-video rounded-xl overflow-hidden mb-8 bg-muted/20">
-              <img
+              <Image
                 src={post.cover_image}
                 alt={post.featured_image_alt || post.title}
-                className="w-full h-full object-cover"
+                fill
+                className="object-cover"
+                sizes="(max-width: 768px) 100vw, 768px"
               />
             </div>
           )}
 
-          {/* ✅ Author Card with Admin Verified Badge */}
+          {/* Author Card with Admin Verified Badge */}
           <div className="flex items-center gap-4 p-4 rounded-xl bg-muted/20 border mb-8">
-            <div className="w-12 h-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-lg font-bold text-primary">
+            <div className="relative w-12 h-12 rounded-full overflow-hidden bg-primary/10 border border-primary/20 flex items-center justify-center text-lg font-bold text-primary">
               {post.author_avatar ? (
-                <img src={post.author_avatar} alt={post.author_name} className="w-full h-full object-cover rounded-full" />
+                <Image 
+                  src={post.author_avatar} 
+                  alt={post.author_name || 'Author'} 
+                  fill
+                  className="object-cover"
+                  sizes="48px"
+                />
               ) : (
                 post.author_name?.charAt(0) || 'A'
               )}
@@ -627,7 +645,6 @@ function BlogDetailContent() {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-semibold text-sm">{post.author_name}</span>
-                {/* ✅ Admin Verified Badge */}
                 {post.is_admin_author && (
                   <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20 gap-1">
                     <CheckCircle2 className="h-3 w-3" />
@@ -760,9 +777,15 @@ function BlogDetailContent() {
                 comments.map((comment) => (
                   <div key={comment.id} className="p-4 rounded-xl bg-muted/10 border">
                     <div className="flex items-center gap-3 mb-2">
-                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
+                      <div className="relative w-8 h-8 rounded-full overflow-hidden bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
                         {comment.user_avatar ? (
-                          <img src={comment.user_avatar} alt={comment.user_name} className="w-full h-full object-cover rounded-full" />
+                          <Image 
+                            src={comment.user_avatar} 
+                            alt={comment.user_name} 
+                            fill
+                            className="object-cover"
+                            sizes="32px"
+                          />
                         ) : (
                           comment.user_name?.charAt(0) || 'U'
                         )}
@@ -801,11 +824,13 @@ function BlogDetailContent() {
                     className="group p-4 rounded-xl border hover:border-primary/40 transition-all hover:shadow-md"
                   >
                     {related.cover_image && (
-                      <div className="aspect-video rounded-lg overflow-hidden mb-3 bg-muted/20">
-                        <img
+                      <div className="relative aspect-video rounded-lg overflow-hidden mb-3 bg-muted/20">
+                        <Image
                           src={related.cover_image}
                           alt={related.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          fill
+                          className="object-cover group-hover:scale-105 transition-transform duration-300"
+                          sizes="(max-width: 768px) 100vw, 33vw"
                         />
                       </div>
                     )}
@@ -838,7 +863,7 @@ function BlogDetailContent() {
             <DialogHeader>
               <DialogTitle>Share this article</DialogTitle>
               <DialogDescription>
-                Share "{post?.title}" with your network
+                Share &quot;{post?.title}&quot; with your network
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">

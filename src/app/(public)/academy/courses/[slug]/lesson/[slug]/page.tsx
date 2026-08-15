@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
+import { FaTwitter, FaLinkedin } from "react-icons/fa";
 import {
   ChevronLeft,
   ChevronRight,
@@ -35,8 +36,6 @@ import {
   Download,
   Printer,
   Mail,
-  Twitter,
-  Linkedin,
   Copy,
   Check,
   Eye,
@@ -61,7 +60,6 @@ import {
   LayoutGrid,
   Sparkle,
   Wand2,
-  Settings as SettingsIcon,
   Bookmark,
   Tag,
   SortAsc,
@@ -111,7 +109,8 @@ import {
   Music as MusicIcon2,
   FileArchive,
   FileKey,
-  FileLock
+  FileLock,
+  Save
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -294,6 +293,9 @@ function LessonPlayerContent() {
   const [playbackRate, setPlaybackRate] = useState(1);
   const [showSettings, setShowSettings] = useState(false);
 
+  // Refs
+  const fetchedRef = useRef(false);
+
   // ============================================
   // FETCH DATA
   // ============================================
@@ -354,7 +356,7 @@ function LessonPlayerContent() {
           .select('*')
           .eq('user_id', user.id)
           .eq('course_id', courseData.id)
-          .single();
+          .maybeSingle();
 
         if (!enrollmentError && enrollmentData) {
           userEnrollment = enrollmentData;
@@ -379,7 +381,7 @@ function LessonPlayerContent() {
           .select('*')
           .eq('user_id', user.id)
           .eq('lesson_id', lessonId)
-          .single();
+          .maybeSingle();
 
         if (!progressError && progressData) {
           setProgress(progressData);
@@ -424,7 +426,7 @@ function LessonPlayerContent() {
           order_number: l.order_number,
           is_completed: completedIds.includes(l.id),
           is_current: l.id === lessonId,
-          is_locked: false, // Will be determined by module order
+          is_locked: false,
           module_title: l.academy_modules.title,
           module_order: l.academy_modules.order_number,
         }));
@@ -440,8 +442,17 @@ function LessonPlayerContent() {
     }
   }, [slug, lessonId, supabase, addError, router, user]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    fetchLesson();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchLesson();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchLesson]);
 
   // ============================================
@@ -524,7 +535,8 @@ function LessonPlayerContent() {
   // PROGRESS TRACKING
   // ============================================
 
-  const updateProgress = useCallback(async (percentage: number, watchTime: number) => {
+  // ✅ FIXED: Simplified updateProgress without useCallback to avoid memoization issues
+  const updateProgress = async (percentage: number, watchTime: number) => {
     if (!user || !lesson || !enrollment) return;
 
     // Only update if progress has changed significantly
@@ -592,7 +604,7 @@ function LessonPlayerContent() {
     } catch (error) {
       console.error('Error updating progress:', error);
     }
-  }, [user, lesson, enrollment, progress, supabase, addSuccess, navigation]);
+  };
 
   // ============================================
   // NAVIGATION
@@ -721,7 +733,7 @@ function LessonPlayerContent() {
             <BookOpen className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Lesson Not Found</h2>
-          <p className="text-muted-foreground">The lesson you're looking for doesn't exist.</p>
+          <p className="text-muted-foreground">The lesson you&apos;re looking for doesn&apos;t exist.</p>
           <Button onClick={() => router.push(`/academy/courses/${slug}`)} className="rounded-xl">
             Back to Course
           </Button>
@@ -886,7 +898,7 @@ function LessonPlayerContent() {
                               size="icon"
                               className="h-8 w-8 text-white hover:bg-white/20 rounded-full"
                             >
-                              <SettingsIcon className="h-4 w-4" />
+                              <Settings className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">

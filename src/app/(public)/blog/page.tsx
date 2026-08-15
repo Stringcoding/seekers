@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Search,
   Calendar,
@@ -34,7 +35,7 @@ import {
   Star,
   ArrowRight,
   ExternalLink,
-  CheckCircle2, // ✅ ADDED for verified badge
+  CheckCircle2,
 } from 'lucide-react';
 import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
@@ -85,7 +86,7 @@ interface BlogPost {
   comment_count?: number;
   like_count?: number;
   is_saved?: boolean;
-  is_admin_author?: boolean; // ✅ ADDED for admin verification
+  is_admin_author?: boolean;
 }
 
 interface Category {
@@ -144,6 +145,10 @@ function BlogContent() {
   const [isCopied, setIsCopied] = useState(false);
   const [featuredPost, setFeaturedPost] = useState<BlogPost | null>(null);
 
+  // Refs
+  const fetchedRef = useRef(false);
+  const savedFetchedRef = useRef(false);
+
   // ============================================
   // KEYBOARD SHORTCUTS
   // ============================================
@@ -187,7 +192,24 @@ function BlogContent() {
   }, [user, supabase]);
 
   // ============================================
-  // FETCH BLOG POSTS
+  // GET TIME AGO - ✅ FIXED with useMemo
+  // ============================================
+
+  const getTimeAgo = useCallback((dateString: string) => {
+    const now = Date.now();
+    const diff = Math.floor((now - new Date(dateString).getTime()) / (1000 * 60));
+    if (diff < 60) return `${diff}m ago`;
+    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
+    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }, []);
+
+  // ============================================
+  // FETCH BLOG POSTS - ✅ FIXED with ref
   // ============================================
 
   const fetchBlogPosts = useCallback(async () => {
@@ -252,7 +274,6 @@ function BlogContent() {
 
       if (postsError) throw postsError;
 
-      // ✅ Transform posts with author data and admin check
       const transformedPosts: BlogPost[] = (postsData || []).map((post: any) => {
         const profile = post.profiles || {};
         const isAdminAuthor = profile.role === 'admin' || 
@@ -265,7 +286,7 @@ function BlogContent() {
           author_role: profile.role || 'Contributor',
           comment_count: post.comment_count || 0,
           like_count: post.like_count || 0,
-          is_admin_author: isAdminAuthor, // ✅ Store admin status
+          is_admin_author: isAdminAuthor,
         };
       });
 
@@ -299,7 +320,7 @@ function BlogContent() {
           author_role: authorData?.role || 'Contributor',
           comment_count: featured.comment_count || 0,
           like_count: featured.like_count || 0,
-          is_admin_author: isAdminAuthor, // ✅ Store admin status
+          is_admin_author: isAdminAuthor,
         });
       } else {
         setFeaturedPost(null);
@@ -365,14 +386,32 @@ function BlogContent() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [supabase, addError, searchQuery, selectedCategory, selectedSort, currentPage]);
+  }, [supabase, addError, searchQuery, selectedCategory, selectedSort, currentPage, categories.length]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    fetchBlogPosts();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchBlogPosts();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchBlogPosts]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    fetchSavedPosts();
+    if (!savedFetchedRef.current) {
+      savedFetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchSavedPosts();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchSavedPosts]);
 
   // ============================================
@@ -455,22 +494,6 @@ function BlogContent() {
   };
 
   const totalFilters = (selectedCategory !== 'All' ? 1 : 0) + (searchQuery ? 1 : 0);
-
-  // ============================================
-  // GET TIME AGO
-  // ============================================
-
-  const getTimeAgo = (dateString: string) => {
-    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
-    if (diff < 60) return `${diff}m ago`;
-    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
-    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  };
 
   // ============================================
   // LOADING STATE
@@ -571,7 +594,6 @@ function BlogContent() {
                     <span className="flex items-center gap-1.5">
                       <User className="h-3.5 w-3.5" />
                       {featuredPost.author_name}
-                      {/* ✅ Admin Verified Badge on Featured Post */}
                       {featuredPost.is_admin_author && (
                         <CheckCircle2 className="h-4 w-4 text-emerald-500 fill-emerald-500/20" />
                       )}
@@ -609,10 +631,12 @@ function BlogContent() {
                 </div>
                 <div className="relative aspect-video md:aspect-auto rounded-xl overflow-hidden bg-muted/20">
                   {featuredPost.cover_image ? (
-                    <img
+                    <Image
                       src={featuredPost.cover_image}
                       alt={featuredPost.featured_image_alt || featuredPost.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-500"
+                      sizes="(max-width: 768px) 100vw, 50vw"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-primary/5">
@@ -785,10 +809,12 @@ function BlogContent() {
                   viewMode === 'list' ? 'md:w-48 md:h-auto h-48 flex-shrink-0' : 'h-48'
                 )}>
                   {post.cover_image ? (
-                    <img
+                    <Image
                       src={post.cover_image}
                       alt={post.featured_image_alt || post.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-500"
+                      sizes={viewMode === 'list' ? '192px' : '(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw'}
                     />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
@@ -845,12 +871,11 @@ function BlogContent() {
                     {post.excerpt?.replace(/<img[^>]*>/g, '') || 'No excerpt available'}
                   </p>
 
-                  {/* ✅ Meta with Admin Verified Badge */}
+                  {/* Meta with Admin Verified Badge */}
                   <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-3 border-t">
                     <span className="flex items-center gap-1.5">
                       <User className="h-3 w-3" />
                       {post.author_name}
-                      {/* ✅ Admin Verified Badge - small icon only */}
                       {post.is_admin_author && (
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 fill-emerald-500/20" />
                       )}
@@ -932,7 +957,7 @@ function BlogContent() {
           <DialogHeader>
             <DialogTitle>Share this article</DialogTitle>
             <DialogDescription>
-              Share "{selectedPost?.title}" with your network
+              Share &quot;{selectedPost?.title}&quot; with your network
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">

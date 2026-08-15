@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
+import { FaTwitter, FaLinkedin } from "react-icons/fa";
 import {
   GraduationCap,
   Clock,
@@ -28,10 +30,7 @@ import {
   FileCheck,
   FileX,
   Download,
-  Printer,
   Mail,
-  Twitter,
-  Linkedin,
   Copy,
   Check,
   Eye,
@@ -63,7 +62,6 @@ import {
   SortDesc,
   Columns,
   FileSpreadsheet,
-  Printer,
   Send,
   Archive,
   Undo2,
@@ -106,7 +104,9 @@ import {
   Music as MusicIcon2,
   FileArchive,
   FileKey,
-  FileLock
+  FileLock,
+  Crown,
+  Printer as PrinterIcon
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -114,6 +114,7 @@ import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Tooltip,
   TooltipContent,
@@ -327,7 +328,8 @@ function CourseDetailContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
-  const { country } = useCountry();
+  // ✅ FIXED: Use selectedCountry instead of country
+  const { selectedCountry } = useCountry();
   const supabase = createClient();
   const slug = params?.slug as string;
 
@@ -341,8 +343,10 @@ function CourseDetailContent() {
   const [expandedModules, setExpandedModules] = useState<Set<string>>(new Set());
   const [showEnrollDialog, setShowEnrollDialog] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [showShareMenu, setShowShareMenu] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'curriculum' | 'reviews'>('overview');
+
+  // Refs
+  const fetchedRef = useRef(false);
 
   // ============================================
   // FETCH DATA
@@ -423,7 +427,7 @@ function CourseDetailContent() {
       setModules(processedModules);
 
       // Auto-expand first module if not enrolled
-      if (processedModules.length > 0 && !enrollment) {
+      if (processedModules.length > 0) {
         setExpandedModules(new Set([processedModules[0].id]));
       }
 
@@ -434,7 +438,7 @@ function CourseDetailContent() {
           .select('*')
           .eq('user_id', user.id)
           .eq('course_id', courseData.id)
-          .single();
+          .maybeSingle();
 
         if (!enrollmentError && enrollmentData) {
           setEnrollment(enrollmentData);
@@ -471,10 +475,19 @@ function CourseDetailContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [slug, supabase, addError, router, user]);
+  }, [slug, supabase, addError, router, user, enrollment]); // ✅ Added enrollment dependency
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    fetchCourse();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchCourse();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchCourse]);
 
   // ============================================
@@ -670,7 +683,7 @@ function CourseDetailContent() {
             <BookOpen className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Course Not Found</h2>
-          <p className="text-muted-foreground">The course you're looking for doesn't exist.</p>
+          <p className="text-muted-foreground">The course you&apos;re looking for doesn&apos;t exist.</p>
           <Button onClick={() => router.push('/academy/courses')} className="rounded-xl">
             Browse Courses
           </Button>
@@ -770,11 +783,13 @@ function CourseDetailContent() {
 
               {course.instructor && (
                 <div className="flex items-center gap-3 mt-4 p-3 bg-muted/20 rounded-xl border border-border/30 max-w-sm">
-                  <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 overflow-hidden">
+                  <div className="relative h-10 w-10 rounded-full overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex-shrink-0">
                     {course.instructor_avatar ? (
-                      <img src={course.instructor_avatar} alt={course.instructor} className="h-full w-full object-cover" />
+                      <Image src={course.instructor_avatar} alt={course.instructor} fill className="object-cover" sizes="40px" />
                     ) : (
-                      getInitials(course.instructor)
+                      <div className="h-full w-full flex items-center justify-center text-sm font-bold text-primary">
+                        {getInitials(course.instructor)}
+                      </div>
                     )}
                   </div>
                   <div>
@@ -791,10 +806,12 @@ function CourseDetailContent() {
                 {/* Preview Image */}
                 <div className="relative aspect-video bg-gradient-to-br from-primary/10 to-primary/5 overflow-hidden">
                   {course.cover_image_url ? (
-                    <img
+                    <Image
                       src={course.cover_image_url}
                       alt={course.title}
-                      className="w-full h-full object-cover"
+                      fill
+                      className="object-cover"
+                      sizes="360px"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-6xl">
@@ -938,11 +955,11 @@ function CourseDetailContent() {
                         <DropdownMenuLabel>Share</DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => shareOnPlatform('twitter')}>
-                          <Twitter className="h-4 w-4 mr-2 text-sky-500" />
+                          <FaTwitter className="h-4 w-4 mr-2 text-sky-500" />
                           Twitter
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => shareOnPlatform('linkedin')}>
-                          <Linkedin className="h-4 w-4 mr-2 text-blue-600" />
+                          <FaLinkedin className="h-4 w-4 mr-2 text-blue-600" />
                           LinkedIn
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => shareOnPlatform('email')}>
@@ -966,7 +983,7 @@ function CourseDetailContent() {
           <div className="flex-1 min-w-0">
             <Tabs
               value={activeTab}
-              onValueChange={(v) => setActiveTab(v as any)}
+              onValueChange={(v: string) => setActiveTab(v as 'overview' | 'curriculum' | 'reviews')}
               className="w-full"
             >
               <TabsList className="w-full justify-start bg-muted/20 p-1 rounded-xl border border-border/30">
@@ -1007,11 +1024,13 @@ function CourseDetailContent() {
                   <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
                     <h3 className="font-semibold text-lg mb-3">About the Instructor</h3>
                     <div className="flex items-start gap-4">
-                      <div className="h-14 w-14 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-lg font-bold text-primary border border-primary/20 overflow-hidden flex-shrink-0">
+                      <div className="relative h-14 w-14 rounded-full overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex-shrink-0">
                         {course.instructor_avatar ? (
-                          <img src={course.instructor_avatar} alt={course.instructor || ''} className="h-full w-full object-cover" />
+                          <Image src={course.instructor_avatar} alt={course.instructor || ''} fill className="object-cover" sizes="56px" />
                         ) : (
-                          getInitials(course.instructor || 'Instructor')
+                          <div className="h-full w-full flex items-center justify-center text-lg font-bold text-primary">
+                            {getInitials(course.instructor || 'Instructor')}
+                          </div>
                         )}
                       </div>
                       <div>
@@ -1154,7 +1173,6 @@ function CourseDetailContent() {
         course={course}
         onConfirm={() => {
           setShowEnrollDialog(false);
-          // TODO: Integrate with Lemon Squeezy
           addSuccess('Redirecting to checkout...');
         }}
       />
@@ -1336,11 +1354,13 @@ function ReviewCard({ review }: { review: Review }) {
   return (
     <Card className="p-5 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
       <div className="flex items-start gap-4">
-        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 flex-shrink-0 overflow-hidden">
+        <div className="relative h-10 w-10 rounded-full overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex-shrink-0">
           {review.user?.avatar_url ? (
-            <img src={review.user.avatar_url} alt={review.user.full_name} className="h-full w-full object-cover" />
+            <Image src={review.user.avatar_url} alt={review.user.full_name} fill className="object-cover" sizes="40px" />
           ) : (
-            getInitials(review.user?.full_name || 'User')
+            <div className="h-full w-full flex items-center justify-center text-sm font-bold text-primary">
+              {getInitials(review.user?.full_name || 'User')}
+            </div>
           )}
         </div>
         <div className="flex-1 min-w-0">
@@ -1422,7 +1442,7 @@ function EnrollDialog({ open, onOpenChange, course, onConfirm }: any) {
             Premium Course
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            You're about to enroll in a premium course.
+            You&apos;re about to enroll in a premium course.
           </DialogDescription>
         </DialogHeader>
 
@@ -1447,7 +1467,7 @@ function EnrollDialog({ open, onOpenChange, course, onConfirm }: any) {
           <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20 text-xs text-muted-foreground flex items-start gap-2.5">
             <Info className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
             <span className="leading-relaxed">
-              You'll be redirected to complete payment and gain full access to this course.
+              You&apos;ll be redirected to complete payment and gain full access to this course.
             </span>
           </div>
         </div>

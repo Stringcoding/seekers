@@ -1,10 +1,10 @@
-// src/app/(public)/academy/page.tsx
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   GraduationCap,
   Sparkles,
@@ -332,6 +332,13 @@ const getDifficultyLabel = (level: string) => {
   return labels[level] || level;
 };
 
+// ✅ FIXED: Pure function for calculating days remaining
+const calculateDaysRemaining = (expiresAt: string | null): number | null => {
+  if (!expiresAt) return null;
+  const diff = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  return diff;
+};
+
 // =============================================
 // MAIN COMPONENT
 // =============================================
@@ -340,7 +347,7 @@ function AcademyContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
-  const { country } = useCountry();
+  const { selectedCountry } = useCountry();
   const supabase = createClient();
 
   // State
@@ -361,6 +368,9 @@ function AcademyContent() {
   const [showEnrollDialog, setShowEnrollDialog] = useState(false);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [studentCount, setStudentCount] = useState<number>(0);
+
+  // Refs
+  const fetchedRef = useRef(false);
 
   // ============================================
   // FETCH DATA
@@ -469,7 +479,15 @@ function AcademyContent() {
   }, [supabase, addError, user]);
 
   useEffect(() => {
-    fetchData();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchData();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchData]);
 
   // ============================================
@@ -553,7 +571,6 @@ function AcademyContent() {
     setShowEnrollDialog(false);
 
     try {
-      // Get the Lemon Squeezy variant ID from the course
       const variantId = course.lemon_squeezy_variant_id;
 
       if (!variantId) {
@@ -581,7 +598,6 @@ function AcademyContent() {
         throw new Error(data.error || 'Failed to create checkout');
       }
 
-      // Redirect to Lemon Squeezy checkout
       if (data.checkoutUrl) {
         window.location.href = data.checkoutUrl;
       } else {
@@ -607,7 +623,6 @@ function AcademyContent() {
   const filteredCourses = useMemo(() => {
     let filtered = [...courses];
 
-    // Search
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter(course =>
@@ -618,17 +633,14 @@ function AcademyContent() {
       );
     }
 
-    // Category filter
     if (selectedCategory !== 'all') {
       filtered = filtered.filter(course => course.category === selectedCategory);
     }
 
-    // Difficulty filter
     if (selectedDifficulty !== 'all') {
       filtered = filtered.filter(course => course.difficulty === selectedDifficulty);
     }
 
-    // Sort
     switch (sortBy) {
       case 'newest':
         filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -674,9 +686,7 @@ function AcademyContent() {
 
   const getDaysRemaining = (courseId: string) => {
     const enrollment = enrollments.find(e => e.course_id === courseId);
-    if (!enrollment?.expires_at) return null;
-    const diff = Math.ceil((new Date(enrollment.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-    return diff;
+    return calculateDaysRemaining(enrollment?.expires_at || null);
   };
 
   // ============================================
@@ -687,22 +697,18 @@ function AcademyContent() {
     return <AcademySkeleton />;
   }
 
-  // Featured courses (up to 3)
   const featuredCourses = courses.filter(c => c.is_featured).slice(0, 3);
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
         <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
         <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
-      {/* Hero Section */}
       <AcademyHero stats={stats} studentCount={studentCount} />
 
-      {/* Featured Courses Section */}
       {featuredCourses.length > 0 && (
         <section className="container mx-auto px-4 py-8 max-w-7xl">
           <div className="flex items-center justify-between mb-6">
@@ -741,7 +747,6 @@ function AcademyContent() {
         </section>
       )}
 
-      {/* Search & Filters */}
       <AcademyFilters
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -760,7 +765,6 @@ function AcademyContent() {
         filteredCount={filteredCourses.length}
       />
 
-      {/* Courses Grid */}
       <section className="container mx-auto px-4 py-8 max-w-7xl">
         {filteredCourses.length > 0 ? (
           <div className={cn(
@@ -797,7 +801,6 @@ function AcademyContent() {
         )}
       </section>
 
-      {/* Enroll Dialog with Payment */}
       <EnrollDialog
         open={showEnrollDialog}
         onOpenChange={setShowEnrollDialog}
@@ -1096,10 +1099,12 @@ function CourseCard({
         <div className="flex flex-col md:flex-row gap-4 p-4">
           <div className="relative w-full md:w-64 h-40 md:h-auto flex-shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-primary/10 to-primary/5">
             {course.cover_image_url ? (
-              <img
+              <Image
                 src={course.cover_image_url}
                 alt={course.title}
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                fill
+                className="object-cover transition-transform duration-700 group-hover:scale-105"
+                sizes="(max-width: 768px) 100vw, 256px"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-4xl">
@@ -1254,10 +1259,12 @@ function CourseCard({
     >
       <div className="relative h-48 bg-gradient-to-br from-primary/10 to-primary/5 overflow-hidden">
         {course.cover_image_url ? (
-          <img
+          <Image
             src={course.cover_image_url}
             alt={course.title}
-            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            fill
+            className="object-cover transition-transform duration-700 group-hover:scale-105"
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-5xl">
@@ -1462,7 +1469,7 @@ function EnrollDialog({ open, onOpenChange, courseId, courses, onConfirm, isProc
             Premium Course
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            You're about to enroll in a premium course.
+            You&apos;re about to enroll in a premium course.
           </DialogDescription>
         </DialogHeader>
 
@@ -1507,8 +1514,8 @@ function EnrollDialog({ open, onOpenChange, courseId, courses, onConfirm, isProc
           <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20 text-xs text-muted-foreground flex items-start gap-2.5">
             <Shield className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
             <span className="leading-relaxed">
-              You'll be redirected to <strong>Lemon Squeezy</strong> to complete your payment securely.
-              After successful payment, you'll get instant access to this course.
+              You&apos;ll be redirected to <strong>Lemon Squeezy</strong> to complete your payment securely.
+              After successful payment, you&apos;ll get instant access to this course.
             </span>
           </div>
         </div>
