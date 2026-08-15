@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -90,9 +90,12 @@ import {
   Music as MusicIcon,
   FileArchive,
   FileKey,
-  FileLock
+  FileLock,
+  RefreshCw, // ✅ Added missing import  // ✅ Added missing import
+  Mail,      // ✅ Added missing import
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FaTwitter, FaLinkedin } from 'react-icons/fa'
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -260,6 +263,23 @@ const getTimeAgo = (dateString: string) => {
   return `${Math.floor(days / 365)} years ago`;
 };
 
+// ✅ ADDED: Share function
+const shareOnPlatform = (platform: string, slug: string, title: string) => {
+  const url = `${window.location.origin}/academy/assessments/${slug}`;
+  const text = `Check out "${title}" on AI Seeker!`;
+  
+  const shareUrls: Record<string, string> = {
+    twitter: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
+    linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
+    email: `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(`${text}\n\n${url}`)}`,
+  };
+  
+  const shareUrl = shareUrls[platform];
+  if (shareUrl) {
+    window.open(shareUrl, '_blank', 'noopener,noreferrer');
+  }
+};
+
 // =============================================
 // MAIN COMPONENT
 // =============================================
@@ -283,6 +303,9 @@ function AssessmentDetailContent() {
   const [isStarting, setIsStarting] = useState(false);
   const [showStartDialog, setShowStartDialog] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Refs
+  const fetchedRef = useRef(false);
 
   // ============================================
   // FETCH DATA
@@ -412,8 +435,17 @@ function AssessmentDetailContent() {
     }
   }, [slug, supabase, addError, router, user]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    fetchAssessment();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchAssessment();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchAssessment]);
 
   // ============================================
@@ -598,7 +630,7 @@ function AssessmentDetailContent() {
             <Target className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Assessment Not Found</h2>
-          <p className="text-muted-foreground">The assessment you're looking for doesn't exist.</p>
+          <p className="text-muted-foreground">The assessment you&apos;re looking for doesn&apos;t exist.</p>
           <Button onClick={() => router.push('/academy/assessments')} className="rounded-xl">
             Browse Assessments
           </Button>
@@ -668,7 +700,7 @@ function AssessmentDetailContent() {
 
               <div className="flex flex-wrap items-center gap-4 mt-4 text-sm">
                 <div className="flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-muted-foreground" />
+                  <FileTextIcon className="h-4 w-4 text-muted-foreground" />
                   <span className="font-medium">{assessment.question_count}</span>
                   <span className="text-muted-foreground">questions</span>
                 </div>
@@ -839,11 +871,11 @@ function AssessmentDetailContent() {
                         <DropdownMenuLabel>Share</DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => shareOnPlatform('twitter', slug, assessment.title)}>
-                          <Twitter className="h-4 w-4 mr-2 text-sky-500" />
+                          <FaTwitter className="h-4 w-4 mr-2 text-sky-500" />
                           Twitter
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => shareOnPlatform('linkedin', slug, assessment.title)}>
-                          <Linkedin className="h-4 w-4 mr-2 text-blue-600" />
+                          <FaLinkedin className="h-4 w-4 mr-2 text-blue-600" />
                           LinkedIn
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => shareOnPlatform('email', slug, assessment.title)}>
@@ -870,7 +902,7 @@ function AssessmentDetailContent() {
               <h3 className="font-semibold text-lg mb-4">Assessment Details</h3>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <DetailItem 
-                  icon={FileText} 
+                  icon={FileTextIcon} 
                   label="Questions" 
                   value={assessment.question_count.toString()} 
                 />
@@ -1003,7 +1035,7 @@ function AssessmentDetailContent() {
               Start Assessment
             </DialogTitle>
             <DialogDescription>
-              You're about to start this assessment. Make sure you're ready.
+              You&apos;re about to start this assessment. Make sure you&apos;re ready.
             </DialogDescription>
           </DialogHeader>
 

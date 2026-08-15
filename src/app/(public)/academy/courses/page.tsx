@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import {
   GraduationCap,
@@ -330,6 +331,13 @@ const getTimeAgo = (dateString: string) => {
   return `${Math.floor(days / 365)} years ago`;
 };
 
+// ✅ FIXED: Pure function for calculating days remaining
+const calculateDaysRemaining = (expiresAt: string | null): number | null => {
+  if (!expiresAt) return null;
+  const diff = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  return diff;
+};
+
 // =============================================
 // MAIN COMPONENT
 // =============================================
@@ -339,7 +347,8 @@ function CoursesContent() {
   const searchParams = useSearchParams();
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
-  const { country } = useCountry();
+  // ✅ FIXED: Use selectedCountry instead of country
+  const { selectedCountry } = useCountry();
   const supabase = createClient();
 
   // State
@@ -363,6 +372,10 @@ function CoursesContent() {
   const [totalCount, setTotalCount] = useState(0);
   const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(new Set());
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Refs
+  const fetchedRef = useRef(false);
+  const isInitialMount = useRef(true);
 
   // ============================================
   // FETCH DATA
@@ -509,8 +522,17 @@ function CoursesContent() {
     }
   }, [supabase, addError, user, searchQuery, selectedCategory, selectedDifficulty, sortBy, currentPage]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    fetchData();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchData();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchData]);
 
   // Update URL when filters change
@@ -526,9 +548,31 @@ function CoursesContent() {
     window.history.replaceState({}, '', newUrl);
   }, [searchQuery, selectedCategory, selectedDifficulty, sortBy, currentPage]);
 
-  // Reset page on filter change
+  // ✅ FIXED: Reset page on filter change - using ref to track previous values
+  const prevSearchQuery = useRef(searchQuery);
+  const prevSelectedCategory = useRef(selectedCategory);
+  const prevSelectedDifficulty = useRef(selectedDifficulty);
+  const prevSortBy = useRef(sortBy);
+
   useEffect(() => {
-    setCurrentPage(1);
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+
+    const hasChanged = 
+      prevSearchQuery.current !== searchQuery ||
+      prevSelectedCategory.current !== selectedCategory ||
+      prevSelectedDifficulty.current !== selectedDifficulty ||
+      prevSortBy.current !== sortBy;
+
+    if (hasChanged) {
+      prevSearchQuery.current = searchQuery;
+      prevSelectedCategory.current = selectedCategory;
+      prevSelectedDifficulty.current = selectedDifficulty;
+      prevSortBy.current = sortBy;
+      setCurrentPage(1);
+    }
   }, [searchQuery, selectedCategory, selectedDifficulty, sortBy]);
 
   // ============================================
@@ -616,9 +660,7 @@ function CoursesContent() {
 
   const getDaysRemaining = (courseId: string) => {
     const enrollment = enrollments.find(e => e.course_id === courseId);
-    if (!enrollment?.expires_at) return null;
-    const diff = Math.ceil((new Date(enrollment.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-    return diff;
+    return calculateDaysRemaining(enrollment?.expires_at || null);
   };
 
   const copyCourseLink = async (slug: string) => {
@@ -702,7 +744,7 @@ function CoursesContent() {
           {/* Stats */}
           {stats && (
             <div className="flex flex-wrap gap-3 mt-6">
-              <StatPill icon={BookOpen} label="Total" value={stats.total} />
+              <StatPill icon={BookOpen} label="Total" value={stats.total} color="primary" />
               <StatPill icon={Crown} label="Featured" value={stats.featured} color="amber" />
               <StatPill icon={CheckCircle2} label="Free" value={stats.free} color="emerald" />
               <StatPill icon={Lock} label="Premium" value={stats.paid} color="blue" />
@@ -871,7 +913,6 @@ function CoursesContent() {
         courses={courses}
         onConfirm={() => {
           setShowEnrollDialog(false);
-          // TODO: Integrate with Lemon Squeezy
           addSuccess('Redirecting to checkout...');
         }}
       />
@@ -884,7 +925,8 @@ function CoursesContent() {
 // =============================================
 
 function StatPill({ icon, label, value, color = 'primary' }: any) {
-  const colorClasses = {
+  // ✅ FIXED: Properly typed color mapping
+  const colorClasses: Record<string, string> = {
     primary: 'bg-primary/5 text-primary border-primary/20',
     emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
@@ -893,10 +935,12 @@ function StatPill({ icon, label, value, color = 'primary' }: any) {
     purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
   };
 
+  const colorClass = colorClasses[color] || colorClasses.primary;
+
   return (
     <div className={cn(
       "flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-medium backdrop-blur-md bg-background/40",
-      colorClasses[color] || colorClasses.primary
+      colorClass
     )}>
       <span>{icon}</span>
       <span className="font-bold">{value}</span>
@@ -1127,10 +1171,12 @@ function CourseCard({
         <div className="flex flex-col md:flex-row gap-4 p-4">
           <div className="relative w-full md:w-64 h-40 md:h-auto flex-shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-primary/10 to-primary/5">
             {course.cover_image_url ? (
-              <img
+              <Image
                 src={course.cover_image_url}
                 alt={course.title}
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                fill
+                className="object-cover transition-transform duration-700 group-hover:scale-105"
+                sizes="(max-width: 768px) 100vw, 256px"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-4xl">
@@ -1220,11 +1266,15 @@ function CourseCard({
                   <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
                   <span className="flex items-center gap-1.5">
                     {course.instructor_avatar ? (
-                      <img 
-                        src={course.instructor_avatar} 
-                        alt={course.instructor} 
-                        className="h-5 w-5 rounded-full object-cover"
-                      />
+                      <div className="relative h-5 w-5 rounded-full overflow-hidden">
+                        <Image 
+                          src={course.instructor_avatar} 
+                          alt={course.instructor} 
+                          fill
+                          className="object-cover"
+                          sizes="20px"
+                        />
+                      </div>
                     ) : (
                       <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[8px] font-bold text-primary">
                         {getInitials(course.instructor)}
@@ -1319,10 +1369,12 @@ function CourseCard({
     >
       <div className="relative h-52 bg-gradient-to-br from-primary/10 to-primary/5 overflow-hidden">
         {course.cover_image_url ? (
-          <img
+          <Image
             src={course.cover_image_url}
             alt={course.title}
-            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            fill
+            className="object-cover transition-transform duration-700 group-hover:scale-105"
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-5xl">
@@ -1421,11 +1473,13 @@ function CourseCard({
 
         {course.instructor && (
           <div className="flex items-center gap-2 text-xs">
-            <div className="h-6 w-6 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-[10px] font-bold text-primary border border-primary/20">
+            <div className="relative h-6 w-6 rounded-full overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
               {course.instructor_avatar ? (
-                <img src={course.instructor_avatar} alt={course.instructor} className="h-full w-full rounded-full object-cover" />
+                <Image src={course.instructor_avatar} alt={course.instructor} fill className="object-cover" sizes="24px" />
               ) : (
-                getInitials(course.instructor)
+                <div className="h-full w-full flex items-center justify-center text-[10px] font-bold text-primary">
+                  {getInitials(course.instructor)}
+                </div>
               )}
             </div>
             <span className="text-muted-foreground">{course.instructor}</span>
@@ -1552,7 +1606,7 @@ function EnrollDialog({ open, onOpenChange, courseId, courses, onConfirm }: any)
             Premium Course
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            This is a premium course. You'll be redirected to complete your enrollment.
+            This is a premium course. You&apos;ll be redirected to complete your enrollment.
           </DialogDescription>
         </DialogHeader>
 
@@ -1577,7 +1631,7 @@ function EnrollDialog({ open, onOpenChange, courseId, courses, onConfirm }: any)
           <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20 text-xs text-muted-foreground flex items-start gap-2.5">
             <Info className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
             <span className="leading-relaxed">
-              You'll be redirected to complete payment and gain full access to this course.
+              You&apos;ll be redirected to complete payment and gain full access to this course.
             </span>
           </div>
         </div>

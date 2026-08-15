@@ -3,9 +3,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image'; // ✅ Added for image optimization
 import {
   Target,
   ChevronLeft,
+  ChevronRight, // ✅ Added missing import
   Clock,
   Award,
   Users,
@@ -90,7 +92,8 @@ import {
   Music as MusicIcon,
   FileArchive,
   FileKey,
-  FileLock
+  FileLock,
+  XCircle, // ✅ Added missing import
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -233,6 +236,7 @@ function AssessmentAttemptContent() {
   // Refs
   const timerInterval = useRef<NodeJS.Timeout | null>(null);
   const isSubmittingRef = useRef(false);
+  const fetchedRef = useRef(false);
 
   // ============================================
   // FETCH DATA
@@ -366,38 +370,21 @@ function AssessmentAttemptContent() {
     }
   }, [attemptId, slug, supabase, addError, router, user]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    fetchAttempt();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchAttempt();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchAttempt]);
 
   // ============================================
-  // TIMER
-  // ============================================
-
-  useEffect(() => {
-    if (isLoading || isExpired || attempt?.status !== 'in_progress') return;
-
-    timerInterval.current = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(timerInterval.current!);
-          setIsExpired(true);
-          handleAutoSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => {
-      if (timerInterval.current) {
-        clearInterval(timerInterval.current);
-      }
-    };
-  }, [isLoading, isExpired, attempt?.status]);
-
-  // ============================================
-  // AUTO-SUBMIT ON EXPIRY
+  // AUTO-SUBMIT ON EXPIRY - ✅ MOVED BEFORE TIMER EFFECT
   // ============================================
 
   const handleAutoSubmit = useCallback(async () => {
@@ -450,6 +437,32 @@ function AssessmentAttemptContent() {
   }, [attempt, answers, supabase, addError, addSuccess, router, slug, user]);
 
   // ============================================
+  // TIMER - ✅ FIXED: Added handleAutoSubmit to dependencies
+  // ============================================
+
+  useEffect(() => {
+    if (isLoading || isExpired || attempt?.status !== 'in_progress') return;
+
+    timerInterval.current = setInterval(() => {
+      setTimeRemaining((prev) => {
+        if (prev <= 1) {
+          clearInterval(timerInterval.current!);
+          setIsExpired(true);
+          handleAutoSubmit();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => {
+      if (timerInterval.current) {
+        clearInterval(timerInterval.current);
+      }
+    };
+  }, [isLoading, isExpired, attempt?.status, handleAutoSubmit]); // ✅ Added handleAutoSubmit
+
+  // ============================================
   // ANSWER HANDLING
   // ============================================
 
@@ -467,7 +480,7 @@ function AssessmentAttemptContent() {
     const answer: Answer = {
       question_id: questionId,
       selected_option_id: selectedOption,
-      is_correct: null, // Will be calculated by backend
+      is_correct: null,
       answered_at: new Date().toISOString(),
     };
     setAnswers(prev => ({ ...prev, [questionId]: answer }));
@@ -756,11 +769,12 @@ function AssessmentAttemptContent() {
               {currentQuestion?.question_text}
             </h3>
             {currentQuestion?.image_url && (
-              <div className="mt-4 rounded-xl overflow-hidden border border-border/30">
-                <img
+              <div className="mt-4 rounded-xl overflow-hidden border border-border/30 relative w-full h-64">
+                <Image
                   src={currentQuestion.image_url}
                   alt="Question image"
-                  className="w-full max-h-64 object-contain bg-muted/10"
+                  fill
+                  className="object-contain bg-muted/10"
                 />
               </div>
             )}
@@ -894,7 +908,7 @@ function AssessmentAttemptContent() {
               Submit Assessment
             </DialogTitle>
             <DialogDescription>
-              You're about to submit your assessment. This action cannot be undone.
+              You&apos;re about to submit your assessment. This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
 
@@ -919,7 +933,7 @@ function AssessmentAttemptContent() {
             )}
             <div className="bg-primary/5 p-4 rounded-xl border border-primary/20 text-sm text-muted-foreground flex items-start gap-2.5">
               <Info className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
-              <span>Once submitted, you'll receive your results immediately.</span>
+              <span>Once submitted, you&apos;ll receive your results immediately.</span>
             </div>
           </div>
 

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
+import { FaTwitter, FaLinkedin } from "react-icons/fa"; // ✅ Added social icons
 import {
   Award,
   ChevronLeft,
@@ -93,8 +94,6 @@ import {
   FileLock,
   Download,
   Printer as PrinterIcon,
-  Twitter,
-  Linkedin,
   Mail,
   ExternalLink,
   QrCode,
@@ -274,6 +273,9 @@ function CertificateContent() {
   const [showVerifyDialog, setShowVerifyDialog] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Refs
+  const fetchedRef = useRef(false);
+
   // ============================================
   // FETCH DATA
   // ============================================
@@ -344,8 +346,17 @@ function CertificateContent() {
     }
   }, [credentialId, supabase, addError, router, user]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    fetchCredential();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchCredential();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchCredential]);
 
   // ============================================
@@ -473,7 +484,7 @@ function CertificateContent() {
             <Award className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Certificate Not Found</h2>
-          <p className="text-muted-foreground">The certificate you're looking for doesn't exist.</p>
+          <p className="text-muted-foreground">The certificate you&apos;re looking for doesn&apos;t exist.</p>
           <Button onClick={() => router.push('/dashboard/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -715,11 +726,11 @@ function CertificateContent() {
                 <DropdownMenuLabel>Share</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => shareOnPlatform('twitter')}>
-                  <Twitter className="h-4 w-4 mr-2 text-sky-500" />
+                  <FaTwitter className="h-4 w-4 mr-2 text-sky-500" />
                   Twitter
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => shareOnPlatform('linkedin')}>
-                  <Linkedin className="h-4 w-4 mr-2 text-blue-600" />
+                  <FaLinkedin className="h-4 w-4 mr-2 text-blue-600" />
                   LinkedIn
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => shareOnPlatform('email')}>
