@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Building2,
   RotateCcw,
@@ -215,6 +216,40 @@ function buildCategoryMap(jobCategoryData: any[]): Record<string, string[]> {
 }
 
 // =============================================
+// ✅ MOVED OUTSIDE COMPONENT: CompanyLogo
+// =============================================
+
+interface CompanyLogoProps {
+  company: Company;
+  className?: string;
+  logoErrors: Record<string, boolean>;
+  onError: (companyId: string) => void;
+}
+
+function CompanyLogo({ company, className, logoErrors, onError }: CompanyLogoProps) {
+  const hasError = logoErrors[company.id];
+
+  if (company.logo_url && !hasError) {
+    return (
+      <div className="relative w-full h-full">
+        <Image
+          src={company.logo_url}
+          alt={company.name}
+          fill
+          className={className || "object-cover"}
+          sizes="(max-width: 48px) 48px, 48px"
+          onError={() => onError(company.id)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <span className="text-lg font-bold">{company.name.charAt(0)}</span>
+  );
+}
+
+// =============================================
 // CONTENT COMPONENT
 // =============================================
 
@@ -252,6 +287,9 @@ function CompaniesContent() {
   const [isSaving, setIsSaving] = useState(false);
   const [logoErrors, setLogoErrors] = useState<Record<string, boolean>>({});
 
+  // Refs
+  const fetchedRef = useRef(false);
+
   const ITEMS_PER_PAGE = 9;
   const debouncedSearch = useDebounce(searchQuery, 300);
 
@@ -276,7 +314,15 @@ function CompaniesContent() {
   }, [searchQuery]);
 
   // ============================================
-  // FETCH COMPANIES
+  // LOGO ERROR HANDLER
+  // ============================================
+
+  const handleLogoError = useCallback((companyId: string) => {
+    setLogoErrors(prev => ({ ...prev, [companyId]: true }));
+  }, []);
+
+  // ============================================
+  // FETCH COMPANIES - ✅ FIXED with setTimeout
   // ============================================
 
   const fetchCompanies = useCallback(async () => {
@@ -432,8 +478,17 @@ function CompaniesContent() {
     }
   }, [supabase, addError, userCountry]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    fetchCompanies();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchCompanies();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchCompanies]);
 
   // ============================================
@@ -708,37 +763,6 @@ function CompaniesContent() {
     (searchQuery ? 1 : 0);
 
   // ============================================
-  // Logo fallback handler
-  // ============================================
-
-  const handleLogoError = (companyId: string) => {
-    setLogoErrors(prev => ({ ...prev, [companyId]: true }));
-  };
-
-  // ============================================
-  // CompanyLogo component with fallback
-  // ============================================
-
-  const CompanyLogo = ({ company, className }: { company: Company; className?: string }) => {
-    const hasError = logoErrors[company.id];
-
-    if (company.logo_url && !hasError) {
-      return (
-        <img
-          src={company.logo_url}
-          alt={company.name}
-          className={className || "w-full h-full object-cover"}
-          onError={() => handleLogoError(company.id)}
-        />
-      );
-    }
-
-    return (
-      <span className="text-lg font-bold">{company.name.charAt(0)}</span>
-    );
-  };
-
-  // ============================================
   // LOADING STATE
   // ============================================
 
@@ -799,7 +823,7 @@ function CompaniesContent() {
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
                 Where Frontier AI Models <br />
                 <span className="bg-gradient-to-r from-primary via-primary/80 to-purple-600 bg-clip-text text-transparent">
-                  Are Trained & Evaluated
+                  Are Trained &amp; Evaluated
                 </span>
               </h1>
 
@@ -903,8 +927,13 @@ function CompaniesContent() {
                       <div className="space-y-3.5">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-3">
-                            <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 overflow-hidden flex items-center justify-center font-extrabold text-base text-primary shadow-inner shrink-0">
-                              <CompanyLogo company={company} className="w-full h-full object-cover" />
+                            <div className="relative w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 overflow-hidden flex items-center justify-center font-extrabold text-base text-primary shadow-inner shrink-0">
+                              <CompanyLogo 
+                                company={company} 
+                                className="w-full h-full object-cover"
+                                logoErrors={logoErrors}
+                                onError={handleLogoError}
+                              />
                             </div>
                             <div>
                               <div className="flex items-center gap-1.5 flex-wrap">
@@ -1227,7 +1256,7 @@ function CompaniesContent() {
                 Showing <span className="font-bold text-foreground text-sm">{sortedCompanies.length}</span> verified platforms
                 {userCountry && userCountry !== 'WW' && (
                   <span className="ml-1.5 text-emerald-500 font-semibold">
-                    • {sortedCompanies.filter(c => c.isAvailableInCountry).length} available in {userCountry}
+                    &bull; {sortedCompanies.filter(c => c.isAvailableInCountry).length} available in {userCountry}
                   </span>
                 )}
               </p>
@@ -1262,8 +1291,13 @@ function CompaniesContent() {
                       <div className="space-y-4 flex-1 relative z-10">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-3.5">
-                            <div className="w-12 h-12 rounded-xl bg-card/90 border border-border/80 overflow-hidden flex items-center justify-center font-extrabold text-base text-foreground shadow-sm shrink-0">
-                              <CompanyLogo company={company} className="w-full h-full object-cover" />
+                            <div className="relative w-12 h-12 rounded-xl bg-card/90 border border-border/80 overflow-hidden flex items-center justify-center font-extrabold text-base text-foreground shadow-sm shrink-0">
+                              <CompanyLogo 
+                                company={company} 
+                                className="w-full h-full object-cover"
+                                logoErrors={logoErrors}
+                                onError={handleLogoError}
+                              />
                             </div>
                             <div>
                               <div className="flex items-center gap-1.5 flex-wrap">
@@ -1368,7 +1402,7 @@ function CompaniesContent() {
                             <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
                             <span className="text-foreground">{company.rating?.toFixed(1) || '4.5'}</span>
                           </span>
-                          <span className="text-border">•</span>
+                          <span className="text-border">&bull;</span>
                           <span className="flex items-center gap-1 font-medium">
                             <Briefcase className="h-3.5 w-3.5 text-primary" />
                             <span className="font-bold text-foreground">{company.jobsCount}</span> open roles
@@ -1388,7 +1422,7 @@ function CompaniesContent() {
                 <div className="space-y-1">
                   <h3 className="text-base font-bold">No companies found</h3>
                   <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                    We couldn't find any companies matching your filter criteria. Try clearing filters or searching for alternative terms.
+                    We couldn&apos;t find any companies matching your filter criteria. Try clearing filters or searching for alternative terms.
                   </p>
                 </div>
                 <Button variant="outline" size="sm" onClick={clearFilters} className="text-xs gap-2 mt-2 h-9">
@@ -1497,10 +1531,15 @@ function CompaniesContent() {
           <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-card/95 backdrop-blur-2xl border-border/80 shadow-2xl rounded-3xl">
             {previewCompany && (
               <>
-                <DialogHeader className="space-y-3 pb-4 border-b border-border/60">
+                <DialogHeader className="space-y-3 pb-4 border-t border-border/60">
                   <DialogTitle className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 overflow-hidden flex items-center justify-center font-extrabold text-lg text-primary shadow-inner shrink-0">
-                      <CompanyLogo company={previewCompany} className="w-full h-full object-cover" />
+                    <div className="relative w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 overflow-hidden flex items-center justify-center font-extrabold text-lg text-primary shadow-inner shrink-0">
+                      <CompanyLogo 
+                        company={previewCompany} 
+                        className="w-full h-full object-cover"
+                        logoErrors={logoErrors}
+                        onError={handleLogoError}
+                      />
                     </div>
                     <div>
                       <span className="text-lg font-bold">{previewCompany.name}</span>
@@ -1573,7 +1612,7 @@ function CompaniesContent() {
                     <Link href={`/companies/${previewCompany.slug}`} className="flex-1">
                       <Button className="w-full gap-2 rounded-xl h-11 text-xs font-bold shadow-md">
                         <Building2Icon className="h-4 w-4" />
-                        View Full Profile & Jobs
+                        View Full Profile &amp; Jobs
                       </Button>
                     </Link>
                     <Button
@@ -1681,7 +1720,7 @@ function CompaniesContent() {
             <DialogHeader>
               <DialogTitle className="text-base font-bold">Create Job Alert</DialogTitle>
               <DialogDescription className="text-xs">
-                Get notified instantly when new roles at "{selectedCompanyForAlert?.name}" are published.
+                Get notified instantly when new roles at &quot;{selectedCompanyForAlert?.name}&quot; are published.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-2">
@@ -1692,7 +1731,7 @@ function CompaniesContent() {
                 <div>
                   <p className="font-bold text-sm">{selectedCompanyForAlert?.name}</p>
                   <p className="text-xs text-muted-foreground font-medium">
-                    {selectedCompanyForAlert?.industry || 'AI Platform'} • {selectedCompanyForAlert?.jobsCount} active openings
+                    {selectedCompanyForAlert?.industry || 'AI Platform'} &bull; {selectedCompanyForAlert?.jobsCount} active openings
                   </p>
                 </div>
               </div>

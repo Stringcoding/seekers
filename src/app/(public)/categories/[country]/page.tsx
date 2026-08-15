@@ -3,6 +3,7 @@ import { getCountryBySlug, getCountryName, getCountryFlag, getCountrySlug } from
 import { getCountryCategoryStats } from '@/lib/actions/stats/get-country-category-stats';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils/cn';
 import {
     MapPin,
     Globe,
@@ -597,7 +598,7 @@ export default async function CategoriesPage({
                             </div>
                             <h3 className="text-lg font-black text-foreground">No categories with jobs in {countryName}</h3>
                             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                                We couldn't find any AI job categories with available positions in {countryName} right now.
+                                We couldn&apos;t find any AI job categories with available positions in {countryName} right now.
                                 Check back later or browse worldwide opportunities.
                             </p>
                             <div className="mt-6 flex flex-wrap justify-center gap-3">

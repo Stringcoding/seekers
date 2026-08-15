@@ -5,7 +5,11 @@ import { CountrySelector } from '@/components/country/country-selector';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils/cn';
 import {
+    Brain,
+    PenTool,
+    Code,
     Globe,
     MapPin,
     Briefcase,
@@ -633,7 +637,7 @@ export default async function CategoriesPage() {
                             </div>
                             <h3 className="text-lg font-black text-foreground">No categories found</h3>
                             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                                We couldn't find any categories with available positions right now.
+                                We couldnott find any categories with available positions right now.
                                 Check back later or browse all jobs.
                             </p>
                             <div className="mt-6 flex flex-wrap justify-center gap-3">

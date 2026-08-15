@@ -84,7 +84,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-// ✅ ADDED: Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
@@ -266,7 +265,6 @@ const FALLBACK_CATEGORY_INFO: Record<string, CategoryInfo> = {
 };
 
 const getCategoryDisplayName = (slug: string): string => {
-    // Use fallback if not in DB yet
     return FALLBACK_CATEGORY_INFO[slug]?.name || slug.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase());
 };
 
@@ -306,12 +304,13 @@ function CategoryContent() {
     const router = useRouter();
     const { addError, addSuccess, addInfo } = useToast();
     const { user } = useAuth();
-    const { country } = useCountry();
+    // ✅ FIXED: Use selectedCountry instead of country
+    const { selectedCountry } = useCountry();
     const supabase = createClient();
     const searchInputRef = useRef<HTMLInputElement>(null);
 
     const slug = (params?.slug as string) || '';
-    const countryCode = country?.code || null;
+    const countryCode = selectedCountry;
 
     const [jobs, setJobs] = useState<Job[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -340,6 +339,9 @@ function CategoryContent() {
     const [isRemoteOnly, setIsRemoteOnly] = useState(false);
     const [isUrgentOnly, setIsUrgentOnly] = useState(false);
     const [isFeaturedOnly, setIsFeaturedOnly] = useState(false);
+
+    // Refs
+    const fetchedRef = useRef(false);
 
     // ============================================
     // KEYBOARD SHORTCUTS
@@ -598,9 +600,16 @@ function CategoryContent() {
         }
     }, [slug, supabase, addError, countryCode]);
 
+    // ✅ FIXED: Use setTimeout to break synchronous state updates
     useEffect(() => {
-        if (slug) {
-            fetchCategoryJobs();
+        if (!fetchedRef.current && slug) {
+            fetchedRef.current = true;
+            
+            const timer = setTimeout(() => {
+                fetchCategoryJobs();
+            }, 0);
+            
+            return () => clearTimeout(timer);
         }
     }, [slug, fetchCategoryJobs]);
 
@@ -1543,7 +1552,7 @@ function CategoryContent() {
                             </div>
                             <h3 className="text-lg font-semibold mb-2">No matching roles found</h3>
                             <p className="text-sm text-muted-foreground max-w-md mx-auto mb-8 leading-relaxed">
-                                We couldn't find any opportunities in <span className="font-semibold text-foreground">{displayName}</span> matching your active search or filter criteria.
+                                We couldn&apos;t find any opportunities in <span className="font-semibold text-foreground">{displayName}</span> matching your active search or filter criteria.
                             </p>
                             {(searchQuery || totalFilters > 0) && (
                                 <Button
