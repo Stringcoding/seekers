@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -66,6 +66,12 @@ import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
 // TYPES - Aligned with V2 Schema
 // =============================================
 
@@ -103,7 +109,6 @@ function AdminCreateModuleContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
 
   // State
   const [formData, setFormData] = useState<ModuleFormData>({
@@ -120,54 +125,67 @@ function AdminCreateModuleContent() {
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with proper loading
   // ============================================
-
-  const fetchCourses = useCallback(async () => {
-    if (!isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      const { data, error } = await supabase
-        .from('academy_courses')
-        .select('id, title, slug, status')
-        .eq('status', 'published')
-        .order('title', { ascending: true });
-
-      if (error) throw error;
-
-      setCourses(data || []);
-
-      // Auto-select first course if available
-      if (data && data.length > 0 && !formData.course_id) {
-        setFormData(prev => ({ ...prev, course_id: data[0].id }));
-      }
-
-      // Get max order number for selected course
-      if (data && data.length > 0) {
-        const courseId = data[0].id;
-        const { data: modules } = await supabase
-          .from('academy_modules')
-          .select('order_number')
-          .eq('course_id', courseId)
-          .order('order_number', { ascending: false })
-          .limit(1);
-
-        const maxOrder = modules && modules.length > 0 ? modules[0].order_number : 0;
-        setFormData(prev => ({ ...prev, order_number: maxOrder + 1 }));
-      }
-
-    } catch (error: any) {
-      console.error('Error fetching courses:', error);
-      addError('Failed to load courses');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAdmin, supabase, addError]);
+  //
+  // IMPORTANT:
+  // The component already starts with isLoading = true
+  // so we don't need to set it again in the effect.
 
   useEffect(() => {
-    fetchCourses();
-  }, [fetchCourses]);
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    const fetchCourses = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('academy_courses')
+          .select('id, title, slug, status')
+          .eq('status', 'published')
+          .order('title', { ascending: true });
+
+        if (cancelled) return;
+
+        if (error) throw error;
+
+        setCourses(data || []);
+
+        // Auto-select first course if available
+        if (data && data.length > 0 && !formData.course_id) {
+          const firstCourseId = data[0].id;
+          setFormData(prev => ({ ...prev, course_id: firstCourseId }));
+
+          // Get max order number for selected course
+          const { data: modules } = await supabase
+            .from('academy_modules')
+            .select('order_number')
+            .eq('course_id', firstCourseId)
+            .order('order_number', { ascending: false })
+            .limit(1);
+
+          const maxOrder = modules && modules.length > 0 ? modules[0].order_number : 0;
+          setFormData(prev => ({ ...prev, order_number: maxOrder + 1 }));
+        }
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching courses:', error);
+          addError('Failed to load courses');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchCourses();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, addError]);
 
   // ============================================
   // HANDLERS
@@ -277,7 +295,7 @@ function AdminCreateModuleContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to create modules.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to create modules.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -302,9 +320,9 @@ function AdminCreateModuleContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -400,7 +418,7 @@ function AdminCreateModuleContent() {
               )}
               {courses.length === 0 && (
                 <div className="bg-amber-500/10 p-4 rounded-xl border border-amber-500/20 text-sm text-amber-500 flex items-start gap-2.5">
-                  <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                   <div>
                     <p className="font-medium">No courses available</p>
                     <p className="text-xs">You need to create a course before adding modules.</p>
@@ -456,7 +474,7 @@ function AdminCreateModuleContent() {
                   placeholder="Describe what this module covers..."
                   value={formData.description}
                   onChange={(e) => handleChange('description', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[100px] resize-none"
+                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-25 resize-none"
                 />
                 <p className="text-xs text-muted-foreground">
                   Optional description to help students understand the module content.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -101,7 +101,7 @@ import {
   TrendingUp as TrendingUpIcon,
   Users as UsersIcon,
   Eye as EyeIcon,
-  CheckCircle2 as CheckCircle2Icon,
+  CheckCircle2,
   Lock as LockIcon,
   Shield,
   Zap,
@@ -211,6 +211,12 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // TYPES - Aligned with V2 Schema
@@ -365,7 +371,6 @@ function AdminLessonsContent() {
   const searchParams = useSearchParams();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
 
   // State
   const [lessons, setLessons] = useState<Lesson[]>([]);
@@ -395,241 +400,278 @@ function AdminLessonsContent() {
   const [showStats, setShowStats] = useState(false);
   const [isProcessingBulk, setIsProcessingBulk] = useState(false);
 
+  // Ref for filter tracking
+  const prevFilters = useRef({
+    searchQuery: '',
+    statusFilter: 'all',
+    moduleFilter: 'all',
+    paymentFilter: 'all',
+    sortBy: 'order',
+  });
+
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with Promise.all
   // ============================================
-
-  const fetchLessons = useCallback(async () => {
-    if (!isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      // Build query
-      let query = supabase
-        .from('academy_lessons')
-        .select(`
-          *,
-          academy_modules!module_id (
-            id,
-            title,
-            course_id,
-            academy_courses!course_id (
-              id,
-              title,
-              slug,
-              is_free,
-              price,
-              currency
-            )
-          )
-        `, { count: 'exact' });
-
-      // Search
-      if (searchQuery) {
-        const queryText = searchQuery.toLowerCase();
-        query = query.or(
-          `title.ilike.%${queryText}%,` +
-          `content.ilike.%${queryText}%`
-        );
-      }
-
-      // Status filter
-      if (statusFilter !== 'all') {
-        query = query.eq('status', statusFilter);
-      }
-
-      // Module filter
-      if (moduleFilter !== 'all') {
-        query = query.eq('module_id', moduleFilter);
-      }
-
-      // Payment filter
-      if (paymentFilter !== 'all') {
-        if (paymentFilter === 'free') {
-          query = query.eq('is_free_preview', true);
-        } else if (paymentFilter === 'premium') {
-          query = query.eq('is_free_preview', false);
-        }
-      }
-
-      // Sorting
-      switch (sortBy) {
-        case 'order':
-          query = query.order('order_number', { ascending: true });
-          break;
-        case 'newest':
-          query = query.order('created_at', { ascending: false });
-          break;
-        case 'oldest':
-          query = query.order('created_at', { ascending: true });
-          break;
-        case 'title':
-          query = query.order('title', { ascending: true });
-          break;
-        case 'duration':
-          query = query.order('duration', { ascending: false });
-          break;
-        case 'views':
-          query = query.order('views', { ascending: false });
-          break;
-        case 'completion':
-          query = query.order('completion_rate', { ascending: false });
-          break;
-        default:
-          query = query.order('order_number', { ascending: true });
-      }
-
-      // Pagination
-      const from = (currentPage - 1) * ITEMS_PER_PAGE;
-      const to = from + ITEMS_PER_PAGE - 1;
-      query = query.range(from, to);
-
-      const { data, error, count } = await query;
-
-      if (error) throw error;
-
-      const transformedLessons = data?.map((lesson: any) => {
-        const course = lesson.academy_modules?.academy_courses;
-        const isFree = lesson.is_free_preview || course?.is_free;
-        return {
-          ...lesson,
-          module_title: lesson.academy_modules?.title || 'Unknown Module',
-          course_title: course?.title || 'Unknown Course',
-          course_slug: course?.slug || '',
-          course_is_free: course?.is_free ?? true,
-          course_price: course?.price ?? 0,
-          course_currency: course?.currency ?? 'USD',
-          payment_status: lesson.is_free_preview ? 'preview' : 
-                         (course?.is_free ? 'free' : 'paid'),
-        };
-      }) || [];
-
-      setLessons(transformedLessons);
-      setTotalCount(count || 0);
-
-      // Fetch lesson stats if we have lessons
-      if (transformedLessons.length > 0) {
-        await fetchLessonStats(transformedLessons.map((l: any) => l.id));
-      }
-
-    } catch (error: any) {
-      console.error('Error fetching lessons:', error);
-      addError('Failed to load lessons');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAdmin, supabase, addError, searchQuery, statusFilter, moduleFilter, paymentFilter, sortBy, currentPage]);
-
-  const fetchLessonStats = useCallback(async (lessonIds: string[]) => {
-    if (lessonIds.length === 0) return;
-
-    try {
-      const statsMap: Record<string, LessonStats> = {};
-      
-      for (const lessonId of lessonIds) {
-        const { data: progressData } = await supabase
-          .from('academy_lesson_progress')
-          .select('user_id, is_completed, watch_time_seconds')
-          .eq('lesson_id', lessonId);
-
-        const totalViews = progressData?.length || 0;
-        const completions = progressData?.filter(p => p.is_completed).length || 0;
-        const totalWatchTime = progressData?.reduce((sum, p) => sum + (p.watch_time_seconds || 0), 0) || 0;
-        const uniqueStudents = new Set(progressData?.map(p => p.user_id) || []).size;
-        
-        statsMap[lessonId] = {
-          views: totalViews,
-          completions: completions,
-          avg_watch_time: totalViews > 0 ? Math.round(totalWatchTime / totalViews) : 0,
-          completion_rate: totalViews > 0 ? Math.round((completions / totalViews) * 100) : 0,
-          student_count: uniqueStudents,
-          total_watch_time: totalWatchTime,
-        };
-      }
-      
-      setLessonStats(statsMap);
-    } catch (error) {
-      console.error('Error fetching lesson stats:', error);
-    }
-  }, [supabase]);
-
-  const fetchStats = useCallback(async () => {
-    if (!isAdmin) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('academy_lessons')
-        .select('status, is_free_preview, video_url, duration');
-
-      if (error) throw error;
-
-      const total = data.length;
-      const published = data.filter(l => l.status === 'published').length;
-      const draft = data.filter(l => l.status === 'draft').length;
-      const archived = data.filter(l => l.status === 'archived').length;
-      const freePreview = data.filter(l => l.is_free_preview).length;
-      const withVideo = data.filter(l => l.video_url).length;
-      const avgDuration = data.length > 0 
-        ? Math.round(data.reduce((sum, l) => sum + (l.duration || 0), 0) / data.length)
-        : 0;
-
-      // Get total views and completions from lesson stats
-      const statsValues = Object.values(lessonStats);
-      const totalViews = statsValues.reduce((sum, s) => sum + s.views, 0);
-      const totalCompletions = statsValues.reduce((sum, s) => sum + s.completions, 0);
-      const premiumLessons = data.filter(l => !l.is_free_preview).length;
-      const avgCompletionRate = statsValues.length > 0 
-        ? Math.round(statsValues.reduce((sum, s) => sum + s.completion_rate, 0) / statsValues.length)
-        : 0;
-
-      setStats({
-        total,
-        published,
-        draft,
-        archived,
-        free_preview: freePreview,
-        with_video: withVideo,
-        avg_duration: avgDuration,
-        total_views: totalViews,
-        total_completions: totalCompletions,
-        premium_lessons: premiumLessons,
-        avg_completion_rate: avgCompletionRate,
-      });
-
-    } catch (error) {
-      console.error('Error fetching stats:', error);
-    }
-  }, [isAdmin, supabase, lessonStats]);
-
-  const fetchModules = useCallback(async () => {
-    if (!isAdmin) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('academy_modules')
-        .select('id, title')
-        .order('title', { ascending: true });
-
-      if (error) throw error;
-
-      setModules(data || []);
-    } catch (error) {
-      console.error('Error fetching modules:', error);
-    }
-  }, [isAdmin, supabase]);
 
   useEffect(() => {
-    if (isAdmin) {
-      fetchLessons();
-      fetchStats();
-      fetchModules();
-    }
-  }, [isAdmin, fetchLessons, fetchStats, fetchModules]);
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    const fetchData = async () => {
+      try {
+        // Build lessons query
+        let lessonsQuery = supabase
+          .from('academy_lessons')
+          .select(`
+            *,
+            academy_modules!module_id (
+              id,
+              title,
+              course_id,
+              academy_courses!course_id (
+                id,
+                title,
+                slug,
+                is_free,
+                price,
+                currency
+              )
+            )
+          `, { count: 'exact' });
+
+        // Search
+        if (searchQuery) {
+          const queryText = searchQuery.toLowerCase();
+          lessonsQuery = lessonsQuery.or(
+            `title.ilike.%${queryText}%,` +
+            `content.ilike.%${queryText}%`
+          );
+        }
+
+        // Status filter
+        if (statusFilter !== 'all') {
+          lessonsQuery = lessonsQuery.eq('status', statusFilter);
+        }
+
+        // Module filter
+        if (moduleFilter !== 'all') {
+          lessonsQuery = lessonsQuery.eq('module_id', moduleFilter);
+        }
+
+        // Payment filter
+        if (paymentFilter !== 'all') {
+          if (paymentFilter === 'free') {
+            lessonsQuery = lessonsQuery.eq('is_free_preview', true);
+          } else if (paymentFilter === 'premium') {
+            lessonsQuery = lessonsQuery.eq('is_free_preview', false);
+          }
+        }
+
+        // Sorting
+        switch (sortBy) {
+          case 'order':
+            lessonsQuery = lessonsQuery.order('order_number', { ascending: true });
+            break;
+          case 'newest':
+            lessonsQuery = lessonsQuery.order('created_at', { ascending: false });
+            break;
+          case 'oldest':
+            lessonsQuery = lessonsQuery.order('created_at', { ascending: true });
+            break;
+          case 'title':
+            lessonsQuery = lessonsQuery.order('title', { ascending: true });
+            break;
+          case 'duration':
+            lessonsQuery = lessonsQuery.order('duration', { ascending: false });
+            break;
+          case 'views':
+            lessonsQuery = lessonsQuery.order('views', { ascending: false });
+            break;
+          case 'completion':
+            lessonsQuery = lessonsQuery.order('completion_rate', { ascending: false });
+            break;
+          default:
+            lessonsQuery = lessonsQuery.order('order_number', { ascending: true });
+        }
+
+        // Pagination
+        const from = (currentPage - 1) * ITEMS_PER_PAGE;
+        const to = from + ITEMS_PER_PAGE - 1;
+        lessonsQuery = lessonsQuery.range(from, to);
+
+        // Fetch all data in parallel
+        const [
+          lessonsResult,
+          statsResult,
+          modulesResult
+        ] = await Promise.all([
+          lessonsQuery,
+          supabase
+            .from('academy_lessons')
+            .select('status, is_free_preview, video_url, duration'),
+          supabase
+            .from('academy_modules')
+            .select('id, title')
+            .order('title', { ascending: true })
+        ]);
+
+        if (cancelled) return;
+
+        // ========================================
+        // PROCESS LESSONS
+        // ========================================
+
+        if (lessonsResult.error) {
+          console.error('Error fetching lessons:', lessonsResult.error);
+          addError('Failed to load lessons');
+        } else {
+          const data = lessonsResult.data || [];
+          const transformedLessons = data.map((lesson: any) => {
+            const course = lesson.academy_modules?.academy_courses;
+            const isFree = lesson.is_free_preview || course?.is_free;
+            return {
+              ...lesson,
+              module_title: lesson.academy_modules?.title || 'Unknown Module',
+              course_title: course?.title || 'Unknown Course',
+              course_slug: course?.slug || '',
+              course_is_free: course?.is_free ?? true,
+              course_price: course?.price ?? 0,
+              course_currency: course?.currency ?? 'USD',
+              payment_status: lesson.is_free_preview ? 'preview' : 
+                             (course?.is_free ? 'free' : 'paid'),
+            };
+          });
+
+          setLessons(transformedLessons);
+          setTotalCount(lessonsResult.count || 0);
+
+          // Fetch lesson stats if we have lessons
+          if (transformedLessons.length > 0) {
+            const lessonIds = transformedLessons.map((l: any) => l.id);
+            const statsMap: Record<string, LessonStats> = {};
+            
+            for (const lessonId of lessonIds) {
+              const { data: progressData } = await supabase
+                .from('academy_lesson_progress')
+                .select('user_id, is_completed, watch_time_seconds')
+                .eq('lesson_id', lessonId);
+
+              const totalViews = progressData?.length || 0;
+              const completions = progressData?.filter(p => p.is_completed).length || 0;
+              const totalWatchTime = progressData?.reduce((sum, p) => sum + (p.watch_time_seconds || 0), 0) || 0;
+              const uniqueStudents = new Set(progressData?.map(p => p.user_id) || []).size;
+              
+              statsMap[lessonId] = {
+                views: totalViews,
+                completions: completions,
+                avg_watch_time: totalViews > 0 ? Math.round(totalWatchTime / totalViews) : 0,
+                completion_rate: totalViews > 0 ? Math.round((completions / totalViews) * 100) : 0,
+                student_count: uniqueStudents,
+                total_watch_time: totalWatchTime,
+              };
+            }
+            
+            setLessonStats(statsMap);
+          }
+        }
+
+        // ========================================
+        // PROCESS STATS
+        // ========================================
+
+        if (statsResult.error) {
+          console.error('Error fetching stats:', statsResult.error);
+        } else {
+          const data = statsResult.data || [];
+          const total = data.length;
+          const published = data.filter(l => l.status === 'published').length;
+          const draft = data.filter(l => l.status === 'draft').length;
+          const archived = data.filter(l => l.status === 'archived').length;
+          const freePreview = data.filter(l => l.is_free_preview).length;
+          const withVideo = data.filter(l => l.video_url).length;
+          const avgDuration = data.length > 0 
+            ? Math.round(data.reduce((sum, l) => sum + (l.duration || 0), 0) / data.length)
+            : 0;
+
+          const statsValues = Object.values(lessonStats);
+          const totalViews = statsValues.reduce((sum, s) => sum + s.views, 0);
+          const totalCompletions = statsValues.reduce((sum, s) => sum + s.completions, 0);
+          const premiumLessons = data.filter(l => !l.is_free_preview).length;
+          const avgCompletionRate = statsValues.length > 0 
+            ? Math.round(statsValues.reduce((sum, s) => sum + s.completion_rate, 0) / statsValues.length)
+            : 0;
+
+          setStats({
+            total,
+            published,
+            draft,
+            archived,
+            free_preview: freePreview,
+            with_video: withVideo,
+            avg_duration: avgDuration,
+            total_views: totalViews,
+            total_completions: totalCompletions,
+            premium_lessons: premiumLessons,
+            avg_completion_rate: avgCompletionRate,
+          });
+        }
+
+        // ========================================
+        // PROCESS MODULES
+        // ========================================
+
+        if (modulesResult.error) {
+          console.error('Error fetching modules:', modulesResult.error);
+        } else {
+          setModules(modulesResult.data || []);
+        }
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching data:', error);
+          addError('Failed to load data');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, addError, searchQuery, statusFilter, moduleFilter, paymentFilter, sortBy, currentPage]);
 
   // Reset page on filter change
   useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, statusFilter, moduleFilter, paymentFilter, sortBy]);
+    if (!isAdmin) return;
+
+    const currentFilters = {
+      searchQuery,
+      statusFilter,
+      moduleFilter,
+      paymentFilter,
+      sortBy,
+    };
+
+    const prev = prevFilters.current;
+
+    const filtersChanged =
+      prev.searchQuery !== currentFilters.searchQuery ||
+      prev.statusFilter !== currentFilters.statusFilter ||
+      prev.moduleFilter !== currentFilters.moduleFilter ||
+      prev.paymentFilter !== currentFilters.paymentFilter ||
+      prev.sortBy !== currentFilters.sortBy;
+
+    if (filtersChanged) {
+      prevFilters.current = currentFilters;
+      setCurrentPage(1);
+    }
+  }, [isAdmin, searchQuery, statusFilter, moduleFilter, paymentFilter, sortBy]);
 
   // Update URL when filters change
   useEffect(() => {
@@ -649,6 +691,10 @@ function AdminLessonsContent() {
   // LESSON OPERATIONS
   // ============================================
 
+  const handleRefresh = () => {
+    setIsLoading(true);
+  };
+
   const handleDeleteLesson = async () => {
     if (!lessonToDelete) return;
     setIsDeleting(true);
@@ -664,8 +710,7 @@ function AdminLessonsContent() {
       addSuccess(`Lesson "${lessonToDelete.title}" deleted successfully`);
       setDeleteDialogOpen(false);
       setLessonToDelete(null);
-      fetchLessons();
-      fetchStats();
+      setIsLoading(true);
 
     } catch (error: any) {
       console.error('Error deleting lesson:', error);
@@ -685,7 +730,6 @@ function AdminLessonsContent() {
 
     try {
       if (action === 'delete') {
-        // Delete selected lessons
         const { error } = await supabase
           .from('academy_lessons')
           .delete()
@@ -718,8 +762,7 @@ function AdminLessonsContent() {
       }
 
       setSelectedLessons(new Set());
-      fetchLessons();
-      fetchStats();
+      setIsLoading(true);
 
     } catch (error: any) {
       console.error('Error in bulk action:', error);
@@ -741,7 +784,6 @@ function AdminLessonsContent() {
     const otherLesson = lessons[newIndex];
 
     try {
-      // Swap order numbers
       const tempOrder = currentLesson.order_number;
       
       const { error: error1 } = await supabase
@@ -758,7 +800,6 @@ function AdminLessonsContent() {
 
       if (error2) throw error2;
 
-      // Update local state
       const updatedLessons = [...lessons];
       [updatedLessons[currentIndex], updatedLessons[newIndex]] = [updatedLessons[newIndex], updatedLessons[currentIndex]];
       setLessons(updatedLessons);
@@ -829,7 +870,7 @@ function AdminLessonsContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to manage lessons.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to manage lessons.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -846,9 +887,9 @@ function AdminLessonsContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -865,11 +906,7 @@ function AdminLessonsContent() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  fetchLessons();
-                  fetchStats();
-                  addSuccess('Data refreshed');
-                }}
+                onClick={handleRefresh}
                 className="gap-2 rounded-xl"
               >
                 <RefreshCw className="h-4 w-4" />
@@ -923,7 +960,7 @@ function AdminLessonsContent() {
             <StatCard
               label="Completions"
               value={stats.total_completions}
-              icon={CheckCircle2Icon}
+              icon={CheckCircle2}
               color="emerald"
             />
             <StatCard
@@ -971,7 +1008,7 @@ function AdminLessonsContent() {
 
           <div className="flex gap-2 flex-wrap">
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -983,7 +1020,7 @@ function AdminLessonsContent() {
             </Select>
 
             <Select value={paymentFilter} onValueChange={setPaymentFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Payment" />
               </SelectTrigger>
               <SelectContent>
@@ -994,7 +1031,7 @@ function AdminLessonsContent() {
             </Select>
 
             <Select value={moduleFilter} onValueChange={setModuleFilter}>
-              <SelectTrigger className="h-10 w-[180px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-45 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="All Modules" />
               </SelectTrigger>
               <SelectContent>
@@ -1008,7 +1045,7 @@ function AdminLessonsContent() {
             </Select>
 
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -1248,7 +1285,7 @@ function AdminLessonsContent() {
               Lesson Preview
             </DialogTitle>
             <DialogDescription>
-              Preview of "{previewLesson?.title}" as students would see it
+              Preview of &quot;{previewLesson?.title}&quot; as students would see it
             </DialogDescription>
           </DialogHeader>
 
@@ -1256,11 +1293,17 @@ function AdminLessonsContent() {
             <div className="space-y-4 py-4">
               <div className="flex items-center gap-3 flex-wrap">
                 <Badge className={cn('text-[10px] font-medium border-0', getStatusConfig(previewLesson.status).className)}>
-                  <getStatusConfig(previewLesson.status).icon className="h-3 w-3 mr-1" />
+                  {(() => {
+                    const StatusIcon = getStatusConfig(previewLesson.status).icon;
+                    return <StatusIcon className="h-3 w-3 mr-1" />;
+                  })()}
                   {getStatusConfig(previewLesson.status).label}
                 </Badge>
                 <Badge className={cn('text-[10px] font-medium border-0', getPaymentStatusConfig(previewLesson.payment_status || 'free').className)}>
-                  <getPaymentStatusConfig(previewLesson.payment_status || 'free').icon className="h-3 w-3 mr-1" />
+                  {(() => {
+                    const PaymentIcon = getPaymentStatusConfig(previewLesson.payment_status || 'free').icon;
+                    return <PaymentIcon className="h-3 w-3 mr-1" />;
+                  })()}
                   {getPaymentStatusConfig(previewLesson.payment_status || 'free').label}
                 </Badge>
                 {previewLesson.duration > 0 && (
@@ -1348,7 +1391,7 @@ function AdminLessonsContent() {
               Delete Lesson
             </DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{lessonToDelete?.title}"?
+              Are you sure you want to delete &quot;{lessonToDelete?.title}&quot;?
             </DialogDescription>
           </DialogHeader>
 
@@ -1396,8 +1439,15 @@ function AdminLessonsContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ComponentType<{ className?: string }>;
+  color?: 'primary' | 'emerald' | 'amber' | 'blue' | 'purple' | 'muted';
+}
+
+function StatCard({ label, value, icon: Icon, color = 'primary' }: StatCardProps) {
+  const colorClasses: Record<string, string> = {
     primary: 'bg-primary/5 text-primary border-primary/20',
     emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
@@ -1421,6 +1471,23 @@ function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
   );
 }
 
+interface LessonGridCardProps {
+  lesson: Lesson;
+  stats: LessonStats;
+  isSelected: boolean;
+  onToggleSelect: () => void;
+  onDelete: () => void;
+  onCopyLink: (id: string) => void;
+  onReorder: (id: string, direction: 'up' | 'down') => void;
+  onPreview: () => void;
+  copiedId: string | null;
+  getStatusConfig: (status: string) => { label: string; icon: React.ComponentType<{ className?: string }>; className: string };
+  getPaymentStatusConfig: (status: string) => { label: string; icon: React.ComponentType<{ className?: string }>; className: string };
+  isFirst: boolean;
+  isLast: boolean;
+  canReorder: boolean;
+}
+
 function LessonGridCard({ 
   lesson, 
   stats, 
@@ -1436,7 +1503,7 @@ function LessonGridCard({
   isFirst,
   isLast,
   canReorder
-}: any) {
+}: LessonGridCardProps) {
   const router = useRouter();
   const statusConfig = getStatusConfig(lesson.status);
   const paymentConfig = getPaymentStatusConfig(lesson.payment_status || 'free');
@@ -1446,7 +1513,7 @@ function LessonGridCard({
       "overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all group",
       isSelected && "border-primary ring-2 ring-primary/20"
     )}>
-      <div className="relative h-32 bg-gradient-to-br from-primary/10 to-primary/5">
+      <div className="relative h-32 bg-linear-to-br from-primary/10 to-primary/5">
         {lesson.video_url ? (
           <div className="w-full h-full flex items-center justify-center bg-black/5">
             <Video className="h-12 w-12 text-muted-foreground/30" />
@@ -1461,13 +1528,19 @@ function LessonGridCard({
         
         {/* Payment Badge */}
         <Badge className={cn("absolute top-2 left-2 text-[10px] border-0", paymentConfig.className)}>
-          <paymentConfig.icon className="h-3 w-3 mr-1" />
+          {(() => {
+            const PaymentIcon = paymentConfig.icon;
+            return <PaymentIcon className="h-3 w-3 mr-1" />;
+          })()}
           {paymentConfig.label}
         </Badge>
         
         {/* Status Badge */}
         <Badge className={cn("absolute top-2 right-2 text-[10px] border-0", statusConfig.className)}>
-          <statusConfig.icon className="h-3 w-3 mr-1" />
+          {(() => {
+            const StatusIcon = statusConfig.icon;
+            return <StatusIcon className="h-3 w-3 mr-1" />;
+          })()}
           {statusConfig.label}
         </Badge>
 
@@ -1600,6 +1673,23 @@ function LessonGridCard({
   );
 }
 
+interface LessonListItemProps {
+  lesson: Lesson;
+  stats: LessonStats;
+  isSelected: boolean;
+  onToggleSelect: () => void;
+  onDelete: () => void;
+  onCopyLink: (id: string) => void;
+  onReorder: (id: string, direction: 'up' | 'down') => void;
+  onPreview: () => void;
+  copiedId: string | null;
+  getStatusConfig: (status: string) => { label: string; icon: React.ComponentType<{ className?: string }>; className: string };
+  getPaymentStatusConfig: (status: string) => { label: string; icon: React.ComponentType<{ className?: string }>; className: string };
+  isFirst: boolean;
+  isLast: boolean;
+  canReorder: boolean;
+}
+
 function LessonListItem({ 
   lesson, 
   stats, 
@@ -1615,7 +1705,7 @@ function LessonListItem({
   isFirst,
   isLast,
   canReorder
-}: any) {
+}: LessonListItemProps) {
   const router = useRouter();
   const statusConfig = getStatusConfig(lesson.status);
   const paymentConfig = getPaymentStatusConfig(lesson.payment_status || 'free');
@@ -1644,7 +1734,10 @@ function LessonListItem({
             </Badge>
           )}
           <Badge className={cn('text-[10px] border-0', paymentConfig.className)}>
-            <paymentConfig.icon className="h-3 w-3 mr-1" />
+            {(() => {
+              const PaymentIcon = paymentConfig.icon;
+              return <PaymentIcon className="h-3 w-3 mr-1" />;
+            })()}
             {paymentConfig.label}
           </Badge>
         </div>
@@ -1657,7 +1750,10 @@ function LessonListItem({
               </h3>
             </Link>
             <Badge className={cn('text-[10px] border-0', statusConfig.className)}>
-              <statusConfig.icon className="h-3 w-3 mr-1" />
+              {(() => {
+                const StatusIcon = statusConfig.icon;
+                return <StatusIcon className="h-3 w-3 mr-1" />;
+              })()}
               {statusConfig.label}
             </Badge>
           </div>
@@ -1761,7 +1857,15 @@ function LessonListItem({
   );
 }
 
-function EmptyState({ searchQuery, statusFilter, moduleFilter, paymentFilter, onClearFilters }: any) {
+interface EmptyStateProps {
+  searchQuery: string;
+  statusFilter: string;
+  moduleFilter: string;
+  paymentFilter: string;
+  onClearFilters: () => void;
+}
+
+function EmptyState({ searchQuery, statusFilter, moduleFilter, paymentFilter, onClearFilters }: EmptyStateProps) {
   const hasFilters = searchQuery || statusFilter !== 'all' || moduleFilter !== 'all' || paymentFilter !== 'all';
 
   return (
@@ -1824,10 +1928,10 @@ function AdminLessonsSkeleton() {
         <div className="mt-6">
           <div className="flex flex-col md:flex-row gap-4">
             <Skeleton className="h-10 flex-1 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-45 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
             {[...Array(6)].map((_, i) => (

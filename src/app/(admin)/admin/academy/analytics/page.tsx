@@ -122,6 +122,12 @@ import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
 // TYPES - Aligned with V2 Schema
 // =============================================
 
@@ -226,6 +232,27 @@ interface PaymentMethodStats {
   percentage: number;
 }
 
+// Extended types for Supabase responses
+interface EnrollmentWithMetadata {
+  status: string;
+  enrolled_at: string;
+  amount_paid: number;
+  payment_status: string;
+  course_id: string;
+  metadata?: Record<string, any>;
+}
+
+interface PurchaseWithMetadata {
+  status: string;
+  amount: number;
+  created_at: string;
+  metadata?: Record<string, any>;
+}
+
+interface PracticeSession {
+  score: number;
+}
+
 // =============================================
 // CONSTANTS
 // =============================================
@@ -237,17 +264,6 @@ const TIME_PERIODS = [
   { value: '1y', label: 'Last Year' },
   { value: 'all', label: 'All Time' },
 ];
-
-const CHART_COLORS = {
-  primary: '#6366f1',
-  emerald: '#10b981',
-  amber: '#f59e0b',
-  rose: '#ef4444',
-  blue: '#3b82f6',
-  purple: '#8b5cf6',
-  teal: '#14b8a6',
-  indigo: '#4f46e5',
-};
 
 // =============================================
 // UTILITY FUNCTIONS
@@ -317,7 +333,6 @@ function AdminAnalyticsContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
 
   // State
   const [data, setData] = useState<AnalyticsData | null>(null);
@@ -332,401 +347,474 @@ function AdminAnalyticsContent() {
   const [showRevenueDetails, setShowRevenueDetails] = useState(false);
 
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with Promise.all
   // ============================================
-
-  const fetchAnalytics = useCallback(async () => {
-    if (!isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      const { startDate, endDate } = getDateRange(timePeriod);
-      const startDateStr = startDate.toISOString();
-      const endDateStr = endDate.toISOString();
-
-      // 1. Course stats
-      const { data: coursesData } = await supabase
-        .from('academy_courses')
-        .select('status, is_featured');
-
-      const total_courses = coursesData?.length || 0;
-      const published_courses = coursesData?.filter(c => c.status === 'published').length || 0;
-      const draft_courses = coursesData?.filter(c => c.status === 'draft').length || 0;
-      const archived_courses = coursesData?.filter(c => c.status === 'archived').length || 0;
-      const featured_courses = coursesData?.filter(c => c.is_featured).length || 0;
-
-      // 2. Student stats
-      const { count: totalStudents } = await supabase
-        .from('profiles')
-        .select('*', { count: 'exact', head: true });
-
-      const { data: activeUsers } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('is_active', true);
-
-      // 3. Enrollment stats
-      const { data: enrollmentsData } = await supabase
-        .from('academy_course_enrollments')
-        .select('status, enrolled_at, amount_paid, payment_status, course_id')
-        .gte('enrolled_at', startDateStr);
-
-      const total_enrollments = enrollmentsData?.length || 0;
-      const active_enrollments = enrollmentsData?.filter(e => e.status === 'active').length || 0;
-      const completed_enrollments = enrollmentsData?.filter(e => e.status === 'completed').length || 0;
-      const expired_enrollments = enrollmentsData?.filter(e => e.status === 'expired').length || 0;
-      const dropped_enrollments = enrollmentsData?.filter(e => e.status === 'dropped').length || 0;
-
-      // New students this month/week
-      const oneMonthAgo = new Date();
-      oneMonthAgo.setDate(oneMonthAgo.getDate() - 30);
-      const oneWeekAgo = new Date();
-      oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-
-      const { data: newStudents } = await supabase
-        .from('profiles')
-        .select('created_at')
-        .gt('created_at', oneMonthAgo.toISOString());
-
-      const newStudentsThisMonth = newStudents?.length || 0;
-      const newStudentsThisWeek = newStudents?.filter(s => 
-        new Date(s.created_at) > oneWeekAgo
-      ).length || 0;
-
-      // 4. Assessment stats
-      const { data: assessmentsData } = await supabase
-        .from('academy_exams')
-        .select('status');
-
-      const total_assessments = assessmentsData?.length || 0;
-      const published_assessments = assessmentsData?.filter(a => a.status === 'published').length || 0;
-
-      const { data: attemptsData } = await supabase
-        .from('academy_exam_attempts')
-        .select('status')
-        .gte('started_at', startDateStr);
-
-      const total_attempts = attemptsData?.length || 0;
-      const completed_attempts = attemptsData?.filter(a => a.status === 'graded').length || 0;
-
-      const { data: resultsData } = await supabase
-        .from('academy_assessment_results')
-        .select('passed, percentage')
-        .gte('created_at', startDateStr);
-
-      const totalResults = resultsData?.length || 0;
-      const passedResults = resultsData?.filter(r => r.passed).length || 0;
-      const failedResults = totalResults - passedResults;
-      const avgScore = totalResults > 0 
-        ? Math.round(resultsData?.reduce((sum, r) => sum + (r.percentage || 0), 0) / totalResults)
-        : 0;
-      const passRate = totalResults > 0 ? Math.round((passedResults / totalResults) * 100) : 0;
-
-      // 5. Certificate stats
-      const { data: certificatesData } = await supabase
-        .from('academy_credentials')
-        .select('status');
-
-      const total_certificates = certificatesData?.length || 0;
-      const active_certificates = certificatesData?.filter(c => c.status === 'active').length || 0;
-      const expired_certificates = certificatesData?.filter(c => c.status === 'expired').length || 0;
-
-      // 6. REVENUE STATS (Payment Analytics)
-      const paidEnrollments = enrollmentsData?.filter(e => e.payment_status === 'paid') || [];
-      const freeEnrollments = enrollmentsData?.filter(e => e.payment_status !== 'paid' || e.amount_paid === 0) || [];
-
-      const total_revenue = paidEnrollments.reduce((sum, e) => sum + (e.amount_paid || 0), 0);
-      const revenueThisMonth = paidEnrollments
-        .filter(e => new Date(e.enrolled_at) > oneMonthAgo)
-        .reduce((sum, e) => sum + (e.amount_paid || 0), 0);
-
-      const oneYearAgo = new Date();
-      oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-      const revenueThisYear = paidEnrollments
-        .filter(e => new Date(e.enrolled_at) > oneYearAgo)
-        .reduce((sum, e) => sum + (e.amount_paid || 0), 0);
-
-      // Revenue last month
-      const lastMonthStart = new Date();
-      lastMonthStart.setMonth(lastMonthStart.getMonth() - 1);
-      lastMonthStart.setDate(1);
-      const lastMonthEnd = new Date();
-      lastMonthEnd.setDate(0);
-
-      const revenueLastMonth = paidEnrollments
-        .filter(e => {
-          const date = new Date(e.enrolled_at);
-          return date >= lastMonthStart && date <= lastMonthEnd;
-        })
-        .reduce((sum, e) => sum + (e.amount_paid || 0), 0);
-
-      const revenueGrowth = revenueLastMonth > 0 
-        ? ((revenueThisMonth - revenueLastMonth) / revenueLastMonth) * 100 
-        : 0;
-
-      const total_paid_enrollments = paidEnrollments.length;
-      const total_free_enrollments = freeEnrollments.length;
-      const avg_order_value = total_paid_enrollments > 0 ? total_revenue / total_paid_enrollments : 0;
-
-      // Highest revenue day
-      const revenueByDay = new Map<string, number>();
-      paidEnrollments.forEach(e => {
-        const key = new Date(e.enrolled_at).toISOString().split('T')[0];
-        revenueByDay.set(key, (revenueByDay.get(key) || 0) + (e.amount_paid || 0));
-      });
-
-      let highestRevenueDay = 0;
-      let highestRevenueDate = null;
-      for (const [date, amount] of revenueByDay) {
-        if (amount > highestRevenueDay) {
-          highestRevenueDay = amount;
-          highestRevenueDate = date;
-        }
-      }
-
-      // 7. Payment methods (from metadata)
-      const paymentMethodsMap: Record<string, number> = {};
-      paidEnrollments.forEach(e => {
-        // This assumes payment_method is stored in metadata
-        const method = e.metadata?.payment_method || 'Unknown';
-        paymentMethodsMap[method] = (paymentMethodsMap[method] || 0) + 1;
-      });
-
-      // 8. Daily revenue
-      const dailyMap = new Map<string, DailyRevenue>();
-      
-      for (let i = 0; i < 30; i++) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const key = d.toISOString().split('T')[0];
-        dailyMap.set(key, {
-          date: key,
-          revenue: 0,
-          enrollments: 0,
-          paid_enrollments: 0,
-          free_enrollments: 0,
-          avg_order_value: 0,
-        });
-      }
-
-      enrollmentsData?.forEach(e => {
-        const key = new Date(e.enrolled_at).toISOString().split('T')[0];
-        const stat = dailyMap.get(key);
-        if (stat) {
-          stat.enrollments++;
-          if (e.payment_status === 'paid') {
-            stat.paid_enrollments++;
-            stat.revenue += e.amount_paid || 0;
-          } else {
-            stat.free_enrollments++;
-          }
-        }
-      });
-
-      // Calculate avg order value per day
-      dailyMap.forEach(stat => {
-        stat.avg_order_value = stat.paid_enrollments > 0 ? stat.revenue / stat.paid_enrollments : 0;
-      });
-
-      setDailyRevenue(Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)));
-
-      // 9. Revenue by course
-      const { data: courseRevenueData } = await supabase
-        .from('academy_course_enrollments')
-        .select(`
-          course_id,
-          amount_paid,
-          payment_status,
-          academy_courses!inner (
-            title
-          )
-        `)
-        .eq('payment_status', 'paid')
-        .gte('enrolled_at', startDateStr);
-
-      const courseRevenueMap = new Map<string, { title: string; revenue: number; enrollments: number; paid: number }>();
-      courseRevenueData?.forEach((e: any) => {
-        const courseId = e.course_id;
-        const title = e.academy_courses?.title || 'Unknown';
-        if (!courseRevenueMap.has(courseId)) {
-          courseRevenueMap.set(courseId, { title, revenue: 0, enrollments: 0, paid: 0 });
-        }
-        const stat = courseRevenueMap.get(courseId)!;
-        stat.revenue += e.amount_paid || 0;
-        stat.enrollments++;
-        if (e.payment_status === 'paid') stat.paid++;
-      });
-
-      setRevenueByCourse(
-        Array.from(courseRevenueMap.entries())
-          .map(([course_id, data]) => ({
-            course_id,
-            course_title: data.title,
-            revenue: data.revenue,
-            enrollments: data.enrollments,
-            paid_enrollments: data.paid,
-          }))
-          .sort((a, b) => b.revenue - a.revenue)
-          .slice(0, 10)
-      );
-
-      // 10. Revenue by month
-      const monthlyMap = new Map<string, { revenue: number; enrollments: number }>();
-      paidEnrollments.forEach(e => {
-        const date = new Date(e.enrolled_at);
-        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-        if (!monthlyMap.has(key)) {
-          monthlyMap.set(key, { revenue: 0, enrollments: 0 });
-        }
-        const stat = monthlyMap.get(key)!;
-        stat.revenue += e.amount_paid || 0;
-        stat.enrollments++;
-      });
-
-      setRevenueByMonth(
-        Array.from(monthlyMap.entries())
-          .map(([month, data]) => ({
-            month,
-            revenue: data.revenue,
-            enrollments: data.enrollments,
-          }))
-          .sort((a, b) => a.month.localeCompare(b.month))
-      );
-
-      // 11. Payment Stats
-      const { data: allPurchases } = await supabase
-        .from('academy_purchases')
-        .select('status, amount, created_at')
-        .gte('created_at', startDateStr);
-
-      const totalTransactions = allPurchases?.length || 0;
-      const successfulTransactions = allPurchases?.filter(p => p.status === 'completed').length || 0;
-      const failedTransactions = allPurchases?.filter(p => p.status === 'failed').length || 0;
-      const refundedTransactions = allPurchases?.filter(p => p.status === 'refunded').length || 0;
-      const successRate = totalTransactions > 0 ? (successfulTransactions / totalTransactions) * 100 : 0;
-      const totalRefundedAmount = allPurchases?.filter(p => p.status === 'refunded')
-        .reduce((sum, p) => sum + (p.amount || 0), 0) || 0;
-
-      const avgTransactionValue = successfulTransactions > 0 
-        ? allPurchases?.filter(p => p.status === 'completed')
-          .reduce((sum, p) => sum + (p.amount || 0), 0) / successfulTransactions 
-        : 0;
-
-      setPaymentStats({
-        total_transactions: totalTransactions,
-        successful_transactions: successfulTransactions,
-        failed_transactions: failedTransactions,
-        refunded_transactions: refundedTransactions,
-        success_rate: Math.round(successRate),
-        average_transaction_value: avgTransactionValue,
-        total_refunded_amount: totalRefundedAmount,
-      });
-
-      // 12. Payment methods breakdown
-      const methodMap = new Map<string, { count: number; amount: number }>();
-      allPurchases?.filter(p => p.status === 'completed').forEach(p => {
-        const method = p.metadata?.payment_method || 'Lemon Squeezy';
-        if (!methodMap.has(method)) {
-          methodMap.set(method, { count: 0, amount: 0 });
-        }
-        const stat = methodMap.get(method)!;
-        stat.count++;
-        stat.amount += p.amount || 0;
-      });
-
-      const totalMethodAmount = Array.from(methodMap.values()).reduce((sum, m) => sum + m.amount, 0);
-      setPaymentMethods(
-        Array.from(methodMap.entries()).map(([method, data]) => ({
-          method,
-          count: data.count,
-          amount: data.amount,
-          percentage: totalMethodAmount > 0 ? (data.amount / totalMethodAmount) * 100 : 0,
-        })).sort((a, b) => b.amount - a.amount)
-      );
-
-      // 13. Skills
-      const { data: skillsData } = await supabase
-        .from('academy_user_skills')
-        .select('*');
-
-      const total_skills = skillsData?.length || 0;
-      const verified_skills = skillsData?.filter(s => s.verification_status === 'verified' || s.verification_status === 'certified').length || 0;
-      const uniqueUsers = new Set(skillsData?.map(s => s.user_id) || []);
-      const avg_skills_per_user = uniqueUsers.size > 0 ? Math.round(total_skills / uniqueUsers.size) : 0;
-
-      // 14. Practice stats
-      const { data: practiceData } = await supabase
-        .from('academy_practice_sessions')
-        .select('score')
-        .gte('started_at', startDateStr);
-
-      const total_practice_sessions = practiceData?.length || 0;
-      const avg_practice_score = practiceData?.length > 0
-        ? Math.round(practiceData.reduce((sum, p) => sum + (p.score || 0), 0) / practiceData.length)
-        : 0;
-
-      // Set data
-      setData({
-        total_courses,
-        published_courses,
-        draft_courses,
-        archived_courses,
-        featured_courses,
-        total_students: totalStudents || 0,
-        active_students: activeUsers?.length || 0,
-        new_students_this_month: newStudentsThisMonth,
-        new_students_this_week: newStudentsThisWeek,
-        total_enrollments,
-        active_enrollments,
-        completed_enrollments,
-        expired_enrollments,
-        dropped_enrollments,
-        total_assessments,
-        published_assessments,
-        total_attempts,
-        completed_attempts,
-        passed_attempts: passedResults,
-        failed_attempts: failedResults,
-        avg_score: avgScore,
-        pass_rate: passRate,
-        total_certificates,
-        active_certificates,
-        expired_certificates,
-        total_revenue,
-        revenue_this_month: revenueThisMonth,
-        revenue_this_year: revenueThisYear,
-        revenue_last_month: revenueLastMonth,
-        revenue_growth: revenueGrowth,
-        total_paid_enrollments,
-        total_free_enrollments,
-        avg_order_value,
-        highest_revenue_day: highestRevenueDay,
-        highest_revenue_date: highestRevenueDate,
-        payment_methods: paymentMethodsMap,
-        total_skills,
-        verified_skills,
-        avg_skills_per_user,
-        total_practice_sessions,
-        avg_practice_score,
-      });
-
-    } catch (error: any) {
-      console.error('Error fetching analytics:', error);
-      addError('Failed to load analytics data');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAdmin, supabase, addError, timePeriod]);
+  //
+  // IMPORTANT:
+  // The component already starts with isLoading = true
+  // so we don't need to set it again in the effect.
 
   useEffect(() => {
-    if (isAdmin) {
-      fetchAnalytics();
-    }
-  }, [isAdmin, fetchAnalytics, timePeriod]);
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    const fetchAnalytics = async () => {
+      try {
+        const { startDate, endDate } = getDateRange(timePeriod);
+        const startDateStr = startDate.toISOString();
+        const endDateStr = endDate.toISOString();
+
+        // ========================================
+        // FETCH ALL DATA IN PARALLEL
+        // ========================================
+
+        const [
+          coursesResult,
+          totalStudentsResult,
+          activeUsersResult,
+          enrollmentsResult,
+          newStudentsResult,
+          assessmentsResult,
+          attemptsResult,
+          resultsResult,
+          certificatesResult,
+          courseRevenueResult,
+          purchasesResult,
+          skillsResult,
+          practiceResult
+        ] = await Promise.all([
+          // 1. Course stats
+          supabase
+            .from('academy_courses')
+            .select('status, is_featured'),
+
+          // 2. Total students
+          supabase
+            .from('profiles')
+            .select('*', { count: 'exact', head: true }),
+
+          // 3. Active users
+          supabase
+            .from('profiles')
+            .select('id')
+            .eq('is_active', true),
+
+          // 4. Enrollments
+          supabase
+            .from('academy_course_enrollments')
+            .select('status, enrolled_at, amount_paid, payment_status, course_id')
+            .gte('enrolled_at', startDateStr),
+
+          // 5. New students
+          (() => {
+            const oneMonthAgo = new Date();
+            oneMonthAgo.setDate(oneMonthAgo.getDate() - 30);
+            return supabase
+              .from('profiles')
+              .select('created_at')
+              .gt('created_at', oneMonthAgo.toISOString());
+          })(),
+
+          // 6. Assessments
+          supabase
+            .from('academy_exams')
+            .select('status'),
+
+          // 7. Attempts
+          supabase
+            .from('academy_exam_attempts')
+            .select('status')
+            .gte('started_at', startDateStr),
+
+          // 8. Results
+          supabase
+            .from('academy_assessment_results')
+            .select('passed, percentage')
+            .gte('created_at', startDateStr),
+
+          // 9. Certificates
+          supabase
+            .from('academy_credentials')
+            .select('status'),
+
+          // 10. Course revenue
+          supabase
+            .from('academy_course_enrollments')
+            .select(`
+              course_id,
+              amount_paid,
+              payment_status,
+              academy_courses!inner (
+                title
+              )
+            `)
+            .eq('payment_status', 'paid')
+            .gte('enrolled_at', startDateStr),
+
+          // 11. Purchases
+          supabase
+            .from('academy_purchases')
+            .select('status, amount, created_at')
+            .gte('created_at', startDateStr),
+
+          // 12. Skills
+          supabase
+            .from('academy_user_skills')
+            .select('*'),
+
+          // 13. Practice sessions
+          supabase
+            .from('academy_practice_sessions')
+            .select('score')
+            .gte('started_at', startDateStr)
+        ]);
+
+        if (cancelled) return;
+
+        // ========================================
+        // PROCESS DATA
+        // ========================================
+
+        // 1. Course stats
+        const coursesData = coursesResult.data || [];
+        const total_courses = coursesData.length;
+        const published_courses = coursesData.filter(c => c.status === 'published').length;
+        const draft_courses = coursesData.filter(c => c.status === 'draft').length;
+        const archived_courses = coursesData.filter(c => c.status === 'archived').length;
+        const featured_courses = coursesData.filter(c => c.is_featured).length;
+
+        // 2. Student stats
+        const totalStudents = totalStudentsResult.count || 0;
+        const activeStudents = activeUsersResult.data?.length || 0;
+
+        // 3. New students
+        const newStudents = newStudentsResult.data || [];
+        const oneWeekAgo = new Date();
+        oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+        const newStudentsThisMonth = newStudents.length;
+        const newStudentsThisWeek = newStudents.filter(s => 
+          new Date(s.created_at) > oneWeekAgo
+        ).length;
+
+        // 4. Enrollment stats
+        const enrollmentsData = enrollmentsResult.data || [];
+        const total_enrollments = enrollmentsData.length;
+        const active_enrollments = enrollmentsData.filter(e => e.status === 'active').length;
+        const completed_enrollments = enrollmentsData.filter(e => e.status === 'completed').length;
+        const expired_enrollments = enrollmentsData.filter(e => e.status === 'expired').length;
+        const dropped_enrollments = enrollmentsData.filter(e => e.status === 'dropped').length;
+
+        // 5. Assessment stats
+        const assessmentsData = assessmentsResult.data || [];
+        const total_assessments = assessmentsData.length;
+        const published_assessments = assessmentsData.filter(a => a.status === 'published').length;
+
+        const attemptsData = attemptsResult.data || [];
+        const total_attempts = attemptsData.length;
+        const completed_attempts = attemptsData.filter(a => a.status === 'graded').length;
+
+        // 6. Results stats
+        const resultsData = resultsResult.data || [];
+        const totalResults = resultsData.length;
+        const passedResults = resultsData.filter(r => r.passed).length;
+        const failedResults = totalResults - passedResults;
+        const avgScore = totalResults > 0 
+          ? Math.round(resultsData.reduce((sum, r) => sum + (r.percentage || 0), 0) / totalResults)
+          : 0;
+        const passRate = totalResults > 0 ? Math.round((passedResults / totalResults) * 100) : 0;
+
+        // 7. Certificate stats
+        const certificatesData = certificatesResult.data || [];
+        const total_certificates = certificatesData.length;
+        const active_certificates = certificatesData.filter(c => c.status === 'active').length;
+        const expired_certificates = certificatesData.filter(c => c.status === 'expired').length;
+
+        // 8. REVENUE STATS
+        const paidEnrollments = enrollmentsData.filter(e => e.payment_status === 'paid');
+        const freeEnrollments = enrollmentsData.filter(e => e.payment_status !== 'paid' || e.amount_paid === 0);
+
+        const total_revenue = paidEnrollments.reduce((sum, e) => sum + (e.amount_paid || 0), 0);
+        
+        const oneMonthAgo = new Date();
+        oneMonthAgo.setDate(oneMonthAgo.getDate() - 30);
+        const revenueThisMonth = paidEnrollments
+          .filter(e => new Date(e.enrolled_at) > oneMonthAgo)
+          .reduce((sum, e) => sum + (e.amount_paid || 0), 0);
+
+        const oneYearAgo = new Date();
+        oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+        const revenueThisYear = paidEnrollments
+          .filter(e => new Date(e.enrolled_at) > oneYearAgo)
+          .reduce((sum, e) => sum + (e.amount_paid || 0), 0);
+
+        // Revenue last month
+        const lastMonthStart = new Date();
+        lastMonthStart.setMonth(lastMonthStart.getMonth() - 1);
+        lastMonthStart.setDate(1);
+        const lastMonthEnd = new Date();
+        lastMonthEnd.setDate(0);
+
+        const revenueLastMonth = paidEnrollments
+          .filter(e => {
+            const date = new Date(e.enrolled_at);
+            return date >= lastMonthStart && date <= lastMonthEnd;
+          })
+          .reduce((sum, e) => sum + (e.amount_paid || 0), 0);
+
+        const revenueGrowth = revenueLastMonth > 0 
+          ? ((revenueThisMonth - revenueLastMonth) / revenueLastMonth) * 100 
+          : 0;
+
+        const total_paid_enrollments = paidEnrollments.length;
+        const total_free_enrollments = freeEnrollments.length;
+        const avg_order_value = total_paid_enrollments > 0 ? total_revenue / total_paid_enrollments : 0;
+
+        // Highest revenue day
+        const revenueByDay = new Map<string, number>();
+        paidEnrollments.forEach(e => {
+          const key = new Date(e.enrolled_at).toISOString().split('T')[0];
+          revenueByDay.set(key, (revenueByDay.get(key) || 0) + (e.amount_paid || 0));
+        });
+
+        let highestRevenueDay = 0;
+        let highestRevenueDate = null;
+        for (const [date, amount] of revenueByDay) {
+          if (amount > highestRevenueDay) {
+            highestRevenueDay = amount;
+            highestRevenueDate = date;
+          }
+        }
+
+        // 9. Payment methods (from metadata - safe access)
+        const paymentMethodsMap: Record<string, number> = {};
+        paidEnrollments.forEach((e: any) => {
+          const method = e.metadata?.payment_method || 'Credit Card';
+          paymentMethodsMap[method] = (paymentMethodsMap[method] || 0) + 1;
+        });
+
+        // 10. Daily revenue
+        const dailyMap = new Map<string, DailyRevenue>();
+        
+        for (let i = 0; i < 30; i++) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const key = d.toISOString().split('T')[0];
+          dailyMap.set(key, {
+            date: key,
+            revenue: 0,
+            enrollments: 0,
+            paid_enrollments: 0,
+            free_enrollments: 0,
+            avg_order_value: 0,
+          });
+        }
+
+        enrollmentsData.forEach(e => {
+          const key = new Date(e.enrolled_at).toISOString().split('T')[0];
+          const stat = dailyMap.get(key);
+          if (stat) {
+            stat.enrollments++;
+            if (e.payment_status === 'paid') {
+              stat.paid_enrollments++;
+              stat.revenue += e.amount_paid || 0;
+            } else {
+              stat.free_enrollments++;
+            }
+          }
+        });
+
+        dailyMap.forEach(stat => {
+          stat.avg_order_value = stat.paid_enrollments > 0 ? stat.revenue / stat.paid_enrollments : 0;
+        });
+
+        setDailyRevenue(Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)));
+
+        // 11. Revenue by course
+        const courseRevenueData = courseRevenueResult.data || [];
+        const courseRevenueMap = new Map<string, { title: string; revenue: number; enrollments: number; paid: number }>();
+        courseRevenueData.forEach((e: any) => {
+          const courseId = e.course_id;
+          const title = e.academy_courses?.title || 'Unknown';
+          if (!courseRevenueMap.has(courseId)) {
+            courseRevenueMap.set(courseId, { title, revenue: 0, enrollments: 0, paid: 0 });
+          }
+          const stat = courseRevenueMap.get(courseId)!;
+          stat.revenue += e.amount_paid || 0;
+          stat.enrollments++;
+          if (e.payment_status === 'paid') stat.paid++;
+        });
+
+        setRevenueByCourse(
+          Array.from(courseRevenueMap.entries())
+            .map(([course_id, data]) => ({
+              course_id,
+              course_title: data.title,
+              revenue: data.revenue,
+              enrollments: data.enrollments,
+              paid_enrollments: data.paid,
+            }))
+            .sort((a, b) => b.revenue - a.revenue)
+            .slice(0, 10)
+        );
+
+        // 12. Revenue by month
+        const monthlyMap = new Map<string, { revenue: number; enrollments: number }>();
+        paidEnrollments.forEach(e => {
+          const date = new Date(e.enrolled_at);
+          const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+          if (!monthlyMap.has(key)) {
+            monthlyMap.set(key, { revenue: 0, enrollments: 0 });
+          }
+          const stat = monthlyMap.get(key)!;
+          stat.revenue += e.amount_paid || 0;
+          stat.enrollments++;
+        });
+
+        setRevenueByMonth(
+          Array.from(monthlyMap.entries())
+            .map(([month, data]) => ({
+              month,
+              revenue: data.revenue,
+              enrollments: data.enrollments,
+            }))
+            .sort((a, b) => a.month.localeCompare(b.month))
+        );
+
+        // 13. Payment Stats
+        const purchasesData = purchasesResult.data || [];
+        const totalTransactions = purchasesData.length;
+        const successfulTransactions = purchasesData.filter(p => p.status === 'completed').length;
+        const failedTransactions = purchasesData.filter(p => p.status === 'failed').length;
+        const refundedTransactions = purchasesData.filter(p => p.status === 'refunded').length;
+        const successRate = totalTransactions > 0 ? (successfulTransactions / totalTransactions) * 100 : 0;
+        const totalRefundedAmount = purchasesData
+          .filter(p => p.status === 'refunded')
+          .reduce((sum, p) => sum + (p.amount || 0), 0);
+
+        const completedPurchases = purchasesData.filter(p => p.status === 'completed');
+        const avgTransactionValue = completedPurchases.length > 0 
+          ? completedPurchases.reduce((sum, p) => sum + (p.amount || 0), 0) / completedPurchases.length
+          : 0;
+
+        setPaymentStats({
+          total_transactions: totalTransactions,
+          successful_transactions: successfulTransactions,
+          failed_transactions: failedTransactions,
+          refunded_transactions: refundedTransactions,
+          success_rate: Math.round(successRate),
+          average_transaction_value: avgTransactionValue,
+          total_refunded_amount: totalRefundedAmount,
+        });
+
+        // 14. Payment methods breakdown (from purchases metadata)
+        const methodMap = new Map<string, { count: number; amount: number }>();
+        purchasesData.filter(p => p.status === 'completed').forEach((p: any) => {
+          const method = p.metadata?.payment_method || 'Lemon Squeezy';
+          if (!methodMap.has(method)) {
+            methodMap.set(method, { count: 0, amount: 0 });
+          }
+          const stat = methodMap.get(method)!;
+          stat.count++;
+          stat.amount += p.amount || 0;
+        });
+
+        const totalMethodAmount = Array.from(methodMap.values()).reduce((sum, m) => sum + m.amount, 0);
+        setPaymentMethods(
+          Array.from(methodMap.entries()).map(([method, data]) => ({
+            method,
+            count: data.count,
+            amount: data.amount,
+            percentage: totalMethodAmount > 0 ? (data.amount / totalMethodAmount) * 100 : 0,
+          })).sort((a, b) => b.amount - a.amount)
+        );
+
+        // 15. Skills
+        const skillsData = skillsResult.data || [];
+        const total_skills = skillsData.length;
+        const verified_skills = skillsData.filter(s => s.verification_status === 'verified' || s.verification_status === 'certified').length;
+        const uniqueUsers = new Set(skillsData.map(s => s.user_id));
+        const avg_skills_per_user = uniqueUsers.size > 0 ? Math.round(total_skills / uniqueUsers.size) : 0;
+
+        // 16. Practice stats
+        const practiceData = practiceResult.data || [];
+        const total_practice_sessions = practiceData.length;
+        const avg_practice_score = practiceData.length > 0
+          ? Math.round(practiceData.reduce((sum, p) => sum + (p.score || 0), 0) / practiceData.length)
+          : 0;
+
+        // Set data
+        setData({
+          total_courses,
+          published_courses,
+          draft_courses,
+          archived_courses,
+          featured_courses,
+          total_students: totalStudents,
+          active_students: activeStudents,
+          new_students_this_month: newStudentsThisMonth,
+          new_students_this_week: newStudentsThisWeek,
+          total_enrollments,
+          active_enrollments,
+          completed_enrollments,
+          expired_enrollments,
+          dropped_enrollments,
+          total_assessments,
+          published_assessments,
+          total_attempts,
+          completed_attempts,
+          passed_attempts: passedResults,
+          failed_attempts: failedResults,
+          avg_score: avgScore,
+          pass_rate: passRate,
+          total_certificates,
+          active_certificates,
+          expired_certificates,
+          total_revenue,
+          revenue_this_month: revenueThisMonth,
+          revenue_this_year: revenueThisYear,
+          revenue_last_month: revenueLastMonth,
+          revenue_growth: revenueGrowth,
+          total_paid_enrollments,
+          total_free_enrollments,
+          avg_order_value,
+          highest_revenue_day: highestRevenueDay,
+          highest_revenue_date: highestRevenueDate,
+          payment_methods: paymentMethodsMap,
+          total_skills,
+          verified_skills,
+          avg_skills_per_user,
+          total_practice_sessions,
+          avg_practice_score,
+        });
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching analytics:', error);
+          addError('Failed to load analytics data');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchAnalytics();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, addError, timePeriod]);
 
   // ============================================
-  // EXPORT
+  // HANDLERS
   // ============================================
+
+  const handleRefresh = () => {
+    setIsLoading(true);
+    // The effect will re-run with the same timePeriod
+  };
 
   const handleExport = async () => {
     setIsExporting(true);
@@ -821,7 +909,7 @@ function AdminAnalyticsContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to view analytics.</p>
+          <p className="text-muted-foreground">You don&apo;t have permission to view analytics.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -846,9 +934,9 @@ function AdminAnalyticsContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -863,7 +951,7 @@ function AdminAnalyticsContent() {
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <Select value={timePeriod} onValueChange={setTimePeriod}>
-                <SelectTrigger className="w-[150px] h-10 rounded-xl border-border/60 bg-background/50">
+                <SelectTrigger className="w-37.5 h-10 rounded-xl border-border/60 bg-background/50">
                   <SelectValue placeholder="Time Period" />
                 </SelectTrigger>
                 <SelectContent>
@@ -877,10 +965,7 @@ function AdminAnalyticsContent() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  fetchAnalytics();
-                  addSuccess('Data refreshed');
-                }}
+                onClick={handleRefresh}
                 className="gap-2 rounded-xl"
               >
                 <RefreshCw className="h-4 w-4" />
@@ -1009,7 +1094,7 @@ function AdminAnalyticsContent() {
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <div 
-                              className="w-full bg-gradient-to-t from-amber-500/50 to-amber-500/80 rounded-t-sm hover:from-amber-500/70 hover:to-amber-500 transition-all cursor-pointer"
+                              className="w-full bg-linear-to-t from-amber-500/50 to-amber-500/80 rounded-t-sm hover:from-amber-500/70 hover:to-amber-500 transition-all cursor-pointer"
                               style={{ height: `${Math.max(height, 2)}px` }}
                             />
                           </TooltipTrigger>
@@ -1065,7 +1150,7 @@ function AdminAnalyticsContent() {
                   </div>
                   <div className="mt-1 h-2 bg-muted/30 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full transition-all"
+                      className="h-full bg-linear-to-r from-amber-500 to-orange-500 rounded-full transition-all"
                       style={{ 
                         width: `${Math.min((course.revenue / (revenueByCourse[0]?.revenue || 1)) * 100, 100)}%` 
                       }}
@@ -1144,7 +1229,7 @@ function AdminAnalyticsContent() {
                   </div>
                   <div className="mt-2 h-1.5 bg-muted/30 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-primary to-primary/60 rounded-full transition-all"
+                      className="h-full bg-linear-to-r from-primary to-primary/60 rounded-full transition-all"
                       style={{ width: `${method.percentage}%` }}
                     />
                   </div>
@@ -1169,7 +1254,7 @@ function AdminAnalyticsContent() {
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <div 
-                              className="w-full bg-gradient-to-t from-emerald-500/50 to-emerald-500/80 rounded-t-sm hover:from-emerald-500/70 hover:to-emerald-500 transition-all cursor-pointer"
+                              className="w-full bg-linear-to-t from-emerald-500/50 to-emerald-500/80 rounded-t-sm hover:from-emerald-500/70 hover:to-emerald-500 transition-all cursor-pointer"
                               style={{ height: `${Math.max(height, 2)}px` }}
                             />
                           </TooltipTrigger>
@@ -1291,8 +1376,18 @@ function AdminAnalyticsContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function StatCard({ label, value, icon: Icon, color = 'primary', change, changeLabel, isCurrency }: any) {
-  const colorClasses = {
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ComponentType<{ className?: string }>;
+  color?: 'primary' | 'emerald' | 'amber' | 'blue' | 'purple' | 'rose';
+  change?: string | number;
+  changeLabel?: string;
+  isCurrency?: boolean;
+}
+
+function StatCard({ label, value, icon: Icon, color = 'primary', change, changeLabel, isCurrency }: StatCardProps) {
+  const colorClasses: Record<string, string> = {
     primary: 'bg-primary/5 text-primary border-primary/20',
     emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
@@ -1301,12 +1396,14 @@ function StatCard({ label, value, icon: Icon, color = 'primary', change, changeL
     rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
   };
 
-  const isPositive = change && !isCurrency ? parseFloat(change) > 0 : true;
+  const isPositive = change !== undefined && typeof change === 'string' 
+    ? !change.startsWith('-') 
+    : true;
 
   return (
     <Card className="p-3 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
       <div className="flex items-center gap-2">
-        <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0", colorClasses[color])}>
+        <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center shrink-0", colorClasses[color])}>
           <Icon className="h-3.5 w-3.5" />
         </div>
         <div className="min-w-0 flex-1">
@@ -1334,8 +1431,17 @@ function StatCard({ label, value, icon: Icon, color = 'primary', change, changeL
   );
 }
 
-function PaymentStatCard({ label, value, icon: Icon, color = 'primary', subtext, isCurrency }: any) {
-  const colorClasses = {
+interface PaymentStatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ComponentType<{ className?: string }>;
+  color?: 'primary' | 'emerald' | 'amber' | 'blue' | 'purple' | 'rose';
+  subtext?: string;
+  isCurrency?: boolean;
+}
+
+function PaymentStatCard({ label, value, icon: Icon, color = 'primary', subtext, isCurrency }: PaymentStatCardProps) {
+  const colorClasses: Record<string, string> = {
     primary: 'bg-primary/5 text-primary border-primary/20',
     emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',

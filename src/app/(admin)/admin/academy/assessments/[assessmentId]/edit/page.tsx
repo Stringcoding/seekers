@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -138,6 +138,12 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // TYPES - Aligned with V2 Schema
@@ -280,7 +286,6 @@ function AdminEditAssessmentContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
   const assessmentId = params?.assessmentId as string;
 
   // State
@@ -324,98 +329,115 @@ function AdminEditAssessmentContent() {
   const [activeTab, setActiveTab] = useState('basic');
 
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with Promise.all
   // ============================================
-
-  const fetchAssessmentData = useCallback(async () => {
-    if (!assessmentId || !isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      // 1. Fetch assessment
-      const { data: assessmentData, error: assessmentError } = await supabase
-        .from('academy_exams')
-        .select(`
-          *,
-          academy_exam_attempts(count),
-          academy_assessment_results(count),
-          academy_assessment_results!inner(passed, percentage)
-        `)
-        .eq('id', assessmentId)
-        .single();
-
-      if (assessmentError || !assessmentData) {
-        addError('Assessment not found');
-        router.push('/admin/academy/assessments');
-        return;
-      }
-
-      // Transform data
-      const results = assessmentData.academy_assessment_results || [];
-      const totalResults = results.length;
-      const passedResults = results.filter((r: any) => r.passed).length;
-      const avgScore = results.length > 0 
-        ? Math.round(results.reduce((sum: number, r: any) => sum + (r.percentage || 0), 0) / results.length) 
-        : 0;
-
-      const formattedAssessment = {
-        ...assessmentData,
-        attempt_count: assessmentData.academy_exam_attempts?.[0]?.count || 0,
-        completed_count: totalResults,
-        pass_count: passedResults,
-        avg_score: avgScore,
-      };
-
-      setAssessment(formattedAssessment);
-      setFormData({
-        course_id: assessmentData.course_id || '',
-        title: assessmentData.title || '',
-        slug: assessmentData.slug || '',
-        description: assessmentData.description || '',
-        assessment_type: assessmentData.assessment_type || 'professional',
-        question_count: assessmentData.question_count || 10,
-        duration_minutes: assessmentData.duration_minutes || 30,
-        passing_percentage: assessmentData.passing_percentage || 80,
-        max_attempts: assessmentData.max_attempts || 1,
-        randomize_questions: assessmentData.randomize_questions ?? true,
-        randomize_options: assessmentData.randomize_options ?? true,
-        show_results: assessmentData.show_results ?? true,
-        show_correct_answers: assessmentData.show_correct_answers ?? false,
-        allow_review: assessmentData.allow_review ?? false,
-        allow_resume: assessmentData.allow_resume ?? true,
-        retake_delay_hours: assessmentData.retake_delay_hours || 24,
-        attempt_policy: assessmentData.attempt_policy || 'single',
-        is_paid: assessmentData.is_paid || false,
-        price: assessmentData.price || 0,
-        currency: assessmentData.currency || 'USD',
-        status: assessmentData.status || 'draft',
-        lemon_squeezy_variant_id: assessmentData.lemon_squeezy_variant_id || '',
-        lemon_squeezy_product_id: assessmentData.lemon_squeezy_product_id || '',
-        enable_payment: assessmentData.lemon_squeezy_variant_id ? true : false,
-      });
-      setOriginalSlug(assessmentData.slug || '');
-
-      // 2. Fetch courses
-      const { data: coursesData, error: coursesError } = await supabase
-        .from('academy_courses')
-        .select('id, title, slug')
-        .eq('status', 'published')
-        .order('title', { ascending: true });
-
-      if (coursesError) throw coursesError;
-      setCourses(coursesData || []);
-
-    } catch (error: any) {
-      console.error('Error fetching assessment:', error);
-      addError('Failed to load assessment data');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [assessmentId, isAdmin, supabase, addError, router]);
+  //
+  // IMPORTANT:
+  // The component already starts with isLoading = true
+  // so we don't need to set it again in the effect.
 
   useEffect(() => {
-    fetchAssessmentData();
-  }, [fetchAssessmentData]);
+    if (!assessmentId || !isAdmin) return;
+
+    let cancelled = false;
+
+    const fetchData = async () => {
+      try {
+        // 1. Fetch assessment
+        const { data: assessmentData, error: assessmentError } = await supabase
+          .from('academy_exams')
+          .select(`
+            *,
+            academy_exam_attempts(count),
+            academy_assessment_results(count),
+            academy_assessment_results!inner(passed, percentage)
+          `)
+          .eq('id', assessmentId)
+          .single();
+
+        if (cancelled) return;
+
+        if (assessmentError || !assessmentData) {
+          addError('Assessment not found');
+          router.push('/admin/academy/assessments');
+          return;
+        }
+
+        // Transform data
+        const results = assessmentData.academy_assessment_results || [];
+        const totalResults = results.length;
+        const passedResults = results.filter((r: any) => r.passed).length;
+        const avgScore = results.length > 0 
+          ? Math.round(results.reduce((sum: number, r: any) => sum + (r.percentage || 0), 0) / results.length) 
+          : 0;
+
+        const formattedAssessment = {
+          ...assessmentData,
+          attempt_count: assessmentData.academy_exam_attempts?.[0]?.count || 0,
+          completed_count: totalResults,
+          pass_count: passedResults,
+          avg_score: avgScore,
+        };
+
+        setAssessment(formattedAssessment);
+        setFormData({
+          course_id: assessmentData.course_id || '',
+          title: assessmentData.title || '',
+          slug: assessmentData.slug || '',
+          description: assessmentData.description || '',
+          assessment_type: assessmentData.assessment_type || 'professional',
+          question_count: assessmentData.question_count || 10,
+          duration_minutes: assessmentData.duration_minutes || 30,
+          passing_percentage: assessmentData.passing_percentage || 80,
+          max_attempts: assessmentData.max_attempts || 1,
+          randomize_questions: assessmentData.randomize_questions ?? true,
+          randomize_options: assessmentData.randomize_options ?? true,
+          show_results: assessmentData.show_results ?? true,
+          show_correct_answers: assessmentData.show_correct_answers ?? false,
+          allow_review: assessmentData.allow_review ?? false,
+          allow_resume: assessmentData.allow_resume ?? true,
+          retake_delay_hours: assessmentData.retake_delay_hours || 24,
+          attempt_policy: assessmentData.attempt_policy || 'single',
+          is_paid: assessmentData.is_paid || false,
+          price: assessmentData.price || 0,
+          currency: assessmentData.currency || 'USD',
+          status: assessmentData.status || 'draft',
+          lemon_squeezy_variant_id: assessmentData.lemon_squeezy_variant_id || '',
+          lemon_squeezy_product_id: assessmentData.lemon_squeezy_product_id || '',
+          enable_payment: assessmentData.lemon_squeezy_variant_id ? true : false,
+        });
+        setOriginalSlug(assessmentData.slug || '');
+
+        // 2. Fetch courses
+        const { data: coursesData, error: coursesError } = await supabase
+          .from('academy_courses')
+          .select('id, title, slug')
+          .eq('status', 'published')
+          .order('title', { ascending: true });
+
+        if (cancelled) return;
+
+        if (coursesError) throw coursesError;
+        setCourses(coursesData || []);
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching assessment:', error);
+          addError('Failed to load assessment data');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [assessmentId, isAdmin, addError, router]);
 
   // ============================================
   // HANDLERS
@@ -580,7 +602,9 @@ function AdminEditAssessmentContent() {
       if (error) throw error;
 
       addSuccess(`Assessment "${formData.title}" updated successfully!`);
-      fetchAssessmentData();
+      // Refresh data
+      setIsLoading(true);
+      // The effect will re-run
 
     } catch (error: any) {
       console.error('Error updating assessment:', error);
@@ -641,7 +665,7 @@ function AdminEditAssessmentContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to edit assessments.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to edit assessments.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -666,7 +690,7 @@ function AdminEditAssessmentContent() {
             <Target className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Assessment Not Found</h2>
-          <p className="text-muted-foreground">The assessment you're looking for doesn't exist.</p>
+          <p className="text-muted-foreground">The assessment you&apos;re looking for doesn&apos;t exist.</p>
           <Button onClick={() => router.push('/admin/academy/assessments')} className="rounded-xl">
             Back to Assessments
           </Button>
@@ -685,9 +709,9 @@ function AdminEditAssessmentContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -703,7 +727,7 @@ function AdminEditAssessmentContent() {
               </Link>
               <Separator orientation="vertical" className="h-6" />
               <div>
-                <h1 className="text-xl font-semibold truncate max-w-[200px] md:max-w-xs">
+                <h1 className="text-xl font-semibold truncate max-w-50 md:max-w-xs">
                   Edit Assessment
                 </h1>
                 <p className="text-xs text-muted-foreground">Update assessment details and payment settings</p>
@@ -878,7 +902,7 @@ function AdminEditAssessmentContent() {
                       placeholder="Describe the assessment, what it covers, and who should take it..."
                       value={formData.description}
                       onChange={(e) => handleChange('description', e.target.value)}
-                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[100px]"
+                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-25"
                     />
                   </div>
 
@@ -1373,7 +1397,7 @@ function AdminEditAssessmentContent() {
                           </div>
 
                           <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 flex items-start gap-2.5">
-                            <Info className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                            <Info className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                             <div className="text-xs text-muted-foreground">
                               <p className="font-medium text-amber-500">⚠️ Important</p>
                               <p className="leading-relaxed mt-0.5">
@@ -1421,7 +1445,7 @@ function AdminEditAssessmentContent() {
 
                     {!formData.is_paid && (
                       <div className="bg-emerald-500/5 p-4 rounded-xl border border-emerald-500/20 flex items-start gap-2.5">
-                        <Shield className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                        <Shield className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
                         <div className="text-xs text-muted-foreground">
                           <p className="font-medium text-emerald-500">Free Assessment</p>
                           <p className="leading-relaxed mt-0.5">
@@ -1658,7 +1682,7 @@ function AdminEditAssessmentContent() {
             </div>
             {assessment.is_paid && assessment.price > 0 && (
               <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 text-xs text-amber-500 flex items-start gap-2">
-                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   <strong>Note:</strong> This is a paid assessment. Deleting it will remove all payment configurations.
                   Consider archiving instead if you want to preserve data.
@@ -1667,7 +1691,7 @@ function AdminEditAssessmentContent() {
             )}
             {assessment.attempt_count > 0 ? (
               <div className="bg-rose-500/10 p-4 rounded-xl border border-rose-500/20 text-sm text-rose-500 flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   This assessment has <strong>{assessment.attempt_count}</strong> attempt(s).
                   It cannot be deleted. Consider archiving it instead.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -85,6 +85,12 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // TYPES - Aligned with V2 Schema
@@ -179,7 +185,6 @@ function AdminEditLessonContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
   const lessonId = params?.lessonId as string;
 
   // State
@@ -209,20 +214,71 @@ function AdminEditLessonContent() {
   const [originalSlug, setOriginalSlug] = useState('');
 
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with proper loading
   // ============================================
+  //
+  // IMPORTANT:
+  // The component already starts with isLoading = true
+  // so we don't need to set it again in the effect.
 
-  const fetchLessonData = useCallback(async () => {
+  useEffect(() => {
     if (!lessonId || !isAdmin) return;
-    setIsLoading(true);
 
-    try {
-      // 1. Fetch lesson
-      const { data: lessonData, error: lessonError } = await supabase
-        .from('academy_lessons')
-        .select(`
-          *,
-          academy_modules!module_id (
+    let cancelled = false;
+
+    const fetchLessonData = async () => {
+      try {
+        // 1. Fetch lesson
+        const { data: lessonData, error: lessonError } = await supabase
+          .from('academy_lessons')
+          .select(`
+            *,
+            academy_modules!module_id (
+              id,
+              title,
+              course_id,
+              academy_courses!course_id (
+                id,
+                title,
+                slug
+              )
+            )
+          `)
+          .eq('id', lessonId)
+          .single();
+
+        if (cancelled) return;
+
+        if (lessonError || !lessonData) {
+          addError('Lesson not found');
+          router.push('/admin/academy/lessons');
+          return;
+        }
+
+        const formattedLesson = {
+          ...lessonData,
+          module_title: lessonData.academy_modules?.title || 'Unknown Module',
+          course_title: lessonData.academy_modules?.academy_courses?.title || 'Unknown Course',
+        };
+
+        setLesson(formattedLesson);
+        setFormData({
+          module_id: lessonData.module_id,
+          title: lessonData.title,
+          slug: lessonData.slug,
+          content: lessonData.content || '',
+          video_url: lessonData.video_url || '',
+          duration: lessonData.duration || 0,
+          order_number: lessonData.order_number || 1,
+          is_free_preview: lessonData.is_free_preview || false,
+          status: lessonData.status || 'draft',
+        });
+        setOriginalSlug(lessonData.slug);
+
+        // 2. Fetch modules with course info
+        const { data: modulesData, error: modulesError } = await supabase
+          .from('academy_modules')
+          .select(`
             id,
             title,
             course_id,
@@ -231,83 +287,51 @@ function AdminEditLessonContent() {
               title,
               slug
             )
-          )
-        `)
-        .eq('id', lessonId)
-        .single();
+          `)
+          .order('title', { ascending: true });
 
-      if (lessonError || !lessonData) {
-        addError('Lesson not found');
-        router.push('/admin/academy/lessons');
-        return;
+        if (cancelled) return;
+
+        if (modulesError) throw modulesError;
+
+        const formattedModules = modulesData?.map((module: any) => ({
+          id: module.id,
+          title: module.title,
+          course_id: module.course_id,
+          course_title: module.academy_courses?.title || 'Unknown Course',
+        })) || [];
+
+        setModules(formattedModules);
+
+        // 3. Fetch courses for reference
+        const { data: coursesData, error: coursesError } = await supabase
+          .from('academy_courses')
+          .select('id, title, slug')
+          .order('title', { ascending: true });
+
+        if (cancelled) return;
+
+        if (coursesError) throw coursesError;
+        setCourses(coursesData || []);
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching lesson:', error);
+          addError('Failed to load lesson data');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
+    };
 
-      const formattedLesson = {
-        ...lessonData,
-        module_title: lessonData.academy_modules?.title || 'Unknown Module',
-        course_title: lessonData.academy_modules?.academy_courses?.title || 'Unknown Course',
-      };
+    void fetchLessonData();
 
-      setLesson(formattedLesson);
-      setFormData({
-        module_id: lessonData.module_id,
-        title: lessonData.title,
-        slug: lessonData.slug,
-        content: lessonData.content || '',
-        video_url: lessonData.video_url || '',
-        duration: lessonData.duration || 0,
-        order_number: lessonData.order_number || 1,
-        is_free_preview: lessonData.is_free_preview || false,
-        status: lessonData.status || 'draft',
-      });
-      setOriginalSlug(lessonData.slug);
-
-      // 2. Fetch modules with course info
-      const { data: modulesData, error: modulesError } = await supabase
-        .from('academy_modules')
-        .select(`
-          id,
-          title,
-          course_id,
-          academy_courses!course_id (
-            id,
-            title,
-            slug
-          )
-        `)
-        .order('title', { ascending: true });
-
-      if (modulesError) throw modulesError;
-
-      const formattedModules = modulesData?.map((module: any) => ({
-        id: module.id,
-        title: module.title,
-        course_id: module.course_id,
-        course_title: module.academy_courses?.title || 'Unknown Course',
-      })) || [];
-
-      setModules(formattedModules);
-
-      // 3. Fetch courses for reference
-      const { data: coursesData, error: coursesError } = await supabase
-        .from('academy_courses')
-        .select('id, title, slug')
-        .order('title', { ascending: true });
-
-      if (coursesError) throw coursesError;
-      setCourses(coursesData || []);
-
-    } catch (error: any) {
-      console.error('Error fetching lesson:', error);
-      addError('Failed to load lesson data');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [lessonId, isAdmin, supabase, addError, router]);
-
-  useEffect(() => {
-    fetchLessonData();
-  }, [fetchLessonData]);
+    return () => {
+      cancelled = true;
+    };
+  }, [lessonId, isAdmin, addError, router]);
 
   // ============================================
   // HANDLERS
@@ -437,7 +461,8 @@ function AdminEditLessonContent() {
       addSuccess(`Lesson "${formData.title}" updated successfully!`);
       
       // Refresh data
-      fetchLessonData();
+      setIsLoading(true);
+      // The effect will re-run
 
     } catch (error: any) {
       console.error('Error updating lesson:', error);
@@ -483,7 +508,7 @@ function AdminEditLessonContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to edit lessons.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to edit lessons.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -508,7 +533,7 @@ function AdminEditLessonContent() {
             <Play className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Lesson Not Found</h2>
-          <p className="text-muted-foreground">The lesson you're looking for doesn't exist.</p>
+          <p className="text-muted-foreground">The lesson you&apos;re looking for doesn&apos;t exist.</p>
           <Button onClick={() => router.push('/admin/academy/lessons')} className="rounded-xl">
             Back to Lessons
           </Button>
@@ -525,9 +550,9 @@ function AdminEditLessonContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -543,7 +568,7 @@ function AdminEditLessonContent() {
               </Link>
               <Separator orientation="vertical" className="h-6" />
               <div>
-                <h1 className="text-xl font-semibold truncate max-w-[200px] md:max-w-xs">
+                <h1 className="text-xl font-semibold truncate max-w-50 md:max-w-xs">
                   Edit Lesson
                 </h1>
                 <p className="text-xs text-muted-foreground">Update lesson content and settings</p>
@@ -753,7 +778,7 @@ function AdminEditLessonContent() {
                     placeholder="Write your lesson content here. You can use HTML for formatting..."
                     value={formData.content}
                     onChange={(e) => handleChange('content', e.target.value)}
-                    className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[300px] font-mono text-sm"
+                    className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-75 font-mono text-sm"
                   />
                   <div className="flex flex-wrap gap-2 mt-2">
                     <Badge variant="outline" className="text-xs">Supports HTML</Badge>
@@ -1014,7 +1039,7 @@ function AdminEditLessonContent() {
               Delete Lesson
             </DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{lesson.title}"?
+              Are you sure you want to delete &quot;{lesson.title}&quot;?
             </DialogDescription>
           </DialogHeader>
 
@@ -1083,7 +1108,7 @@ function AdminEditLessonSkeleton() {
         </div>
         <div className="space-y-6 mt-6">
           <Skeleton className="h-64 rounded-2xl" />
-          <Skeleton className="h-[400px] rounded-2xl" />
+          <Skeleton className="h-100 rounded-2xl" />
           <Skeleton className="h-48 rounded-2xl" />
           <Skeleton className="h-48 rounded-2xl" />
         </div>

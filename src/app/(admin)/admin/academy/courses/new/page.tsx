@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  RefreshCw,
   BookOpen,
   ChevronLeft,
   Save,
@@ -361,7 +362,7 @@ function AdminCreateCourseContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to create courses.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to create courses.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>

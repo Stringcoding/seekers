@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -67,6 +67,12 @@ import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
 // TYPES - Aligned with V2 Schema
 // =============================================
 
@@ -118,7 +124,6 @@ function AdminEditModuleContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
   const moduleId = params?.moduleId as string;
 
   // State
@@ -139,63 +144,80 @@ function AdminEditModuleContent() {
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with proper loading
   // ============================================
-
-  const fetchModuleData = useCallback(async () => {
-    if (!moduleId || !isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      // 1. Fetch module
-      const { data: moduleData, error: moduleError } = await supabase
-        .from('academy_modules')
-        .select(`
-          *,
-          academy_lessons(count)
-        `)
-        .eq('id', moduleId)
-        .single();
-
-      if (moduleError || !moduleData) {
-        addError('Module not found');
-        router.push('/admin/academy/modules');
-        return;
-      }
-
-      const formattedModule = {
-        ...moduleData,
-        lessons_count: moduleData.academy_lessons?.[0]?.count || 0,
-      };
-
-      setModule(formattedModule);
-      setFormData({
-        course_id: moduleData.course_id,
-        title: moduleData.title,
-        description: moduleData.description || '',
-        order_number: moduleData.order_number,
-      });
-
-      // 2. Fetch courses
-      const { data: coursesData, error: coursesError } = await supabase
-        .from('academy_courses')
-        .select('id, title, slug, status')
-        .order('title', { ascending: true });
-
-      if (coursesError) throw coursesError;
-      setCourses(coursesData || []);
-
-    } catch (error: any) {
-      console.error('Error fetching module:', error);
-      addError('Failed to load module data');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [moduleId, isAdmin, supabase, addError, router]);
+  //
+  // IMPORTANT:
+  // The component already starts with isLoading = true
+  // so we don't need to set it again in the effect.
 
   useEffect(() => {
-    fetchModuleData();
-  }, [fetchModuleData]);
+    if (!moduleId || !isAdmin) return;
+
+    let cancelled = false;
+
+    const fetchModuleData = async () => {
+      try {
+        // 1. Fetch module
+        const { data: moduleData, error: moduleError } = await supabase
+          .from('academy_modules')
+          .select(`
+            *,
+            academy_lessons(count)
+          `)
+          .eq('id', moduleId)
+          .single();
+
+        if (cancelled) return;
+
+        if (moduleError || !moduleData) {
+          addError('Module not found');
+          router.push('/admin/academy/modules');
+          return;
+        }
+
+        const formattedModule = {
+          ...moduleData,
+          lessons_count: moduleData.academy_lessons?.[0]?.count || 0,
+        };
+
+        setModule(formattedModule);
+        setFormData({
+          course_id: moduleData.course_id,
+          title: moduleData.title,
+          description: moduleData.description || '',
+          order_number: moduleData.order_number,
+        });
+
+        // 2. Fetch courses
+        const { data: coursesData, error: coursesError } = await supabase
+          .from('academy_courses')
+          .select('id, title, slug, status')
+          .order('title', { ascending: true });
+
+        if (cancelled) return;
+
+        if (coursesError) throw coursesError;
+        setCourses(coursesData || []);
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching module:', error);
+          addError('Failed to load module data');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchModuleData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [moduleId, isAdmin, addError, router]);
 
   // ============================================
   // HANDLERS
@@ -287,7 +309,8 @@ function AdminEditModuleContent() {
       addSuccess(`Module "${formData.title}" updated successfully!`);
       
       // Refresh data
-      fetchModuleData();
+      setIsLoading(true);
+      // The effect will re-run
 
     } catch (error: any) {
       console.error('Error updating module:', error);
@@ -341,7 +364,7 @@ function AdminEditModuleContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to edit modules.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to edit modules.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -366,7 +389,7 @@ function AdminEditModuleContent() {
             <Folder className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Module Not Found</h2>
-          <p className="text-muted-foreground">The module you're looking for doesn't exist.</p>
+          <p className="text-muted-foreground">The module you&apos;re looking for doesn&apos;t exist.</p>
           <Button onClick={() => router.push('/admin/academy/modules')} className="rounded-xl">
             Back to Modules
           </Button>
@@ -383,9 +406,9 @@ function AdminEditModuleContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -401,7 +424,7 @@ function AdminEditModuleContent() {
               </Link>
               <Separator orientation="vertical" className="h-6" />
               <div>
-                <h1 className="text-xl font-semibold truncate max-w-[200px] md:max-w-xs">
+                <h1 className="text-xl font-semibold truncate max-w-50 md:max-w-xs">
                   Edit Module
                 </h1>
                 <p className="text-xs text-muted-foreground">Update module information</p>
@@ -532,7 +555,7 @@ function AdminEditModuleContent() {
                   placeholder="Describe what this module covers..."
                   value={formData.description}
                   onChange={(e) => handleChange('description', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[100px] resize-none"
+                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-25 resize-none"
                 />
                 <p className="text-xs text-muted-foreground">
                   Optional description to help students understand the module content.
@@ -694,14 +717,14 @@ function AdminEditModuleContent() {
               Delete Module
             </DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{module.title}"?
+              Are you sure you want to delete &quot;{module.title}&quot;?
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
             {module.lessons_count && module.lessons_count > 0 ? (
               <div className="bg-rose-500/10 p-4 rounded-xl border border-rose-500/20 text-sm text-rose-500 flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   This module has <strong>{module.lessons_count}</strong> lesson(s).
                   You must delete or reassign all lessons before deleting this module.

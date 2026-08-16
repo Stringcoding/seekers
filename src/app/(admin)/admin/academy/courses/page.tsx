@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -75,7 +75,7 @@ import {
   FileCheck as FileCheckIcon,
   FileX,
   FileSearch,
-  FileText as FileTextIcon,
+  FileText,
   FileSpreadsheet as FileSpreadsheetIcon,
   Image as ImageIcon2,
   Video as VideoIcon,
@@ -112,7 +112,9 @@ import {
   Lock,
   EyeOff,
   Check,
-  AlertTriangle
+  AlertTriangle,
+  DollarSign,
+  Target
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -155,6 +157,12 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // TYPES - Aligned with V2 Schema
@@ -277,7 +285,6 @@ function AdminCoursesContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
 
   // State
   const [courses, setCourses] = useState<Course[]>([]);
@@ -296,154 +303,215 @@ function AdminCoursesContent() {
   const [isBulkActionOpen, setIsBulkActionOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Ref to track filter changes
+  const prevFilters = useRef({
+    searchQuery: '',
+    statusFilter: 'all',
+    difficultyFilter: 'all',
+    sortBy: 'newest',
+  });
+
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with Promise.all
   // ============================================
-
-  const fetchCourses = useCallback(async () => {
-    if (!isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      // Build query
-      let query = supabase
-        .from('academy_courses')
-        .select(`
-          *,
-          academy_lessons(count),
-          academy_course_enrollments(count)
-        `, { count: 'exact' });
-
-      // Search
-      if (searchQuery) {
-        const queryText = searchQuery.toLowerCase();
-        query = query.or(
-          `title.ilike.%${queryText}%,` +
-          `short_description.ilike.%${queryText}%,` +
-          `description.ilike.%${queryText}%,` +
-          `category.ilike.%${queryText}%`
-        );
-      }
-
-      // Status filter
-      if (statusFilter !== 'all') {
-        query = query.eq('status', statusFilter);
-      }
-
-      // Difficulty filter
-      if (difficultyFilter !== 'all') {
-        query = query.eq('difficulty', difficultyFilter);
-      }
-
-      // Sorting
-      switch (sortBy) {
-        case 'newest':
-          query = query.order('created_at', { ascending: false });
-          break;
-        case 'oldest':
-          query = query.order('created_at', { ascending: true });
-          break;
-        case 'popular':
-          query = query.order('enrolled_count', { ascending: false });
-          break;
-        case 'rating':
-          query = query.order('rating', { ascending: false });
-          break;
-        case 'title':
-          query = query.order('title', { ascending: true });
-          break;
-        default:
-          query = query.order('created_at', { ascending: false });
-      }
-
-      // Pagination
-      const from = (currentPage - 1) * ITEMS_PER_PAGE;
-      const to = from + ITEMS_PER_PAGE - 1;
-      query = query.range(from, to);
-
-      const { data, error, count } = await query;
-
-      if (error) throw error;
-
-      const transformedCourses = data?.map((course: any) => ({
-        ...course,
-        lessons_count: course.academy_lessons?.[0]?.count || 0,
-        enrolled_count: course.academy_course_enrollments?.[0]?.count || 0,
-      })) || [];
-
-      setCourses(transformedCourses);
-      setTotalCount(count || 0);
-
-    } catch (error: any) {
-      console.error('Error fetching courses:', error);
-      addError('Failed to load courses');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAdmin, supabase, addError, searchQuery, statusFilter, difficultyFilter, sortBy, currentPage]);
-
-  const fetchStats = useCallback(async () => {
-    if (!isAdmin) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('academy_courses')
-        .select('status, is_featured, enrolled_count, rating, price, is_free');
-
-      if (error) throw error;
-
-      const total = data.length;
-      const published = data.filter(c => c.status === 'published').length;
-      const draft = data.filter(c => c.status === 'draft').length;
-      const archived = data.filter(c => c.status === 'archived').length;
-      const featured = data.filter(c => c.is_featured).length;
-      const totalEnrollments = data.reduce((sum, c) => sum + (c.enrolled_count || 0), 0);
-      const avgRating = data
-        .filter(c => c.rating > 0)
-        .reduce((sum, c) => sum + c.rating, 0) / (data.filter(c => c.rating > 0).length || 1);
-      
-      // Estimate revenue (simplified)
-      const totalRevenue = data
-        .filter(c => !c.is_free && c.price > 0)
-        .reduce((sum, c) => sum + (c.price * (c.enrolled_count || 0)), 0);
-
-      // Get total lessons
-      const { count: lessonsCount } = await supabase
-        .from('academy_lessons')
-        .select('*', { count: 'exact', head: true });
-
-      setStats({
-        total,
-        published,
-        draft,
-        archived,
-        featured,
-        total_enrollments: totalEnrollments,
-        total_lessons: lessonsCount || 0,
-        avg_rating: Math.round(avgRating * 10) / 10 || 0,
-        total_revenue: totalRevenue,
-      });
-
-    } catch (error) {
-      console.error('Error fetching stats:', error);
-    }
-  }, [isAdmin, supabase]);
+  //
+  // IMPORTANT:
+  // The component already starts with isLoading = true
+  // so we don't need to set it again in the effect.
 
   useEffect(() => {
-    if (isAdmin) {
-      fetchCourses();
-      fetchStats();
-    }
-  }, [isAdmin, fetchCourses, fetchStats]);
+    if (!isAdmin) return;
 
-  // Reset page on filter change
+    let cancelled = false;
+
+    const fetchData = async () => {
+      try {
+        // 1. Fetch courses
+        let query = supabase
+          .from('academy_courses')
+          .select(`
+            *,
+            academy_lessons(count),
+            academy_course_enrollments(count)
+          `, { count: 'exact' });
+
+        // Search
+        if (searchQuery) {
+          const queryText = searchQuery.toLowerCase();
+          query = query.or(
+            `title.ilike.%${queryText}%,` +
+            `short_description.ilike.%${queryText}%,` +
+            `description.ilike.%${queryText}%,` +
+            `category.ilike.%${queryText}%`
+          );
+        }
+
+        // Status filter
+        if (statusFilter !== 'all') {
+          query = query.eq('status', statusFilter);
+        }
+
+        // Difficulty filter
+        if (difficultyFilter !== 'all') {
+          query = query.eq('difficulty', difficultyFilter);
+        }
+
+        // Sorting
+        switch (sortBy) {
+          case 'newest':
+            query = query.order('created_at', { ascending: false });
+            break;
+          case 'oldest':
+            query = query.order('created_at', { ascending: true });
+            break;
+          case 'popular':
+            query = query.order('enrolled_count', { ascending: false });
+            break;
+          case 'rating':
+            query = query.order('rating', { ascending: false });
+            break;
+          case 'title':
+            query = query.order('title', { ascending: true });
+            break;
+          default:
+            query = query.order('created_at', { ascending: false });
+        }
+
+        // Pagination
+        const from = (currentPage - 1) * ITEMS_PER_PAGE;
+        const to = from + ITEMS_PER_PAGE - 1;
+        query = query.range(from, to);
+
+        // 2. Fetch stats
+        const statsQuery = supabase
+          .from('academy_courses')
+          .select('status, is_featured, enrolled_count, rating, price, is_free');
+
+        // 3. Get total lessons count
+        const lessonsQuery = supabase
+          .from('academy_lessons')
+          .select('*', { count: 'exact', head: true });
+
+        // Fetch all in parallel
+        const [
+          coursesResult,
+          statsResult,
+          lessonsResult
+        ] = await Promise.all([
+          query,
+          statsQuery,
+          lessonsQuery
+        ]);
+
+        if (cancelled) return;
+
+        // ========================================
+        // PROCESS COURSES
+        // ========================================
+
+        if (coursesResult.error) {
+          console.error('Error fetching courses:', coursesResult.error);
+          addError('Failed to load courses');
+        } else {
+          const transformedCourses = coursesResult.data?.map((course: any) => ({
+            ...course,
+            lessons_count: course.academy_lessons?.[0]?.count || 0,
+            enrolled_count: course.academy_course_enrollments?.[0]?.count || 0,
+          })) || [];
+
+          setCourses(transformedCourses);
+          setTotalCount(coursesResult.count || 0);
+        }
+
+        // ========================================
+        // PROCESS STATS
+        // ========================================
+
+        if (statsResult.error) {
+          console.error('Error fetching stats:', statsResult.error);
+        } else {
+          const data = statsResult.data || [];
+          const total = data.length;
+          const published = data.filter(c => c.status === 'published').length;
+          const draft = data.filter(c => c.status === 'draft').length;
+          const archived = data.filter(c => c.status === 'archived').length;
+          const featured = data.filter(c => c.is_featured).length;
+          const totalEnrollments = data.reduce((sum, c) => sum + (c.enrolled_count || 0), 0);
+          const avgRating = data
+            .filter(c => c.rating > 0)
+            .reduce((sum, c) => sum + c.rating, 0) / (data.filter(c => c.rating > 0).length || 1);
+          
+          const totalRevenue = data
+            .filter(c => !c.is_free && c.price > 0)
+            .reduce((sum, c) => sum + (c.price * (c.enrolled_count || 0)), 0);
+
+          setStats({
+            total,
+            published,
+            draft,
+            archived,
+            featured,
+            total_enrollments: totalEnrollments,
+            total_lessons: lessonsResult.count || 0,
+            avg_rating: Math.round(avgRating * 10) / 10 || 0,
+            total_revenue: totalRevenue,
+          });
+        }
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching data:', error);
+          addError('Failed to load data');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, addError, searchQuery, statusFilter, difficultyFilter, sortBy, currentPage]);
+
+  // ============================================
+  // RESET PAGE WHEN FILTERS CHANGE
+  // ============================================
+
   useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, statusFilter, difficultyFilter, sortBy]);
+    if (!isAdmin) return;
+
+    const currentFilters = {
+      searchQuery,
+      statusFilter,
+      difficultyFilter,
+      sortBy,
+    };
+
+    const prev = prevFilters.current;
+
+    const filtersChanged =
+      prev.searchQuery !== currentFilters.searchQuery ||
+      prev.statusFilter !== currentFilters.statusFilter ||
+      prev.difficultyFilter !== currentFilters.difficultyFilter ||
+      prev.sortBy !== currentFilters.sortBy;
+
+    if (filtersChanged) {
+      prevFilters.current = currentFilters;
+      setCurrentPage(1);
+    }
+  }, [isAdmin, searchQuery, statusFilter, difficultyFilter, sortBy]);
 
   // ============================================
   // COURSE OPERATIONS
   // ============================================
+
+  const handleRefresh = () => {
+    setIsLoading(true);
+  };
 
   const handleDeleteCourse = async () => {
     if (!courseToDelete) return;
@@ -460,8 +528,7 @@ function AdminCoursesContent() {
       addSuccess(`Course "${courseToDelete.title}" archived successfully`);
       setDeleteDialogOpen(false);
       setCourseToDelete(null);
-      fetchCourses();
-      fetchStats();
+      setIsLoading(true);
 
     } catch (error: any) {
       console.error('Error archiving course:', error);
@@ -519,8 +586,7 @@ function AdminCoursesContent() {
 
       addSuccess(`Successfully ${actionLabel} ${selectedCourses.size} course(s)`);
       setSelectedCourses(new Set());
-      fetchCourses();
-      fetchStats();
+      setIsLoading(true);
 
     } catch (error: any) {
       console.error('Error performing bulk action:', error);
@@ -554,6 +620,22 @@ function AdminCoursesContent() {
     setTimeout(() => setCopiedId(null), 3000);
   };
 
+  const toggleFeatureCourse = async (courseId: string, currentStatus: boolean) => {
+    try {
+      const { error } = await supabase
+        .from('academy_courses')
+        .update({ is_featured: !currentStatus })
+        .eq('id', courseId);
+
+      if (error) throw error;
+      addSuccess(`Course ${currentStatus ? 'unfeatured' : 'featured'}`);
+      setIsLoading(true);
+    } catch (error: any) {
+      console.error('Error toggling feature:', error);
+      addError('Failed to update course');
+    }
+  };
+
   // ============================================
   // RENDER HELPERS
   // ============================================
@@ -582,7 +664,7 @@ function AdminCoursesContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to access this page.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to access this page.</p>
           <Button onClick={() => router.push('/')} className="rounded-xl">
             Go Home
           </Button>
@@ -599,9 +681,9 @@ function AdminCoursesContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -618,11 +700,7 @@ function AdminCoursesContent() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  fetchCourses();
-                  fetchStats();
-                  addSuccess('Data refreshed');
-                }}
+                onClick={handleRefresh}
                 className="gap-2 rounded-xl"
               >
                 <RefreshCw className="h-4 w-4" />
@@ -712,7 +790,7 @@ function AdminCoursesContent() {
 
           <div className="flex gap-2 flex-wrap">
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-[130px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-32.5 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -724,7 +802,7 @@ function AdminCoursesContent() {
             </Select>
 
             <Select value={difficultyFilter} onValueChange={setDifficultyFilter}>
-              <SelectTrigger className="h-10 w-[130px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-32.5 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Level" />
               </SelectTrigger>
               <SelectContent>
@@ -737,7 +815,7 @@ function AdminCoursesContent() {
             </Select>
 
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-[130px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-32.5 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -1014,34 +1092,20 @@ function AdminCoursesContent() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem asChild>
-                                  <Link href={`/admin/academy/courses/${course.id}/lessons`}>
+                                <DropdownMenuItem>
+                                  <Link href={`/admin/academy/courses/${course.id}/lessons`} className="flex items-center w-full">
                                     <ListIcon className="h-4 w-4 mr-2" />
                                     Manage Lessons
                                   </Link>
                                 </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                  <Link href={`/admin/academy/courses/${course.id}/exam`}>
+                                <DropdownMenuItem>
+                                  <Link href={`/admin/academy/courses/${course.id}/exam`} className="flex items-center w-full">
                                     <Target className="h-4 w-4 mr-2" />
                                     Manage Exams
                                   </Link>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  onClick={() => {
-                                    // Toggle featured
-                                    const newStatus = !course.is_featured;
-                                    supabase
-                                      .from('academy_courses')
-                                      .update({ is_featured: newStatus })
-                                      .eq('id', course.id)
-                                      .then(() => {
-                                        fetchCourses();
-                                        fetchStats();
-                                        addSuccess(`Course ${newStatus ? 'featured' : 'unfeatured'}`);
-                                      });
-                                  }}
-                                >
+                                <DropdownMenuItem onClick={() => toggleFeatureCourse(course.id, course.is_featured)}>
                                   {course.is_featured ? (
                                     <>
                                       <X className="h-4 w-4 mr-2 text-muted-foreground" />
@@ -1054,8 +1118,8 @@ function AdminCoursesContent() {
                                     </>
                                   )}
                                 </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                  <Link href={`/admin/academy/courses/${course.id}/duplicate`}>
+                                <DropdownMenuItem>
+                                  <Link href={`/admin/academy/courses/${course.id}/duplicate`} className="flex items-center w-full">
                                     <Copy className="h-4 w-4 mr-2" />
                                     Duplicate
                                   </Link>
@@ -1154,7 +1218,7 @@ function AdminCoursesContent() {
               Archive Course
             </DialogTitle>
             <DialogDescription>
-              Are you sure you want to archive "{courseToDelete?.title}"?
+              Are you sure you want to archive &quot;{courseToDelete?.title}&quot;?
             </DialogDescription>
           </DialogHeader>
 
@@ -1169,7 +1233,7 @@ function AdminCoursesContent() {
             </div>
             {courseToDelete?.enrolled_count && courseToDelete.enrolled_count > 0 && (
               <div className="bg-amber-500/10 p-4 rounded-xl border border-amber-500/20 text-sm text-amber-500 flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   This course has <strong>{courseToDelete.enrolled_count}</strong> enrollment(s).
                   They will remain accessible to enrolled students.
@@ -1211,8 +1275,15 @@ function AdminCoursesContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ComponentType<{ className?: string }>;
+  color?: 'primary' | 'emerald' | 'amber' | 'blue' | 'purple' | 'muted';
+}
+
+function StatCard({ label, value, icon: Icon, color = 'primary' }: StatCardProps) {
+  const colorClasses: Record<string, string> = {
     primary: 'bg-primary/5 text-primary border-primary/20',
     emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
@@ -1258,11 +1329,11 @@ function AdminCoursesSkeleton() {
         <div className="mt-6">
           <div className="flex flex-col md:flex-row gap-4">
             <Skeleton className="h-10 flex-1 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
+            <Skeleton className="h-10 w-32.5 rounded-xl" />
+            <Skeleton className="h-10 w-32.5 rounded-xl" />
+            <Skeleton className="h-10 w-32.5 rounded-xl" />
           </div>
-          <Skeleton className="h-[400px] rounded-2xl mt-4" />
+          <Skeleton className="h-100 rounded-2xl mt-4" />
         </div>
       </div>
     </div>

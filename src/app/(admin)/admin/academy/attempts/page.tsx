@@ -1,15 +1,12 @@
-// src/app/(admin)/admin/academy/attempts/page.tsx
-
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   Target,
   Search,
   Filter,
-  X,
   Eye,
   Loader2,
   RefreshCw,
@@ -153,12 +150,6 @@ import {
   FileLock as FileLockIcon,
   Globe,
   Mail,
-  Twitter,
-  Linkedin,
-  Facebook,
-  Instagram,
-  Youtube,
-  Github,
   MessageSquare,
   MapPin,
   Phone,
@@ -169,7 +160,10 @@ import {
   Sun,
   Moon,
   Menu,
-  X
+  X,
+  Trophy,
+  Check,
+  Copy
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -212,6 +206,12 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // TYPES - Aligned with V2 Schema
@@ -275,7 +275,7 @@ interface Stats {
 // CONSTANTS
 // =============================================
 
-const STATUS_CONFIG = {
+const STATUS_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ className?: string }>; className: string }> = {
   in_progress: {
     label: 'In Progress',
     icon: Clock,
@@ -337,6 +337,10 @@ const getInitials = (name: string): string => {
     .slice(0, 2);
 };
 
+const getStatusConfig = (status: string) => {
+  return STATUS_CONFIG[status] || STATUS_CONFIG.in_progress;
+};
+
 // =============================================
 // MAIN COMPONENT
 // =============================================
@@ -346,7 +350,6 @@ function AdminAttemptsContent() {
   const searchParams = useSearchParams();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
 
   // State
   const [attempts, setAttempts] = useState<Attempt[]>([]);
@@ -363,195 +366,242 @@ function AdminAttemptsContent() {
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Ref to track if we're resetting page
+  const isResettingPage = useRef(false);
+
   // ============================================
-  // FETCH DATA
+  // ADMIN ACCESS
   // ============================================
 
-  const fetchAttempts = useCallback(async () => {
-    if (!isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      // Build query
-      let query = supabase
-        .from('academy_exam_attempts')
-        .select(`
-          *,
-          profiles!user_id (
-            id,
-            full_name,
-            email,
-            avatar_url
-          ),
-          academy_exams!exam_id (
-            id,
-            title,
-            slug,
-            assessment_type,
-            passing_percentage,
-            question_count,
-            duration_minutes,
-            course_id,
-            academy_courses!course_id (
-              title
-            )
-          ),
-          academy_assessment_results!left (
-            id,
-            percentage,
-            passed,
-            total_questions,
-            correct_answers,
-            incorrect_answers,
-            skipped_answers,
-            earned_points,
-            total_points,
-            created_at
-          )
-        `, { count: 'exact' });
-
-      // Search
-      if (searchQuery) {
-        const queryText = searchQuery.toLowerCase();
-        query = query.or(
-          `profiles.full_name.ilike.%${queryText}%,` +
-          `profiles.email.ilike.%${queryText}%,` +
-          `academy_exams.title.ilike.%${queryText}%`
-        );
-      }
-
-      // Status filter
-      if (statusFilter !== 'all') {
-        query = query.eq('status', statusFilter);
-      }
-
-      // Exam filter
-      if (examFilter !== 'all') {
-        query = query.eq('exam_id', examFilter);
-      }
-
-      // Sorting
-      switch (sortBy) {
-        case 'newest':
-          query = query.order('created_at', { ascending: false });
-          break;
-        case 'oldest':
-          query = query.order('created_at', { ascending: true });
-          break;
-        case 'score':
-          query = query.order('percentage', { ascending: false });
-          break;
-        case 'status':
-          query = query.order('status', { ascending: true });
-          break;
-        default:
-          query = query.order('created_at', { ascending: false });
-      }
-
-      // Pagination
-      const from = (currentPage - 1) * ITEMS_PER_PAGE;
-      const to = from + ITEMS_PER_PAGE - 1;
-      query = query.range(from, to);
-
-      const { data, error, count } = await query;
-
-      if (error) throw error;
-
-      // Transform data
-      const transformedAttempts = data?.map((attempt: any) => ({
-        ...attempt,
-        user: attempt.profiles || null,
-        exam: {
-          ...attempt.academy_exams,
-          course_title: attempt.academy_exams?.academy_courses?.title || null,
-        },
-        result: attempt.academy_assessment_results || null,
-      })) || [];
-
-      setAttempts(transformedAttempts);
-      setTotalCount(count || 0);
-
-    } catch (error: any) {
-      console.error('Error fetching attempts:', error);
-      addError('Failed to load attempts');
-    } finally {
-      setIsLoading(false);
+  useEffect(() => {
+    if (!isAdmin) {
+      router.push('/');
+      addError('Access denied. Admin privileges required.');
     }
+  }, [isAdmin, router, addError]);
+
+  // ============================================
+  // LOAD DATA - Single effect with Promise.all
+  // ============================================
+  //
+  // IMPORTANT:
+  //
+  // We intentionally do NOT call setState before
+  // starting the async operation.
+  //
+  // The component already starts with:
+  //
+  //   isLoading = true
+  //
+  // so there is no reason to set it to true again.
+  //
+
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    const loadData = async () => {
+      try {
+        // Build the attempts query
+        let attemptsQuery = supabase
+          .from('academy_exam_attempts')
+          .select(`
+            *,
+            profiles!user_id (
+              id,
+              full_name,
+              email,
+              avatar_url
+            ),
+            academy_exams!exam_id (
+              id,
+              title,
+              slug,
+              assessment_type,
+              passing_percentage,
+              question_count,
+              duration_minutes,
+              course_id,
+              academy_courses!course_id (
+                title
+              )
+            ),
+            academy_assessment_results!left (
+              id,
+              percentage,
+              passed,
+              total_questions,
+              correct_answers,
+              incorrect_answers,
+              skipped_answers,
+              earned_points,
+              total_points,
+              created_at
+            )
+          `, { count: 'exact' });
+
+        // Search
+        if (searchQuery) {
+          const queryText = searchQuery.toLowerCase();
+          attemptsQuery = attemptsQuery.or(
+            `profiles.full_name.ilike.%${queryText}%,` +
+            `profiles.email.ilike.%${queryText}%,` +
+            `academy_exams.title.ilike.%${queryText}%`
+          );
+        }
+
+        // Status filter
+        if (statusFilter !== 'all') {
+          attemptsQuery = attemptsQuery.eq('status', statusFilter);
+        }
+
+        // Exam filter
+        if (examFilter !== 'all') {
+          attemptsQuery = attemptsQuery.eq('exam_id', examFilter);
+        }
+
+        // Sorting
+        switch (sortBy) {
+          case 'newest':
+            attemptsQuery = attemptsQuery.order('created_at', { ascending: false });
+            break;
+          case 'oldest':
+            attemptsQuery = attemptsQuery.order('created_at', { ascending: true });
+            break;
+          case 'score':
+            attemptsQuery = attemptsQuery.order('percentage', { ascending: false });
+            break;
+          case 'status':
+            attemptsQuery = attemptsQuery.order('status', { ascending: true });
+            break;
+          default:
+            attemptsQuery = attemptsQuery.order('created_at', { ascending: false });
+        }
+
+        // Pagination
+        const from = (currentPage - 1) * ITEMS_PER_PAGE;
+        const to = from + ITEMS_PER_PAGE - 1;
+        attemptsQuery = attemptsQuery.range(from, to);
+
+        // Fetch all data in parallel
+        const [
+          attemptsResult,
+          statsResult,
+          examsResult
+        ] = await Promise.all([
+          attemptsQuery,
+          supabase
+            .from('academy_exam_attempts')
+            .select('status'),
+          supabase
+            .from('academy_exams')
+            .select('id, title')
+            .eq('status', 'published')
+            .order('title', { ascending: true })
+        ]);
+
+        if (cancelled) return;
+
+        // ========================================
+        // PROCESS ATTEMPTS
+        // ========================================
+
+        if (attemptsResult.error) {
+          console.error('Error fetching attempts:', attemptsResult.error);
+          addError('Failed to load attempts');
+        } else {
+          const transformedAttempts = attemptsResult.data?.map((attempt: any) => ({
+            ...attempt,
+            user: attempt.profiles || null,
+            exam: {
+              ...attempt.academy_exams,
+              course_title: attempt.academy_exams?.academy_courses?.title || null,
+            },
+            result: attempt.academy_assessment_results || null,
+          })) || [];
+
+          setAttempts(transformedAttempts);
+          setTotalCount(attemptsResult.count || 0);
+        }
+
+        // ========================================
+        // PROCESS STATS
+        // ========================================
+
+        if (statsResult.error) {
+          console.error('Error fetching stats:', statsResult.error);
+        } else {
+          const data = statsResult.data || [];
+          const total = data.length;
+          const in_progress = data.filter(a => a.status === 'in_progress').length;
+          const submitted = data.filter(a => a.status === 'submitted').length;
+          const graded = data.filter(a => a.status === 'graded').length;
+          const expired = data.filter(a => a.status === 'expired').length;
+
+          // Get results for pass/fail stats
+          const { data: results, error: resultsError } = await supabase
+            .from('academy_assessment_results')
+            .select('passed, percentage');
+
+          if (!resultsError) {
+            const passed = results?.filter(r => r.passed).length || 0;
+            const failed = (results?.length || 0) - passed;
+            const avgScore = results && results.length > 0
+              ? Math.round(results.reduce((sum, r) => sum + (r.percentage || 0), 0) / results.length)
+              : 0;
+            const passRate = results && results.length > 0 ? Math.round((passed / results.length) * 100) : 0;
+
+            setStats({
+              total,
+              in_progress,
+              submitted,
+              graded,
+              expired,
+              passed,
+              failed,
+              avg_score: avgScore,
+              pass_rate: passRate,
+            });
+          }
+        }
+
+        // ========================================
+        // PROCESS EXAMS
+        // ========================================
+
+        if (examsResult.error) {
+          console.error('Error fetching exams:', examsResult.error);
+        } else {
+          setExams(examsResult.data || []);
+        }
+
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Error loading attempts data:', error);
+          addError('Failed to load attempts data');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+          isResettingPage.current = false;
+        }
+      }
+    };
+
+    void loadData();
+
+    return () => {
+      cancelled = true;
+    };
   }, [isAdmin, supabase, addError, searchQuery, statusFilter, examFilter, sortBy, currentPage]);
 
-  const fetchStats = useCallback(async () => {
-    if (!isAdmin) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('academy_exam_attempts')
-        .select('status');
-
-      if (error) throw error;
-
-      const total = data.length;
-      const in_progress = data.filter(a => a.status === 'in_progress').length;
-      const submitted = data.filter(a => a.status === 'submitted').length;
-      const graded = data.filter(a => a.status === 'graded').length;
-      const expired = data.filter(a => a.status === 'expired').length;
-
-      // Get results for pass/fail stats
-      const { data: results } = await supabase
-        .from('academy_assessment_results')
-        .select('passed, percentage');
-
-      const passed = results?.filter(r => r.passed).length || 0;
-      const failed = (results?.length || 0) - passed;
-      const avgScore = results?.length > 0
-        ? Math.round(results.reduce((sum, r) => sum + (r.percentage || 0), 0) / results.length)
-        : 0;
-      const passRate = results?.length > 0 ? Math.round((passed / results.length) * 100) : 0;
-
-      setStats({
-        total,
-        in_progress,
-        submitted,
-        graded,
-        expired,
-        passed,
-        failed,
-        avg_score: avgScore,
-        pass_rate: passRate,
-      });
-
-    } catch (error) {
-      console.error('Error fetching stats:', error);
-    }
-  }, [isAdmin, supabase]);
-
-  const fetchExams = useCallback(async () => {
-    if (!isAdmin) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('academy_exams')
-        .select('id, title')
-        .eq('status', 'published')
-        .order('title', { ascending: true });
-
-      if (error) throw error;
-      setExams(data || []);
-    } catch (error) {
-      console.error('Error fetching exams:', error);
-    }
-  }, [isAdmin, supabase]);
-
+  // Reset page when filters change
   useEffect(() => {
-    if (isAdmin) {
-      fetchAttempts();
-      fetchStats();
-      fetchExams();
+    if (isAdmin && !isResettingPage.current) {
+      isResettingPage.current = true;
+      setCurrentPage(1);
     }
-  }, [isAdmin, fetchAttempts, fetchStats, fetchExams]);
-
-  // Reset page on filter change
-  useEffect(() => {
-    setCurrentPage(1);
   }, [searchQuery, statusFilter, examFilter, sortBy]);
 
   // Update URL when filters change
@@ -581,15 +631,23 @@ function AdminAttemptsContent() {
     await navigator.clipboard.writeText(url);
     setCopiedId(attemptId);
     addSuccess('Attempt link copied to clipboard');
+    // Only for UI feedback, not for React state management
     setTimeout(() => setCopiedId(null), 3000);
   };
 
-  // ============================================
-  // RENDER HELPERS
-  // ============================================
+  const handleRefresh = () => {
+    setIsLoading(true);
+    // Reset page to trigger reload
+    setCurrentPage(1);
+    // The effect will re-run with the new page
+  };
 
-  const getStatusConfig = (status: string) => {
-    return STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.in_progress;
+  const clearFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    setExamFilter('all');
+    setSortBy('newest');
+    // Page reset will happen automatically via the filter change effect
   };
 
   // ============================================
@@ -604,7 +662,7 @@ function AdminAttemptsContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to view attempts.</p>
+          <p className="text-muted-foreground">You don&apo;t have permission to view attempts.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -629,9 +687,9 @@ function AdminAttemptsContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -648,11 +706,7 @@ function AdminAttemptsContent() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  fetchAttempts();
-                  fetchStats();
-                  addSuccess('Data refreshed');
-                }}
+                onClick={handleRefresh}
                 className="gap-2 rounded-xl"
               >
                 <RefreshCw className="h-4 w-4" />
@@ -736,7 +790,7 @@ function AdminAttemptsContent() {
 
           <div className="flex gap-2 flex-wrap">
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -749,7 +803,7 @@ function AdminAttemptsContent() {
             </Select>
 
             <Select value={examFilter} onValueChange={setExamFilter}>
-              <SelectTrigger className="h-10 w-[180px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-45 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="All Assessments" />
               </SelectTrigger>
               <SelectContent>
@@ -763,7 +817,7 @@ function AdminAttemptsContent() {
             </Select>
 
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -783,16 +837,11 @@ function AdminAttemptsContent() {
             Showing <span className="font-medium">{attempts.length}</span> of{' '}
             <span className="font-medium">{totalCount}</span> attempts
           </p>
-          {attempts.length !== totalCount && (
+          {(searchQuery || statusFilter !== 'all' || examFilter !== 'all' || sortBy !== 'newest') && (
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setStatusFilter('all');
-                setExamFilter('all');
-                setSortBy('newest');
-              }}
+              onClick={clearFilters}
               className="text-xs"
             >
               Clear filters
@@ -842,7 +891,7 @@ function AdminAttemptsContent() {
                       >
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <div className="h-8 w-8 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-xs font-bold text-primary border border-primary/20 overflow-hidden">
+                            <div className="h-8 w-8 rounded-full bg-linear-to-br from-primary/20 to-primary/5 flex items-center justify-center text-xs font-bold text-primary border border-primary/20 overflow-hidden">
                               {attempt.user?.avatar_url ? (
                                 <img src={attempt.user.avatar_url} alt={attempt.user.full_name} className="h-full w-full object-cover" />
                               ) : (
@@ -850,10 +899,10 @@ function AdminAttemptsContent() {
                               )}
                             </div>
                             <div>
-                              <p className="font-medium text-sm truncate max-w-[120px]">
+                              <p className="font-medium text-sm truncate max-w-30">
                                 {attempt.user?.full_name || 'Unknown'}
                               </p>
-                              <p className="text-xs text-muted-foreground truncate max-w-[120px]">
+                              <p className="text-xs text-muted-foreground truncate max-w-30">
                                 {attempt.user?.email || 'No email'}
                               </p>
                             </div>
@@ -861,7 +910,7 @@ function AdminAttemptsContent() {
                         </td>
                         <td className="px-4 py-3">
                           <div>
-                            <p className="font-medium text-sm truncate max-w-[150px]">
+                            <p className="font-medium text-sm truncate max-w-37.5">
                               {attempt.exam?.title || 'Unknown Assessment'}
                             </p>
                             {attempt.exam?.course_title && (
@@ -1012,7 +1061,10 @@ function AdminAttemptsContent() {
                 <div>
                   <div className="flex items-center gap-2">
                     <Badge className={getStatusConfig(selectedAttempt.status).className}>
-                      <getStatusConfig(selectedAttempt.status).icon className="h-3 w-3 mr-1" />
+                      {(() => {
+                        const StatusIcon = getStatusConfig(selectedAttempt.status).icon;
+                        return <StatusIcon className="h-3 w-3 mr-1" />;
+                      })()}
                       {getStatusConfig(selectedAttempt.status).label}
                     </Badge>
                     <Badge variant="outline" className="text-xs">
@@ -1049,7 +1101,7 @@ function AdminAttemptsContent() {
               <div>
                 <h4 className="font-medium text-sm mb-3">Student Information</h4>
                 <div className="flex items-center gap-3 p-3 bg-muted/10 rounded-xl border border-border/30">
-                  <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 overflow-hidden">
+                  <div className="h-10 w-10 rounded-full bg-linear-to-br from-primary/20 to-primary/5 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 overflow-hidden">
                     {selectedAttempt.user?.avatar_url ? (
                       <img src={selectedAttempt.user.avatar_url} alt={selectedAttempt.user.full_name} className="h-full w-full object-cover" />
                     ) : (
@@ -1176,8 +1228,15 @@ function AdminAttemptsContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ComponentType<{ className?: string }>;
+  color?: 'primary' | 'emerald' | 'amber' | 'blue' | 'purple' | 'rose';
+}
+
+function StatCard({ label, value, icon: Icon, color = 'primary' }: StatCardProps) {
+  const colorClasses: Record<string, string> = {
     primary: 'bg-primary/5 text-primary border-primary/20',
     emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
@@ -1220,11 +1279,11 @@ function AdminAttemptsSkeleton() {
         <div className="mt-6">
           <div className="flex flex-col md:flex-row gap-4">
             <Skeleton className="h-10 flex-1 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-45 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
           </div>
-          <Skeleton className="h-[400px] rounded-2xl mt-4" />
+          <Skeleton className="h-100 rounded-2xl mt-4" />
         </div>
       </div>
     </div>

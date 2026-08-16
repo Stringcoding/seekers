@@ -1,5 +1,3 @@
-
-
 Please debug and resolve the current error in the project.
 
 * Identify the **root cause** of the error rather than applying a temporary workaround.
@@ -46,3 +44,6 @@ The implementation must:
 > **Fix the root cause, not the warning.**
 
 The final implementation should be **clean, maintainable, production-ready, and fully compliant with React 19 best practices**, with **zero ESLint suppression**.
+
+
+

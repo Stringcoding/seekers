@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -135,6 +135,12 @@ import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
 // TYPES - Aligned with V2 Schema
 // =============================================
 
@@ -203,7 +209,6 @@ function AdminModulesContent() {
   const searchParams = useSearchParams();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
 
   // State
   const [modules, setModules] = useState<Module[]>([]);
@@ -220,146 +225,202 @@ function AdminModulesContent() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Ref to track filter changes
+  const prevFilters = useRef({
+    searchQuery: '',
+    courseFilter: 'all',
+    sortBy: 'order',
+  });
+
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with Promise.all
   // ============================================
-
-  const fetchModules = useCallback(async () => {
-    if (!isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      // Build query
-      let query = supabase
-        .from('academy_modules')
-        .select(`
-          *,
-          academy_lessons(count)
-        `, { count: 'exact' });
-
-      // Search
-      if (searchQuery) {
-        const queryText = searchQuery.toLowerCase();
-        query = query.or(
-          `title.ilike.%${queryText}%,` +
-          `description.ilike.%${queryText}%`
-        );
-      }
-
-      // Course filter
-      if (courseFilter !== 'all') {
-        query = query.eq('course_id', courseFilter);
-      }
-
-      // Sorting
-      switch (sortBy) {
-        case 'order':
-          query = query.order('order_number', { ascending: true });
-          break;
-        case 'newest':
-          query = query.order('created_at', { ascending: false });
-          break;
-        case 'oldest':
-          query = query.order('created_at', { ascending: true });
-          break;
-        case 'title':
-          query = query.order('title', { ascending: true });
-          break;
-        case 'lessons':
-          query = query.order('lessons_count', { ascending: false });
-          break;
-        default:
-          query = query.order('order_number', { ascending: true });
-      }
-
-      // Pagination
-      const from = (currentPage - 1) * ITEMS_PER_PAGE;
-      const to = from + ITEMS_PER_PAGE - 1;
-      query = query.range(from, to);
-
-      const { data, error, count } = await query;
-
-      if (error) throw error;
-
-      const transformedModules = data?.map((module: any) => ({
-        ...module,
-        lessons_count: module.academy_lessons?.[0]?.count || 0,
-      })) || [];
-
-      setModules(transformedModules);
-      setTotalCount(count || 0);
-
-    } catch (error: any) {
-      console.error('Error fetching modules:', error);
-      addError('Failed to load modules');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAdmin, supabase, addError, searchQuery, courseFilter, sortBy, currentPage]);
-
-  const fetchStats = useCallback(async () => {
-    if (!isAdmin) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('academy_modules')
-        .select(`
-          *,
-          academy_lessons(count)
-        `);
-
-      if (error) throw error;
-
-      const total = data.length;
-      const totalLessons = data.reduce((sum, m) => sum + (m.academy_lessons?.[0]?.count || 0), 0);
-      const avgLessons = total > 0 ? Math.round(totalLessons / total) : 0;
-      const recentCount = data.filter(m => 
-        new Date(m.created_at).getTime() > Date.now() - 7 * 24 * 60 * 60 * 1000
-      ).length;
-
-      setStats({
-        total,
-        total_lessons: totalLessons,
-        avg_lessons_per_module: avgLessons,
-        recently_created: recentCount,
-      });
-
-    } catch (error) {
-      console.error('Error fetching stats:', error);
-    }
-  }, [isAdmin, supabase]);
-
-  const fetchCourses = useCallback(async () => {
-    if (!isAdmin) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('academy_courses')
-        .select('id, title')
-        .order('title', { ascending: true });
-
-      if (error) throw error;
-
-      setCourses(data || []);
-    } catch (error) {
-      console.error('Error fetching courses:', error);
-    }
-  }, [isAdmin, supabase]);
+  //
+  // IMPORTANT:
+  // The component already starts with isLoading = true
+  // so we don't need to set it again in the effect.
 
   useEffect(() => {
-    if (isAdmin) {
-      fetchModules();
-      fetchStats();
-      fetchCourses();
-    }
-  }, [isAdmin, fetchModules, fetchStats, fetchCourses]);
+    if (!isAdmin) return;
 
-  // Reset page on filter change
+    let cancelled = false;
+
+    const fetchData = async () => {
+      try {
+        // 1. Fetch modules
+        let query = supabase
+          .from('academy_modules')
+          .select(`
+            *,
+            academy_lessons(count)
+          `, { count: 'exact' });
+
+        // Search
+        if (searchQuery) {
+          const queryText = searchQuery.toLowerCase();
+          query = query.or(
+            `title.ilike.%${queryText}%,` +
+            `description.ilike.%${queryText}%`
+          );
+        }
+
+        // Course filter
+        if (courseFilter !== 'all') {
+          query = query.eq('course_id', courseFilter);
+        }
+
+        // Sorting
+        switch (sortBy) {
+          case 'order':
+            query = query.order('order_number', { ascending: true });
+            break;
+          case 'newest':
+            query = query.order('created_at', { ascending: false });
+            break;
+          case 'oldest':
+            query = query.order('created_at', { ascending: true });
+            break;
+          case 'title':
+            query = query.order('title', { ascending: true });
+            break;
+          case 'lessons':
+            query = query.order('lessons_count', { ascending: false });
+            break;
+          default:
+            query = query.order('order_number', { ascending: true });
+        }
+
+        // Pagination
+        const from = (currentPage - 1) * ITEMS_PER_PAGE;
+        const to = from + ITEMS_PER_PAGE - 1;
+        query = query.range(from, to);
+
+        // 2. Fetch stats
+        const statsQuery = supabase
+          .from('academy_modules')
+          .select(`
+            *,
+            academy_lessons(count)
+          `);
+
+        // 3. Fetch courses
+        const coursesQuery = supabase
+          .from('academy_courses')
+          .select('id, title')
+          .order('title', { ascending: true });
+
+        // Fetch all in parallel
+        const [
+          modulesResult,
+          statsResult,
+          coursesResult
+        ] = await Promise.all([
+          query,
+          statsQuery,
+          coursesQuery
+        ]);
+
+        if (cancelled) return;
+
+        // ========================================
+        // PROCESS MODULES
+        // ========================================
+
+        if (modulesResult.error) {
+          console.error('Error fetching modules:', modulesResult.error);
+          addError('Failed to load modules');
+        } else {
+          const transformedModules = modulesResult.data?.map((module: any) => ({
+            ...module,
+            lessons_count: module.academy_lessons?.[0]?.count || 0,
+          })) || [];
+
+          setModules(transformedModules);
+          setTotalCount(modulesResult.count || 0);
+        }
+
+        // ========================================
+        // PROCESS STATS
+        // ========================================
+
+        if (statsResult.error) {
+          console.error('Error fetching stats:', statsResult.error);
+        } else {
+          const data = statsResult.data || [];
+          const total = data.length;
+          const totalLessons = data.reduce((sum, m) => sum + (m.academy_lessons?.[0]?.count || 0), 0);
+          const avgLessons = total > 0 ? Math.round(totalLessons / total) : 0;
+          const recentCount = data.filter(m => 
+            new Date(m.created_at).getTime() > Date.now() - 7 * 24 * 60 * 60 * 1000
+          ).length;
+
+          setStats({
+            total,
+            total_lessons: totalLessons,
+            avg_lessons_per_module: avgLessons,
+            recently_created: recentCount,
+          });
+        }
+
+        // ========================================
+        // PROCESS COURSES
+        // ========================================
+
+        if (coursesResult.error) {
+          console.error('Error fetching courses:', coursesResult.error);
+        } else {
+          setCourses(coursesResult.data || []);
+        }
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching data:', error);
+          addError('Failed to load data');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, addError, searchQuery, courseFilter, sortBy, currentPage]);
+
+  // ============================================
+  // RESET PAGE WHEN FILTERS CHANGE
+  // ============================================
+
   useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, courseFilter, sortBy]);
+    if (!isAdmin) return;
 
-  // Update URL when filters change
+    const currentFilters = {
+      searchQuery,
+      courseFilter,
+      sortBy,
+    };
+
+    const prev = prevFilters.current;
+
+    const filtersChanged =
+      prev.searchQuery !== currentFilters.searchQuery ||
+      prev.courseFilter !== currentFilters.courseFilter ||
+      prev.sortBy !== currentFilters.sortBy;
+
+    if (filtersChanged) {
+      prevFilters.current = currentFilters;
+      setCurrentPage(1);
+    }
+  }, [isAdmin, searchQuery, courseFilter, sortBy]);
+
+  // ============================================
+  // UPDATE URL
+  // ============================================
+
   useEffect(() => {
     const params = new URLSearchParams();
     if (searchQuery) params.set('q', searchQuery);
@@ -374,6 +435,10 @@ function AdminModulesContent() {
   // ============================================
   // MODULE OPERATIONS
   // ============================================
+
+  const handleRefresh = () => {
+    setIsLoading(true);
+  };
 
   const handleDeleteModule = async () => {
     if (!moduleToDelete) return;
@@ -399,8 +464,7 @@ function AdminModulesContent() {
       addSuccess(`Module "${moduleToDelete.title}" deleted successfully`);
       setDeleteDialogOpen(false);
       setModuleToDelete(null);
-      fetchModules();
-      fetchStats();
+      setIsLoading(true);
 
     } catch (error: any) {
       console.error('Error deleting module:', error);
@@ -433,7 +497,7 @@ function AdminModulesContent() {
         .update({ order_number: currentModule.order_number })
         .eq('id', targetModule.id);
 
-      fetchModules();
+      setIsLoading(true);
       addSuccess('Module reordered successfully');
 
     } catch (error: any) {
@@ -475,7 +539,7 @@ function AdminModulesContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to manage modules.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to manage modules.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -492,9 +556,9 @@ function AdminModulesContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -511,11 +575,7 @@ function AdminModulesContent() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  fetchModules();
-                  fetchStats();
-                  addSuccess('Data refreshed');
-                }}
+                onClick={handleRefresh}
                 className="gap-2 rounded-xl"
               >
                 <RefreshCw className="h-4 w-4" />
@@ -572,12 +632,16 @@ function AdminModulesContent() {
             <Input
               placeholder="Search modules by title or description..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+              }}
               className="pl-9 h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
             />
             {searchQuery && (
               <button
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                }}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="h-4 w-4" />
@@ -586,8 +650,13 @@ function AdminModulesContent() {
           </div>
 
           <div className="flex gap-2 flex-wrap">
-            <Select value={courseFilter} onValueChange={setCourseFilter}>
-              <SelectTrigger className="h-10 w-[180px] rounded-xl border-border/60 bg-background/50">
+            <Select
+              value={courseFilter}
+              onValueChange={(value) => {
+                setCourseFilter(value);
+              }}
+            >
+              <SelectTrigger className="h-10 w-45 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="All Courses" />
               </SelectTrigger>
               <SelectContent>
@@ -600,8 +669,13 @@ function AdminModulesContent() {
               </SelectContent>
             </Select>
 
-            <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+            <Select
+              value={sortBy}
+              onValueChange={(value) => {
+                setSortBy(value);
+              }}
+            >
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -711,14 +785,14 @@ function AdminModulesContent() {
               Delete Module
             </DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{moduleToDelete?.title}"?
+              Are you sure you want to delete &quot;{moduleToDelete?.title}&quot;?
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
             {moduleToDelete?.lessons_count && moduleToDelete.lessons_count > 0 ? (
               <div className="bg-rose-500/10 p-4 rounded-xl border border-rose-500/20 text-sm text-rose-500 flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   This module has <strong>{moduleToDelete.lessons_count}</strong> lesson(s).
                   You must delete or reassign all lessons before deleting this module.
@@ -769,8 +843,15 @@ function AdminModulesContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ComponentType<{ className?: string }>;
+  color?: 'primary' | 'emerald' | 'amber' | 'blue' | 'purple';
+}
+
+function StatCard({ label, value, icon: Icon, color = 'primary' }: StatCardProps) {
+  const colorClasses: Record<string, string> = {
     primary: 'bg-primary/5 text-primary border-primary/20',
     emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
@@ -793,6 +874,17 @@ function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
   );
 }
 
+interface ModuleCardProps {
+  module: Module;
+  courseTitle: string;
+  onDelete: () => void;
+  onReorder: (id: string, direction: 'up' | 'down') => void;
+  onCopyLink: (id: string) => void;
+  copiedId: string | null;
+  isFirst: boolean;
+  isLast: boolean;
+}
+
 function ModuleCard({
   module,
   courseTitle,
@@ -802,7 +894,7 @@ function ModuleCard({
   copiedId,
   isFirst,
   isLast,
-}: any) {
+}: ModuleCardProps) {
   const router = useRouter();
 
   return (
@@ -810,7 +902,7 @@ function ModuleCard({
       <div className="flex items-start justify-between">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-sm font-bold text-primary flex-shrink-0">
+            <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
               {module.order_number}
             </div>
             <div className="min-w-0">
@@ -937,7 +1029,13 @@ function ModuleCard({
   );
 }
 
-function EmptyState({ searchQuery, courseFilter, onClearFilters }: any) {
+interface EmptyStateProps {
+  searchQuery: string;
+  courseFilter: string;
+  onClearFilters: () => void;
+}
+
+function EmptyState({ searchQuery, courseFilter, onClearFilters }: EmptyStateProps) {
   const hasFilters = searchQuery || courseFilter !== 'all';
 
   return (
@@ -1000,8 +1098,8 @@ function AdminModulesSkeleton() {
         <div className="mt-6">
           <div className="flex flex-col md:flex-row gap-4">
             <Skeleton className="h-10 flex-1 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
+            <Skeleton className="h-10 w-45 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
             {[...Array(6)].map((_, i) => (

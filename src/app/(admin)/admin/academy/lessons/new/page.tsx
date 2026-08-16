@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -86,6 +86,12 @@ import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
 // TYPES - Aligned with V2 Schema
 // =============================================
 
@@ -150,7 +156,6 @@ function AdminCreateLessonContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
 
   // State
   const [formData, setFormData] = useState<LessonFormData>({
@@ -176,77 +181,95 @@ function AdminCreateLessonContent() {
   const [selectedModule, setSelectedModule] = useState<Module | null>(null);
 
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with proper loading
   // ============================================
-
-  const fetchData = useCallback(async () => {
-    if (!isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      // 1. Fetch modules with course info
-      const { data: modulesData, error: modulesError } = await supabase
-        .from('academy_modules')
-        .select(`
-          id,
-          title,
-          course_id,
-          academy_courses!course_id (
-            id,
-            title,
-            slug
-          )
-        `)
-        .order('title', { ascending: true });
-
-      if (modulesError) throw modulesError;
-
-      const formattedModules = modulesData?.map((module: any) => ({
-        id: module.id,
-        title: module.title,
-        course_id: module.course_id,
-        course_title: module.academy_courses?.title || 'Unknown Course',
-      })) || [];
-
-      setModules(formattedModules);
-
-      // 2. Fetch courses for reference
-      const { data: coursesData, error: coursesError } = await supabase
-        .from('academy_courses')
-        .select('id, title, slug')
-        .order('title', { ascending: true });
-
-      if (coursesError) throw coursesError;
-      setCourses(coursesData || []);
-
-      // Auto-select first module if available
-      if (formattedModules.length > 0 && !formData.module_id) {
-        setFormData(prev => ({ ...prev, module_id: formattedModules[0].id }));
-        setSelectedModule(formattedModules[0]);
-
-        // Get max order number for selected module
-        const { data: lessons } = await supabase
-          .from('academy_lessons')
-          .select('order_number')
-          .eq('module_id', formattedModules[0].id)
-          .order('order_number', { ascending: false })
-          .limit(1);
-
-        const maxOrder = lessons && lessons.length > 0 ? lessons[0].order_number : 0;
-        setFormData(prev => ({ ...prev, order_number: maxOrder + 1 }));
-      }
-
-    } catch (error: any) {
-      console.error('Error fetching data:', error);
-      addError('Failed to load data');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAdmin, supabase, addError]);
+  //
+  // IMPORTANT:
+  // The component already starts with isLoading = true
+  // so we don't need to set it again in the effect.
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    const fetchData = async () => {
+      try {
+        // 1. Fetch modules with course info
+        const { data: modulesData, error: modulesError } = await supabase
+          .from('academy_modules')
+          .select(`
+            id,
+            title,
+            course_id,
+            academy_courses!course_id (
+              id,
+              title,
+              slug
+            )
+          `)
+          .order('title', { ascending: true });
+
+        if (cancelled) return;
+
+        if (modulesError) throw modulesError;
+
+        const formattedModules = modulesData?.map((module: any) => ({
+          id: module.id,
+          title: module.title,
+          course_id: module.course_id,
+          course_title: module.academy_courses?.title || 'Unknown Course',
+        })) || [];
+
+        setModules(formattedModules);
+
+        // 2. Fetch courses for reference
+        const { data: coursesData, error: coursesError } = await supabase
+          .from('academy_courses')
+          .select('id, title, slug')
+          .order('title', { ascending: true });
+
+        if (cancelled) return;
+
+        if (coursesError) throw coursesError;
+        setCourses(coursesData || []);
+
+        // Auto-select first module if available
+        if (formattedModules.length > 0 && !formData.module_id) {
+          const firstModule = formattedModules[0];
+          setFormData(prev => ({ ...prev, module_id: firstModule.id }));
+          setSelectedModule(firstModule);
+
+          // Get max order number for selected module
+          const { data: lessons } = await supabase
+            .from('academy_lessons')
+            .select('order_number')
+            .eq('module_id', firstModule.id)
+            .order('order_number', { ascending: false })
+            .limit(1);
+
+          const maxOrder = lessons && lessons.length > 0 ? lessons[0].order_number : 0;
+          setFormData(prev => ({ ...prev, order_number: maxOrder + 1 }));
+        }
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching data:', error);
+          addError('Failed to load data');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, addError]);
 
   // ============================================
   // HANDLERS
@@ -396,7 +419,7 @@ function AdminCreateLessonContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to create lessons.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to create lessons.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -421,9 +444,9 @@ function AdminCreateLessonContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -642,7 +665,7 @@ function AdminCreateLessonContent() {
                     placeholder="Write your lesson content here. You can use HTML for formatting..."
                     value={formData.content}
                     onChange={(e) => handleChange('content', e.target.value)}
-                    className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[300px] font-mono text-sm"
+                    className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-75 font-mono text-sm"
                   />
                   <div className="flex flex-wrap gap-2 mt-2">
                     <Badge variant="outline" className="text-xs">Supports HTML</Badge>
@@ -917,7 +940,7 @@ function AdminCreateLessonSkeleton() {
         </div>
         <div className="space-y-6 mt-6">
           <Skeleton className="h-64 rounded-2xl" />
-          <Skeleton className="h-[400px] rounded-2xl" />
+          <Skeleton className="h-100 rounded-2xl" />
           <Skeleton className="h-48 rounded-2xl" />
           <Skeleton className="h-48 rounded-2xl" />
         </div>

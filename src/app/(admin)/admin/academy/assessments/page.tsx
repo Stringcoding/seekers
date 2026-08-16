@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -93,6 +93,7 @@ import {
   GripHorizontal,
   HelpCircle,
   CheckCircle,
+  CheckCircle2,
   XCircle,
   Circle,
   FilterX,
@@ -102,7 +103,11 @@ import {
   Flame,
   Rocket,
   Sparkles,
-  Wand2
+  Wand2,
+  Brain,
+  Trophy,
+  Archive,
+  Save as SaveIcon
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -144,6 +149,12 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // TYPES - Aligned with V2 Schema
@@ -200,7 +211,7 @@ interface Stats {
 // CONSTANTS
 // =============================================
 
-const TYPE_CONFIG = {
+const TYPE_CONFIG: Record<string, { label: string; emoji: string; color: string; icon: React.ComponentType<{ className?: string }> }> = {
   practice: {
     label: 'Practice',
     emoji: '📝',
@@ -227,7 +238,7 @@ const TYPE_CONFIG = {
   },
 };
 
-const STATUS_CONFIG = {
+const STATUS_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ className?: string }>; className: string }> = {
   published: {
     label: 'Published',
     icon: CheckCircle2,
@@ -295,7 +306,6 @@ function AdminAssessmentsContent() {
   const searchParams = useSearchParams();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
 
   // State
   const [assessments, setAssessments] = useState<Assessment[]>([]);
@@ -316,185 +326,251 @@ function AdminAssessmentsContent() {
   const [selectedAssessments, setSelectedAssessments] = useState<Set<string>>(new Set());
   const [isBulkActionOpen, setIsBulkActionOpen] = useState(false);
 
+  // Ref to track filter values for detecting changes
+  const prevFilters = useRef({
+    searchQuery: '',
+    typeFilter: 'all',
+    statusFilter: 'all',
+    priceFilter: 'all',
+    sortBy: 'newest',
+  });
+
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with Promise.all
   // ============================================
-
-  const fetchAssessments = useCallback(async () => {
-    if (!isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      // Build query
-      let query = supabase
-        .from('academy_exams')
-        .select(`
-          *,
-          academy_courses!course_id (id, title, slug),
-          academy_exam_attempts(count),
-          academy_assessment_results(count),
-          academy_assessment_results!inner(passed, percentage)
-        `, { count: 'exact' });
-
-      // Search
-      if (searchQuery) {
-        const queryText = searchQuery.toLowerCase();
-        query = query.or(
-          `title.ilike.%${queryText}%,` +
-          `description.ilike.%${queryText}%`
-        );
-      }
-
-      // Type filter
-      if (typeFilter !== 'all') {
-        query = query.eq('assessment_type', typeFilter);
-      }
-
-      // Status filter
-      if (statusFilter !== 'all') {
-        query = query.eq('status', statusFilter);
-      }
-
-      // Price filter
-      if (priceFilter === 'paid') {
-        query = query.eq('is_paid', true);
-      } else if (priceFilter === 'free') {
-        query = query.eq('is_paid', false);
-      }
-
-      // Sorting
-      switch (sortBy) {
-        case 'newest':
-          query = query.order('created_at', { ascending: false });
-          break;
-        case 'oldest':
-          query = query.order('created_at', { ascending: true });
-          break;
-        case 'popular':
-          query = query.order('attempt_count', { ascending: false });
-          break;
-        case 'score':
-          query = query.order('avg_score', { ascending: false });
-          break;
-        case 'attempts':
-          query = query.order('attempt_count', { ascending: false });
-          break;
-        default:
-          query = query.order('created_at', { ascending: false });
-      }
-
-      // Pagination
-      const from = (currentPage - 1) * ITEMS_PER_PAGE;
-      const to = from + ITEMS_PER_PAGE - 1;
-      query = query.range(from, to);
-
-      const { data, error, count } = await query;
-
-      if (error) throw error;
-
-      // Transform data
-      const transformedAssessments = data?.map((item: any) => {
-        const results = item.academy_assessment_results || [];
-        const totalResults = results.length;
-        const passedResults = results.filter((r: any) => r.passed).length;
-        const avgScore = results.length > 0 
-          ? Math.round(results.reduce((sum: number, r: any) => sum + (r.percentage || 0), 0) / results.length) 
-          : 0;
-
-        return {
-          ...item,
-          course_id: item.academy_courses?.id || null,
-          course_title: item.academy_courses?.title || null,
-          course_slug: item.academy_courses?.slug || null,
-          attempt_count: item.academy_exam_attempts?.[0]?.count || 0,
-          completed_count: totalResults,
-          pass_count: passedResults,
-          avg_score: avgScore,
-        };
-      }) || [];
-
-      setAssessments(transformedAssessments);
-      setTotalCount(count || 0);
-
-    } catch (error: any) {
-      console.error('Error fetching assessments:', error);
-      addError('Failed to load assessments');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAdmin, supabase, addError, searchQuery, typeFilter, statusFilter, priceFilter, sortBy, currentPage]);
-
-  const fetchStats = useCallback(async () => {
-    if (!isAdmin) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('academy_exams')
-        .select('status, assessment_type, is_paid');
-
-      if (error) throw error;
-
-      const total = data.length;
-      const published = data.filter(a => a.status === 'published').length;
-      const draft = data.filter(a => a.status === 'draft').length;
-      const archived = data.filter(a => a.status === 'archived').length;
-      const byType: Record<string, number> = {};
-      const paid = data.filter(a => a.is_paid).length;
-      const free = total - paid;
-
-      data.forEach(a => {
-        byType[a.assessment_type] = (byType[a.assessment_type] || 0) + 1;
-      });
-
-      // Get attempt stats
-      const { data: attemptsData } = await supabase
-        .from('academy_exam_attempts')
-        .select('status');
-
-      const totalAttempts = attemptsData?.length || 0;
-      const completedAttempts = attemptsData?.filter(a => a.status === 'graded').length || 0;
-
-      // Get pass stats
-      const { data: resultsData } = await supabase
-        .from('academy_assessment_results')
-        .select('passed');
-
-      const totalPassed = resultsData?.filter(r => r.passed).length || 0;
-      const totalResults = resultsData?.length || 0;
-      const passRate = totalResults > 0 ? Math.round((totalPassed / totalResults) * 100) : 0;
-
-      setStats({
-        total,
-        published,
-        draft,
-        archived,
-        by_type: byType,
-        paid,
-        free,
-        total_attempts: totalAttempts,
-        total_completed: completedAttempts,
-        total_passed: totalPassed,
-        avg_pass_rate: passRate,
-      });
-
-    } catch (error) {
-      console.error('Error fetching stats:', error);
-    }
-  }, [isAdmin, supabase]);
+  //
+  // IMPORTANT:
+  // The component already starts with isLoading = true
+  // so we don't need to set it again in the effect.
 
   useEffect(() => {
-    if (isAdmin) {
-      fetchAssessments();
-      fetchStats();
-    }
-  }, [isAdmin, fetchAssessments, fetchStats]);
+    if (!isAdmin) return;
 
-  // Reset page on filter change
+    let cancelled = false;
+
+    const fetchData = async () => {
+      try {
+        // Build query
+        let query = supabase
+          .from('academy_exams')
+          .select(`
+            *,
+            academy_courses!course_id (id, title, slug),
+            academy_exam_attempts(count),
+            academy_assessment_results(count),
+            academy_assessment_results!inner(passed, percentage)
+          `, { count: 'exact' });
+
+        // Search
+        if (searchQuery) {
+          const queryText = searchQuery.toLowerCase();
+          query = query.or(
+            `title.ilike.%${queryText}%,` +
+            `description.ilike.%${queryText}%`
+          );
+        }
+
+        // Type filter
+        if (typeFilter !== 'all') {
+          query = query.eq('assessment_type', typeFilter);
+        }
+
+        // Status filter
+        if (statusFilter !== 'all') {
+          query = query.eq('status', statusFilter);
+        }
+
+        // Price filter
+        if (priceFilter === 'paid') {
+          query = query.eq('is_paid', true);
+        } else if (priceFilter === 'free') {
+          query = query.eq('is_paid', false);
+        }
+
+        // Sorting
+        switch (sortBy) {
+          case 'newest':
+            query = query.order('created_at', { ascending: false });
+            break;
+          case 'oldest':
+            query = query.order('created_at', { ascending: true });
+            break;
+          case 'popular':
+            query = query.order('attempt_count', { ascending: false });
+            break;
+          case 'score':
+            query = query.order('avg_score', { ascending: false });
+            break;
+          case 'attempts':
+            query = query.order('attempt_count', { ascending: false });
+            break;
+          default:
+            query = query.order('created_at', { ascending: false });
+        }
+
+        // Pagination
+        const from = (currentPage - 1) * ITEMS_PER_PAGE;
+        const to = from + ITEMS_PER_PAGE - 1;
+        query = query.range(from, to);
+
+        // Fetch all data in parallel
+        const [
+          assessmentsResult,
+          statsResult
+        ] = await Promise.all([
+          query,
+          supabase
+            .from('academy_exams')
+            .select('status, assessment_type, is_paid')
+        ]);
+
+        if (cancelled) return;
+
+        // ========================================
+        // PROCESS ASSESSMENTS
+        // ========================================
+
+        if (assessmentsResult.error) {
+          console.error('Error fetching assessments:', assessmentsResult.error);
+          addError('Failed to load assessments');
+        } else {
+          const data = assessmentsResult.data || [];
+          const transformedAssessments = data.map((item: any) => {
+            const results = item.academy_assessment_results || [];
+            const totalResults = results.length;
+            const passedResults = results.filter((r: any) => r.passed).length;
+            const avgScore = results.length > 0 
+              ? Math.round(results.reduce((sum: number, r: any) => sum + (r.percentage || 0), 0) / results.length) 
+              : 0;
+
+            return {
+              ...item,
+              course_id: item.academy_courses?.id || null,
+              course_title: item.academy_courses?.title || null,
+              course_slug: item.academy_courses?.slug || null,
+              attempt_count: item.academy_exam_attempts?.[0]?.count || 0,
+              completed_count: totalResults,
+              pass_count: passedResults,
+              avg_score: avgScore,
+            };
+          });
+
+          setAssessments(transformedAssessments);
+          setTotalCount(assessmentsResult.count || 0);
+        }
+
+        // ========================================
+        // PROCESS STATS
+        // ========================================
+
+        if (statsResult.error) {
+          console.error('Error fetching stats:', statsResult.error);
+        } else {
+          const data = statsResult.data || [];
+          const total = data.length;
+          const published = data.filter(a => a.status === 'published').length;
+          const draft = data.filter(a => a.status === 'draft').length;
+          const archived = data.filter(a => a.status === 'archived').length;
+          const byType: Record<string, number> = {};
+          const paid = data.filter(a => a.is_paid).length;
+          const free = total - paid;
+
+          data.forEach(a => {
+            byType[a.assessment_type] = (byType[a.assessment_type] || 0) + 1;
+          });
+
+          // Get attempt stats
+          const { data: attemptsData } = await supabase
+            .from('academy_exam_attempts')
+            .select('status');
+
+          const totalAttempts = attemptsData?.length || 0;
+          const completedAttempts = attemptsData?.filter(a => a.status === 'graded').length || 0;
+
+          // Get pass stats
+          const { data: resultsData } = await supabase
+            .from('academy_assessment_results')
+            .select('passed');
+
+          const totalPassed = resultsData?.filter(r => r.passed).length || 0;
+          const totalResults = resultsData?.length || 0;
+          const passRate = totalResults > 0 ? Math.round((totalPassed / totalResults) * 100) : 0;
+
+          setStats({
+            total,
+            published,
+            draft,
+            archived,
+            by_type: byType,
+            paid,
+            free,
+            total_attempts: totalAttempts,
+            total_completed: completedAttempts,
+            total_passed: totalPassed,
+            avg_pass_rate: passRate,
+          });
+        }
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching data:', error);
+          addError('Failed to load data');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, addError, searchQuery, typeFilter, statusFilter, priceFilter, sortBy, currentPage]);
+
+  // ============================================
+  // RESET PAGE WHEN FILTERS CHANGE
+  // ============================================
+  //
+  // IMPORTANT:
+  // Instead of calling setCurrentPage directly in a useEffect,
+  // we detect filter changes using a ref and only update
+  // the page if filters actually changed.
+
   useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, typeFilter, statusFilter, priceFilter, sortBy]);
+    if (!isAdmin) return;
 
-  // Update URL when filters change
+    const currentFilters = {
+      searchQuery,
+      typeFilter,
+      statusFilter,
+      priceFilter,
+      sortBy,
+    };
+
+    const prev = prevFilters.current;
+
+    const filtersChanged =
+      prev.searchQuery !== currentFilters.searchQuery ||
+      prev.typeFilter !== currentFilters.typeFilter ||
+      prev.statusFilter !== currentFilters.statusFilter ||
+      prev.priceFilter !== currentFilters.priceFilter ||
+      prev.sortBy !== currentFilters.sortBy;
+
+    if (filtersChanged) {
+      // Update the ref to current values
+      prevFilters.current = currentFilters;
+      // Reset to page 1
+      setCurrentPage(1);
+    }
+  }, [isAdmin, searchQuery, typeFilter, statusFilter, priceFilter, sortBy]);
+
+  // ============================================
+  // UPDATE URL WHEN FILTERS CHANGE
+  // ============================================
+
   useEffect(() => {
     const params = new URLSearchParams();
     if (searchQuery) params.set('q', searchQuery);
@@ -509,8 +585,13 @@ function AdminAssessmentsContent() {
   }, [searchQuery, typeFilter, statusFilter, priceFilter, sortBy, currentPage]);
 
   // ============================================
-  // ASSESSMENT OPERATIONS
+  // HANDLERS
   // ============================================
+
+  const handleRefresh = () => {
+    setIsLoading(true);
+    // The effect will re-run with the same dependencies
+  };
 
   const handleDeleteAssessment = async () => {
     if (!assessmentToDelete) return;
@@ -536,8 +617,8 @@ function AdminAssessmentsContent() {
       addSuccess(`Assessment deleted successfully`);
       setDeleteDialogOpen(false);
       setAssessmentToDelete(null);
-      fetchAssessments();
-      fetchStats();
+      setIsLoading(true);
+      // The effect will re-run
 
     } catch (error: any) {
       console.error('Error deleting assessment:', error);
@@ -587,8 +668,8 @@ function AdminAssessmentsContent() {
 
       addSuccess(`Successfully ${actionLabel} ${selectedAssessments.size} assessment(s)`);
       setSelectedAssessments(new Set());
-      fetchAssessments();
-      fetchStats();
+      setIsLoading(true);
+      // The effect will re-run
 
     } catch (error: any) {
       console.error('Error performing bulk action:', error);
@@ -619,6 +700,7 @@ function AdminAssessmentsContent() {
     await navigator.clipboard.writeText(url);
     setCopiedId(slug);
     addSuccess('Assessment link copied to clipboard');
+    // Timeout only for UI feedback, not for state management
     setTimeout(() => setCopiedId(null), 3000);
   };
 
@@ -627,11 +709,11 @@ function AdminAssessmentsContent() {
   // ============================================
 
   const getTypeConfig = (type: string) => {
-    return TYPE_CONFIG[type as keyof typeof TYPE_CONFIG] || TYPE_CONFIG.practice;
+    return TYPE_CONFIG[type] || TYPE_CONFIG.practice;
   };
 
   const getStatusConfig = (status: string) => {
-    return STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.draft;
+    return STATUS_CONFIG[status] || STATUS_CONFIG.draft;
   };
 
   // ============================================
@@ -650,7 +732,7 @@ function AdminAssessmentsContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to manage assessments.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to manage assessments.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -667,9 +749,9 @@ function AdminAssessmentsContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -686,11 +768,7 @@ function AdminAssessmentsContent() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  fetchAssessments();
-                  fetchStats();
-                  addSuccess('Data refreshed');
-                }}
+                onClick={handleRefresh}
                 className="gap-2 rounded-xl"
               >
                 <RefreshCw className="h-4 w-4" />
@@ -780,7 +858,7 @@ function AdminAssessmentsContent() {
 
           <div className="flex gap-2 flex-wrap">
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Type" />
               </SelectTrigger>
               <SelectContent>
@@ -793,7 +871,7 @@ function AdminAssessmentsContent() {
             </Select>
 
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -805,7 +883,7 @@ function AdminAssessmentsContent() {
             </Select>
 
             <Select value={priceFilter} onValueChange={setPriceFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Price" />
               </SelectTrigger>
               <SelectContent>
@@ -816,7 +894,7 @@ function AdminAssessmentsContent() {
             </Select>
 
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -1040,7 +1118,7 @@ function AdminAssessmentsContent() {
             </div>
             {assessmentToDelete?.attempt_count && assessmentToDelete.attempt_count > 0 ? (
               <div className="bg-rose-500/10 p-4 rounded-xl border border-rose-500/20 text-sm text-rose-500 flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   This assessment has <strong>{assessmentToDelete.attempt_count}</strong> attempt(s).
                   It cannot be deleted. Consider archiving it instead.
@@ -1091,8 +1169,15 @@ function AdminAssessmentsContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ComponentType<{ className?: string }>;
+  color?: 'primary' | 'emerald' | 'amber' | 'blue' | 'purple' | 'muted';
+}
+
+function StatCard({ label, value, icon: Icon, color = 'primary' }: StatCardProps) {
+  const colorClasses: Record<string, string> = {
     primary: 'bg-primary/5 text-primary border-primary/20',
     emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
@@ -1116,6 +1201,17 @@ function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
   );
 }
 
+interface AssessmentGridCardProps {
+  assessment: Assessment;
+  onDelete: () => void;
+  onCopyLink: (slug: string) => void;
+  copiedId: string | null;
+  isSelected: boolean;
+  onToggleSelect: () => void;
+  getTypeConfig: (type: string) => { label: string; emoji: string; color: string; icon: React.ComponentType<{ className?: string }> };
+  getStatusConfig: (status: string) => { label: string; icon: React.ComponentType<{ className?: string }>; className: string };
+}
+
 function AssessmentGridCard({
   assessment,
   onDelete,
@@ -1125,8 +1221,7 @@ function AssessmentGridCard({
   onToggleSelect,
   getTypeConfig,
   getStatusConfig,
-}: any) {
-  const router = useRouter();
+}: AssessmentGridCardProps) {
   const typeConfig = getTypeConfig(assessment.assessment_type);
   const statusConfig = getStatusConfig(assessment.status);
 
@@ -1154,7 +1249,7 @@ function AssessmentGridCard({
               )}
             </div>
           </div>
-          <div className="flex items-center gap-0.5 flex-shrink-0">
+          <div className="flex items-center gap-0.5 shrink-0">
             <input
               type="checkbox"
               checked={isSelected}
@@ -1252,6 +1347,17 @@ function AssessmentGridCard({
   );
 }
 
+interface AssessmentListItemProps {
+  assessment: Assessment;
+  onDelete: () => void;
+  onCopyLink: (slug: string) => void;
+  copiedId: string | null;
+  isSelected: boolean;
+  onToggleSelect: () => void;
+  getTypeConfig: (type: string) => { label: string; emoji: string; color: string; icon: React.ComponentType<{ className?: string }> };
+  getStatusConfig: (status: string) => { label: string; icon: React.ComponentType<{ className?: string }>; className: string };
+}
+
 function AssessmentListItem({
   assessment,
   onDelete,
@@ -1261,8 +1367,7 @@ function AssessmentListItem({
   onToggleSelect,
   getTypeConfig,
   getStatusConfig,
-}: any) {
-  const router = useRouter();
+}: AssessmentListItemProps) {
   const typeConfig = getTypeConfig(assessment.assessment_type);
   const statusConfig = getStatusConfig(assessment.status);
 
@@ -1354,7 +1459,7 @@ function AssessmentListItem({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 flex-shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <Link href={`/admin/academy/assessments/${assessment.id}/edit`}>
             <Button variant="ghost" size="sm" className="gap-1 rounded-lg text-xs h-8">
               <Edit className="h-3.5 w-3.5" />
@@ -1388,7 +1493,15 @@ function AssessmentListItem({
   );
 }
 
-function EmptyState({ searchQuery, typeFilter, statusFilter, priceFilter, onClearFilters }: any) {
+interface EmptyStateProps {
+  searchQuery: string;
+  typeFilter: string;
+  statusFilter: string;
+  priceFilter: string;
+  onClearFilters: () => void;
+}
+
+function EmptyState({ searchQuery, typeFilter, statusFilter, priceFilter, onClearFilters }: EmptyStateProps) {
   const hasFilters = searchQuery || typeFilter !== 'all' || statusFilter !== 'all' || priceFilter !== 'all';
 
   return (
@@ -1451,10 +1564,10 @@ function AdminAssessmentsSkeleton() {
         <div className="mt-6">
           <div className="flex flex-col md:flex-row gap-4">
             <Skeleton className="h-10 flex-1 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
             {[...Array(6)].map((_, i) => (

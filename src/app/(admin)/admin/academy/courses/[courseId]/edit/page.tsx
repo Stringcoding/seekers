@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   BookOpen,
   ChevronLeft,
@@ -127,6 +128,12 @@ import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
 // TYPES - Aligned with V2 Schema
 // =============================================
 
@@ -229,7 +236,6 @@ function AdminEditCourseContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
   const courseId = params?.courseId as string;
 
   // Form state
@@ -268,63 +274,78 @@ function AdminEditCourseContent() {
   const [testMode, setTestMode] = useState(false);
 
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with proper loading
   // ============================================
-
-  const fetchCourse = useCallback(async () => {
-    if (!courseId || !isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      const { data, error } = await supabase
-        .from('academy_courses')
-        .select('*')
-        .eq('id', courseId)
-        .single();
-
-      if (error || !data) {
-        addError('Course not found');
-        router.push('/admin/academy/courses');
-        return;
-      }
-
-      setFormData({
-        title: data.title || '',
-        slug: data.slug || '',
-        short_description: data.short_description || '',
-        description: data.description || '',
-        thumbnail_url: data.thumbnail_url || '',
-        cover_image_url: data.cover_image_url || '',
-        category: data.category || '',
-        difficulty: data.difficulty || 'beginner',
-        estimated_duration: data.estimated_duration || 60,
-        is_free: data.is_free ?? true,
-        price: data.price || 0,
-        currency: data.currency || 'USD',
-        is_featured: data.is_featured || false,
-        status: data.status || 'draft',
-        instructor: data.instructor || '',
-        instructor_avatar: data.instructor_avatar || '',
-        instructor_bio: data.instructor_bio || '',
-        lemon_squeezy_variant_id: data.lemon_squeezy_variant_id || '',
-        lemon_squeezy_product_id: data.lemon_squeezy_product_id || '',
-        enable_payment: data.lemon_squeezy_variant_id ? true : false,
-      });
-
-      setOriginalSlug(data.slug || '');
-      setShowInstructorFields(!!data.instructor);
-
-    } catch (error: any) {
-      console.error('Error fetching course:', error);
-      addError('Failed to load course data');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [courseId, isAdmin, supabase, addError, router]);
+  //
+  // IMPORTANT:
+  // The component already starts with isLoading = true
+  // so we don't need to set it again in the effect.
 
   useEffect(() => {
-    fetchCourse();
-  }, [fetchCourse]);
+    if (!courseId || !isAdmin) return;
+
+    let cancelled = false;
+
+    const fetchCourse = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('academy_courses')
+          .select('*')
+          .eq('id', courseId)
+          .single();
+
+        if (cancelled) return;
+
+        if (error || !data) {
+          addError('Course not found');
+          router.push('/admin/academy/courses');
+          return;
+        }
+
+        setFormData({
+          title: data.title || '',
+          slug: data.slug || '',
+          short_description: data.short_description || '',
+          description: data.description || '',
+          thumbnail_url: data.thumbnail_url || '',
+          cover_image_url: data.cover_image_url || '',
+          category: data.category || '',
+          difficulty: data.difficulty || 'beginner',
+          estimated_duration: data.estimated_duration || 60,
+          is_free: data.is_free ?? true,
+          price: data.price || 0,
+          currency: data.currency || 'USD',
+          is_featured: data.is_featured || false,
+          status: data.status || 'draft',
+          instructor: data.instructor || '',
+          instructor_avatar: data.instructor_avatar || '',
+          instructor_bio: data.instructor_bio || '',
+          lemon_squeezy_variant_id: data.lemon_squeezy_variant_id || '',
+          lemon_squeezy_product_id: data.lemon_squeezy_product_id || '',
+          enable_payment: data.lemon_squeezy_variant_id ? true : false,
+        });
+
+        setOriginalSlug(data.slug || '');
+        setShowInstructorFields(!!data.instructor);
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching course:', error);
+          addError('Failed to load course data');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchCourse();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, isAdmin, addError, router]);
 
   // ============================================
   // HANDLERS
@@ -343,7 +364,7 @@ function AdminEditCourseContent() {
       }
 
       // Auto-enable payment when price is set
-      if (field === 'price' && value > 0 && !prev.is_free) {
+      if (field === 'price' && typeof value === 'number' && value > 0 && !prev.is_free) {
         newData.enable_payment = true;
       }
 
@@ -453,7 +474,8 @@ function AdminEditCourseContent() {
       addSuccess(`Course "${formData.title}" updated successfully!`);
       
       // Refresh data
-      fetchCourse();
+      setIsLoading(true);
+      // The effect will re-run
 
     } catch (error: any) {
       console.error('Error updating course:', error);
@@ -529,7 +551,7 @@ function AdminEditCourseContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to edit courses.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to edit courses.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -556,9 +578,9 @@ function AdminEditCourseContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -706,7 +728,7 @@ function AdminEditCourseContent() {
                                 type="button"
                                 variant="outline"
                                 size="icon"
-                                className="h-10 w-10 rounded-xl border-border/40 flex-shrink-0"
+                                className="h-10 w-10 rounded-xl border-border/40 shrink-0"
                                 onClick={() => {
                                   const slug = generateSlug(formData.title);
                                   setFormData(prev => ({ ...prev, slug }));
@@ -735,7 +757,7 @@ function AdminEditCourseContent() {
                       placeholder="Brief description of the course (max 200 characters)"
                       value={formData.short_description}
                       onChange={(e) => handleChange('short_description', e.target.value)}
-                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[60px] resize-none"
+                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-15 resize-none"
                       maxLength={200}
                     />
                     <p className="text-xs text-muted-foreground text-right">
@@ -752,7 +774,7 @@ function AdminEditCourseContent() {
                       placeholder="Detailed description of the course, learning objectives, and what students will learn..."
                       value={formData.description}
                       onChange={(e) => handleChange('description', e.target.value)}
-                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[150px]"
+                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-37.5"
                     />
                   </div>
                 </Card>
@@ -797,10 +819,11 @@ function AdminEditCourseContent() {
                     <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                       {formData.thumbnail_url && (
                         <div className="relative aspect-video rounded-xl overflow-hidden border border-border/40 bg-muted/10">
-                          <img
+                          <Image
                             src={formData.thumbnail_url}
                             alt="Thumbnail preview"
-                            className="w-full h-full object-cover"
+                            fill
+                            className="object-cover"
                             onError={(e) => {
                               (e.target as HTMLImageElement).src = '';
                             }}
@@ -810,10 +833,11 @@ function AdminEditCourseContent() {
                       )}
                       {formData.cover_image_url && (
                         <div className="relative aspect-video rounded-xl overflow-hidden border border-border/40 bg-muted/10">
-                          <img
+                          <Image
                             src={formData.cover_image_url}
                             alt="Cover preview"
-                            className="w-full h-full object-cover"
+                            fill
+                            className="object-cover"
                             onError={(e) => {
                               (e.target as HTMLImageElement).src = '';
                             }}
@@ -1146,7 +1170,7 @@ function AdminEditCourseContent() {
                           </div>
 
                           <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 flex items-start gap-2.5">
-                            <Info className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                            <Info className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                             <div className="text-xs text-muted-foreground">
                               <p className="font-medium text-amber-500">⚠️ Important</p>
                               <p className="leading-relaxed mt-0.5">
@@ -1194,7 +1218,7 @@ function AdminEditCourseContent() {
 
                     {formData.is_free && (
                       <div className="bg-emerald-500/5 p-4 rounded-xl border border-emerald-500/20 flex items-start gap-2.5">
-                        <Shield className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                        <Shield className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
                         <div className="text-xs text-muted-foreground">
                           <p className="font-medium text-emerald-500">Free Course</p>
                           <p className="leading-relaxed mt-0.5">
@@ -1263,7 +1287,7 @@ function AdminEditCourseContent() {
                           placeholder="Brief biography of the instructor..."
                           value={formData.instructor_bio}
                           onChange={(e) => handleChange('instructor_bio', e.target.value)}
-                          className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[100px]"
+                          className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-25"
                         />
                       </div>
                     </div>
@@ -1377,9 +1401,15 @@ function AdminEditCourseContent() {
 
             {formData.instructor && (
               <div className="flex items-center gap-3 p-3 bg-muted/20 rounded-xl border border-border/30">
-                <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 overflow-hidden">
+                <div className="h-10 w-10 rounded-full bg-linear-to-br from-primary/20 to-primary/5 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 overflow-hidden">
                   {formData.instructor_avatar ? (
-                    <img src={formData.instructor_avatar} alt={formData.instructor} className="h-full w-full object-cover" />
+                    <Image
+                      src={formData.instructor_avatar}
+                      alt={formData.instructor}
+                      width={40}
+                      height={40}
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     getInitials(formData.instructor)
                   )}
@@ -1420,7 +1450,7 @@ function AdminEditCourseContent() {
               Delete Course
             </DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{formData.title}"?
+              Are you sure you want to delete &quot;{formData.title}&quot;?
             </DialogDescription>
           </DialogHeader>
 
@@ -1436,7 +1466,7 @@ function AdminEditCourseContent() {
             </div>
             {!formData.is_free && formData.price > 0 && (
               <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 text-xs text-amber-500 flex items-start gap-2">
-                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   <strong>Note:</strong> This is a paid course. Deleting it will remove all payment configurations.
                   Consider archiving instead if you want to preserve data.

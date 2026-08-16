@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -137,6 +137,12 @@ import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
 // TYPES - Aligned with V2 Schema
 // =============================================
 
@@ -228,7 +234,6 @@ function AdminCreateAssessmentContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user, isAdmin } = useAuth();
-  const supabase = createClient();
 
   // Form state
   const [formData, setFormData] = useState<AssessmentFormData>({
@@ -264,34 +269,49 @@ function AdminCreateAssessmentContent() {
   const [activeTab, setActiveTab] = useState<'basic' | 'settings' | 'payment'>('basic');
 
   // ============================================
-  // FETCH DATA
+  // FETCH DATA - Single effect with proper loading
   // ============================================
-
-  const fetchData = useCallback(async () => {
-    if (!isAdmin) return;
-    setIsLoading(true);
-
-    try {
-      const { data, error } = await supabase
-        .from('academy_courses')
-        .select('id, title, slug')
-        .eq('status', 'published')
-        .order('title', { ascending: true });
-
-      if (error) throw error;
-      setCourses(data || []);
-
-    } catch (error: any) {
-      console.error('Error fetching courses:', error);
-      addError('Failed to load courses');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAdmin, supabase, addError]);
+  //
+  // IMPORTANT:
+  // The component already starts with isLoading = true
+  // so we don't need to set it again in the effect.
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    const fetchCourses = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('academy_courses')
+          .select('id, title, slug')
+          .eq('status', 'published')
+          .order('title', { ascending: true });
+
+        if (cancelled) return;
+
+        if (error) throw error;
+        setCourses(data || []);
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching courses:', error);
+          addError('Failed to load courses');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchCourses();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, addError]);
 
   // ============================================
   // HANDLERS
@@ -452,7 +472,7 @@ function AdminCreateAssessmentContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to create assessments.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to create assessments.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -477,9 +497,9 @@ function AdminCreateAssessmentContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -622,7 +642,7 @@ function AdminCreateAssessmentContent() {
                 placeholder="Describe the assessment, what it covers, and who should take it..."
                 value={formData.description}
                 onChange={(e) => handleChange('description', e.target.value)}
-                className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[100px]"
+                className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-25"
               />
             </div>
 
