@@ -2035,3 +2035,7 @@ function OneTimeGigsContent() {
   );
 }
 
+// =============================================
+// DEFAULT EXPORT - REQUIRED FOR NEXT.JS PAGE
+// =============================================
+export default OneTimeGigsContent;
