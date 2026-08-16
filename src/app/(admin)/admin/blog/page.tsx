@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -63,8 +63,13 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-// ✅ ADDED: Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT (Stable - outside component)
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // TYPES
@@ -84,7 +89,7 @@ interface BlogPost {
   published_at: string | null;
   created_at: string;
   updated_at: string;
-  deleted_at: string | null;  // ✅ ADDED for soft delete
+  deleted_at: string | null;
   tags: string[];
   category: string;
   meta_description: string | null;
@@ -152,7 +157,6 @@ function AdminBlogContent() {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
 
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -175,16 +179,19 @@ function AdminBlogContent() {
   const [postToDelete, setPostToDelete] = useState<BlogPost | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
 
-  // Check admin access
-  useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push('/');
-      addError('Access denied. Admin privileges required.');
-    }
-  }, [user, authLoading, isAdmin, router, addError]);
+  // ============================================
+  // DERIVED VALUES
+  // ============================================
+
+  const filterKey = useMemo(() => {
+    return JSON.stringify({
+      searchQuery,
+      filters,
+    });
+  }, [searchQuery, filters]);
 
   // ============================================
-  // FETCH BLOG POSTS
+  // FETCH BLOG POSTS (Defined BEFORE useEffect)
   // ============================================
 
   const fetchPosts = useCallback(async () => {
@@ -203,9 +210,8 @@ function AdminBlogContent() {
           )
         `, { count: 'exact' })
         .eq('post_type', 'blog')
-        .is('deleted_at', null);  // ✅ Soft delete filter
+        .is('deleted_at', null);
 
-      // Apply search
       if (searchQuery) {
         query = query.or(
           `title.ilike.%${searchQuery}%,` +
@@ -215,17 +221,14 @@ function AdminBlogContent() {
         );
       }
 
-      // Apply status filter
       if (filters.status !== 'all') {
         query = query.eq('is_published', filters.status === 'published');
       }
 
-      // Apply category filter
       if (filters.category !== 'all') {
         query = query.contains('tags', [filters.category]);
       }
 
-      // Apply date range
       if (filters.dateRange !== 'all') {
         const now = new Date();
         let date = new Date();
@@ -245,7 +248,6 @@ function AdminBlogContent() {
         }
       }
 
-      // Apply sorting
       switch (filters.sort) {
         case 'newest':
           query = query.order('created_at', { ascending: false });
@@ -263,7 +265,6 @@ function AdminBlogContent() {
           query = query.order('created_at', { ascending: false });
       }
 
-      // Apply pagination
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
       const to = from + ITEMS_PER_PAGE - 1;
       query = query.range(from, to);
@@ -272,7 +273,6 @@ function AdminBlogContent() {
 
       if (error) throw error;
 
-      // Transform posts with author data
       const transformedPosts: BlogPost[] = (data || []).map((post: any) => {
         const profile = post.profiles || {};
         return {
@@ -294,7 +294,7 @@ function AdminBlogContent() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [isAdmin, supabase, addError, searchQuery, filters, currentPage]);
+  }, [isAdmin, addError, searchQuery, filters, currentPage]);
 
   // ============================================
   // FETCH STATS
@@ -308,7 +308,7 @@ function AdminBlogContent() {
         .from('blog_posts')
         .select('is_published, views, tags')
         .eq('post_type', 'blog')
-        .is('deleted_at', null);  // ✅ Soft delete filter
+        .is('deleted_at', null);
 
       if (error) throw error;
 
@@ -317,17 +317,14 @@ function AdminBlogContent() {
       const draft = data.filter(p => !p.is_published).length;
       const total_views = data.reduce((sum, p) => sum + (p.views || 0), 0);
 
-      // Get comment count
       const { count: total_comments } = await supabase
         .from('blog_comments')
         .select('*', { count: 'exact', head: true });
 
-      // Get like count
       const { count: total_likes } = await supabase
         .from('blog_likes')
         .select('*', { count: 'exact', head: true });
 
-      // Get category count from tags
       const categories = new Set<string>();
       data.forEach(post => {
         if (post.tags && Array.isArray(post.tags)) {
@@ -348,19 +345,40 @@ function AdminBlogContent() {
     } catch (error) {
       console.error('Error fetching stats:', error);
     }
-  }, [isAdmin, supabase]);
+  }, [isAdmin]);
+
+  // ============================================
+  // EFFECTS
+  // ============================================
+
+  // Check admin access
+  useEffect(() => {
+    if (!authLoading && !isAdmin) {
+      router.push('/');
+      addError('Access denied. Admin privileges required.');
+    }
+  }, [user, authLoading, isAdmin, router, addError]);
+
+  // ✅ FIXED: Use refs to track initial load and filter changes
+  const hasLoadedRef = useRef(false);
+  const prevFilterKeyRef = useRef('');
 
   useEffect(() => {
-    if (isAdmin) {
+    if (!isAdmin) return;
+
+    // Reset page if filters changed (and not first run)
+    if (prevFilterKeyRef.current !== filterKey && prevFilterKeyRef.current !== '') {
+      setCurrentPage(1);
+    }
+    prevFilterKeyRef.current = filterKey;
+
+    // Fetch data only on initial load or after refresh
+    if (!hasLoadedRef.current) {
+      hasLoadedRef.current = true;
       fetchPosts();
       fetchStats();
     }
-  }, [isAdmin, fetchPosts, fetchStats]);
-
-  // Reset page on filter change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, filters]);
+  }, [isAdmin, filterKey, fetchPosts, fetchStats]);
 
   // ============================================
   // BULK ACTIONS
@@ -382,7 +400,6 @@ function AdminBlogContent() {
     );
   };
 
-  // ✅ FIXED: Bulk delete with soft delete
   const handleBulkAction = async (action: 'publish' | 'unpublish' | 'delete') => {
     if (selectedPosts.length === 0) return;
 
@@ -400,7 +417,6 @@ function AdminBlogContent() {
 
     try {
       if (action === 'delete') {
-        // ✅ SOFT DELETE - Set deleted_at timestamp
         const { error } = await supabase
           .from('blog_posts')
           .update({
@@ -422,7 +438,6 @@ function AdminBlogContent() {
         if (error) throw error;
       }
 
-      // ✅ Force refresh after bulk action
       await fetchPosts();
       await fetchStats();
       setSelectedPosts([]);
@@ -436,7 +451,7 @@ function AdminBlogContent() {
   };
 
   // ============================================
-  // DELETE POST - ✅ FIXED with soft delete
+  // DELETE POST - Soft delete
   // ============================================
 
   const handleDeletePost = async () => {
@@ -445,7 +460,6 @@ function AdminBlogContent() {
     setIsDeleting(true);
 
     try {
-      // ✅ SOFT DELETE - Set deleted_at timestamp
       const { error } = await supabase
         .from('blog_posts')
         .update({
@@ -455,12 +469,8 @@ function AdminBlogContent() {
 
       if (error) throw error;
 
-      // ✅ Remove from local state
       setPosts(prev => prev.filter(p => p.id !== postToDelete.id));
-      
-      // ✅ Update stats
       await fetchStats();
-      
       addSuccess('Post moved to trash successfully');
       setDeleteDialogOpen(false);
       setPostToDelete(null);
@@ -545,10 +555,10 @@ function AdminBlogContent() {
   };
 
   // ============================================
-  // GET STATUS BADGE
+  // UI HELPERS (useCallback for purity)
   // ============================================
 
-  const getStatusBadge = (isPublished: boolean) => {
+  const getStatusBadge = useCallback((isPublished: boolean) => {
     return isPublished ? (
       <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
         <Check className="h-3 w-3 mr-1" />
@@ -560,14 +570,11 @@ function AdminBlogContent() {
         Draft
       </Badge>
     );
-  };
+  }, []);
 
-  // ============================================
-  // GET TIME AGO
-  // ============================================
-
-  const getTimeAgo = (dateString: string) => {
-    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
+  const getTimeAgo = useCallback((dateString: string) => {
+    const now = new Date();
+    const diff = Math.floor((now.getTime() - new Date(dateString).getTime()) / (1000 * 60));
     if (diff < 60) return `${diff}m ago`;
     if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
     if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
@@ -576,7 +583,7 @@ function AdminBlogContent() {
       day: 'numeric',
       year: 'numeric',
     });
-  };
+  }, []);
 
   const totalFilters = (filters.status !== 'all' ? 1 : 0) +
     (filters.category !== 'all' ? 1 : 0) +
@@ -636,6 +643,7 @@ function AdminBlogContent() {
             size="sm"
             onClick={() => {
               setIsRefreshing(true);
+              hasLoadedRef.current = true;
               fetchPosts();
               fetchStats();
               addSuccess('Blog posts refreshed');
@@ -755,7 +763,7 @@ function AdminBlogContent() {
               value={filters.sort}
               onValueChange={(value) => setFilters(prev => ({ ...prev, sort: value }))}
             >
-              <SelectTrigger className="h-10 w-[150px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-37.5 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -1206,13 +1214,13 @@ function AdminBlogContent() {
         </div>
       )}
 
-      {/* ✅ FIXED: Delete Confirmation Dialog - Updated message */}
+      {/* Delete Confirmation Dialog */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Move to Trash</DialogTitle>
             <DialogDescription>
-              Are you sure you want to move "{postToDelete?.title}" to trash? 
+              Are you sure you want to move &quot;{postToDelete?.title}&quot; to trash?
               You can restore it later from the trash section.
             </DialogDescription>
           </DialogHeader>

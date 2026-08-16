@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -47,6 +47,12 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import ErrorBoundary from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT (Stable - outside component)
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // TYPES
@@ -124,8 +130,8 @@ function AdminReferralsPageContent() {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
 
+  // State
   const [referrals, setReferrals] = useState<ReferralCode[]>([]);
   const [stats, setStats] = useState<Stats>({
     totalClicks: 0,
@@ -160,22 +166,12 @@ function AdminReferralsPageContent() {
   });
   const [errors, setErrors] = useState<FormErrors>({});
 
-  // Check admin access
-  useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push('/');
-      addError('Access denied. Admin privileges required.');
-    }
-  }, [user, authLoading, isAdmin, router, addError]);
-
   // ============================================
-  // FETCH DATA
+  // DATA FETCHING FUNCTIONS (with useCallback)
   // ============================================
 
-  const fetchReferrals = async () => {
+  const fetchReferrals = useCallback(async () => {
     if (!isAdmin) return;
-
-    setIsLoading(true);
 
     try {
       let query = supabase
@@ -207,16 +203,11 @@ function AdminReferralsPageContent() {
     } catch (error: any) {
       console.error('Error fetching referral codes:', error);
       addError('Failed to load referral codes');
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
     }
-  };
+  }, [isAdmin, searchQuery, statusFilter, addError]);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     if (!isAdmin) return;
-
-    setIsLoadingStats(true);
 
     try {
       // Fetch clicks count
@@ -253,21 +244,66 @@ function AdminReferralsPageContent() {
     } catch (error: any) {
       console.error('Error fetching stats:', error);
       addError('Failed to load statistics');
-    } finally {
-      setIsLoadingStats(false);
     }
-  };
+  }, [isAdmin, addError]);
+
+  // ============================================
+  // SINGLE UNIFIED DATA LOADING EFFECT
+  // ============================================
 
   useEffect(() => {
-    if (isAdmin) {
-      fetchReferrals();
-      fetchStats();
+    // Check admin access first
+    if (!authLoading && !isAdmin) {
+      router.push('/');
+      addError('Access denied. Admin privileges required.');
+      return;
     }
-  }, [isAdmin]);
 
-  // Reset search on filter change
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    const loadData = async () => {
+      try {
+        // Fetch both datasets in parallel
+        await Promise.all([
+          fetchReferrals(),
+          fetchStats(),
+        ]);
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Error loading referral data:', error);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+          setIsLoadingStats(false);
+          setIsRefreshing(false);
+        }
+      }
+    };
+
+    loadData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, authLoading, router, addError, fetchReferrals, fetchStats]);
+
+  // ============================================
+  // DERIVED VALUES (useMemo instead of effect)
+  // ============================================
+
+  // Reset search when filter changes - using useMemo to track filter change
+  const previousFilterRef = React.useRef(statusFilter);
+  
+  // Use useEffect with controlled reset - this is a legitimate side effect
+  // because it's responding to a user action (filter change) not a data fetch
   useEffect(() => {
-    setSearchQuery('');
+    if (previousFilterRef.current !== statusFilter) {
+      setSearchQuery('');
+      previousFilterRef.current = statusFilter;
+    }
   }, [statusFilter]);
 
   // ============================================
@@ -397,8 +433,18 @@ function AdminReferralsPageContent() {
       setSelectedReferral(null);
       setErrors({});
       setHasChanges(false);
-      fetchReferrals();
-      fetchStats();
+      
+      // Refresh data after successful save
+      setIsLoading(true);
+      setIsLoadingStats(true);
+      
+      const [refsResult, statsResult] = await Promise.all([
+        fetchReferrals(),
+        fetchStats(),
+      ]);
+      
+      setIsLoading(false);
+      setIsLoadingStats(false);
     } catch (error: any) {
       console.error('Error saving referral code:', error);
       addError(error.message || 'Failed to save referral code');
@@ -415,7 +461,9 @@ function AdminReferralsPageContent() {
       if (error) throw error;
 
       setReferrals(referrals.filter(r => r.id !== id));
-      fetchStats();
+      
+      // Refresh stats after deletion
+      await fetchStats();
       addSuccess('Referral code deleted successfully.');
     } catch (error: any) {
       console.error('Error deleting referral code:', error);
@@ -440,8 +488,23 @@ function AdminReferralsPageContent() {
     );
   };
 
+  // Refresh handler
+  const handleRefresh = useCallback(() => {
+    setIsRefreshing(true);
+    Promise.all([fetchReferrals(), fetchStats()])
+      .then(() => {
+        addSuccess('Referrals refreshed');
+      })
+      .catch(() => {
+        addError('Failed to refresh');
+      })
+      .finally(() => {
+        setIsRefreshing(false);
+      });
+  }, [fetchReferrals, fetchStats, addSuccess, addError]);
+
   // ============================================
-  // LOADING STATE
+  // RENDER
   // ============================================
 
   if (isLoading || authLoading) {
@@ -491,12 +554,7 @@ function AdminReferralsPageContent() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              setIsRefreshing(true);
-              fetchReferrals();
-              fetchStats();
-              addSuccess('Referrals refreshed');
-            }}
+            onClick={handleRefresh}
             disabled={isRefreshing}
             className="gap-2"
           >
@@ -599,7 +657,7 @@ function AdminReferralsPageContent() {
 
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-full sm:w-[180px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-full sm:w-45 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>

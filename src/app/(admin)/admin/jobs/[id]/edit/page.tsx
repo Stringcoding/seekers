@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -103,6 +103,12 @@ import { createClient } from '@/lib/supabase/client';
 import { getCountryName, getCountryFlag, getCountrySlug } from '@/lib/utils/country';
 import { COUNTRIES as SUPPORTED_COUNTRIES } from '@/lib/constants/countries';
 import ErrorBoundary from '@/components/shared/error-boundary';
+
+// ============================================
+// SUPABASE CLIENT (Stable - outside component)
+// ============================================
+
+const supabase = createClient();
 
 // ============================================
 // TYPES - MATCHING YOUR EXACT SCHEMA
@@ -257,8 +263,8 @@ const DURATION_OPTIONS = [
 const EDUCATION_LEVELS = [
   { value: 'high-school', label: 'High School' },
   { value: 'associate', label: 'Associate Degree' },
-  { value: 'bachelor', label: "Bachelor's Degree" },
-  { value: 'master', label: "Master's Degree" },
+  { value: 'bachelor', label: 'Bachelor&apos;s Degree' },
+  { value: 'master', label: 'Master&apos;s Degree' },
   { value: 'phd', label: 'PhD' },
   { value: 'none', label: 'No Formal Education Required' },
 ];
@@ -327,7 +333,6 @@ function EditJobPageContent() {
   const jobId = params.id as string;
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
 
   const [companies, setCompanies] = useState<Company[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -343,8 +348,6 @@ function EditJobPageContent() {
   const [activeTab, setActiveTab] = useState('basic');
   const [originalJob, setOriginalJob] = useState<JobFormData | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [formProgress, setFormProgress] = useState(0);
-  const [isDirty, setIsDirty] = useState(false);
 
   const [formData, setFormData] = useState<JobFormData>({
     title: '',
@@ -388,22 +391,11 @@ function EditJobPageContent() {
     interview_process: '',
   });
 
-  // Check admin access
-  useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push('/');
-      addError('Access denied. Admin privileges required.');
-    }
-  }, [user, authLoading, isAdmin, router, addError]);
+  // ============================================
+  // DERIVED VALUES (useMemo instead of state in effect)
+  // ============================================
 
-  // Fetch job data, companies, and categories
-  useEffect(() => {
-    if (!isAdmin || !jobId) return;
-    fetchData();
-  }, [isAdmin, jobId]);
-
-  // Calculate form progress
-  useEffect(() => {
+  const formProgress = useMemo(() => {
     const requiredFields = [
       formData.title,
       formData.slug,
@@ -412,33 +404,20 @@ function EditJobPageContent() {
       formData.employment_type,
     ];
     const filledCount = requiredFields.filter(f => f && f.trim && f.trim().length > 0).length;
-    const progress = Math.round((filledCount / requiredFields.length) * 100);
-    setFormProgress(progress);
+    return Math.round((filledCount / requiredFields.length) * 100);
+  }, [formData.title, formData.slug, formData.company_id, formData.description, formData.employment_type]);
 
-    if (originalJob) {
-      const isDirty = JSON.stringify(formData) !== JSON.stringify(originalJob);
-      setIsDirty(isDirty);
-    }
+  const isDirty = useMemo(() => {
+    if (!originalJob) return false;
+    return JSON.stringify(formData) !== JSON.stringify(originalJob);
   }, [formData, originalJob]);
 
   // ============================================
-  // UNSAVED CHANGES WARNING
+  // FETCH DATA - ✅ FIXED: Removed redundant setIsLoading(true)
   // ============================================
 
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isDirty) {
-        e.preventDefault();
-        e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [isDirty]);
-
-  const fetchData = async () => {
-    setIsLoading(true);
+  const fetchData = useCallback(async () => {
+    // ✅ REMOVED: setIsLoading(true); - isLoading already starts as true
     try {
       // Fetch job data
       const { data: jobData, error: jobError } = await supabase
@@ -488,7 +467,7 @@ function EditJobPageContent() {
       if (categoriesError) throw categoriesError;
       setCategories(categoriesData || []);
 
-      // ✅ Populate form data with country fields
+      // Populate form data with country fields
       const populatedData: JobFormData = {
         title: jobData.title || '',
         slug: jobData.slug || '',
@@ -541,7 +520,48 @@ function EditJobPageContent() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [jobId, addError, router]);
+
+  // ============================================
+  // EFFECTS
+  // ============================================
+
+  // Check admin access
+  useEffect(() => {
+    if (!authLoading && !isAdmin) {
+      router.push('/');
+      addError('Access denied. Admin privileges required.');
+    }
+  }, [user, authLoading, isAdmin, router, addError]);
+
+  // ✅ FIXED: Use a ref to track initial load
+  const hasLoadedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isAdmin || !jobId || hasLoadedRef.current) return;
+    hasLoadedRef.current = true;
+    fetchData();
+  }, [isAdmin, jobId, fetchData]);
+
+  // ============================================
+  // UNSAVED CHANGES WARNING
+  // ============================================
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty) {
+        e.preventDefault();
+        e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
+  // ============================================
+  // FORM HANDLING
+  // ============================================
 
   const handleFormChange = (field: keyof JobFormData, value: any) => {
     setFormData(prev => {
@@ -621,6 +641,10 @@ function EditJobPageContent() {
     setShowHelp(prev => ({ ...prev, [field]: !prev[field] }));
   };
 
+  // ============================================
+  // VALIDATION
+  // ============================================
+
   const validateForm = () => {
     const errors: Record<string, string> = {};
 
@@ -666,6 +690,10 @@ function EditJobPageContent() {
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
+
+  // ============================================
+  // SUBMIT JOB
+  // ============================================
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -805,6 +833,10 @@ function EditJobPageContent() {
     }
   };
 
+  // ============================================
+  // UI HELPERS
+  // ============================================
+
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
       'published': 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
@@ -829,7 +861,10 @@ function EditJobPageContent() {
   const featuredCategories = categories.filter(c => c.is_featured);
   const otherCategories = categories.filter(c => !c.is_featured);
 
-  // Loading state
+  // ============================================
+  // LOADING STATE
+  // ============================================
+
   if (isLoading || authLoading) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-6xl">
@@ -857,7 +892,10 @@ function EditJobPageContent() {
     );
   }
 
-  // Not admin
+  // ============================================
+  // NOT ADMIN
+  // ============================================
+
   if (!isAdmin) {
     return (
       <div className="container mx-auto px-4 py-16 text-center max-w-md">
@@ -882,13 +920,17 @@ function EditJobPageContent() {
   // Get country options
   const countryOptions = SUPPORTED_COUNTRIES.map(c => c.code);
 
+  // ============================================
+  // RENDER
+  // ============================================
+
   return (
     <TooltipProvider>
       <div className="relative min-h-screen p-4 md:p-8">
         <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/10 blur-[120px] rounded-full" />
-          <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/10 blur-[100px] rounded-full" />
-          <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/10 blur-[120px] rounded-full" />
+          <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/10 blur-[100px] rounded-full" />
+          <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
         </div>
 
         <div className="max-w-6xl mx-auto space-y-8">
@@ -952,8 +994,8 @@ function EditJobPageContent() {
               className={cn(
                 "h-full transition-all duration-500 rounded-full",
                 formProgress === 100
-                  ? "bg-gradient-to-r from-emerald-500 to-emerald-400"
-                  : "bg-gradient-to-r from-primary to-primary/70"
+                  ? "bg-linear-to-r from-emerald-500 to-emerald-400"
+                  : "bg-linear-to-r from-primary to-primary/70"
               )}
               style={{ width: `${formProgress}%` }}
             />
@@ -1011,7 +1053,7 @@ function EditJobPageContent() {
                   )}
                 </div>
 
-                {/* ✅ Country Eligibility Preview */}
+                {/* Country Eligibility Preview */}
                 <div>
                   <p className="text-sm text-muted-foreground">Country Eligibility</p>
                   <div className="flex flex-wrap gap-2 mt-1">
@@ -1245,7 +1287,7 @@ function EditJobPageContent() {
                             value={formData.description}
                             onChange={(e) => handleFormChange('description', e.target.value)}
                             className={cn(
-                              'mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[150px]',
+                              'mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-37.5',
                               formErrors.description && 'border-destructive'
                             )}
                             placeholder="Detailed description of the job..."
@@ -1268,8 +1310,8 @@ function EditJobPageContent() {
                           <Textarea
                             value={formData.requirements}
                             onChange={(e) => handleFormChange('requirements', e.target.value)}
-                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[100px]"
-                            placeholder="• Bachelor's degree in Computer Science..."
+                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-25"
+                            placeholder="• Bachelor&apos;s degree in Computer Science..."
                           />
                         </div>
 
@@ -1280,7 +1322,7 @@ function EditJobPageContent() {
                           <Textarea
                             value={formData.responsibilities}
                             onChange={(e) => handleFormChange('responsibilities', e.target.value)}
-                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[100px]"
+                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-25"
                             placeholder="• Evaluate LLM outputs for accuracy..."
                           />
                         </div>
@@ -1292,7 +1334,7 @@ function EditJobPageContent() {
                           <Textarea
                             value={formData.benefits}
                             onChange={(e) => handleFormChange('benefits', e.target.value)}
-                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[80px]"
+                            className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-20"
                             placeholder="• Competitive hourly rate..."
                           />
                         </div>
@@ -1470,7 +1512,7 @@ function EditJobPageContent() {
                           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             Required Skills
                           </label>
-                          <div className="flex flex-wrap gap-1.5 mt-2 p-3 rounded-xl bg-muted/20 border border-border/50 min-h-[40px]">
+                          <div className="flex flex-wrap gap-1.5 mt-2 p-3 rounded-xl bg-muted/20 border border-border/50 min-h-10 items-center">
                             {formData.required_skills.map((skill) => (
                               <span
                                 key={skill}
@@ -1619,7 +1661,7 @@ function EditJobPageContent() {
                         </div>
                       </Card>
 
-                      {/* ✅ Country Eligibility Card */}
+                      {/* Country Eligibility Card */}
                       <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
                         <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                           <Globe className="h-5 w-5 text-primary" />
@@ -1656,7 +1698,7 @@ function EditJobPageContent() {
                             />
                             <span className="text-sm font-semibold flex items-center gap-2">
                               <AlertCircle className="h-4 w-4 text-amber-500" />
-                              Eligibility Unknown - We don't have country data for this job
+                              Eligibility Unknown - We don&apos;t have country data for this job
                             </span>
                           </label>
 
@@ -1672,7 +1714,7 @@ function EditJobPageContent() {
                                   {formErrors.countries}
                                 </p>
                               )}
-                              <div className="flex flex-wrap gap-2 p-4 rounded-2xl bg-background/60 border border-white/10 min-h-[60px] items-center">
+                              <div className="flex flex-wrap gap-2 p-4 rounded-2xl bg-background/60 border border-white/10 min-h-15 items-center">
                                 {formData.countries.map((country) => (
                                   <span
                                     key={country}
@@ -2046,7 +2088,7 @@ function EditJobPageContent() {
                         <Textarea
                           value={formData.interview_process}
                           onChange={(e) => handleFormChange('interview_process', e.target.value)}
-                          className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-[150px]"
+                          className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-37.5"
                           placeholder="1. Initial screening call
 2. Technical assessment
 3. Team interview
@@ -2103,7 +2145,7 @@ function EditJobPageContent() {
                   <Button
                     type="submit"
                     disabled={isSubmitting || !isDirty}
-                    className="gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/90 shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all"
+                    className="gap-2 rounded-xl bg-linear-to-r from-primary to-primary/90 shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all"
                   >
                     {isSubmitting ? (
                       <>

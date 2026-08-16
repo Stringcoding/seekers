@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -11,7 +12,7 @@ import {
   Plus,
   X,
   Loader2,
-  Image,
+  Image as ImageIcon,
   Calendar,
   Tag,
   User,
@@ -48,6 +49,12 @@ import { useAuth } from '@/providers/auth-provider';
 import ErrorBoundary from '@/components/shared/error-boundary';
 
 // =============================================
+// SUPABASE CLIENT (Stable - outside component)
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
 // TYPES
 // =============================================
 
@@ -81,7 +88,6 @@ interface BlogCategory {
 // CONSTANTS
 // =============================================
 
-// ✅ Only keep TAG_OPTIONS (these are tags, not categories)
 const TAG_OPTIONS: TagOption[] = [
   { value: 'AI Training', label: 'AI Training' },
   { value: 'RLHF', label: 'RLHF' },
@@ -113,7 +119,7 @@ function AdminCreateBlogPostContent() {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState<FormData>({
@@ -130,7 +136,6 @@ function AdminCreateBlogPostContent() {
     published_at: null,
   });
 
-  // ✅ NEW: State for categories from database
   const [blogCategories, setBlogCategories] = useState<BlogCategory[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(true);
 
@@ -147,16 +152,8 @@ function AdminCreateBlogPostContent() {
   const [showPreview, setShowPreview] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
-  // Check admin access
-  useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push('/');
-      addError('Access denied. Admin privileges required.');
-    }
-  }, [user, authLoading, isAdmin, router, addError]);
-
   // ============================================
-  // FETCH CATEGORIES FROM DATABASE
+  // FETCH CATEGORIES (Defined with useCallback)
   // ============================================
 
   const fetchCategories = useCallback(async () => {
@@ -175,7 +172,6 @@ function AdminCreateBlogPostContent() {
 
       setBlogCategories(data || []);
 
-      // ✅ Set default category if none selected and categories exist
       if (data && data.length > 0 && !formData.category) {
         setFormData(prev => ({ ...prev, category: data[0].name }));
       }
@@ -186,11 +182,26 @@ function AdminCreateBlogPostContent() {
     } finally {
       setIsLoadingCategories(false);
     }
-  }, [isAdmin, supabase, addError, formData.category]);
+  }, [isAdmin, addError, formData.category]);
 
-  // Fetch categories on mount
+  // ============================================
+  // EFFECTS
+  // ============================================
+
+  // Check admin access
   useEffect(() => {
-    if (isAdmin) {
+    if (!authLoading && !isAdmin) {
+      router.push('/');
+      addError('Access denied. Admin privileges required.');
+    }
+  }, [user, authLoading, isAdmin, router, addError]);
+
+  // ✅ FIXED: Use ref to track initial load for categories
+  const hasLoadedRef = useRef(false);
+
+  useEffect(() => {
+    if (isAdmin && !hasLoadedRef.current) {
+      hasLoadedRef.current = true;
       fetchCategories();
     }
   }, [isAdmin, fetchCategories]);
@@ -204,7 +215,6 @@ function AdminCreateBlogPostContent() {
 
     setIsGeneratingSlug(true);
 
-    // Generate slug from title
     const slug = formData.title
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, '')
@@ -245,7 +255,6 @@ function AdminCreateBlogPostContent() {
     }
 
     if (name === 'title') {
-      // If slug hasn't been manually edited, auto-generate
       if (!formData.slug || formData.slug === '') {
         generateSlug();
       }
@@ -304,14 +313,12 @@ function AdminCreateBlogPostContent() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       addError('Please upload a valid image file (JPEG, PNG, WebP, GIF, AVIF)');
       e.target.value = '';
       return;
     }
 
-    // Validate file extension
     const fileExt = '.' + file.name.split('.').pop()?.toLowerCase();
     if (!ALLOWED_IMAGE_EXTENSIONS.includes(fileExt)) {
       addError('Invalid file extension. Please upload a valid image.');
@@ -319,14 +326,12 @@ function AdminCreateBlogPostContent() {
       return;
     }
 
-    // Validate file size
     if (file.size > MAX_FILE_SIZE) {
       addError(`Image size must be less than ${MAX_FILE_SIZE / 1024 / 1024}MB`);
       e.target.value = '';
       return;
     }
 
-    // Sanitize filename (remove special characters)
     const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.\-]/g, '');
     const sanitizedFile = new File([file], sanitizedFileName, { type: file.type });
 
@@ -345,28 +350,6 @@ function AdminCreateBlogPostContent() {
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
-  };
-
-  // ============================================
-  // UPLOAD IMAGE TO SUPABASE STORAGE
-  // ============================================
-
-  const uploadImage = async (file: File): Promise<string> => {
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-    const filePath = `blog/${fileName}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from('blog-images')
-      .upload(filePath, file);
-
-    if (uploadError) throw uploadError;
-
-    const { data: urlData } = supabase.storage
-      .from('blog-images')
-      .getPublicUrl(filePath);
-
-    return urlData.publicUrl;
   };
 
   // ============================================
@@ -410,7 +393,6 @@ function AdminCreateBlogPostContent() {
   // ============================================
 
   const savePost = async (publish: boolean = false) => {
-    // Validate user authentication
     if (!user?.id) {
       addError('You must be logged in to create a post.');
       return;
@@ -430,7 +412,6 @@ function AdminCreateBlogPostContent() {
     let coverImageUrl = formData.cover_image;
 
     try {
-      // Upload cover image if changed
       if (coverImageFile) {
         setIsUploadingImage(true);
         const fileExt = coverImageFile.name.split('.').pop();
@@ -451,7 +432,6 @@ function AdminCreateBlogPostContent() {
         setIsUploadingImage(false);
       }
 
-      // Check if slug already exists - using maybeSingle() to avoid throwing error
       const { data: existingPost } = await supabase
         .from('blog_posts')
         .select('slug')
@@ -460,7 +440,6 @@ function AdminCreateBlogPostContent() {
 
       if (existingPost) {
         addError('A post with this slug already exists. Please change the slug.');
-        // Clean up uploaded image if it exists
         if (uploadedFilePath) {
           await supabase.storage.from('blog-images').remove([uploadedFilePath]);
         }
@@ -469,7 +448,6 @@ function AdminCreateBlogPostContent() {
         return;
       }
 
-      // Prepare post data - search_vector is auto-generated by the database
       const postData = {
         title: formData.title,
         slug: formData.slug,
@@ -492,7 +470,6 @@ function AdminCreateBlogPostContent() {
         .single();
 
       if (error) {
-        // Clean up uploaded image on post creation failure
         if (uploadedFilePath) {
           await supabase.storage.from('blog-images').remove([uploadedFilePath]);
         }
@@ -510,7 +487,6 @@ function AdminCreateBlogPostContent() {
     } catch (error: any) {
       console.error('Error saving post:', error);
       addError(error.message || 'Failed to save post');
-      // Clean up any orphaned files
       if (uploadedFilePath) {
         await supabase.storage.from('blog-images').remove([uploadedFilePath]);
       }
@@ -615,11 +591,14 @@ function AdminCreateBlogPostContent() {
           <div className="prose prose-sm sm:prose-base max-w-none">
             <h1>{formData.title || 'Untitled Post'}</h1>
             {coverImagePreview && (
-              <img
-                src={coverImagePreview}
-                alt={formData.title}
-                className="rounded-xl"
-              />
+              <div className="relative w-full h-64 rounded-xl overflow-hidden">
+                <Image
+                  src={coverImagePreview}
+                  alt={formData.title || 'Cover image'}
+                  fill
+                  className="object-cover"
+                />
+              </div>
             )}
             <div className="flex gap-4 text-sm text-muted-foreground">
               <span>By {user?.email?.split('@')[0] || 'Admin'}</span>
@@ -833,7 +812,7 @@ function AdminCreateBlogPostContent() {
                   </select>
                 </div>
 
-                {/* ✅ FIXED: Category dropdown from database */}
+                {/* Category dropdown from database */}
                 <div>
                   <label className="text-xs font-medium text-muted-foreground block mb-1">
                     Category <span className="text-destructive">*</span>
@@ -910,11 +889,14 @@ function AdminCreateBlogPostContent() {
                 />
                 {coverImagePreview ? (
                   <div className="relative">
-                    <img
-                      src={coverImagePreview}
-                      alt="Cover preview"
-                      className="w-full h-32 object-cover rounded-lg"
-                    />
+                    <div className="relative w-full h-32 rounded-lg overflow-hidden">
+                      <Image
+                        src={coverImagePreview}
+                        alt="Cover preview"
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   MessageSquare,
@@ -61,6 +62,12 @@ import { useAuth } from '@/providers/auth-provider';
 import ErrorBoundary from '@/components/shared/error-boundary';
 
 // =============================================
+// SUPABASE CLIENT (Stable - outside component)
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
 // TYPES
 // =============================================
 
@@ -111,7 +118,6 @@ function AdminBlogCommentsContent() {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
 
   const [comments, setComments] = useState<Comment[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -134,16 +140,20 @@ function AdminBlogCommentsContent() {
   const [isSendingReply, setIsSendingReply] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
 
-  // Check admin access
-  useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push('/');
-      addError('Access denied. Admin privileges required.');
-    }
-  }, [user, authLoading, isAdmin, router, addError]);
+  // ============================================
+  // DERIVED VALUES
+  // ============================================
+
+  const filterKey = useMemo(() => {
+    return JSON.stringify({
+      searchQuery,
+      statusFilter,
+      sortBy,
+    });
+  }, [searchQuery, statusFilter, sortBy]);
 
   // ============================================
-  // FETCH COMMENTS
+  // FETCH COMMENTS (Defined BEFORE useEffect)
   // ============================================
 
   const fetchComments = useCallback(async () => {
@@ -152,7 +162,6 @@ function AdminBlogCommentsContent() {
     setIsLoading(true);
 
     try {
-      // Build query
       let query = supabase
         .from('blog_comments')
         .select(`
@@ -168,7 +177,6 @@ function AdminBlogCommentsContent() {
           )
         `, { count: 'exact' });
 
-      // Apply search
       if (searchQuery) {
         query = query.or(
           `content.ilike.%${searchQuery}%,` +
@@ -178,12 +186,10 @@ function AdminBlogCommentsContent() {
         );
       }
 
-      // Apply status filter
       if (statusFilter !== 'all') {
         query = query.eq('is_approved', statusFilter === 'approved');
       }
 
-      // Apply sorting
       switch (sortBy) {
         case 'newest':
           query = query.order('created_at', { ascending: false });
@@ -198,7 +204,6 @@ function AdminBlogCommentsContent() {
           query = query.order('created_at', { ascending: false });
       }
 
-      // Apply pagination
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
       const to = from + ITEMS_PER_PAGE - 1;
       query = query.range(from, to);
@@ -207,7 +212,6 @@ function AdminBlogCommentsContent() {
 
       if (error) throw error;
 
-      // Transform comments with post and user data
       const transformedComments: Comment[] = (data || []).map((item: any) => {
         const profile = item.profiles || {};
         const post = item.blog_posts || {};
@@ -231,7 +235,7 @@ function AdminBlogCommentsContent() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [isAdmin, supabase, addError, searchQuery, statusFilter, sortBy, currentPage]);
+  }, [isAdmin, addError, searchQuery, statusFilter, sortBy, currentPage]);
 
   // ============================================
   // FETCH STATS
@@ -264,19 +268,40 @@ function AdminBlogCommentsContent() {
     } finally {
       setIsLoadingStats(false);
     }
-  }, [isAdmin, supabase]);
+  }, [isAdmin]);
+
+  // ============================================
+  // EFFECTS
+  // ============================================
+
+  // Check admin access
+  useEffect(() => {
+    if (!authLoading && !isAdmin) {
+      router.push('/');
+      addError('Access denied. Admin privileges required.');
+    }
+  }, [user, authLoading, isAdmin, router, addError]);
+
+  // ✅ FIXED: Use refs to track initial load and filter changes
+  const hasLoadedRef = useRef(false);
+  const prevFilterKeyRef = useRef('');
 
   useEffect(() => {
-    if (isAdmin) {
+    if (!isAdmin) return;
+
+    // Reset page if filters changed (and not first run)
+    if (prevFilterKeyRef.current !== filterKey && prevFilterKeyRef.current !== '') {
+      setCurrentPage(1);
+    }
+    prevFilterKeyRef.current = filterKey;
+
+    // Fetch data only on initial load or after refresh
+    if (!hasLoadedRef.current) {
+      hasLoadedRef.current = true;
       fetchComments();
       fetchStats();
     }
-  }, [isAdmin, fetchComments, fetchStats]);
-
-  // Reset page on filter change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, statusFilter, sortBy]);
+  }, [isAdmin, filterKey, fetchComments, fetchStats]);
 
   // ============================================
   // BULK ACTIONS
@@ -322,7 +347,6 @@ function AdminBlogCommentsContent() {
 
         if (error) {
           console.error('Error deleting comments:', error);
-          // Check if it's a foreign key violation
           if (error.code === '23503') {
             addError('Some comments could not be deleted due to related data. Please try again.');
           } else {
@@ -432,7 +456,6 @@ function AdminBlogCommentsContent() {
     setIsSendingReply(true);
 
     try {
-      // Log the reply activity - only if user is logged in
       if (user?.id) {
         const { error: activityError } = await supabase.from('user_activity').insert({
           user_id: user.id,
@@ -447,12 +470,8 @@ function AdminBlogCommentsContent() {
 
         if (activityError) {
           console.error('Error logging reply activity:', activityError);
-          // Don't fail the reply if activity logging fails
         }
       }
-
-      // TODO: Implement email notification if needed
-      // await sendEmailNotification(replyingTo.user_email, replyContent);
 
       addSuccess(`Reply sent to ${replyingTo.user_name || 'user'}`);
       setReplyDialogOpen(false);
@@ -468,10 +487,10 @@ function AdminBlogCommentsContent() {
   };
 
   // ============================================
-  // GET STATUS BADGE
+  // UI HELPERS (useCallback for purity)
   // ============================================
 
-  const getStatusBadge = (isApproved: boolean) => {
+  const getStatusBadge = useCallback((isApproved: boolean) => {
     return isApproved ? (
       <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
         <Check className="h-3 w-3 mr-1" />
@@ -483,14 +502,11 @@ function AdminBlogCommentsContent() {
         Pending
       </Badge>
     );
-  };
+  }, []);
 
-  // ============================================
-  // GET TIME AGO
-  // ============================================
-
-  const getTimeAgo = (dateString: string) => {
-    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
+  const getTimeAgo = useCallback((dateString: string) => {
+    const now = new Date();
+    const diff = Math.floor((now.getTime() - new Date(dateString).getTime()) / (1000 * 60));
     if (diff < 60) return `${diff}m ago`;
     if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
     if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
@@ -499,7 +515,7 @@ function AdminBlogCommentsContent() {
       day: 'numeric',
       year: 'numeric',
     });
-  };
+  }, []);
 
   const totalFilters = (statusFilter !== 'all' ? 1 : 0) + (searchQuery ? 1 : 0);
 
@@ -563,6 +579,7 @@ function AdminBlogCommentsContent() {
             size="sm"
             onClick={() => {
               setIsRefreshing(true);
+              hasLoadedRef.current = true;
               fetchComments();
               fetchStats();
               addSuccess('Comments refreshed');
@@ -636,7 +653,7 @@ function AdminBlogCommentsContent() {
 
             {/* Status Filter */}
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-[150px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-37.5 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -650,7 +667,7 @@ function AdminBlogCommentsContent() {
 
             {/* Sort */}
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-[150px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-37.5 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -784,9 +801,15 @@ function AdminBlogCommentsContent() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
+                        <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary overflow-hidden">
                           {comment.user_avatar ? (
-                            <img src={comment.user_avatar} alt={comment.user_name} className="w-full h-full object-cover rounded-full" />
+                            <Image
+                              src={comment.user_avatar}
+                              alt={comment.user_name || 'User avatar'}
+                              width={24}
+                              height={24}
+                              className="object-cover"
+                            />
                           ) : (
                             comment.user_name?.charAt(0) || 'A'
                           )}

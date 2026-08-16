@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -11,7 +12,7 @@ import {
   Plus,
   X,
   Loader2,
-  Image,
+  Image as ImageIcon,
   Calendar,
   Tag,
   User,
@@ -51,6 +52,12 @@ import { useAuth } from '@/providers/auth-provider';
 import ErrorBoundary from '@/components/shared/error-boundary';
 
 // =============================================
+// SUPABASE CLIENT (Stable - outside component)
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
 // TYPES
 // =============================================
 
@@ -84,7 +91,6 @@ interface BlogCategory {
 // CONSTANTS
 // =============================================
 
-// ✅ Only keep TAG_OPTIONS (these are tags, not categories)
 const TAG_OPTIONS: TagOption[] = [
   { value: 'AI Training', label: 'AI Training' },
   { value: 'RLHF', label: 'RLHF' },
@@ -102,10 +108,9 @@ const TAG_OPTIONS: TagOption[] = [
   { value: 'Company Spotlight', label: 'Company Spotlight' },
 ];
 
-// Image upload constants
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
 const ALLOWED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'];
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const MAX_TAGS = 10;
 
 // =============================================
@@ -117,7 +122,7 @@ function AdminEditBlogPostContent() {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const postId = params.id as string;
@@ -136,7 +141,6 @@ function AdminEditBlogPostContent() {
     published_at: null,
   });
 
-  // ✅ NEW: State for categories from database
   const [blogCategories, setBlogCategories] = useState<BlogCategory[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(true);
 
@@ -157,16 +161,8 @@ function AdminEditBlogPostContent() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
 
-  // Check admin access
-  useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push('/');
-      addError('Access denied. Admin privileges required.');
-    }
-  }, [user, authLoading, isAdmin, router, addError]);
-
   // ============================================
-  // FETCH CATEGORIES FROM DATABASE
+  // FETCH FUNCTIONS (Defined with useCallback)
   // ============================================
 
   const fetchCategories = useCallback(async () => {
@@ -190,11 +186,7 @@ function AdminEditBlogPostContent() {
     } finally {
       setIsLoadingCategories(false);
     }
-  }, [isAdmin, supabase, addError]);
-
-  // ============================================
-  // FETCH POST
-  // ============================================
+  }, [isAdmin, addError]);
 
   const fetchPost = useCallback(async () => {
     setIsLoading(true);
@@ -240,15 +232,46 @@ function AdminEditBlogPostContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [postId, supabase, addError, router]);
+  }, [postId, addError, router]);
 
-  // Fetch categories and post on mount
+  // ============================================
+  // EFFECTS
+  // ============================================
+
+  // Check admin access
   useEffect(() => {
-    if (postId && isAdmin) {
+    if (!authLoading && !isAdmin) {
+      router.push('/');
+      addError('Access denied. Admin privileges required.');
+    }
+  }, [user, authLoading, isAdmin, router, addError]);
+
+  // ✅ FIXED: Use ref to track initial load
+  const hasLoadedRef = useRef(false);
+
+  useEffect(() => {
+    if (isAdmin && postId && !hasLoadedRef.current) {
+      hasLoadedRef.current = true;
       fetchCategories();
       fetchPost();
     }
-  }, [postId, isAdmin, fetchCategories, fetchPost]);
+  }, [isAdmin, postId, fetchCategories, fetchPost]);
+
+  // ============================================
+  // UNSAVED CHANGES WARNING
+  // ============================================
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasChanges) {
+        e.preventDefault();
+        e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasChanges]);
 
   // ============================================
   // GENERATE SLUG
@@ -345,14 +368,12 @@ function AdminEditBlogPostContent() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       addError('Please upload a valid image file (JPEG, PNG, WebP, GIF, AVIF)');
       e.target.value = '';
       return;
     }
 
-    // Validate file extension
     const fileExt = '.' + file.name.split('.').pop()?.toLowerCase();
     if (!ALLOWED_IMAGE_EXTENSIONS.includes(fileExt)) {
       addError('Invalid file extension. Please upload a valid image.');
@@ -360,14 +381,12 @@ function AdminEditBlogPostContent() {
       return;
     }
 
-    // Validate file size
     if (file.size > MAX_FILE_SIZE) {
       addError(`Image size must be less than ${MAX_FILE_SIZE / 1024 / 1024}MB`);
       e.target.value = '';
       return;
     }
 
-    // Sanitize filename (remove special characters)
     const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.\-]/g, '');
     const sanitizedFile = new File([file], sanitizedFileName, { type: file.type });
 
@@ -388,28 +407,6 @@ function AdminEditBlogPostContent() {
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
-  };
-
-  // ============================================
-  // UPLOAD IMAGE TO SUPABASE STORAGE
-  // ============================================
-
-  const uploadImage = async (file: File): Promise<string> => {
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-    const filePath = `blog/${fileName}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from('blog-images')
-      .upload(filePath, file);
-
-    if (uploadError) throw uploadError;
-
-    const { data: urlData } = supabase.storage
-      .from('blog-images')
-      .getPublicUrl(filePath);
-
-    return urlData.publicUrl;
   };
 
   // ============================================
@@ -453,7 +450,6 @@ function AdminEditBlogPostContent() {
   // ============================================
 
   const savePost = async (publish: boolean = false) => {
-    // Validate user authentication
     if (!user?.id) {
       addError('You must be logged in to update a post.');
       return;
@@ -473,7 +469,6 @@ function AdminEditBlogPostContent() {
     let coverImageUrl = formData.cover_image;
 
     try {
-      // Upload cover image if changed
       if (coverImageFile) {
         setIsUploadingImage(true);
         const fileExt = coverImageFile.name.split('.').pop();
@@ -494,7 +489,6 @@ function AdminEditBlogPostContent() {
         setIsUploadingImage(false);
       }
 
-      // Check if slug already exists (and is not this post) - using maybeSingle()
       const { data: existingPost } = await supabase
         .from('blog_posts')
         .select('id, slug')
@@ -504,7 +498,6 @@ function AdminEditBlogPostContent() {
 
       if (existingPost) {
         addError('A post with this slug already exists. Please change the slug.');
-        // Clean up uploaded image if it exists
         if (uploadedFilePath) {
           await supabase.storage.from('blog-images').remove([uploadedFilePath]);
         }
@@ -534,7 +527,6 @@ function AdminEditBlogPostContent() {
         .eq('id', postId);
 
       if (error) {
-        // Clean up uploaded image on update failure
         if (uploadedFilePath) {
           await supabase.storage.from('blog-images').remove([uploadedFilePath]);
         }
@@ -552,14 +544,12 @@ function AdminEditBlogPostContent() {
       if (publish) {
         router.push('/admin/blog');
       } else {
-        // Refresh post data
         fetchPost();
       }
 
     } catch (error: any) {
       console.error('Error saving post:', error);
       addError(error.message || 'Failed to save post');
-      // Clean up any orphaned files
       if (uploadedFilePath) {
         await supabase.storage.from('blog-images').remove([uploadedFilePath]);
       }
@@ -630,22 +620,6 @@ function AdminEditBlogPostContent() {
   };
 
   // ============================================
-  // UNSAVED CHANGES WARNING
-  // ============================================
-
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (hasChanges) {
-        e.preventDefault();
-        e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [hasChanges]);
-
-  // ============================================
   // LOADING STATE
   // ============================================
 
@@ -701,7 +675,7 @@ function AdminEditBlogPostContent() {
             )}
           </div>
           <p className="text-muted-foreground text-sm">
-            Editing "{formData.title}". Make your changes and save or publish.
+            Editing &quot;{formData.title}&quot;. Make your changes and save or publish.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -776,11 +750,14 @@ function AdminEditBlogPostContent() {
           <div className="prose prose-sm sm:prose-base max-w-none">
             <h1>{formData.title || 'Untitled Post'}</h1>
             {coverImagePreview && (
-              <img
-                src={coverImagePreview}
-                alt={formData.title}
-                className="rounded-xl"
-              />
+              <div className="relative w-full h-64 rounded-xl overflow-hidden">
+                <Image
+                  src={coverImagePreview}
+                  alt={formData.title || 'Cover image'}
+                  fill
+                  className="object-cover"
+                />
+              </div>
             )}
             <div className="flex gap-4 text-sm text-muted-foreground">
               <span>By {user?.email?.split('@')[0] || 'Admin'}</span>
@@ -985,7 +962,6 @@ function AdminEditBlogPostContent() {
                   )}
                 </div>
 
-                {/* ✅ FIXED: Category dropdown from database */}
                 <div>
                   <label className="text-xs font-medium text-muted-foreground block mb-1">
                     Category <span className="text-destructive">*</span>
@@ -1042,7 +1018,8 @@ function AdminEditBlogPostContent() {
             {/* Cover Image */}
             <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
               <h3 className="font-semibold text-sm mb-3">Cover Image</h3>
-              <div                className={cn(
+              <div
+                className={cn(
                   'relative border-2 border-dashed rounded-lg p-4 text-center transition-all cursor-pointer',
                   coverImagePreview
                     ? 'border-primary/50 bg-primary/5'
@@ -1061,11 +1038,14 @@ function AdminEditBlogPostContent() {
                 />
                 {coverImagePreview ? (
                   <div className="relative">
-                    <img
-                      src={coverImagePreview}
-                      alt="Cover preview"
-                      className="w-full h-32 object-cover rounded-lg"
-                    />
+                    <div className="relative w-full h-32 rounded-lg overflow-hidden">
+                      <Image
+                        src={coverImagePreview}
+                        alt="Cover preview"
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -1164,7 +1144,7 @@ function AdminEditBlogPostContent() {
           <DialogHeader>
             <DialogTitle>Delete Post</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{formData.title}"? This action cannot be undone.
+              Are you sure you want to delete &quot;{formData.title}&quot;? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

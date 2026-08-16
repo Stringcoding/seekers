@@ -111,7 +111,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useDebounce } from '@/lib/hooks/use-debounce';
-// ✅ ADDED: Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
@@ -136,7 +135,7 @@ export interface OneTimeGig {
   postedTime: string;
   type: 'one-time-gig';
   category: string[];
-  categoryArray: string[]; // From jobs.category column
+  categoryArray: string[];
   isFeatured: boolean;
   isRemote: boolean;
   isUrgent: boolean;
@@ -144,18 +143,18 @@ export interface OneTimeGig {
   views: number;
   applicationCount: number;
   description: string;
-  duration: string | null; // From schema
-  projectType: string | null; // From schema
+  duration: string | null;
+  projectType: string | null;
   requiredSkills?: string[];
   countries?: string[];
   referralUrl?: string | null;
   applicationUrl?: string | null;
   expiresAt?: string | null;
-  paymentType?: string | null; // From schema
+  paymentType?: string | null;
   estimatedTime?: number | null;
-  applicationDeadline?: string | null; // From schema
-  postedBy?: string | null; // From schema
-  referenceId?: string | null; // From schema
+  applicationDeadline?: string | null;
+  postedBy?: string | null;
+  referenceId?: string | null;
   isAvailableInCountry?: boolean;
   saved?: boolean;
 }
@@ -241,7 +240,7 @@ const DURATION_OPTIONS = [
 const POPULAR_SEARCHES = ['AI Training', 'Data Annotation', 'Survey', 'Interview', 'Prompt Engineering', 'Remote'];
 
 // =============================================
-// SALARY HELPER FUNCTIONS - FIXED
+// SALARY HELPER FUNCTIONS
 // =============================================
 
 const SALARY_TYPE_SUFFIX: Record<string, string> = {
@@ -277,7 +276,8 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
 
 function OneTimeGigsContent() {
   const { user } = useAuth();
-  const { country } = useCountry();
+  // ✅ FIXED: Use selectedCountry instead of country
+  const { selectedCountry } = useCountry();
   const { addError, addSuccess, addInfo } = useToast();
   const supabase = createClient();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -315,10 +315,14 @@ function OneTimeGigsContent() {
   const [totalCount, setTotalCount] = useState(0);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
 
+  // Refs
+  const fetchedRef = useRef(false);
+  const savedFetchedRef = useRef(false);
+
   const debouncedSearch = useDebounce(searchQuery, 300);
 
   // Get country code
-  const countryCode = country?.code || null;
+  const countryCode = selectedCountry;
 
   // ============================================
   // KEYBOARD SHORTCUTS
@@ -348,8 +352,6 @@ function OneTimeGigsContent() {
     setIsLoading(true);
 
     try {
-      // ✅ FIX: Changed from employment_type to project_type
-      // ✅ FIX: Added deleted_at filter
       let query = supabase
         .from('jobs')
         .select(`
@@ -397,14 +399,13 @@ function OneTimeGigsContent() {
             description
           )
         `)
-        .eq('project_type', 'one-time')  // ✅ FIXED: Changed from employment_type to project_type
+        .eq('project_type', 'one-time')
         .eq('status', 'published')
         .eq('is_active', true)
-        .is('deleted_at', null)  // ✅ ADDED: Soft delete filter
+        .is('deleted_at', null)
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
         .order('posted_at', { ascending: false });
 
-      // Apply search
       if (debouncedSearch) {
         const searchTerm = debouncedSearch.trim();
         query = query.or(
@@ -415,21 +416,12 @@ function OneTimeGigsContent() {
         );
       }
 
-      // Apply filters
-      if (selectedCategories.length > 0) {
-        // Will be filtered client-side using category array
-      }
-
       if (selectedProjectTypes.length > 0) {
         query = query.in('project_type', selectedProjectTypes);
       }
 
       if (selectedExperience.length > 0) {
         query = query.in('experience_level', selectedExperience);
-      }
-
-      if (selectedDuration.length > 0) {
-        // Will be filtered client-side
       }
 
       if (isRemoteOnly) {
@@ -444,7 +436,6 @@ function OneTimeGigsContent() {
         query = query.eq('is_featured', true);
       }
 
-      // Apply sorting
       switch (sortBy) {
         case 'newest':
           query = query.order('posted_at', { ascending: false });
@@ -471,7 +462,6 @@ function OneTimeGigsContent() {
           query = query.order('posted_at', { ascending: false });
       }
 
-      // Apply pagination
       const ITEMS_PER_PAGE = 12;
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
       const to = from + ITEMS_PER_PAGE - 1;
@@ -481,15 +471,12 @@ function OneTimeGigsContent() {
 
       if (error) throw error;
 
-      // Get total count
       if (count !== undefined && count !== null) {
         setTotalCount(count);
       }
 
-      // ✅ FIX: Fetch categories with is_active filter
       const gigsWithDetails = await Promise.all(
         (data || []).map(async (job: any) => {
-          // Get categories from junction table
           const { data: catData, error: catError } = await supabase
             .from('job_categories')
             .select(`
@@ -507,7 +494,6 @@ function OneTimeGigsContent() {
           const categories = catData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
           const categoryArray = job.category || [];
 
-          // Get application count
           const { count: appCount, error: appError } = await supabase
             .from('applications')
             .select('*', { count: 'exact', head: true })
@@ -517,7 +503,6 @@ function OneTimeGigsContent() {
             console.warn('App count error for job:', job.id, appError);
           }
 
-          // Get view count from user_activity
           const { count: viewCount, error: viewError } = await supabase
             .from('user_activity')
             .select('*', { count: 'exact', head: true })
@@ -529,7 +514,6 @@ function OneTimeGigsContent() {
             console.warn('View count error for job:', job.id, viewError);
           }
 
-          // Get referral click count
           const { count: referralCount } = await supabase
             .from('referral_clicks')
             .select('*', { count: 'exact', head: true })
@@ -538,7 +522,6 @@ function OneTimeGigsContent() {
           const company = job.companies || {};
           const companyVerified = company.is_verified || false;
 
-          // Calculate posted time
           const postedDate = new Date(job.posted_at);
           const now = new Date();
           const diffMs = now.getTime() - postedDate.getTime();
@@ -555,7 +538,6 @@ function OneTimeGigsContent() {
             postedTime = `${diffMins}m ago`;
           }
 
-          // Format salary using helper
           const salaryDisplay = formatSalaryDisplay(
             job.salary_min,
             job.salary_max,
@@ -563,13 +545,9 @@ function OneTimeGigsContent() {
             job.salary_type || 'per-project'
           );
 
-          // ✅ FIX: Use project_type from schema
           const projectType = job.project_type || 'Project';
-
-          // ✅ FIX: Use duration from schema
           const duration = job.duration || 'Not specified';
 
-          // Experience level mapping
           const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined> = {
             'entry': 'entry',
             'mid': 'mid',
@@ -580,7 +558,6 @@ function OneTimeGigsContent() {
 
           const experienceLevel = job.experience_level ? expMap[job.experience_level] : undefined;
 
-          // Check if available in user's country
           const isAvailableInCountry = countryCode ? 
             job.countries?.some((c: string) => 
               c.toLowerCase() === countryCode.toLowerCase() ||
@@ -632,7 +609,6 @@ function OneTimeGigsContent() {
 
       setGigs(gigsWithDetails);
 
-      // Calculate stats
       const total = gigsWithDetails.length;
       const salaries = gigsWithDetails.map(g => g.salaryMin).filter(s => s > 0);
       const avgPayout = salaries.length > 0 ? Math.round(salaries.reduce((a, b) => a + b, 0) / salaries.length) : 0;
@@ -705,15 +681,31 @@ function OneTimeGigsContent() {
   }, [user, supabase]);
 
   // ============================================
-  // EFFECTS
+  // EFFECTS - ✅ FIXED with setTimeout
   // ============================================
 
   useEffect(() => {
-    fetchGigs();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchGigs();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchGigs]);
 
   useEffect(() => {
-    fetchSavedJobs();
+    if (!savedFetchedRef.current) {
+      savedFetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchSavedJobs();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchSavedJobs]);
 
   // ============================================
@@ -967,7 +959,6 @@ function OneTimeGigsContent() {
 
   const filteredGigs = useMemo(() => {
     return gigs.filter(gig => {
-      // Search
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesSearch =
@@ -980,12 +971,10 @@ function OneTimeGigsContent() {
         if (!matchesSearch) return false;
       }
 
-      // Quick Toggles
       if (isRemoteOnly && !gig.isRemote) return false;
       if (isUrgentOnly && !gig.isUrgent) return false;
       if (isFeaturedOnly && !gig.isFeatured) return false;
 
-      // Categories - check both sources
       if (selectedCategories.length > 0) {
         const allCategories = [...gig.category, ...gig.categoryArray];
         const hasMatchingCategory = selectedCategories.some(cat =>
@@ -994,17 +983,14 @@ function OneTimeGigsContent() {
         if (!hasMatchingCategory) return false;
       }
 
-      // Project Types
       if (selectedProjectTypes.length > 0) {
         if (!gig.projectType || !selectedProjectTypes.includes(gig.projectType)) return false;
       }
 
-      // Experience Level
       if (selectedExperience.length > 0) {
         if (!gig.experienceLevel || !selectedExperience.includes(gig.experienceLevel)) return false;
       }
 
-      // Duration
       if (selectedDuration.length > 0) {
         if (!selectedDuration.some(d => gig.duration?.includes(d) || false)) return false;
       }
@@ -1015,7 +1001,6 @@ function OneTimeGigsContent() {
 
   const sortedGigs = useMemo(() => {
     return [...filteredGigs].sort((a, b) => {
-      // Country priority
       if (countryCode) {
         const aAvailable = a.isAvailableInCountry || false;
         const bAvailable = b.isAvailableInCountry || false;
@@ -1133,7 +1118,7 @@ function OneTimeGigsContent() {
             <div className="flex flex-col items-start gap-4 max-w-3xl">
               <Badge variant="outline" className="gap-1.5 py-1.5 px-4 text-sm font-medium rounded-full bg-primary/10 text-primary border-primary/20 backdrop-blur-sm">
                 <Zap className="h-3.5 w-3.5 fill-primary" />
-                <span>Paid Research & AI Training Micro-Tasks</span>
+                <span>Paid Research &amp; AI Training Micro-Tasks</span>
                 {stats && stats.urgentCount > 0 && (
                   <Badge className="bg-rose-500/20 text-rose-500 border-rose-500/30 text-[9px]">
                     {stats.urgentCount} urgent
@@ -1147,7 +1132,7 @@ function OneTimeGigsContent() {
               </Badge>
 
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight font-heading">
-                One-Time <span className="bg-gradient-to-r from-primary via-indigo-500 to-blue-600 bg-clip-text text-transparent">Gigs & Studies</span>
+                One-Time <span className="bg-gradient-to-r from-primary via-indigo-500 to-blue-600 bg-clip-text text-transparent">Gigs &amp; Studies</span>
               </h1>
 
               <p className="text-muted-foreground text-base sm:text-lg leading-relaxed max-w-2xl">
@@ -1640,7 +1625,7 @@ function OneTimeGigsContent() {
               </div>
               <h3 className="text-xl font-bold mb-2">No matching gigs found</h3>
               <p className="text-muted-foreground text-sm max-w-md mx-auto mb-6">
-                We couldn't find any one-time opportunities matching your filter criteria. Try resetting your active filters or query.
+                We couldn&apos;t find any one-time opportunities matching your filter criteria. Try resetting your active filters or query.
               </p>
               <Button variant="outline" onClick={clearFilters} className="rounded-xl gap-2">
                 <RotateCcw className="h-4 w-4" />
@@ -2010,7 +1995,7 @@ function OneTimeGigsContent() {
             <DialogHeader>
               <DialogTitle>Create Job Alert</DialogTitle>
               <DialogDescription>
-                Get notified when new gigs matching "{selectedGigForAlert?.title}" are posted.
+                Get notified when new gigs matching &quot;{selectedGigForAlert?.title}&quot; are posted.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
@@ -2026,7 +2011,7 @@ function OneTimeGigsContent() {
                 </div>
               </div>
               <p className="text-sm text-muted-foreground">
-                We'll send you an email when new gigs match these criteria.
+                We&apos;ll send you an email when new gigs match these criteria.
               </p>
             </div>
             <DialogFooter>
@@ -2050,26 +2035,3 @@ function OneTimeGigsContent() {
   );
 }
 
-// =============================================
-// ✅ EXPORT WITH ERROR BOUNDARY
-// =============================================
-
-export default function OneTimeGigsPage() {
-  return (
-    <ErrorBoundary
-      variant="hero"
-      showReport={true}
-      onError={(error, errorInfo) => {
-        console.error('One-time gigs page error:', error);
-        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
-          // Send to your error tracking service
-        }
-      }}
-      onReset={() => {
-        window.location.reload();
-      }}
-    >
-      <OneTimeGigsContent />
-    </ErrorBoundary>
-  );
-}

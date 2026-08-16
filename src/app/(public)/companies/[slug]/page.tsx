@@ -2,9 +2,10 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Building2,
   MapPin,
@@ -152,6 +153,7 @@ interface Job {
   expiresAt?: string | null;
   estimatedApplicationTime?: number | null;
   countries?: string[];
+  isEligible?: boolean; // ✅ ADDED: Optional eligibility field
 }
 
 // =============================================
@@ -219,8 +221,11 @@ function CompanyDetailContent() {
   const [logoError, setLogoError] = useState(false);
   const [jobEligibilityMap, setJobEligibilityMap] = useState<Record<string, boolean>>({});
 
+  // Refs
+  const fetchedRef = useRef(false);
+
   // ============================================
-  // FETCH COMPANY DATA
+  // FETCH COMPANY DATA - ✅ FIXED with setTimeout
   // ============================================
 
   const fetchCompany = useCallback(async () => {
@@ -364,7 +369,7 @@ function CompanyDetailContent() {
       // Build eligibility map
       const eligibilityMap: Record<string, boolean> = {};
       jobsWithCategories.forEach((job) => {
-        eligibilityMap[job.id] = job.isEligible;
+        eligibilityMap[job.id] = job.isEligible || false;
       });
       setJobEligibilityMap(eligibilityMap);
 
@@ -431,9 +436,16 @@ function CompanyDetailContent() {
     }
   }, [slug, supabase, addError, router, user, userCountry, viewTracked]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    if (slug) {
-      fetchCompany();
+    if (!fetchedRef.current && slug) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchCompany();
+      }, 0);
+      
+      return () => clearTimeout(timer);
     }
   }, [fetchCompany, slug]);
 
@@ -567,7 +579,7 @@ function CompanyDetailContent() {
   };
 
   // ============================================
-  // HANDLE APPLY
+  // HANDLE APPLY - ✅ FIXED: category type
   // ============================================
 
   const handleApply = async (job: Job) => {
@@ -586,7 +598,7 @@ function CompanyDetailContent() {
         companyId: company?.id,
         companyName: company?.name,
         countryCode: userCountry,
-        category: job.category[0] || job.categoryArray[0] || null,
+        category: (job.category[0] || job.categoryArray[0] || null) ?? undefined,
         isWorldwide: job.isWorldwide || false,
         applicationType: job.referralUrl ? 'referral' : 'direct',
         pageUrl: `/companies/${company?.slug}`,
@@ -654,10 +666,12 @@ function CompanyDetailContent() {
   }) || [];
 
   // ============================================
-  // TRANSFORM JOB FOR CARD
+  // TRANSFORM JOB FOR CARD - ✅ FIXED: includes isEligible
   // ============================================
 
   const transformJobForCard = (job: Job) => {
+    const isEligible = job.isEligible || jobEligibilityMap[job.id] || job.isWorldwide || false;
+    
     return {
       id: job.id,
       title: job.title,
@@ -690,6 +704,7 @@ function CompanyDetailContent() {
       saved: false,
       expiresAt: job.expiresAt,
       estimatedApplicationTime: job.estimatedApplicationTime,
+      isEligible: isEligible, // ✅ Added
     };
   };
 
@@ -759,7 +774,7 @@ function CompanyDetailContent() {
             <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
               <Link href="/" className="hover:text-primary transition-colors">Home</Link>
               <ChevronRight className="h-3 w-3 opacity-60" />
-              <Link href="/companies" className="hover:text-primary transition-colors">AI Labs & Employers</Link>
+              <Link href="/companies" className="hover:text-primary transition-colors">AI Labs &amp; Employers</Link>
               <ChevronRight className="h-3 w-3 opacity-60" />
               <span className="text-foreground font-semibold truncate">{company.name}</span>
             </div>
@@ -777,12 +792,14 @@ function CompanyDetailContent() {
                 <div className="flex items-start gap-5 sm:gap-6">
 
                   {/* Logo with fallback */}
-                  <div className="w-18 h-18 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-background to-muted border border-border/80 shadow-lg shadow-primary/5 flex items-center justify-center text-3xl sm:text-4xl font-black text-primary shrink-0 backdrop-blur-md group transition-all duration-300 hover:scale-105 overflow-hidden">
+                  <div className="relative w-18 h-18 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-background to-muted border border-border/80 shadow-lg shadow-primary/5 flex items-center justify-center text-3xl sm:text-4xl font-black text-primary shrink-0 backdrop-blur-md group transition-all duration-300 hover:scale-105 overflow-hidden">
                     {company.logo_url && !logoError ? (
-                      <img
+                      <Image
                         src={company.logo_url}
                         alt={company.name}
-                        className="w-12 h-12 object-contain rounded-xl"
+                        fill
+                        className="object-contain p-2"
+                        sizes="(max-width: 96px) 96px, 96px"
                         onError={handleLogoError}
                       />
                     ) : (
@@ -956,7 +973,7 @@ function CompanyDetailContent() {
                 )}
               >
                 <FileText className="h-4 w-4" />
-                About & Evaluation Standards
+                About &amp; Evaluation Standards
                 {activeTab === 'about' && (
                   <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary shadow-sm shadow-primary" />
                 )}
@@ -988,7 +1005,7 @@ function CompanyDetailContent() {
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-6">
                 <div>
-                  <h2 className="text-xl font-black tracking-tight text-foreground">Active Evaluation Projects & Open Roles</h2>
+                  <h2 className="text-xl font-black tracking-tight text-foreground">Active Evaluation Projects &amp; Open Roles</h2>
                   <p className="text-xs sm:text-sm text-muted-foreground font-medium mt-0.5">
                     Direct contracts vetted by AI Seeker. All hourly tasks include verified payout protection.
                   </p>
@@ -1131,14 +1148,14 @@ function CompanyDetailContent() {
                               size="sm"
                               className={cn(
                                 "text-xs h-9 px-4 gap-1.5 font-bold shadow-md transition-all",
-                                job.isEligible || job.isWorldwide
+                                (job.isEligible || job.isWorldwide)
                                   ? "shadow-primary/10 hover:scale-[1.02] active:scale-[0.98]"
                                   : "opacity-50 cursor-not-allowed shadow-none"
                               )}
                               onClick={() => handleApply(job)}
                               disabled={!job.isEligible && !job.isWorldwide}
                             >
-                              {job.isEligible || job.isWorldwide ? (
+                              {(job.isEligible || job.isWorldwide) ? (
                                 <>Apply Now <ChevronRight className="h-3.5 w-3.5" /></>
                               ) : (
                                 <>Not Eligible</>
@@ -1187,7 +1204,7 @@ function CompanyDetailContent() {
 
               <div className="p-8 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-xl shadow-primary/5 space-y-4 transition-all duration-300">
                 <h2 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2.5">
-                  <Sparkles className="h-5 w-5 text-primary" /> Evaluation Philosophy & Culture
+                  <Sparkles className="h-5 w-5 text-primary" /> Evaluation Philosophy &amp; Culture
                 </h2>
                 <p className="text-sm sm:text-base text-muted-foreground leading-relaxed font-normal">
                   {company.culture || `${company.name} is dedicated to advancing AI capabilities through high-quality human feedback and evaluation.`}
@@ -1196,7 +1213,7 @@ function CompanyDetailContent() {
 
               <div className="p-8 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-xl shadow-primary/5 space-y-5 transition-all duration-300">
                 <h2 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2.5">
-                  <ShieldCheck className="h-5 w-5 text-primary" /> Contractor Guarantees & Perks
+                  <ShieldCheck className="h-5 w-5 text-primary" /> Contractor Guarantees &amp; Perks
                 </h2>
                 <div className="grid sm:grid-cols-2 gap-4">
                   {company.benefits?.map((benefit, index) => (
@@ -1227,7 +1244,7 @@ function CompanyDetailContent() {
 
               <div className="p-8 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/80 shadow-xl shadow-primary/5 space-y-4 transition-all duration-300">
                 <h2 className="text-lg font-black tracking-tight text-foreground flex items-center gap-2.5">
-                  <Globe className="h-5 w-5 text-primary" /> Official Links & Socials
+                  <Globe className="h-5 w-5 text-primary" /> Official Links &amp; Socials
                 </h2>
                 <div className="flex flex-wrap gap-3">
                   {company.website_url && (
@@ -1273,7 +1290,7 @@ function CompanyDetailContent() {
                 <div className="sm:col-span-2 space-y-3.5 text-xs font-medium">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground font-semibold">Rubric Clarity & Guidelines</span>
+                      <span className="text-muted-foreground font-semibold">Rubric Clarity &amp; Guidelines</span>
                       <span className="font-bold text-foreground">{company.ratingBreakdown?.rubricClarity.toFixed(1) || '4.5'} / 5.0</span>
                     </div>
                     <div className="w-full bg-muted/60 h-2 rounded-full overflow-hidden">
@@ -1293,7 +1310,7 @@ function CompanyDetailContent() {
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground font-semibold">Admin & Slack Support</span>
+                      <span className="text-muted-foreground font-semibold">Admin &amp; Slack Support</span>
                       <span className="font-bold text-foreground">{company.ratingBreakdown?.adminSupport.toFixed(1) || '4.4'} / 5.0</span>
                     </div>
                     <div className="w-full bg-muted/60 h-2 rounded-full overflow-hidden">
@@ -1410,7 +1427,7 @@ function CompanyDetailContent() {
             <DialogHeader>
               <DialogTitle className="text-lg font-black">Create Job Alert</DialogTitle>
               <DialogDescription className="text-xs">
-                Get notified when new jobs at "{company?.name}" are posted.
+                Get notified when new jobs at &quot;{company?.name}&quot; are posted.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-2">
@@ -1422,13 +1439,13 @@ function CompanyDetailContent() {
                   <div>
                     <p className="font-bold text-sm">{company?.name}</p>
                     <p className="text-xs text-muted-foreground font-medium">
-                      {company?.industry || 'AI Platform'} • {company?.jobsCount} open roles
+                      {company?.industry || 'AI Platform'} &bull; {company?.jobsCount} open roles
                     </p>
                   </div>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground font-medium">
-                We'll send you an instant notification when new matching roles become available.
+                We&apos;ll send you an instant notification when new matching roles become available.
               </p>
             </div>
             <DialogFooter className="gap-2">

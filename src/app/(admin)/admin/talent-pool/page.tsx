@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   List,
   MoreVertical,
   Trash2,
-  // ✅ CORRECT
   Users as UsersIcon,
   Grid3x3,
   Search,
@@ -239,6 +239,31 @@ const COUNTRIES = [
 const ITEMS_PER_PAGE = 12;
 
 // ============================================
+// ✅ FIXED: Pure helper functions outside component
+// ============================================
+
+const getTimeAgo = (dateString: string): string => {
+  const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
+  if (diff < 60) return `${diff}m ago`;
+  if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
+  if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
+  return new Date(dateString).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
+const formatSalary = (min: number | null, max: number | null, currency: string): string => {
+  if (min && max) {
+    return `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}`;
+  }
+  if (min) return `${currency}${min.toLocaleString()}+`;
+  if (max) return `Up to ${currency}${max.toLocaleString()}`;
+  return 'Not specified';
+};
+
+// ============================================
 // ADMIN TALENT POOL CONTENT COMPONENT
 // ============================================
 
@@ -280,6 +305,9 @@ function AdminTalentPoolContent() {
   const [entryToDelete, setEntryToDelete] = useState<string | null>(null);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
+  // Refs
+  const fetchedRef = useRef(false);
+
   // Check admin access
   useEffect(() => {
     if (!authLoading && !isAdmin) {
@@ -288,13 +316,7 @@ function AdminTalentPoolContent() {
     }
   }, [user, authLoading, isAdmin, router, addError]);
 
-  // Fetch data
-  useEffect(() => {
-    if (!isAdmin) return;
-    fetchTalentPool();
-    fetchStats();
-  }, [isAdmin, filters, sortBy, sortOrder, currentPage]);
-
+  // ✅ FIXED: fetchTalentPool - moved to useCallback with proper dependencies
   const fetchTalentPool = useCallback(async () => {
     if (!isAdmin) return;
 
@@ -435,6 +457,7 @@ function AdminTalentPoolContent() {
     }
   }, [isAdmin, supabase, filters, sortBy, sortOrder, currentPage, addError]);
 
+  // ✅ FIXED: fetchStats - moved to useCallback
   const fetchStats = useCallback(async () => {
     try {
       const { data, error } = await supabase
@@ -518,6 +541,22 @@ function AdminTalentPoolContent() {
       console.error('Error fetching stats:', error);
     }
   }, [supabase]);
+
+  // ✅ FIXED: Use useEffect with ref to prevent double fetch
+  useEffect(() => {
+    if (!isAdmin) return;
+    
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchTalentPool();
+        fetchStats();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [isAdmin, fetchTalentPool, fetchStats]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -678,27 +717,6 @@ function AdminTalentPoolContent() {
   const getAvailabilityBadge = (status: string) => {
     const className = AVAILABILITY_COLORS[status] || AVAILABILITY_COLORS['not_looking'];
     return <Badge className={cn('text-[10px] font-semibold', className)}>{AVAILABILITY_LABELS[status] || status}</Badge>;
-  };
-
-  const getTimeAgo = (dateString: string) => {
-    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
-    if (diff < 60) return `${diff}m ago`;
-    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
-    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  };
-
-  const formatSalary = (min: number | null, max: number | null, currency: string) => {
-    if (min && max) {
-      return `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}`;
-    }
-    if (min) return `${currency}${min.toLocaleString()}+`;
-    if (max) return `Up to ${currency}${max.toLocaleString()}`;
-    return 'Not specified';
   };
 
   // Loading skeleton
@@ -1109,9 +1127,15 @@ function AdminTalentPoolContent() {
               <>
                 <DialogHeader>
                   <div className="flex items-center gap-3 mb-2">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-lg font-bold text-primary overflow-hidden shrink-0">
+                    <div className="relative w-12 h-12 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-lg font-bold text-primary overflow-hidden shrink-0">
                       {viewingEntry.avatar_url ? (
-                        <img src={viewingEntry.avatar_url} alt={viewingEntry.full_name || 'User'} className="w-full h-full object-cover" />
+                        <Image
+                          src={viewingEntry.avatar_url}
+                          alt={viewingEntry.full_name || 'User'}
+                          fill
+                          className="object-cover"
+                          sizes="48px"
+                        />
                       ) : (
                         (viewingEntry.full_name || 'U').charAt(0)
                       )}
@@ -1363,9 +1387,15 @@ function TalentPoolTableView({
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-xs font-bold text-primary overflow-hidden shrink-0">
+                      <div className="relative w-8 h-8 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-xs font-bold text-primary overflow-hidden shrink-0">
                         {entry.avatar_url ? (
-                          <img src={entry.avatar_url} alt={entry.full_name || 'User'} className="w-full h-full object-cover" />
+                          <Image
+                            src={entry.avatar_url}
+                            alt={entry.full_name || 'User'}
+                            fill
+                            className="object-cover"
+                            sizes="32px"
+                          />
                         ) : (
                           (entry.full_name || 'U').charAt(0)
                         )}
@@ -1464,9 +1494,15 @@ function TalentPoolGridView({
                     onChange={() => onSelect(entry.id)}
                     className="rounded border-border text-primary focus:ring-primary/40 h-4 w-4 mt-0.5"
                   />
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-sm font-bold text-primary overflow-hidden shrink-0">
+                  <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-sm font-bold text-primary overflow-hidden shrink-0">
                     {entry.avatar_url ? (
-                      <img src={entry.avatar_url} alt={entry.full_name || 'User'} className="w-full h-full object-cover" />
+                      <Image
+                        src={entry.avatar_url}
+                        alt={entry.full_name || 'User'}
+                        fill
+                        className="object-cover"
+                        sizes="40px"
+                      />
                     ) : (
                       (entry.full_name || 'U').charAt(0)
                     )}

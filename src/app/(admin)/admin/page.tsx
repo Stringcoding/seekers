@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Briefcase,
   Search,
@@ -61,7 +62,6 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
-// ✅ ADDED: Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================
@@ -119,6 +119,33 @@ interface FilterState {
 }
 
 // ============================================
+// ✅ MOVED OUTSIDE: CompanyLogo Component
+// ============================================
+
+interface CompanyLogoProps {
+  logoUrl: string | null;
+  companyName: string;
+  className?: string;
+}
+
+function CompanyLogo({ logoUrl, companyName, className }: CompanyLogoProps) {
+  if (logoUrl) {
+    return (
+      <div className={cn("relative w-full h-full", className)}>
+        <Image
+          src={logoUrl}
+          alt={companyName}
+          fill
+          className="object-cover"
+          sizes="(max-width: 32px) 32px, 32px"
+        />
+      </div>
+    );
+  }
+  return <span className="text-xs font-bold">{companyName.charAt(0)}</span>;
+}
+
+// ============================================
 // ADMIN JOBS CONTENT COMPONENT
 // ============================================
 
@@ -156,6 +183,10 @@ function AdminJobsContent() {
   const [pageSize] = useState(20);
   const [totalCount, setTotalCount] = useState(0);
 
+  // Refs
+  const fetchedRef = useRef(false);
+  const pageResetRef = useRef(false);
+
   // Check admin access
   useEffect(() => {
     if (!authLoading && !isAdmin) {
@@ -170,7 +201,6 @@ function AdminJobsContent() {
 
     setIsLoading(true);
     try {
-      // ✅ FIXED: Added deleted_at filter
       let query = supabase
         .from('jobs')
         .select(`
@@ -202,7 +232,7 @@ function AdminJobsContent() {
             logo_url
           )
         `, { count: 'exact' })
-        .is('deleted_at', null);  // ✅ ADDED: Soft delete filter
+        .is('deleted_at', null);
 
       if (searchQuery) {
         query = query.or(
@@ -315,16 +345,15 @@ function AdminJobsContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [isAdmin, searchQuery, filters, sortBy, sortOrder, page, pageSize, addError]);
+  }, [isAdmin, supabase, searchQuery, filters, sortBy, sortOrder, page, pageSize, addError]);
 
   // Fetch stats
   const fetchStats = useCallback(async () => {
     try {
-      // ✅ FIXED: Added deleted_at filter
       const { data, error } = await supabase
         .from('jobs')
         .select('status, is_featured, is_urgent, views_count, applications_count')
-        .is('deleted_at', null);  // ✅ ADDED: Soft delete filter
+        .is('deleted_at', null);
 
       if (error) throw error;
 
@@ -346,20 +375,36 @@ function AdminJobsContent() {
     }
   }, [supabase]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    if (!isAdmin) return;
-    fetchJobs();
-    fetchStats();
+    if (!fetchedRef.current && isAdmin) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchJobs();
+        fetchStats();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [isAdmin, fetchJobs, fetchStats]);
 
+  // ✅ FIXED: Use ref to track page reset
   useEffect(() => {
-    setPage(1);
+    if (!pageResetRef.current) {
+      pageResetRef.current = true;
+      
+      const timer = setTimeout(() => {
+        setPage(1);
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [searchQuery, filters, sortBy, sortOrder]);
 
   const handleExportCSV = async () => {
     setIsExporting(true);
     try {
-      // ✅ FIXED: Added deleted_at filter
       const { data, error } = await supabase
         .from('jobs')
         .select(`
@@ -376,7 +421,7 @@ function AdminJobsContent() {
           applications_count,
           views_count
         `)
-        .is('deleted_at', null);  // ✅ ADDED: Soft delete filter
+        .is('deleted_at', null);
 
       if (error) throw error;
 
@@ -979,9 +1024,12 @@ function AdminJobsContent() {
             <>
               <DialogHeader>
                 <div className="flex items-center gap-3 mb-2">
-                  <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center font-bold overflow-hidden flex-shrink-0">
+                  <div className="relative w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center font-bold overflow-hidden flex-shrink-0">
                     {previewJob.company_logo ? (
-                      <img src={previewJob.company_logo} alt={previewJob.company_name} className="w-full h-full object-cover" />
+                      <CompanyLogo 
+                        logoUrl={previewJob.company_logo} 
+                        companyName={previewJob.company_name} 
+                      />
                     ) : (
                       previewJob.company_name.charAt(0)
                     )}
@@ -1166,9 +1214,12 @@ function JobTableView({
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-xl bg-muted/50 border border-border/40 flex items-center justify-center text-xs font-bold overflow-hidden flex-shrink-0">
+                      <div className="relative w-7 h-7 rounded-xl bg-muted/50 border border-border/40 flex items-center justify-center text-xs font-bold overflow-hidden flex-shrink-0">
                         {job.company_logo ? (
-                          <img src={job.company_logo} alt={job.company_name} className="w-full h-full object-cover" />
+                          <CompanyLogo 
+                            logoUrl={job.company_logo} 
+                            companyName={job.company_name} 
+                          />
                         ) : (
                           job.company_name.charAt(0)
                         )}
@@ -1284,9 +1335,12 @@ function JobGridView({
                     onChange={() => onSelect(job.id)}
                     className="rounded border-border text-primary focus:ring-primary/40 h-4 w-4 mt-0.5"
                   />
-                  <div className="w-10 h-10 rounded-xl bg-muted/50 border border-border/40 flex items-center justify-center text-sm font-bold overflow-hidden flex-shrink-0">
+                  <div className="relative w-10 h-10 rounded-xl bg-muted/50 border border-border/40 flex items-center justify-center text-sm font-bold overflow-hidden flex-shrink-0">
                     {job.company_logo ? (
-                      <img src={job.company_logo} alt={job.company_name} className="w-full h-full object-cover" />
+                      <CompanyLogo 
+                        logoUrl={job.company_logo} 
+                        companyName={job.company_name} 
+                      />
                     ) : (
                       job.company_name.charAt(0)
                     )}

@@ -901,3 +901,8 @@ Dashboard Completeness: 75%
 ⚠️ Certificates - Needs Payment Review
 ❌ Lesson Viewer - Missing
 ❌ Certificate Verification - Missing
+
+
+
+
+the oublic was eslint was supress by timeout . redo for final repoblishing

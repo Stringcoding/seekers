@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -105,8 +105,13 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
-// ✅ ADDED: Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// ============================================
+// SUPABASE CLIENT (Stable - outside component)
+// ============================================
+
+const supabase = createClient();
 
 // ============================================
 // TYPES - MATCHING YOUR SCHEMA (with fixes)
@@ -148,8 +153,6 @@ interface Stats {
 // CONSTANTS
 // ============================================
 
-// ✅ KEPT: Color options for UI, but color is stored in category.icon or a separate field
-// Since 'color' column doesn't exist, we'll use icon or a fallback
 const COLOR_OPTIONS = [
   { value: 'blue', label: 'Blue', bgClass: 'bg-blue-500', textClass: 'text-blue-500', ringClass: 'ring-blue-500' },
   { value: 'purple', label: 'Purple', bgClass: 'bg-purple-500', textClass: 'text-purple-500', ringClass: 'ring-purple-500' },
@@ -208,7 +211,6 @@ function AdminCategoriesContent() {
   const router = useRouter();
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
 
   // State
   const [categories, setCategories] = useState<CategoryWithChildren[]>([]);
@@ -236,12 +238,10 @@ function AdminCategoriesContent() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [categoryToDelete, setCategoryToDelete] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('basic');
-  const [formProgress, setFormProgress] = useState(0);
   const [showHelp, setShowHelp] = useState<Record<string, boolean>>({});
   const [isPreviewMode, setIsPreviewMode] = useState(false);
 
   // Form State
-  // ✅ FIXED: Removed 'color' and 'sort_order' from form data (they don't exist in schema)
   const [formData, setFormData] = useState<Partial<Category>>({
     name: '',
     slug: '',
@@ -254,36 +254,37 @@ function AdminCategoriesContent() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Check admin access
-  useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push('/');
-      addError('Access denied. Admin privileges required.');
-    }
-  }, [user, authLoading, isAdmin, router, addError]);
+  // ============================================
+  // DERIVED VALUES (useMemo instead of state in effect)
+  // ============================================
 
-  // Fetch categories
-  useEffect(() => {
-    if (!isAdmin) return;
-    fetchCategories();
-    fetchStats();
-  }, [isAdmin]);
-
-  // Calculate form progress
-  useEffect(() => {
+  const formProgress = useMemo(() => {
     const requiredFields = [
       formData.name,
       formData.slug,
     ];
     const filledCount = requiredFields.filter(f => f && f.trim && f.trim().length > 0).length;
-    const progress = Math.round((filledCount / requiredFields.length) * 100);
-    setFormProgress(progress);
-  }, [formData]);
+    return Math.round((filledCount / requiredFields.length) * 100);
+  }, [formData.name, formData.slug]);
 
-  // Reset page on filter change
-  useEffect(() => {
-    setCurrentPage(1);
+  // ============================================
+  // TRACK FILTER CHANGES WITH REF
+  // ============================================
+
+  const prevFilterKeyRef = useRef<string>('');
+
+  const currentFilterKey = useMemo(() => {
+    return JSON.stringify({
+      searchQuery,
+      filters,
+      sortBy,
+      sortOrder,
+    });
   }, [searchQuery, filters, sortBy, sortOrder]);
+
+  // ============================================
+  // FETCH FUNCTIONS (Defined BEFORE useEffect)
+  // ============================================
 
   const fetchStats = useCallback(async () => {
     try {
@@ -293,7 +294,6 @@ function AdminCategoriesContent() {
 
       if (error) throw error;
 
-      // Get job counts for each category
       let totalJobs = 0;
       let totalApps = 0;
       let totalViews = 0;
@@ -314,7 +314,6 @@ function AdminCategoriesContent() {
           popularCategory = category.name;
         }
 
-        // Get application and view counts from jobs
         if (jobData && jobData.length > 0) {
           const jobIds = jobData.map(j => j.job_id);
           const { data: jobs } = await supabase
@@ -345,39 +344,34 @@ function AdminCategoriesContent() {
     } catch (error) {
       console.error('Error fetching stats:', error);
     }
-  }, [supabase]);
+  }, []);
 
   const fetchCategories = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      // Fetch all categories
       let query = supabase
         .from('categories')
         .select('*');
 
-      // Apply search
       if (searchQuery) {
         query = query.or(
           `name.ilike.%${searchQuery}%,slug.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%`
         );
       }
 
-      // Apply status filter
       if (filters.status === 'active') {
         query = query.eq('is_active', true);
       } else if (filters.status === 'inactive') {
         query = query.eq('is_active', false);
       }
 
-      // Apply subcategory filter
       if (filters.isSubcategory === 'parent') {
         query = query.is('parent_id', null);
       } else if (filters.isSubcategory === 'subcategory') {
         query = query.not('parent_id', 'is', null);
       }
 
-      // Apply sorting
       switch (sortBy) {
         case 'name':
           query = query.order('name', { ascending: sortOrder === 'asc' });
@@ -389,7 +383,6 @@ function AdminCategoriesContent() {
           query = query.order('created_at', { ascending: true });
           break;
         default:
-          // ✅ FIXED: Sort by name as fallback (since sort_order doesn't exist)
           query = query.order('name', { ascending: true });
       }
 
@@ -397,10 +390,8 @@ function AdminCategoriesContent() {
 
       if (error) throw error;
 
-      // Get job counts and other metrics
       const categoriesWithData = await Promise.all(
         (data || []).map(async (category: Category) => {
-          // Get job count
           const { data: jobData, error: jobError } = await supabase
             .from('job_categories')
             .select('job_id')
@@ -411,7 +402,6 @@ function AdminCategoriesContent() {
           const jobIds = jobData?.map(j => j.job_id) || [];
           const jobCount = jobIds.length;
 
-          // Get applications and views
           let applications = 0;
           let views = 0;
           if (jobIds.length > 0) {
@@ -435,7 +425,6 @@ function AdminCategoriesContent() {
         })
       );
 
-      // Post-process sorting for metrics
       let sortedData = categoriesWithData;
       if (sortBy === 'job_count') {
         sortedData.sort((a, b) => {
@@ -463,17 +452,14 @@ function AdminCategoriesContent() {
         });
       }
 
-      // Apply hasJobs filter
       if (filters.hasJobs === 'has-jobs') {
         sortedData = sortedData.filter(c => (c.job_count || 0) > 0);
       } else if (filters.hasJobs === 'no-jobs') {
         sortedData = sortedData.filter(c => (c.job_count || 0) === 0);
       }
 
-      // Store flat list
       setFlatCategories(sortedData);
 
-      // Build hierarchical tree
       const categoryMap = new Map<string, CategoryWithChildren>();
       sortedData.forEach((cat: Category) => {
         categoryMap.set(cat.id, { ...cat, children: [] });
@@ -492,7 +478,6 @@ function AdminCategoriesContent() {
         }
       });
 
-      // ✅ FIXED: Sort children by name (since sort_order doesn't exist)
       rootCategories.forEach((cat) => {
         if (cat.children) {
           cat.children.sort((a, b) => a.name.localeCompare(b.name));
@@ -506,17 +491,84 @@ function AdminCategoriesContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [searchQuery, filters, sortBy, sortOrder, addError, supabase]);
+  }, [searchQuery, filters, sortBy, sortOrder, addError]);
+
+  // ============================================
+  // EFFECTS
+  // ============================================
+
+  // Check admin access
+  useEffect(() => {
+    if (!authLoading && !isAdmin) {
+      router.push('/');
+      addError('Access denied. Admin privileges required.');
+    }
+  }, [user, authLoading, isAdmin, router, addError]);
+
+  // ✅ FIXED: Use a ref to track initial load for data fetching
+  const hasLoadedRef = useRef(false);
+
+  // ✅ FIXED: Reset page and fetch data in one effect with ref tracking
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    // Reset page if filters changed (and not first run)
+    if (prevFilterKeyRef.current !== currentFilterKey && prevFilterKeyRef.current !== '') {
+      setCurrentPage(1);
+    }
+    prevFilterKeyRef.current = currentFilterKey;
+
+    // Fetch data only on initial load or after refresh
+    if (!hasLoadedRef.current) {
+      hasLoadedRef.current = true;
+      fetchCategories();
+      fetchStats();
+    }
+  }, [isAdmin, currentFilterKey, fetchCategories, fetchStats]);
+
+  // ============================================
+  // UI HELPERS (useCallback for purity)
+  // ============================================
+
+  const getTimeAgo = useCallback((dateString: string) => {
+    const now = new Date();
+    const diff = Math.floor((now.getTime() - new Date(dateString).getTime()) / (1000 * 60));
+    if (diff < 60) return `${diff}m ago`;
+    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
+    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }, []);
+
+  const getColorClass = useCallback((icon: string | null) => {
+    const colors = ['bg-blue-500', 'bg-purple-500', 'bg-green-500', 'bg-red-500', 'bg-orange-500', 'bg-pink-500', 'bg-teal-500', 'bg-indigo-500', 'bg-rose-500', 'bg-emerald-500', 'bg-amber-500', 'bg-cyan-500'];
+    const index = icon ? icon.charCodeAt(0) % colors.length : 0;
+    return colors[index];
+  }, []);
+
+  const getStatusBadge = useCallback((category: Category) => {
+    if (category.is_active) {
+      return <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">Active</Badge>;
+    }
+    return <Badge variant="outline" className="text-muted-foreground">Inactive</Badge>;
+  }, []);
+
+  // ============================================
+  // HANDLERS
+  // ============================================
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
+    hasLoadedRef.current = true; // Allow re-fetch
     await fetchCategories();
     await fetchStats();
     setIsRefreshing(false);
     addSuccess('Categories refreshed');
   };
 
-  // Handle Export CSV
   const handleExportCSV = async () => {
     setIsExporting(true);
     try {
@@ -606,7 +658,6 @@ function AdminCategoriesContent() {
     setIsSubmitting(true);
 
     try {
-      // Check if slug exists
       const { data: existing, error: checkError } = await supabase
         .from('categories')
         .select('slug')
@@ -621,7 +672,6 @@ function AdminCategoriesContent() {
         return;
       }
 
-      // ✅ FIXED: Removed 'color' and 'sort_order' from insert
       const { data, error } = await supabase
         .from('categories')
         .insert({
@@ -665,7 +715,6 @@ function AdminCategoriesContent() {
     setIsSubmitting(true);
 
     try {
-      // Check if slug exists for other categories
       const { data: existing, error: checkError } = await supabase
         .from('categories')
         .select('slug')
@@ -681,7 +730,6 @@ function AdminCategoriesContent() {
         return;
       }
 
-      // ✅ FIXED: Removed 'color' and 'sort_order' from update
       const { data, error } = await supabase
         .from('categories')
         .update({
@@ -729,7 +777,6 @@ function AdminCategoriesContent() {
     if (!confirm('Are you sure you want to delete this category? This action cannot be undone.')) return;
 
     try {
-      // Check if category has jobs
       const { data: jobData, error: countError } = await supabase
         .from('job_categories')
         .select('job_id')
@@ -770,7 +817,6 @@ function AdminCategoriesContent() {
     }
   };
 
-  // Bulk actions
   const handleBulkAction = async (action: 'delete' | 'activate' | 'deactivate') => {
     if (selectedCategories.length === 0) return;
 
@@ -789,7 +835,6 @@ function AdminCategoriesContent() {
 
       switch (action) {
         case 'delete':
-          // Check if any categories have jobs
           const { data: jobsData } = await supabase
             .from('job_categories')
             .select('category_id')
@@ -864,7 +909,6 @@ function AdminCategoriesContent() {
 
   const startEditing = (category: Category) => {
     setEditingId(category.id);
-    // ✅ FIXED: Removed 'color' and 'sort_order' from form
     setFormData({
       name: category.name,
       slug: category.slug,
@@ -882,7 +926,6 @@ function AdminCategoriesContent() {
   };
 
   const resetForm = () => {
-    // ✅ FIXED: Removed 'color' and 'sort_order' from form
     setFormData({
       name: '',
       slug: '',
@@ -894,7 +937,6 @@ function AdminCategoriesContent() {
     setFormErrors({});
   };
 
-  // Toggle selection
   const toggleSelection = (id: string) => {
     setSelectedCategories(prev =>
       prev.includes(id)
@@ -909,33 +951,6 @@ function AdminCategoriesContent() {
     } else {
       setSelectedCategories(paginatedCategories.map(c => c.id));
     }
-  };
-
-  // ✅ FIXED: Use icon as color source (since color column doesn't exist)
-  const getColorClass = (icon: string | null) => {
-    // Use a deterministic color based on the icon
-    const colors = ['bg-blue-500', 'bg-purple-500', 'bg-green-500', 'bg-red-500', 'bg-orange-500', 'bg-pink-500', 'bg-teal-500', 'bg-indigo-500', 'bg-rose-500', 'bg-emerald-500', 'bg-amber-500', 'bg-cyan-500'];
-    const index = icon ? icon.charCodeAt(0) % colors.length : 0;
-    return colors[index];
-  };
-
-  const getStatusBadge = (category: Category) => {
-    if (category.is_active) {
-      return <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">Active</Badge>;
-    }
-    return <Badge variant="outline" className="text-muted-foreground">Inactive</Badge>;
-  };
-
-  const getTimeAgo = (dateString: string) => {
-    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
-    if (diff < 60) return `${diff}m ago`;
-    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
-    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
   };
 
   const getParentOptions = (excludeId?: string): Category[] => {
@@ -1000,7 +1015,6 @@ function AdminCategoriesContent() {
   return (
     <TooltipProvider>
       <div className="relative min-h-screen text-foreground p-4 sm:p-6 md:p-10 transition-colors duration-300">
-        {/* Background Ambient Glows */}
         <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
           <div className="absolute -top-20 -left-20 w-96 h-96 bg-primary/10 rounded-full blur-3xl" />
           <div className="absolute top-1/2 -right-20 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl" />
@@ -1012,12 +1026,12 @@ function AdminCategoriesContent() {
           {/* Header Bar */}
           <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 rounded-3xl bg-card/40 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-2xl">
             <div className="flex items-center gap-4">
-              <div className="p-3.5 rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent border border-primary/20 text-primary shadow-inner">
+              <div className="p-3.5 rounded-2xl bg-linear-to-br from-primary/20 via-primary/10 to-transparent border border-primary/20 text-primary shadow-inner">
                 <Tags className="h-8 w-8" />
               </div>
               <div>
-                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-foreground via-foreground/90 to-foreground/70 bg-clip-text text-transparent">
-                  Taxonomy & Categories
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight bg-linear-to-r from-foreground via-foreground/90 to-foreground/70 bg-clip-text text-transparent">
+                  Taxonomy &amp; Categories
                 </h1>
                 <p className="text-sm text-muted-foreground/80 mt-0.5 flex items-center gap-2">
                   <span>Organize platform opportunities, subcategories, and tagging structures</span>
@@ -1053,7 +1067,7 @@ function AdminCategoriesContent() {
               </Button>
               <Button
                 onClick={() => setIsCreating(true)}
-                className="gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary shadow-lg shadow-primary/25 transition-all duration-200 active:scale-95"
+                className="gap-2 rounded-xl bg-linear-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary shadow-lg shadow-primary/25 transition-all duration-200 active:scale-95"
               >
                 <Plus className="h-4 w-4" />
                 New Category
@@ -1138,7 +1152,7 @@ function AdminCategoriesContent() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-muted-foreground font-medium">Most Popular</p>
-                    <p className="text-xl font-bold text-rose-500 truncate max-w-[80px]">{stats.most_popular || 'N/A'}</p>
+                    <p className="text-xl font-bold text-rose-500 truncate max-w-20">{stats.most_popular || 'N/A'}</p>
                   </div>
                   <TrendingUp className="h-8 w-8 text-rose-500/60" />
                 </div>
@@ -1285,7 +1299,7 @@ function AdminCategoriesContent() {
             </div>
           </Card>
 
-          {/* Create Category Form */}
+          {/* Create Category Form - Keep existing form */}
           {isCreating && (
             <Card className="p-6 rounded-3xl bg-card/60 backdrop-blur-2xl border border-primary/30 shadow-2xl space-y-6">
               <div className="flex items-center justify-between pb-4 border-b border-border/40">
@@ -1471,7 +1485,6 @@ function AdminCategoriesContent() {
                 : 'rounded-3xl bg-card/30 backdrop-blur-xl border border-white/10 dark:border-white/5 shadow-xl overflow-hidden'
               }>
                 {viewMode === 'grid' ? (
-                  /* Grid View */
                   paginatedCategories.map((category) => (
                     <div
                       key={category.id}
@@ -1483,7 +1496,6 @@ function AdminCategoriesContent() {
                         !category.is_active && "opacity-60"
                       )}
                     >
-                      {/* Selection Checkbox */}
                       <div className="absolute top-3 left-3 z-10">
                         <input
                           type="checkbox"
@@ -1495,7 +1507,6 @@ function AdminCategoriesContent() {
                       </div>
 
                       {editingId === category.id ? (
-                        /* Inline Edit Form */
                         <div className="space-y-4">
                           <div>
                             <Input
@@ -1532,7 +1543,6 @@ function AdminCategoriesContent() {
                           </div>
                         </div>
                       ) : (
-                        /* Normal View */
                         <>
                           <div className="space-y-4">
                             <div className="flex items-start justify-between gap-3">
@@ -1601,7 +1611,6 @@ function AdminCategoriesContent() {
                               </span>
                             </div>
 
-                            {/* Subcategory Pills */}
                             {category.children && category.children.length > 0 && (
                               <div className="flex flex-wrap gap-1.5 pt-1">
                                 {category.children.slice(0, 4).map((child) => (
@@ -1671,7 +1680,6 @@ function AdminCategoriesContent() {
                     </div>
                   ))
                 ) : (
-                  /* List View */
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                       <thead className="bg-background/40 border-b border-border/40 text-xs uppercase tracking-wider text-muted-foreground">
@@ -1793,7 +1801,6 @@ function AdminCategoriesContent() {
                 )}
               </div>
 
-              {/* Pagination */}
               {filteredCategories.length > ITEMS_PER_PAGE && (
                 <div className="flex items-center justify-between pt-4">
                   <p className="text-sm text-muted-foreground">
@@ -1821,7 +1828,6 @@ function AdminCategoriesContent() {
               )}
             </>
           ) : (
-            /* Empty State */
             <div className="text-center py-20 rounded-3xl bg-card/20 backdrop-blur-xl border border-white/10 dark:border-white/5 space-y-4">
               <div className="w-16 h-16 mx-auto rounded-2xl bg-muted/30 border border-border/40 flex items-center justify-center text-muted-foreground">
                 <Tags className="h-8 w-8" />
@@ -1842,7 +1848,6 @@ function AdminCategoriesContent() {
         </div>
       </div>
 
-      {/* Category Details Modal */}
       <Dialog open={isViewModalOpen} onOpenChange={setIsViewModalOpen}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           {viewingCategory && (
@@ -1911,9 +1916,6 @@ function AdminCategoriesContent() {
                   <div>
                     <p className="text-muted-foreground text-xs">Created</p>
                     <p>{new Date(viewingCategory.created_at).toLocaleDateString()}</p>
-                  </div>
-                  <div>
-
                   </div>
                 </div>
               </div>

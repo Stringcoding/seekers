@@ -1,167 +1,31 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   DollarSign,
-  CreditCard,
-  Users,
-  BookOpen,
+  Receipt,
   Search,
-  Filter,
   X,
   RefreshCw,
   Loader2,
-  ChevronDown,
-  ChevronUp,
   ChevronLeft,
   ChevronRight,
-  MoreVertical,
   Eye,
   CheckCircle2,
   XCircle,
   Clock,
   AlertCircle,
-  AlertTriangle,
-  ArrowUpRight,
-  ArrowDownRight,
-  Calendar,
-  FileText,
-  Receipt,
-  Trash2,
-  Mail,
-  Send,
-  Ban,
-  Undo,
-  Shield,
   Lock,
-  Plus,
-  Minus,
-  LayoutGrid,
-  List,
-  Settings,
-  Tag,
-  Info,
-  Sparkles,
-  Wand2,
-  Zap,
-  Flame,
-  Rocket,
-  Coffee,
-  Target as TargetIcon,
-  Users as UsersIcon,
-  Award as AwardIcon,
-  GraduationCap,
-  Brain,
-  BarChart,
-  PieChart,
-  LineChart,
-  AreaChart,
-  Activity as ActivityIcon,
-  TrendingUp,
-  TrendingDown,
-  Clock as ClockIcon,
-  Calendar as CalendarIcon,
-  Award,
-  Medal,
-  Gem,
-  Diamond,
-  ArrowUpRight as ArrowUpRightIcon,
-  ArrowDownRight as ArrowDownRightIcon,
-  Timer,
-  MessageCircle,
-  Heart,
-  LayoutGrid as LayoutGridIcon,
-  List as ListIcon,
-  FileText as FileTextIcon,
-  FileSpreadsheet,
-  Printer,
-  Download,
-  Archive,
-  Undo2,
-  Redo2,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  Minimize2,
-  GripVertical,
-  GripHorizontal,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  AlignJustify,
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  Quote,
-  Code,
-  Link as LinkIcon,
-  Image,
-  Video,
-  Music,
-  File,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  FilePlus,
-  FileMinus,
-  FileCheck,
-  FileX,
-  FileSearch,
-  FileText as FileTextIcon2,
-  FileSpreadsheet as FileSpreadsheetIcon,
-  Image as ImageIcon,
-  Video as VideoIcon,
-  Music as MusicIcon,
-  FileArchive,
-  FileKey,
-  FileLock,
-  Undo2 as UndoIcon,
-  Redo2 as RedoIcon,
-  GripVertical as GripVerticalIcon,
-  GripHorizontal as GripHorizontalIcon,
-  HelpCircle,
-  FilterX,
-  Sparkles as SparklesIcon,
-  Wand2 as Wand2Icon,
-  Shield as ShieldIcon,
-  Zap as ZapIcon,
-  Flame as FlameIcon,
-  Rocket as RocketIcon,
-  AlertTriangle as AlertTriangleIcon,
-  CheckCircle2 as CheckCircle2Icon,
-  XCircle as XCircleIcon,
-  Clock as ClockIcon2,
-  AlertCircle as AlertCircleIcon,
-  ArrowUpRight as ArrowUpRightIcon2,
-  ArrowDownRight as ArrowDownRightIcon2,
-  Calendar as CalendarIcon2,
-  FileText as FileTextIcon3,
-  Receipt as ReceiptIcon,
-  Trash2 as Trash2Icon,
-  Mail as MailIcon,
-  Send as SendIcon,
-  Ban as BanIcon,
-  Undo as UndoIcon2,
-  Shield as ShieldIcon2,
-  Lock as LockIcon,
-  Plus as PlusIcon,
-  Minus as MinusIcon,
-  LayoutGrid as LayoutGridIcon2,
-  List as ListIcon2,
-  Settings as SettingsIcon,
-  Tag as TagIcon,
-  Info as InfoIcon,
-  Sparkles as SparklesIcon2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Separator } from '@/components/ui/separator';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -170,12 +34,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -183,30 +41,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from '@/components/ui/dropdown-menu';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT (Stable - outside component)
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // TYPES
@@ -223,7 +68,6 @@ interface Refund {
   requested_at: string;
   processed_at: string | null;
   notes: string | null;
-  // Joined data
   user: {
     id: string;
     full_name: string;
@@ -254,7 +98,7 @@ interface RefundStats {
 // CONSTANTS
 // =============================================
 
-const STATUS_CONFIG = {
+const STATUS_CONFIG: Record<string, { label: string; icon: any; color: string }> = {
   pending: {
     label: 'Pending',
     icon: Clock,
@@ -287,17 +131,6 @@ const SORT_OPTIONS = [
   { value: 'oldest', label: 'Oldest First' },
   { value: 'amount_high', label: 'Highest Amount' },
   { value: 'amount_low', label: 'Lowest Amount' },
-];
-
-const REFUND_REASONS = [
-  'Duplicate payment',
-  'Accidental purchase',
-  'Not satisfied with course',
-  'Course not as described',
-  'Technical issues',
-  'Billing error',
-  'Subscription cancellation',
-  'Other',
 ];
 
 // =============================================
@@ -340,8 +173,7 @@ const formatFullDate = (dateString: string) => {
 function AdminRefundsContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
-  const { user, isAdmin } = useAuth();
-  const supabase = createClient();
+  const { isAdmin } = useAuth();
 
   // State
   const [refunds, setRefunds] = useState<Refund[]>([]);
@@ -368,7 +200,6 @@ function AdminRefundsContent() {
     setIsLoading(true);
 
     try {
-      // 1. Fetch refund requests with user and purchase data
       const { data: refundsData, error: refundsError } = await supabase
         .from('academy_refund_requests')
         .select(`
@@ -393,7 +224,6 @@ function AdminRefundsContent() {
 
       if (refundsError) throw refundsError;
 
-      // Transform data
       const transformedRefunds = refundsData?.map((r: any) => ({
         ...r,
         user: r.profiles || { id: r.user_id, full_name: 'Unknown', email: 'unknown@email.com' },
@@ -406,7 +236,6 @@ function AdminRefundsContent() {
 
       setRefunds(transformedRefunds);
 
-      // 2. Calculate stats
       const total = transformedRefunds.length;
       const pending = transformedRefunds.filter(r => r.status === 'pending').length;
       const approved = transformedRefunds.filter(r => r.status === 'approved').length;
@@ -440,10 +269,17 @@ function AdminRefundsContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [isAdmin, supabase, addError]);
+  }, [isAdmin, addError]);
+
+  // ============================================
+  // EFFECTS
+  // ============================================
+
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
-    if (isAdmin) {
+    if (isAdmin && !hasLoadedRef.current) {
+      hasLoadedRef.current = true;
       fetchRefunds();
     }
   }, [isAdmin, fetchRefunds]);
@@ -457,7 +293,6 @@ function AdminRefundsContent() {
     setIsProcessing(true);
 
     try {
-      // 1. Update refund status
       const { error: updateError } = await supabase
         .from('academy_refund_requests')
         .update({
@@ -469,25 +304,20 @@ function AdminRefundsContent() {
 
       if (updateError) throw updateError;
 
-      // 2. Process refund in payment provider (Lemon Squeezy)
-      // This would call the Lemon Squeezy API to process the refund
       const refundResult = await processRefundWithProvider(selectedRefund);
 
       if (refundResult.success) {
-        // 3. Update purchase status
         await supabase
           .from('academy_purchases')
           .update({ status: 'refunded' })
           .eq('id', selectedRefund.purchase_id);
 
-        // 4. Revoke access (deactivate entitlement)
         await supabase
           .from('academy_entitlements')
           .update({ is_active: false })
           .eq('user_id', selectedRefund.user_id)
           .eq('resource_id', selectedRefund.purchase.product_id);
 
-        // 5. Update refund status to processed
         await supabase
           .from('academy_refund_requests')
           .update({
@@ -495,9 +325,6 @@ function AdminRefundsContent() {
             processed_at: new Date().toISOString(),
           })
           .eq('id', selectedRefund.id);
-
-        // 6. Send notification email
-        await sendRefundNotification(selectedRefund, 'approved');
 
         setRefundSuccess(true);
         addSuccess('Refund processed successfully');
@@ -507,7 +334,6 @@ function AdminRefundsContent() {
           fetchRefunds();
         }, 2000);
       } else {
-        // If refund fails, update status to failed
         await supabase
           .from('academy_refund_requests')
           .update({
@@ -543,9 +369,6 @@ function AdminRefundsContent() {
 
       if (error) throw error;
 
-      // Send rejection notification
-      await sendRefundNotification(selectedRefund, 'rejected');
-
       addSuccess('Refund rejected successfully');
       setShowRejectDialog(false);
       setRejectionReason('');
@@ -561,7 +384,6 @@ function AdminRefundsContent() {
 
   const processRefundWithProvider = async (refund: Refund) => {
     try {
-      // Call Lemon Squeezy API to process refund
       const response = await fetch('/api/academy/refunds/process', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -585,39 +407,13 @@ function AdminRefundsContent() {
     }
   };
 
-  const sendRefundNotification = async (refund: Refund, action: 'approved' | 'rejected') => {
-    try {
-      const response = await fetch('/api/academy/refunds/notify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          refundId: refund.id,
-          action,
-          email: refund.user.email,
-          name: refund.user.full_name,
-          amount: refund.amount,
-          currency: refund.currency,
-          reason: refund.reason,
-          notes: action === 'approved' ? processNotes : rejectionReason,
-        }),
-      });
-
-      if (!response.ok) {
-        console.error('Failed to send refund notification');
-      }
-    } catch (error) {
-      console.error('Error sending refund notification:', error);
-    }
-  };
-
   // ============================================
   // FILTER & SORT
   // ============================================
 
-  const filteredRefunds = useMemo(() => {
+  const filteredRefunds = (() => {
     let filtered = [...refunds];
 
-    // Search
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter(r =>
@@ -628,12 +424,10 @@ function AdminRefundsContent() {
       );
     }
 
-    // Status filter
     if (statusFilter !== 'all') {
       filtered = filtered.filter(r => r.status === statusFilter);
     }
 
-    // Sort
     switch (sortBy) {
       case 'newest':
         filtered.sort((a, b) => new Date(b.requested_at).getTime() - new Date(a.requested_at).getTime());
@@ -647,12 +441,10 @@ function AdminRefundsContent() {
       case 'amount_low':
         filtered.sort((a, b) => (a.amount || 0) - (b.amount || 0));
         break;
-      default:
-        break;
     }
 
     return filtered;
-  }, [refunds, searchQuery, statusFilter, sortBy]);
+  })();
 
   // ============================================
   // CHECK ADMIN ACCESS
@@ -666,7 +458,7 @@ function AdminRefundsContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to manage refunds.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to manage refunds.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -689,11 +481,10 @@ function AdminRefundsContent() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -725,50 +516,13 @@ function AdminRefundsContent() {
       {stats && (
         <div className="container mx-auto px-4 py-6 max-w-7xl">
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
-            <StatCard
-              label="Total"
-              value={stats.total}
-              icon={Receipt}
-              color="primary"
-            />
-            <StatCard
-              label="Pending"
-              value={stats.pending}
-              icon={Clock}
-              color="amber"
-              subtext={formatCurrency(stats.pending_amount)}
-            />
-            <StatCard
-              label="Approved"
-              value={stats.approved}
-              icon={CheckCircle2}
-              color="emerald"
-            />
-            <StatCard
-              label="Processed"
-              value={stats.processed}
-              icon={CheckCircle2}
-              color="blue"
-              subtext={formatCurrency(stats.processed_amount)}
-            />
-            <StatCard
-              label="Rejected"
-              value={stats.rejected}
-              icon={XCircle}
-              color="rose"
-            />
-            <StatCard
-              label="Failed"
-              value={stats.failed}
-              icon={AlertCircle}
-              color="rose"
-            />
-            <StatCard
-              label="Total Amount"
-              value={formatCurrency(stats.total_amount)}
-              icon={DollarSign}
-              color="amber"
-            />
+            <StatCard label="Total" value={stats.total} icon={Receipt} color="primary" />
+            <StatCard label="Pending" value={stats.pending} icon={Clock} color="amber" subtext={formatCurrency(stats.pending_amount)} />
+            <StatCard label="Approved" value={stats.approved} icon={CheckCircle2} color="emerald" />
+            <StatCard label="Processed" value={stats.processed} icon={CheckCircle2} color="blue" subtext={formatCurrency(stats.processed_amount)} />
+            <StatCard label="Rejected" value={stats.rejected} icon={XCircle} color="rose" />
+            <StatCard label="Failed" value={stats.failed} icon={AlertCircle} color="rose" />
+            <StatCard label="Total Amount" value={formatCurrency(stats.total_amount)} icon={DollarSign} color="amber" />
           </div>
         </div>
       )}
@@ -781,7 +535,7 @@ function AdminRefundsContent() {
             <Input
               placeholder="Search by user, transaction ID, or product..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
               className="pl-9 h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
             />
             {searchQuery && (
@@ -796,7 +550,7 @@ function AdminRefundsContent() {
 
           <div className="flex gap-2 flex-wrap">
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -810,7 +564,7 @@ function AdminRefundsContent() {
             </Select>
 
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -824,7 +578,6 @@ function AdminRefundsContent() {
           </div>
         </div>
 
-        {/* Results Count */}
         <div className="flex items-center justify-between mb-4">
           <p className="text-sm text-muted-foreground">
             Showing <span className="font-medium">{filteredRefunds.length}</span> of{' '}
@@ -846,7 +599,6 @@ function AdminRefundsContent() {
           )}
         </div>
 
-        {/* Refunds List */}
         {filteredRefunds.length > 0 ? (
           <div className="space-y-4">
             {filteredRefunds.map((refund) => (
@@ -867,7 +619,7 @@ function AdminRefundsContent() {
                   setRejectionReason('');
                   setShowRejectDialog(true);
                 }}
-                getStatusConfig={(status) => STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.pending}
+                getStatusConfig={(status: string) => STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.pending}
                 formatCurrency={formatCurrency}
                 formatDate={formatDate}
               />
@@ -894,9 +646,7 @@ function AdminRefundsContent() {
               <Receipt className="h-5 w-5 text-primary" />
               Refund Details
             </DialogTitle>
-            <DialogDescription>
-              Detailed view of the refund request
-            </DialogDescription>
+            <DialogDescription>Detailed view of the refund request</DialogDescription>
           </DialogHeader>
 
           {selectedRefund && (
@@ -905,9 +655,16 @@ function AdminRefundsContent() {
                 <div className="p-3 bg-muted/20 rounded-xl border border-border/30">
                   <p className="text-xs text-muted-foreground">Status</p>
                   <Badge className={STATUS_CONFIG[selectedRefund.status as keyof typeof STATUS_CONFIG]?.color}>
-                    {STATUS_CONFIG[selectedRefund.status as keyof typeof STATUS_CONFIG]?.icon && 
-                      React.createElement(STATUS_CONFIG[selectedRefund.status as keyof typeof STATUS_CONFIG]!.icon, { className: "h-3 w-3 mr-1" })}
-                    {STATUS_CONFIG[selectedRefund.status as keyof typeof STATUS_CONFIG]?.label || selectedRefund.status}
+                    {(() => {
+                      const config = STATUS_CONFIG[selectedRefund.status as keyof typeof STATUS_CONFIG];
+                      const Icon = config?.icon;
+                      return (
+                        <>
+                          {Icon && <Icon className="h-3 w-3 mr-1" />}
+                          {config?.label || selectedRefund.status}
+                        </>
+                      );
+                    })()}
                   </Badge>
                 </div>
                 <div className="p-3 bg-muted/20 rounded-xl border border-border/30">
@@ -959,7 +716,7 @@ function AdminRefundsContent() {
                 {selectedRefund.status === 'pending' && (
                   <>
                     <Button
-                      className="flex-1 gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600"
+                      className="flex-1 gap-2 rounded-xl bg-linear-to-r from-emerald-500 to-emerald-600"
                       onClick={() => {
                         setShowDetailsDialog(false);
                         setShowProcessDialog(true);
@@ -1000,9 +757,7 @@ function AdminRefundsContent() {
               </div>
               Process Refund
             </DialogTitle>
-            <DialogDescription>
-              Approve and process this refund request
-            </DialogDescription>
+            <DialogDescription>Approve and process this refund request</DialogDescription>
           </DialogHeader>
 
           {selectedRefund && (
@@ -1020,7 +775,7 @@ function AdminRefundsContent() {
                 </div>
                 <div className="flex justify-between text-sm mt-1">
                   <span className="text-muted-foreground">Product</span>
-                  <span className="font-medium truncate max-w-[150px]">
+                  <span className="font-medium truncate max-w-37.5">
                     {selectedRefund.purchase.product_name}
                   </span>
                 </div>
@@ -1034,8 +789,8 @@ function AdminRefundsContent() {
                   id="process_notes"
                   placeholder="Add any notes about this refund..."
                   value={processNotes}
-                  onChange={(e) => setProcessNotes(e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[80px]"
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setProcessNotes(e.target.value)}
+                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-20"
                 />
               </div>
 
@@ -1046,11 +801,11 @@ function AdminRefundsContent() {
                 </div>
               ) : (
                 <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 flex items-start gap-2.5">
-                  <AlertCircle className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                  <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                   <div className="text-xs text-muted-foreground">
                     <p className="font-medium text-amber-500">⚠️ This action cannot be undone</p>
                     <p className="leading-relaxed mt-0.5">
-                      Processing this refund will revoke the user's access to the product.
+                      Processing this refund will revoke the user&apos;s access to the product.
                     </p>
                   </div>
                 </div>
@@ -1065,7 +820,7 @@ function AdminRefundsContent() {
             <Button
               onClick={handleApproveRefund}
               disabled={isProcessing || refundSuccess}
-              className="rounded-xl gap-2 bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-500/30"
+              className="rounded-xl gap-2 bg-linear-to-r from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-500/30"
             >
               {isProcessing ? (
                 <>
@@ -1098,9 +853,7 @@ function AdminRefundsContent() {
               </div>
               Reject Refund
             </DialogTitle>
-            <DialogDescription>
-              Reject this refund request
-            </DialogDescription>
+            <DialogDescription>Reject this refund request</DialogDescription>
           </DialogHeader>
 
           {selectedRefund && (
@@ -1126,8 +879,8 @@ function AdminRefundsContent() {
                   id="rejection_reason"
                   placeholder="Explain why this refund is being rejected..."
                   value={rejectionReason}
-                  onChange={(e) => setRejectionReason(e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[100px]"
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRejectionReason(e.target.value)}
+                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-25"
                 />
                 <p className="text-xs text-muted-foreground">
                   This reason will be sent to the user via email.
@@ -1135,7 +888,7 @@ function AdminRefundsContent() {
               </div>
 
               <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                 <div className="text-xs text-muted-foreground">
                   <p className="font-medium text-amber-500">⚠️ This action cannot be undone</p>
                   <p className="leading-relaxed mt-0.5">
@@ -1180,7 +933,7 @@ function AdminRefundsContent() {
 // =============================================
 
 function StatCard({ label, value, icon: Icon, color = 'primary', subtext }: any) {
-  const colorClasses = {
+  const colorClasses: Record<string, string> = {
     primary: 'bg-primary/5 text-primary border-primary/20',
     emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
     amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
@@ -1192,15 +945,13 @@ function StatCard({ label, value, icon: Icon, color = 'primary', subtext }: any)
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
       <div className="flex items-center gap-3">
-        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClasses[color])}>
+        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClasses[color] || colorClasses.primary)}>
           <Icon className="h-4 w-4" />
         </div>
         <div>
           <p className="text-2xl font-bold">{value}</p>
           <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
-          {subtext && (
-            <p className="text-xs text-muted-foreground">{subtext}</p>
-          )}
+          {subtext && <p className="text-xs text-muted-foreground">{subtext}</p>}
         </div>
       </div>
     </Card>
@@ -1209,6 +960,7 @@ function StatCard({ label, value, icon: Icon, color = 'primary', subtext }: any)
 
 function RefundCard({ refund, onView, onProcess, onReject, getStatusConfig, formatCurrency, formatDate }: any) {
   const statusConfig = getStatusConfig(refund.status);
+  const StatusIcon = statusConfig.icon;
 
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
@@ -1216,7 +968,7 @@ function RefundCard({ refund, onView, onProcess, onReject, getStatusConfig, form
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <Badge className={statusConfig.color}>
-              <statusConfig.icon className="h-3 w-3 mr-1" />
+              {StatusIcon && <StatusIcon className="h-3 w-3 mr-1" />}
               {statusConfig.label}
             </Badge>
             <Badge variant="outline" className="text-xs">
@@ -1232,12 +984,12 @@ function RefundCard({ refund, onView, onProcess, onReject, getStatusConfig, form
             <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
             <span>{formatDate(refund.requested_at)}</span>
             <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-            <span className="font-mono truncate max-w-[100px]">
+            <span className="font-mono truncate max-w-25">
               {refund.purchase.transaction_reference}
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <Button variant="outline" size="sm" onClick={onView} className="gap-1 rounded-xl">
             <Eye className="h-3.5 w-3.5" />
             View
@@ -1247,7 +999,7 @@ function RefundCard({ refund, onView, onProcess, onReject, getStatusConfig, form
               <Button
                 size="sm"
                 onClick={onProcess}
-                className="gap-1 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700"
+                className="gap-1 rounded-xl bg-linear-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Approve

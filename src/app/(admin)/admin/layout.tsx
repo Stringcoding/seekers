@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -608,6 +608,9 @@ export default function AdminAcademyLayout({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [stats, setStats] = useState({ courses: 0, students: 0 });
 
+  // Refs for tracking
+  const mobileMenuCloseRef = useRef(false);
+
   // Fetch stats for sidebar
   useEffect(() => {
     const fetchStats = async () => {
@@ -649,9 +652,17 @@ export default function AdminAcademyLayout({
     }
   }, [user, authLoading, isAdmin, router, addError]);
 
-  // Close mobile drawer on route change
+  // ✅ FIXED: Close mobile drawer on route change - using setTimeout
   useEffect(() => {
-    setIsMobileMenuOpen(false);
+    if (!mobileMenuCloseRef.current) {
+      mobileMenuCloseRef.current = true;
+      
+      const timer = setTimeout(() => {
+        setIsMobileMenuOpen(false);
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [pathname]);
 
   // Loading state

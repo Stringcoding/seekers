@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -49,6 +49,12 @@ import { useAuth } from '@/providers/auth-provider';
 import ErrorBoundary from '@/components/shared/error-boundary';
 
 // =============================================
+// SUPABASE CLIENT (Stable - outside component)
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
 // TYPES
 // =============================================
 
@@ -84,7 +90,6 @@ function AdminBlogCategoriesContent() {
   const router = useRouter();
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -106,16 +111,14 @@ function AdminBlogCategoriesContent() {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Check admin access
-  useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push('/');
-      addError('Access denied. Admin privileges required.');
-    }
-  }, [user, authLoading, isAdmin, router, addError]);
+  // ============================================
+  // DERIVED VALUES
+  // ============================================
+
+  const searchKey = useMemo(() => searchQuery, [searchQuery]);
 
   // ============================================
-  // FETCH CATEGORIES
+  // FETCH CATEGORIES (Defined BEFORE useEffect)
   // ============================================
 
   const fetchCategories = useCallback(async () => {
@@ -124,12 +127,10 @@ function AdminBlogCategoriesContent() {
     setIsLoading(true);
 
     try {
-      // First, fetch all categories
       let query = supabase
         .from('blog_categories')
         .select('*', { count: 'exact' });
 
-      // Apply search
       if (searchQuery) {
         query = query.or(
           `name.ilike.%${searchQuery}%,` +
@@ -138,7 +139,6 @@ function AdminBlogCategoriesContent() {
         );
       }
 
-      // Apply pagination
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
       const to = from + ITEMS_PER_PAGE - 1;
       query = query.range(from, to);
@@ -147,7 +147,6 @@ function AdminBlogCategoriesContent() {
 
       if (categoriesError) throw categoriesError;
 
-      // Get post counts per category
       const { data: postsData, error: postsError } = await supabase
         .from('blog_posts')
         .select('category')
@@ -155,7 +154,6 @@ function AdminBlogCategoriesContent() {
 
       if (postsError) throw postsError;
 
-      // Count posts per category
       const counts: Record<string, number> = {};
       postsData?.forEach(post => {
         if (post.category) {
@@ -163,7 +161,6 @@ function AdminBlogCategoriesContent() {
         }
       });
 
-      // Merge categories with post counts
       const categoriesWithCount = (categoriesData || []).map((item: any) => ({
         ...item,
         post_count: counts[item.name] || 0,
@@ -179,18 +176,39 @@ function AdminBlogCategoriesContent() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [isAdmin, supabase, addError, searchQuery, currentPage]);
+  }, [isAdmin, addError, searchQuery, currentPage]);
+
+  // ============================================
+  // EFFECTS
+  // ============================================
+
+  // Check admin access
+  useEffect(() => {
+    if (!authLoading && !isAdmin) {
+      router.push('/');
+      addError('Access denied. Admin privileges required.');
+    }
+  }, [user, authLoading, isAdmin, router, addError]);
+
+  // ✅ FIXED: Use refs to track initial load and search changes
+  const hasLoadedRef = useRef(false);
+  const prevSearchRef = useRef('');
 
   useEffect(() => {
-    if (isAdmin) {
+    if (!isAdmin) return;
+
+    // Reset page if search changed (and not first run)
+    if (prevSearchRef.current !== searchKey && prevSearchRef.current !== '') {
+      setCurrentPage(1);
+    }
+    prevSearchRef.current = searchKey;
+
+    // Fetch data only on initial load or after refresh
+    if (!hasLoadedRef.current) {
+      hasLoadedRef.current = true;
       fetchCategories();
     }
-  }, [isAdmin, fetchCategories]);
-
-  // Reset page on search
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery]);
+  }, [isAdmin, searchKey, fetchCategories]);
 
   // ============================================
   // GENERATE SLUG
@@ -216,7 +234,6 @@ function AdminBlogCategoriesContent() {
     setFormData(prev => {
       const newData = { ...prev, [name]: value };
 
-      // Auto-generate slug from name
       if (name === 'name') {
         newData.slug = generateSlug(value);
       }
@@ -245,7 +262,6 @@ function AdminBlogCategoriesContent() {
       newErrors.slug = 'Slug can only contain lowercase letters, numbers, and hyphens';
     }
 
-    // Check name uniqueness
     if (formData.name.trim()) {
       let nameQuery = supabase
         .from('blog_categories')
@@ -265,7 +281,6 @@ function AdminBlogCategoriesContent() {
       }
     }
 
-    // Check slug uniqueness
     if (formData.slug.trim()) {
       let slugQuery = supabase
         .from('blog_categories')
@@ -310,12 +325,10 @@ function AdminBlogCategoriesContent() {
       };
 
       if (editingCategory) {
-        // Check if category name changed and has posts
         if (editingCategory.name !== formData.name.trim() && editingCategory.post_count > 0) {
           addError('Warning: Changing this category name will not update existing posts. Please update posts manually.');
         }
 
-        // Update existing category
         const { error } = await supabase
           .from('blog_categories')
           .update({
@@ -328,7 +341,6 @@ function AdminBlogCategoriesContent() {
 
         addSuccess(`Category "${formData.name}" updated successfully`);
       } else {
-        // Create new category
         const { error } = await supabase
           .from('blog_categories')
           .insert(categoryData);
@@ -338,7 +350,6 @@ function AdminBlogCategoriesContent() {
         addSuccess(`Category "${formData.name}" created successfully`);
       }
 
-      // Reset form and close dialog
       setFormData({ name: '', slug: '', description: '', is_active: true });
       setIsDialogOpen(false);
       setEditingCategory(null);
@@ -378,7 +389,6 @@ function AdminBlogCategoriesContent() {
     setIsDeleting(true);
 
     try {
-      // Check if category has posts
       const { data: posts, error: postsError } = await supabase
         .from('blog_posts')
         .select('id', { count: 'exact' })
@@ -449,11 +459,12 @@ function AdminBlogCategoriesContent() {
   };
 
   // ============================================
-  // GET TIME AGO
+  // UI HELPERS (useCallback for purity)
   // ============================================
 
-  const getTimeAgo = (dateString: string) => {
-    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
+  const getTimeAgo = useCallback((dateString: string) => {
+    const now = new Date();
+    const diff = Math.floor((now.getTime() - new Date(dateString).getTime()) / (1000 * 60));
     if (diff < 60) return `${diff}m ago`;
     if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
     if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
@@ -462,7 +473,7 @@ function AdminBlogCategoriesContent() {
       day: 'numeric',
       year: 'numeric',
     });
-  };
+  }, []);
 
   // ============================================
   // LOADING STATE
@@ -519,6 +530,7 @@ function AdminBlogCategoriesContent() {
             size="sm"
             onClick={() => {
               setIsRefreshing(true);
+              hasLoadedRef.current = true;
               fetchCategories();
               addSuccess('Categories refreshed');
             }}
@@ -930,7 +942,7 @@ function AdminBlogCategoriesContent() {
           <DialogHeader>
             <DialogTitle>Delete Category</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete "{deletingCategory?.name}"?
+              Are you sure you want to delete &quot;{deletingCategory?.name}&quot;?
               {deletingCategory?.post_count === 0 ? (
                 ' This category is empty and can be safely deleted.'
               ) : (

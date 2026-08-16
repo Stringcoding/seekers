@@ -103,7 +103,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useDebounce } from '@/lib/hooks/use-debounce';
-// ✅ ADDED: Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
@@ -230,7 +229,8 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
 
 function FullTimeRolesContent() {
   const { user } = useAuth();
-  const { country } = useCountry();
+  // ✅ FIXED: Use selectedCountry instead of country
+  const { selectedCountry } = useCountry();
   const { addError, addSuccess, addInfo } = useToast();
   const supabase = createClient();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -265,8 +265,11 @@ function FullTimeRolesContent() {
   const [totalCount, setTotalCount] = useState(0);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
 
+  // Refs
+  const fetchedRef = useRef(false);
+
   const ITEMS_PER_PAGE = 12;
-  const countryCode = country?.code || null;
+  const countryCode = selectedCountry;
   const debouncedSearch = useDebounce(searchQuery, 300);
 
   // ============================================
@@ -297,7 +300,6 @@ function FullTimeRolesContent() {
     setIsLoading(true);
 
     try {
-      // ✅ FIXED: Added deleted_at filter
       let query = supabase
         .from('jobs')
         .select(`
@@ -348,7 +350,7 @@ function FullTimeRolesContent() {
         .eq('employment_type', 'full-time')
         .eq('status', 'published')
         .eq('is_active', true)
-        .is('deleted_at', null)  // ✅ ADDED: Soft delete filter
+        .is('deleted_at', null)
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
         .order('posted_at', { ascending: false });
 
@@ -577,8 +579,17 @@ function FullTimeRolesContent() {
     }
   }, [supabase, addError, debouncedSearch, selectedTypes, selectedExperience, isRemoteOnly, isUrgentOnly, isFeaturedOnly, sortBy, currentPage, countryCode]);
 
+  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    fetchJobs();
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchJobs();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [fetchJobs]);
 
   useEffect(() => {

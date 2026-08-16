@@ -52,7 +52,6 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useCountry } from '@/providers/country-provider';
-// ✅ ADDED: Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
@@ -188,7 +187,8 @@ const OFFICES = [
 function ContactContent() {
   const { addError, addSuccess, addInfo } = useToast();
   const { user } = useAuth();
-  const { country } = useCountry();
+  // ✅ FIXED: Use selectedCountry instead of country
+  const { selectedCountry } = useCountry();
   const supabase = createClient();
 
   const [formData, setFormData] = useState<FormData>({
@@ -248,12 +248,11 @@ function ContactContent() {
       if (!user?.id) return;
 
       try {
-        // ✅ FIXED: Added deleted_at filter
         const { data } = await supabase
           .from('contact_messages')
           .select('id, ticket_number, status, created_at, subject')
           .eq('user_id', user.id)
-          .is('deleted_at', null)  // ✅ ADDED: Soft delete filter
+          .is('deleted_at', null)
           .order('created_at', { ascending: false })
           .limit(5);
 
@@ -389,7 +388,7 @@ function ContactContent() {
           priority: formData.priority,
           status: 'pending',
           ticket_number: ticketNumber,
-          country: country?.code || null,
+          country: selectedCountry || null, // ✅ FIXED: Use selectedCountry
           user_agent: typeof window !== 'undefined' ? navigator.userAgent : null,
         })
         .select()
@@ -934,11 +933,11 @@ function ContactContent() {
           </Badge>
 
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Ready to Start Auditing & Training AI Models?
+            Ready to Start Auditing &amp; Training AI Models?
           </h2>
 
           <p className="text-xs sm:text-sm text-white/90 max-w-xl mx-auto leading-relaxed">
-            Take your first CoT logic auditing playbook assessment or explore active RLHF & prompt engineering jobs today.
+            Take your first CoT logic auditing playbook assessment or explore active RLHF &amp; prompt engineering jobs today.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

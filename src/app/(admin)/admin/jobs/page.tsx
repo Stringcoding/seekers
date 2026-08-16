@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -63,6 +63,12 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import ErrorBoundary from '@/components/shared/error-boundary';
+
+// ============================================
+// SUPABASE CLIENT (Stable - outside component)
+// ============================================
+
+const supabase = createClient();
 
 // ============================================
 // TYPES
@@ -235,8 +241,6 @@ function AdminJobsPageContent() {
 
   const { addError, addSuccess } = useToast();
 
-  const supabase = createClient();
-
   // ============================================
   // STATE
   // ============================================
@@ -281,6 +285,33 @@ function AdminJobsPageContent() {
   const [availableCountries, setAvailableCountries] = useState<string[]>([]);
 
   // ============================================
+  // TRACK FILTER CHANGES WITHOUT EFFECT
+  // ============================================
+
+  // Store the previous filter key to detect changes
+  const prevFilterKeyRef = useRef<string>('');
+
+  // Compute the current filter key
+  const currentFilterKey = useMemo(() => {
+    return JSON.stringify({
+      searchQuery,
+      filters,
+      sortBy,
+      sortOrder,
+    });
+  }, [searchQuery, filters, sortBy, sortOrder]);
+
+  // Reset page when filters change - using a ref to track changes without state update in effect
+  const resetPageIfFiltersChanged = useCallback(() => {
+    if (prevFilterKeyRef.current !== currentFilterKey && prevFilterKeyRef.current !== '') {
+      setCurrentPage(1);
+    }
+    prevFilterKeyRef.current = currentFilterKey;
+  }, [currentFilterKey]);
+
+  // Call this when filters change - but we'll do it in the data fetch effect
+
+  // ============================================
   // ADMIN ACCESS
   // ============================================
 
@@ -292,22 +323,10 @@ function AdminJobsPageContent() {
   }, [user, authLoading, isAdmin, router, addError]);
 
   // ============================================
-  // FETCH DATA ON ADMIN LOAD
-  // ============================================
-
-  useEffect(() => {
-    if (!isAdmin) return;
-
-    fetchData();
-    fetchStats();
-    fetchCountries();
-  }, [isAdmin]);
-
-  // ============================================
   // FETCH COUNTRIES
   // ============================================
 
-  const fetchCountries = async () => {
+  const fetchCountries = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('jobs')
@@ -330,7 +349,7 @@ function AdminJobsPageContent() {
     } catch (error) {
       console.error('Error fetching countries:', error);
     }
-  };
+  }, []);
 
   // ============================================
   // FETCH STATS
@@ -427,7 +446,7 @@ function AdminJobsPageContent() {
     } catch (error) {
       console.error('Error fetching stats:', error);
     }
-  }, [supabase]);
+  }, []);
 
   // ============================================
   // FETCH JOB DATA
@@ -714,28 +733,53 @@ function AdminJobsPageContent() {
       setIsLoading(false);
     }
   }, [
-    isAdmin,
     searchQuery,
     filters,
     sortBy,
     sortOrder,
     currentPage,
     addError,
-    supabase,
   ]);
 
   // ============================================
-  // RESET PAGE ON FILTER CHANGE
+  // SINGLE UNIFIED DATA LOADING EFFECT
   // ============================================
 
   useEffect(() => {
-    setCurrentPage(1);
-  }, [
-    searchQuery,
-    filters,
-    sortBy,
-    sortOrder,
-  ]);
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    const loadData = async () => {
+      // Check if filters changed and reset page if needed
+      if (prevFilterKeyRef.current !== currentFilterKey && prevFilterKeyRef.current !== '') {
+        setCurrentPage(1);
+      }
+      prevFilterKeyRef.current = currentFilterKey;
+
+      try {
+        await Promise.all([
+          fetchData(),
+          fetchStats(),
+          fetchCountries(),
+        ]);
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Error loading admin data:', error);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsRefreshing(false);
+        }
+      }
+    };
+
+    loadData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, currentFilterKey, fetchData, fetchStats, fetchCountries]);
 
   // ============================================
   // REFRESH
@@ -744,12 +788,18 @@ function AdminJobsPageContent() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
 
-    await fetchData();
-    await fetchStats();
-
-    setIsRefreshing(false);
-
-    addSuccess('Jobs refreshed');
+    try {
+      await Promise.all([
+        fetchData(),
+        fetchStats(),
+        fetchCountries(),
+      ]);
+      addSuccess('Jobs refreshed');
+    } catch (error) {
+      addError('Failed to refresh jobs');
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   // ============================================
@@ -780,8 +830,10 @@ function AdminJobsPageContent() {
 
       if (error) throw error;
 
-      await fetchData();
-      await fetchStats();
+      await Promise.all([
+        fetchData(),
+        fetchStats(),
+      ]);
 
       addSuccess(
         isPublished
@@ -823,8 +875,10 @@ function AdminJobsPageContent() {
 
       if (error) throw error;
 
-      await fetchData();
-      await fetchStats();
+      await Promise.all([
+        fetchData(),
+        fetchStats(),
+      ]);
 
       addSuccess(
         currentFeatured
@@ -873,8 +927,10 @@ function AdminJobsPageContent() {
           )
       );
 
-      await fetchData();
-      await fetchStats();
+      await Promise.all([
+        fetchData(),
+        fetchStats(),
+      ]);
 
       addSuccess(
         'Job deleted successfully'
@@ -1190,8 +1246,10 @@ function AdminJobsPageContent() {
 
       setSelectedJobs([]);
 
-      await fetchData();
-      await fetchStats();
+      await Promise.all([
+        fetchData(),
+        fetchStats(),
+      ]);
 
       addSuccess(
         `${affectedCount} job${
@@ -1250,12 +1308,10 @@ function AdminJobsPageContent() {
   };
 
   // ============================================
-  // UI HELPERS
+  // UI HELPERS (Using useCallback for time-based values)
   // ============================================
 
-  const getStatusColor = (
-    status: string
-  ) => {
+  const getStatusColor = useCallback((status: string) => {
     const colors: Record<
       string,
       string
@@ -1277,11 +1333,9 @@ function AdminJobsPageContent() {
       colors[status] ||
       'bg-muted/50 text-muted-foreground border-border/50'
     );
-  };
+  }, []);
 
-  const getTypeColor = (
-    type: string
-  ) => {
+  const getTypeColor = useCallback((type: string) => {
     const colors: Record<
       string,
       string
@@ -1306,11 +1360,9 @@ function AdminJobsPageContent() {
       colors[type] ||
       'bg-muted/50 text-muted-foreground border-border/50'
     );
-  };
+  }, []);
 
-  const getStatusLabel = (
-    status: string
-  ) => {
+  const getStatusLabel = useCallback((status: string) => {
     const labels: Record<
       string,
       string
@@ -1325,11 +1377,9 @@ function AdminJobsPageContent() {
       labels[status] ||
       status
     );
-  };
+  }, []);
 
-  const getExperienceLabel = (
-    level: string | null
-  ) => {
+  const getExperienceLabel = useCallback((level: string | null) => {
     if (!level) return 'N/A';
 
     const found =
@@ -1342,11 +1392,9 @@ function AdminJobsPageContent() {
       found?.label ||
       level
     );
-  };
+  }, []);
 
-  const formatSalaryWithSuffix = (
-    job: Job
-  ) => {
+  const formatSalaryWithSuffix = useCallback((job: Job) => {
     let salaryDisplay =
       'Competitive';
 
@@ -1385,11 +1433,9 @@ function AdminJobsPageContent() {
     return suffix
       ? `${salaryDisplay} ${suffix}`
       : salaryDisplay;
-  };
+  }, []);
 
-  const getEmploymentTypeLabel = (
-    type: string
-  ) => {
+  const getEmploymentTypeLabel = useCallback((type: string) => {
     const found =
       EMPLOYMENT_TYPES.find(
         item =>
@@ -1400,13 +1446,16 @@ function AdminJobsPageContent() {
       found?.label ||
       type
     );
-  };
+  }, []);
 
-  const getTimeAgo = (
-    dateString: string
-  ) => {
+  // ============================================
+  // TIME HELPERS WITH STABLE REFERENCES
+  // ============================================
+
+  const getTimeAgo = useCallback((dateString: string) => {
+    const now = new Date();
     const diff = Math.floor(
-      (Date.now() -
+      (now.getTime() -
         new Date(
           dateString
         ).getTime()) /
@@ -1439,18 +1488,17 @@ function AdminJobsPageContent() {
         year: 'numeric',
       }
     );
-  };
+  }, []);
 
-  const isExpiringSoon = (
-    expiresAt: string | null
-  ) => {
+  const isExpiringSoon = useCallback((expiresAt: string | null) => {
     if (!expiresAt) return false;
 
+    const now = new Date();
     const diff = Math.floor(
       (new Date(
         expiresAt
       ).getTime() -
-        Date.now()) /
+        now.getTime()) /
         (1000 *
           60 *
           60 *
@@ -1461,19 +1509,18 @@ function AdminJobsPageContent() {
       diff <= 3 &&
       diff >= 0
     );
-  };
+  }, []);
 
-  const isExpired = (
-    expiresAt: string | null
-  ) => {
+  const isExpired = useCallback((expiresAt: string | null) => {
     if (!expiresAt) return false;
 
+    const now = new Date();
     return (
       new Date(
         expiresAt
-      ) < new Date()
+      ) < now
     );
-  };
+  }, []);
 
   // ============================================
   // LOADING STATE
@@ -1920,7 +1967,7 @@ function AdminJobsPageContent() {
                 ),
               ]}
               placeholder="All Status"
-              className="h-10 min-w-[140px]"
+              className="h-10 min-w-35"
             />
 
             <ChoicesSelect
@@ -1951,7 +1998,7 @@ function AdminJobsPageContent() {
                 ),
               ]}
               placeholder="All Types"
-              className="h-10 min-w-[140px]"
+              className="h-10 min-w-35"
             />
 
             <ChoicesSelect
@@ -1998,7 +2045,7 @@ function AdminJobsPageContent() {
                 },
               ]}
               placeholder="Sort by"
-              className="h-10 min-w-[140px]"
+              className="h-10 min-w-35"
             />
 
             <Button
@@ -2096,7 +2143,7 @@ function AdminJobsPageContent() {
                 },
               ]}
               placeholder="All Locations"
-              className="h-9 min-w-[120px]"
+              className="h-9 min-w-30"
             />
 
             <ChoicesSelect
@@ -2130,7 +2177,7 @@ function AdminJobsPageContent() {
                 },
               ]}
               placeholder="All Featured"
-              className="h-9 min-w-[120px]"
+              className="h-9 min-w-30"
             />
 
             <ChoicesSelect
@@ -2163,7 +2210,7 @@ function AdminJobsPageContent() {
                 },
               ]}
               placeholder="All Urgency"
-              className="h-9 min-w-[120px]"
+              className="h-9 min-w-30"
             />
 
             <ChoicesSelect
@@ -2195,7 +2242,7 @@ function AdminJobsPageContent() {
                 ),
               ]}
               placeholder="All Experience"
-              className="h-9 min-w-[120px]"
+              className="h-9 min-w-30"
             />
 
             <ChoicesSelect
@@ -2229,7 +2276,7 @@ function AdminJobsPageContent() {
                 },
               ]}
               placeholder="All Referrals"
-              className="h-9 min-w-[120px]"
+              className="h-9 min-w-30"
             />
 
             <ChoicesSelect
@@ -2254,7 +2301,7 @@ function AdminJobsPageContent() {
                 })
               )}
               placeholder="All Time"
-              className="h-9 min-w-[120px]"
+              className="h-9 min-w-30"
             />
 
             <Button
@@ -2340,7 +2387,7 @@ function AdminJobsPageContent() {
 
                   <div className="flex items-center gap-3">
 
-                    <div className="w-10 h-10 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-primary text-sm flex-shrink-0">
+                    <div className="w-10 h-10 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-primary text-sm shrink-0">
                       {job.companies?.name?.charAt(
                         0
                       ) || 'J'}
@@ -2460,7 +2507,7 @@ function AdminJobsPageContent() {
                 <div className="grid grid-cols-2 gap-1 text-xs text-muted-foreground">
 
                   <div className="flex items-center gap-1.5 truncate">
-                    <MapPin className="h-3.5 w-3.5 text-primary/70 flex-shrink-0" />
+                    <MapPin className="h-3.5 w-3.5 text-primary/70 shrink-0" />
 
                     <span className="truncate">
                       {job.is_remote
@@ -2471,7 +2518,7 @@ function AdminJobsPageContent() {
                   </div>
 
                   <div className="flex items-center gap-1.5 truncate">
-                    <DollarSign className="h-3.5 w-3.5 text-emerald-500/70 flex-shrink-0" />
+                    <DollarSign className="h-3.5 w-3.5 text-emerald-500/70 shrink-0" />
 
                     <span className="truncate">
                       {formatSalaryWithSuffix(
@@ -2481,7 +2528,7 @@ function AdminJobsPageContent() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <Users className="h-3.5 w-3.5 text-sky-500/70 flex-shrink-0" />
+                    <Users className="h-3.5 w-3.5 text-sky-500/70 shrink-0" />
 
                     <span>
                       {job.applications_count ||
@@ -2491,7 +2538,7 @@ function AdminJobsPageContent() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <Eye className="h-3.5 w-3.5 text-purple-500/70 flex-shrink-0" />
+                    <Eye className="h-3.5 w-3.5 text-purple-500/70 shrink-0" />
 
                     <span>
                       {job.views_count ||
@@ -2502,7 +2549,7 @@ function AdminJobsPageContent() {
 
                   {job.experience_level && (
                     <div className="flex items-center gap-1.5 col-span-2">
-                      <Award className="h-3.5 w-3.5 text-amber-500/70 flex-shrink-0" />
+                      <Award className="h-3.5 w-3.5 text-amber-500/70 shrink-0" />
 
                       <span>
                         {getExperienceLabel(
@@ -2518,7 +2565,7 @@ function AdminJobsPageContent() {
                       0 &&
                     !job.is_remote && (
                       <div className="flex items-center gap-1.5 col-span-2">
-                        <Globe className="h-3.5 w-3.5 text-blue-500/70 flex-shrink-0" />
+                        <Globe className="h-3.5 w-3.5 text-blue-500/70 shrink-0" />
 
                         <span className="truncate">
                           {job.countries.join(
@@ -3126,7 +3173,6 @@ function AdminJobsPageContent() {
 
           {viewingJob && (
             <>
-
               <DialogHeader>
 
                 <DialogTitle className="flex items-center gap-3">
@@ -3140,7 +3186,6 @@ function AdminJobsPageContent() {
                   </div>
 
                   <div>
-
                     {viewingJob.title}
 
                     <DialogDescription className="text-sm">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -214,6 +214,24 @@ const DATE_RANGE_OPTIONS = [
 const ITEMS_PER_PAGE = 12;
 
 // ============================================
+// ✅ FIXED: Pure helper function for time ago
+// ============================================
+
+const getTimeAgo = (dateString: string | null): string => {
+  if (!dateString) return 'Never';
+  const now = Date.now();
+  const diff = Math.floor((now - new Date(dateString).getTime()) / (1000 * 60));
+  if (diff < 60) return `${diff}m ago`;
+  if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
+  if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
+  return new Date(dateString).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
+// ============================================
 // COMPONENT
 // ============================================
 
@@ -277,6 +295,10 @@ export default function AdminUsersPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [availableCountries, setAvailableCountries] = useState<string[]>([]);
 
+  // Refs
+  const fetchedRef = useRef(false);
+  const pageResetRef = useRef(false);
+
   // Check admin access
   useEffect(() => {
     if (!authLoading && !isAdmin) {
@@ -285,16 +307,8 @@ export default function AdminUsersPage() {
     }
   }, [user, authLoading, isAdmin, router, addError]);
 
-  // Fetch users
-  useEffect(() => {
-    if (!isAdmin) return;
-    fetchUsers();
-    fetchStats();
-    fetchCountries();
-  }, [isAdmin]);
-
-  // Fetch available countries from profiles
-  const fetchCountries = async () => {
+  // ✅ FIXED: Fetch available countries from profiles - moved to useCallback
+  const fetchCountries = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -308,9 +322,9 @@ export default function AdminUsersPage() {
     } catch (error) {
       console.error('Error fetching countries:', error);
     }
-  };
+  }, [supabase]);
 
-  // Fetch stats
+  // ✅ FIXED: Fetch stats - moved to useCallback
   const fetchStats = useCallback(async () => {
     try {
       const { data, error } = await supabase
@@ -345,15 +359,11 @@ export default function AdminUsersPage() {
     }
   }, [supabase]);
 
-  // ============================================
   // ✅ FIXED: FETCH USERS - With Explicit Joins
-  // ============================================
-
   const fetchUsers = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      // ✅ Fetch profiles with explicit joins using foreign key constraint names
       let query = supabase
         .from('profiles')
         .select(`
@@ -364,7 +374,6 @@ export default function AdminUsersPage() {
           referral_clicks_as_referrer:referral_clicks!referral_clicks_referrer_id_fkey(count)
         `);
 
-      // Apply filters
       if (filters.role !== 'all') {
         query = query.eq('role', filters.role);
       }
@@ -408,14 +417,12 @@ export default function AdminUsersPage() {
         }
       }
 
-      // Apply search
       if (searchQuery) {
         query = query.or(
           `full_name.ilike.%${searchQuery}%,username.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%,country.ilike.%${searchQuery}%,current_occupation.ilike.%${searchQuery}%`
         );
       }
 
-      // Apply sorting
       switch (sortBy) {
         case 'newest':
           query = query.order('created_at', { ascending: sortOrder === 'asc' });
@@ -439,7 +446,6 @@ export default function AdminUsersPage() {
           query = query.order('created_at', { ascending: false });
       }
 
-      // Apply pagination
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
       const to = from + ITEMS_PER_PAGE - 1;
       query = query.range(from, to);
@@ -448,7 +454,6 @@ export default function AdminUsersPage() {
 
       if (error) throw error;
 
-      // Fetch emails from auth.users (if available)
       let authUsers: any = null;
       try {
         const { data: usersData, error: usersError } = await supabase.auth.admin.listUsers();
@@ -467,7 +472,6 @@ export default function AdminUsersPage() {
           email_confirmed_at: authUser?.email_confirmed_at || null,
           applications_count: profile.applications?.[0]?.count || 0,
           saved_jobs_count: profile.saved_jobs?.[0]?.count || 0,
-          // ✅ FIXED: Use the explicitly joined referral counts
           referral_clicks_count: (profile.referral_clicks_as_user?.[0]?.count || 0) + 
                                   (profile.referral_clicks_as_referrer?.[0]?.count || 0),
           referral_clicks_as_user_count: profile.referral_clicks_as_user?.[0]?.count || 0,
@@ -475,7 +479,6 @@ export default function AdminUsersPage() {
         };
       });
 
-      // Post-process sorting for last_active (handles nulls)
       if (sortBy === 'last_active') {
         usersWithData.sort((a: any, b: any) => {
           const aVal = a.last_active_at ? new Date(a.last_active_at).getTime() : -Infinity;
@@ -491,11 +494,36 @@ export default function AdminUsersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [isAdmin, searchQuery, filters, sortBy, sortOrder, currentPage, addError, supabase]);
+  }, [searchQuery, filters, sortBy, sortOrder, currentPage, addError, supabase]);
 
-  // Reset page on filter change
+  // ✅ FIXED: Use useEffect with ref to prevent double fetch
   useEffect(() => {
-    setCurrentPage(1);
+    if (!isAdmin) return;
+    
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      
+      const timer = setTimeout(() => {
+        fetchUsers();
+        fetchStats();
+        fetchCountries();
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [isAdmin, fetchUsers, fetchStats, fetchCountries]);
+
+  // ✅ FIXED: Reset page on filter change - using ref
+  useEffect(() => {
+    if (!pageResetRef.current) {
+      pageResetRef.current = true;
+      
+      const timer = setTimeout(() => {
+        setCurrentPage(1);
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
   }, [searchQuery, filters, sortBy, sortOrder]);
 
   const handleRefresh = async () => {
@@ -506,7 +534,6 @@ export default function AdminUsersPage() {
     addSuccess('Users refreshed');
   };
 
-  // Handle CSV Export
   const handleExportCSV = async () => {
     setIsExporting(true);
     try {
@@ -845,19 +872,6 @@ export default function AdminUsersPage() {
     if (!level) return 'Not specified';
     const found = EXPERIENCE_LEVELS.find(l => l.value === level);
     return found?.label || level;
-  };
-
-  const getTimeAgo = (dateString: string | null) => {
-    if (!dateString) return 'Never';
-    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60));
-    if (diff < 60) return `${diff}m ago`;
-    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
-    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
   };
 
   // Toggle selection
