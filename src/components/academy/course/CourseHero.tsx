@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -77,21 +78,17 @@ import {
   FolderPlus,
   FilePlus,
   FileMinus,
-  FileCheck,
+  FileCheck as FileCheckIcon,
   FileX,
   FileSearch,
   FileText as FileTextIcon,
-  FileSpreadsheet,
+  FileSpreadsheet as FileSpreadsheetIcon,
   Image as ImageIcon2,
   Video as VideoIcon,
   Music as MusicIcon,
   FileArchive,
   FileKey,
-  FileLock,
-  Undo2 as UndoIcon,
-  Redo2 as RedoIcon,
-  GripVertical as GripVerticalIcon,
-  GripHorizontal as GripHorizontalIcon,
+  FileLock as FileLockIcon,
   HelpCircle,
   XCircle,
   Circle,
@@ -102,7 +99,6 @@ import {
   Flame,
   Rocket,
   Sparkles,
-  Wand2 as Wand2Icon,
   GraduationCap,
   Target,
   BarChart3,
@@ -118,12 +114,6 @@ import {
   Play as PlayIcon,
   ExternalLink,
   Mail,
-  Twitter,
-  Linkedin,
-  Facebook,
-  Instagram,
-  Youtube,
-  Github,
   MessageSquare,
   Globe,
   MapPin,
@@ -135,7 +125,7 @@ import {
   SortAsc as SortAscIcon,
   SortDesc as SortDescIcon,
   Columns as ColumnsIcon,
-  FileSpreadsheet as FileSpreadsheetIcon,
+  FileSpreadsheet as FileSpreadsheetIcon2,
   Printer as PrinterIcon,
   Send as SendIcon,
   Archive as ArchiveIcon,
@@ -169,22 +159,35 @@ import {
   FolderPlus as FolderPlusIcon,
   FilePlus as FilePlusIcon,
   FileMinus as FileMinusIcon,
-  FileCheck as FileCheckIcon,
+  FileCheck as FileCheckIcon2,
   FileX as FileXIcon,
   FileSearch as FileSearchIcon,
   FileText as FileTextIcon2,
-  FileSpreadsheet as FileSpreadsheetIcon2,
+  FileSpreadsheet as FileSpreadsheetIcon3,
   Image as ImageIcon4,
   Video as VideoIcon3,
   Music as MusicIcon3,
   FileArchive as FileArchiveIcon,
   FileKey as FileKeyIcon,
-  FileLock as FileLockIcon,
+  FileLock as FileLockIcon2,
   CreditCard,
   AlertCircle,
   Pause,
-  Loader2
+  Loader2,
+  Undo2 as UndoIcon,
+  Redo2 as RedoIcon,
+  GripVertical as GripVerticalIcon,
+  GripHorizontal as GripHorizontalIcon,
+  Wand2 as Wand2Icon,
 } from 'lucide-react';
+import {
+  FaGithub,
+  FaLinkedin,
+  FaTwitter,
+  FaYoutube,
+  FaInstagram,
+  FaFacebook,
+} from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -371,6 +374,16 @@ const getStatusConfig = (status?: string) => {
 };
 
 // =============================================
+// PURE HELPER FUNCTION - Calculates days remaining
+// =============================================
+
+function calculateDaysRemaining(expiresAt: string | null): number | null {
+  if (!expiresAt) return null;
+  const diff = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  return diff;
+}
+
+// =============================================
 // MAIN COMPONENT
 // =============================================
 
@@ -397,11 +410,11 @@ export function CourseHero({
   const isEnrolled = !!enrollment;
   const isCompleted = enrollment?.status === 'completed';
   const isPaidCourse = !course.is_free && course.price > 0;
-  const hasPaid = enrollment?.payment_status === 'paid' || enrollment?.amount_paid && enrollment.amount_paid > 0;
+  const hasPaid = enrollment?.payment_status === 'paid' || (enrollment?.amount_paid && enrollment.amount_paid > 0);
   const needsPayment = isPaidCourse && !hasPaid && !isEnrolled;
-  const daysRemaining = enrollment?.expires_at
-    ? Math.ceil((new Date(enrollment.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-    : null;
+
+  // ✅ DERIVED VALUE - Calculated directly during render, no state or effect needed
+  const daysRemaining = calculateDaysRemaining(enrollment?.expires_at ?? null);
 
   // Handle payment dialog
   const handlePaymentDialogChange = (open: boolean) => {
@@ -476,7 +489,7 @@ export function CourseHero({
       return {
         text: isCompleted ? 'Review Course' : 'Continue Learning',
         icon: isCompleted ? Eye : Play,
-        color: 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30',
+        color: 'bg-linear-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30',
         action: onContinue
       };
     }
@@ -485,7 +498,7 @@ export function CourseHero({
       return {
         text: `Enroll - ${formatCurrency(course.price, course.currency)}`,
         icon: Lock,
-        color: 'bg-gradient-to-r from-amber-500 to-orange-500 shadow-amber-500/30 hover:shadow-amber-500/50',
+        color: 'bg-linear-to-r from-amber-500 to-orange-500 shadow-amber-500/30 hover:shadow-amber-500/50',
         action: handleEnrollClick
       };
     }
@@ -493,17 +506,21 @@ export function CourseHero({
     return {
       text: 'Start Free Course',
       icon: Play,
-      color: 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30',
+      color: 'bg-linear-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30',
       action: onEnroll
     };
   };
 
   const buttonConfig = getButtonConfig();
 
+  // Handle image URL
+  const imageUrl = course.cover_image_url || course.thumbnail_url || '/placeholder-course.jpg';
+  const hasImage = !!(course.cover_image_url || course.thumbnail_url);
+
   return (
     <>
       <div className={cn(
-        "relative overflow-hidden border-b border-border/40 bg-gradient-to-b from-primary/5 via-background to-background",
+        "relative overflow-hidden border-b border-border/40 bg-linear-to-b from-primary/5 via-background to-background",
         className
       )}>
         {/* Ambient Glow */}
@@ -525,7 +542,7 @@ export function CourseHero({
                   {difficultyConfig.emoji} {difficultyConfig.label}
                 </Badge>
                 {course.is_featured && (
-                  <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0">
+                  <Badge className="bg-linear-to-r from-amber-500 to-orange-500 text-white border-0">
                     <Crown className="h-3 w-3 mr-1 fill-white" />
                     Featured
                   </Badge>
@@ -613,9 +630,16 @@ export function CourseHero({
               {/* Instructor */}
               {course.instructor && (
                 <div className="flex items-center gap-3 mt-4 p-3 bg-muted/20 rounded-xl border border-border/30 max-w-sm">
-                  <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 overflow-hidden">
+                  <div className="h-10 w-10 rounded-full bg-linear-to-br from-primary/20 to-primary/5 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 overflow-hidden">
                     {course.instructor_avatar ? (
-                      <img src={course.instructor_avatar} alt={course.instructor} className="h-full w-full object-cover" />
+                      <Image
+                        src={course.instructor_avatar}
+                        alt={course.instructor}
+                        className="h-full w-full object-cover"
+                        width={40}
+                        height={40}
+                        unoptimized
+                      />
                     ) : (
                       getInitials(course.instructor)
                     )}
@@ -652,15 +676,18 @@ export function CourseHero({
             </div>
 
             {/* Right Column - Action Card */}
-            <div className="lg:w-[360px] flex-shrink-0">
+            <div className="lg:w-90 shrink-0">
               <div className="sticky top-24 bg-card/80 backdrop-blur-xl border-border/40 shadow-2xl rounded-2xl overflow-hidden">
                 {/* Preview Image */}
-                <div className="relative aspect-video bg-gradient-to-br from-primary/10 to-primary/5 overflow-hidden">
-                  {course.cover_image_url || course.thumbnail_url ? (
-                    <img
-                      src={course.cover_image_url || course.thumbnail_url}
+                <div className="relative aspect-video bg-linear-to-br from-primary/10 to-primary/5 overflow-hidden">
+                  {hasImage ? (
+                    <Image
+                      src={imageUrl}
                       alt={course.title}
                       className="w-full h-full object-cover"
+                      width={360}
+                      height={202}
+                      unoptimized
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-6xl">
@@ -668,19 +695,19 @@ export function CourseHero({
                     </div>
                   )}
                   {course.is_featured && (
-                    <Badge className="absolute top-3 right-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 shadow-lg">
+                    <Badge className="absolute top-3 right-3 bg-linear-to-r from-amber-500 to-orange-500 text-white border-0 shadow-lg">
                       <Crown className="h-3 w-3 mr-1 fill-white" />
                       Featured
                     </Badge>
                   )}
                   {isCompleted && (
-                    <Badge className="absolute bottom-3 right-3 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white border-0 shadow-lg">
+                    <Badge className="absolute bottom-3 right-3 bg-linear-to-r from-emerald-500 to-emerald-600 text-white border-0 shadow-lg">
                       <CheckCircle2 className="h-3 w-3 mr-1" />
                       Completed
                     </Badge>
                   )}
                   {needsPayment && (
-                    <Badge className="absolute bottom-3 right-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 shadow-lg animate-pulse">
+                    <Badge className="absolute bottom-3 right-3 bg-linear-to-r from-amber-500 to-orange-500 text-white border-0 shadow-lg animate-pulse">
                       <Lock className="h-3 w-3 mr-1" />
                       Premium
                     </Badge>
@@ -773,15 +800,15 @@ export function CourseHero({
                         <DropdownMenuLabel>Share</DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => handleShare('twitter')}>
-                          <Twitter className="h-4 w-4 mr-2 text-sky-500" />
+                          <FaTwitter className="h-4 w-4 mr-2 text-sky-500" />
                           Twitter
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleShare('linkedin')}>
-                          <Linkedin className="h-4 w-4 mr-2 text-blue-600" />
+                          <FaLinkedin className="h-4 w-4 mr-2 text-blue-600" />
                           LinkedIn
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleShare('facebook')}>
-                          <Facebook className="h-4 w-4 mr-2 text-blue-500" />
+                          <FaFacebook className="h-4 w-4 mr-2 text-blue-500" />
                           Facebook
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleShare('email')}>
@@ -821,7 +848,7 @@ export function CourseHero({
               Premium Course
             </DialogTitle>
             <DialogDescription className="text-muted-foreground">
-              You're about to enroll in a premium course.
+              You&apos;re about to enroll in a premium course.
             </DialogDescription>
           </DialogHeader>
 
@@ -832,7 +859,7 @@ export function CourseHero({
                 {course.short_description || course.description}
               </p>
               <div className="flex items-center gap-2 pt-1">
-                <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 px-3 py-1">
+                <Badge className="bg-linear-to-r from-amber-500 to-orange-500 text-white border-0 px-3 py-1">
                   {formatCurrency(course.price, course.currency)}
                 </Badge>
                 <Badge variant="outline" className="rounded-full text-xs capitalize">
@@ -847,28 +874,28 @@ export function CourseHero({
             {/* Payment Benefits */}
             <div className="grid grid-cols-2 gap-2">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                 <span>Full course access</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                 <span>Certificate of completion</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                 <span>Lifetime access</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                 <span>Practice quizzes</span>
               </div>
             </div>
 
             <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20 text-xs text-muted-foreground flex items-start gap-2.5">
-              <Shield className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
+              <Shield className="h-4 w-4 shrink-0 mt-0.5 text-primary" />
               <span className="leading-relaxed">
-                You'll be redirected to <strong>Lemon Squeezy</strong> to complete your payment securely. 
-                After successful payment, you'll get instant access to this course.
+                You&apos;ll be redirected to <strong>Lemon Squeezy</strong> to complete your payment securely. 
+                After successful payment, you&apos;ll get instant access to this course.
               </span>
             </div>
           </div>
@@ -885,7 +912,7 @@ export function CourseHero({
             <Button
               onClick={handleCheckoutConfirm}
               disabled={isProcessing}
-              className="rounded-xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500 shadow-lg shadow-amber-500/30 hover:shadow-amber-500/50 transition-all min-w-[140px]"
+              className="rounded-xl gap-2 bg-linear-to-r from-amber-500 to-orange-500 shadow-lg shadow-amber-500/30 hover:shadow-amber-500/50 transition-all min-w-35"
             >
               {isProcessing ? (
                 <>

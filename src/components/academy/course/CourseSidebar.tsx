@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -81,13 +82,13 @@ import {
   FileX,
   FileSearch,
   FileText as FileTextIcon,
-  FileSpreadsheet,
+  FileSpreadsheet as FileSpreadsheetIcon,
   Image as ImageIcon2,
   Video as VideoIcon,
   Music as MusicIcon,
   FileArchive,
   FileKey,
-  FileLock,
+  FileLock as FileLockIcon,
   Undo2 as UndoIcon,
   Redo2 as RedoIcon,
   GripVertical as GripVerticalIcon,
@@ -118,12 +119,6 @@ import {
   Play as PlayIcon,
   ExternalLink,
   Mail,
-  Twitter,
-  Linkedin,
-  Facebook,
-  Instagram,
-  Youtube,
-  Github,
   MessageSquare,
   Globe,
   MapPin,
@@ -135,7 +130,7 @@ import {
   SortAsc as SortAscIcon,
   SortDesc as SortDescIcon,
   Columns as ColumnsIcon,
-  FileSpreadsheet as FileSpreadsheetIcon,
+  FileSpreadsheet as FileSpreadsheetIcon2,
   Printer as PrinterIcon,
   Send as SendIcon,
   Archive as ArchiveIcon,
@@ -173,16 +168,17 @@ import {
   FileX as FileXIcon,
   FileSearch as FileSearchIcon,
   FileText as FileTextIcon2,
-  FileSpreadsheet as FileSpreadsheetIcon2,
+  FileSpreadsheet as FileSpreadsheetIcon3,
   Image as ImageIcon4,
   Video as VideoIcon3,
   Music as MusicIcon3,
   FileArchive as FileArchiveIcon,
   FileKey as FileKeyIcon,
-  FileLock as FileLockIcon,
-  AlertCircle
+  FileLock as FileLockIcon2,
+  AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FaFacebook ,FaTwitter, FaLinkedin } from 'react-icons/fa6';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -322,6 +318,16 @@ const getDifficultyConfig = (difficulty: string) => {
 };
 
 // =============================================
+// PURE HELPER FUNCTION - Calculates days remaining
+// =============================================
+
+const calculateDaysRemaining = (expiresAt: string | null): number | null => {
+  if (!expiresAt) return null;
+  const diff = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  return diff;
+};
+
+// =============================================
 // MAIN COMPONENT
 // =============================================
 
@@ -340,9 +346,9 @@ export function CourseSidebar({
   const difficultyConfig = getDifficultyConfig(course.difficulty);
   const isEnrolled = !!enrollment;
   const isCompleted = enrollment?.status === 'completed';
-  const daysRemaining = enrollment?.expires_at
-    ? Math.ceil((new Date(enrollment.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-    : null;
+  
+  // ✅ DERIVED VALUE - Calculated directly during render using pure helper
+  const daysRemaining = calculateDaysRemaining(enrollment?.expires_at ?? null);
 
   const handleCopyLink = async () => {
     const url = `${window.location.origin}/academy/courses/${course.slug}`;
@@ -367,18 +373,44 @@ export function CourseSidebar({
     return icons[category || ''] || '📚';
   };
 
+  // Handle image URL
+  const imageUrl = course.cover_image_url || course.thumbnail_url || '/placeholder-course.jpg';
+  const hasImage = !!(course.cover_image_url || course.thumbnail_url);
+
+  // Share handler
+  const handleShare = (platform: string) => {
+    const url = encodeURIComponent(window.location.href);
+    const title = encodeURIComponent(course.title);
+    const description = encodeURIComponent(course.short_description || '');
+
+    const shareUrls: Record<string, string> = {
+      twitter: `https://twitter.com/intent/tweet?url=${url}&text=${title}`,
+      linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
+      facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
+      email: `mailto:?subject=${title}&body=${description}%0A%0A${url}`,
+    };
+
+    const shareUrl = shareUrls[platform];
+    if (shareUrl) {
+      window.open(shareUrl, '_blank', 'width=600,height=500');
+    }
+  };
+
   return (
     <Card className={cn(
       "sticky top-24 bg-card/80 backdrop-blur-xl border-border/40 shadow-2xl rounded-2xl overflow-hidden",
       className
     )}>
       {/* Course Image */}
-      <div className="relative aspect-video bg-gradient-to-br from-primary/10 to-primary/5 overflow-hidden">
-        {course.cover_image_url || course.thumbnail_url ? (
-          <img
-            src={course.cover_image_url || course.thumbnail_url}
+      <div className="relative aspect-video bg-linear-to-br from-primary/10 to-primary/5 overflow-hidden">
+        {hasImage ? (
+          <Image
+            src={imageUrl}
             alt={course.title}
             className="w-full h-full object-cover"
+            width={400}
+            height={225}
+            unoptimized
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-6xl">
@@ -386,13 +418,13 @@ export function CourseSidebar({
           </div>
         )}
         {course.is_featured && (
-          <Badge className="absolute top-3 right-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 shadow-lg">
+          <Badge className="absolute top-3 right-3 bg-linear-to-r from-amber-500 to-orange-500 text-white border-0 shadow-lg">
             <Crown className="h-3 w-3 mr-1 fill-white" />
             Featured
           </Badge>
         )}
         {isCompleted && (
-          <Badge className="absolute bottom-3 right-3 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white border-0 shadow-lg">
+          <Badge className="absolute bottom-3 right-3 bg-linear-to-r from-emerald-500 to-emerald-600 text-white border-0 shadow-lg">
             <CheckCircle2 className="h-3 w-3 mr-1" />
             Completed
           </Badge>
@@ -445,8 +477,8 @@ export function CourseSidebar({
             className={cn(
               "w-full h-12 text-base font-semibold rounded-xl shadow-lg transition-all",
               course.is_free
-                ? "bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30"
-                : "bg-gradient-to-r from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/50"
+                ? "bg-linear-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-emerald-500/30"
+                : "bg-linear-to-r from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/50"
             )}
           >
             {course.is_free ? (
@@ -548,9 +580,16 @@ export function CourseSidebar({
           <div className="space-y-2">
             <p className="text-sm font-medium">Instructor</p>
             <div className="flex items-center gap-3 p-2 bg-muted/10 rounded-xl border border-border/30">
-              <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 overflow-hidden">
+              <div className="h-10 w-10 rounded-full bg-linear-to-br from-primary/20 to-primary/5 flex items-center justify-center text-sm font-bold text-primary border border-primary/20 overflow-hidden">
                 {course.instructor_avatar ? (
-                  <img src={course.instructor_avatar} alt={course.instructor} className="h-full w-full object-cover" />
+                  <Image
+                    src={course.instructor_avatar}
+                    alt={course.instructor}
+                    className="h-full w-full object-cover"
+                    width={40}
+                    height={40}
+                    unoptimized
+                  />
                 ) : (
                   getInitials(course.instructor)
                 )}
@@ -592,19 +631,19 @@ export function CourseSidebar({
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Share</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(course.title)}`, '_blank')}>
-                  <Twitter className="h-4 w-4 mr-2 text-sky-500" />
+                <DropdownMenuItem onClick={() => handleShare('twitter')}>
+                  <FaTwitter className="h-4 w-4 mr-2 text-sky-500" />
                   Twitter
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`, '_blank')}>
-                  <Linkedin className="h-4 w-4 mr-2 text-blue-600" />
+                <DropdownMenuItem onClick={() => handleShare('linkedin')}>
+                  <FaLinkedin className="h-4 w-4 mr-2 text-blue-600" />
                   LinkedIn
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`, '_blank')}>
-                  <Facebook className="h-4 w-4 mr-2 text-blue-500" />
+                <DropdownMenuItem onClick={() => handleShare('facebook')}>
+                  <FaFacebook className="h-4 w-4 mr-2 text-blue-500" />
                   Facebook
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => window.open(`mailto:?subject=${encodeURIComponent(course.title)}&body=${encodeURIComponent(course.short_description || '')}%0A%0A${encodeURIComponent(window.location.href)}`, '_blank')}>
+                <DropdownMenuItem onClick={() => handleShare('email')}>
                   <Mail className="h-4 w-4 mr-2" />
                   Email
                 </DropdownMenuItem>

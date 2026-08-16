@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -150,12 +150,22 @@ import {
   Music as MusicIcon4,
   FileArchive as FileArchiveIcon,
   FileKey as FileKeyIcon,
-  FileLock as FileLockIcon
+  FileLock as FileLockIcon,
+  Eye,
+  Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Tooltip,
   TooltipContent,
@@ -265,6 +275,38 @@ const getInitials = (name: string): string => {
     .toUpperCase()
     .slice(0, 2);
 };
+
+// =============================================
+// EMPTY STATE SUB-COMPONENT
+// =============================================
+
+interface EmptyStateProps {
+  title: string;
+  description: string;
+  icon?: 'folder' | 'search' | 'lock';
+}
+
+function EmptyState({ title, description, icon = 'folder' }: EmptyStateProps) {
+  const icons = {
+    folder: <Folder className="h-12 w-12 text-muted-foreground/30" />,
+    search: <Search className="h-12 w-12 text-muted-foreground/30" />,
+    lock: <Lock className="h-12 w-12 text-muted-foreground/30" />,
+  };
+
+  return (
+    <Card className="p-12 text-center bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+      <div className="flex flex-col items-center gap-4">
+        <div className="h-16 w-16 rounded-full bg-muted/20 flex items-center justify-center border border-border/30">
+          {icons[icon]}
+        </div>
+        <div>
+          <h3 className="text-lg font-semibold">{title}</h3>
+          <p className="text-sm text-muted-foreground max-w-sm">{description}</p>
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 // =============================================
 // MAIN COMPONENT
@@ -387,6 +429,11 @@ export function CourseModules({
     }
   };
 
+  // Handle filter change
+  const handleFilterChange = (value: string) => {
+    setFilterStatus(value as 'all' | 'completed' | 'in_progress' | 'locked');
+  };
+
   // Count total lessons and progress
   const totalLessons = modules.reduce((acc, m) => acc + m.lessons.length, 0);
   const completedLessons = modules.reduce(
@@ -447,15 +494,12 @@ export function CourseModules({
           <Input
             placeholder="Search lessons..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
             className="pl-9 h-9 bg-background/50 border-border/40 rounded-lg text-sm"
           />
         </div>
-        <Select
-          value={filterStatus}
-          onValueChange={(value: any) => setFilterStatus(value)}
-        >
-          <SelectTrigger className="h-9 w-[140px] rounded-lg border-border/60 bg-background/50 text-sm">
+        <Select value={filterStatus} onValueChange={handleFilterChange}>
+          <SelectTrigger className="h-9 w-35 rounded-lg border-border/60 bg-background/50 text-sm">
             <SelectValue placeholder="Filter" />
           </SelectTrigger>
           <SelectContent>
@@ -492,7 +536,7 @@ export function CourseModules({
                   className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-muted/10 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex-shrink-0 text-muted-foreground">
+                    <div className="shrink-0 text-muted-foreground">
                       {isExpanded ? (
                         <ChevronDown className="h-4 w-4" />
                       ) : (
@@ -505,7 +549,7 @@ export function CourseModules({
                           {module.order_number}. {module.title}
                         </span>
                         {isCompleted && (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-500 flex-shrink-0" />
+                          <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
                         )}
                       </div>
                       {module.description && (
@@ -515,7 +559,7 @@ export function CourseModules({
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 flex-shrink-0 ml-4">
+                  <div className="flex items-center gap-3 shrink-0 ml-4">
                     {showProgress && module.lessons.length > 0 && (
                       <div className="flex items-center gap-2">
                         <div className="w-16 h-1.5 bg-muted/30 rounded-full overflow-hidden">
@@ -602,6 +646,7 @@ function LessonItem({
   const isCompleted = status === 'completed';
   const isInProgress = status === 'in_progress';
   const isFreePreview = lesson.is_free_preview;
+  const StatusIcon = statusConfig.icon;
 
   const handleClick = () => {
     if (isLocked) return;
@@ -621,7 +666,7 @@ function LessonItem({
       )}
     >
       {/* Icon */}
-      <div className="flex-shrink-0">
+      <div className="shrink-0">
         {isCompleted ? (
           <CheckCircle2 className="h-4 w-4 text-emerald-500" />
         ) : isInProgress ? (
@@ -659,7 +704,7 @@ function LessonItem({
       </div>
 
       {/* Status Badge */}
-      <div className="flex items-center gap-2 flex-shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
         {isFreePreview && !isEnrolled && (
           <Badge variant="outline" className="text-[10px] border-primary/30 text-primary">
             Preview
