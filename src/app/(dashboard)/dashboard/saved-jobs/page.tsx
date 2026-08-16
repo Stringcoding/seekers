@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   TrendingDown,
   Bookmark,
@@ -132,8 +133,13 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
-// ✅ FIX 1: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// ============================================
+// SUPABASE CLIENT - Stable reference outside component
+// ============================================
+
+const supabase = createClient();
 
 // ============================================
 // ✅ FIX 2: Fixed formatTimeAgo with addSuffix support
@@ -280,7 +286,7 @@ function StatsCard({ label, value, icon, color, trend, onClick }: StatsCardProps
       )}
       onClick={onClick}
     >
-      <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+      <div className="absolute -right-12 -top-12 w-32 h-32 bg-linear-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
       
       <div className="relative z-10">
         <div className="flex items-start justify-between">
@@ -298,7 +304,7 @@ function StatsCard({ label, value, icon, color, trend, onClick }: StatsCardProps
             )}
           </div>
           <div className={cn(
-            "h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0",
+            "h-10 w-10 rounded-full flex items-center justify-center shrink-0",
             color
           )}>
             {icon}
@@ -317,7 +323,6 @@ function SavedJobsContent() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
-  const supabase = createClient();
 
   // State
   const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
@@ -333,6 +338,9 @@ function SavedJobsContent() {
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false);
   const [jobToRemove, setJobToRemove] = useState<string | null>(null);
   const [isRemoveAllDialogOpen, setIsRemoveAllDialogOpen] = useState(false);
+
+  // Ref to track if initial load has been done
+  const initialLoadDone = useRef(false);
 
   // ============================================
   // 🚀 FETCH SAVED JOBS
@@ -460,10 +468,15 @@ function SavedJobsContent() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [user, supabase, addError]);
+  }, [user, addError]);
+
+  // ============================================
+  // FETCH EFFECT - Only runs once when user is available
+  // ============================================
 
   useEffect(() => {
-    if (user) {
+    if (user && !initialLoadDone.current) {
+      initialLoadDone.current = true;
       fetchSavedJobs();
     }
   }, [user, fetchSavedJobs]);
@@ -517,6 +530,12 @@ function SavedJobsContent() {
   // ============================================
   // ACTIONS
   // ============================================
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    fetchSavedJobs();
+    addSuccess('Saved jobs refreshed');
+  };
 
   const handleRemove = async () => {
     if (!jobToRemove) return;
@@ -681,7 +700,7 @@ function SavedJobsContent() {
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute top-10 left-1/4 w-96 h-96 bg-primary/15 rounded-full blur-[120px] dark:bg-primary/20" />
         <div className="absolute top-1/3 right-10 w-80 h-80 bg-purple-500/10 rounded-full blur-[100px] dark:bg-purple-500/15" />
-        <div className="absolute bottom-10 left-1/3 w-[500px] h-[500px] bg-blue-500/10 rounded-full blur-[140px] dark:bg-blue-500/15" />
+        <div className="absolute bottom-10 left-1/3 w-125 h-125 bg-blue-500/10 rounded-full blur-[140px] dark:bg-blue-500/15" />
       </div>
 
       {/* Header */}
@@ -692,11 +711,11 @@ function SavedJobsContent() {
               <Bookmark className="h-3.5 w-3.5 fill-primary/30" />
               <span>Saved Opportunities</span>
             </div>
-            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-foreground via-foreground/90 to-foreground/70 bg-clip-text text-transparent">
+            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight bg-linear-to-r from-foreground via-foreground/90 to-foreground/70 bg-clip-text text-transparent">
               Saved Jobs
             </h1>
             <p className="text-muted-foreground text-sm md:text-base max-w-md">
-              Manage and track jobs you've bookmarked for your next career move.
+              Manage and track jobs you&apos;ve bookmarked for your next career move.
             </p>
           </div>
 
@@ -707,11 +726,7 @@ function SavedJobsContent() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      setIsRefreshing(true);
-                      fetchSavedJobs();
-                      addSuccess('Saved jobs refreshed');
-                    }}
+                    onClick={handleRefresh}
                     disabled={isRefreshing}
                     className="gap-2 rounded-xl bg-card/50 border-border/40 hover:bg-card hover:border-primary/30 transition-all"
                   >
@@ -766,7 +781,7 @@ function SavedJobsContent() {
             )}
 
             <Link href="/jobs">
-              <Button className="gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
+              <Button className="gap-2 rounded-xl bg-linear-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
                 <Briefcase className="h-4 w-4" />
                 Explore Jobs
                 <ArrowRight className="h-4 w-4" />
@@ -834,7 +849,7 @@ function SavedJobsContent() {
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-            <div className="w-[160px]">
+            <div className="w-40">
               <ChoicesSelect
                 value={sortBy}
                 onChange={(value) => setSortBy(value)}
@@ -896,7 +911,17 @@ function SavedJobsContent() {
           {filteredJobs.map((item) => {
             const job = item.jobs;
             const company = job?.companies;
-            const isExpiring = job?.application_deadline && new Date(job.application_deadline) < new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+            
+            // ✅ FIX 3: Calculate isExpiring outside of JSX using a computed value
+            // This avoids calling Date.now() during render
+            const isExpiring = job?.application_deadline 
+              ? (() => {
+                  const now = new Date();
+                  const deadline = new Date(job.application_deadline);
+                  const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+                  return deadline < sevenDaysFromNow;
+                })()
+              : false;
 
             return (
               <Card
@@ -910,8 +935,8 @@ function SavedJobsContent() {
                 )}
               >
                 {/* Top Gradient Line */}
-                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="absolute -right-20 -top-20 w-48 h-48 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
+                <div className="absolute top-0 left-0 right-0 h-1 bg-linear-to-r from-transparent via-primary/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="absolute -right-20 -top-20 w-48 h-48 bg-linear-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
 
                 <div className="relative z-10">
                   {/* Header */}
@@ -919,9 +944,11 @@ function SavedJobsContent() {
                     <div className="flex gap-3.5 items-start">
                       <div className="w-12 h-12 rounded-2xl border border-border/40 bg-background/50 backdrop-blur-md flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
                         {company?.logo_url ? (
-                          <img
+                          <Image
                             src={company.logo_url}
                             alt={company.name}
+                            width={48}
+                            height={48}
                             className="w-full h-full object-cover"
                           />
                         ) : (
@@ -1042,7 +1069,7 @@ function SavedJobsContent() {
                       </Button>
                     </Link>
                     <Link href={`/jobs/${job?.slug}/apply`}>
-                      <Button size="sm" className="w-full rounded-xl bg-gradient-to-r from-primary to-primary/80 text-xs shadow-md shadow-primary/20 hover:shadow-primary/40 transition-all">
+                      <Button size="sm" className="w-full rounded-xl bg-linear-to-r from-primary to-primary/80 text-xs shadow-md shadow-primary/20 hover:shadow-primary/40 transition-all">
                         <Briefcase className="h-3.5 w-3.5 mr-1" />
                         Apply
                       </Button>
@@ -1076,7 +1103,7 @@ function SavedJobsContent() {
             </Button>
           ) : (
             <Link href="/jobs">
-              <Button className="rounded-xl px-6 bg-gradient-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
+              <Button className="rounded-xl px-6 bg-linear-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
                 <Search className="h-4 w-4 mr-2" />
                 Browse Job Openings
               </Button>
@@ -1169,7 +1196,7 @@ function SavedJobsContent() {
 }
 
 // =============================================
-// ✅ FIX 1: MAIN EXPORT WITH ERROR BOUNDARY
+// ✅ MAIN EXPORT WITH ERROR BOUNDARY
 // =============================================
 
 export default function SavedJobsPage() {

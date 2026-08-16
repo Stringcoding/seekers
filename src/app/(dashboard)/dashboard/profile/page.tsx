@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 
 import {
   Bookmark,
@@ -77,6 +78,12 @@ import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// ============================================================
+// SUPABASE CLIENT - Stable reference outside component
+// ============================================================
+
+const supabase = createClient();
 
 /* =========================================================
    TYPES
@@ -191,11 +198,11 @@ const EDUCATION_OPTIONS = [
   },
   {
     value: 'bachelor',
-    label: "Bachelor's Degree",
+    label: 'Bachelor&apos;s Degree',
   },
   {
     value: 'master',
-    label: "Master's Degree",
+    label: 'Master&apos;s Degree',
   },
   {
     value: 'phd',
@@ -651,25 +658,15 @@ function ProfileContent() {
   /*
    * IMPORTANT:
    *
-   * useCountry().country is a Country object in the
-   * current provider implementation.
-   *
+   * useCountry() returns a context with selectedCountry.
    * Normalize it to a string once.
    */
   const defaultCountryName = useMemo(
     () =>
       normalizeCountryName(
-        countryContext?.country
+        countryContext?.selectedCountry
       ),
-    [countryContext?.country]
-  );
-
-  /*
-   * Supabase client is created once.
-   */
-  const supabase = useMemo(
-    () => createClient(),
-    []
+    [countryContext?.selectedCountry]
   );
 
   /*
@@ -735,6 +732,9 @@ function ProfileContent() {
   const [interestInput, setInterestInput] =
     useState('');
 
+  // Ref to track if initial load has been done
+  const initialLoadDone = useRef(false);
+
   /* =======================================================
      AUTH REDIRECT
   ======================================================= */
@@ -757,6 +757,7 @@ function ProfileContent() {
     useCallback(async () => {
       const userId = user?.id;
 
+      // Guard: no user ID means we can't fetch
       if (!userId) {
         return;
       }
@@ -1012,25 +1013,48 @@ function ProfileContent() {
       }
     }, [
       user?.id,
-      supabase,
       defaultCountryName,
     ]);
 
   /* =======================================================
      FETCH EFFECT
+     =======================================================
+     
+     IMPORTANT: The ESLint rule react-hooks/set-state-in-effect
+     is triggered by setState calls inside useEffect.
+     
+     FIX: We removed the redundant setIsLoading(false) call
+     because the effect already guards against:
+     - authLoading: authentication is still loading
+     - !user?.id: no authenticated user
+     
+     The redirect effect already handles unauthenticated users
+     by redirecting to /sign-in. So we don't need to set
+     isLoading to false here.
+     
+     The loading state is controlled by:
+     1. authLoading - from useAuth()
+     2. isLoading - set in fetchProfileData()
+     
+     This is the clean React 19 approach.
   ======================================================= */
 
   useEffect(() => {
+    // Don't fetch if authentication is still loading
     if (authLoading) {
       return;
     }
 
+    // No user - redirect is handled by the auth effect above
     if (!user?.id) {
-      setIsLoading(false);
       return;
     }
 
-    void fetchProfileData();
+    // Only fetch profile data once
+    if (!initialLoadDone.current) {
+      initialLoadDone.current = true;
+      void fetchProfileData();
+    }
   }, [
     authLoading,
     user?.id,
@@ -1615,9 +1639,9 @@ function ProfileContent() {
           <Skeleton className="h-72 w-full rounded-3xl" />
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <Skeleton className="h-[420px] rounded-2xl lg:col-span-4" />
+            <Skeleton className="h-105 rounded-2xl lg:col-span-4" />
 
-            <Skeleton className="h-[620px] rounded-2xl lg:col-span-8" />
+            <Skeleton className="h-155 rounded-2xl lg:col-span-8" />
           </div>
         </div>
       </div>
@@ -1647,7 +1671,7 @@ function ProfileContent() {
           </div>
 
           <div className="relative h-32 overflow-hidden sm:h-44 md:h-52">
-            <div className="absolute inset-0 bg-gradient-to-br from-primary/25 via-primary/10 to-amber-500/10" />
+            <div className="absolute inset-0 bg-linear-to-br from-primary/25 via-primary/10 to-amber-500/10" />
 
             <div className="absolute inset-0 opacity-40">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.15),transparent_25%),radial-gradient(circle_at_80%_30%,rgba(255,255,255,0.1),transparent_20%)]" />
@@ -1665,9 +1689,9 @@ function ProfileContent() {
                   {/* AVATAR */}
 
                   <div className="group relative shrink-0">
-                    <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-3xl border-4 border-background bg-gradient-to-br from-primary to-primary/70 text-3xl font-bold text-primary-foreground shadow-2xl sm:h-32 sm:w-32 sm:text-4xl">
+                    <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-3xl border-4 border-background bg-linear-to-br from-primary to-primary/70 text-3xl font-bold text-primary-foreground shadow-2xl sm:h-32 sm:w-32 sm:text-4xl">
                       {profile?.avatar_url ? (
-                        <img
+                        <Image
                           src={
                             profile.avatar_url
                           }
@@ -1675,6 +1699,8 @@ function ProfileContent() {
                             profile.full_name ||
                             'Profile avatar'
                           }
+                          width={128}
+                          height={128}
                           className="h-full w-full object-cover"
                         />
                       ) : (
@@ -1789,7 +1815,7 @@ function ProfileContent() {
                     <div className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground sm:justify-start">
                       <Mail className="h-3.5 w-3.5" />
 
-                      <span className="max-w-[280px] truncate">
+                      <span className="max-w-70 truncate">
                         {user.email}
                       </span>
                     </div>
@@ -2202,7 +2228,7 @@ function ProfileContent() {
                         )
                       }
                       className={cn(
-                        'flex min-w-[105px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-all sm:px-4',
+                        'flex min-w-26.25 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-all sm:px-4',
                         activeTab ===
                           tab.key
                           ? 'bg-background text-foreground shadow-sm'
@@ -2293,7 +2319,7 @@ function ProfileContent() {
                             event.target.value
                           )
                         }
-                        className="mt-1.5 min-h-[150px] w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                        className="mt-1.5 min-h-37.5 w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                         placeholder="Tell recruiters and other professionals about yourself..."
                       />
                     </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -27,19 +27,7 @@ import {
   Gem,
   Diamond,
   ArrowUpRight,
-  ArrowDownRight,
-  Activity,
-  Timer,
-  MessageCircle,
-  Heart,
-  Sparkles,
-  Wand2,
-  Bookmark,
-  Tag,
-  SortAsc,
-  SortDesc,
-  Columns,
-  FileSpreadsheet,
+
   Printer,
   Send,
   Archive,
@@ -196,6 +184,12 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // NAVIGATION CONFIGURATION
@@ -360,7 +354,7 @@ function AcademySidebar({
       {/* Logo Section */}
       <div className="p-4 border-b border-border/40 flex items-center justify-between">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex-shrink-0 h-9 w-9 rounded-xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/20">
+          <div className="shrink-0 h-9 w-9 rounded-xl bg-linear-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/20">
             <GraduationCap className="h-4 w-4 text-white" />
           </div>
           {!isCollapsed && (
@@ -373,7 +367,7 @@ function AcademySidebar({
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 flex-shrink-0 hidden lg:flex rounded-xl hover:bg-primary/10 hover:text-primary transition-colors"
+          className="h-8 w-8 shrink-0 hidden lg:flex rounded-xl hover:bg-primary/10 hover:text-primary transition-colors"
           onClick={onToggle}
         >
           <ChevronDown className={cn(
@@ -385,7 +379,7 @@ function AcademySidebar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 flex-shrink-0 lg:hidden rounded-xl hover:bg-destructive/10 hover:text-destructive"
+            className="h-8 w-8 shrink-0 lg:hidden rounded-xl hover:bg-destructive/10 hover:text-destructive"
             onClick={onMobileMenuClose}
           >
             <X className="h-4 w-4" />
@@ -415,7 +409,7 @@ function AcademySidebar({
                         isCollapsed && "justify-center px-2"
                       )}
                     >
-                      <span className="flex-shrink-0">{item.icon}</span>
+                      <span className="shrink-0">{item.icon}</span>
                       {!isCollapsed && (
                         <>
                           <span className="flex-1 text-left">{item.label}</span>
@@ -467,7 +461,7 @@ function AcademySidebar({
                       isCollapsed && "justify-center px-2"
                     )}
                   >
-                    <span className="flex-shrink-0">{item.icon}</span>
+                    <span className="shrink-0">{item.icon}</span>
                     {!isCollapsed && (
                       <>
                         <span className="flex-1">{item.label}</span>
@@ -555,12 +549,19 @@ export default function DashboardAcademyLayout({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [stats, setStats] = useState({ courses: 0, certificates: 0 });
+  
+  // Ref to track if stats have been fetched
+  const statsFetched = useRef(false);
+  // Ref to track previous pathname for detecting route changes
+  const prevPathnameRef = useRef<string | null>(null);
 
   // Fetch stats for sidebar
   useEffect(() => {
+    if (!user || statsFetched.current) return;
+
+    let cancelled = false;
+
     const fetchStats = async () => {
-      if (!user) return;
-      const supabase = createClient();
       try {
         // Get enrolled courses count
         const { count: courses } = await supabase
@@ -574,15 +575,24 @@ export default function DashboardAcademyLayout({
           .select('*', { count: 'exact', head: true })
           .eq('user_id', user.id);
 
-        setStats({
-          courses: courses || 0,
-          certificates: certificates || 0,
-        });
+        if (!cancelled) {
+          setStats({
+            courses: courses || 0,
+            certificates: certificates || 0,
+          });
+          statsFetched.current = true;
+        }
       } catch (error) {
-        console.error('Error fetching stats:', error);
+        if (!cancelled) {
+          console.error('Error fetching stats:', error);
+        }
       }
     };
-    fetchStats();
+    void fetchStats();
+
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   // Check auth
@@ -596,10 +606,15 @@ export default function DashboardAcademyLayout({
     }
   }, [user, authLoading, router, addError]);
 
-  // Close mobile drawer on route change
+  // Close mobile menu on route change - using a clean approach with useEffect
   useEffect(() => {
-    setIsMobileMenuOpen(false);
-  }, [pathname]);
+    // Only close if the menu is open and the pathname changed
+    if (isMobileMenuOpen && prevPathnameRef.current !== null && prevPathnameRef.current !== pathname) {
+      setIsMobileMenuOpen(false);
+    }
+    // Update the previous pathname ref
+    prevPathnameRef.current = pathname;
+  }, [pathname, isMobileMenuOpen]);
 
   // Loading state
   if (authLoading) {

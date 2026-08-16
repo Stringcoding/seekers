@@ -7,6 +7,7 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
 } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -78,6 +79,12 @@ import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 
 import ErrorBoundary from '@/components/shared/error-boundary';
+
+// ============================================
+// SUPABASE CLIENT - Stable reference outside component
+// ============================================
+
+const supabase = createClient();
 
 // ============================================
 // TYPES
@@ -523,11 +530,6 @@ function SettingsContent() {
     setColor,
   } = useTheme();
 
-  const supabase = useMemo(
-    () => createClient(),
-    []
-  );
-
   // ============================================
   // STATE
   // ============================================
@@ -670,6 +672,12 @@ function SettingsContent() {
       date_format: 'MM/DD/YYYY',
       currency: 'USD',
     });
+
+  // Ref to track if initial load has been done
+  const initialLoadDone = useRef(false);
+
+  // Ref to track the previous settings for change detection
+  const prevSettingsRef = useRef<Partial<SettingsState>>({});
 
   // ============================================
   // NAVIGATION
@@ -924,6 +932,31 @@ function SettingsContent() {
             opt_in_talent_pool:
               profileData.opt_in_talent_pool === true,
           });
+
+          // Update the ref for change detection
+          prevSettingsRef.current = {
+            full_name: profileData.full_name || '',
+            username: profileData.username || '',
+            bio: profileData.bio || '',
+            country: profileData.country || '',
+            city: profileData.city || '',
+            experience_level: profileData.experience_level || '',
+            current_occupation: profileData.current_occupation || '',
+            employer: profileData.employer || '',
+            highest_education: profileData.highest_education || '',
+            field_of_study: profileData.field_of_study || '',
+            school: profileData.school || '',
+            linkedin_url: profileData.linkedin_url || '',
+            github_url: profileData.github_url || '',
+            website_url: profileData.website_url || '',
+            languages: Array.isArray(profileData.languages) ? profileData.languages : [],
+            skills: Array.isArray(profileData.skills) ? profileData.skills : [],
+            interests: Array.isArray(profileData.interests) ? profileData.interests : [],
+            email_notifications: profileData.email_notifications !== false,
+            job_alerts: profileData.job_alerts !== false,
+            is_public: profileData.is_public !== false,
+            opt_in_talent_pool: profileData.opt_in_talent_pool === true,
+          };
         }
       } catch (error: unknown) {
         console.error(
@@ -941,7 +974,6 @@ function SettingsContent() {
     },
     [
       user,
-      supabase,
       addError,
     ]
   );
@@ -960,16 +992,19 @@ function SettingsContent() {
    * profile refetches and reinitialization.
    */
   useEffect(() => {
-    if (user) {
+    if (user && !initialLoadDone.current) {
+      initialLoadDone.current = true;
       fetchProfile();
     }
   }, [user, fetchProfile]);
 
   // ============================================
-  // TRACK CHANGES
+  // TRACK CHANGES - Using event handlers instead of effect
   // ============================================
 
-  useEffect(() => {
+  // Instead of using a useEffect to detect changes,
+  // we compute changes directly when settings update
+  const checkForChanges = useCallback(() => {
     if (
       !profile ||
       !originalSettings ||
@@ -1097,11 +1132,9 @@ function SettingsContent() {
     originalSettings,
   ]);
 
-  // ============================================
-  // HANDLE CHANGES
-  // ============================================
-
-  const handleChange = <
+  // Call checkForChanges whenever settings change
+  // This is called from handleChange
+  const handleChangeWithTracking = <
     K extends keyof SettingsState
   >(
     field: K,
@@ -1141,6 +1174,11 @@ function SettingsContent() {
         setColor(accentColor as any);
       }
     }
+
+    // Check for changes after updating
+    requestAnimationFrame(() => {
+      checkForChanges();
+    });
   };
 
   // ============================================
@@ -1536,9 +1574,9 @@ function SettingsContent() {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-4">
-            <Skeleton className="hidden h-[500px] rounded-2xl bg-card/40 lg:block" />
+            <Skeleton className="hidden h-125 rounded-2xl bg-card/40 lg:block" />
 
-            <Skeleton className="h-[650px] rounded-2xl bg-card/40 lg:col-span-3" />
+            <Skeleton className="h-162.5 rounded-2xl bg-card/40 lg:col-span-3" />
           </div>
         </div>
       </div>
@@ -1557,7 +1595,7 @@ function SettingsContent() {
 
         <div className="absolute -left-40 top-1/3 h-96 w-96 rounded-full bg-accent/10 blur-3xl" />
 
-        <div className="absolute bottom-[-12rem] right-1/3 h-96 w-96 rounded-full bg-primary/5 blur-3xl" />
+        <div className="absolute -bottom-48 right-1/3 h-96 w-96 rounded-full bg-primary/5 blur-3xl" />
       </div>
 
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
@@ -1603,6 +1641,7 @@ function SettingsContent() {
                       size="sm"
                       onClick={() => {
                         setIsRefreshing(true);
+                        setIsLoading(true);
                         fetchProfile();
                         addSuccess(
                           'Settings refreshed'
@@ -1705,7 +1744,7 @@ function SettingsContent() {
                             settings.full_name
                           }
                           onChange={(e) =>
-                            handleChange(
+                            handleChangeWithTracking(
                               'full_name',
                               e.target.value
                             )
@@ -1725,7 +1764,7 @@ function SettingsContent() {
                             settings.username
                           }
                           onChange={(e) =>
-                            handleChange(
+                            handleChangeWithTracking(
                               'username',
                               e.target.value
                             )
@@ -1766,12 +1805,12 @@ function SettingsContent() {
                           settings.bio
                         }
                         onChange={(e) =>
-                          handleChange(
+                          handleChangeWithTracking(
                             'bio',
                             e.target.value
                           )
                         }
-                        className="min-h-[120px] w-full resize-y rounded-xl border border-border/50 bg-background/50 px-3.5 py-3 text-sm outline-none transition-all placeholder:text-muted-foreground/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+                        className="min-h-30 w-full resize-y rounded-xl border border-border/50 bg-background/50 px-3.5 py-3 text-sm outline-none transition-all placeholder:text-muted-foreground/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
                         placeholder="Share a short bio about your professional focus and achievements..."
                       />
                     </div>
@@ -1790,7 +1829,7 @@ function SettingsContent() {
                               settings.country
                             }
                             onChange={(e) =>
-                              handleChange(
+                              handleChangeWithTracking(
                                 'country',
                                 e.target.value
                               )
@@ -1811,7 +1850,7 @@ function SettingsContent() {
                             settings.city
                           }
                           onChange={(e) =>
-                            handleChange(
+                            handleChangeWithTracking(
                               'city',
                               e.target.value
                             )
@@ -1843,7 +1882,7 @@ function SettingsContent() {
                             settings.current_occupation
                           }
                           onChange={(e) =>
-                            handleChange(
+                            handleChangeWithTracking(
                               'current_occupation',
                               e.target.value
                             )
@@ -1866,7 +1905,7 @@ function SettingsContent() {
                               settings.employer
                             }
                             onChange={(e) =>
-                              handleChange(
+                              handleChangeWithTracking(
                                 'employer',
                                 e.target.value
                               )
@@ -1892,7 +1931,7 @@ function SettingsContent() {
                               settings.linkedin_url
                             }
                             onChange={(e) =>
-                              handleChange(
+                              handleChangeWithTracking(
                                 'linkedin_url',
                                 e.target.value
                               )
@@ -1916,7 +1955,7 @@ function SettingsContent() {
                               settings.github_url
                             }
                             onChange={(e) =>
-                              handleChange(
+                              handleChangeWithTracking(
                                 'github_url',
                                 e.target.value
                               )
@@ -1940,7 +1979,7 @@ function SettingsContent() {
                               settings.website_url
                             }
                             onChange={(e) =>
-                              handleChange(
+                              handleChangeWithTracking(
                                 'website_url',
                                 e.target.value
                               )
@@ -2040,7 +2079,7 @@ function SettingsContent() {
                             ]
                           }
                           onChange={() =>
-                            handleChange(
+                            handleChangeWithTracking(
                               key as keyof SettingsState,
                               !settings[
                                 key as keyof SettingsState
@@ -2132,7 +2171,7 @@ function SettingsContent() {
                             ]
                           }
                           onChange={() =>
-                            handleChange(
+                            handleChangeWithTracking(
                               key as keyof SettingsState,
                               !settings[
                                 key as keyof SettingsState
@@ -2171,7 +2210,7 @@ function SettingsContent() {
                           settings.two_factor_enabled
                         }
                         onChange={() =>
-                          handleChange(
+                          handleChangeWithTracking(
                             'two_factor_enabled',
                             !settings.two_factor_enabled
                           )
@@ -2188,7 +2227,7 @@ function SettingsContent() {
                           settings.login_alerts
                         }
                         onChange={() =>
-                          handleChange(
+                          handleChangeWithTracking(
                             'login_alerts',
                             !settings.login_alerts
                           )
@@ -2205,10 +2244,8 @@ function SettingsContent() {
                         value={
                           settings.session_timeout
                         }
-                        onValueChange={(
-                          value
-                        ) =>
-                          handleChange(
+                        onValueChange={(value) =>
+                          handleChangeWithTracking(
                             'session_timeout',
                             value
                           )
@@ -2494,7 +2531,7 @@ function SettingsContent() {
                             key={mode.id}
                             type="button"
                             onClick={() =>
-                              handleChange(
+                              handleChangeWithTracking(
                                 'theme_mode',
                                 mode.id as
                                   | 'light'
@@ -2503,7 +2540,7 @@ function SettingsContent() {
                               )
                             }
                             className={cn(
-                              'flex min-h-[90px] flex-col items-center justify-center rounded-xl border-2 bg-background/30 p-3 backdrop-blur-md transition-all',
+                              'flex min-h-22.5 flex-col items-center justify-center rounded-xl border-2 bg-background/30 p-3 backdrop-blur-md transition-all',
 
                               settings.theme_mode ===
                                 mode.id
@@ -2565,7 +2602,7 @@ function SettingsContent() {
                             type="button"
                             aria-label={`Use ${accent.name} accent`}
                             onClick={() =>
-                              handleChange(
+                              handleChangeWithTracking(
                                 'accent_color',
                                 accent.name
                               )
@@ -2612,7 +2649,7 @@ function SettingsContent() {
                             key={size}
                             type="button"
                             onClick={() =>
-                              handleChange(
+                              handleChangeWithTracking(
                                 'font_size',
                                 size
                               )
@@ -2652,7 +2689,7 @@ function SettingsContent() {
                         settings.compact_view
                       }
                       onChange={() =>
-                        handleChange(
+                        handleChangeWithTracking(
                           'compact_view',
                           !settings.compact_view
                         )
@@ -2686,10 +2723,8 @@ function SettingsContent() {
                       value={
                         settings.language
                       }
-                      onValueChange={(
-                        value
-                      ) =>
-                        handleChange(
+                      onValueChange={(value) =>
+                        handleChangeWithTracking(
                           'language',
                           value
                         )
@@ -2729,10 +2764,8 @@ function SettingsContent() {
                       value={
                         settings.timezone
                       }
-                      onValueChange={(
-                        value
-                      ) =>
-                        handleChange(
+                      onValueChange={(value) =>
+                        handleChangeWithTracking(
                           'timezone',
                           value
                         )
@@ -2772,10 +2805,8 @@ function SettingsContent() {
                       value={
                         settings.date_format
                       }
-                      onValueChange={(
-                        value
-                      ) =>
-                        handleChange(
+                      onValueChange={(value) =>
+                        handleChangeWithTracking(
                           'date_format',
                           value
                         )
@@ -2815,10 +2846,8 @@ function SettingsContent() {
                       value={
                         settings.currency
                       }
-                      onValueChange={(
-                        value
-                      ) =>
-                        handleChange(
+                      onValueChange={(value) =>
+                        handleChangeWithTracking(
                           'currency',
                           value
                         )

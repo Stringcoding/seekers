@@ -1,10 +1,9 @@
-// app/(dashboard)/dashboard/page.tsx
-
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   User,
   Briefcase,
@@ -74,6 +73,12 @@ import { useCountry } from '@/providers/country-provider';
 import { createClient } from '@/lib/supabase/client';
 import { getCountryName, getCountryFlag } from '@/lib/utils/country';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// ============================================
+// SUPABASE CLIENT - Stable reference outside component
+// ============================================
+
+const supabase = createClient();
 
 // ============================================
 // UTILITY FUNCTIONS
@@ -283,7 +288,7 @@ function StatsCard({
       )}
       onClick={onClick}
     >
-      <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-gradient-to-br from-primary/10 to-transparent blur-2xl transition-transform duration-700 group-hover:scale-150" />
+      <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-linear-to-br from-primary/10 to-transparent blur-2xl transition-transform duration-700 group-hover:scale-150" />
 
       <div className="relative z-10">
         <div className="flex items-start justify-between gap-3">
@@ -384,9 +389,6 @@ function DashboardContent() {
   const { selectedCountry, selectedCountryName, selectedCountryFlag, isWorldwide: userIsWorldwide } = useCountry();
   const { addError, addSuccess } = useToast();
 
-  const supabaseRef = useRef(createClient());
-  const supabase = supabaseRef.current;
-
   const dashboardRef = useRef<HTMLDivElement>(null);
   const refreshInProgressRef = useRef(false);
   const mountedRef = useRef(false);
@@ -455,7 +457,7 @@ function DashboardContent() {
     } catch (error) {
       console.warn('Failed to fetch country job counts:', error);
     }
-  }, [user, supabase, selectedCountry, userIsWorldwide]);
+  }, [user, selectedCountry, userIsWorldwide]);
 
   // ============================================
   // FETCH SAVED JOBS ONLY
@@ -554,7 +556,7 @@ function DashboardContent() {
     } catch (error) {
       console.warn('Unexpected saved jobs error:', error);
     }
-  }, [user, supabase]);
+  }, [user]);
 
   // ============================================
   // FETCH DASHBOARD DATA
@@ -794,7 +796,7 @@ function DashboardContent() {
         setIsRefreshing(false);
       }
     },
-    [user, supabase, fetchSavedJobs, fetchCountryJobCounts, addError]
+    [user, fetchSavedJobs, fetchCountryJobCounts, addError]
   );
 
   // ============================================
@@ -804,11 +806,19 @@ function DashboardContent() {
   useEffect(() => {
     if (!user) return;
 
-    fetchDashboardData();
+    let cancelled = false;
 
-    mountedRef.current = true;
+    const loadData = async () => {
+      await fetchDashboardData();
+      if (!cancelled) {
+        mountedRef.current = true;
+      }
+    };
+
+    void loadData();
 
     return () => {
+      cancelled = true;
       mountedRef.current = false;
     };
   }, [user, fetchDashboardData]);
@@ -863,7 +873,7 @@ function DashboardContent() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, supabase, fetchSavedJobs]);
+  }, [user, fetchSavedJobs]);
 
   // ============================================
   // VISIBILITY REFRESH
@@ -1109,7 +1119,7 @@ function DashboardContent() {
   return (
     <div ref={dashboardRef} className="relative min-h-screen overflow-hidden pb-16">
       {/* Ambient background */}
-      <div className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[420px] w-[90%] -translate-x-1/2 rounded-full bg-gradient-to-br from-primary/10 via-indigo-500/5 to-purple-500/10 blur-[120px]" />
+      <div className="pointer-events-none absolute left-1/2 top-0 -z-10 h-105 w-[90%] -translate-x-1/2 rounded-full bg-linear-to-br from-primary/10 via-indigo-500/5 to-purple-500/10 blur-[120px]" />
 
       <div className="pointer-events-none absolute bottom-40 right-0 -z-10 h-72 w-72 rounded-full bg-emerald-500/5 blur-[100px]" />
 
@@ -1125,11 +1135,11 @@ function DashboardContent() {
               </div>
 
               <h1 className="max-w-3xl text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
-                Welcome back,{' '}
-                <span className="bg-gradient-to-r from-primary via-primary/80 to-purple-500 bg-clip-text text-transparent">
+                Welcome back,&nbsp;
+                <span className="bg-linear-to-r from-primary via-primary/80 to-purple-500 bg-clip-text text-transparent">
                   {profile?.full_name || 'User'}
-                </span>{' '}
-                👋
+                </span>
+                &nbsp;👋
               </h1>
 
               <p className="mt-2 max-w-2xl text-xs leading-6 text-muted-foreground sm:text-sm">
@@ -1279,7 +1289,7 @@ function DashboardContent() {
 
         {/* PROFILE PROGRESS */}
         <section className="mb-6 sm:mb-8">
-          <Card className="relative overflow-hidden rounded-2xl border-primary/20 bg-gradient-to-br from-primary/10 via-background/60 to-purple-500/5 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+          <Card className="relative overflow-hidden rounded-2xl border-primary/20 bg-linear-to-br from-primary/10 via-background/60 to-purple-500/5 p-5 shadow-sm backdrop-blur-xl sm:p-6">
             <div className="pointer-events-none absolute right-0 top-0 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
 
             <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center">
@@ -1350,7 +1360,7 @@ function DashboardContent() {
                     type="button"
                     onClick={() => setActiveTab(tab)}
                     className={cn(
-                      'min-w-[110px] rounded-xl px-4 py-2.5 text-[11px] font-bold uppercase tracking-wide transition-all sm:min-w-[125px]',
+                      'min-w-27.5 rounded-xl px-4 py-2.5 text-[11px] font-bold uppercase tracking-wide transition-all sm:min-w-31.25',
                       activeTab === tab
                         ? 'border border-border/60 bg-background text-foreground shadow-sm'
                         : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
@@ -1586,9 +1596,11 @@ function DashboardContent() {
                             <div className="flex gap-3">
                               <div className="hidden h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-background sm:flex">
                                 {company?.logo_url ? (
-                                  <img
+                                  <Image
                                     src={company.logo_url}
                                     alt={company.name || 'Company'}
+                                    width={44}
+                                    height={44}
                                     className="h-full w-full object-cover"
                                   />
                                 ) : (
@@ -1814,11 +1826,13 @@ function DashboardContent() {
               <div className="relative z-10">
                 <div className="flex items-center gap-4">
                   <div className="relative shrink-0">
-                    <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/20 to-purple-500/20 text-xl font-bold text-primary shadow-inner sm:h-20 sm:w-20">
+                    <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-primary/30 bg-linear-to-br from-primary/20 to-purple-500/20 text-xl font-bold text-primary shadow-inner sm:h-20 sm:w-20">
                       {profile?.avatar_url ? (
-                        <img
+                        <Image
                           src={profile.avatar_url}
                           alt={profile.full_name || 'Avatar'}
+                          width={80}
+                          height={80}
                           className="h-full w-full object-cover"
                         />
                       ) : (
@@ -1957,7 +1971,7 @@ function DashboardContent() {
 
               <div className="pt-4">
                 {notifications.length > 0 ? (
-                  <div className="max-h-[360px] space-y-2.5 overflow-y-auto pr-1">
+                  <div className="max-h-90 space-y-2.5 overflow-y-auto pr-1">
                     {notifications.slice(0, 5).map((notification) => (
                       <div
                         key={notification.id}
@@ -2009,7 +2023,7 @@ function DashboardContent() {
             </Card>
 
             {/* Talent Pool */}
-            <Card className="relative overflow-hidden rounded-2xl border-primary/20 bg-gradient-to-br from-primary/10 via-purple-500/5 to-background/40 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+            <Card className="relative overflow-hidden rounded-2xl border-primary/20 bg-linear-to-br from-primary/10 via-purple-500/5 to-background/40 p-5 shadow-sm backdrop-blur-xl sm:p-6">
               <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
 
               <div className="relative z-10">
@@ -2043,7 +2057,7 @@ function DashboardContent() {
         {/* SUCCESS RATE */}
         {stats.successfulApplications > 0 && (
           <section className="mt-6 sm:mt-8">
-            <Card className="rounded-2xl border-emerald-500/20 bg-gradient-to-r from-emerald-500/5 via-emerald-500/10 to-emerald-500/5 p-5 shadow-sm sm:p-6">
+            <Card className="rounded-2xl border-emerald-500/20 bg-linear-to-r from-emerald-500/5 via-emerald-500/10 to-emerald-500/5 p-5 shadow-sm sm:p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10">
@@ -2085,7 +2099,7 @@ function DashboardContent() {
               Are you sure you want to log out of your account?
               <br />
               <span className="text-sm text-muted-foreground">
-                You'll need to sign in again to access your dashboard.
+                You&apos;ll need to sign in again to access your dashboard.
               </span>
             </AlertDialogDescription>
           </AlertDialogHeader>

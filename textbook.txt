@@ -1705,3 +1705,259 @@ useState(true)
 then that initial `setIsLoading(true)` is redundant and should normally be removed.
 
 That is the kind of reasoning I would want your developer to learn—not just memorizing a particular fix.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+*Use **`selectedCountry` as the country for your job filtering and display*.
+
+But keep **`detectedCountry` separately**.
+
+They serve two different purposes.
+
+### The correct architecture
+
+```text
+detectedCountry
+      ↓
+Initial country preference
+      ↓
+selectedCountry
+      ↓
+Supabase job filtering
+      ↓
+Jobs shown to the user
+```
+
+### `detectedCountry`
+
+This answers:
+
+> **"What country does the system think this visitor is currently in?"**
+
+Example:
+
+```text
+detectedCountry = "NG"
+```
+
+Vercel detects the visitor as being in Nigeria.
+
+You use this primarily to **initialize the user's country selection**.
+
+---
+
+### `selectedCountry`
+
+This answers:
+
+> **"Which country's jobs does the user want to browse?"**
+
+Initially:
+
+```text
+detectedCountry = "NG"
+selectedCountry = "NG"
+```
+
+So the homepage shows:
+
+> 🇳🇬 Jobs for Nigeria
+
+But then the user chooses USA:
+
+```text
+detectedCountry = "NG"
+selectedCountry = "US"
+```
+
+Now you show:
+
+> 🇺🇸 Jobs for United States
+
+**Do not change `detectedCountry` to US.**
+
+The user isn't necessarily in the US—they simply want to browse US opportunities.
+
+---
+
+## Why you should NOT use `detectedCountry` for filtering
+
+Imagine I'm physically in Nigeria, but I want to find US AI jobs.
+
+If your application does:
+
+```text
+filter jobs WHERE country = detectedCountry
+```
+
+I'll always get:
+
+> 🇳🇬 Nigeria
+
+even after I deliberately select:
+
+> 🇺🇸 United States
+
+That's bad UX.
+
+Instead:
+
+```text
+filter jobs WHERE country = selectedCountry
+```
+
+So my selection controls what I see.
+
+---
+
+# Your recommended flow
+
+### First visit
+
+Vercel detects:
+
+> 🇳🇬 Nigeria
+
+Then:
+
+```text
+detectedCountry = "NG"
+selectedCountry = "NG"
+```
+
+Homepage:
+
+> **🇳🇬 Jobs for Nigeria**
+
+---
+
+### User changes country
+
+They select:
+
+> 🇬🇧 United Kingdom
+
+Now:
+
+```text
+detectedCountry = "NG"
+selectedCountry = "GB"
+```
+
+Homepage:
+
+> **🇬🇧 Jobs for United Kingdom**
+
+And your Supabase query uses **GB**, not NG.
+
+---
+
+### User comes back later
+
+If you store their manual selection in a cookie/local preference:
+
+```text
+selectedCountry = "GB"
+```
+
+Then you should keep showing:
+
+> 🇬🇧 United Kingdom
+
+even though Vercel still detects them as:
+
+> 🇳🇬 Nigeria
+
+---
+
+# How Worldwide fits in
+
+You can have:
+
+```text
+detectedCountry = "NG"
+selectedCountry = "NG"
+```
+
+Then the query conceptually becomes:
+
+> **Show jobs where Nigeria is eligible OR the job is Worldwide.**
+
+If they select USA:
+
+> **Show jobs where USA is eligible OR the job is Worldwide.**
+
+So your core filtering variable is always:
+
+### **`selectedCountry`**
+
+---
+
+## I would structure your state like this
+
+```text
+detectedCountry
+```
+
+**System-derived.**
+
+> Where the visitor appears to be located.
+
+```text
+selectedCountry
+```
+
+**User-controlled.**
+
+> Which country's jobs the visitor wants to see.
+
+And potentially:
+
+```text
+countrySource
+```
+
+which tells you whether the selected country came from:
+
+* IP detection
+* User selection
+* Saved preference
+
+---
+
+### The simple rule for your developer
+
+> **Use `detectedCountry` only to determine the user's initial country. Use `selectedCountry` as the authoritative country for job discovery, filtering, category results, and homepage personalization. Never overwrite a user's manually selected country with a newly detected country.**
+
+That's the approach I recommend for AI Seeker.

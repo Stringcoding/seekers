@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -131,8 +131,13 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { useCountry } from '@/providers/country-provider';
-// ✅ ADDED: Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // UTILITY FUNCTIONS
@@ -297,7 +302,7 @@ function StatsCard({ label, value, icon, color, trend, subValue }: StatsCardProp
       "p-4 bg-card/60 backdrop-blur-xl border border-border/40 transition-all duration-300",
       "hover:border-primary/30 hover:shadow-xl hover:-translate-y-0.5 group relative overflow-hidden"
     )}>
-      <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+      <div className="absolute -right-12 -top-12 w-32 h-32 bg-linear-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
       
       <div className="relative z-10">
         <div className="flex items-start justify-between">
@@ -316,7 +321,7 @@ function StatsCard({ label, value, icon, color, trend, subValue }: StatsCardProp
             )}
           </div>
           <div className={cn(
-            "h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0",
+            "h-10 w-10 rounded-full flex items-center justify-center shrink-0",
             color
           )}>
             {icon}
@@ -335,8 +340,7 @@ function TalentPoolContent() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
-  const { country: userCountry } = useCountry();
-  const supabase = useMemo(() => createClient(), []);
+  const { selectedCountry } = useCountry();
 
   // State
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -368,6 +372,9 @@ function TalentPoolContent() {
   const [newRole, setNewRole] = useState('');
   const [newCountry, setNewCountry] = useState('');
   const [newEmploymentType, setNewEmploymentType] = useState('');
+
+  // Ref to track if data has been fetched
+  const dataFetched = useRef(false);
 
   // ============================================
   // FETCH DATA
@@ -448,6 +455,8 @@ function TalentPoolContent() {
         });
       }
 
+      dataFetched.current = true;
+
     } catch (error: any) {
       console.error('Error fetching talent pool data:', error);
       addError('Failed to load talent pool data');
@@ -455,10 +464,10 @@ function TalentPoolContent() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [user, supabase, addError]);
+  }, [user, addError]);
 
   useEffect(() => {
-    if (user) {
+    if (user && !dataFetched.current) {
       fetchTalentPoolData();
     }
   }, [user, fetchTalentPoolData]);
@@ -488,11 +497,11 @@ function TalentPoolContent() {
 
       if (error) throw error;
 
-      // ✅ FIX: Update profile opt_in_talent_pool state
       setProfile((prev) => prev ? { ...prev, opt_in_talent_pool: true } : null);
       setFormData((prev) => ({ ...prev, is_active: true }));
       
       addSuccess('🎉 You are now live in the Talent Pool!');
+      dataFetched.current = false;
       fetchTalentPoolData();
 
     } catch (error: any) {
@@ -528,11 +537,11 @@ function TalentPoolContent() {
 
       if (error) throw error;
 
-      // ✅ FIX: Sync profile opt_in_talent_pool state
       setProfile((prev) => prev ? { ...prev, opt_in_talent_pool: false } : null);
       setFormData((prev) => ({ ...prev, is_active: false }));
       addSuccess('Your profile is now hidden from the Talent Pool');
       setShowOptOutDialog(false);
+      dataFetched.current = false;
       fetchTalentPoolData();
 
     } catch (error: any) {
@@ -570,6 +579,7 @@ function TalentPoolContent() {
 
       addSuccess('Preferences updated successfully!');
       setIsEditing(false);
+      dataFetched.current = false;
       fetchTalentPoolData();
 
     } catch (error: any) {
@@ -635,7 +645,7 @@ function TalentPoolContent() {
     <TooltipProvider>
       <div className="relative min-h-screen pb-16">
         {/* Background Decorative Ambient Glows */}
-        <div className="absolute top-10 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-gradient-to-tr from-primary/15 via-indigo-500/10 to-purple-500/15 blur-[120px] pointer-events-none -z-10 rounded-full" />
+        <div className="absolute top-10 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-linear-to-tr from-primary/15 via-indigo-500/10 to-purple-500/15 blur-[120px] pointer-events-none -z-10 rounded-full" />
 
         <div className="container mx-auto px-4 py-8 max-w-6xl space-y-8">
 
@@ -646,11 +656,11 @@ function TalentPoolContent() {
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Talent Discovery Hub</span>
               </div>
-              <h1 className="text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-foreground via-foreground/90 to-foreground/70">
+              <h1 className="text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-linear-to-r from-foreground via-foreground/90 to-foreground/70">
                 Talent Pool Visibility
               </h1>
               <p className="text-muted-foreground text-sm mt-1">
-                Position yourself directly in front of top AI engineering & annotation hiring teams.
+                Position yourself directly in front of top AI engineering &amp; annotation hiring teams.
               </p>
             </div>
 
@@ -683,7 +693,7 @@ function TalentPoolContent() {
               {/* Value Proposition Cards */}
               <div className="grid md:grid-cols-3 gap-4">
                 <Card className="p-5 bg-card/60 backdrop-blur-xl border border-border/40 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-lg group relative overflow-hidden">
-                  <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+                  <div className="absolute -right-12 -top-12 w-32 h-32 bg-linear-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
                   <div className="relative z-10">
                     <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-3 text-primary">
                       <UserCheck className="h-5 w-5" />
@@ -696,20 +706,20 @@ function TalentPoolContent() {
                 </Card>
 
                 <Card className="p-5 bg-card/60 backdrop-blur-xl border border-border/40 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-lg group relative overflow-hidden">
-                  <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-purple-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+                  <div className="absolute -right-12 -top-12 w-32 h-32 bg-linear-to-br from-purple-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
                   <div className="relative z-10">
                     <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mb-3 text-purple-400">
                       <Rocket className="h-5 w-5" />
                     </div>
                     <h3 className="font-semibold text-base mb-1">Unlisted Roles</h3>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Get immediate early consideration for urgent AI annotation & engineering projects before public posting.
+                      Get immediate early consideration for urgent AI annotation &amp; engineering projects before public posting.
                     </p>
                   </div>
                 </Card>
 
                 <Card className="p-5 bg-card/60 backdrop-blur-xl border border-border/40 hover:border-primary/30 transition-all duration-300 rounded-2xl shadow-lg group relative overflow-hidden">
-                  <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-emerald-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+                  <div className="absolute -right-12 -top-12 w-32 h-32 bg-linear-to-br from-emerald-500/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
                   <div className="relative z-10">
                     <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-3 text-emerald-400">
                       <ShieldCheck className="h-5 w-5" />
@@ -913,7 +923,7 @@ function TalentPoolContent() {
                     <Button
                       onClick={handleOptIn}
                       disabled={isOptingIn}
-                      className="w-full h-12 text-base font-semibold rounded-2xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90 shadow-lg shadow-primary/20 gap-2 transition-all duration-300"
+                      className="w-full h-12 text-base font-semibold rounded-2xl bg-linear-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90 shadow-lg shadow-primary/20 gap-2 transition-all duration-300"
                     >
                       {isOptingIn ? (
                         <>
@@ -923,7 +933,7 @@ function TalentPoolContent() {
                       ) : (
                         <>
                           <Users className="h-5 w-5" />
-                          Publish & Activate Talent Profile
+                          Publish &amp; Activate Talent Profile
                           <ArrowRight className="h-4 w-4 ml-1" />
                         </>
                       )}
@@ -941,7 +951,7 @@ function TalentPoolContent() {
 
                 {/* Active Status Card */}
                 <Card className="p-6 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg rounded-2xl relative overflow-hidden">
-                  <div className="absolute -right-20 -top-20 w-48 h-48 bg-gradient-to-br from-emerald-500/5 to-transparent rounded-full blur-2xl" />
+                  <div className="absolute -right-20 -top-20 w-48 h-48 bg-linear-to-br from-emerald-500/5 to-transparent rounded-full blur-2xl" />
                   <div className="relative z-10">
                     <div className="flex items-start gap-4">
                       <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
@@ -1203,6 +1213,7 @@ function TalentPoolContent() {
 
               {/* Right Sidebar */}
               <div className="space-y-6">
+
                 {/* Profile Card */}
                 <Card className="p-6 bg-card/60 backdrop-blur-xl border border-border/40 shadow-lg rounded-2xl space-y-4">
                   <h4 className="font-bold text-sm tracking-wide uppercase text-muted-foreground">Linked Profile</h4>

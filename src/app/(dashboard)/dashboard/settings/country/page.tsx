@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -28,10 +28,10 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils/cn';
 import { useCountry } from '@/providers/country-provider';
 import { useAuth } from '@/providers/auth-provider';
+import { useToast } from '@/providers/toast-provider';
 import { setCountryPreference } from '@/lib/actions/country/set-country-preference';
 import { getCountryName, getCountryFlag, getCountrySlug, formatCountryDisplay, searchCountries } from '@/lib/utils/country';
-import { COUNTRIES, POPULAR_COUNTRY_CODES, WORLDWIDE_CODE, DEFAULT_COUNTRY } from '@/lib/constants/countries';
-import { useToast } from '@/hooks/use-toast';
+import { COUNTRIES, POPULAR_COUNTRIES, WORLDWIDE_CODE, DEFAULT_COUNTRY } from '@/lib/constants/countries';
 
 // ============================================================
 // TYPES
@@ -198,7 +198,7 @@ function WorldwideCard({
 
 export default function CountrySettingsPage() {
     const router = useRouter();
-    const { toast } = useToast();
+    const { addSuccess, addError } = useToast();
     const { user, loading: authLoading } = useAuth();
     const {
         selectedCountry,
@@ -226,6 +226,9 @@ export default function CountrySettingsPage() {
         isWorldwide: boolean;
     } | null>(null);
 
+    // Ref to track if initial load has been done
+    const initialLoadDone = useRef(false);
+
     // ============================================================
     // COMPUTED
     // ============================================================
@@ -251,7 +254,7 @@ export default function CountrySettingsPage() {
     const countryList: CountryWithSelection[] = filteredCountries.map((country) => ({
         ...country,
         isSelected: !currentSelection.isWorldwide && currentSelection.countryCode === country.code,
-        isPopular: POPULAR_COUNTRY_CODES.includes(country.code),
+        isPopular: POPULAR_COUNTRIES.includes(country.code),
     }));
 
     // Popular countries
@@ -304,19 +307,15 @@ export default function CountrySettingsPage() {
 
             if (tempIsWorldwide) {
                 await setWorldwide();
-                toast({
-                    title: 'Worldwide mode enabled',
-                    description: 'You\'ll now see jobs available globally.',
-                    variant: 'default',
+                addSuccess('Worldwide mode enabled', {
+                    title: '🌍 Worldwide Mode',
                 });
             } else {
                 await setCountry(countryCode);
                 const name = getCountryName(countryCode) || countryCode;
                 const flag = getCountryFlag(countryCode) || '🌍';
-                toast({
-                    title: 'Country updated',
-                    description: `You're now browsing jobs for ${flag} ${name}.`,
-                    variant: 'default',
+                addSuccess(`Now browsing ${flag} ${name}`, {
+                    title: 'Country Updated',
                 });
             }
 
@@ -327,23 +326,22 @@ export default function CountrySettingsPage() {
             router.refresh();
         } catch (error) {
             console.error('❌ Error saving country preference:', error);
-            toast({
+            addError('Failed to save your country preference. Please try again.', {
                 title: 'Error',
-                description: 'Failed to save your country preference. Please try again.',
-                variant: 'destructive',
             });
         } finally {
             setIsSaving(false);
         }
-    }, [isChanged, tempSelection, setCountry, setWorldwide, toast, router]);
+    }, [isChanged, tempSelection, setCountry, setWorldwide, addSuccess, addError, router]);
 
     // ============================================================
     // EFFECTS
     // ============================================================
 
-    // Initialize temp selection from current context
+    // Initialize temp selection from current context - only on first load
     useEffect(() => {
-        if (!tempSelection && !isLoading) {
+        if (!tempSelection && !isLoading && !initialLoadDone.current) {
+            initialLoadDone.current = true;
             setTempSelection({
                 countryCode: isWorldwide ? WORLDWIDE_CODE : selectedCountry,
                 isWorldwide: isWorldwide,
@@ -367,7 +365,7 @@ export default function CountrySettingsPage() {
                         </Badge>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        Choose which country's jobs you want to see. We'll show you opportunities you can actually apply for.
+                        Choose which country&apos;s jobs you want to see. We&apos;ll show you opportunities you can actually apply for.
                     </p>
                 </div>
                 <Link
@@ -456,7 +454,7 @@ export default function CountrySettingsPage() {
                         <h3 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
                             Browsing Mode
                         </h3>
-                        <div className="max-w-[200px]">
+                        <div className="max-w-50">
                             <WorldwideCard
                                 isSelected={currentSelection.isWorldwide}
                                 onSelect={handleSelectWorldwide}
@@ -555,13 +553,13 @@ export default function CountrySettingsPage() {
                     </div>
 
                     {/* Info Note */}
-                    <div className="rounded-2xl border border-blue-500/10 bg-blue-500/[0.04] p-4">
+                    <div className="rounded-2xl border border-blue-500/10 bg-blue-500/4 p-4">
                         <div className="flex items-start gap-3">
                             <Info className="h-5 w-5 shrink-0 text-blue-500 mt-0.5" />
                             <div>
                                 <p className="text-sm font-bold text-foreground">How country selection works</p>
                                 <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
-                                    <li>• We'll show jobs that are <span className="font-bold text-foreground">eligible</span> in your selected country</li>
+                                    <li>• We&apos;ll show jobs that are <span className="font-bold text-foreground">eligible</span> in your selected country</li>
                                     <li>• <span className="font-bold text-foreground">Worldwide</span> jobs are always shown regardless of your selection</li>
                                     <li>• You can change your selection anytime in your settings</li>
                                     <li>• Your preference is saved to your profile and synced across devices</li>

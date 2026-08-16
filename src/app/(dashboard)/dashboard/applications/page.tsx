@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   Briefcase,
@@ -14,7 +15,6 @@ import {
   MapPin,
   Building2,
   DollarSign,
-  Calendar,
   CheckCircle,
   Star,
   Users,
@@ -23,52 +23,18 @@ import {
   UserCheck,
   Clock as ClockIcon,
   XCircle,
-  ChevronRight,
-  TrendingUp,
-  TrendingDown,
   Download,
   RefreshCw,
   Loader2,
   AlertCircle,
   Check,
   ExternalLink,
-  Award,
   Target,
   Mail,
-  Phone,
-  MessageCircle,
-  Rocket,
   Filter,
-  SlidersHorizontal,
-  Trash2,
-  Edit,
-  Copy,
-  Share2,
   Globe,
-  Zap,
-  Shield,
-  Crown,
-  Medal,
-  Trophy,
-  Gem,
-  Diamond,
-  Sparkle,
-  Stars,
-  Sun,
-  Moon,
-  Palette,
-  Menu,
-  MoreVertical,
-  ChevronDown,
-  ChevronUp,
-  Plus,
-  Minus,
   ArrowUpRight,
   ArrowDownRight,
-  Info,
-  HelpCircle,
-  LifeBuoy,
-  Gift,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -77,7 +43,6 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
@@ -102,14 +67,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
@@ -154,16 +111,6 @@ function formatDate(date: string | Date | null | undefined): string {
   } catch {
     return 'N/A';
   }
-}
-
-function getInitials(name: string | null | undefined): string {
-  if (!name) return 'U';
-  return name
-    .split(' ')
-    .map(word => word[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
 }
 
 // =============================================
@@ -351,7 +298,7 @@ function StatsCard({ label, value, icon, color, trend, onClick, isActive, toolti
               onClick && 'cursor-pointer'
             )}
           >
-            <div className="absolute -right-12 -top-12 w-32 h-32 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+            <div className="absolute -right-12 -top-12 w-32 h-32 bg-linear-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
             
             <div className="relative z-10">
               <div className="flex items-start justify-between">
@@ -371,7 +318,7 @@ function StatsCard({ label, value, icon, color, trend, onClick, isActive, toolti
                   )}
                 </div>
                 <div className={cn(
-                  "h-9 w-9 rounded-full flex items-center justify-center flex-shrink-0 transition-colors group-hover:scale-110",
+                  "h-9 w-9 rounded-full flex items-center justify-center shrink-0 transition-colors group-hover:scale-110",
                   color.replace('text-', 'bg-').replace('-500', '-500/10')
                 )}>
                   {icon}
@@ -425,7 +372,7 @@ function ApplicationCard({ application, onView, onWithdraw }: ApplicationCardPro
         isWithdrawn && 'opacity-60 bg-card/20'
       )}
     >
-      <div className="absolute -right-20 -top-20 w-40 h-40 bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
+      <div className="absolute -right-20 -top-20 w-40 h-40 bg-linear-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
       
       <div className="p-5 relative z-10">
         {/* Header */}
@@ -434,13 +381,13 @@ function ApplicationCard({ application, onView, onWithdraw }: ApplicationCardPro
             {/* Company Logo */}
             <div className="h-11 w-11 rounded-xl border border-border/50 bg-background/60 backdrop-blur-md flex items-center justify-center shrink-0 overflow-hidden">
               {company?.logo_url ? (
-                <img
+                <Image
                   src={company.logo_url}
                   alt={company.name || 'Company'}
                   className="h-full w-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = 'none';
-                  }}
+                  width={44}
+                  height={44}
+                  unoptimized
                 />
               ) : (
                 <Building2 className="h-5 w-5 text-muted-foreground/70" />
@@ -679,8 +626,7 @@ function ApplicationsContent() {
       }
 
       if (filters.dateRange !== 'all') {
-        const now = new Date();
-        let date = new Date();
+        const date = new Date();
         switch (filters.dateRange) {
           case 'today':
             date.setHours(0, 0, 0, 0);
@@ -825,16 +771,49 @@ function ApplicationsContent() {
     }
   }, [user, supabase, addError, filters, searchQuery, sortBy, page, pageSize]);
 
+  // ============================================
+  // EFFECT - Single source of truth for fetching
+  // ============================================
+
   useEffect(() => {
-    if (user) {
-      fetchApplications();
+    if (!user) {
+      return;
     }
+
+    void fetchApplications();
   }, [user, fetchApplications]);
 
-  // Reset page when filters change
-  useEffect(() => {
+  // ============================================
+  // EVENT HANDLERS - Reset page at the moment
+  // of user interaction, NOT in effects
+  // ============================================
+
+  const handleFilterChange = (key: keyof FilterState, value: string) => {
     setPage(1);
-  }, [filters, searchQuery, sortBy]);
+    setFilters(prev => ({ ...prev, [key]: value }));
+  };
+
+  const handleSearchChange = (value: string) => {
+    setPage(1);
+    setSearchQuery(value);
+  };
+
+  const handleSortChange = (value: string) => {
+    setPage(1);
+    setSortBy(value);
+  };
+
+  const clearFilters = () => {
+    setPage(1);
+    setFilters({
+      status: 'all',
+      type: 'all',
+      remote: 'all',
+      dateRange: 'all',
+      experience: 'all',
+    });
+    setSearchQuery('');
+  };
 
   // ============================================
   // APPLICATION ACTIONS
@@ -940,21 +919,6 @@ function ApplicationsContent() {
     }
   };
 
-  const handleFilterChange = (key: keyof FilterState, value: string) => {
-    setFilters(prev => ({ ...prev, [key]: value }));
-  };
-
-  const clearFilters = () => {
-    setFilters({
-      status: 'all',
-      type: 'all',
-      remote: 'all',
-      dateRange: 'all',
-      experience: 'all',
-    });
-    setSearchQuery('');
-  };
-
   const hasActiveFilters = () => {
     return Object.values(filters).some(v => v !== 'all') || searchQuery !== '';
   };
@@ -1043,7 +1007,7 @@ function ApplicationsContent() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 backdrop-blur-md mb-2">
             <Briefcase className="h-3.5 w-3.5" /> Career Portal
           </div>
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-foreground via-foreground/90 to-muted-foreground bg-clip-text text-transparent">
+          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight bg-linear-to-r from-foreground via-foreground/90 to-muted-foreground bg-clip-text text-transparent">
             My Applications
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
@@ -1060,7 +1024,7 @@ function ApplicationsContent() {
                   size="sm"
                   onClick={() => {
                     setIsRefreshing(true);
-                    fetchApplications();
+                    void fetchApplications();
                     addSuccess('Applications refreshed');
                   }}
                   disabled={isRefreshing}
@@ -1194,12 +1158,12 @@ function ApplicationsContent() {
             <Input
               placeholder="Search by role, company, or location..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               className="pl-10 h-10 bg-background/50 border-border/40 backdrop-blur-md rounded-xl focus:bg-background/80 transition-all"
             />
             {searchQuery && (
               <button
-                onClick={() => setSearchQuery('')}
+                onClick={() => handleSearchChange('')}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
@@ -1208,11 +1172,10 @@ function ApplicationsContent() {
           </div>
 
           <div className="flex items-center gap-2 w-full md:w-auto justify-end flex-wrap">
-            {/* ✅ NATIVE SELECT - Status */}
             <select
               value={filters.status}
               onChange={(e) => handleFilterChange('status', e.target.value)}
-              className="h-10 w-[130px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+              className="h-10 w-32.5 rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
             >
               {STATUS_FILTERS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -1221,11 +1184,10 @@ function ApplicationsContent() {
               ))}
             </select>
 
-            {/* ✅ NATIVE SELECT - Sort */}
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="h-10 w-[140px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+              onChange={(e) => handleSortChange(e.target.value)}
+              className="h-10 w-35 rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -1287,11 +1249,10 @@ function ApplicationsContent() {
 
         {showAdvancedFilters && (
           <div className="flex flex-wrap gap-3 pt-3 mt-3 border-t border-border/30">
-            {/* ✅ NATIVE SELECT - Job Type */}
             <select
               value={filters.type}
               onChange={(e) => handleFilterChange('type', e.target.value)}
-              className="h-9 w-[130px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+              className="h-9 w-32.5 rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
             >
               <option value="all">All Types</option>
               {Object.entries(EMPLOYMENT_TYPES).map(([key, label]) => (
@@ -1299,22 +1260,20 @@ function ApplicationsContent() {
               ))}
             </select>
 
-            {/* ✅ NATIVE SELECT - Remote */}
             <select
               value={filters.remote}
               onChange={(e) => handleFilterChange('remote', e.target.value)}
-              className="h-9 w-[130px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+              className="h-9 w-32.5 rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
             >
               <option value="all">All Locations</option>
               <option value="true">Remote Only</option>
               <option value="false">On-site Only</option>
             </select>
 
-            {/* ✅ NATIVE SELECT - Experience */}
             <select
               value={filters.experience}
               onChange={(e) => handleFilterChange('experience', e.target.value)}
-              className="h-9 w-[130px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+              className="h-9 w-32.5 rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
             >
               <option value="all">All Levels</option>
               {Object.entries(EXPERIENCE_LEVELS).map(([key, label]) => (
@@ -1322,11 +1281,10 @@ function ApplicationsContent() {
               ))}
             </select>
 
-            {/* ✅ NATIVE SELECT - Date Range */}
             <select
               value={filters.dateRange}
               onChange={(e) => handleFilterChange('dateRange', e.target.value)}
-              className="h-9 w-[130px] rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
+              className="h-9 w-32.5 rounded-xl border border-border/40 bg-background/50 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer backdrop-blur-md"
             >
               {DATE_RANGES.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -1452,13 +1410,13 @@ function ApplicationsContent() {
                 <div className="flex items-start gap-4">
                   <div className="h-14 w-14 rounded-xl border border-border/50 bg-background/60 flex items-center justify-center shrink-0 overflow-hidden">
                     {selectedApplication.jobs?.companies?.logo_url ? (
-                      <img
+                      <Image
                         src={selectedApplication.jobs.companies.logo_url}
                         alt={selectedApplication.jobs.companies.name || 'Company'}
                         className="h-full w-full object-cover"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = 'none';
-                        }}
+                        width={56}
+                        height={56}
+                        unoptimized
                       />
                     ) : (
                       <Building2 className="h-6 w-6 text-muted-foreground/70" />
@@ -1653,9 +1611,6 @@ export default function ApplicationsPage() {
       showReport={true}
       onError={(error, errorInfo) => {
         console.error('Applications page error:', error);
-        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
-          // Send to error tracking
-        }
       }}
       onReset={() => {
         window.location.reload();
