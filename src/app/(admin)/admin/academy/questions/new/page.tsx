@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   Brain,
@@ -90,6 +91,12 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT (Stable - outside component)
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // TYPES - Aligned with V2 Schema
@@ -183,8 +190,7 @@ const getInitials = (name: string): string => {
 function AdminCreateQuestionContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
-  const { user, isAdmin } = useAuth();
-  const supabase = createClient();
+  const { isAdmin } = useAuth();
 
   // Form state
   const [formData, setFormData] = useState<QuestionFormData>({
@@ -221,7 +227,7 @@ function AdminCreateQuestionContent() {
   const [activeTab, setActiveTab] = useState<'basic' | 'options' | 'advanced'>('basic');
 
   // ============================================
-  // FETCH DATA
+  // FETCH DATA (Defined with useCallback)
   // ============================================
 
   const fetchData = useCallback(async () => {
@@ -229,7 +235,6 @@ function AdminCreateQuestionContent() {
     setIsLoading(true);
 
     try {
-      // 1. Fetch courses
       const { data: coursesData, error: coursesError } = await supabase
         .from('academy_courses')
         .select('id, title')
@@ -239,7 +244,6 @@ function AdminCreateQuestionContent() {
       if (coursesError) throw coursesError;
       setCourses(coursesData || []);
 
-      // 2. Fetch skills
       const { data: skillsData, error: skillsError } = await supabase
         .from('academy_skills')
         .select('id, name')
@@ -248,10 +252,8 @@ function AdminCreateQuestionContent() {
       if (skillsError) throw skillsError;
       setSkills(skillsData || []);
 
-      // Auto-select first course if available
       if (coursesData && coursesData.length > 0) {
         setFormData(prev => ({ ...prev, course_id: coursesData[0].id }));
-        // Fetch modules for this course
         const { data: modulesData } = await supabase
           .from('academy_modules')
           .select('id, title, course_id')
@@ -269,11 +271,20 @@ function AdminCreateQuestionContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [isAdmin, supabase, addError]);
+  }, [isAdmin, addError]);
+
+  // ============================================
+  // EFFECTS
+  // ============================================
+
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (isAdmin && !hasLoadedRef.current) {
+      hasLoadedRef.current = true;
+      fetchData();
+    }
+  }, [isAdmin, fetchData]);
 
   // ============================================
   // HANDLERS
@@ -285,7 +296,6 @@ function AdminCreateQuestionContent() {
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     
-    // Clear validation error for this field
     if (validationErrors[field]) {
       setValidationErrors(prev => {
         const newErrors = { ...prev };
@@ -294,7 +304,6 @@ function AdminCreateQuestionContent() {
       });
     }
 
-    // Fetch modules when course changes
     if (field === 'course_id') {
       const fetchModules = async () => {
         const { data } = await supabase
@@ -333,13 +342,12 @@ function AdminCreateQuestionContent() {
       return;
     }
     const newOptions = options.filter((_, i) => i !== index);
-    // Update display orders
     newOptions.forEach((opt, i) => {
       opt.display_order = i + 1;
       opt.option_key = OPTION_KEYS[i];
     });
     setOptions(newOptions);
-    if (correctOption === options[index].id) {
+    if (correctOption === options[index].option_key) {
       setCorrectOption('');
     }
   };
@@ -355,7 +363,6 @@ function AdminCreateQuestionContent() {
       errors.question_text = 'Question text is required';
     }
 
-    // Check options
     const hasEmptyOption = options.some(o => !o.option_text.trim());
     if (hasEmptyOption) {
       errors.options = 'All options must have text';
@@ -385,7 +392,6 @@ function AdminCreateQuestionContent() {
     setIsSaving(true);
 
     try {
-      // 1. Insert question
       const questionData = {
         course_id: formData.course_id || null,
         module_id: formData.module_id || null,
@@ -412,7 +418,6 @@ function AdminCreateQuestionContent() {
 
       if (questionError) throw questionError;
 
-      // 2. Insert options
       const optionsData = options.map((opt) => ({
         question_id: question.id,
         option_key: opt.option_key,
@@ -427,7 +432,6 @@ function AdminCreateQuestionContent() {
 
       if (optionsError) throw optionsError;
 
-      // 3. Insert correct answer
       const correctOptionId = insertedOptions?.find(o => o.option_key === correctOption)?.id;
       if (correctOptionId) {
         const { error: answerError } = await supabase
@@ -440,7 +444,7 @@ function AdminCreateQuestionContent() {
         if (answerError) throw answerError;
       }
 
-      addSuccess(`Question created successfully!`);
+      addSuccess('Question created successfully!');
       router.push(`/admin/academy/questions/${question.id}`);
 
     } catch (error: any) {
@@ -463,7 +467,7 @@ function AdminCreateQuestionContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to create questions.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to create questions.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -488,9 +492,9 @@ function AdminCreateQuestionContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -615,7 +619,7 @@ function AdminCreateQuestionContent() {
                 value={formData.question_text}
                 onChange={(e) => handleChange('question_text', e.target.value)}
                 className={cn(
-                  "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[80px]",
+                  "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-20",
                   validationErrors.question_text && "border-rose-500/50 focus-visible:ring-rose-500/20"
                 )}
               />
@@ -787,7 +791,7 @@ function AdminCreateQuestionContent() {
             <div className="space-y-3">
               {options.map((option, index) => (
                 <div key={option.id} className="flex items-center gap-3">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-sm font-bold text-primary">
+                  <div className="shrink-0 w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-sm font-bold text-primary">
                     {option.option_key}
                   </div>
                   <Input
@@ -828,7 +832,7 @@ function AdminCreateQuestionContent() {
             </div>
 
             <p className="text-xs text-muted-foreground mt-3">
-              Select the correct answer by clicking the "Correct" button. Minimum 2 options required.
+              Select the correct answer by clicking the &quot;Correct&quot; button. Minimum 2 options required.
             </p>
           </Card>
 
@@ -849,7 +853,7 @@ function AdminCreateQuestionContent() {
                   placeholder="Explain why this answer is correct..."
                   value={formData.explanation}
                   onChange={(e) => handleChange('explanation', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[80px]"
+                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-20"
                 />
               </div>
 
@@ -992,8 +996,13 @@ function AdminCreateQuestionContent() {
             <h3 className="text-lg font-bold">{formData.question_text || 'Untitled Question'}</h3>
 
             {formData.image_url && (
-              <div className="rounded-xl overflow-hidden border border-border/40 bg-muted/10">
-                <img src={formData.image_url} alt="Question" className="w-full max-h-64 object-contain" />
+              <div className="relative rounded-xl overflow-hidden border border-border/40 bg-muted/10 w-full h-64">
+                <Image
+                  src={formData.image_url}
+                  alt="Question image"
+                  fill
+                  className="object-contain"
+                />
               </div>
             )}
 
@@ -1009,7 +1018,7 @@ function AdminCreateQuestionContent() {
                   )}
                 >
                   <div className={cn(
-                    "flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium",
+                    "shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium",
                     correctOption === option.option_key
                       ? "bg-emerald-500 text-white"
                       : "bg-muted/20 text-muted-foreground"

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   Brain,
@@ -91,6 +92,12 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT (Stable - outside component)
+// =============================================
+
+const supabase = createClient();
 
 // =============================================
 // TYPES - Aligned with V2 Schema
@@ -216,8 +223,7 @@ function AdminEditQuestionContent() {
   const params = useParams();
   const router = useRouter();
   const { addError, addSuccess } = useToast();
-  const { user, isAdmin } = useAuth();
-  const supabase = createClient();
+  const { isAdmin } = useAuth();
   const questionId = params?.questionId as string;
 
   // State
@@ -252,7 +258,7 @@ function AdminEditQuestionContent() {
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   // ============================================
-  // FETCH DATA
+  // FETCH DATA (Defined with useCallback)
   // ============================================
 
   const fetchQuestionData = useCallback(async () => {
@@ -260,7 +266,6 @@ function AdminEditQuestionContent() {
     setIsLoading(true);
 
     try {
-      // 1. Fetch question
       const { data: questionData, error: questionError } = await supabase
         .from('academy_exam_questions')
         .select('*')
@@ -273,7 +278,6 @@ function AdminEditQuestionContent() {
         return;
       }
 
-      // Get usage count
       const { count: usageCount } = await supabase
         .from('academy_attempt_questions')
         .select('*', { count: 'exact', head: true })
@@ -300,7 +304,6 @@ function AdminEditQuestionContent() {
         status: questionData.status || 'draft',
       });
 
-      // 2. Fetch options
       const { data: optionsData, error: optionsError } = await supabase
         .from('academy_question_options')
         .select('*')
@@ -310,7 +313,6 @@ function AdminEditQuestionContent() {
       if (optionsError) throw optionsError;
       setOptions(optionsData || []);
 
-      // 3. Fetch correct answer
       const { data: answerData, error: answerError } = await supabase
         .from('academy_question_answers')
         .select('correct_option_id')
@@ -325,7 +327,6 @@ function AdminEditQuestionContent() {
         }
       }
 
-      // 4. Fetch courses
       const { data: coursesData, error: coursesError } = await supabase
         .from('academy_courses')
         .select('id, title')
@@ -335,7 +336,6 @@ function AdminEditQuestionContent() {
       if (coursesError) throw coursesError;
       setCourses(coursesData || []);
 
-      // 5. Fetch modules for the selected course
       if (questionData.course_id) {
         const { data: modulesData } = await supabase
           .from('academy_modules')
@@ -348,7 +348,6 @@ function AdminEditQuestionContent() {
         }
       }
 
-      // 6. Fetch skills
       const { data: skillsData, error: skillsError } = await supabase
         .from('academy_skills')
         .select('id, name')
@@ -363,11 +362,20 @@ function AdminEditQuestionContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [questionId, isAdmin, supabase, addError, router]);
+  }, [questionId, isAdmin, addError, router]);
+
+  // ============================================
+  // EFFECTS
+  // ============================================
+
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
-    fetchQuestionData();
-  }, [fetchQuestionData]);
+    if (questionId && isAdmin && !hasLoadedRef.current) {
+      hasLoadedRef.current = true;
+      fetchQuestionData();
+    }
+  }, [questionId, isAdmin, fetchQuestionData]);
 
   // ============================================
   // HANDLERS
@@ -379,7 +387,6 @@ function AdminEditQuestionContent() {
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     
-    // Clear validation error for this field
     if (validationErrors[field]) {
       setValidationErrors(prev => {
         const newErrors = { ...prev };
@@ -388,7 +395,6 @@ function AdminEditQuestionContent() {
       });
     }
 
-    // Fetch modules when course changes
     if (field === 'course_id') {
       const fetchModules = async () => {
         const { data } = await supabase
@@ -433,7 +439,6 @@ function AdminEditQuestionContent() {
       return;
     }
     const newOptions = options.filter((_, i) => i !== index);
-    // Update display orders
     newOptions.forEach((opt, i) => {
       opt.display_order = i + 1;
       opt.option_key = OPTION_KEYS[i];
@@ -455,7 +460,6 @@ function AdminEditQuestionContent() {
       errors.question_text = 'Question text is required';
     }
 
-    // Check options
     const hasEmptyOption = options.some(o => !o.option_text.trim());
     if (hasEmptyOption) {
       errors.options = 'All options must have text';
@@ -485,7 +489,6 @@ function AdminEditQuestionContent() {
     setIsSaving(true);
 
     try {
-      // 1. Update question
       const updateData = {
         course_id: formData.course_id || null,
         module_id: formData.module_id || null,
@@ -510,10 +513,8 @@ function AdminEditQuestionContent() {
 
       if (questionError) throw questionError;
 
-      // 2. Update options
       for (const option of options) {
-        if (option.id.startsWith('temp_') || !option.id) {
-          // New option - insert
+        if (!option.id || option.id.startsWith('temp_')) {
           const { error: insertError } = await supabase
             .from('academy_question_options')
             .insert({
@@ -525,7 +526,6 @@ function AdminEditQuestionContent() {
 
           if (insertError) throw insertError;
         } else {
-          // Existing option - update
           const { error: updateError } = await supabase
             .from('academy_question_options')
             .update({
@@ -539,12 +539,9 @@ function AdminEditQuestionContent() {
         }
       }
 
-      // 3. Update correct answer
       if (correctOption !== originalCorrectOption) {
-        // Get the correct option ID
         const correctOpt = options.find(o => o.option_key === correctOption);
         if (correctOpt) {
-          // Check if answer exists
           const { data: existingAnswer } = await supabase
             .from('academy_question_answers')
             .select('id')
@@ -552,13 +549,11 @@ function AdminEditQuestionContent() {
             .single();
 
           if (existingAnswer) {
-            // Update existing
             await supabase
               .from('academy_question_answers')
               .update({ correct_option_id: correctOpt.id })
               .eq('question_id', questionId);
           } else {
-            // Insert new
             await supabase
               .from('academy_question_answers')
               .insert({
@@ -569,7 +564,7 @@ function AdminEditQuestionContent() {
         }
       }
 
-      addSuccess(`Question updated successfully!`);
+      addSuccess('Question updated successfully!');
       fetchQuestionData();
 
     } catch (error: any) {
@@ -599,7 +594,7 @@ function AdminEditQuestionContent() {
 
       if (error) throw error;
 
-      addSuccess(`Question deleted successfully`);
+      addSuccess('Question deleted successfully');
       setDeleteDialogOpen(false);
       router.push('/admin/academy/questions');
 
@@ -623,7 +618,7 @@ function AdminEditQuestionContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don't have permission to edit questions.</p>
+          <p className="text-muted-foreground">You don&apos;t have permission to edit questions.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -648,7 +643,7 @@ function AdminEditQuestionContent() {
             <Brain className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Question Not Found</h2>
-          <p className="text-muted-foreground">The question you're looking for doesn't exist.</p>
+          <p className="text-muted-foreground">The question you&apos;re looking for doesn&apos;t exist.</p>
           <Button onClick={() => router.push('/admin/academy/questions')} className="rounded-xl">
             Back to Question Bank
           </Button>
@@ -663,11 +658,10 @@ function AdminEditQuestionContent() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -683,7 +677,7 @@ function AdminEditQuestionContent() {
               </Link>
               <Separator orientation="vertical" className="h-6" />
               <div>
-                <h1 className="text-xl font-semibold truncate max-w-[200px] md:max-w-xs">
+                <h1 className="text-xl font-semibold truncate max-w-50 md:max-w-xs">
                   Edit Question
                 </h1>
                 <p className="text-xs text-muted-foreground">Update question details</p>
@@ -802,7 +796,7 @@ function AdminEditQuestionContent() {
                 value={formData.question_text}
                 onChange={(e) => handleChange('question_text', e.target.value)}
                 className={cn(
-                  "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[80px]",
+                  "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-20",
                   validationErrors.question_text && "border-rose-500/50 focus-visible:ring-rose-500/20"
                 )}
               />
@@ -974,7 +968,7 @@ function AdminEditQuestionContent() {
             <div className="space-y-3">
               {options.map((option, index) => (
                 <div key={option.id} className="flex items-center gap-3">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-sm font-bold text-primary">
+                  <div className="shrink-0 w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-sm font-bold text-primary">
                     {option.option_key}
                   </div>
                   <Input
@@ -1015,7 +1009,7 @@ function AdminEditQuestionContent() {
             </div>
 
             <p className="text-xs text-muted-foreground mt-3">
-              Select the correct answer by clicking the "Correct" button. Minimum 2 options required.
+              Select the correct answer by clicking the &quot;Correct&quot; button. Minimum 2 options required.
             </p>
           </Card>
 
@@ -1036,7 +1030,7 @@ function AdminEditQuestionContent() {
                   placeholder="Explain why this answer is correct..."
                   value={formData.explanation}
                   onChange={(e) => handleChange('explanation', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-[80px]"
+                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-20"
                 />
               </div>
 
@@ -1181,8 +1175,13 @@ function AdminEditQuestionContent() {
             <h3 className="text-lg font-bold">{formData.question_text || 'Untitled Question'}</h3>
 
             {formData.image_url && (
-              <div className="rounded-xl overflow-hidden border border-border/40 bg-muted/10">
-                <img src={formData.image_url} alt="Question" className="w-full max-h-64 object-contain" />
+              <div className="relative rounded-xl overflow-hidden border border-border/40 bg-muted/10 w-full h-64">
+                <Image
+                  src={formData.image_url}
+                  alt="Question image"
+                  fill
+                  className="object-contain"
+                />
               </div>
             )}
 
@@ -1198,7 +1197,7 @@ function AdminEditQuestionContent() {
                   )}
                 >
                   <div className={cn(
-                    "flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium",
+                    "shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium",
                     correctOption === option.option_key
                       ? "bg-emerald-500 text-white"
                       : "bg-muted/20 text-muted-foreground"
@@ -1265,7 +1264,7 @@ function AdminEditQuestionContent() {
             </div>
             {question.usage_count > 0 ? (
               <div className="bg-rose-500/10 p-4 rounded-xl border border-rose-500/20 text-sm text-rose-500 flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   This question has been used <strong>{question.usage_count}</strong> time(s) in assessments.
                   It cannot be deleted. Consider archiving it instead.
