@@ -704,12 +704,13 @@ export async function getPopularCountriesByViews(
 // EXPORTS - Named exports for all functions
 // ============================================================
 
+// At the bottom of track-country.ts, ensure you have:
 export {
-    trackCountryEvent,
-    trackCountryView,
-    trackJobView,
-    trackApplication,
-    trackReferralClick,
-    getCountryAnalyticsSummary,
-    getPopularCountriesByViews,
+  trackCountryEvent,
+  trackCountryView,
+  trackJobView,
+  trackApplication,
+  trackReferralClick,
+  getCountryAnalyticsSummary,
+  getPopularCountriesByViews,
 };
