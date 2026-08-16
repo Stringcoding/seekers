@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -103,7 +104,8 @@ import {
   Loader2,
   RefreshCw,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Pause,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -234,6 +236,15 @@ const SORT_OPTIONS = [
   { value: 'deadline', label: 'Deadline' },
 ];
 
+const COLOR_CLASSES: Record<string, string> = {
+  primary: 'bg-primary/5 text-primary border-primary/20',
+  emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
+  amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
+  blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
+  purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
+  muted: 'bg-muted/10 text-muted-foreground border-border/20',
+};
+
 // =============================================
 // UTILITY FUNCTIONS
 // =============================================
@@ -284,6 +295,15 @@ function MyCoursesContent() {
   const [sortBy, setSortBy] = useState('recent');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
   // ============================================
   // FETCH DATA
   // ============================================
@@ -301,6 +321,7 @@ function MyCoursesContent() {
         .order('enrolled_at', { ascending: false });
 
       if (enrollmentsError) throw enrollmentsError;
+      if (!isMounted.current) return;
       setEnrollments(enrollmentsData || []);
 
       // 2. Fetch course details
@@ -311,7 +332,7 @@ function MyCoursesContent() {
           .select('*')
           .in('id', courseIds);
 
-        if (!coursesError && coursesData) {
+        if (!coursesError && coursesData && isMounted.current) {
           const courseMap: Record<string, Course> = {};
           coursesData.forEach((c: any) => {
             courseMap[c.id] = c;
@@ -325,18 +346,24 @@ function MyCoursesContent() {
           .select('lesson_id, is_completed')
           .eq('user_id', user.id);
 
-        if (!progressError && progressData) {
+        if (!progressError && progressData && isMounted.current) {
           // Get total lessons per course
+          const { data: moduleData } = await supabase
+            .from('academy_modules')
+            .select('id, course_id')
+            .in('course_id', courseIds);
+
+          const moduleToCourse: Record<string, string> = {};
+          if (moduleData) {
+            moduleData.forEach((m: any) => {
+              moduleToCourse[m.id] = m.course_id;
+            });
+          }
+
           const { data: lessonsData } = await supabase
             .from('academy_lessons')
             .select('id, module_id')
-            .in('module_id',
-              (await supabase
-                .from('academy_modules')
-                .select('id')
-                .in('course_id', courseIds)
-              ).data?.map(m => m.id) || []
-            );
+            .in('module_id', Object.keys(moduleToCourse));
 
           const progressMap: Record<string, CourseProgress> = {};
           
@@ -353,18 +380,6 @@ function MyCoursesContent() {
 
           // Count total lessons per course
           if (lessonsData) {
-            const moduleToCourse: Record<string, string> = {};
-            const { data: moduleData } = await supabase
-              .from('academy_modules')
-              .select('id, course_id')
-              .in('course_id', courseIds);
-
-            if (moduleData) {
-              moduleData.forEach((m: any) => {
-                moduleToCourse[m.id] = m.course_id;
-              });
-            }
-
             lessonsData.forEach((lesson: any) => {
               const courseId = moduleToCourse[lesson.module_id];
               if (courseId && progressMap[courseId]) {
@@ -374,17 +389,28 @@ function MyCoursesContent() {
           }
 
           // Count completed lessons
-          const completedLessons = progressData?.filter(p => p.is_completed).map(p => p.lesson_id) || [];
+          const completedLessonIds = progressData?.filter(p => p.is_completed).map(p => p.lesson_id) || [];
           
           // For each course, count completed lessons
+          if (lessonsData) {
+            lessonsData.forEach((lesson: any) => {
+              const courseId = moduleToCourse[lesson.module_id];
+              if (courseId && progressMap[courseId] && completedLessonIds.includes(lesson.id)) {
+                progressMap[courseId].completed_lessons++;
+              }
+            });
+          }
+
+          // Calculate progress percentage
           Object.keys(progressMap).forEach(cid => {
-            // Simplified: count completed lessons for this course
-            // In production, you'd need to map lessons to courses
-            const course = coursesData?.find(c => c.id === cid);
-            if (course) {
-              // Use enrollment progress as fallback
-              const enrollment = enrollmentsData?.find(e => e.course_id === cid);
-              progressMap[cid].progress = enrollment?.progress || 0;
+            const p = progressMap[cid];
+            if (p.total_lessons > 0) {
+              p.progress = Math.round((p.completed_lessons / p.total_lessons) * 100);
+            }
+            // Use enrollment progress as fallback
+            const enrollment = enrollmentsData?.find(e => e.course_id === cid);
+            if (enrollment && p.progress === 0) {
+              p.progress = enrollment.progress || 0;
             }
           });
 
@@ -398,42 +424,62 @@ function MyCoursesContent() {
       const completed = enrollmentsData?.filter(e => e.status === 'completed').length || 0;
       const paused = enrollmentsData?.filter(e => e.status === 'paused').length || 0;
       const expired = enrollmentsData?.filter(e => e.status === 'expired').length || 0;
-      const avgProgress = enrollmentsData?.reduce((sum, e) => sum + (e.progress || 0), 0) / (total || 1);
+      const totalProgress = enrollmentsData?.reduce((sum, e) => sum + (e.progress || 0), 0) || 0;
+      const avgProgress = total > 0 ? Math.round(totalProgress / total) : 0;
 
-      setStats({
-        total,
-        active,
-        completed,
-        paused,
-        expired,
-        avg_progress: Math.round(avgProgress),
-      });
+      if (isMounted.current) {
+        setStats({
+          total,
+          active,
+          completed,
+          paused,
+          expired,
+          avg_progress: avgProgress,
+        });
+      }
 
     } catch (error: any) {
       console.error('Error fetching my courses:', error);
       addError('Failed to load your courses');
     } finally {
-      setIsLoading(false);
+      if (isMounted.current) {
+        setIsLoading(false);
+      }
     }
   }, [user, supabase, addError]);
 
+  // ============================================
+  // EFFECT - Proper React 19 pattern with mounted flag
+  // ============================================
+
   useEffect(() => {
-    fetchMyCourses();
-  }, [fetchMyCourses]);
+    let isEffectMounted = true;
+
+    const loadData = async () => {
+      if (!isEffectMounted) return;
+      await fetchMyCourses();
+    };
+
+    void loadData();
+
+    return () => {
+      isEffectMounted = false;
+    };
+  }, [user, fetchMyCourses]);
 
   // ============================================
   // HELPERS
   // ============================================
 
-  const getCourse = (courseId: string) => {
+  const getCourse = useCallback((courseId: string) => {
     return courses[courseId];
-  };
+  }, [courses]);
 
   const getCourseProgress = (courseId: string) => {
     return progress[courseId] || { progress: 0, total_lessons: 0, completed_lessons: 0 };
   };
 
-  const getDaysRemaining = (enrollment: Enrollment) => {
+  const getDaysRemainingForEnrollment = (enrollment: Enrollment) => {
     return getDaysRemaining(enrollment.expires_at);
   };
 
@@ -503,7 +549,7 @@ function MyCoursesContent() {
     }
 
     return filtered;
-  }, [enrollments, courses, searchQuery, statusFilter, difficultyFilter, sortBy]);
+  }, [enrollments, searchQuery, statusFilter, difficultyFilter, sortBy, getCourse]);
 
   // ============================================
   // RENDER HELPERS
@@ -511,9 +557,10 @@ function MyCoursesContent() {
 
   const renderStatusBadge = (enrollment: Enrollment) => {
     const config = getStatusConfig(enrollment.status);
+    const StatusIcon = config.icon;
     return (
       <Badge className={config.className}>
-        <config.icon className="h-3 w-3 mr-1" />
+        <StatusIcon className="h-3 w-3 mr-1" />
         {config.label}
       </Badge>
     );
@@ -535,9 +582,9 @@ function MyCoursesContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -627,7 +674,7 @@ function MyCoursesContent() {
 
           <div className="flex gap-2 flex-wrap">
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -640,7 +687,7 @@ function MyCoursesContent() {
             </Select>
 
             <Select value={difficultyFilter} onValueChange={setDifficultyFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Level" />
               </SelectTrigger>
               <SelectContent>
@@ -653,7 +700,7 @@ function MyCoursesContent() {
             </Select>
 
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -727,7 +774,7 @@ function MyCoursesContent() {
               const course = getCourse(enrollment.course_id);
               if (!course) return null;
               const courseProgress = getCourseProgress(enrollment.course_id);
-              const daysLeft = getDaysRemaining(enrollment);
+              const daysLeft = getDaysRemainingForEnrollment(enrollment);
               const difficulty = getDifficultyConfig(course.difficulty);
 
               if (viewMode === 'list') {
@@ -778,20 +825,20 @@ function MyCoursesContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
-    primary: 'bg-primary/5 text-primary border-primary/20',
-    emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
-    amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
-    blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
-    purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
-    muted: 'bg-muted/10 text-muted-foreground border-border/20',
-  };
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ElementType;
+  color: string;
+}
+
+function StatCard({ label, value, icon: Icon, color }: StatCardProps) {
+  const colorClass = COLOR_CLASSES[color] || COLOR_CLASSES.primary;
 
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
       <div className="flex items-center gap-3">
-        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClasses[color])}>
+        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClass)}>
           <Icon className="h-4 w-4" />
         </div>
         <div>
@@ -803,20 +850,36 @@ function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
   );
 }
 
-function CourseGridItem({ course, enrollment, progress, daysLeft, difficulty, renderStatusBadge }: any) {
+interface CourseGridItemProps {
+  course: Course;
+  enrollment: Enrollment;
+  progress: CourseProgress;
+  daysLeft: number | null;
+  difficulty: { label: string; emoji: string; color: string };
+  renderStatusBadge: (enrollment: Enrollment) => React.ReactNode;
+}
+
+function CourseGridItem({ course, enrollment, progress, daysLeft, difficulty, renderStatusBadge }: CourseGridItemProps) {
+  // Handle null/undefined image URLs
+  const imageUrl = course.cover_image_url || course.thumbnail_url || '/placeholder-course.jpg';
+  const hasImage = !!(course.cover_image_url || course.thumbnail_url);
+
   return (
     <Card className="overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all group">
-      <div className="relative h-40 bg-gradient-to-br from-primary/10 to-primary/5">
-        {course.cover_image_url || course.thumbnail_url ? (
-          <img
-            src={course.cover_image_url || course.thumbnail_url}
+      <div className="relative h-40 bg-linear-to-br from-primary/10 to-primary/5">
+        {hasImage ? (
+          <Image
+            src={imageUrl}
             alt={course.title}
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            width={400}
+            height={160}
+            unoptimized
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-5xl">📚</div>
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
         <div className="absolute top-3 right-3">
           {renderStatusBadge(enrollment)}
         </div>
@@ -827,7 +890,7 @@ function CourseGridItem({ course, enrollment, progress, daysLeft, difficulty, re
         </div>
         {daysLeft !== null && daysLeft <= 7 && daysLeft > 0 && enrollment.status !== 'completed' && (
           <div className="absolute bottom-3 right-3">
-            <Badge className="bg-gradient-to-r from-amber-500 to-red-500 text-white border-0 text-[10px] animate-pulse">
+            <Badge className="bg-linear-to-r from-amber-500 to-red-500 text-white border-0 text-[10px] animate-pulse">
               <Clock className="h-3 w-3 mr-1" />
               {daysLeft} days left
             </Badge>
@@ -886,16 +949,32 @@ function CourseGridItem({ course, enrollment, progress, daysLeft, difficulty, re
   );
 }
 
-function CourseListItem({ course, enrollment, progress, daysLeft, difficulty, renderStatusBadge }: any) {
+interface CourseListItemProps {
+  course: Course;
+  enrollment: Enrollment;
+  progress: CourseProgress;
+  daysLeft: number | null;
+  difficulty: { label: string; emoji: string; color: string };
+  renderStatusBadge: (enrollment: Enrollment) => React.ReactNode;
+}
+
+function CourseListItem({ course, enrollment, progress, daysLeft, difficulty, renderStatusBadge }: CourseListItemProps) {
+  // Handle null/undefined image URLs
+  const imageUrl = course.cover_image_url || course.thumbnail_url || '/placeholder-course.jpg';
+  const hasImage = !!(course.cover_image_url || course.thumbnail_url);
+
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
       <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative h-32 sm:h-auto sm:w-48 flex-shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-primary/10 to-primary/5">
-          {course.cover_image_url || course.thumbnail_url ? (
-            <img
-              src={course.cover_image_url || course.thumbnail_url}
+        <div className="relative h-32 sm:h-auto sm:w-48 shrink-0 rounded-xl overflow-hidden bg-linear-to-br from-primary/10 to-primary/5">
+          {hasImage ? (
+            <Image
+              src={imageUrl}
               alt={course.title}
               className="w-full h-full object-cover"
+              width={192}
+              height={128}
+              unoptimized
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-4xl">📚</div>
@@ -910,7 +989,7 @@ function CourseListItem({ course, enrollment, progress, daysLeft, difficulty, re
           </div>
           {daysLeft !== null && daysLeft <= 7 && daysLeft > 0 && enrollment.status !== 'completed' && (
             <div className="absolute bottom-2 right-2">
-              <Badge className="bg-gradient-to-r from-amber-500 to-red-500 text-white border-0 text-[10px] animate-pulse">
+              <Badge className="bg-linear-to-r from-amber-500 to-red-500 text-white border-0 text-[10px] animate-pulse">
                 <Clock className="h-3 w-3 mr-1" />
                 {daysLeft} days left
               </Badge>
@@ -946,7 +1025,14 @@ function CourseListItem({ course, enrollment, progress, daysLeft, difficulty, re
                 <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
                 <span className="flex items-center gap-1">
                   {course.instructor_avatar ? (
-                    <img src={course.instructor_avatar} alt={course.instructor} className="h-4 w-4 rounded-full object-cover" />
+                    <Image
+                      src={course.instructor_avatar}
+                      alt={course.instructor}
+                      className="h-4 w-4 rounded-full object-cover"
+                      width={16}
+                      height={16}
+                      unoptimized
+                    />
                   ) : (
                     <div className="h-4 w-4 rounded-full bg-primary/10 flex items-center justify-center text-[8px] font-bold text-primary">
                       {getInitials(course.instructor)}
@@ -997,7 +1083,14 @@ function CourseListItem({ course, enrollment, progress, daysLeft, difficulty, re
   );
 }
 
-function EmptyState({ searchQuery, statusFilter, difficultyFilter, onClearFilters }: any) {
+interface EmptyStateProps {
+  searchQuery: string;
+  statusFilter: string;
+  difficultyFilter: string;
+  onClearFilters: () => void;
+}
+
+function EmptyState({ searchQuery, statusFilter, difficultyFilter, onClearFilters }: EmptyStateProps) {
   const hasFilters = searchQuery || statusFilter !== 'all' || difficultyFilter !== 'all';
 
   return (
@@ -1057,9 +1150,9 @@ function MyCoursesSkeleton() {
         <div className="mt-6">
           <div className="flex flex-col md:flex-row gap-4">
             <Skeleton className="h-10 flex-1 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
             {[...Array(6)].map((_, i) => (

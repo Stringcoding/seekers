@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -559,6 +559,19 @@ function ApplicationsContent() {
   const [totalCount, setTotalCount] = useState(0);
 
   // ============================================
+  // MOUNTED REF FOR CLEANUP
+  // ============================================
+
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
+  // ============================================
   // FETCH APPLICATIONS
   // ============================================
 
@@ -690,6 +703,9 @@ function ApplicationsContent() {
 
       if (error) throw error;
 
+      // Only update state if still mounted
+      if (!isMounted.current) return;
+
       // Transform data
       const transformedData: Application[] = (data || []).map((item: any) => {
         const jobData = item.jobs;
@@ -766,13 +782,15 @@ function ApplicationsContent() {
       console.error('Error fetching applications:', error);
       addError('Failed to load applications');
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      if (isMounted.current) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }, [user, supabase, addError, filters, searchQuery, sortBy, page, pageSize]);
 
   // ============================================
-  // EFFECT - Single source of truth for fetching
+  // EFFECT - Trigger fetch when dependencies change
   // ============================================
 
   useEffect(() => {
@@ -780,7 +798,19 @@ function ApplicationsContent() {
       return;
     }
 
-    void fetchApplications();
+    // Use a flag to prevent state updates after unmount
+    let isEffectMounted = true;
+
+    const fetchData = async () => {
+      if (!isEffectMounted) return;
+      await fetchApplications();
+    };
+
+    void fetchData();
+
+    return () => {
+      isEffectMounted = false;
+    };
   }, [user, fetchApplications]);
 
   // ============================================

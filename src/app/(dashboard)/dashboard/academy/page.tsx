@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   GraduationCap,
@@ -77,10 +78,6 @@ import {
   FileX,
   FileSearch,
   FileText as FileTextIcon,
-  FileSpreadsheet as FileSpreadsheetIcon,
-  Image as ImageIcon2,
-  Video as VideoIcon,
-  Music as MusicIcon,
   FileArchive,
   FileKey,
   FileLock,
@@ -107,12 +104,6 @@ import {
   ChevronRight,
   ExternalLink,
   Mail,
-  Twitter,
-  Linkedin,
-  Facebook,
-  Instagram,
-  Youtube,
-  Github,
   MessageSquare,
   Globe,
   MapPin,
@@ -149,9 +140,9 @@ import {
   Quote as QuoteIcon,
   Code as CodeIcon2,
   Link as LinkIcon2,
-  Image as ImageIcon3,
-  Video as VideoIcon2,
-  Music as MusicIcon2,
+  Image as ImageIcon2,
+  Video as VideoIcon,
+  Music as MusicIcon,
   File as FileIcon,
   Folder as FolderIcon,
   FolderOpen as FolderOpenIcon,
@@ -162,10 +153,6 @@ import {
   FileX as FileXIcon,
   FileSearch as FileSearchIcon,
   FileText as FileTextIcon2,
-  FileSpreadsheet as FileSpreadsheetIcon3,
-  Image as ImageIcon4,
-  Video as VideoIcon3,
-  Music as MusicIcon3,
   FileArchive as FileArchiveIcon,
   FileKey as FileKeyIcon,
   FileLock as FileLockIcon,
@@ -201,17 +188,6 @@ import {
   GitBranch,
   GitCommit,
   GitPullRequest,
-  Github as GithubIcon,
-  Linkedin as LinkedinIcon,
-  Twitter as TwitterIcon,
-  Youtube as YoutubeIcon,
-  Instagram as InstagramIcon,
-  Facebook as FacebookIcon,
-  Globe as GlobeIcon,
-  MapPin as MapPinIcon,
-  Phone as PhoneIcon,
-  Mail as MailIcon,
-  MessageSquare as MessageSquareIcon,
   ThumbsUp,
   ThumbsDown,
   Share,
@@ -228,8 +204,7 @@ import {
   FolderTree,
   FileCode,
   FileJson,
-  FileMarkdown,
-  FileSpreadsheet as FileSpreadsheetIcon4,
+  FileSpreadsheet as FileSpreadsheetIcon3,
   FileText as FileTextIcon3,
   FileVideo,
   FileAudio,
@@ -246,62 +221,6 @@ import {
   FileX2,
   FilePlus2,
   FileMinus2,
-  FolderTree as FolderTreeIcon,
-  FolderPlus as FolderPlusIcon2,
-  FolderMinus,
-  FolderSearch,
-  FolderCheck,
-  FolderX,
-  FolderClock,
-  FolderUser,
-  FolderLock as FolderLockIcon2,
-  FolderKey,
-  FolderHeart,
-  FolderStar,
-  FolderCog,
-  FolderGit,
-  FolderCloud,
-  FolderDatabase,
-  FolderServer,
-  FolderCode,
-  FolderTerminal,
-  FolderGlobe,
-  FolderMap,
-  FolderPhone,
-  FolderMail,
-  FolderMessage,
-  FolderShare,
-  FolderMore,
-  FolderRefresh,
-  FolderSearch as FolderSearchIcon2,
-  FolderFilter,
-  FolderSliders,
-  FolderX as FolderXIcon3,
-  FolderCheck as FolderCheckIcon4,
-  FolderPlus as FolderPlusIcon3,
-  FolderMinus as FolderMinusIcon2,
-  FolderClock as FolderClockIcon2,
-  FolderUser as FolderUserIcon2,
-  FolderLock as FolderLockIcon3,
-  FolderKey as FolderKeyIcon3,
-  FolderHeart as FolderHeartIcon2,
-  FolderStar as FolderStarIcon2,
-  FolderCog as FolderCogIcon2,
-  FolderGit as FolderGitIcon2,
-  FolderCloud as FolderCloudIcon2,
-  FolderDatabase as FolderDatabaseIcon2,
-  FolderServer as FolderServerIcon2,
-  FolderCode as FolderCodeIcon2,
-  FolderTerminal as FolderTerminalIcon2,
-  FolderGlobe as FolderGlobeIcon2,
-  FolderMap as FolderMapIcon2,
-  FolderPhone as FolderPhoneIcon2,
-  FolderMail as FolderMailIcon2,
-  FolderMessage as FolderMessageIcon2,
-  FolderShare as FolderShareIcon2,
-  FolderMore as FolderMoreIcon2,
-  FolderRefresh as FolderRefreshIcon2,
-  DollarSign as DollarSignIcon,
   Shield as ShieldIcon,
   CreditCard as CreditCardIcon,
   ShoppingBag as ShoppingBagIcon,
@@ -311,12 +230,6 @@ import {
   ChevronRight as ChevronRightIcon,
   ExternalLink as ExternalLinkIcon2,
   Mail as MailIcon2,
-  Twitter as TwitterIcon2,
-  Linkedin as LinkedinIcon2,
-  Facebook as FacebookIcon2,
-  Instagram as InstagramIcon2,
-  Youtube as YoutubeIcon2,
-  Github as GithubIcon2,
   MessageSquare as MessageSquareIcon2,
   Globe as GlobeIcon2,
   MapPin as MapPinIcon2,
@@ -328,7 +241,7 @@ import {
   SortAsc as SortAscIcon2,
   SortDesc as SortDescIcon2,
   Columns as ColumnsIcon2,
-  FileSpreadsheet as FileSpreadsheetIcon5,
+  FileSpreadsheet as FileSpreadsheetIcon4,
   Printer as PrinterIcon2,
   Send as SendIcon2,
   Archive as ArchiveIcon2,
@@ -353,27 +266,39 @@ import {
   Quote as QuoteIcon2,
   Code as CodeIcon3,
   Link as LinkIcon3,
-  Image as ImageIcon5,
-  Video as VideoIcon4,
-  Music as MusicIcon4,
+  Image as ImageIcon3,
+  Video as VideoIcon2,
+  Music as MusicIcon2,
   File as FileIcon2,
   Folder as FolderIcon2,
   FolderOpen as FolderOpenIcon2,
-  FolderPlus as FolderPlusIcon4,
+  FolderPlus as FolderPlusIcon2,
   FilePlus as FilePlusIcon2,
   FileMinus as FileMinusIcon2,
-  FileCheck as FileCheckIcon5,
+  FileCheck as FileCheckIcon4,
   FileX as FileXIcon3,
   FileSearch as FileSearchIcon3,
   FileText as FileTextIcon4,
-  FileSpreadsheet as FileSpreadsheetIcon6,
-  Image as ImageIcon6,
-  Video as VideoIcon5,
-  Music as MusicIcon5,
+  FileSpreadsheet as FileSpreadsheetIcon5,
+  Image as ImageIcon4,
+  Video as VideoIcon3,
+  Music as MusicIcon3,
   FileArchive as FileArchiveIcon3,
-  FileKey as FileKeyIcon4,
-  FileLock as FileLockIcon4
+  FileKey as FileKeyIcon3,
+  FileLock as FileLockIcon3,
+  Eye as EyeIcon,
+  Lock,
 } from 'lucide-react';
+
+import {
+  FaGithub,
+  FaLinkedin,
+  FaTwitter,
+  FaYoutube,
+  FaInstagram,
+  FaFacebook,
+} from 'react-icons/fa';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -521,7 +446,6 @@ interface Stats {
   avg_score: number;
   total_practice_sessions: number;
   avg_practice_score: number;
-  // Payment stats
   total_spent: number;
   total_purchases: number;
   has_active_subscription: boolean;
@@ -560,7 +484,17 @@ const PAYMENT_STATUS_CONFIG = {
   paid: { label: 'Paid', icon: CheckCircle2, color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
   pending: { label: 'Pending', icon: Clock, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
   failed: { label: 'Failed', icon: XCircle, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
-  refunded: { label: 'Refunded', icon: ArrowUpRight, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
+  refunded: { label: 'Refunded', icon: TrendingUp, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
+};
+
+const COLOR_CLASSES: Record<string, string> = {
+  primary: 'bg-primary/5 text-primary border-primary/20',
+  emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
+  amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
+  blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
+  purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
+  indigo: 'bg-indigo-500/5 text-indigo-500 border-indigo-500/20',
+  rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
 };
 
 // =============================================
@@ -590,16 +524,6 @@ const getDaysRemaining = (dateString: string | null) => {
   return diff;
 };
 
-const getInitials = (name: string): string => {
-  if (!name) return '?';
-  return name
-    .split(' ')
-    .map(word => word[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
-};
-
 // =============================================
 // MAIN COMPONENT
 // =============================================
@@ -625,6 +549,15 @@ function AcademyDashboardContent() {
   const [activeTab, setActiveTab] = useState<'overview' | 'courses' | 'skills' | 'credentials'>('overview');
   const [showPurchaseHistory, setShowPurchaseHistory] = useState(false);
 
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
   // ============================================
   // FETCH DATA
   // ============================================
@@ -642,6 +575,7 @@ function AcademyDashboardContent() {
         .order('enrolled_at', { ascending: false });
 
       if (enrollmentsError) throw enrollmentsError;
+      if (!isMounted.current) return;
       setEnrollments(enrollmentsData || []);
 
       // 2. Fetch course details for enrolled courses
@@ -652,7 +586,7 @@ function AcademyDashboardContent() {
           .select('*')
           .in('id', courseIds);
 
-        if (!coursesError && coursesData) {
+        if (!coursesError && coursesData && isMounted.current) {
           const courseMap: Record<string, Course> = {};
           coursesData.forEach((c: any) => {
             courseMap[c.id] = c;
@@ -668,7 +602,7 @@ function AcademyDashboardContent() {
           .select('lesson_id, is_completed')
           .eq('user_id', user.id);
 
-        if (!progressError && progressData) {
+        if (!progressError && progressData && isMounted.current) {
           const progressMap: Record<string, { total: number; completed: number }> = {};
           
           const { data: lessonsData } = await supabase
@@ -730,7 +664,7 @@ function AcademyDashboardContent() {
         .eq('status', 'active')
         .order('issued_at', { ascending: false });
 
-      if (!credentialsError && credentialsData) {
+      if (!credentialsError && credentialsData && isMounted.current) {
         setCredentials(credentialsData);
       }
 
@@ -746,7 +680,7 @@ function AcademyDashboardContent() {
         .eq('user_id', user.id)
         .order('score', { ascending: false });
 
-      if (!skillsError && skillsData) {
+      if (!skillsError && skillsData && isMounted.current) {
         const formattedSkills = skillsData.map((s: any) => ({
           id: s.id,
           name: s.academy_skills?.name || 'Unknown Skill',
@@ -770,7 +704,7 @@ function AcademyDashboardContent() {
         .eq('user_id', user.id)
         .order('started_at', { ascending: false });
 
-      if (!attemptsError && attemptsData) {
+      if (!attemptsError && attemptsData && isMounted.current) {
         const formattedAttempts = attemptsData.map((a: any) => ({
           ...a,
           result: a.academy_assessment_results || undefined,
@@ -784,7 +718,7 @@ function AcademyDashboardContent() {
             .select('id, title, slug, assessment_type, passing_percentage, is_paid, price, currency')
             .in('id', examIds);
 
-          if (examsData) {
+          if (examsData && isMounted.current) {
             const examMap: Record<string, Assessment> = {};
             examsData.forEach((e: any) => {
               examMap[e.id] = e;
@@ -801,7 +735,7 @@ function AcademyDashboardContent() {
         .eq('user_id', user.id)
         .order('created_at', { ascending: false });
 
-      if (!purchasesError && purchasesData) {
+      if (!purchasesError && purchasesData && isMounted.current) {
         setPurchases(purchasesData);
       }
 
@@ -816,9 +750,9 @@ function AcademyDashboardContent() {
         `)
         .eq('user_id', user.id)
         .eq('status', 'active')
-        .single();
+        .maybeSingle();
 
-      if (!subscriptionError && subscriptionData) {
+      if (!subscriptionError && subscriptionData && isMounted.current) {
         setSubscription({
           ...subscriptionData,
           plan_name: subscriptionData.academy_subscription_plans?.name || 'Premium Plan',
@@ -844,40 +778,59 @@ function AcademyDashboardContent() {
 
       const totalSpent = purchasesData?.reduce((sum, p) => sum + (p.amount || 0), 0) || 0;
 
-      setStats({
-        total_courses: courseIds.length,
-        total_enrollments: totalEnrollments,
-        active_enrollments: activeEnrollments,
-        completed_courses: completedCourses,
-        total_credentials: totalCredentials,
-        total_assessments: totalAssessments,
-        passed_assessments: passedAssessments,
-        avg_score: avgScore,
-        total_practice_sessions: 0,
-        avg_practice_score: 0,
-        total_spent: totalSpent,
-        total_purchases: purchasesData?.length || 0,
-        has_active_subscription: !!subscriptionData,
-        subscription_status: subscriptionData?.status || null,
-        subscription_attempts_remaining: subscriptionData 
-          ? (subscriptionData.assessments_limit - subscriptionData.assessments_used_this_month) 
-          : 0,
-        subscription_attempts_limit: subscriptionData?.assessments_limit || 0,
-      });
+      if (isMounted.current) {
+        setStats({
+          total_courses: courseIds.length,
+          total_enrollments: totalEnrollments,
+          active_enrollments: activeEnrollments,
+          completed_courses: completedCourses,
+          total_credentials: totalCredentials,
+          total_assessments: totalAssessments,
+          passed_assessments: passedAssessments,
+          avg_score: avgScore,
+          total_practice_sessions: 0,
+          avg_practice_score: 0,
+          total_spent: totalSpent,
+          total_purchases: purchasesData?.length || 0,
+          has_active_subscription: !!subscriptionData,
+          subscription_status: subscriptionData?.status || null,
+          subscription_attempts_remaining: subscriptionData 
+            ? (subscriptionData.assessments_limit - subscriptionData.assessments_used_this_month) 
+            : 0,
+          subscription_attempts_limit: subscriptionData?.assessments_limit || 0,
+        });
+      }
 
     } catch (error: any) {
       console.error('Error fetching dashboard:', error);
       addError('Failed to load dashboard data');
     } finally {
-      setIsLoading(false);
+      if (isMounted.current) {
+        setIsLoading(false);
+      }
     }
   }, [user, supabase, addError]);
 
+  // ============================================
+  // EFFECT - Proper React 19 pattern with mounted flag
+  // ============================================
+
   useEffect(() => {
-    if (user) {
-      fetchDashboardData();
-    }
-  }, [fetchDashboardData, user]);
+    if (!user) return;
+
+    let isEffectMounted = true;
+
+    const loadData = async () => {
+      if (!isEffectMounted) return;
+      await fetchDashboardData();
+    };
+
+    void loadData();
+
+    return () => {
+      isEffectMounted = false;
+    };
+  }, [user, fetchDashboardData]);
 
   // ============================================
   // HELPERS
@@ -918,9 +871,9 @@ function AcademyDashboardContent() {
     return !course.is_free && course.price > 0;
   };
 
-  const hasUserPaidForCourse = (courseId: string) => {
+  const hasUserPaidForCourse = (courseId: string): boolean => {
     const purchase = purchases.find(p => p.product_id === courseId);
-    return purchase && purchase.status === 'completed';
+    return purchase !== undefined && purchase.status === 'completed';
   };
 
   // ============================================
@@ -941,9 +894,9 @@ function AcademyDashboardContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -1062,7 +1015,7 @@ function AcademyDashboardContent() {
 
           {/* No Subscription - Upgrade CTA */}
           {!stats.has_active_subscription && stats.total_purchases > 0 && (
-            <Card className="mt-4 p-4 bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20 rounded-2xl">
+            <Card className="mt-4 p-4 bg-linear-to-r from-primary/5 to-primary/10 border-primary/20 rounded-2xl">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-lg bg-amber-500/10 flex items-center justify-center">
@@ -1076,7 +1029,7 @@ function AcademyDashboardContent() {
                   </div>
                 </div>
                 <Link href="/academy/subscriptions">
-                  <Button size="sm" className="rounded-xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500">
+                  <Button size="sm" className="rounded-xl gap-2 bg-linear-to-r from-amber-500 to-orange-500">
                     <Crown className="h-4 w-4" />
                     Subscribe Now
                   </Button>
@@ -1137,6 +1090,7 @@ function AcademyDashboardContent() {
                   const difficulty = getDifficultyConfig(course.difficulty);
                   const isPaid = isCoursePaid(course);
                   const hasPaid = hasUserPaidForCourse(course.id);
+                  const needsPayment = isPaid && !hasPaid && enrollment.payment_status !== 'paid';
 
                   return (
                     <RecentCourseCard
@@ -1148,6 +1102,7 @@ function AcademyDashboardContent() {
                       difficulty={difficulty}
                       isPaid={isPaid}
                       hasPaid={hasPaid}
+                      needsPayment={needsPayment}
                     />
                   );
                 })}
@@ -1423,21 +1378,20 @@ function AcademyDashboardContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
-    primary: 'bg-primary/5 text-primary border-primary/20',
-    emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
-    amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
-    blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
-    purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
-    indigo: 'bg-indigo-500/5 text-indigo-500 border-indigo-500/20',
-    rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
-  };
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ElementType;
+  color: string;
+}
+
+function StatCard({ label, value, icon: Icon, color }: StatCardProps) {
+  const colorClass = COLOR_CLASSES[color] || COLOR_CLASSES.primary;
 
   return (
     <Card className="p-3 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
       <div className="flex items-center gap-2">
-        <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center", colorClasses[color])}>
+        <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center", colorClass)}>
           <Icon className="h-3.5 w-3.5" />
         </div>
         <div className="min-w-0">
@@ -1449,15 +1403,31 @@ function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
   );
 }
 
-function RecentCourseCard({ course, enrollment, progress, daysLeft, difficulty, isPaid, hasPaid }: any) {
-  const needsPayment = isPaid && !hasPaid && enrollment.payment_status !== 'paid';
+interface RecentCourseCardProps {
+  course: Course;
+  enrollment: Enrollment;
+  progress?: CourseProgress;
+  daysLeft: number | null;
+  difficulty: { label: string; emoji: string; color: string };
+  isPaid: boolean;
+  hasPaid: boolean;
+  needsPayment: boolean;
+}
 
+function RecentCourseCard({ course, enrollment, progress, daysLeft, difficulty, isPaid, hasPaid, needsPayment }: RecentCourseCardProps) {
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
       <div className="flex items-center gap-4">
-        <div className="h-12 w-12 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center text-2xl flex-shrink-0">
+        <div className="h-12 w-12 rounded-lg bg-linear-to-br from-primary/10 to-primary/5 flex items-center justify-center text-2xl shrink-0 overflow-hidden">
           {course.thumbnail_url ? (
-            <img src={course.thumbnail_url} alt={course.title} className="h-full w-full rounded-lg object-cover" />
+            <Image
+              src={course.thumbnail_url}
+              alt={course.title}
+              className="h-full w-full rounded-lg object-cover"
+              width={48}
+              height={48}
+              unoptimized
+            />
           ) : (
             '📚'
           )}
@@ -1500,29 +1470,47 @@ function RecentCourseCard({ course, enrollment, progress, daysLeft, difficulty, 
   );
 }
 
-function DashboardCourseCard({ course, enrollment, progress, daysLeft, difficulty, isPaid, hasPaid, needsPayment }: any) {
+interface DashboardCourseCardProps {
+  course: Course;
+  enrollment: Enrollment;
+  progress?: CourseProgress;
+  daysLeft: number | null;
+  difficulty: { label: string; emoji: string; color: string };
+  isPaid: boolean;
+  hasPaid: boolean;
+  needsPayment: boolean;
+}
+
+function DashboardCourseCard({ course, enrollment, progress, daysLeft, difficulty, isPaid, hasPaid, needsPayment }: DashboardCourseCardProps) {
   return (
     <Card className="overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
-      <div className="relative h-32 bg-gradient-to-br from-primary/10 to-primary/5">
+      <div className="relative h-32 bg-linear-to-br from-primary/10 to-primary/5">
         {course.thumbnail_url ? (
-          <img src={course.thumbnail_url} alt={course.title} className="w-full h-full object-cover" />
+          <Image
+            src={course.thumbnail_url}
+            alt={course.title}
+            className="w-full h-full object-cover"
+            width={400}
+            height={128}
+            unoptimized
+          />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-4xl">📚</div>
         )}
         {enrollment.status === 'completed' && (
-          <Badge className="absolute top-2 right-2 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white border-0">
+          <Badge className="absolute top-2 right-2 bg-linear-to-r from-emerald-500 to-emerald-600 text-white border-0">
             <CheckCircle2 className="h-3 w-3 mr-1" />
             Completed
           </Badge>
         )}
         {needsPayment && (
-          <Badge className="absolute top-2 right-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 animate-pulse">
+          <Badge className="absolute top-2 right-2 bg-linear-to-r from-amber-500 to-orange-500 text-white border-0 animate-pulse">
             <Lock className="h-3 w-3 mr-1" />
             Premium
           </Badge>
         )}
         {daysLeft !== null && daysLeft <= 7 && daysLeft > 0 && enrollment.status !== 'completed' && !needsPayment && (
-          <Badge className="absolute bottom-2 right-2 bg-gradient-to-r from-amber-500 to-red-500 text-white border-0 text-[10px] animate-pulse">
+          <Badge className="absolute bottom-2 right-2 bg-linear-to-r from-amber-500 to-red-500 text-white border-0 text-[10px] animate-pulse">
             <Clock className="h-3 w-3 mr-1" />
             {daysLeft} days left
           </Badge>
@@ -1560,7 +1548,7 @@ function DashboardCourseCard({ course, enrollment, progress, daysLeft, difficult
             <span>{progress?.completed_lessons || 0}/{progress?.total_lessons || 0} lessons</span>
           </div>
           {needsPayment ? (
-            <Button size="sm" className="h-8 rounded-xl text-xs bg-gradient-to-r from-amber-500 to-orange-500">
+            <Button size="sm" className="h-8 rounded-xl text-xs bg-linear-to-r from-amber-500 to-orange-500">
               <Lock className="h-3 w-3 mr-1" />
               Unlock
             </Button>
@@ -1578,7 +1566,12 @@ function DashboardCourseCard({ course, enrollment, progress, daysLeft, difficult
   );
 }
 
-function SkillCard({ skill, level }: any) {
+interface SkillCardProps {
+  skill: Skill;
+  level: { label: string; emoji: string; color: string };
+}
+
+function SkillCard({ skill, level }: SkillCardProps) {
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
       <div className="flex items-start justify-between">
@@ -1611,12 +1604,16 @@ function SkillCard({ skill, level }: any) {
   );
 }
 
-function CredentialCard({ credential }: any) {
+interface CredentialCardProps {
+  credential: Credential;
+}
+
+function CredentialCard({ credential }: CredentialCardProps) {
   return (
     <Link href={`/academy/certificates/${credential.id}`}>
       <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all hover:shadow-lg cursor-pointer">
         <div className="flex items-start gap-3">
-          <div className="h-10 w-10 rounded-full bg-amber-500/10 flex items-center justify-center text-xl flex-shrink-0">
+          <div className="h-10 w-10 rounded-full bg-amber-500/10 flex items-center justify-center text-xl shrink-0">
             🏆
           </div>
           <div className="flex-1 min-w-0">
@@ -1628,14 +1625,21 @@ function CredentialCard({ credential }: any) {
               Issued: {formatDate(credential.issued_at)}
             </p>
           </div>
-          <ArrowUpRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+          <ArrowUpRight className="h-4 w-4 text-muted-foreground shrink-0" />
         </div>
       </Card>
     </Link>
   );
 }
 
-function EmptyState({ title, description, actionLabel, actionHref }: any) {
+interface EmptyStateProps {
+  title: string;
+  description: string;
+  actionLabel: string;
+  actionHref: string;
+}
+
+function EmptyState({ title, description, actionLabel, actionHref }: EmptyStateProps) {
   return (
     <Card className="p-12 text-center bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
       <div className="flex flex-col items-center gap-4">

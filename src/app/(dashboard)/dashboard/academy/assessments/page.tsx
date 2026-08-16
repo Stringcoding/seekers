@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -169,6 +169,7 @@ interface Assessment {
   course_id: string | null;
   course_title: string | null;
   course_slug: string | null;
+  attempts: Attempt[];
 }
 
 interface Attempt {
@@ -257,6 +258,21 @@ const STATUS_CONFIG = {
     icon: X,
     className: 'bg-rose-500/10 text-rose-500 border-rose-500/20'
   },
+  passed: {
+    label: 'Passed',
+    icon: CheckCircle2,
+    className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+  },
+  failed: {
+    label: 'Failed',
+    icon: AlertCircle,
+    className: 'bg-rose-500/10 text-rose-500 border-rose-500/20'
+  },
+  not_started: {
+    label: 'Not Started',
+    icon: Clock,
+    className: 'bg-muted/10 text-muted-foreground border-border/20'
+  },
 };
 
 const SORT_OPTIONS = [
@@ -265,6 +281,15 @@ const SORT_OPTIONS = [
   { value: 'status', label: 'Status' },
   { value: 'type', label: 'Type' },
 ];
+
+const COLOR_CLASSES: Record<string, string> = {
+  primary: 'bg-primary/5 text-primary border-primary/20',
+  emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
+  amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
+  blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
+  purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
+  rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
+};
 
 // =============================================
 // UTILITY FUNCTIONS
@@ -280,16 +305,6 @@ const formatDate = (dateString: string) => {
   });
 };
 
-const getInitials = (name: string): string => {
-  if (!name) return '?';
-  return name
-    .split(' ')
-    .map(word => word[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
-};
-
 // =============================================
 // MAIN COMPONENT
 // =============================================
@@ -302,7 +317,6 @@ function MyAssessmentsContent() {
 
   // State
   const [assessments, setAssessments] = useState<Assessment[]>([]);
-  const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -310,6 +324,15 @@ function MyAssessmentsContent() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('recent');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   // ============================================
   // FETCH DATA
@@ -364,55 +387,54 @@ function MyAssessmentsContent() {
 
       if (attemptsError) throw attemptsError;
 
-      // Process attempts
-      const processedAttempts = attemptsData?.map((attempt: any) => ({
-        ...attempt,
-        result: attempt.academy_assessment_results || null,
-        exam: attempt.academy_exams,
-        course: attempt.academy_exams?.academy_courses,
-      })) || [];
+      // Process attempts and build assessment list
+      const examMap = new Map<string, Assessment>();
+      const processedAttempts = attemptsData || [];
 
-      setAttempts(processedAttempts);
-
-      // 2. Build assessment list (unique exams with attempt data)
-      const examMap = new Map<string, Assessment & { attempts: Attempt[] }>();
       processedAttempts.forEach((attempt: any) => {
-        const exam = attempt.exam;
+        const exam = attempt.academy_exams;
         if (!exam) return;
 
         if (!examMap.has(exam.id)) {
           examMap.set(exam.id, {
             ...exam,
             course_id: exam.course_id || null,
-            course_title: attempt.course?.title || null,
-            course_slug: attempt.course?.slug || null,
+            course_title: exam.academy_courses?.title || null,
+            course_slug: exam.academy_courses?.slug || null,
             attempts: [],
           });
         }
-        examMap.get(exam.id)!.attempts.push(attempt);
+        const assessment = examMap.get(exam.id)!;
+        assessment.attempts.push({
+          ...attempt,
+          result: attempt.academy_assessment_results || undefined,
+        });
       });
 
-      setAssessments(Array.from(examMap.values()));
+      if (!isMounted.current) return;
+      
+      const assessmentList = Array.from(examMap.values());
+      setAssessments(assessmentList);
 
-      // 3. Calculate stats
+      // 2. Calculate stats
       const total = processedAttempts.length;
       const completed = processedAttempts.filter((a: any) => a.status === 'graded').length;
-      const passed = processedAttempts.filter((a: any) => a.result?.passed).length;
-      const failed = processedAttempts.filter((a: any) => a.status === 'graded' && !a.result?.passed).length;
+      const passed = processedAttempts.filter((a: any) => a.academy_assessment_results?.passed).length;
+      const failed = processedAttempts.filter((a: any) => a.status === 'graded' && !a.academy_assessment_results?.passed).length;
       const in_progress = processedAttempts.filter((a: any) => a.status === 'in_progress').length;
       
       const scores = processedAttempts
-        .filter((a: any) => a.result)
-        .map((a: any) => a.result.percentage);
+        .filter((a: any) => a.academy_assessment_results)
+        .map((a: any) => a.academy_assessment_results.percentage);
       const avgScore = scores.length > 0 
         ? Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length) 
         : 0;
 
       const certifications = processedAttempts.filter((a: any) => 
-        a.exam?.assessment_type === 'certification' && a.result?.passed
+        a.academy_exams?.assessment_type === 'certification' && a.academy_assessment_results?.passed
       ).length;
       const professional = processedAttempts.filter((a: any) => 
-        a.exam?.assessment_type === 'professional' && a.result?.passed
+        a.academy_exams?.assessment_type === 'professional' && a.academy_assessment_results?.passed
       ).length;
 
       setStats({
@@ -430,12 +452,29 @@ function MyAssessmentsContent() {
       console.error('Error fetching assessments:', error);
       addError('Failed to load your assessments');
     } finally {
-      setIsLoading(false);
+      if (isMounted.current) {
+        setIsLoading(false);
+      }
     }
   }, [user, supabase, addError]);
 
+  // ============================================
+  // EFFECT - Proper React 19 pattern with mounted flag
+  // ============================================
+
   useEffect(() => {
-    fetchMyAssessments();
+    let isEffectMounted = true;
+
+    const loadData = async () => {
+      if (!isEffectMounted) return;
+      await fetchMyAssessments();
+    };
+
+    void loadData();
+
+    return () => {
+      isEffectMounted = false;
+    };
   }, [fetchMyAssessments]);
 
   // ============================================
@@ -447,7 +486,7 @@ function MyAssessmentsContent() {
   };
 
   const getStatusConfig = (status: string) => {
-    return STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.in_progress;
+    return STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.not_started;
   };
 
   const getBestAttempt = (attempts: Attempt[]) => {
@@ -467,7 +506,7 @@ function MyAssessmentsContent() {
     }, attempts[0]);
   };
 
-  const getStatus = (attempts: Attempt[]) => {
+  const getStatus = (attempts: Attempt[]): string => {
     if (attempts.some(a => a.status === 'in_progress')) return 'in_progress';
     if (attempts.some(a => a.status === 'graded' && a.result?.passed)) return 'passed';
     if (attempts.some(a => a.status === 'graded' && !a.result?.passed)) return 'failed';
@@ -480,7 +519,7 @@ function MyAssessmentsContent() {
     return attempts.length;
   };
 
-  const getBestScore = (attempts: Attempt[]) => {
+  const getBestScore = (attempts: Attempt[]): number | null => {
     const best = getBestAttempt(attempts);
     return best?.result?.percentage || null;
   };
@@ -569,6 +608,7 @@ function MyAssessmentsContent() {
   const renderStatusBadge = (attempts: Attempt[]) => {
     const status = getStatus(attempts);
     const config = getStatusConfig(status);
+    
     if (status === 'passed') {
       return (
         <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
@@ -582,6 +622,14 @@ function MyAssessmentsContent() {
         <Badge className="bg-rose-500/10 text-rose-500 border-rose-500/20">
           <AlertCircle className="h-3 w-3 mr-1" />
           Failed
+        </Badge>
+      );
+    }
+    if (status === 'not_started') {
+      return (
+        <Badge className="bg-muted/10 text-muted-foreground border-border/20">
+          <Clock className="h-3 w-3 mr-1" />
+          Not Started
         </Badge>
       );
     }
@@ -609,9 +657,9 @@ function MyAssessmentsContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -707,7 +755,7 @@ function MyAssessmentsContent() {
 
           <div className="flex gap-2 flex-wrap">
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Type" />
               </SelectTrigger>
               <SelectContent>
@@ -720,7 +768,7 @@ function MyAssessmentsContent() {
             </Select>
 
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -729,11 +777,12 @@ function MyAssessmentsContent() {
                 <SelectItem value="failed">Failed</SelectItem>
                 <SelectItem value="in_progress">In Progress</SelectItem>
                 <SelectItem value="expired">Expired</SelectItem>
+                <SelectItem value="not_started">Not Started</SelectItem>
               </SelectContent>
             </Select>
 
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -866,20 +915,20 @@ function MyAssessmentsContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
-    primary: 'bg-primary/5 text-primary border-primary/20',
-    emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
-    amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
-    blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
-    purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
-    rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
-  };
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ElementType;
+  color: string;
+}
+
+function StatCard({ label, value, icon: Icon, color }: StatCardProps) {
+  const colorClass = COLOR_CLASSES[color] || COLOR_CLASSES.primary;
 
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
       <div className="flex items-center gap-3">
-        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClasses[color])}>
+        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClass)}>
           <Icon className="h-4 w-4" />
         </div>
         <div>
@@ -889,6 +938,18 @@ function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
       </div>
     </Card>
   );
+}
+
+interface AssessmentGridItemProps {
+  assessment: Assessment;
+  attempts: Attempt[];
+  typeConfig: { label: string; emoji: string; color: string };
+  bestScore: number | null;
+  passed: boolean;
+  inProgress: boolean;
+  attemptCount: number;
+  latestAttempt: Attempt | null;
+  renderStatusBadge: (attempts: Attempt[]) => React.ReactNode;
 }
 
 function AssessmentGridItem({
@@ -901,7 +962,7 @@ function AssessmentGridItem({
   attemptCount,
   latestAttempt,
   renderStatusBadge,
-}: any) {
+}: AssessmentGridItemProps) {
   return (
     <Card className="overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all group">
       <div className="p-5 space-y-4">
@@ -932,7 +993,7 @@ function AssessmentGridItem({
 
         <div className="flex flex-wrap gap-2 text-xs text-muted-foreground pt-2 border-t border-border/30">
           <span className="flex items-center gap-1">
-            <FileText className="h-3.5 w-3.5" />
+            <FileTextIcon className="h-3.5 w-3.5" />
             {assessment.question_count} Qs
           </span>
           <span className="flex items-center gap-1">
@@ -964,8 +1025,7 @@ function AssessmentGridItem({
             </div>
             <Progress 
               value={bestScore} 
-              className="h-1.5" 
-              indicatorClassName={passed ? "bg-emerald-500" : "bg-amber-500"}
+              className="h-1.5"
             />
           </div>
         )}
@@ -973,7 +1033,7 @@ function AssessmentGridItem({
         <div className="flex items-center gap-2 pt-1">
           {inProgress ? (
             <Link href={`/academy/assessments/${assessment.slug}/attempt/${latestAttempt?.id}`} className="flex-1">
-              <Button className="w-full gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 shadow-amber-500/30">
+              <Button className="w-full gap-2 rounded-xl bg-linear-to-r from-amber-500 to-amber-600 shadow-amber-500/30">
                 <Clock className="h-3.5 w-3.5" />
                 Continue
               </Button>
@@ -987,7 +1047,7 @@ function AssessmentGridItem({
             </Link>
           ) : (
             <Link href={`/academy/assessments/${assessment.slug}`} className="flex-1">
-              <Button className="w-full gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/80 shadow-primary/30">
+              <Button className="w-full gap-2 rounded-xl bg-linear-to-r from-primary to-primary/80 shadow-primary/30">
                 <Target className="h-3.5 w-3.5" />
                 {attemptCount > 0 ? 'Retry' : 'Start'}
               </Button>
@@ -997,6 +1057,18 @@ function AssessmentGridItem({
       </div>
     </Card>
   );
+}
+
+interface AssessmentListItemProps {
+  assessment: Assessment;
+  attempts: Attempt[];
+  typeConfig: { label: string; emoji: string; color: string };
+  bestScore: number | null;
+  passed: boolean;
+  inProgress: boolean;
+  attemptCount: number;
+  latestAttempt: Attempt | null;
+  renderStatusBadge: (attempts: Attempt[]) => React.ReactNode;
 }
 
 function AssessmentListItem({
@@ -1009,7 +1081,7 @@ function AssessmentListItem({
   attemptCount,
   latestAttempt,
   renderStatusBadge,
-}: any) {
+}: AssessmentListItemProps) {
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
       <div className="flex flex-col md:flex-row gap-4 items-start md:items-center">
@@ -1061,10 +1133,10 @@ function AssessmentListItem({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {inProgress ? (
             <Link href={`/academy/assessments/${assessment.slug}/attempt/${latestAttempt?.id}`}>
-              <Button className="gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 shadow-amber-500/30">
+              <Button className="gap-2 rounded-xl bg-linear-to-r from-amber-500 to-amber-600 shadow-amber-500/30">
                 <Clock className="h-3.5 w-3.5" />
                 Continue
               </Button>
@@ -1078,7 +1150,7 @@ function AssessmentListItem({
             </Link>
           ) : (
             <Link href={`/academy/assessments/${assessment.slug}`}>
-              <Button className="gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/80 shadow-primary/30">
+              <Button className="gap-2 rounded-xl bg-linear-to-r from-primary to-primary/80 shadow-primary/30">
                 <Target className="h-3.5 w-3.5" />
                 {attemptCount > 0 ? 'Retry' : 'Start'}
               </Button>
@@ -1090,7 +1162,14 @@ function AssessmentListItem({
   );
 }
 
-function EmptyState({ searchQuery, typeFilter, statusFilter, onClearFilters }: any) {
+interface EmptyStateProps {
+  searchQuery: string;
+  typeFilter: string;
+  statusFilter: string;
+  onClearFilters: () => void;
+}
+
+function EmptyState({ searchQuery, typeFilter, statusFilter, onClearFilters }: EmptyStateProps) {
   const hasFilters = searchQuery || typeFilter !== 'all' || statusFilter !== 'all';
 
   return (
@@ -1150,9 +1229,9 @@ function MyAssessmentsSkeleton() {
         <div className="mt-6">
           <div className="flex flex-col md:flex-row gap-4">
             <Skeleton className="h-10 flex-1 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
             {[...Array(6)].map((_, i) => (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -245,6 +245,15 @@ const SORT_OPTIONS = [
   { value: 'duration', label: 'Time Taken' },
 ];
 
+const COLOR_CLASSES: Record<string, string> = {
+  primary: 'bg-primary/5 text-primary border-primary/20',
+  emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
+  amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
+  blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
+  purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
+  rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
+};
+
 // =============================================
 // UTILITY FUNCTIONS
 // =============================================
@@ -267,16 +276,6 @@ const formatTime = (seconds: number) => {
   return `${mins}m ${secs}s`;
 };
 
-const getInitials = (name: string): string => {
-  if (!name) return '?';
-  return name
-    .split(' ')
-    .map(word => word[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
-};
-
 // =============================================
 // MAIN COMPONENT
 // =============================================
@@ -296,6 +295,15 @@ function MyResultsContent() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('recent');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   // ============================================
   // FETCH DATA
@@ -367,6 +375,8 @@ function MyResultsContent() {
         };
       }) || [];
 
+      if (!isMounted.current) return;
+
       setResults(processedResults);
 
       // 2. Calculate stats
@@ -411,12 +421,29 @@ function MyResultsContent() {
       console.error('Error fetching results:', error);
       addError('Failed to load your results');
     } finally {
-      setIsLoading(false);
+      if (isMounted.current) {
+        setIsLoading(false);
+      }
     }
   }, [user, supabase, addError]);
 
+  // ============================================
+  // EFFECT - Proper React 19 pattern with mounted flag
+  // ============================================
+
   useEffect(() => {
-    fetchMyResults();
+    let isEffectMounted = true;
+
+    const loadData = async () => {
+      if (!isEffectMounted) return;
+      await fetchMyResults();
+    };
+
+    void loadData();
+
+    return () => {
+      isEffectMounted = false;
+    };
   }, [fetchMyResults]);
 
   // ============================================
@@ -506,9 +533,9 @@ function MyResultsContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -604,7 +631,7 @@ function MyResultsContent() {
 
           <div className="flex gap-2 flex-wrap">
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Type" />
               </SelectTrigger>
               <SelectContent>
@@ -617,7 +644,7 @@ function MyResultsContent() {
             </Select>
 
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -628,7 +655,7 @@ function MyResultsContent() {
             </Select>
 
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-[140px] rounded-xl border-border/60 bg-background/50">
+              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
@@ -743,20 +770,20 @@ function MyResultsContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
-    primary: 'bg-primary/5 text-primary border-primary/20',
-    emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
-    amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
-    blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
-    purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
-    rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
-  };
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ElementType;
+  color: string;
+}
+
+function StatCard({ label, value, icon: Icon, color }: StatCardProps) {
+  const colorClass = COLOR_CLASSES[color] || COLOR_CLASSES.primary;
 
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
       <div className="flex items-center gap-3">
-        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClasses[color])}>
+        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClass)}>
           <Icon className="h-4 w-4" />
         </div>
         <div>
@@ -768,7 +795,13 @@ function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
   );
 }
 
-function ResultGridItem({ result, typeConfig, getStatusBadge }: any) {
+interface ResultGridItemProps {
+  result: Result;
+  typeConfig: { label: string; emoji: string; color: string };
+  getStatusBadge: (passed: boolean) => React.ReactNode;
+}
+
+function ResultGridItem({ result, typeConfig, getStatusBadge }: ResultGridItemProps) {
   return (
     <Card className="overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all group">
       <div className="p-5 space-y-4">
@@ -800,7 +833,6 @@ function ResultGridItem({ result, typeConfig, getStatusBadge }: any) {
             <Progress 
               value={(result.correct_answers / result.total_questions) * 100} 
               className="h-1.5" 
-              indicatorClassName="bg-emerald-500"
             />
             <div className="flex justify-between text-xs">
               <span className="text-muted-foreground">Incorrect</span>
@@ -811,7 +843,6 @@ function ResultGridItem({ result, typeConfig, getStatusBadge }: any) {
             <Progress 
               value={(result.incorrect_answers / result.total_questions) * 100} 
               className="h-1.5" 
-              indicatorClassName="bg-rose-500"
             />
           </div>
         </div>
@@ -835,7 +866,7 @@ function ResultGridItem({ result, typeConfig, getStatusBadge }: any) {
 
         <div className="flex items-center gap-2 pt-1">
           <Link href={`/academy/results/${result.id}`} className="flex-1">
-            <Button className="w-full gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/80 shadow-primary/30">
+            <Button className="w-full gap-2 rounded-xl bg-linear-to-r from-primary to-primary/80 shadow-primary/30">
               <Eye className="h-3.5 w-3.5" />
               View Details
             </Button>
@@ -853,7 +884,13 @@ function ResultGridItem({ result, typeConfig, getStatusBadge }: any) {
   );
 }
 
-function ResultListItem({ result, typeConfig, getStatusBadge }: any) {
+interface ResultListItemProps {
+  result: Result;
+  typeConfig: { label: string; emoji: string; color: string };
+  getStatusBadge: (passed: boolean) => React.ReactNode;
+}
+
+function ResultListItem({ result, typeConfig, getStatusBadge }: ResultListItemProps) {
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
       <div className="flex flex-col md:flex-row gap-4 items-start md:items-center">
@@ -906,9 +943,9 @@ function ResultListItem({ result, typeConfig, getStatusBadge }: any) {
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <Link href={`/academy/results/${result.id}`}>
-            <Button className="gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/80 shadow-primary/30">
+            <Button className="gap-2 rounded-xl bg-linear-to-r from-primary to-primary/80 shadow-primary/30">
               <Eye className="h-3.5 w-3.5" />
               View Details
             </Button>
@@ -927,7 +964,14 @@ function ResultListItem({ result, typeConfig, getStatusBadge }: any) {
   );
 }
 
-function EmptyState({ searchQuery, typeFilter, statusFilter, onClearFilters }: any) {
+interface EmptyStateProps {
+  searchQuery: string;
+  typeFilter: string;
+  statusFilter: string;
+  onClearFilters: () => void;
+}
+
+function EmptyState({ searchQuery, typeFilter, statusFilter, onClearFilters }: EmptyStateProps) {
   const hasFilters = searchQuery || typeFilter !== 'all' || statusFilter !== 'all';
 
   return (
@@ -987,9 +1031,9 @@ function MyResultsSkeleton() {
         <div className="mt-6">
           <div className="flex flex-col md:flex-row gap-4">
             <Skeleton className="h-10 flex-1 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
+            <Skeleton className="h-10 w-35 rounded-xl" />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
             {[...Array(6)].map((_, i) => (

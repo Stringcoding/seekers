@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -109,18 +110,12 @@ import {
   CreditCard,
   ShoppingBag,
   Receipt,
-  FileText,
+  FileText as FileTextIcon2,
   Calendar as CalendarIcon,
   ExternalLink,
   Download,
   Printer as PrinterIcon,
   Mail,
-  Twitter,
-  Linkedin,
-  Facebook,
-  Instagram,
-  Youtube,
-  Github,
   MessageSquare,
   Globe,
   MapPin,
@@ -169,7 +164,7 @@ import {
   FileCheck as FileCheckIcon2,
   FileX as FileXIcon,
   FileSearch as FileSearchIcon,
-  FileText as FileTextIcon2,
+  FileText as FileTextIcon3,
   FileSpreadsheet as FileSpreadsheetIcon3,
   Image as ImageIcon4,
   Video as VideoIcon3,
@@ -183,8 +178,18 @@ import {
   FilterX,
   HelpCircle,
   AlertTriangle,
-  AlertCircle as AlertCircleIcon
+  AlertCircle as AlertCircleIcon,
+  Copy,
+  Share2,
 } from 'lucide-react';
+import {
+  FaGithub,
+  FaLinkedin,
+  FaTwitter,
+  FaYoutube,
+  FaInstagram,
+  FaFacebook,
+} from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -375,6 +380,22 @@ const PAYMENT_STATUS_CONFIG = {
   refunded: { label: 'Refunded', icon: ArrowUpRight, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
 };
 
+const COLOR_CLASSES = {
+  primary: 'bg-primary/10 border-primary/20',
+  emerald: 'bg-emerald-500/10 border-emerald-500/20',
+  amber: 'bg-amber-500/10 border-amber-500/20',
+  blue: 'bg-blue-500/10 border-blue-500/20',
+  rose: 'bg-rose-500/10 border-rose-500/20',
+};
+
+const INDICATOR_CLASSES = {
+  primary: 'bg-primary',
+  emerald: 'bg-emerald-500',
+  amber: 'bg-amber-500',
+  blue: 'bg-blue-500',
+  rose: 'bg-rose-500',
+};
+
 // =============================================
 // UTILITY FUNCTIONS
 // =============================================
@@ -453,6 +474,15 @@ function MyCourseDetailContent() {
   const [showUnenrollDialog, setShowUnenrollDialog] = useState(false);
   const [showReceiptDialog, setShowReceiptDialog] = useState(false);
 
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
   // ============================================
   // FETCH DATA
   // ============================================
@@ -474,6 +504,7 @@ function MyCourseDetailContent() {
         router.push('/dashboard/academy/courses');
         return;
       }
+      if (!isMounted.current) return;
       setCourse(courseData);
 
       // 2. Fetch enrollment
@@ -489,6 +520,7 @@ function MyCourseDetailContent() {
         router.push('/dashboard/academy/courses');
         return;
       }
+      if (!isMounted.current) return;
       setEnrollment(enrollmentData);
 
       // 3. Fetch purchase for this course
@@ -500,7 +532,7 @@ function MyCourseDetailContent() {
         .eq('status', 'completed')
         .single();
 
-      if (!purchaseError && purchaseData) {
+      if (!purchaseError && purchaseData && isMounted.current) {
         setPurchase(purchaseData);
       }
 
@@ -546,6 +578,7 @@ function MyCourseDetailContent() {
         };
       }) || [];
 
+      if (!isMounted.current) return;
       setModules(processedModules);
 
       // Auto-expand first module
@@ -571,7 +604,7 @@ function MyCourseDetailContent() {
         .eq('status', 'published')
         .order('created_at', { ascending: false });
 
-      if (!assessmentsError && assessmentsData) {
+      if (!assessmentsError && assessmentsData && isMounted.current) {
         const processedAssessments = assessmentsData.map((exam: any) => {
           const attempts = exam.academy_exam_attempts || [];
           const passedAttempt = attempts.find((a: any) => a.academy_assessment_results?.[0]?.passed);
@@ -601,27 +634,48 @@ function MyCourseDetailContent() {
       );
       const daysRemaining = getDaysRemaining(enrollmentData.expires_at);
 
-      setStats({
-        total_lessons: totalLessons,
-        completed_lessons: completedLessons,
-        progress,
-        total_duration: totalDuration,
-        completed_duration: 0,
-        assessments_count: processedAssessments?.length || 0,
-        assessments_passed: processedAssessments?.filter((a: any) => a.passed).length || 0,
-        days_remaining: daysRemaining,
-      });
+      if (isMounted.current) {
+        setStats({
+          total_lessons: totalLessons,
+          completed_lessons: completedLessons,
+          progress,
+          total_duration: totalDuration,
+          completed_duration: 0,
+          assessments_count: assessmentsData?.length || 0,
+          assessments_passed: assessmentsData?.filter((a: any) => 
+            a.academy_exam_attempts?.some((att: any) => att.academy_assessment_results?.[0]?.passed)
+          ).length || 0,
+          days_remaining: daysRemaining,
+        });
+      }
 
     } catch (error: any) {
       console.error('Error fetching course detail:', error);
       addError('Failed to load course details');
     } finally {
-      setIsLoading(false);
+      if (isMounted.current) {
+        setIsLoading(false);
+      }
     }
   }, [courseId, user, supabase, addError, router]);
 
+  // ============================================
+  // EFFECT - Proper React 19 pattern with mounted flag
+  // ============================================
+
   useEffect(() => {
-    fetchCourseDetail();
+    let isEffectMounted = true;
+
+    const loadData = async () => {
+      if (!isEffectMounted) return;
+      await fetchCourseDetail();
+    };
+
+    void loadData();
+
+    return () => {
+      isEffectMounted = false;
+    };
   }, [fetchCourseDetail]);
 
   // ============================================
@@ -722,6 +776,18 @@ function MyCourseDetailContent() {
   const isPaid = !course.is_free && course.price > 0;
   const hasPaid = enrollment.payment_status === 'paid' && enrollment.amount_paid > 0;
 
+  // Handle image URL
+  const imageUrl = course.cover_image_url || course.thumbnail_url || '/placeholder-course.jpg';
+  const hasImage = !!(course.cover_image_url || course.thumbnail_url);
+
+  // Safely access stats with null checks
+  const totalLessons = stats?.total_lessons ?? 0;
+  const completedLessons = stats?.completed_lessons ?? 0;
+  const progress = stats?.progress ?? 0;
+  const assessmentsCount = stats?.assessments_count ?? 0;
+  const assessmentsPassed = stats?.assessments_passed ?? 0;
+  const daysRemaining = stats?.days_remaining ?? null;
+
   // ============================================
   // MAIN RENDER
   // ============================================
@@ -730,9 +796,9 @@ function MyCourseDetailContent() {
     <div className="min-h-screen bg-background">
       {/* Ambient Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
       {/* Header */}
@@ -761,12 +827,15 @@ function MyCourseDetailContent() {
             {/* Course Info */}
             <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
               <div className="flex flex-col md:flex-row gap-6">
-                <div className="relative h-48 md:h-auto md:w-48 flex-shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-primary/10 to-primary/5">
-                  {course.cover_image_url || course.thumbnail_url ? (
-                    <img
-                      src={course.cover_image_url || course.thumbnail_url}
+                <div className="relative h-48 md:h-auto md:w-48 shrink-0 rounded-xl overflow-hidden bg-linear-to-br from-primary/10 to-primary/5">
+                  {hasImage ? (
+                    <Image
+                      src={imageUrl}
                       alt={course.title}
                       className="w-full h-full object-cover"
+                      width={192}
+                      height={192}
+                      unoptimized
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-6xl">📚</div>
@@ -812,7 +881,7 @@ function MyCourseDetailContent() {
                   <div className="flex flex-wrap items-center gap-4 mt-4 text-sm text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <BookOpen className="h-4 w-4" />
-                      {stats?.total_lessons || 0} lessons
+                      {totalLessons} lessons
                     </span>
                     <span className="flex items-center gap-1">
                       <Clock className="h-4 w-4" />
@@ -829,7 +898,14 @@ function MyCourseDetailContent() {
                         <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
                         <span className="flex items-center gap-1.5">
                           {course.instructor_avatar ? (
-                            <img src={course.instructor_avatar} alt={course.instructor} className="h-5 w-5 rounded-full object-cover" />
+                            <Image
+                              src={course.instructor_avatar}
+                              alt={course.instructor}
+                              className="h-5 w-5 rounded-full object-cover"
+                              width={20}
+                              height={20}
+                              unoptimized
+                            />
                           ) : (
                             <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[8px] font-bold text-primary">
                               {getInitials(course.instructor)}
@@ -847,16 +923,16 @@ function MyCourseDetailContent() {
                         <span className="text-muted-foreground">Access expires</span>
                         <span className={cn(
                           "font-medium",
-                          stats?.days_remaining !== null && stats.days_remaining <= 7 && stats.days_remaining > 0
+                          daysRemaining !== null && daysRemaining <= 7 && daysRemaining > 0
                             ? "text-amber-500"
-                            : stats?.days_remaining !== null && stats.days_remaining <= 0
+                            : daysRemaining !== null && daysRemaining <= 0
                               ? "text-rose-500"
                               : ""
                         )}>
                           {formatDate(enrollment.expires_at)}
-                          {stats?.days_remaining !== null && (
+                          {daysRemaining !== null && (
                             <span className="ml-2 text-xs">
-                              ({stats.days_remaining <= 0 ? 'Expired' : `${stats.days_remaining} days left`})
+                              ({daysRemaining <= 0 ? 'Expired' : `${daysRemaining} days left`})
                             </span>
                           )}
                         </span>
@@ -868,37 +944,35 @@ function MyCourseDetailContent() {
             </Card>
 
             {/* Progress Overview */}
-            {stats && (
-              <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-                <h3 className="font-semibold text-sm mb-4">Your Progress</h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <ProgressStat
-                    label="Overall Progress"
-                    value={`${stats.progress}%`}
-                    progress={stats.progress}
-                    color="primary"
-                  />
-                  <ProgressStat
-                    label="Lessons Completed"
-                    value={`${stats.completed_lessons}/${stats.total_lessons}`}
-                    progress={stats.total_lessons > 0 ? (stats.completed_lessons / stats.total_lessons) * 100 : 0}
-                    color="emerald"
-                  />
-                  <ProgressStat
-                    label="Assessments"
-                    value={`${stats.assessments_passed}/${stats.assessments_count}`}
-                    progress={stats.assessments_count > 0 ? (stats.assessments_passed / stats.assessments_count) * 100 : 0}
-                    color="amber"
-                  />
-                  <ProgressStat
-                    label="Days Remaining"
-                    value={stats.days_remaining !== null ? `${stats.days_remaining}d` : 'N/A'}
-                    progress={stats.days_remaining !== null ? Math.max(0, (stats.days_remaining / 30) * 100) : 0}
-                    color={stats.days_remaining !== null && stats.days_remaining <= 7 ? 'rose' : 'blue'}
-                  />
-                </div>
-              </Card>
-            )}
+            <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+              <h3 className="font-semibold text-sm mb-4">Your Progress</h3>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <ProgressStat
+                  label="Overall Progress"
+                  value={`${progress}%`}
+                  progress={progress}
+                  color="primary"
+                />
+                <ProgressStat
+                  label="Lessons Completed"
+                  value={`${completedLessons}/${totalLessons}`}
+                  progress={totalLessons > 0 ? (completedLessons / totalLessons) * 100 : 0}
+                  color="emerald"
+                />
+                <ProgressStat
+                  label="Assessments"
+                  value={`${assessmentsPassed}/${assessmentsCount}`}
+                  progress={assessmentsCount > 0 ? (assessmentsPassed / assessmentsCount) * 100 : 0}
+                  color="amber"
+                />
+                <ProgressStat
+                  label="Days Remaining"
+                  value={daysRemaining !== null ? `${daysRemaining}d` : 'N/A'}
+                  progress={daysRemaining !== null ? Math.max(0, (daysRemaining / 30) * 100) : 0}
+                  color={daysRemaining !== null && daysRemaining <= 7 ? 'rose' : 'blue'}
+                />
+              </div>
+            </Card>
 
             {/* Modules & Lessons */}
             <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
@@ -966,7 +1040,7 @@ function MyCourseDetailContent() {
             <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
               <h4 className="font-medium text-sm mb-4">Quick Actions</h4>
               <div className="space-y-3">
-                {enrollment.status === 'active' && stats && stats.progress < 100 && (
+                {enrollment.status === 'active' && progress < 100 && (
                   <Button
                     onClick={() => {
                       const firstIncomplete = modules.find(m => 
@@ -1066,7 +1140,7 @@ function MyCourseDetailContent() {
                 {purchase && purchase.transaction_reference && (
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Transaction ID</span>
-                    <span className="font-mono text-xs truncate max-w-[120px]">
+                    <span className="font-mono text-xs truncate max-w-30">
                       {purchase.transaction_reference}
                     </span>
                   </div>
@@ -1081,7 +1155,7 @@ function MyCourseDetailContent() {
                 )}
                 {isPaid && !hasPaid && (
                   <div className="bg-amber-500/5 p-3 rounded-xl border border-amber-500/20 flex items-start gap-2">
-                    <AlertCircle className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                    <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                     <div className="text-xs text-muted-foreground">
                       <p className="font-medium text-amber-500">Payment Pending</p>
                       <p>Please complete your payment to access all features.</p>
@@ -1090,7 +1164,7 @@ function MyCourseDetailContent() {
                 )}
                 {isPaid && hasPaid && (
                   <div className="bg-emerald-500/5 p-3 rounded-xl border border-emerald-500/20 flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
                     <div className="text-xs text-muted-foreground">
                       <p className="font-medium text-emerald-500">Payment Confirmed</p>
                       <p>Your payment has been successfully processed.</p>
@@ -1114,7 +1188,7 @@ function MyCourseDetailContent() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Total Lessons</span>
-                  <span className="font-medium">{stats?.total_lessons || 0}</span>
+                  <span className="font-medium">{totalLessons}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Total Duration</span>
@@ -1151,7 +1225,7 @@ function MyCourseDetailContent() {
               Unenroll from Course
             </DialogTitle>
             <DialogDescription>
-              Are you sure you want to unenroll from "{course.title}"?
+              Are you sure you want to unenroll from &quot;{course.title}&quot;?
             </DialogDescription>
           </DialogHeader>
 
@@ -1166,7 +1240,7 @@ function MyCourseDetailContent() {
             </div>
             {isPaid && hasPaid && (
               <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 text-xs text-amber-500 flex items-start gap-2">
-                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   <strong>Note:</strong> This was a paid course. Unenrolling does not automatically issue a refund.
                   Please contact support for refund requests.
@@ -1238,7 +1312,7 @@ function MyCourseDetailContent() {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Transaction ID</span>
-                    <span className="text-xs font-mono truncate max-w-[140px]">
+                    <span className="text-xs font-mono truncate max-w-35">
                       {purchase.transaction_reference}
                     </span>
                   </div>
@@ -1299,30 +1373,31 @@ function MyCourseDetailContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function ProgressStat({ label, value, progress, color = 'primary' }: any) {
-  const colorClasses = {
-    primary: 'bg-primary/10 border-primary/20',
-    emerald: 'bg-emerald-500/10 border-emerald-500/20',
-    amber: 'bg-amber-500/10 border-amber-500/20',
-    blue: 'bg-blue-500/10 border-blue-500/20',
-    rose: 'bg-rose-500/10 border-rose-500/20',
-  };
+interface ProgressStatProps {
+  label: string;
+  value: string | number;
+  progress: number;
+  color: keyof typeof COLOR_CLASSES;
+}
 
-  const indicatorClasses = {
-    primary: 'bg-primary',
-    emerald: 'bg-emerald-500',
-    amber: 'bg-amber-500',
-    blue: 'bg-blue-500',
-    rose: 'bg-rose-500',
-  };
+function ProgressStat({ label, value, progress, color = 'primary' }: ProgressStatProps) {
+  const colorClass = COLOR_CLASSES[color] || COLOR_CLASSES.primary;
 
   return (
-    <div className={cn("p-3 rounded-xl border", colorClasses[color])}>
+    <div className={cn("p-3 rounded-xl border", colorClass)}>
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="text-lg font-bold">{value}</p>
-      <Progress value={Math.min(100, progress)} className="h-1 mt-1 bg-muted/30" indicatorClassName={indicatorClasses[color]} />
+      <Progress value={Math.min(100, progress)} className="h-1 mt-1 bg-muted/30" />
     </div>
   );
+}
+
+interface ModuleAccordionProps {
+  module: Module;
+  isExpanded: boolean;
+  onToggle: () => void;
+  onContinueLesson: (lessonId: string) => void;
+  courseSlug: string;
 }
 
 function ModuleAccordion({
@@ -1331,7 +1406,7 @@ function ModuleAccordion({
   onToggle,
   onContinueLesson,
   courseSlug,
-}: any) {
+}: ModuleAccordionProps) {
   const completedCount = module.lessons.filter((l: any) => l.progress?.is_completed).length;
   const totalCount = module.lessons.length;
   const progress = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
@@ -1343,7 +1418,7 @@ function ModuleAccordion({
         className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-muted/10 transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex-shrink-0 text-muted-foreground">
+          <div className="shrink-0 text-muted-foreground">
             {isExpanded ? (
               <ChevronDown className="h-4 w-4" />
             ) : (
@@ -1359,7 +1434,7 @@ function ModuleAccordion({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-3 flex-shrink-0 ml-4">
+        <div className="flex items-center gap-3 shrink-0 ml-4">
           {totalCount > 0 && (
             <div className="flex items-center gap-2">
               <div className="w-16 h-1.5 bg-muted/30 rounded-full overflow-hidden">
@@ -1377,7 +1452,7 @@ function ModuleAccordion({
             {totalCount} lessons
           </Badge>
           {completedCount === totalCount && totalCount > 0 && (
-            <CheckCircle2 className="h-4 w-4 text-emerald-500 flex-shrink-0" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
           )}
         </div>
       </button>
@@ -1402,13 +1477,19 @@ function ModuleAccordion({
   );
 }
 
-function LessonItem({ lesson, onContinue, courseSlug }: any) {
+interface LessonItemProps {
+  lesson: Lesson;
+  onContinue: () => void;
+  courseSlug: string;
+}
+
+function LessonItem({ lesson, onContinue, courseSlug }: LessonItemProps) {
   const isCompleted = lesson.progress?.is_completed || false;
   const progress = lesson.progress?.progress_percentage || 0;
 
   return (
     <div className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-muted/10 transition-colors">
-      <div className="flex-shrink-0">
+      <div className="shrink-0">
         {isCompleted ? (
           <CheckCircle2 className="h-4 w-4 text-emerald-500" />
         ) : progress > 0 ? (
@@ -1431,7 +1512,7 @@ function LessonItem({ lesson, onContinue, courseSlug }: any) {
           <p className="text-xs text-muted-foreground">{progress}% complete</p>
         )}
       </div>
-      <div className="flex items-center gap-2 flex-shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
         {lesson.duration > 0 && (
           <span className="text-xs text-muted-foreground">{lesson.duration} min</span>
         )}
@@ -1449,7 +1530,12 @@ function LessonItem({ lesson, onContinue, courseSlug }: any) {
   );
 }
 
-function AssessmentItem({ assessment, onStart }: any) {
+interface AssessmentItemProps {
+  assessment: Assessment;
+  onStart: (id: string) => void;
+}
+
+function AssessmentItem({ assessment, onStart }: AssessmentItemProps) {
   const isPassed = assessment.passed;
   const bestScore = assessment.best_score;
   const hasAttempts = assessment.attempt_count > 0;
@@ -1500,7 +1586,7 @@ function AssessmentItem({ assessment, onStart }: any) {
         variant={isPassed ? 'outline' : 'default'}
         size="sm"
         onClick={() => onStart(assessment.id)}
-        className="rounded-xl gap-1 flex-shrink-0"
+        className="rounded-xl gap-1 shrink-0"
       >
         {isPassed ? 'Review' : hasAttempts ? 'Retry' : 'Start'}
         <ArrowUpRight className="h-3 w-3" />
