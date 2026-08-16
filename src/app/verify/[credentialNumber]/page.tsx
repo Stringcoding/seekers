@@ -18,9 +18,6 @@ import {
   Copy,
   Check,
   Mail,
-  Twitter,
-  Linkedin,
-  Facebook,
   ExternalLink,
   Info,
   AlertCircle,
@@ -185,6 +182,11 @@ import {
   LogIn,
   UserPlus
 } from 'lucide-react';
+// Remove these from lucide-react imports:
+// Twitter, Linkedin, Facebook
+
+// Add react-icons imports:
+import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -844,15 +846,15 @@ function VerifyCertificateContent() {
               <DropdownMenuLabel>Share</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => shareOnPlatform('twitter')}>
-                <Twitter className="h-4 w-4 mr-2 text-sky-500" />
+                <FaTwitter className="h-4 w-4 mr-2 text-sky-500" />
                 Twitter
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => shareOnPlatform('linkedin')}>
-                <Linkedin className="h-4 w-4 mr-2 text-blue-600" />
+                <FaLinkedin className="h-4 w-4 mr-2 text-blue-600" />
                 LinkedIn
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => shareOnPlatform('facebook')}>
-                <Facebook className="h-4 w-4 mr-2 text-blue-500" />
+                <FaFacebook className="h-4 w-4 mr-2 text-blue-500" />
                 Facebook
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => shareOnPlatform('email')}>
