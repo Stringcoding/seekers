@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import {
-BarChart3,
+  BarChart3,
   Menu,
   X,
   ChevronDown,
@@ -182,7 +182,11 @@ BarChart3,
   Moon,
   Sun,
   LogIn,
-  UserPlus
+  UserPlus,
+  Bell,
+  Check,
+  Folder as FolderIcon2,
+  HelpCircle as HelpCircleIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -313,7 +317,7 @@ const ADMIN_ITEMS: NavItem[] = [
   {
     label: 'Manage Modules',
     href: '/admin/academy/modules',
-    icon: <Folder className="h-4 w-4" />,
+    icon: <FolderIcon2 className="h-4 w-4" />,
     requiresAdmin: true,
   },
   {
@@ -325,7 +329,7 @@ const ADMIN_ITEMS: NavItem[] = [
   {
     label: 'Question Bank',
     href: '/admin/academy/questions',
-    icon: <HelpCircle className="h-4 w-4" />,
+    icon: <HelpCircleIcon className="h-4 w-4" />,
     requiresAdmin: true,
   },
   {
@@ -357,7 +361,7 @@ export function AcademyHeader({
 }: AcademyHeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, profile, isAdmin, signOut } = useAuth();
+  const { user, isAdmin, signOut } = useAuth();
   const { theme, setTheme } = useTheme();
   const supabase = createClient();
 
@@ -366,6 +370,26 @@ export function AcademyHeader({
   const [searchQuery, setSearchQuery] = useState('');
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [profile, setProfile] = useState<any>(null);
+
+  // Fetch profile
+  useEffect(() => {
+    if (user) {
+      const fetchProfile = async () => {
+        const { data } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .single();
+        if (data) {
+          setProfile(data);
+        }
+      };
+      fetchProfile();
+    } else {
+      setProfile(null);
+    }
+  }, [user, supabase]);
 
   // Handle scroll effect
   useEffect(() => {
@@ -861,6 +885,7 @@ export function AcademyHeader({
 function CountrySelector() {
   const [open, setOpen] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<string>('US');
+  const supabase = createClient();
 
   const countries = [
     { code: 'US', name: 'United States', flag: '🇺🇸' },
@@ -881,12 +906,15 @@ function CountrySelector() {
   const handleSelect = (code: string) => {
     setSelectedCountry(code);
     setOpen(false);
-    // Update country preference
-    const supabase = createClient();
-    supabase
-      .from('profiles')
-      .update({ preferred_country: code })
-      .eq('id', supabase.auth.getUser());
+    // Update country preference - get current user first
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) {
+        supabase
+          .from('profiles')
+          .update({ preferred_country: code })
+          .eq('id', data.user.id);
+      }
+    });
   };
 
   const current = countries.find(c => c.code === selectedCountry);
