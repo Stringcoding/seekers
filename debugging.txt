@@ -43,6 +43,11 @@ The implementation must:
 
 > **Fix the root cause, not the warning.**
 
+NEXT_PUBLIC_SUPABASE_URL=https://vnttzuxesstixncmqjge.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZudHR6dXhlc3N0aXhuY21xamdlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ4NDU2NDIsImV4cCI6MjEwMDQyMTY0Mn0.GIM_PxNqZCfu6U8zDGbVQjgoHo1mMRyIsqxZJN8A3cA
+
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZudHR6dXhlc3N0aXhuY21xamdlIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4NDg0NTY0MiwiZXhwIjoyMTAwNDIxNjQyfQ.F86CEAJvIq41hkT3zx9u3ZOqNYI5Hk-NFIgNvrWVUSQ
+
 The final implementation should be **clean, maintainable, production-ready, and fully compliant with React 19 best practices**, with **zero ESLint suppression**.
 
 
