@@ -11,7 +11,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
-    const { data: session } = await supabase.auth.getSession();
+    const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
 
     if (!user) {
@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
         .from('academy_exam_questions')
         .select('points')
         .eq('id', answer.question_id)
-        .single();
+        .maybeSingle();
 
       const points = question?.points || 1;
       totalPoints += points;
@@ -367,7 +367,7 @@ async function updateUserSkills(
     if (score >= 70) {
       const level = score >= 90 ? 'expert' : score >= 75 ? 'advanced' : 'intermediate';
 
-      await supabase
+      const { error } = await supabase
         .from('academy_user_skills')
         .upsert({
           user_id: userId,
@@ -382,8 +382,12 @@ async function updateUserSkills(
           onConflict: 'user_id, skill_id',
         });
 
+      if (error) {
+        console.error(`Error upserting skill ${skillId}:`, error);
+      }
+
       // Add to history
-      await supabase
+      const { error: historyError } = await supabase
         .from('academy_user_skill_history')
         .insert({
           user_id: userId,
@@ -394,6 +398,10 @@ async function updateUserSkills(
           source_result_id: resultId,
           recorded_at: new Date().toISOString(),
         });
+
+      if (historyError) {
+        console.error(`Error adding skill history for ${skillId}:`, historyError);
+      }
     }
   }
 }
@@ -402,32 +410,46 @@ async function updateCourseProgress(userId: string, courseId: string) {
   const supabase = supabaseAdmin;
 
   // Check if user is enrolled
-  const { data: enrollment } = await supabase
+  const { data: enrollment, error: enrollmentError } = await supabase
     .from('academy_course_enrollments')
-    .select('id, progress')
+    .select('id, progress, status')
     .eq('user_id', userId)
     .eq('course_id', courseId)
-    .single();
+    .maybeSingle();
 
-  if (!enrollment) return;
+  if (enrollmentError || !enrollment) {
+    console.error('Enrollment not found:', enrollmentError);
+    return;
+  }
 
-  // Get all lessons for this course
+  // Get all lessons for this course via modules
+  const { data: modules } = await supabase
+    .from('academy_modules')
+    .select('id')
+    .eq('course_id', courseId);
+
+  if (!modules || modules.length === 0) return;
+
+  const moduleIds = modules.map(m => m.id);
+
   const { data: lessons } = await supabase
     .from('academy_lessons')
     .select('id')
-    .eq('module_id', courseId);
+    .in('module_id', moduleIds);
 
   if (!lessons || lessons.length === 0) return;
+
+  const lessonIds = lessons.map(l => l.id);
 
   // Get completed lessons
   const { data: completed } = await supabase
     .from('academy_lesson_progress')
     .select('lesson_id')
     .eq('user_id', userId)
-    .in('lesson_id', lessons.map(l => l.id))
+    .in('lesson_id', lessonIds)
     .eq('is_completed', true);
 
-  const totalLessons = lessons.length;
+  const totalLessons = lessonIds.length;
   const completedLessons = completed?.length || 0;
   const progress = Math.round((completedLessons / totalLessons) * 100);
 
@@ -453,13 +475,29 @@ async function createCredential(
   const supabase = supabaseAdmin;
 
   // Get exam details
-  const { data: exam } = await supabase
+  const { data: exam, error: examError } = await supabase
     .from('academy_exams')
     .select('title, assessment_type')
     .eq('id', examId)
-    .single();
+    .maybeSingle();
 
-  if (!exam) return null;
+  if (examError || !exam) {
+    console.error('Exam not found:', examError);
+    return null;
+  }
+
+  // Check if credential already exists
+  const { data: existingCredential } = await supabase
+    .from('academy_credentials')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('exam_id', examId)
+    .eq('status', 'active')
+    .maybeSingle();
+
+  if (existingCredential) {
+    return existingCredential;
+  }
 
   // Generate credential number
   const credentialNumber = generateCredentialNumber();
@@ -476,9 +514,10 @@ async function createCredential(
         exam.assessment_type === 'course' ? 'course' :
         'professional',
       title: exam.title,
-      description: `Successfully passed ${exam.title} with score`,
+      description: `Successfully passed ${exam.title}`,
       issued_at: new Date().toISOString(),
       status: 'active',
+      verification_token: Math.random().toString(36).substring(2, 15),
     })
     .select()
     .single();
@@ -499,11 +538,8 @@ function generateCredentialNumber(): string {
 }
 
 // =============================================
-// EXPORT
+// ROUTE CONFIG - Use individual exports instead of config object
 // =============================================
 
-export const config = {
-  api: {
-    bodyParser: true,
-  },
-};
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
