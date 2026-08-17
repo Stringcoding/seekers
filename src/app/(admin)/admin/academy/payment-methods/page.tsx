@@ -63,7 +63,7 @@ import {
   FolderTree,
   FileCode,
   FileJson,
-  FileMarkdown,
+  FileDown,
   FileSpreadsheet,
   FileText as FileTextIcon,
   FileVideo,
