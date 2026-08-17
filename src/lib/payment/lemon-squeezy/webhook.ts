@@ -41,7 +41,57 @@ export const WEBHOOK_EVENTS = {
   SUBSCRIPTION_UPDATED: 'subscription_updated',
   SUBSCRIPTION_CANCELLED: 'subscription_cancelled',
   SUBSCRIPTION_EXPIRED: 'subscription_expired',
+  SUBSCRIPTION_PAUSED: 'subscription_paused',
+  SUBSCRIPTION_UNPAUSED: 'subscription_unpaused',
   SUBSCRIPTION_PAST_DUE: 'subscription_past_due',
 } as const;
 
 export type WebhookEvent = typeof WEBHOOK_EVENTS[keyof typeof WEBHOOK_EVENTS];
+
+// =============================================
+// WEBHOOK EVENT TYPES HELPERS
+// =============================================
+
+export function isSubscriptionEvent(eventName: string): boolean {
+  return eventName.startsWith('subscription_');
+}
+
+export function isOrderEvent(eventName: string): boolean {
+  return eventName.startsWith('order_');
+}
+
+// =============================================
+// WEBHOOK DATA EXTRACTORS
+// =============================================
+
+export function extractUserId(data: any): string | null {
+  return data.attributes?.custom?.user_id || null;
+}
+
+export function extractOrderId(data: any): string | null {
+  return data.id || null;
+}
+
+export function extractSubscriptionId(data: any): string | null {
+  return data.id || null;
+}
+
+export function extractAmount(data: any): number {
+  return data.attributes?.total || 0;
+}
+
+export function extractCurrency(data: any): string {
+  return data.attributes?.currency || 'USD';
+}
+
+export function extractStatus(data: any): string {
+  return data.attributes?.status || 'unknown';
+}
+
+export function extractCustomerEmail(data: any): string | null {
+  return data.attributes?.user_email || data.attributes?.customer_email || null;
+}
+
+export function extractCustomerName(data: any): string | null {
+  return data.attributes?.user_name || data.attributes?.customer_name || null;
+}
