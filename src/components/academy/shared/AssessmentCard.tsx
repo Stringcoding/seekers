@@ -80,7 +80,6 @@ import {
   FileX,
   FileSearch,
   FileText as FileTextIcon,
-  FileSpreadsheet,
   Image as ImageIcon2,
   Video as VideoIcon,
   Music as MusicIcon,
