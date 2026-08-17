@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
-Unarchive,
+Archive,
   BookOpen,
   ChevronLeft,
   Edit,
@@ -664,7 +664,7 @@ function AdminCourseDetailContent() {
                   >
                     {course.status === 'archived' ? (
                       <>
-                        <Unarchive className="h-4 w-4 mr-2" />
+                        <Archive className="h-4 w-4 mr-2" />
                         Restore
                       </>
                     ) : (
