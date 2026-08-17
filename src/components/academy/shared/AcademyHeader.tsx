@@ -642,26 +642,26 @@ export function AcademyHeader({
                 <DropdownMenuSeparator />
 
                 <DropdownMenuGroup>
-                  <DropdownMenuItem asChild>
-                    <Link href="/dashboard/academy" className="cursor-pointer">
+                  <DropdownMenuItem>
+                    <Link href="/dashboard/academy" className="flex w-full items-center cursor-pointer">
                       <LayoutGrid className="h-4 w-4 mr-2" />
                       Dashboard
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/dashboard/academy/courses" className="cursor-pointer">
+                  <DropdownMenuItem>
+                    <Link href="/dashboard/academy/courses" className="flex w-full items-center cursor-pointer">
                       <BookOpen className="h-4 w-4 mr-2" />
                       My Courses
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/dashboard/academy/assessments" className="cursor-pointer">
+                  <DropdownMenuItem>
+                    <Link href="/dashboard/academy/assessments" className="flex w-full items-center cursor-pointer">
                       <Target className="h-4 w-4 mr-2" />
                       My Assessments
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/dashboard/academy/credentials" className="cursor-pointer">
+                  <DropdownMenuItem>
+                    <Link href="/dashboard/academy/credentials" className="flex w-full items-center cursor-pointer">
                       <Award className="h-4 w-4 mr-2" />
                       Credentials
                     </Link>
@@ -670,14 +670,14 @@ export function AcademyHeader({
 
                 <DropdownMenuSeparator />
 
-                <DropdownMenuItem asChild>
-                  <Link href="/dashboard/profile" className="cursor-pointer">
+                <DropdownMenuItem>
+                  <Link href="/dashboard/profile" className="flex w-full items-center cursor-pointer">
                     <User className="h-4 w-4 mr-2" />
                     Profile
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/dashboard/settings" className="cursor-pointer">
+                <DropdownMenuItem>
+                  <Link href="/dashboard/settings" className="flex w-full items-center cursor-pointer">
                     <Settings className="h-4 w-4 mr-2" />
                     Settings
                   </Link>
@@ -689,8 +689,8 @@ export function AcademyHeader({
                     <DropdownMenuLabel className="text-xs text-muted-foreground">
                       Admin
                     </DropdownMenuLabel>
-                    <DropdownMenuItem asChild>
-                      <Link href="/admin/academy" className="cursor-pointer">
+                    <DropdownMenuItem>
+                      <Link href="/admin/academy" className="flex w-full items-center cursor-pointer">
                         <Settings className="h-4 w-4 mr-2 text-primary" />
                         Admin Dashboard
                       </Link>
