@@ -216,9 +216,9 @@ async function handleOrderCreated(data: any) {
   }
 
   // 5. If it's an exam, log it
-  if (mapping.resourceType === 'exam') {
-    console.log(`✅ Assessment entitlement granted for exam: ${mapping.resourceId}`);
-  }
+  if (mapping.resourceType === 'assessment') {
+  console.log(`✅ Assessment entitlement granted for assessment: ${mapping.resourceId}`);
+}
 
   // 6. Send email notifications
   await sendPaymentEmails(userId, {
