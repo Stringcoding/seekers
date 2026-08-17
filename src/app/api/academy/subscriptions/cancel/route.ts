@@ -5,7 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
-    const { data: session } = await supabase.auth.getSession();
+    const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
 
     if (!user) {
@@ -31,13 +31,21 @@ export async function POST(request: NextRequest) {
       .select('*')
       .eq('id', subscriptionId)
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
     if (subError || !subscription) {
       return NextResponse.json(
         { error: 'Subscription not found' },
         { status: 404 }
       );
+    }
+
+    // Check if subscription is already cancelled
+    if (subscription.status === 'cancelled') {
+      return NextResponse.json({
+        success: true,
+        message: 'Subscription already cancelled',
+      });
     }
 
     // Update subscription status
@@ -53,6 +61,23 @@ export async function POST(request: NextRequest) {
       throw updateError;
     }
 
+    // Log the cancellation
+    await supabaseAdmin
+      .from('admin_audit_logs')
+      .insert({
+        admin_id: user.id,
+        action: 'subscription_cancelled',
+        details: {
+          subscription_id: subscriptionId,
+          user_id: user.id,
+          plan_id: subscription.subscription_plan_id,
+          cancelled_at: new Date().toISOString(),
+        },
+        ip_address: request.headers.get('x-forwarded-for') || 'N/A',
+        created_at: new Date().toISOString(),
+      })
+      .select();
+
     return NextResponse.json({
       success: true,
       message: 'Subscription cancelled successfully',
@@ -66,3 +91,6 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
