@@ -892,23 +892,20 @@ export function AssessmentCard({
         {showActions && (
           <div className="flex items-center gap-2 pt-1">
             <AssessmentEnrollButton
-              assessmentId={assessment.id}
-              isFree={assessment.is_free !== undefined ? assessment.is_free : !assessment.is_paid}
-              price={assessment.price}
-              currency={assessment.currency}
-              isStarted={isStarted}
-              isInProgress={isInProgress}
-              isPassed={isPassed}
-              isPaid={isPaidAssessment}
-              hasPaid={!!hasPaid}
-              needsPayment={needsPayment}
-              onStart={handleStart}
-              onContinue={handleContinue}
-              onCheckout={() => onCheckout && onCheckout(assessment.id)}
-              isProcessing={isProcessing}
-              size="default"
-              className="flex-1"
-            />
+  assessmentId={assessment.id}
+  isFree={!assessment.is_paid}
+  price={assessment.price}
+  currency={assessment.currency}
+  isStarted={isStarted}
+  hasActiveAttempt={hasActiveAttempt}
+  isCompleted={isCompleted}
+  maxAttempts={assessment.max_attempts}
+  attemptCount={attemptCount}
+  onStart={handleStartAssessment}
+  onContinue={handleContinueAssessment}
+  onRetry={handleRetryAssessment}
+  className="w-full"
+/>
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
