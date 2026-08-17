@@ -699,7 +699,7 @@ async function sendSubscriptionEmail(
       resource_title: `${planDetails.name || 'Premium'} Subscription`,
       resource_type: 'subscription',
       access_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/academy`,
-      expiry_date: null,
+      expiry_date: undefined,
       features: [
         `${planDetails.max_assessments_per_month || 5} assessments per month`,
         'Premium course access',
