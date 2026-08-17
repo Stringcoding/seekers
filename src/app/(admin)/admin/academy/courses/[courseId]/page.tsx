@@ -648,12 +648,14 @@ function AdminCourseDetailContent() {
                       </>
                     )}
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href={`/admin/academy/courses/${course.id}/duplicate`}>
-                      <Copy className="h-4 w-4 mr-2" />
-                      Duplicate
-                    </Link>
-                  </DropdownMenuItem>
+                  <DropdownMenuItem
+  onClick={() => {
+    router.push(`/admin/academy/courses/${course.id}/duplicate`);
+  }}
+>
+  <Copy className="h-4 w-4 mr-2" />
+  Duplicate
+</DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => setDeleteDialogOpen(true)}
