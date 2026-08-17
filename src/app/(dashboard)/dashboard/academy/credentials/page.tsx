@@ -2,9 +2,9 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';  // ✅ Add this
 import {
   Award,
-PrinterIcon,
   GraduationCap,
   Clock,
   CheckCircle2,
@@ -22,7 +22,6 @@ PrinterIcon,
   AlertCircle,
   Target,
   Search,
-XCircle,
   X,
   Loader2,
   Share2,
@@ -32,6 +31,9 @@ XCircle,
   CreditCard,
   Mail,
   Lock,
+  Printer as PrinterIcon,
+  XCircle,
+} from 'lucide-react';
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
