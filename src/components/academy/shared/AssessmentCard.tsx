@@ -106,7 +106,12 @@ import {
   Loader2,
   CreditCard,
   AlertCircle,
-  Pause
+  Pause,
+  Globe,
+  MapPin,
+  Phone,
+  Mail,
+  MessageSquare,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -188,6 +193,7 @@ interface AssessmentCardProps {
   onClick?: () => void;
   onStart?: (assessmentId: string) => void;
   onContinue?: (assessmentId: string) => void;
+  onRetry?: (assessmentId: string) => void;
   onCopyLink?: (slug: string) => void;
   onCheckout?: (assessmentId: string) => void;
   viewMode?: 'grid' | 'list';
@@ -279,6 +285,7 @@ interface AssessmentEnrollButtonProps {
   needsPayment: boolean;
   onStart?: () => void;
   onContinue?: () => void;
+  onRetry?: () => void;
   onCheckout?: () => void;
   isProcessing?: boolean;
   className?: string;
@@ -298,6 +305,7 @@ export function AssessmentEnrollButton({
   needsPayment,
   onStart,
   onContinue,
+  onRetry,
   onCheckout,
   isProcessing = false,
   className,
@@ -313,6 +321,11 @@ export function AssessmentEnrollButton({
 
     if (isPaid && needsPayment) {
       setShowPaymentDialog(true);
+      return;
+    }
+
+    if (isStarted && !isInProgress) {
+      if (onRetry) onRetry();
       return;
     }
 
@@ -522,6 +535,7 @@ export function AssessmentCard({
   onClick,
   onStart,
   onContinue,
+  onRetry,
   onCopyLink,
   onCheckout,
   viewMode = 'grid',
@@ -558,6 +572,11 @@ export function AssessmentCard({
     if (onContinue) onContinue(assessment.id);
   };
 
+  const handleRetry = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onRetry) onRetry(assessment.id);
+  };
+
   const handleCopyLink = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (onCopyLink) onCopyLink(assessment.slug);
@@ -571,25 +590,6 @@ export function AssessmentCard({
   const handleCardClick = () => {
     if (onClick) onClick();
   };
-
-  // Determine button state
-  const getButtonState = () => {
-    if (isInProgress) {
-      return { label: 'Continue', variant: 'default', icon: Clock };
-    }
-    if (isPassed) {
-      return { label: 'Review', variant: 'outline', icon: Eye };
-    }
-    if (isStarted && !isInProgress) {
-      return { label: 'Retry', variant: 'default', icon: RefreshCw };
-    }
-    if (isPaidAssessment && needsPayment) {
-      return { label: `Unlock - ${formatCurrency(assessment.price, assessment.currency)}`, variant: 'default', icon: Lock };
-    }
-    return { label: 'Start Assessment', variant: 'default', icon: Target };
-  };
-
-  const buttonState = getButtonState();
 
   // List view
   if (viewMode === 'list') {
@@ -717,20 +717,23 @@ export function AssessmentCard({
             {showActions && (
               <div className="flex items-center gap-2 mt-3">
                 <AssessmentEnrollButton
-  assessmentId={assessment.id}
-  isFree={!assessment.is_paid}
-  price={assessment.price}
-  currency={assessment.currency}
-  isStarted={isStarted}
-  hasActiveAttempt={hasActiveAttempt}
-  isCompleted={isCompleted}
-  maxAttempts={assessment.max_attempts}
-  attemptCount={attemptCount}
-  onStart={handleStartAssessment}
-  onContinue={handleContinueAssessment}
-  onRetry={handleRetryAssessment}
-  className="w-full"
-/>
+                  assessmentId={assessment.id}
+                  isFree={!assessment.is_paid}
+                  price={assessment.price}
+                  currency={assessment.currency}
+                  isStarted={isStarted}
+                  isInProgress={isInProgress}
+                  isPassed={isPassed}
+                  isPaid={isPaidAssessment}
+                  hasPaid={!!hasPaid}
+                  needsPayment={needsPayment}
+                  onStart={handleStart}
+                  onContinue={handleContinue}
+                  onRetry={handleRetry}
+                  onCheckout={() => onCheckout && onCheckout(assessment.id)}
+                  isProcessing={isProcessing}
+                  size="sm"
+                />
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -880,8 +883,7 @@ export function AssessmentCard({
             </div>
             <Progress 
               value={userProgress.best_score} 
-              className="h-1.5" 
-              indicatorClassName={userProgress.is_passed ? "bg-emerald-500" : "bg-amber-500"}
+              className="h-1.5"
             />
           </div>
         )}
@@ -890,20 +892,23 @@ export function AssessmentCard({
         {showActions && (
           <div className="flex items-center gap-2 pt-1">
             <AssessmentEnrollButton
-  assessmentId={assessment.id}
-  isFree={!assessment.is_paid}
-  price={assessment.price}
-  currency={assessment.currency}
-  isStarted={isStarted}
-  hasActiveAttempt={hasActiveAttempt}
-  isCompleted={isCompleted}
-  maxAttempts={assessment.max_attempts}
-  attemptCount={attemptCount}
-  onStart={handleStartAssessment}
-  onContinue={handleContinueAssessment}
-  onRetry={handleRetryAssessment}
-  className="w-full"
-/>
+              assessmentId={assessment.id}
+              isFree={!assessment.is_paid}
+              price={assessment.price}
+              currency={assessment.currency}
+              isStarted={isStarted}
+              isInProgress={isInProgress}
+              isPassed={isPassed}
+              isPaid={isPaidAssessment}
+              hasPaid={!!hasPaid}
+              needsPayment={needsPayment}
+              onStart={handleStart}
+              onContinue={handleContinue}
+              onRetry={handleRetry}
+              onCheckout={() => onCheckout && onCheckout(assessment.id)}
+              isProcessing={isProcessing}
+              className="flex-1"
+            />
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
