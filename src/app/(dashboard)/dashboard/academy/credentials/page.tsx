@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Award,
+PrinterIcon,
   GraduationCap,
   Clock,
   CheckCircle2,
