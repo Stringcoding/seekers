@@ -114,7 +114,7 @@ import {
   ShoppingBag,
   ExternalLink,
   Mail,
-    MessageSquare,
+  MessageSquare,
   Globe,
   MapPin,
   Phone,
@@ -237,7 +237,6 @@ import {
   FolderCheck,
   FolderX,
   FolderClock,
-  
   FolderLock as FolderLockIcon2,
   FolderKey,
   FolderHeart,
@@ -295,68 +294,6 @@ import {
   ChevronRight as ChevronRightIcon,
   ExternalLink as ExternalLinkIcon2,
   Mail as MailIcon2,
-  Twitter as TwitterIcon2,
-  Linkedin as LinkedinIcon2,
-  Facebook as FacebookIcon2,
-  Instagram as InstagramIcon2,
-  Youtube as YoutubeIcon2,
-  Github as GithubIcon2,
-  MessageSquare as MessageSquareIcon2,
-  Globe as GlobeIcon2,
-  MapPin as MapPinIcon2,
-  Phone as PhoneIcon2,
-  User as UserIcon,
-  Settings as SettingsIcon2,
-  Bookmark as BookmarkIcon2,
-  Tag as TagIcon2,
-  SortAsc as SortAscIcon2,
-  SortDesc as SortDescIcon2,
-  Columns as ColumnsIcon2,
-  FileSpreadsheet as FileSpreadsheetIcon5,
-  Printer as PrinterIcon3,
-  Send as SendIcon2,
-  Archive as ArchiveIcon2,
-  Undo2 as Undo2Icon2,
-  Redo2 as Redo2Icon2,
-  ZoomIn as ZoomInIcon2,
-  ZoomOut as ZoomOutIcon2,
-  Maximize2 as Maximize2Icon2,
-  Minimize2 as Minimize2Icon2,
-  GripVertical as GripVerticalIcon2,
-  GripHorizontal as GripHorizontalIcon2,
-  AlignLeft as AlignLeftIcon2,
-  AlignCenter as AlignCenterIcon2,
-  AlignRight as AlignRightIcon2,
-  AlignJustify as AlignJustifyIcon2,
-  Bold as BoldIcon2,
-  Italic as ItalicIcon2,
-  Underline as UnderlineIcon2,
-  Strikethrough as StrikethroughIcon2,
-  List as ListIcon3,
-  ListOrdered as ListOrderedIcon2,
-  Quote as QuoteIcon2,
-  Code as CodeIcon3,
-  Link as LinkIcon3,
-  Image as ImageIcon5,
-  Video as VideoIcon4,
-  Music as MusicIcon4,
-  File as FileIcon2,
-  Folder as FolderIcon2,
-  FolderOpen as FolderOpenIcon2,
-  FolderPlus as FolderPlusIcon4,
-  FilePlus as FilePlusIcon2,
-  FileMinus as FileMinusIcon2,
-  FileCheck as FileCheckIcon5,
-  FileX as FileXIcon3,
-  FileSearch as FileSearchIcon3,
-  FileText as FileTextIcon4,
-  FileSpreadsheet as FileSpreadsheetIcon6,
-  Image as ImageIcon6,
-  Video as VideoIcon5,
-  Music as MusicIcon5,
-  FileArchive as FileArchiveIcon3,
-  FileKey as FileKeyIcon4,
-  FileLock as FileLockIcon4
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -443,7 +380,7 @@ interface Credential {
   purchase_id?: string;
   amount_paid?: number;
   currency?: string;
-  payment_status?: 'pending' | 'paid' | 'failed' | 'refunded';
+  payment_status?: 'pending' | 'paid' | 'failed' | 'refunded' | 'not_required';
 }
 
 interface Purchase {
@@ -522,6 +459,7 @@ const PAYMENT_STATUS_CONFIG = {
   pending: { label: 'Pending', icon: Clock, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
   failed: { label: 'Failed', icon: XCircle, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
   refunded: { label: 'Refunded', icon: ArrowUpRight, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
+  not_required: { label: 'Free', icon: Award, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
 };
 
 const SORT_OPTIONS = [
@@ -531,6 +469,15 @@ const SORT_OPTIONS = [
   { value: 'type', label: 'Type' },
   { value: 'price', label: 'Price' },
 ];
+
+const COLOR_CLASSES: Record<string, string> = {
+  primary: 'bg-primary/5 text-primary border-primary/20',
+  emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
+  amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
+  blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
+  purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
+  rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
+};
 
 // =============================================
 // UTILITY FUNCTIONS
@@ -551,16 +498,6 @@ const formatDate = (dateString: string) => {
     month: 'long',
     day: 'numeric',
   });
-};
-
-const getInitials = (name: string): string => {
-  if (!name) return '?';
-  return name
-    .split(' ')
-    .map(word => word[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
 };
 
 // =============================================
@@ -1294,20 +1231,20 @@ function MyCredentialsContent() {
 // SUB-COMPONENTS
 // =============================================
 
-function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
-    primary: 'bg-primary/5 text-primary border-primary/20',
-    emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
-    amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
-    blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
-    purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
-    rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
-  };
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: React.ElementType;
+  color: keyof typeof COLOR_CLASSES;
+}
+
+function StatCard({ label, value, icon: Icon, color = 'primary' }: StatCardProps) {
+  const colorClass = COLOR_CLASSES[color] || COLOR_CLASSES.primary;
 
   return (
     <Card className="p-3 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
       <div className="flex items-center gap-2">
-        <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center", colorClasses[color])}>
+        <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center", colorClass)}>
           <Icon className="h-3.5 w-3.5" />
         </div>
         <div className="min-w-0">
@@ -1332,6 +1269,8 @@ function CredentialGridItem({
   onViewPayment,
   copiedId,
 }: any) {
+  const StatusIcon = statusConfig.icon;
+
   return (
     <Card className="overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all group">
       <div className={cn(
@@ -1349,7 +1288,7 @@ function CredentialGridItem({
                 {typeConfig.emoji} {typeConfig.label}
               </Badge>
               <Badge className={cn('text-[10px] font-semibold border-0 ml-1', statusConfig.className)}>
-                <statusConfig.icon className="h-3 w-3 mr-1" />
+                <StatusIcon className="h-3 w-3 mr-1" />
                 {statusConfig.label}
               </Badge>
             </div>
@@ -1484,6 +1423,8 @@ function CredentialListItem({
   onViewPayment,
   copiedId,
 }: any) {
+  const StatusIcon = statusConfig.icon;
+
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
       <div className="flex flex-col md:flex-row gap-4 items-start md:items-center">
@@ -1499,7 +1440,7 @@ function CredentialListItem({
               {typeConfig.emoji} {typeConfig.label}
             </Badge>
             <Badge className={cn('text-[10px] font-semibold border-0', statusConfig.className)}>
-              <statusConfig.icon className="h-3 w-3 mr-1" />
+              <StatusIcon className="h-3 w-3 mr-1" />
               {statusConfig.label}
             </Badge>
             {isPaid && (
