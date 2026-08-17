@@ -4,10 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Twitter,
-  Linkedin,
-  Github,
-  Youtube,
+  
   Mail,
   Send,
   Heart,
@@ -103,6 +100,7 @@ import {
   ChevronLeft,
   ChevronRight as ChevronRightIcon
 } from 'lucide-react';
+import {FaGithub, FaYoutube,FaInstagram,FaFacebook,FaTwitter,FaLinkedin} from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -202,32 +200,32 @@ const SOCIAL_LINKS: SocialLink[] = [
   {
     label: 'Twitter',
     href: 'https://twitter.com/aiseeker',
-    icon: <TwitterIcon className="h-4 w-4" />,
+    icon: <FaTwitter className="h-4 w-4" />,
   },
   {
     label: 'LinkedIn',
     href: 'https://linkedin.com/company/aiseeker',
-    icon: <LinkedinIcon className="h-4 w-4" />,
+    icon: <FaLinkedin className="h-4 w-4" />,
   },
   {
     label: 'GitHub',
     href: 'https://github.com/aiseeker',
-    icon: <GithubIcon className="h-4 w-4" />,
+    icon: <FaGithub className="h-4 w-4" />,
   },
   {
     label: 'YouTube',
     href: 'https://youtube.com/@aiseeker',
-    icon: <YoutubeIcon className="h-4 w-4" />,
+    icon: <FaYoutube className="h-4 w-4" />,
   },
   {
     label: 'Instagram',
     href: 'https://instagram.com/aiseeker',
-    icon: <InstagramIcon className="h-4 w-4" />,
+    icon: <FaInstagram className="h-4 w-4" />,
   },
   {
     label: 'Facebook',
     href: 'https://facebook.com/aiseeker',
-    icon: <FacebookIcon className="h-4 w-4" />,
+    icon: <FaFacebook className="h-4 w-4" />,
   },
 ];
 
