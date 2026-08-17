@@ -690,12 +690,12 @@ function AdminCourseDetailContent() {
               <div className="flex flex-col md:flex-row gap-6">
                 <div className="relative h-40 md:h-auto md:w-48 flex-shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-primary/10 to-primary/5">
                   {course.cover_image_url || course.thumbnail_url ? (
-                    <img
-                      src={course.cover_image_url || course.thumbnail_url}
-                      alt={course.title}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
+  <img
+    src={course.cover_image_url ?? course.thumbnail_url ?? ''}
+    alt={course.title}
+    className="w-full h-full object-cover"
+  />
+) : (
                     <div className="w-full h-full flex items-center justify-center text-6xl">📚</div>
                   )}
                 </div>
