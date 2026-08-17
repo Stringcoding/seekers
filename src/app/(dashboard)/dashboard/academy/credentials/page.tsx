@@ -212,7 +212,7 @@ import {
   FolderTree,
   FileCode,
   FileJson,
-  FileMarkdown,
+  FileDown,
   FileSpreadsheet as FileSpreadsheetIcon4,
   FileText as FileTextIcon3,
   FileVideo,
