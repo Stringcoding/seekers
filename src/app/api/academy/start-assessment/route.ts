@@ -7,7 +7,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
-    const { data: session } = await supabase.auth.getSession();
+    const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
 
     if (!user) {
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
       .eq('resource_type', 'exam')
       .eq('resource_id', exam_id)
       .eq('is_active', true)
-      .single();
+      .maybeSingle();
 
     if (entitlementError || !entitlement) {
       return NextResponse.json(
@@ -85,11 +85,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Get questions
+    const questionCount = exam.question_count || 10;
     const { data: questions, error: questionsError } = await supabaseAdmin
       .from('academy_exam_questions')
       .select('id')
       .eq('status', 'published')
-      .limit(exam.question_count || 10);
+      .limit(questionCount);
 
     if (questionsError || !questions || questions.length === 0) {
       return NextResponse.json(
@@ -115,6 +116,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (attemptError) {
+      console.error('Error creating attempt:', attemptError);
       return NextResponse.json(
         { error: 'Failed to create attempt' },
         { status: 500 }
@@ -129,12 +131,17 @@ export async function POST(request: NextRequest) {
       points: 1,
     }));
 
-    await supabaseAdmin
+    const { error: insertQuestionsError } = await supabaseAdmin
       .from('academy_attempt_questions')
       .insert(attemptQuestions);
 
-    // Get question details
-    const { data: questionDetails } = await supabaseAdmin
+    if (insertQuestionsError) {
+      console.error('Error saving attempt questions:', insertQuestionsError);
+      // Don't fail, just log the error
+    }
+
+    // Get question details with options
+    const { data: questionDetails, error: questionDetailsError } = await supabaseAdmin
       .from('academy_exam_questions')
       .select(`
         id,
@@ -142,6 +149,9 @@ export async function POST(request: NextRequest) {
         question_type,
         difficulty,
         points,
+        explanation,
+        image_url,
+        video_url,
         academy_question_options (
           id,
           option_key,
@@ -150,7 +160,12 @@ export async function POST(request: NextRequest) {
         )
       `)
       .in('id', questions.map(q => q.id))
-      .eq('status', 'published');
+      .eq('status', 'published')
+      .order('id');
+
+    if (questionDetailsError) {
+      console.error('Error fetching question details:', questionDetailsError);
+    }
 
     // Update entitlement usage
     await supabaseAdmin
@@ -161,13 +176,26 @@ export async function POST(request: NextRequest) {
       })
       .eq('id', entitlement.id);
 
+    // Format questions for response
+    const formattedQuestions = questionDetails?.map((q: any) => ({
+      id: q.id,
+      question_text: q.question_text,
+      question_type: q.question_type,
+      difficulty: q.difficulty,
+      points: q.points,
+      explanation: q.explanation,
+      image_url: q.image_url,
+      video_url: q.video_url,
+      options: q.academy_question_options || [],
+    })) || [];
+
     return NextResponse.json({
       success: true,
       attempt_id: attempt.id,
       expires_at: expiresAt.toISOString(),
       duration_minutes: exam.duration_minutes,
       total_questions: questions.length,
-      questions: questionDetails,
+      questions: formattedQuestions,
       is_resume: false,
     });
 
