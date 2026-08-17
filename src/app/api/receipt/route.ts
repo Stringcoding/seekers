@@ -8,7 +8,7 @@ import { generateInvoicePDF, buildInvoiceData } from '@/lib/invoice';
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
-    const { data: session } = await supabase.auth.getSession();
+    const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
 
     if (!user) {
@@ -46,12 +46,20 @@ export async function GET(request: NextRequest) {
       `)
       .eq('id', purchaseId)
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
     if (purchaseError || !purchase) {
       return NextResponse.json(
         { error: 'Purchase not found' },
         { status: 404 }
+      );
+    }
+
+    // Check if purchase status is completed
+    if (purchase.status !== 'completed') {
+      return NextResponse.json(
+        { error: 'Receipt only available for completed purchases' },
+        { status: 400 }
       );
     }
 
@@ -95,3 +103,10 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+// =============================================
+// ROUTE CONFIG
+// =============================================
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
