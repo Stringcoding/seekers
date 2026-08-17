@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Target,
   Search,
+XCircle,
   X,
   Loader2,
   Share2,
