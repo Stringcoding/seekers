@@ -1069,24 +1069,27 @@ function AdminCourseDetailContent() {
     </div>
   );
 }
-
 // =============================================
 // SUB-COMPONENTS
 // =============================================
 
+const COLOR_CLASSES: Record<string, string> = {
+  primary: 'bg-primary/5 text-primary border-primary/20',
+  emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
+  amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
+  blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
+  purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
+  rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
+  muted: 'bg-muted/5 text-muted-foreground border-border/20',
+};
+
 function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  const colorClasses = {
-    primary: 'bg-primary/5 text-primary border-primary/20',
-    emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
-    amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
-    blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
-    purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
-  };
+  const colorClass = COLOR_CLASSES[color] || COLOR_CLASSES.primary;
 
   return (
     <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
       <div className="flex items-center gap-3">
-        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClasses[color])}>
+        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClass)}>
           <Icon className="h-4 w-4" />
         </div>
         <div>
@@ -1097,7 +1100,6 @@ function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
     </Card>
   );
 }
-
 function ModuleCard({ module, courseId, onRefresh }: any) {
   const router = useRouter();
   const supabase = createClient();
