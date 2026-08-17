@@ -211,7 +211,7 @@ import {
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/providers/auth-provider';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@/providers/theme-provider';
 
 // =============================================
 // TYPES
