@@ -79,9 +79,8 @@ export async function POST(request: NextRequest) {
         await handleSubscriptionPastDue(data);
         break;
 
-      case WEBHOOK_EVENTS.SUBSCRIPTION_RESUMED:
-        await handleSubscriptionResumed(data);
-        break;
+      // ❌ REMOVED: SUBSCRIPTION_RESUMED doesn't exist
+      // Instead, subscription resume triggers SUBSCRIPTION_UPDATED
 
       default:
         console.log(`⚠️ Unhandled webhook event: ${eventName}`);
@@ -147,7 +146,7 @@ async function handleOrderCreated(data: any) {
     .from('academy_purchases')
     .select('id')
     .eq('transaction_reference', orderId)
-    .single();
+    .maybeSingle();
 
   if (existingPurchase) {
     console.log(`✅ Purchase already processed: ${orderId}`);
@@ -259,7 +258,7 @@ async function handleOrderRefunded(data: any) {
     .from('academy_purchases')
     .select('user_id, product_id')
     .eq('transaction_reference', orderId)
-    .single();
+    .maybeSingle();
 
   if (purchase) {
     // Deactivate entitlement
@@ -318,7 +317,7 @@ async function handleSubscriptionCreated(data: any) {
     .from('academy_purchases')
     .select('user_id, product_id, metadata')
     .eq('transaction_reference', orderId)
-    .single();
+    .maybeSingle();
 
   if (!purchase) {
     console.error(`❌ No purchase found for order: ${orderId}`);
@@ -335,7 +334,7 @@ async function handleSubscriptionCreated(data: any) {
       .from('academy_subscription_plans')
       .select('id, max_assessments_per_month, max_courses_per_month, name')
       .eq('id', planId)
-      .single();
+      .maybeSingle();
 
     if (plan) {
       planDetails = plan;
@@ -349,7 +348,7 @@ async function handleSubscriptionCreated(data: any) {
       .from('academy_products')
       .select('resource_type, resource_id')
       .eq('id', purchase.product_id)
-      .single();
+      .maybeSingle();
 
     planDetails = {
       id: planId || 'default',
@@ -364,7 +363,7 @@ async function handleSubscriptionCreated(data: any) {
     .from('academy_subscriptions')
     .select('id')
     .eq('payment_provider_subscription_id', subscriptionId)
-    .single();
+    .maybeSingle();
 
   if (existingSubscription) {
     console.log(`✅ Subscription already exists: ${subscriptionId}`);
@@ -404,6 +403,7 @@ async function handleSubscriptionCreated(data: any) {
 
 /**
  * Handle SUBSCRIPTION_UPDATED event
+ * This also handles subscription resumed (status changes to active)
  */
 async function handleSubscriptionUpdated(data: any) {
   const subscription = data.attributes;
@@ -413,6 +413,18 @@ async function handleSubscriptionUpdated(data: any) {
   const status = subscription.status || 'active';
   const endsAt = subscription.ends_at || null;
   const cancelledAt = subscription.cancelled_at || null;
+
+  // Check if this is a resume (status changed from cancelled/paused to active)
+  const { data: existingSub } = await supabaseAdmin
+    .from('academy_subscriptions')
+    .select('status')
+    .eq('payment_provider_subscription_id', subscriptionId)
+    .maybeSingle();
+
+  if (existingSub && existingSub.status !== 'active' && status === 'active') {
+    console.log(`🔄 Subscription resumed: ${subscriptionId}`);
+    // Handle subscription resume logic here if needed
+  }
 
   await supabaseAdmin
     .from('academy_subscriptions')
@@ -467,24 +479,6 @@ async function handleSubscriptionPastDue(data: any) {
     .from('academy_subscriptions')
     .update({
       status: 'past_due',
-      updated_at: new Date().toISOString(),
-    })
-    .eq('payment_provider_subscription_id', subscriptionId);
-}
-
-/**
- * Handle SUBSCRIPTION_RESUMED event
- */
-async function handleSubscriptionResumed(data: any) {
-  const subscriptionId = data.id;
-  const subscription = data.attributes;
-  console.log(`🔄 Processing subscription resumed: ${subscriptionId}`);
-
-  await supabaseAdmin
-    .from('academy_subscriptions')
-    .update({
-      status: 'active',
-      expires_at: subscription.ends_at || null,
       updated_at: new Date().toISOString(),
     })
     .eq('payment_provider_subscription_id', subscriptionId);
@@ -594,7 +588,7 @@ async function sendPaymentEmails(
       .from('profiles')
       .select('full_name, email')
       .eq('id', userId)
-      .single();
+      .maybeSingle();
 
     if (!profile) {
       console.error('❌ User profile not found for email notifications');
@@ -688,7 +682,7 @@ async function sendSubscriptionEmail(
       .from('profiles')
       .select('full_name, email')
       .eq('id', userId)
-      .single();
+      .maybeSingle();
 
     if (!profile || !profile.email) {
       console.error('❌ User profile not found for subscription email');
@@ -785,7 +779,7 @@ async function createEnrollment(
     .select('id')
     .eq('user_id', userId)
     .eq('course_id', courseId)
-    .single();
+    .maybeSingle();
 
   if (existing) {
     console.log(`✅ User already enrolled in course: ${courseId}`);
@@ -858,3 +852,10 @@ export async function OPTIONS() {
     },
   });
 }
+
+// =============================================
+// ROUTE CONFIG
+// =============================================
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
