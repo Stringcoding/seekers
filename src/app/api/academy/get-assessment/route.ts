@@ -11,7 +11,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
-    const { data: session } = await supabase.auth.getSession();
+    const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
 
     if (!user) {
