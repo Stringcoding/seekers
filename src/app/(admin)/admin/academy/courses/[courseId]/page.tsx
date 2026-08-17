@@ -1051,7 +1051,7 @@ function AdminCourseDetailContent() {
                 <>
                   {course.status === 'archived' ? (
                     <>
-                      <Unarchive className="h-4 w-4" />
+                      <Archive className="h-4 w-4" />
                       Restore Course
                     </>
                   ) : (
