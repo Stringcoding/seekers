@@ -1,8 +1,12 @@
 // src/lib/utils/country/index.ts
 
+// ✅ Re-export getInitials from the main utils
+export { getInitials } from '@/lib/utils';
+
 import { COUNTRIES, SUPPORTED_COUNTRIES, POPULAR_COUNTRY_CODES } from '@/lib/constants/countries';
 import { Country } from '@/types/country';
 
+// ...
 // ============================================================
 // COUNTRY HELPERS
 // ============================================================
