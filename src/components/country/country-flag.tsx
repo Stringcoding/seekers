@@ -1,34 +1,50 @@
+'use client';
+
 import React from 'react';
-''
 
 interface CountryFlagProps {
   className?: string;
-  children?: React.ReactNode;\n  countryCode: string;
+  children?: React.ReactNode;
+  countryCode: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
-export const CountryFlag: React.FC<CountryFlagProps> = ({ 
-  className = '', 
+const sizeMap: Record<NonNullable<CountryFlagProps['size']>, string> = {
+  sm: 'text-sm',
+  md: 'text-base',
+  lg: 'text-2xl',
+  xl: 'text-4xl',
+};
+
+const countryCodeToFlag = (countryCode: string): string => {
+  const code = countryCode.trim().toUpperCase();
+
+  if (!/^[A-Z]{2}$/.test(code)) {
+    return '🌍';
+  }
+
+  return String.fromCodePoint(
+    ...code.split('').map((char) => 127397 + char.charCodeAt(0))
+  );
+};
+
+export const CountryFlag: React.FC<CountryFlagProps> = ({
+  className = '',
   children,
-  ...props 
+  countryCode,
+  size = 'md',
 }) => {
-  return (
-    <div className={`${className}`} {...props}>
-      
-  const sizeMap = {
-    sm: 'text-sm',
-    md: 'text-base',
-    lg: 'text-2xl',
-    xl: 'text-4xl'
-  };
+  const flag = countryCodeToFlag(countryCode);
 
   return (
-    <span className={`${sizeMap[size || 'md']}`}>
-      🇳🇬
-    </span>
-  );
+    <span
+      className={`${sizeMap[size]} ${className}`}
+      role="img"
+      aria-label={`${countryCode.toUpperCase()} country flag`}
+    >
+      {flag}
       {children}
-    </div>
+    </span>
   );
 };
 
