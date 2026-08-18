@@ -548,24 +548,16 @@ export function CourseCard({
     course.thumbnail_url ??
     undefined;
 
-  const handleEnroll = (
-    e: React.MouseEvent<HTMLButtonElement>,
-  ) => {
-    e.stopPropagation();
+  // ✅ FIXED: Removed the event parameter since onEnroll expects no arguments
+  const handleEnroll = () => {
     onEnroll?.(course.id);
   };
 
-  const handleContinue = (
-    e: React.MouseEvent<HTMLButtonElement>,
-  ) => {
-    e.stopPropagation();
+  const handleContinue = () => {
     onContinue?.(course.slug);
   };
 
-  const handleCheckout = (
-    e: React.MouseEvent<HTMLButtonElement>,
-  ) => {
-    e.stopPropagation();
+  const handleCheckout = () => {
     onCheckout?.(course.id);
   };
 
