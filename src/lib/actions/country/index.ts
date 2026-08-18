@@ -30,20 +30,12 @@ export {
   setCountryPreference,
 } from './set-country-preference';
 
-export type {
-  SetCountryPreferenceResult,
-} from './set-country-preference';
-
 // ------------------------------------------------------------
 // Clear Country Preference
 // ------------------------------------------------------------
 
 export {
   clearCountryPreference,
-} from './clear-country-preference';
-
-export type {
-  ClearCountryPreferenceResult,
 } from './clear-country-preference';
 
 // ------------------------------------------------------------
