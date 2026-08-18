@@ -1,4 +1,4 @@
-// src/app/(public)/academy/[course-slug]/learn/page.tsx
+Create the function in the file (formatCurrency) which is please with the full code. Why you leave every other things untouched. // src/app/(public)/academy/[course-slug]/learn/page.tsx
 
 'use client';
 
@@ -78,32 +78,7 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-
-// =============================================
-// DATE HELPER FUNCTIONS
-// =============================================
-
-function formatDate(date: Date | string | null | undefined, format: 'short' | 'long' = 'short'): string {
-  if (!date) return 'N/A';
-  
-  const d = typeof date === 'string' ? new Date(date) : date;
-  
-  if (isNaN(d.getTime())) return 'Invalid Date';
-  
-  if (format === 'short') {
-    return d.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  }
-  
-  return d.toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+import { formatDate } from '@/lib/utils';
 
 // =============================================
 // TYPES
