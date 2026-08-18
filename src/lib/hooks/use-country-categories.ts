@@ -31,23 +31,21 @@ export function useCountryCategories(
 
         if (cancelled) return;
 
-        const mappedCategories: CountryCategory[] = result.map((category) => ({
-          id: category.id,
-          slug: category.slug,
-          name: category.name,
-          icon: category.icon,
+        // ✅ Handle both array and object responses
+        const dataArray = Array.isArray(result) ? result : (result as any)?.categories || [];
+
+        const mappedCategories: CountryCategory[] = dataArray.map((category: any) => ({
+          id: category.id || category.category_id || '',
+          slug: category.slug || '',
+          name: category.name || '',
+          icon: category.icon || '',
           description: category.description ?? null,
-
-          // Required by Category
           parent_id: category.parent_id ?? null,
-          created_at: category.created_at,
-
-          is_active: category.is_active,
-          is_featured: category.is_featured,
-          sort_order: category.sort_order,
-
-          // Country-specific statistic
-          jobCount: category.job_count ?? 0,
+          created_at: category.created_at || new Date().toISOString(),
+          is_active: category.is_active ?? true,
+          is_featured: category.is_featured ?? false,
+          sort_order: category.sort_order ?? 0,
+          jobCount: category.job_count ?? category.count ?? 0,
         }));
 
         setCategories(mappedCategories);
