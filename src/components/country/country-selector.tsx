@@ -1,160 +1,131 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Globe, MapPin, Check, Search, X } from 'lucide-react';
-import { cn } from '@/lib/utils/cn';
+import { useState } from 'react';
+import { Globe, MapPin, Save } from 'lucide-react';
+import { CountrySelector } from './country-selector';
 import { useCountry } from '@/providers/country-provider';
-import { formatCountryDisplay, getPopularCountries, searchCountries } from '@/lib/utils/country';
-import { COUNTRIES } from '@/lib/constants/countries';
-import { CountryDropdown } from './country-dropdown';
 
-interface CountrySelectorProps {
+interface CountrySettingsProps {
   className?: string;
-  variant?: 'default' | 'compact' | 'full';
+  children?: React.ReactNode;
 }
 
-export const CountrySelector: React.FC<CountrySelectorProps> = ({
+export const CountrySettings = ({
   className = '',
-  variant = 'default',
-}) => {
+  children,
+}: CountrySettingsProps) => {
   const {
     selectedCountry,
-    selectedCountryName,
-    selectedCountryFlag,
     isWorldwide,
-    detectedCountry,
     setCountry,
     setWorldwide,
-    isLoading
   } = useCountry();
 
-  const [isOpen, setIsOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [worldwideDefault, setWorldwideDefault] = useState(isWorldwide);
 
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node) &&
-        buttonRef.current &&
-        !buttonRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-        setSearchQuery('');
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Close on escape key
-  useEffect(() => {
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsOpen(false);
-        setSearchQuery('');
-      }
-    };
-
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, []);
-
-  const handleSelect = (countryCode: string) => {
+  const handleCountryChange = (countryCode: string) => {
     if (countryCode === 'WW') {
       setWorldwide();
     } else {
       setCountry(countryCode);
     }
-    setIsOpen(false);
-    setSearchQuery('');
   };
 
-  const toggleDropdown = () => {
-    setIsOpen(!isOpen);
-    if (!isOpen) {
-      setSearchQuery('');
+  const handleWorldwideChange = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const checked = event.target.checked;
+
+    setWorldwideDefault(checked);
+
+    if (checked) {
+      setWorldwide();
+    } else if (selectedCountry) {
+      setCountry(selectedCountry);
     }
   };
 
-  // Get display text
-  const getDisplayText = () => {
-    if (isWorldwide) return 'Worldwide';
-    return selectedCountryName || 'Select Country';
+  const handleSave = () => {
+    // Country state is already managed by CountryProvider.
+    // Keep this handler available for future persistence logic.
+    if (worldwideDefault) {
+      setWorldwide();
+    } else if (selectedCountry) {
+      setCountry(selectedCountry);
+    }
   };
 
-  const getDisplayFlag = () => {
-    if (isWorldwide) return '🌍';
-    return selectedCountryFlag || '🌍';
-  };
-
-  // Compact variant (for mobile)
-  if (variant === 'compact') {
-    return (
-      <button
-        ref={buttonRef}
-        onClick={toggleDropdown}
-        className={cn(
-          'flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all hover:bg-muted/60',
-          className
-        )}
-        aria-label="Select country"
-      >
-        <span className="text-base">{getDisplayFlag()}</span>
-        <span className="max-w-[60px] truncate">{getDisplayText()}</span>
-        <ChevronDown className={cn(
-          'h-3.5 w-3.5 text-muted-foreground transition-transform duration-200',
-          isOpen && 'rotate-180'
-        )} />
-      </button>
-    );
-  }
-
-  // Full variant (desktop)
   return (
-    <div className={cn('relative', className)}>
-      <button
-        ref={buttonRef}
-        onClick={toggleDropdown}
-        className={cn(
-          'flex items-center gap-2 rounded-xl border border-border/60 bg-background px-3 py-2 text-sm font-bold transition-all hover:border-primary/40 hover:bg-primary/5 focus:outline-none focus:ring-2 focus:ring-primary/20',
-          isOpen && 'border-primary/40 bg-primary/5 ring-2 ring-primary/20'
-        )}
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
-      >
-        <span className="text-base">{getDisplayFlag()}</span>
-        <span className="hidden sm:inline">{getDisplayText()}</span>
-        <span className="sm:hidden text-xs">{getDisplayText().substring(0, 3)}</span>
-        {isLoading && (
-          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        )}
-        <ChevronDown className={cn(
-          'h-4 w-4 text-muted-foreground transition-transform duration-200',
-          isOpen && 'rotate-180'
-        )} />
-      </button>
+    <div className={`rounded-2xl border border-border/60 bg-card p-6 ${className}`}>
+      <div className="flex items-start gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+          <Globe className="h-5 w-5 text-primary" />
+        </div>
 
-      {/* Dropdown */}
-      <CountryDropdown
-        isOpen={isOpen}
-        onClose={() => {
-          setIsOpen(false);
-          setSearchQuery('');
-        }}
-        selectedCountry={selectedCountry}
-        isWorldwide={isWorldwide}
-        detectedCountry={detectedCountry}
-        onSelect={handleSelect}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-      />
+        <div>
+          <h3 className="text-lg font-black">Country Settings</h3>
+
+          <p className="text-sm text-muted-foreground">
+            Set your preferred job browsing country.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-6 space-y-5">
+        {/* Preferred Country */}
+        <div className="space-y-2">
+          <label
+            htmlFor="preferred-country"
+            className="flex items-center gap-2 text-sm font-bold"
+          >
+            <MapPin className="h-4 w-4 text-muted-foreground" />
+            Preferred Country
+          </label>
+
+          <CountrySelector
+            className="w-full"
+            variant="full"
+          />
+        </div>
+
+        {/* Worldwide */}
+        <div className="flex items-start gap-3 rounded-xl border border-border/50 bg-muted/20 p-4">
+          <input
+            id="worldwide-default"
+            type="checkbox"
+            checked={worldwideDefault}
+            onChange={handleWorldwideChange}
+            className="mt-0.5 h-4 w-4 rounded border-border/60 text-primary focus:ring-primary/20"
+          />
+
+          <div>
+            <label
+              htmlFor="worldwide-default"
+              className="cursor-pointer text-sm font-bold"
+            >
+              Include worldwide jobs by default
+            </label>
+
+            <p className="mt-1 text-xs text-muted-foreground">
+              Show jobs from your selected country and worldwide opportunities.
+            </p>
+          </div>
+        </div>
+
+        {/* Save */}
+        <button
+          type="button"
+          onClick={handleSave}
+          className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground shadow-sm shadow-primary/20 transition-all hover:shadow-md"
+        >
+          <Save className="h-4 w-4" />
+          Save Preferences
+        </button>
+
+        {children}
+      </div>
     </div>
   );
 };
 
-export default CountrySelector;
+export default CountrySettings;
