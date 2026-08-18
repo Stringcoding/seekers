@@ -233,10 +233,12 @@ PRODUCTION JOB FEED - SAFE WITH ERROR HANDLING
 async function JobFeed({
   searchParams,
   newJobsToday,
+  countryCode,
   countryName,
 }: {
   searchParams?: PageProps['searchParams'];
   newJobsToday: number;
+  countryCode: string;
   countryName: string;
 }) {
   const params = (await searchParams) || {};
@@ -299,11 +301,11 @@ async function JobFeed({
     // Worldwide jobs are always included.
     // ============================================================
 
-    const effectiveCountry = currentCountry || userCountryCode;
+    const effectiveCountry = currentCountry || countryCode;
 
-   if (countryCode && countryCode !== 'WW') {
+if (effectiveCountry && effectiveCountry !== 'WW') {
   jobsQuery = jobsQuery.or(
-    `countries.cs.{${countryCode}},is_worldwide.eq.true`,
+    `countries.cs.{${effectiveCountry}},is_worldwide.eq.true`,
   );
 }
 
