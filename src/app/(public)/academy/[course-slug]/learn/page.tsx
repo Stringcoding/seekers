@@ -78,8 +78,7 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { formatDistanceToNow, format } from '@/lib/utils';
-
+import { format } from '@/lib/utils';
 // =============================================
 // TYPES
 // =============================================
