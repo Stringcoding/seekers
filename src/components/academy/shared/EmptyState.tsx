@@ -63,7 +63,7 @@ import {
   FileX,
   FileSearch,
   FileText as FileTextIcon,
-  FileSpreadsheet,
+  
   Image as ImageIcon2,
   Video as VideoIcon,
   Music as MusicIcon,
@@ -147,7 +147,6 @@ import {
   FileX as FileXIcon,
   FileSearch as FileSearchIcon,
   FileText as FileTextIcon2,
-  FileSpreadsheet as FileSpreadsheetIcon2,
   Image as ImageIcon4,
   Video as VideoIcon3,
   Music as MusicIcon3,
