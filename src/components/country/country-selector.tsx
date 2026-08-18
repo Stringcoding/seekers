@@ -180,7 +180,7 @@ export function CountrySelector({
             setIsOpen(false);
             setSearchQuery('');
           }}
-          selectedCountry={selectedCountry}
+          selectedCountry={selectedCountry || ''}
           isWorldwide={isWorldwide}
           detectedCountry={detectedCountry}
           onSelect={handleSelect}
@@ -262,7 +262,7 @@ export function CountrySelector({
           setIsOpen(false);
           setSearchQuery('');
         }}
-        selectedCountry={selectedCountry}
+        selectedCountry={selectedCountry || ''}
         isWorldwide={isWorldwide}
         detectedCountry={detectedCountry}
         onSelect={handleSelect}
