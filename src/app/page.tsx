@@ -586,14 +586,14 @@ if (effectiveCountry && effectiveCountry !== 'WW') {
           </Link>
 
           <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">
-            AI opportunities available in{' '}
-            {userCountryName(countryCode)}
-            {newJobsToday > 0 && (
-              <span className="ml-2 font-extrabold text-emerald-500">
-                • {newJobsToday} new today
-              </span>
-            )}
-          </p>
+  AI opportunities available in{' '}
+  {userCountryName}
+  {newJobsToday > 0 && (
+    <span className="ml-2 font-extrabold text-emerald-500">
+      • {newJobsToday} new today
+    </span>
+  )}
+</p>
         </div>
 
         {/* Sort */}
