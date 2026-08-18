@@ -164,6 +164,14 @@ export function getCountryDisplay(code: string): string {
   return `${country.flag} ${country.name}`;
 }
 
+// src/lib/utils/index.ts
+
+// ... other imports
+
+// ✅ Make sure formatDate is exported
+export { formatDate, formatDateShort, formatDateLong } from './date-utils';
+// or export * from './date-utils';
+
 /**
  * Get country display name with flag and code
  */
