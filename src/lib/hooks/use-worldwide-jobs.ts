@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react';
 import { getWorldwideJobs } from '@/lib/actions/jobs/get-worldwide-jobs';
-import { Job } from '@/types/job';
+import { WorldwideJob } from '@/types/job';  // ✅ Import WorldwideJob
 
-// ✅ Add this type
-type SortOption = 'featured' | 'latest' | 'salary';
-
+// ✅ Use WorldwideJob type
 interface UseWorldwideJobsOptions {
   limit?: number;
   category?: string;
-  sort?: SortOption;  // ✅ Use the specific type
+  sort?: 'featured' | 'latest' | 'salary';
 }
 
 interface UseWorldwideJobsResult {
-  jobs: Job[];
+  jobs: WorldwideJob[];  // ✅ Changed from Job[] to WorldwideJob[]
   total: number;
   isLoading: boolean;
   error: Error | null;
@@ -21,9 +19,9 @@ interface UseWorldwideJobsResult {
 }
 
 export function useWorldwideJobs(
-  options?: UseWorldwideJobsOptions  // ✅ Use the typed options
+  options?: UseWorldwideJobsOptions
 ): UseWorldwideJobsResult {
-  const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobs, setJobs] = useState<WorldwideJob[]>([]);  // ✅ Changed from Job[] to WorldwideJob[]
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -36,7 +34,7 @@ export function useWorldwideJobs(
         limit: options?.limit || 4,
         page: reset ? 1 : page,
         category: options?.category,
-        sort: options?.sort,  // ✅ Now type-safe
+        sort: options?.sort,
       });
 
       setJobs(reset ? result.jobs : [...jobs, ...result.jobs]);
