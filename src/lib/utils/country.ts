@@ -184,7 +184,7 @@ export function isValidCountry(code: string): boolean {
 export function isCountrySupported(code: string): boolean {
   if (!code) return false;
   if (code === WORLDWIDE_CODE) return true;
-  return SUPPORTED_COUNTRY_CODES.includes(code);
+  return SUPPORTED_COUNTRIES.includes(code);
 }
 
 /**
@@ -194,7 +194,7 @@ export function isCountrySupported(code: string): boolean {
 export function isCountryPopular(code: string): boolean {
   if (!code) return false;
   if (code === WORLDWIDE_CODE) return true;
-  return POPULAR_COUNTRY_CODES.includes(code);
+  return POPULAR_COUNTRIES.includes(code);
 }
 
 /**
