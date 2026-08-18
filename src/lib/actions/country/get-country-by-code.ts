@@ -21,7 +21,7 @@ export interface GetCountryByCodeResult {
 }
 
 // ============================================================
-// HELPERS
+// INTERNAL HELPER
 // ============================================================
 
 function normalizeCountry(
@@ -31,7 +31,10 @@ function normalizeCountry(
     code: country.code,
     name: country.name,
     flag: country.flag,
-    region: 'region' in country ? country.region : undefined,
+    region:
+      'region' in country
+        ? String(country.region)
+        : undefined,
     isWorldwide: country.code === 'WW',
   };
 }
@@ -62,7 +65,7 @@ export async function getCountryByCode(
       return {
         success: false,
         country: null,
-        error: `Country with code "${code}" was not found`,
+        error: `Country "${code}" was not found`,
       };
     }
 
@@ -71,7 +74,7 @@ export async function getCountryByCode(
       country: normalizeCountry(country),
     };
   } catch (error) {
-    console.error('Error getting country by code:', error);
+    console.error('getCountryByCode error:', error);
 
     return {
       success: false,
@@ -85,7 +88,7 @@ export async function getCountryByCode(
 }
 
 // ============================================================
-// GET COUNTRY BY CODE WITH META
+// GET COUNTRY WITH METADATA
 // ============================================================
 
 export async function getCountryByCodeWithMeta(
@@ -109,7 +112,7 @@ export async function getCountryByCodeWithMeta(
     return normalizeCountry(country);
   } catch (error) {
     console.error(
-      'Error getting country by code with metadata:',
+      'getCountryByCodeWithMeta error:',
       error
     );
 
@@ -132,10 +135,15 @@ export async function validateCountryCode(
     }
 
     return COUNTRIES.some(
-      (country) => country.code.toUpperCase() === code
+      (country) =>
+        country.code.toUpperCase() === code
     );
   } catch (error) {
-    console.error('Error validating country code:', error);
+    console.error(
+      'validateCountryCode error:',
+      error
+    );
+
     return false;
   }
 }
