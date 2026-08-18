@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react';
 import { getWorldwideJobs } from '@/lib/actions/jobs/get-worldwide-jobs';
 import { Job } from '@/types/job';
 
+// ✅ Add this type
+type SortOption = 'featured' | 'latest' | 'salary';
+
+interface UseWorldwideJobsOptions {
+  limit?: number;
+  category?: string;
+  sort?: SortOption;  // ✅ Use the specific type
+}
+
 interface UseWorldwideJobsResult {
   jobs: Job[];
   total: number;
@@ -12,7 +21,7 @@ interface UseWorldwideJobsResult {
 }
 
 export function useWorldwideJobs(
-  options?: { limit?: number; category?: string; sort?: string }
+  options?: UseWorldwideJobsOptions  // ✅ Use the typed options
 ): UseWorldwideJobsResult {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [total, setTotal] = useState(0);
@@ -27,7 +36,7 @@ export function useWorldwideJobs(
         limit: options?.limit || 4,
         page: reset ? 1 : page,
         category: options?.category,
-        sort: options?.sort,
+        sort: options?.sort,  // ✅ Now type-safe
       });
 
       setJobs(reset ? result.jobs : [...jobs, ...result.jobs]);
