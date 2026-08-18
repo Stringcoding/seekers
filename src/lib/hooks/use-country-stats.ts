@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { getCountryStats } from '@/lib/actions/stats/get-country-stats';
-import { CountryStats } from '@/types/country-stats';
+
+// ✅ Use the return type directly
+type CountryStats = Awaited<ReturnType<typeof getCountryStats>>;
 
 interface UseCountryStatsResult {
   stats: CountryStats | null;
