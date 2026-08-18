@@ -23,6 +23,8 @@ export {
   endOfMonth,
 } from './date-utils';
 
+export { format } from 'date-fns';
+
 // ============================================================
 // CURRENCY UTILITIES
 // ============================================================
