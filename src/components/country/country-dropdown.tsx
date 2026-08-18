@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useEffect } from 'react';
-import { Search, X, Check, Globe, MapPin } from 'lucide-react';
+import { Search, X, Check, Globe, Badge, MapPin } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { formatCountryDisplay, getPopularCountries, searchCountries } from '@/lib/utils/country';
 import { COUNTRIES, WORLDWIDE_CODE, DEFAULT_COUNTRY } from '@/lib/constants/countries';
