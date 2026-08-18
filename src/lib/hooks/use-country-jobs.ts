@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react';
 import { getJobsForCountry } from '@/lib/actions/jobs/get-jobs-for-country';
 import { Job } from '@/types/job';
 
+// ✅ Add this type
+type SortOption = 'featured' | 'latest' | 'salary';
+
+interface UseCountryJobsOptions {
+  limit?: number;
+  category?: string;
+  sort?: SortOption;  // ✅ Use the specific type
+}
+
 interface UseCountryJobsResult {
   jobs: Job[];
   total: number;
@@ -13,7 +22,7 @@ interface UseCountryJobsResult {
 
 export function useCountryJobs(
   countryCode: string,
-  options?: { limit?: number; category?: string; sort?: string }
+  options?: UseCountryJobsOptions  // ✅ Use the typed options
 ): UseCountryJobsResult {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [total, setTotal] = useState(0);
@@ -29,7 +38,7 @@ export function useCountryJobs(
         limit: options?.limit || 8,
         page: reset ? 1 : page,
         category: options?.category,
-        sort: options?.sort,
+        sort: options?.sort,  // ✅ Now type-safe
       });
 
       setJobs(reset ? result.jobs : [...jobs, ...result.jobs]);
