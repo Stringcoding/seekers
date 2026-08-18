@@ -2,10 +2,6 @@
 // COUNTRY ACTIONS - EXPORTS
 // ============================================================
 
-// ------------------------------------------------------------
-// Detected Country
-// ------------------------------------------------------------
-
 export {
   getDetectedCountry,
 } from './get-detected-country';
@@ -14,33 +10,37 @@ export type {
   DetectedCountry,
 } from './get-detected-country';
 
-// ------------------------------------------------------------
-// Country Preference
-// ------------------------------------------------------------
+// ============================================================
+// COUNTRY PREFERENCE
+// ============================================================
 
 export {
   getCountryPreference,
 } from './get-country-preference';
 
-// ------------------------------------------------------------
-// Set Country Preference
-// ------------------------------------------------------------
+export type {
+  CountryPreference,
+} from './get-country-preference';
+
+// ============================================================
+// SET COUNTRY PREFERENCE
+// ============================================================
 
 export {
   setCountryPreference,
 } from './set-country-preference';
 
-// ------------------------------------------------------------
-// Clear Country Preference
-// ------------------------------------------------------------
+// ============================================================
+// CLEAR COUNTRY PREFERENCE
+// ============================================================
 
 export {
   clearCountryPreference,
 } from './clear-country-preference';
 
-// ------------------------------------------------------------
-// Supported Countries
-// ------------------------------------------------------------
+// ============================================================
+// SUPPORTED COUNTRIES
+// ============================================================
 
 export {
   getSupportedCountries,
@@ -50,12 +50,14 @@ export {
 } from './get-supported-countries';
 
 export type {
+  SupportedCountry,
+  CountryWithMeta,
   GetSupportedCountriesResult,
 } from './get-supported-countries';
 
-// ------------------------------------------------------------
-// Country By Code
-// ------------------------------------------------------------
+// ============================================================
+// COUNTRY BY CODE
+// ============================================================
 
 export {
   getCountryByCode,
@@ -64,12 +66,13 @@ export {
 } from './get-country-by-code';
 
 export type {
+  CountryByCode,
   GetCountryByCodeResult,
 } from './get-country-by-code';
 
-// ------------------------------------------------------------
-// Country Stats
-// ------------------------------------------------------------
+// ============================================================
+// COUNTRY STATISTICS
+// ============================================================
 
 export {
   getCountryStats,
