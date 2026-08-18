@@ -1519,6 +1519,7 @@ export default async function HomePage({ searchParams }: PageProps) {
   searchParams={searchParams}
   newJobsToday={stats.new_jobs_today}
   countryCode={userCountryCode}
+  countryName={userCountryName}  // ✅ Add this
 />
               </Suspense>
             </div>
