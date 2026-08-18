@@ -1,5 +1,3 @@
-Create the function in the file (formatCurrency) which is please with the full code. Why you leave every other things untouched. // src/app/(public)/academy/[course-slug]/learn/page.tsx
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
