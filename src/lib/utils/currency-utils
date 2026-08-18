@@ -1,0 +1,275 @@
+/**
+ * Currency formatting utilities for AI Seeker.
+ *
+ * Supports Nigerian Naira (NGN) by default, as well as
+ * other currencies through Intl.NumberFormat.
+ */
+
+// ============================================================
+// TYPES
+// ============================================================
+
+export interface FormatCurrencyOptions {
+  currency?: string;
+  locale?: string;
+  minimumFractionDigits?: number;
+  maximumFractionDigits?: number;
+  currencyDisplay?: 'symbol' | 'narrowSymbol' | 'code' | 'name';
+}
+
+// ============================================================
+// MAIN CURRENCY FORMATTER
+// ============================================================
+
+/**
+ * Format a number as currency.
+ *
+ * @example
+ * formatCurrency(5000)
+ * // "₦5,000"
+ *
+ * formatCurrency(5000, 'USD')
+ * // "$5,000"
+ *
+ * formatCurrency(5000, 'GBP')
+ * // "£5,000"
+ */
+export function formatCurrency(
+  amount: number | null | undefined,
+  currency = 'NGN',
+  locale = 'en-NG'
+): string {
+  if (
+    amount === null ||
+    amount === undefined ||
+    !Number.isFinite(amount)
+  ) {
+    return currency === 'NGN' ? '₦0' : '0';
+  }
+
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+// ============================================================
+// OPTIONS VERSION
+// ============================================================
+
+/**
+ * Format currency with custom formatting options.
+ *
+ * @example
+ * formatCurrencyAdvanced(5000, {
+ *   currency: 'NGN',
+ *   locale: 'en-NG',
+ *   minimumFractionDigits: 2,
+ * });
+ */
+export function formatCurrencyAdvanced(
+  amount: number | null | undefined,
+  options: FormatCurrencyOptions = {}
+): string {
+  const {
+    currency = 'NGN',
+    locale = 'en-NG',
+    minimumFractionDigits = 0,
+    maximumFractionDigits = 2,
+    currencyDisplay = 'symbol',
+  } = options;
+
+  if (
+    amount === null ||
+    amount === undefined ||
+    !Number.isFinite(amount)
+  ) {
+    return currency === 'NGN' ? '₦0' : '0';
+  }
+
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    currencyDisplay,
+    minimumFractionDigits,
+    maximumFractionDigits,
+  }).format(amount);
+}
+
+// ============================================================
+// NIGERIAN NAIRA
+// ============================================================
+
+/**
+ * Format Nigerian Naira.
+ *
+ * @example
+ * formatNaira(5000)
+ * // "₦5,000"
+ */
+export function formatNaira(
+  amount: number | null | undefined
+): string {
+  return formatCurrency(amount, 'NGN', 'en-NG');
+}
+
+// ============================================================
+// US DOLLAR
+// ============================================================
+
+/**
+ * Format US Dollars.
+ *
+ * @example
+ * formatUSD(5000)
+ * // "$5,000"
+ */
+export function formatUSD(
+  amount: number | null | undefined
+): string {
+  return formatCurrency(amount, 'USD', 'en-US');
+}
+
+// ============================================================
+// EURO
+// ============================================================
+
+/**
+ * Format Euros.
+ *
+ * @example
+ * formatEUR(5000)
+ * // "€5,000"
+ */
+export function formatEUR(
+  amount: number | null | undefined
+): string {
+  return formatCurrency(amount, 'EUR', 'en-IE');
+}
+
+// ============================================================
+// BRITISH POUND
+// ============================================================
+
+/**
+ * Format British Pounds.
+ *
+ * @example
+ * formatGBP(5000)
+ * // "£5,000"
+ */
+export function formatGBP(
+  amount: number | null | undefined
+): string {
+  return formatCurrency(amount, 'GBP', 'en-GB');
+}
+
+// ============================================================
+// COMPACT CURRENCY
+// ============================================================
+
+/**
+ * Format large currency values in compact notation.
+ *
+ * @example
+ * formatCurrencyCompact(1000)
+ * // "₦1K"
+ *
+ * formatCurrencyCompact(1000000)
+ * // "₦1M"
+ */
+export function formatCurrencyCompact(
+  amount: number | null | undefined,
+  currency = 'NGN',
+  locale = 'en-NG'
+): string {
+  if (
+    amount === null ||
+    amount === undefined ||
+    !Number.isFinite(amount)
+  ) {
+    return currency === 'NGN' ? '₦0' : '0';
+  }
+
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(amount);
+}
+
+// ============================================================
+// CURRENCY SYMBOL
+// ============================================================
+
+/**
+ * Get the symbol for a currency.
+ *
+ * @example
+ * getCurrencySymbol('NGN')
+ * // "₦"
+ *
+ * getCurrencySymbol('USD')
+ * // "$"
+ */
+export function getCurrencySymbol(
+  currency = 'NGN',
+  locale = 'en-NG'
+): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  })
+    .formatToParts(0)
+    .find((part) => part.type === 'currency')?.value ?? currency;
+}
+
+// ============================================================
+// RAW NUMBER FORMAT
+// ============================================================
+
+/**
+ * Format a number without a currency symbol.
+ *
+ * @example
+ * formatNumber(5000)
+ * // "5,000"
+ */
+export function formatNumber(
+  amount: number | null | undefined,
+  locale = 'en-NG'
+): string {
+  if (
+    amount === null ||
+    amount === undefined ||
+    !Number.isFinite(amount)
+  ) {
+    return '0';
+  }
+
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+// ============================================================
+// EXPORT OBJECT
+// ============================================================
+
+export default {
+  formatCurrency,
+  formatCurrencyAdvanced,
+  formatNaira,
+  formatUSD,
+  formatEUR,
+  formatGBP,
+  formatCurrencyCompact,
+  getCurrencySymbol,
+  formatNumber,
+};
