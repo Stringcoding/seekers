@@ -59,7 +59,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 // ✅ FIX 1: Removed unused formatDistanceToNow import
-import { format } from '@/lib/utils';
+import { format } from 'date-fns';
 // ✅ FIX 2: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
