@@ -233,11 +233,11 @@ PRODUCTION JOB FEED - SAFE WITH ERROR HANDLING
 async function JobFeed({
   searchParams,
   newJobsToday,
-  countryCode,
+  countryName,
 }: {
   searchParams?: PageProps['searchParams'];
   newJobsToday: number;
-  countryCode: string;
+  countryName: string;
 }) {
   const params = (await searchParams) || {};
 
