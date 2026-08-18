@@ -234,13 +234,15 @@ async function JobFeed({
   searchParams,
   newJobsToday,
   countryCode,
-  countryName,
+  countryName,  // ✅ Add this
 }: {
   searchParams?: PageProps['searchParams'];
   newJobsToday: number;
   countryCode: string;
-  countryName: string;
+  countryName: string;  // ✅ Add this
 }) {
+  // ... rest of the component
+
   const params = (await searchParams) || {};
 
   const currentCategory = params.category || '';
@@ -585,9 +587,9 @@ if (effectiveCountry && effectiveCountry !== 'WW') {
             </Badge>
           </Link>
 
-          <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">
+         <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">
   AI opportunities available in{' '}
-  {userCountryName}
+  {countryName}
   {newJobsToday > 0 && (
     <span className="ml-2 font-extrabold text-emerald-500">
       • {newJobsToday} new today
