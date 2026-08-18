@@ -22,10 +22,6 @@ export {
   getCountryPreference,
 } from './get-country-preference';
 
-export type {
-  CountryPreference,
-} from './get-country-preference';
-
 // ------------------------------------------------------------
 // Set Country Preference
 // ------------------------------------------------------------
