@@ -233,9 +233,11 @@ PRODUCTION JOB FEED - SAFE WITH ERROR HANDLING
 async function JobFeed({
   searchParams,
   newJobsToday,
+  countryCode,
 }: {
   searchParams?: PageProps['searchParams'];
   newJobsToday: number;
+  countryCode: string;
 }) {
   const params = (await searchParams) || {};
 
@@ -247,11 +249,11 @@ async function JobFeed({
   const currentCountry = params.country || '';
 
   const parsedPage = Number.parseInt(params.page || '1', 10);
-  const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const currentPage =
+    Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
   const supabase = await createClient();
 
-  // ✅ SAFE: Wrap everything in try-catch
   let jobsList: any[] = [];
   let totalFilteredJobs = 0;
 
@@ -273,6 +275,9 @@ async function JobFeed({
           is_featured,
           is_urgent,
           posted_at,
+          countries,
+          is_worldwide,
+          description,
           companies (
             name,
             slug,
@@ -284,6 +289,27 @@ async function JobFeed({
       )
       .eq('is_active', true)
       .eq('status', 'published');
+
+    // ============================================================
+    // COUNTRY-AWARE FILTER
+    //
+    // If a manual country exists in the URL, use it.
+    // Otherwise use the detected/saved user country.
+    //
+    // Worldwide jobs are always included.
+    // ============================================================
+
+    const effectiveCountry = currentCountry || countryCode;
+
+    if (effectiveCountry && effectiveCountry !== 'WW') {
+      jobsQuery = jobsQuery.or(
+        `countries.cs.{${effectiveCountry}},is_worldwide.eq.true`,
+      );
+    }
+
+    // ============================================================
+    // CATEGORY FILTER
+    // ============================================================
 
     if (currentCategory) {
       const { data: matchedCategory } = await supabase
@@ -298,40 +324,91 @@ async function JobFeed({
           .select('job_id')
           .eq('category_id', matchedCategory.id);
 
-        const jobIds = categoryJobs?.map((job) => job.job_id).filter(Boolean) || [];
+        const jobIds =
+          categoryJobs?.map((job) => job.job_id).filter(Boolean) || [];
 
         if (jobIds.length > 0) {
           jobsQuery = jobsQuery.in('id', jobIds);
         } else {
-          jobsQuery = jobsQuery.eq('id', '00000000-0000-0000-0000-000000000000');
+          jobsQuery = jobsQuery.eq(
+            'id',
+            '00000000-0000-0000-0000-000000000000',
+          );
         }
       } else {
-        jobsQuery = jobsQuery.eq('id', '00000000-0000-0000-0000-000000000000');
+        jobsQuery = jobsQuery.eq(
+          'id',
+          '00000000-0000-0000-0000-000000000000',
+        );
       }
     }
+
+    // ============================================================
+    // EMPLOYMENT TYPE FILTER
+    // ============================================================
 
     if (currentType) {
       jobsQuery = jobsQuery.eq('employment_type', currentType);
     }
 
+    // ============================================================
+    // REMOTE FILTER
+    // ============================================================
+
+    if (currentRemote === 'true') {
+      jobsQuery = jobsQuery.eq('is_remote', true);
+    }
+
+    // ============================================================
+    // SEARCH FILTER
+    // ============================================================
+
     if (currentQuery.trim()) {
-      const safeQuery = currentQuery.trim().replace(/[%_]/g, '').replace(/,/g, ' ').slice(0, 100);
+      const safeQuery = currentQuery
+        .trim()
+        .replace(/[%_]/g, '')
+        .replace(/,/g, ' ')
+        .slice(0, 100);
+
       if (safeQuery) {
-        jobsQuery = jobsQuery.or(`title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%`);
+        jobsQuery = jobsQuery.or(
+          `title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%`,
+        );
       }
     }
 
+    // ============================================================
+    // SORTING
+    // ============================================================
+
     if (currentSort === 'latest') {
-      jobsQuery = jobsQuery.order('posted_at', { ascending: false });
+      jobsQuery = jobsQuery.order('posted_at', {
+        ascending: false,
+      });
     } else if (currentSort === 'salary') {
-      jobsQuery = jobsQuery.order('salary_max', { ascending: false, nullsFirst: false });
+      jobsQuery = jobsQuery.order('salary_max', {
+        ascending: false,
+        nullsFirst: false,
+      });
     } else {
-      jobsQuery = jobsQuery.order('is_featured', { ascending: false }).order('posted_at', { ascending: false });
+      jobsQuery = jobsQuery
+        .order('is_featured', {
+          ascending: false,
+        })
+        .order('posted_at', {
+          ascending: false,
+        });
     }
 
+    // ============================================================
+    // PAGINATION
+    // ============================================================
+
     const ITEMS_PER_PAGE = 7;
+
     const from = (currentPage - 1) * ITEMS_PER_PAGE;
     const to = from + ITEMS_PER_PAGE - 1;
+
     jobsQuery = jobsQuery.range(from, to);
 
     const { data, count, error } = await jobsQuery;
@@ -346,39 +423,89 @@ async function JobFeed({
     console.error('❌ JobFeed error:', error);
   }
 
-  const totalPages = Math.ceil((totalFilteredJobs || 0) / 7);
+  const ITEMS_PER_PAGE = 7;
+  const totalPages = Math.ceil(
+    (totalFilteredJobs || 0) / ITEMS_PER_PAGE,
+  );
+
+  // ============================================================
+  // URL BUILDER
+  // ============================================================
 
   const buildUrl = (overrideParams: Record<string, string>) => {
     const urlParams = new URLSearchParams();
-    if (currentCategory) urlParams.set('category', currentCategory);
-    if (currentType) urlParams.set('type', currentType);
-    if (currentQuery) urlParams.set('q', currentQuery);
-    if (currentSort) urlParams.set('sort', currentSort);
-    if (currentRemote) urlParams.set('remote', currentRemote);
-    if (currentCountry) urlParams.set('country', currentCountry);
+
+    if (currentCategory) {
+      urlParams.set('category', currentCategory);
+    }
+
+    if (currentType) {
+      urlParams.set('type', currentType);
+    }
+
+    if (currentQuery) {
+      urlParams.set('q', currentQuery);
+    }
+
+    if (currentSort) {
+      urlParams.set('sort', currentSort);
+    }
+
+    if (currentRemote) {
+      urlParams.set('remote', currentRemote);
+    }
+
+    if (currentCountry) {
+      urlParams.set('country', currentCountry);
+    }
 
     Object.entries(overrideParams).forEach(([key, value]) => {
-      if (value) urlParams.set(key, value);
-      else urlParams.delete(key);
+      if (value) {
+        urlParams.set(key, value);
+      } else {
+        urlParams.delete(key);
+      }
     });
 
     const query = urlParams.toString();
+
     return query ? `/?${query}` : '/';
   };
+
+  // ============================================================
+  // TRANSFORM JOB FOR JOB CARD
+  // ============================================================
 
   const transformJobForCard = (job: any) => {
     const salaryMin = job.salary_min;
     const salaryMax = job.salary_max;
+
     const salaryCurrency = job.salary_currency || '$';
-    const salaryType = job.salary_type as 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task' | undefined;
+
+    const salaryType = job.salary_type as
+      | 'hourly'
+      | 'yearly'
+      | 'monthly'
+      | 'per-project'
+      | 'per-task'
+      | undefined;
 
     let salaryDisplay = 'Competitive';
-    if (salaryMin && salaryMax) {
-      salaryDisplay = `${salaryCurrency}${salaryMin.toLocaleString()} - ${salaryCurrency}${salaryMax.toLocaleString()}`;
-    } else if (salaryMin) {
-      salaryDisplay = `${salaryCurrency}${salaryMin.toLocaleString()}+`;
-    } else if (salaryMax) {
-      salaryDisplay = `Up to ${salaryCurrency}${salaryMax.toLocaleString()}`;
+
+    if (salaryMin != null && salaryMax != null) {
+      salaryDisplay = `${salaryCurrency}${Number(
+        salaryMin,
+      ).toLocaleString()} - ${salaryCurrency}${Number(
+        salaryMax,
+      ).toLocaleString()}`;
+    } else if (salaryMin != null) {
+      salaryDisplay = `${salaryCurrency}${Number(
+        salaryMin,
+      ).toLocaleString()}+`;
+    } else if (salaryMax != null) {
+      salaryDisplay = `Up to ${salaryCurrency}${Number(
+        salaryMax,
+      ).toLocaleString()}`;
     }
 
     if (salaryType) {
@@ -390,47 +517,84 @@ async function JobFeed({
       id: job.id,
       title: job.title,
       slug: job.slug,
+
       company: job.companies?.name || 'Partner Company',
+
       companyLogo: job.companies?.logo_url || undefined,
+
       companyVerified: job.companies?.is_verified || false,
+
       location: job.location || 'Remote',
+
       salary: salaryDisplay,
+
       salaryMin: salaryMin || undefined,
+
       salaryMax: salaryMax || undefined,
-      salaryCurrency: salaryCurrency,
-      salaryType: salaryType,
+
+      salaryCurrency,
+
+      salaryType,
+
       postedAt: job.posted_at,
+
       postedTime: formatPostedDate(job.posted_at),
-      type: job.employment_type as 'contract' | 'full-time' | 'one-time-gig' | 'part-time' | 'freelance',
+
+      type: job.employment_type as
+        | 'contract'
+        | 'full-time'
+        | 'one-time-gig'
+        | 'part-time'
+        | 'freelance',
+
       category: ['AI Training'],
+
       isFeatured: job.is_featured || false,
+
       isRemote: job.is_remote || false,
+
       isUrgent: job.is_urgent || false,
+
       experienceLevel: undefined,
     };
   };
 
-  const transformedJobs = jobsList?.map(transformJobForCard) || [];
+  const transformedJobs =
+    jobsList.map(transformJobForCard);
 
   return (
     <div>
+      {/* ========================================================
+          HEADER
+      ======================================================== */}
+
       <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between lg:mb-5 lg:items-center">
         <div>
-          <Link href="/jobs" className="group inline-flex items-center gap-2">
+          <Link
+            href="/jobs"
+            className="group inline-flex items-center gap-2"
+          >
             <h2 className="text-lg font-black tracking-tight text-foreground sm:text-xl lg:text-2xl">
               All Active Jobs
             </h2>
+
             <Badge className="rounded-lg border-primary/15 bg-primary/10 px-2.5 py-0.5 text-xs font-extrabold text-primary transition-colors group-hover:bg-primary/20">
               {totalFilteredJobs || 0}
             </Badge>
           </Link>
+
           <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">
-            All verified AI opportunities across the platform
+            AI opportunities available in{' '}
+            {effectiveCountryName(countryCode)}
             {newJobsToday > 0 && (
-              <span className="ml-2 font-extrabold text-emerald-500">• {newJobsToday} new today</span>
+              <span className="ml-2 font-extrabold text-emerald-500">
+                • {newJobsToday} new today
+              </span>
             )}
           </p>
         </div>
+
+        {/* Sort */}
 
         <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-card p-1 lg:rounded-2xl lg:p-1.5">
           {[
@@ -440,7 +604,10 @@ async function JobFeed({
           ].map(([value, label]) => (
             <Link
               key={value}
-              href={buildUrl({ sort: value, page: '1' })}
+              href={buildUrl({
+                sort: value,
+                page: '1',
+              })}
               className={cn(
                 'rounded-lg px-3 py-1.5 text-xs font-extrabold transition-all sm:px-3.5 sm:text-xs lg:rounded-xl lg:px-4 lg:py-2',
                 currentSort === value
@@ -453,6 +620,10 @@ async function JobFeed({
           ))}
         </div>
       </div>
+
+      {/* ========================================================
+          JOBS
+      ======================================================== */}
 
       {transformedJobs.length > 0 ? (
         <div className="space-y-3.5 lg:space-y-4">
@@ -471,33 +642,63 @@ async function JobFeed({
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <Search className="h-6 w-6" />
           </div>
-          <h3 className="text-lg font-black text-foreground">No matching jobs</h3>
+
+          <h3 className="text-lg font-black text-foreground">
+            No matching jobs
+          </h3>
+
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-  Find AI training, evaluation, data annotation and expert opportunities from leading platforms.
-</p>
-          <Link href="/" className="mt-6 inline-flex">
-            <Button variant="outline" size="sm" className="rounded-xl text-xs font-bold sm:text-sm">
+            Find AI training, evaluation, data annotation and expert
+            opportunities from leading platforms.
+          </p>
+
+          <Link
+            href="/"
+            className="mt-6 inline-flex"
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-xl text-xs font-bold sm:text-sm"
+            >
               Reset filters
             </Button>
           </Link>
         </div>
       )}
 
+      {/* ========================================================
+          PAGINATION
+      ======================================================== */}
+
       {totalPages > 1 && (
         <div className="mt-6 flex flex-col gap-4 border-t border-border/50 pt-6 sm:flex-row sm:items-center sm:justify-between lg:mt-8 lg:pt-7">
           <p className="text-xs font-medium text-muted-foreground sm:text-sm">
             Showing{' '}
             <span className="font-extrabold text-foreground">
-              {Math.min((currentPage - 1) * 7 + 1, totalFilteredJobs || 0)}–
-              {Math.min(currentPage * 7, totalFilteredJobs || 0)}
+              {Math.min(
+                (currentPage - 1) * ITEMS_PER_PAGE + 1,
+                totalFilteredJobs || 0,
+              )}
+              –
+              {Math.min(
+                currentPage * ITEMS_PER_PAGE,
+                totalFilteredJobs || 0,
+              )}
             </span>{' '}
             of{' '}
-            <span className="font-extrabold text-foreground">{totalFilteredJobs || 0}</span>
+            <span className="font-extrabold text-foreground">
+              {totalFilteredJobs || 0}
+            </span>
           </p>
 
           <div className="flex items-center gap-2">
             <Link
-              href={buildUrl({ page: String(Math.max(1, currentPage - 1)) })}
+              href={buildUrl({
+                page: String(
+                  Math.max(1, currentPage - 1),
+                ),
+              })}
               className={cn(
                 'rounded-lg border px-3.5 py-2 text-xs font-bold transition-all',
                 currentPage <= 1
@@ -508,36 +709,55 @@ async function JobFeed({
               Previous
             </Link>
 
-            {Array.from({ length: Math.min(5, totalPages) }, (_, index) => {
-              let pageNumber: number;
-              if (totalPages <= 5) {
-                pageNumber = index + 1;
-              } else if (currentPage <= 3) {
-                pageNumber = index + 1;
-              } else if (currentPage >= totalPages - 2) {
-                pageNumber = totalPages - 4 + index;
-              } else {
-                pageNumber = currentPage - 2 + index;
-              }
+            {Array.from(
+              {
+                length: Math.min(5, totalPages),
+              },
+              (_, index) => {
+                let pageNumber: number;
 
-              return (
-                <Link
-                  key={pageNumber}
-                  href={buildUrl({ page: String(pageNumber) })}
-                  className={cn(
-                    'flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-black transition-all',
-                    currentPage === pageNumber
-                      ? 'border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                      : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5',
-                  )}
-                >
-                  {pageNumber}
-                </Link>
-              );
-            })}
+                if (totalPages <= 5) {
+                  pageNumber = index + 1;
+                } else if (currentPage <= 3) {
+                  pageNumber = index + 1;
+                } else if (
+                  currentPage >= totalPages - 2
+                ) {
+                  pageNumber =
+                    totalPages - 4 + index;
+                } else {
+                  pageNumber =
+                    currentPage - 2 + index;
+                }
+
+                return (
+                  <Link
+                    key={pageNumber}
+                    href={buildUrl({
+                      page: String(pageNumber),
+                    })}
+                    className={cn(
+                      'flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-black transition-all',
+                      currentPage === pageNumber
+                        ? 'border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/20'
+                        : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5',
+                    )}
+                  >
+                    {pageNumber}
+                  </Link>
+                );
+              },
+            )}
 
             <Link
-              href={buildUrl({ page: String(Math.min(totalPages, currentPage + 1)) })}
+              href={buildUrl({
+                page: String(
+                  Math.min(
+                    totalPages,
+                    currentPage + 1,
+                  ),
+                ),
+              })}
               className={cn(
                 'rounded-lg border px-3.5 py-2 text-xs font-bold transition-all',
                 currentPage >= totalPages
@@ -553,7 +773,6 @@ async function JobFeed({
     </div>
   );
 }
-
 /* ============================================================
 MAIN HOMEPAGE - RESTRUCTURED
 ============================================================ */
