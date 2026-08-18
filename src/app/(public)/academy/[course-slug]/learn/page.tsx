@@ -78,7 +78,8 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { format } from '@/lib/utils';
+import { formatDate } from '@/lib/utils';
+
 // =============================================
 // TYPES
 // =============================================
@@ -863,7 +864,7 @@ export default function LearnPage() {
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/30 p-2 rounded-lg">
                     <Calendar className="h-3.5 w-3.5" />
                     <span>
-                      Access until {format(new Date(enrollment.expires_at), 'MMM d, yyyy')}
+                      Access until {formatDate(enrollment.expires_at, 'short')}
                     </span>
                   </div>
                 )}
@@ -910,7 +911,7 @@ export default function LearnPage() {
             </div>
             <div>
               <p className="font-bold text-lg">{course.title}</p>
-              <p className="text-sm text-muted-foreground">Completed on {format(new Date(), 'MMMM d, yyyy')}</p>
+              <p className="text-sm text-muted-foreground">Completed on {formatDate(new Date(), 'long')}</p>
             </div>
             <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <CheckCircle2 className="h-4 w-4 text-emerald-500" />
