@@ -8,26 +8,75 @@ interface UseCountryCategoriesResult {
   error: Error | null;
 }
 
-export function useCountryCategories(countryCode: string): UseCountryCategoriesResult {
-  const [categories, setCategories] = useState<(Category & { jobCount: number })[]>([]);
+export function useCountryCategories(
+  countryCode: string,
+): UseCountryCategoriesResult {
+  const [categories, setCategories] = useState<
+    (Category & { jobCount: number })[]
+  >([]);
+
   const [isLoading, setIsLoading] = useState(true);
+
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchCategories = async () => {
       setIsLoading(true);
+      setError(null);
+
       try {
-        const result = await getCountryCategoryStats(countryCode);
-        setCategories(result);
-        setError(null);
+        const result = await getCountryCategoryStats(
+          countryCode,
+        );
+
+        if (cancelled) return;
+
+        const normalizedCategories: (
+          Category & { jobCount: number }
+        )[] = result.map((item) => ({
+          id: item.category_id,
+          slug: item.slug,
+          name: item.name,
+          icon: item.icon,
+          description: item.description,
+          is_active: item.is_active,
+          is_featured: item.is_featured,
+          sort_order: item.sort_order,
+          jobCount: item.job_count,
+        }));
+
+        setCategories(normalizedCategories);
       } catch (err) {
-        setError(err instanceof Error ? err : new Error('Failed to fetch categories'));
+        if (cancelled) return;
+
+        setError(
+          err instanceof Error
+            ? err
+            : new Error(
+                'Failed to fetch categories',
+              ),
+        );
+
+        setCategories([]);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     };
 
-    fetchCategories();
+    if (countryCode) {
+      fetchCategories();
+    } else {
+      setCategories([]);
+      setIsLoading(false);
+    }
+
+    return () => {
+      cancelled = true;
+    };
   }, [countryCode]);
 
   return {
