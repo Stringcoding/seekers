@@ -36,10 +36,62 @@ export {
 } from './currency-utils';
 
 // ============================================================
+// STRING UTILITIES
+// ============================================================
+
+export {
+  getInitials,
+  slugify,
+  truncate,
+  capitalize,
+  capitalizeFirst,
+  toTitleCase,
+  toSentenceCase,
+  isEmpty,
+  isValidEmail,
+  isValidUrl,
+  getDomain,
+  generateRandomString,
+  generateId,
+  randomColor,
+  getFileExtension,
+  formatFileSize,
+  maskString,
+  pluralize,
+} from './string-utils';
+
+// ============================================================
+// NUMBER UTILITIES
+// ============================================================
+
+export {
+  formatNumber,
+  formatPercentage,
+  toOrdinal,
+  clamp,
+  randomBetween,
+  randomFloat,
+  isEven,
+  isOdd,
+  isInteger,
+  isNumber,
+  getPercentage,
+  formatDistance,
+  toFixed,
+  padNumber,
+  average,
+  sum,
+  min,
+  max,
+  round,
+  compactNumber,
+  toUnitString,
+} from './number-utils';
+
+// ============================================================
 // COUNTRY UTILITIES
 // ============================================================
 
-// ✅ Import from the actual file path, not from the index
 export {
   getCountryByCode,
   getCountryName,
@@ -64,9 +116,7 @@ export {
 } from './country/index';
 
 // ============================================================
-// OTHER UTILITIES
+// CLASS NAME UTILITIES
 // ============================================================
 
 export { cn } from './cn';
-export { getInitials, slugify, truncate, capitalize } from './string-utils';
-export { formatNumber, formatPercentage, formatFileSize, getFileExtension } from './number-utils';
