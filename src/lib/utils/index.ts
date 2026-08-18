@@ -39,6 +39,7 @@ export {
 // COUNTRY UTILITIES
 // ============================================================
 
+// ✅ Import from the actual file path, not from the index
 export {
   getCountryByCode,
   getCountryName,
@@ -60,14 +61,12 @@ export {
   searchCountries,
   getCountryDisplay,
   getCountryDisplayWithCode,
-} from './country';
+} from './country/index';
 
 // ============================================================
 // OTHER UTILITIES
 // ============================================================
 
-// Keep your existing utilities here.
-// Example:
-//
-// export { cn } from './cn';
-// export { getInitials } from './...';
+export { cn } from './cn';
+export { getInitials, slugify, truncate, capitalize } from './string-utils';
+export { formatNumber, formatPercentage, formatFileSize, getFileExtension } from './number-utils';
