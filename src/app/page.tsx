@@ -299,7 +299,7 @@ async function JobFeed({
     // Worldwide jobs are always included.
     // ============================================================
 
-    const effectiveCountry = currentCountry || countryCode;
+    const effectiveCountry = currentCountry || userCountryCode;
 
    if (countryCode && countryCode !== 'WW') {
   jobsQuery = jobsQuery.or(
