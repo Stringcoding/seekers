@@ -22,3 +22,4 @@ export interface Language {
   language: string;
   fluency: 'basic' | 'conversational' | 'fluent' | 'native';
 }
+
