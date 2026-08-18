@@ -23,6 +23,7 @@ export interface InvoiceData {
   taxRate: number;
   discount: number;
   discountType?: 'percentage' | 'fixed';
+  discountRate?: number;  // ✅ Added
   total: number;
   currency: string;
   paymentMethod: string;
@@ -257,7 +258,10 @@ export async function generateInvoicePDF(data: InvoiceData): Promise<Blob> {
 
   // Discount
   if (data.discount > 0) {
-    text(`Discount${data.discountType === 'percentage' ? ` (${data.discountRate}%)` : ''}`, totalX, y);
+    const discountLabel = data.discountType === 'percentage' && data.discountRate
+      ? `Discount (${data.discountRate}%)`
+      : 'Discount';
+    text(discountLabel, totalX, y);
     text(`-${data.currency} ${data.discount.toFixed(2)}`, pageWidth - margin, y, 'right');
     y += 6;
   }
@@ -505,7 +509,7 @@ export function generateInvoiceHTML(data: InvoiceData): string {
           ` : ''}
           ${data.discount > 0 ? `
           <div class="totals-row">
-            <span>Discount${data.discountType === 'percentage' ? ` (${data.discountRate}%)` : ''}</span>
+            <span>${data.discountType === 'percentage' && data.discountRate ? `Discount (${data.discountRate}%)` : 'Discount'}</span>
             <span>-${data.currency} ${data.discount.toFixed(2)}</span>
           </div>
           ` : ''}
@@ -568,6 +572,7 @@ export function buildInvoiceData(params: {
   const taxRate = 0; // No tax for now, adjust as needed
   const tax = subtotal * taxRate;
   const discount = 0;
+  const discountRate = 0; // ✅ Added
   const total = subtotal + tax - discount;
 
   return {
@@ -589,6 +594,8 @@ export function buildInvoiceData(params: {
     tax,
     taxRate: taxRate * 100,
     discount,
+    discountType: 'percentage', // ✅ Added
+    discountRate, // ✅ Added
     total,
     currency: purchase.currency || 'USD',
     paymentMethod: 'Credit Card / Lemon Squeezy',
