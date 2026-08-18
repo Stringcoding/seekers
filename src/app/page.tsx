@@ -301,11 +301,11 @@ async function JobFeed({
 
     const effectiveCountry = currentCountry || countryCode;
 
-    if (effectiveCountry && effectiveCountry !== 'WW') {
-      jobsQuery = jobsQuery.or(
-        `countries.cs.{${effectiveCountry}},is_worldwide.eq.true`,
-      );
-    }
+   if (countryCode && countryCode !== 'WW') {
+  jobsQuery = jobsQuery.or(
+    `countries.cs.{${countryCode}},is_worldwide.eq.true`,
+  );
+}
 
     // ============================================================
     // CATEGORY FILTER
