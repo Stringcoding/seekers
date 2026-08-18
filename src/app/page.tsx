@@ -1511,7 +1511,11 @@ export default async function HomePage({ searchParams }: PageProps) {
             {/* Feed */}
             <div className="min-w-0">
               <Suspense fallback={<JobFeedSkeleton />}>
-                <JobFeed searchParams={searchParams} newJobsToday={stats.new_jobs_today} />
+               <JobFeed
+  searchParams={searchParams}
+  newJobsToday={stats.new_jobs_today}
+  countryCode={userCountryCode}
+/>
               </Suspense>
             </div>
 
