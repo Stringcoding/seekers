@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react';
 import { getCountryCategoryStats } from '@/lib/actions/stats/get-country-stats';
 import { Category } from '@/types/category';
 
+type CountryCategory = Category & {
+  jobCount: number;
+};
+
 interface UseCountryCategoriesResult {
-  categories: (Category & { jobCount: number })[];
+  categories: CountryCategory[];
   isLoading: boolean;
   error: Error | null;
 }
@@ -11,12 +15,8 @@ interface UseCountryCategoriesResult {
 export function useCountryCategories(
   countryCode: string,
 ): UseCountryCategoriesResult {
-  const [categories, setCategories] = useState<
-    (Category & { jobCount: number })[]
-  >([]);
-
+  const [categories, setCategories] = useState<CountryCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
@@ -27,39 +27,38 @@ export function useCountryCategories(
       setError(null);
 
       try {
-        const result = await getCountryCategoryStats(
-          countryCode,
-        );
+        const result = await getCountryCategoryStats(countryCode);
 
         if (cancelled) return;
 
-        const normalizedCategories: (
-          Category & { jobCount: number }
-        )[] = result.map((item) => ({
-          id: item.category_id,
-          slug: item.slug,
-          name: item.name,
-          icon: item.icon,
-          description: item.description,
-          is_active: item.is_active,
-          is_featured: item.is_featured,
-          sort_order: item.sort_order,
-          jobCount: item.job_count,
+        const mappedCategories: CountryCategory[] = result.map((category) => ({
+          id: category.id,
+          slug: category.slug,
+          name: category.name,
+          icon: category.icon,
+          description: category.description ?? null,
+
+          // Required by Category
+          parent_id: category.parent_id ?? null,
+          created_at: category.created_at,
+
+          is_active: category.is_active,
+          is_featured: category.is_featured,
+          sort_order: category.sort_order,
+
+          // Country-specific statistic
+          jobCount: category.job_count ?? 0,
         }));
 
-        setCategories(normalizedCategories);
+        setCategories(mappedCategories);
       } catch (err) {
         if (cancelled) return;
 
         setError(
           err instanceof Error
             ? err
-            : new Error(
-                'Failed to fetch categories',
-              ),
+            : new Error('Failed to fetch categories'),
         );
-
-        setCategories([]);
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -67,12 +66,7 @@ export function useCountryCategories(
       }
     };
 
-    if (countryCode) {
-      fetchCategories();
-    } else {
-      setCategories([]);
-      setIsLoading(false);
-    }
+    fetchCategories();
 
     return () => {
       cancelled = true;
