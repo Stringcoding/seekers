@@ -1,7 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useCountry } from '@/providers/country-provider';
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Globe,
   ChevronDown,
@@ -10,21 +14,31 @@ import {
   X,
   Sparkles,
 } from 'lucide-react';
+
+import { useCountry } from '@/providers/country-provider';
 import { cn } from '@/lib/utils/cn';
 
 // ============================================================
 // TYPES
 // ============================================================
 
-export interface CountrySelectorProps {
+type Country = {
+  code: string;
+  name: string;
+  flag: string;
+  region: string;
+};
+
+type CountrySelectorProps = {
   variant?: 'default' | 'compact';
-}
+  className?: string;
+};
 
 // ============================================================
 // COUNTRY DATA
 // ============================================================
 
-const countries = [
+const countries: Country[] = [
   { code: 'NG', name: 'Nigeria', flag: '🇳🇬', region: 'Africa' },
   { code: 'US', name: 'United States', flag: '🇺🇸', region: 'North America' },
   { code: 'GB', name: 'United Kingdom', flag: '🇬🇧', region: 'Europe' },
@@ -74,30 +88,46 @@ const countries = [
 ];
 
 // ============================================================
-// GROUP COUNTRIES BY REGION
+// GROUP COUNTRIES
 // ============================================================
 
-const groupedCountries = countries.reduce(
-  (acc, country) => {
-    if (!acc[country.region]) {
-      acc[country.region] = [];
+const groupedCountries = countries.reduce<Record<string, Country[]>>(
+  (groups, country) => {
+    if (!groups[country.region]) {
+      groups[country.region] = [];
     }
 
-    acc[country.region].push(country);
+    groups[country.region].push(country);
 
-    return acc;
+    return groups;
   },
-  {} as Record<string, typeof countries>,
+  {}
 );
 
 // ============================================================
-// COUNTRY SELECTOR
+// COMPONENT
 // ============================================================
 
 export const CountrySelector = ({
   variant = 'default',
+  className,
 }: CountrySelectorProps) => {
-  const { country, setCountry } = useCountry();
+  // ==========================================================
+  // COUNTRY PROVIDER
+  // ==========================================================
+
+  const {
+    selectedCountry,
+    selectedCountryName,
+    selectedCountryFlag,
+    isWorldwide,
+    setCountry,
+    isLoading,
+  } = useCountry();
+
+  // ==========================================================
+  // STATE
+  // ==========================================================
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -105,38 +135,51 @@ export const CountrySelector = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // ============================================================
+  // ==========================================================
   // CURRENT COUNTRY
-  // ============================================================
+  // ==========================================================
 
-  const currentCountry =
-    countries.find(
-      (item) =>
-        item.code === country?.code ||
-        item.name === country?.name,
-    ) || countries[0];
+  const currentCountry = useMemo(() => {
+    return (
+      countries.find(
+        (country) => country.code === selectedCountry
+      ) || {
+        code: selectedCountry || 'US',
+        name: selectedCountryName || 'United States',
+        flag: selectedCountryFlag || '🇺🇸',
+        region: isWorldwide ? 'Global' : 'Unknown',
+      }
+    );
+  }, [
+    selectedCountry,
+    selectedCountryName,
+    selectedCountryFlag,
+    isWorldwide,
+  ]);
 
-  // ============================================================
-  // FILTER COUNTRIES
-  // ============================================================
+  // ==========================================================
+  // FILTERED COUNTRIES
+  // ==========================================================
 
-  const filteredCountries = countries.filter((item) => {
-    const query = searchQuery.toLowerCase().trim();
+  const filteredCountries = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
 
     if (!query) {
-      return true;
+      return countries;
     }
 
-    return (
-      item.name.toLowerCase().includes(query) ||
-      item.code.toLowerCase().includes(query) ||
-      item.region.toLowerCase().includes(query)
-    );
-  });
+    return countries.filter((country) => {
+      return (
+        country.name.toLowerCase().includes(query) ||
+        country.code.toLowerCase().includes(query) ||
+        country.region.toLowerCase().includes(query)
+      );
+    });
+  }, [searchQuery]);
 
-  // ============================================================
-  // CLOSE WHEN CLICKING OUTSIDE
-  // ============================================================
+  // ==========================================================
+  // CLOSE ON OUTSIDE CLICK
+  // ==========================================================
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -156,44 +199,76 @@ export const CountrySelector = ({
     };
   }, []);
 
-  // ============================================================
-  // FOCUS SEARCH
-  // ============================================================
+  // ==========================================================
+  // ESCAPE KEY
+  // ==========================================================
 
   useEffect(() => {
-    if (isOpen) {
-      const timer = window.setTimeout(() => {
-        searchInputRef.current?.focus();
-      }, 100);
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+        setSearchQuery('');
+      }
+    };
 
-      return () => window.clearTimeout(timer);
-    }
-  }, [isOpen]);
+    document.addEventListener('keydown', handleEscape);
 
-  // ============================================================
-  // SELECT COUNTRY
-  // ============================================================
+    return () => {
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
-  const handleSelect = (selectedCode: string) => {
-    const selectedCountry = countries.find(
-      (item) => item.code === selectedCode,
-    );
+  // ==========================================================
+  // FOCUS SEARCH
+  // ==========================================================
 
-    if (!selectedCountry) {
+  useEffect(() => {
+    if (!isOpen) {
       return;
     }
 
-    setCountry(selectedCountry);
-    setIsOpen(false);
-    setSearchQuery('');
+    const timer = window.setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 100);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isOpen]);
+
+  // ==========================================================
+  // OPEN / CLOSE
+  // ==========================================================
+
+  const toggleDropdown = () => {
+    if (isLoading) {
+      return;
+    }
+
+    setIsOpen((previous) => !previous);
   };
 
-  // ============================================================
-  // KEYBOARD HANDLING
-  // ============================================================
+  // ==========================================================
+  // SELECT COUNTRY
+  // ==========================================================
+
+  const handleSelect = async (countryCode: string) => {
+    try {
+      await setCountry(countryCode);
+
+      setIsOpen(false);
+      setSearchQuery('');
+    } catch (error) {
+      console.error('Failed to select country:', error);
+    }
+  };
+
+  // ==========================================================
+  // KEYBOARD NAVIGATION
+  // ==========================================================
 
   const handleKeyDown = (
-    event: React.KeyboardEvent<HTMLInputElement>,
+    event: React.KeyboardEvent<HTMLInputElement>
   ) => {
     if (event.key === 'Escape') {
       setIsOpen(false);
@@ -205,166 +280,190 @@ export const CountrySelector = ({
       event.key === 'Enter' &&
       filteredCountries.length > 0
     ) {
-      handleSelect(filteredCountries[0].code);
+      void handleSelect(filteredCountries[0].code);
     }
   };
 
-  // ============================================================
-  // TOGGLE
-  // ============================================================
+  // ==========================================================
+  // COMPACT VARIANT
+  // ==========================================================
 
-  const toggleOpen = () => {
-    setIsOpen((previous) => !previous);
+  if (variant === 'compact') {
+    return (
+      <div
+        ref={dropdownRef}
+        className={cn('relative', className)}
+      >
+        <button
+          type="button"
+          onClick={toggleDropdown}
+          disabled={isLoading}
+          aria-label="Select country"
+          aria-expanded={isOpen}
+          className={cn(
+            'inline-flex items-center justify-center',
+            'h-9 w-9 rounded-xl',
+            'bg-white/80 dark:bg-zinc-900/80',
+            'border border-zinc-200/70 dark:border-zinc-800/70',
+            'backdrop-blur-xl',
+            'shadow-sm',
+            'transition-all duration-200',
+            'hover:border-rose-500/40',
+            'hover:bg-rose-500/5',
+            'focus:outline-none',
+            'focus:ring-2 focus:ring-rose-500/30',
+            'disabled:pointer-events-none disabled:opacity-50',
+            isOpen &&
+              'border-rose-500/50 bg-rose-500/5'
+          )}
+        >
+          <span className="text-base leading-none">
+            {currentCountry.flag}
+          </span>
 
-    if (isOpen) {
-      setSearchQuery('');
-    }
-  };
+          <ChevronDown
+            className={cn(
+              'absolute -right-0.5 -bottom-0.5',
+              'h-3 w-3',
+              'rounded-full',
+              'bg-background',
+              'text-muted-foreground',
+              'transition-transform duration-200',
+              isOpen && 'rotate-180 text-rose-500'
+            )}
+          />
+        </button>
 
-  // ============================================================
-  // VARIANT STYLES
-  // ============================================================
+        {renderDropdown()}
+      </div>
+    );
+  }
 
-  const isCompact = variant === 'compact';
-
-  const triggerClasses = cn(
-    'flex items-center transition-all duration-300',
-    'bg-white/75 dark:bg-zinc-900/75 backdrop-blur-xl',
-    'border border-white/20 dark:border-white/10',
-    'shadow-md',
-    'hover:border-rose-500/40 hover:shadow-xl',
-    'focus:outline-none focus:ring-2 focus:ring-rose-500/50',
-    'text-xs font-bold',
-    isCompact
-      ? [
-          'gap-1.5',
-          'px-2.5 py-1.5',
-          'rounded-xl',
-          'min-h-[34px]',
-        ]
-      : [
-          'gap-2.5',
-          'px-3.5 py-2',
-          'rounded-2xl',
-          'min-h-[40px]',
-        ],
-    isOpen &&
-      'border-rose-500/50 bg-rose-500/5 text-rose-600',
-  );
-
-  // ============================================================
-  // RENDER
-  // ============================================================
+  // ==========================================================
+  // DEFAULT VARIANT
+  // ==========================================================
 
   return (
     <div
       ref={dropdownRef}
-      className="relative"
+      className={cn('relative', className)}
     >
-      {/* ======================================================
-          TRIGGER
-      ====================================================== */}
-
       <button
         type="button"
-        onClick={toggleOpen}
-        className={triggerClasses}
+        onClick={toggleDropdown}
+        disabled={isLoading}
         aria-label="Select country"
         aria-expanded={isOpen}
-        aria-haspopup="listbox"
+        className={cn(
+          'flex items-center gap-1.5 sm:gap-2.5',
+          'px-2 sm:px-3.5',
+          'py-1.5 sm:py-2',
+          'min-h-[34px] sm:min-h-[40px]',
+          'rounded-xl sm:rounded-2xl',
+          'text-xs font-bold',
+          'bg-white/75 dark:bg-zinc-900/75',
+          'backdrop-blur-xl',
+          'border border-white/20 dark:border-white/10',
+          'shadow-md',
+          'transition-all duration-300',
+          'hover:border-rose-500/40',
+          'hover:shadow-xl',
+          'hover:scale-[1.02]',
+          'focus:outline-none',
+          'focus:ring-2 focus:ring-rose-500/50',
+          'disabled:pointer-events-none disabled:opacity-50',
+          isOpen &&
+            'border-rose-500/50 bg-rose-500/5'
+        )}
       >
-        <span
-          className={cn(
-            isCompact ? 'text-sm' : 'text-base',
-          )}
-        >
+        <span className="text-sm sm:text-base">
           {currentCountry.flag}
         </span>
 
-        {/* Default: show country name */}
-        {!isCompact && (
-          <span className="font-bold text-foreground truncate max-w-[180px]">
-            {currentCountry.name}
-          </span>
-        )}
+        <span className="hidden xs:inline max-w-[110px] truncate font-bold text-foreground">
+          {currentCountry.name}
+        </span>
 
-        {/* Compact: show country code */}
-        {isCompact && (
-          <span className="font-bold text-foreground">
-            {currentCountry.code}
-          </span>
-        )}
+        <span className="xs:hidden font-bold text-foreground">
+          {currentCountry.code}
+        </span>
 
         <ChevronDown
           className={cn(
-            isCompact
-              ? 'h-3 w-3'
-              : 'h-3.5 w-3.5',
-            'text-muted-foreground transition-transform duration-300',
-            isOpen &&
-              'rotate-180 text-rose-500',
+            'h-3 w-3 sm:h-3.5 sm:w-3.5',
+            'text-muted-foreground',
+            'transition-transform duration-300',
+            isOpen && 'rotate-180 text-rose-500'
           )}
         />
       </button>
 
-      {/* ======================================================
-          DROPDOWN
-      ====================================================== */}
+      {renderDropdown()}
+    </div>
+  );
 
+  // ==========================================================
+  // DROPDOWN
+  // ==========================================================
+
+  function renderDropdown() {
+    return (
       <div
         className={cn(
-          'absolute top-full left-0 mt-2',
-          'bg-white/90 dark:bg-zinc-950/90',
+          'absolute top-full mt-2 sm:mt-3',
+          variant === 'compact'
+            ? 'right-0'
+            : 'left-0',
+          'w-[280px] sm:w-[320px] md:w-[400px]',
+          'bg-white/95 dark:bg-zinc-950/95',
           'backdrop-blur-2xl',
-          'border border-white/20 dark:border-white/10',
           'rounded-2xl sm:rounded-3xl',
+          'border border-zinc-200/70 dark:border-zinc-800/70',
           'shadow-2xl shadow-rose-500/10',
           'overflow-hidden',
           'transition-all duration-300',
           'z-50',
-          'w-[280px] sm:w-[320px] md:w-[400px]',
           'max-h-[80vh] sm:max-h-[90vh]',
           isOpen
-            ? 'opacity-100 translate-y-0 pointer-events-auto'
-            : 'opacity-0 -translate-y-2 pointer-events-none',
+            ? 'pointer-events-auto translate-y-0 opacity-100'
+            : 'pointer-events-none -translate-y-2 opacity-0'
         )}
       >
-        {/* ====================================================
-            HEADER
-        ==================================================== */}
+        {/* ================================================== */}
+        {/* HEADER */}
+        {/* ================================================== */}
 
-        <div className="p-3 sm:p-4 border-b border-white/10 bg-rose-500/5">
-          <div className="flex items-center gap-2 sm:gap-2.5 mb-2 sm:mb-3">
-            <div className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 shadow-sm">
+        <div className="border-b border-zinc-200/60 dark:border-zinc-800/60 bg-rose-500/5 p-3 sm:p-4">
+          <div className="mb-2 flex items-center gap-2 sm:mb-3 sm:gap-2.5">
+            <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-1.5 text-rose-500 shadow-sm sm:rounded-xl sm:p-2">
               <Globe className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </div>
 
-            <div>
-              <span className="text-xs sm:text-sm font-black text-foreground">
+            <div className="min-w-0">
+              <span className="text-xs font-black text-foreground sm:text-sm">
                 Select Location
               </span>
 
-              <p className="text-[8px] sm:text-[10px] font-semibold text-muted-foreground hidden sm:block">
+              <p className="hidden text-[8px] font-semibold text-muted-foreground sm:block sm:text-[10px]">
                 Tailor your job feed by region
               </p>
             </div>
 
-            <span className="ml-auto text-[8px] sm:text-[10px] font-bold text-rose-500 bg-rose-500/10 border border-rose-500/20 px-1.5 sm:px-2.5 py-0.5 rounded-full">
+            <span className="ml-auto rounded-full border border-rose-500/20 bg-rose-500/10 px-1.5 py-0.5 text-[8px] font-bold text-rose-500 sm:px-2.5 sm:text-[10px]">
               {countries.length}
             </span>
           </div>
 
-          {/* ==================================================
-              SEARCH
-          ================================================== */}
+          {/* SEARCH */}
 
           <div className="relative">
-            <Search className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 h-3 w-3 sm:h-4 sm:w-4 text-muted-foreground" />
+            <Search className="absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground sm:left-3.5 sm:h-4 sm:w-4" />
 
             <input
               ref={searchInputRef}
               type="text"
               value={searchQuery}
+              placeholder="Search countries..."
               onChange={(event) =>
                 setSearchQuery(event.target.value)
               }
@@ -372,30 +471,30 @@ export const CountrySelector = ({
               onClick={(event) =>
                 event.stopPropagation()
               }
-              placeholder="Search countries..."
               className={cn(
                 'w-full',
-                'pl-7 sm:pl-10 pr-7 sm:pr-9',
+                'rounded-lg sm:rounded-2xl',
+                'border border-zinc-200/70 dark:border-zinc-800/70',
+                'bg-background/60',
+                'pl-7 sm:pl-10',
+                'pr-7 sm:pr-9',
                 'py-1.5 sm:py-2.5',
                 'text-xs sm:text-sm',
-                'rounded-lg sm:rounded-2xl',
-                'bg-background/60',
-                'border border-white/20',
                 'text-foreground',
                 'placeholder:text-muted-foreground/60',
-                'focus:outline-none',
-                'focus:ring-2 focus:ring-rose-500/50',
                 'backdrop-blur-sm',
                 'shadow-inner',
+                'focus:outline-none',
+                'focus:ring-2 focus:ring-rose-500/50'
               )}
             />
 
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 p-0.5 sm:p-1 hover:bg-rose-500/10 rounded-full transition-colors text-muted-foreground hover:text-rose-500"
                 aria-label="Clear search"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500 sm:right-3 sm:p-1"
               >
                 <X className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
               </button>
@@ -403,71 +502,21 @@ export const CountrySelector = ({
           </div>
         </div>
 
-        {/* ====================================================
-            COUNTRY LIST
-        ==================================================== */}
+        {/* ================================================== */}
+        {/* COUNTRY LIST */}
+        {/* ================================================== */}
 
-        <div className="max-h-[200px] sm:max-h-[300px] md:max-h-[360px] overflow-y-auto p-2 sm:p-3 space-y-2 sm:space-y-3">
+        <div className="max-h-[260px] overflow-y-auto p-2 sm:max-h-[330px] sm:p-3 md:max-h-[380px]">
           {searchQuery ? (
-            /* ==================================================
-               SEARCH RESULTS
-            ================================================== */
-
             <div className="space-y-0.5 sm:space-y-1">
               {filteredCountries.length > 0 ? (
-                filteredCountries.map((item) => {
-                  const isSelected =
-                    currentCountry.code === item.code;
-
-                  return (
-                    <button
-                      key={item.code}
-                      type="button"
-                      onClick={() =>
-                        handleSelect(item.code)
-                      }
-                      className={cn(
-                        'w-full flex items-center gap-2 sm:gap-3',
-                        'px-2.5 sm:px-3.5',
-                        'py-1.5 sm:py-2.5',
-                        'rounded-lg sm:rounded-2xl',
-                        'text-xs sm:text-sm font-semibold',
-                        'transition-all duration-200',
-                        'hover:bg-rose-500/10',
-                        'hover:text-rose-600',
-                        isSelected
-                          ? 'bg-rose-500/15 text-rose-600 font-bold border border-rose-500/25 shadow-sm'
-                          : 'text-foreground',
-                      )}
-                    >
-                      <span className="text-sm sm:text-base">
-                        {item.flag}
-                      </span>
-
-                      <div className="flex-1 text-left">
-                        <div className="font-bold text-xs sm:text-sm">
-                          {item.name}
-                        </div>
-
-                        <div className="text-[8px] sm:text-[10px] text-muted-foreground">
-                          {item.region}
-                        </div>
-                      </div>
-
-                      <span className="text-[8px] sm:text-[10px] font-mono font-bold text-muted-foreground bg-muted/60 px-1 sm:px-2 py-0.5 rounded-lg border border-white/10">
-                        {item.code}
-                      </span>
-
-                      {isSelected && (
-                        <Check className="h-3 w-3 sm:h-4 sm:w-4 text-rose-500 shrink-0" />
-                      )}
-                    </button>
-                  );
-                })
+                filteredCountries.map((country) =>
+                  renderCountryButton(country)
+                )
               ) : (
-                <div className="text-center py-6 sm:py-12 text-xs font-medium text-muted-foreground space-y-2">
-                  <div className="w-8 h-8 sm:w-12 sm:h-12 mx-auto rounded-xl sm:rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500">
-                    <Globe className="h-4 w-4 sm:h-6 sm:w-6" />
+                <div className="space-y-2 py-8 text-center text-xs font-medium text-muted-foreground sm:py-12">
+                  <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-500 sm:h-12 sm:w-12 sm:rounded-2xl">
+                    <Globe className="h-5 w-5 sm:h-6 sm:w-6" />
                   </div>
 
                   <p className="text-xs sm:text-sm">
@@ -477,81 +526,37 @@ export const CountrySelector = ({
               )}
             </div>
           ) : (
-            /* ==================================================
-               GROUPED COUNTRY LIST
-            ================================================== */
-
             Object.entries(groupedCountries).map(
               ([region, regionCountries]) => (
                 <div
                   key={region}
-                  className="space-y-0.5 sm:space-y-1"
+                  className="mb-2 space-y-0.5 last:mb-0 sm:mb-3 sm:space-y-1"
                 >
-                  <div className="text-[8px] sm:text-[10px] font-black tracking-wider text-muted-foreground uppercase px-2 sm:px-3 py-0.5 sm:py-1 flex items-center gap-1 sm:gap-1.5">
-                    <span className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-rose-500" />
+                  <div className="flex items-center gap-1 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-muted-foreground sm:gap-1.5 sm:px-3 sm:py-1 sm:text-[10px]">
+                    <span className="h-1 w-1 rounded-full bg-rose-500 sm:h-1.5 sm:w-1.5" />
                     {region}
                   </div>
 
                   <div className="space-y-0.5 sm:space-y-1">
-                    {regionCountries.map((item) => {
-                      const isSelected =
-                        currentCountry.code === item.code;
-
-                      return (
-                        <button
-                          key={item.code}
-                          type="button"
-                          onClick={() =>
-                            handleSelect(item.code)
-                          }
-                          className={cn(
-                            'w-full flex items-center gap-2 sm:gap-3',
-                            'px-2.5 sm:px-3.5',
-                            'py-1.5 sm:py-2',
-                            'rounded-lg sm:rounded-2xl',
-                            'text-xs sm:text-sm font-semibold',
-                            'transition-all duration-200',
-                            'hover:bg-rose-500/10',
-                            'hover:text-rose-600',
-                            isSelected
-                              ? 'bg-rose-500/15 text-rose-600 font-bold border border-rose-500/25 shadow-sm'
-                              : 'text-foreground',
-                          )}
-                        >
-                          <span className="text-sm sm:text-base">
-                            {item.flag}
-                          </span>
-
-                          <span className="flex-1 text-left font-bold text-xs sm:text-sm truncate">
-                            {item.name}
-                          </span>
-
-                          <span className="text-[8px] sm:text-[10px] font-mono font-bold text-muted-foreground bg-muted/60 px-1 sm:px-2 py-0.5 rounded-lg border border-white/10">
-                            {item.code}
-                          </span>
-
-                          {isSelected && (
-                            <Check className="h-3 w-3 sm:h-4 sm:w-4 text-rose-500 shrink-0" />
-                          )}
-                        </button>
-                      );
-                    })}
+                    {regionCountries.map((country) =>
+                      renderCountryButton(country)
+                    )}
                   </div>
                 </div>
-              ),
+              )
             )
           )}
         </div>
 
-        {/* ====================================================
-            FOOTER
-        ==================================================== */}
+        {/* ================================================== */}
+        {/* FOOTER */}
+        {/* ================================================== */}
 
-        <div className="p-2 sm:p-3.5 border-t border-white/10 bg-white/40 dark:bg-zinc-900/40 backdrop-blur-xl flex flex-col sm:flex-row items-center gap-2 sm:gap-0 justify-between">
-          <div className="flex items-center gap-1 sm:gap-1.5 text-[8px] sm:text-xs font-semibold text-muted-foreground">
-            <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-rose-500" />
+        <div className="flex flex-col items-center justify-between gap-2 border-t border-zinc-200/60 bg-white/40 p-2 backdrop-blur-xl dark:border-zinc-800/60 dark:bg-zinc-900/40 sm:flex-row sm:gap-0 sm:p-3.5">
+          <div className="flex items-center gap-1 text-center text-[8px] font-semibold text-muted-foreground sm:gap-1.5 sm:text-left sm:text-xs">
+            <Sparkles className="h-3 w-3 text-rose-500 sm:h-3.5 sm:w-3.5" />
 
-            <span className="text-center sm:text-left">
+            <span>
               Jobs tailored to location
             </span>
           </div>
@@ -562,14 +567,72 @@ export const CountrySelector = ({
               setIsOpen(false);
               setSearchQuery('');
             }}
-            className="text-[8px] sm:text-xs font-bold text-rose-500 hover:text-rose-600 transition-colors px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg sm:rounded-xl bg-rose-500/10 border border-rose-500/20 w-full sm:w-auto"
+            className="w-full rounded-lg border border-rose-500/20 bg-rose-500/10 px-2 py-0.5 text-[8px] font-bold text-rose-500 transition-colors hover:text-rose-600 sm:w-auto sm:rounded-xl sm:px-3 sm:py-1 sm:text-xs"
           >
             Close
           </button>
         </div>
       </div>
-    </div>
-  );
+    );
+  }
+
+  // ==========================================================
+  // COUNTRY BUTTON
+  // ==========================================================
+
+  function renderCountryButton(country: Country) {
+    const isSelected =
+      selectedCountry === country.code ||
+      (country.code === 'WW' && isWorldwide);
+
+    return (
+      <button
+        key={country.code}
+        type="button"
+        onClick={() => {
+          void handleSelect(country.code);
+        }}
+        className={cn(
+          'flex w-full items-center gap-2 sm:gap-3',
+          'rounded-lg sm:rounded-2xl',
+          'px-2.5 sm:px-3.5',
+          'py-1.5 sm:py-2.5',
+          'text-xs sm:text-sm',
+          'font-semibold',
+          'transition-all duration-200',
+          'hover:bg-rose-500/10',
+          'hover:text-rose-600',
+          isSelected
+            ? 'border border-rose-500/25 bg-rose-500/15 font-bold text-rose-600 shadow-sm'
+            : 'border border-transparent text-foreground'
+        )}
+      >
+        <span className="text-sm sm:text-base">
+          {country.flag}
+        </span>
+
+        <div className="min-w-0 flex-1 text-left">
+          <div className="truncate text-xs font-bold sm:text-sm">
+            {country.name}
+          </div>
+
+          {searchQuery && (
+            <div className="text-[8px] text-muted-foreground sm:text-[10px]">
+              {country.region}
+            </div>
+          )}
+        </div>
+
+        <span className="rounded-lg border border-zinc-200/60 bg-muted/60 px-1 py-0.5 font-mono text-[8px] font-bold text-muted-foreground dark:border-zinc-800/60 sm:px-2 sm:text-[10px]">
+          {country.code}
+        </span>
+
+        {isSelected && (
+          <Check className="h-3 w-3 shrink-0 text-rose-500 sm:h-4 sm:w-4" />
+        )}
+      </button>
+    );
+  }
 };
 
 export default CountrySelector;
