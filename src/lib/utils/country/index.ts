@@ -116,7 +116,7 @@ export function isCountrySupported(code: string): boolean {
  * Check if country is popular
  */
 export function isCountryPopular(code: string): boolean {
-  return POPULAR_COUNTRY_CODES.includes(code);
+  return POPULAR_COUNTRIES.includes(code);
 }
 
 /**
@@ -130,7 +130,7 @@ export function getSupportedCountries(): Country[] {
  * Get all popular countries
  */
 export function getPopularCountries(): Country[] {
-  return COUNTRIES.filter(c => POPULAR_COUNTRY_CODES.includes(c.code));
+  return COUNTRIES.filter(c => POPULAR_COUNTRIES.includes(c.code));
 }
 
 /**
