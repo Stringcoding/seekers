@@ -1,6 +1,13 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  Suspense,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -1313,22 +1320,24 @@ function AssessmentsSkeleton() {
 }
 
 // =============================================
-// EXPORT WITH ERROR BOUNDARY
+// EXPORT WITH SUSPENSE + ERROR BOUNDARY
 // =============================================
 
 export default function AssessmentsPage() {
   return (
-    <ErrorBoundary 
-      variant="hero"
-      showReport={true}
-      onError={(error) => {
-        console.error('Assessments page error:', error);
-      }}
-      onReset={() => {
-        window.location.reload();
-      }}
-    >
-      <AssessmentsContent />
-    </ErrorBoundary>
+    <Suspense fallback={<AssessmentsSkeleton />}>
+      <ErrorBoundary
+        variant="hero"
+        showReport={true}
+        onError={(error) => {
+          console.error('Assessments page error:', error);
+        }}
+        onReset={() => {
+          window.location.reload();
+        }}
+      >
+        <AssessmentsContent />
+      </ErrorBoundary>
+    </Suspense>
   );
 }
