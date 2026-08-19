@@ -1,8 +1,5 @@
 // src/app/(public)/jobs/worldwide/page.tsx
 
-// ❌ REMOVED: 'use client';
-// This is now a Server Component (default in Next.js App Router)
-
 import { createClient } from '@/lib/supabase/server';
 import { JobCard } from '@/components/jobs/job-card';
 import { JobFilters } from '@/components/jobs/job-filters';
@@ -11,7 +8,6 @@ import { CountrySelector } from '@/components/country/country-selector';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 import { getCountryPreference } from '@/lib/actions/country/get-country-preference';
 import { getCountryName, getCountryFlag, getCountrySlug } from '@/lib/utils/country';
-// ❌ REMOVED: import { useRouter } from 'next/navigation';
 import {
   Globe,
   MapPin,
@@ -47,30 +43,6 @@ interface WorldwideJobsPageProps {
     type?: string;
     q?: string;
   }>;
-}
-
-interface JobWithCompany {
-  id: string;
-  title: string;
-  slug: string;
-  employment_type: string;
-  salary_min: number | null;
-  salary_max: number | null;
-  salary_currency: string | null;
-  salary_type: string | null;
-  is_remote: boolean;
-  location: string | null;
-  is_featured: boolean;
-  is_urgent: boolean;
-  posted_at: string;
-  is_worldwide: boolean;
-  countries: string[];
-  companies: {
-    name: string;
-    slug: string;
-    logo_url: string | null;
-    is_verified: boolean;
-  } | null;
 }
 
 // ============================================================
@@ -216,9 +188,8 @@ function StatBadge({ icon: Icon, label, value }: { icon: any; label: string; val
 // ============================================================
 
 async function WorldwideJobsContent({ searchParams }: WorldwideJobsPageProps) {
-  // ❌ REMOVED: const router = useRouter();
   const params = await searchParams;
-  const { page = '1', category, sort = 'featured' } = params;
+  const { page = '1', category, sort = 'featured', remote, type, q } = params;
 
   const currentPage = parseInt(page, 10) || 1;
   const ITEMS_PER_PAGE = 12;
@@ -289,28 +260,56 @@ async function WorldwideJobsContent({ searchParams }: WorldwideJobsPageProps) {
     .eq('is_worldwide', true);
 
   // ============================================================
-  // Apply filters
+  // Apply filters - FIXED: Use maybeSingle()
   // ============================================================
 
   if (category) {
-    const { data: categoryData } = await supabase
+    // ✅ FIX: Use maybeSingle() instead of single()
+    const { data: categoryData, error: categoryError } = await supabase
       .from('categories')
       .select('id')
       .eq('slug', category)
-      .single();
+      .maybeSingle();
 
-    if (categoryData) {
-      const { data: jobCategories } = await supabase
-        .from('job_categories')
-        .select('job_id')
-        .eq('category_id', categoryData.id);
+    // If category not found, return empty results
+    if (categoryError || !categoryData) {
+      return <EmptyWorldwideResult />;
+    }
 
-      const jobIds = jobCategories?.map((jc) => jc.job_id) || [];
-      if (jobIds.length > 0) {
-        query = query.in('id', jobIds);
-      } else {
-        query = query.eq('id', '00000000-0000-0000-0000-000000000000');
-      }
+    const { data: jobCategories, error: jobCatError } = await supabase
+      .from('job_categories')
+      .select('job_id')
+      .eq('category_id', categoryData.id);
+
+    if (jobCatError) {
+      console.error('Error fetching job categories:', jobCatError);
+      return <ErrorResult />;
+    }
+
+    const jobIds = jobCategories?.map((jc) => jc.job_id) || [];
+    
+    if (jobIds.length > 0) {
+      query = query.in('id', jobIds);
+    } else {
+      return <EmptyWorldwideResult />;
+    }
+  }
+
+  // Remote filter
+  if (remote === 'true') {
+    query = query.eq('is_remote', true);
+  }
+
+  // Employment type filter
+  if (type) {
+    query = query.eq('employment_type', type);
+  }
+
+  // Search query
+  if (q && q.trim()) {
+    const safeQuery = q.trim().replace(/[%_]/g, '').slice(0, 100);
+    if (safeQuery) {
+      query = query.or(`title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%`);
     }
   }
 
@@ -431,6 +430,9 @@ async function WorldwideJobsContent({ searchParams }: WorldwideJobsPageProps) {
 
     if (category) urlParams.set('category', category);
     if (sort && sort !== 'featured') urlParams.set('sort', sort);
+    if (remote) urlParams.set('remote', remote);
+    if (type) urlParams.set('type', type);
+    if (q) urlParams.set('q', q);
 
     Object.entries(overrideParams).forEach(([key, value]) => {
       if (value) urlParams.set(key, value);
@@ -439,16 +441,6 @@ async function WorldwideJobsContent({ searchParams }: WorldwideJobsPageProps) {
 
     const queryString = urlParams.toString();
     return queryString ? `?${queryString}` : '';
-  };
-
-  // ============================================================
-  // Handle page change - ✅ FIXED: Using window.location.href
-  // ============================================================
-
-  const handlePageChange = (page: number) => {
-    const url = buildUrl({ page: String(page) });
-    // eslint-disable-next-line react-hooks/immutability
-    window.location.href = url;
   };
 
   // ============================================================
@@ -648,40 +640,74 @@ async function WorldwideJobsContent({ searchParams }: WorldwideJobsPageProps) {
                   ))}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-border/60 bg-card p-12 text-center lg:p-16">
-                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/10 text-4xl">
-                    🌍
-                  </div>
-                  <h3 className="text-lg font-black text-foreground">No worldwide jobs found</h3>
-                  <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                    We couldn&apos;t find any global AI opportunities right now. Check back later or explore country-specific jobs.
-                  </p>
-                  <div className="mt-6 flex flex-wrap justify-center gap-3">
-                    <Link href="/jobs">
-                      <Button variant="outline" className="rounded-xl text-sm font-bold">
-                        <Briefcase className="mr-2 h-4 w-4" />
-                        Browse All Jobs
-                      </Button>
-                    </Link>
-                    <Link href="/categories">
-                      <Button className="rounded-xl text-sm font-bold">
-                        <Filter className="mr-2 h-4 w-4" />
-                        Browse Categories
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
+                <EmptyWorldwideResult />
               )}
             </Suspense>
 
-            {/* Pagination - ✅ FIXED: onPageChange with window.location */}
+            {/* Pagination */}
             {totalPages > 1 && (
-              <div className="mt-8">
-                <Pagination
-                  currentPage={currentPage}
-                  totalPages={totalPages}
-                  onPageChange={handlePageChange}
-                />
+              <div className="mt-8 flex flex-col gap-4 border-t border-border/50 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-muted-foreground">
+                  Showing{' '}
+                  <span className="font-bold text-foreground">
+                    {Math.min((currentPage - 1) * ITEMS_PER_PAGE + 1, totalJobs)}&ndash;
+                    {Math.min(currentPage * ITEMS_PER_PAGE, totalJobs)}
+                  </span>{' '}
+                  of{' '}
+                  <span className="font-bold text-foreground">{totalJobs.toLocaleString()}</span>{' '}
+                  jobs
+                </p>
+
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={buildUrl({ page: String(Math.max(1, currentPage - 1)) })}
+                    className={`rounded-lg border px-3.5 py-2 text-xs font-bold transition-all ${
+                      currentPage <= 1
+                        ? 'pointer-events-none border-border/30 text-muted-foreground opacity-40'
+                        : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5'
+                    }`}
+                  >
+                    Previous
+                  </Link>
+
+                  {Array.from({ length: Math.min(5, totalPages) }, (_, index) => {
+                    let pageNumber: number;
+                    if (totalPages <= 5) {
+                      pageNumber = index + 1;
+                    } else if (currentPage <= 3) {
+                      pageNumber = index + 1;
+                    } else if (currentPage >= totalPages - 2) {
+                      pageNumber = totalPages - 4 + index;
+                    } else {
+                      pageNumber = currentPage - 2 + index;
+                    }
+
+                    return (
+                      <Link
+                        key={pageNumber}
+                        href={buildUrl({ page: String(pageNumber) })}
+                        className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-black transition-all ${
+                          currentPage === pageNumber
+                            ? 'border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/20'
+                            : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5'
+                        }`}
+                      >
+                        {pageNumber}
+                      </Link>
+                    );
+                  })}
+
+                  <Link
+                    href={buildUrl({ page: String(Math.min(totalPages, currentPage + 1)) })}
+                    className={`rounded-lg border px-3.5 py-2 text-xs font-bold transition-all ${
+                      currentPage >= totalPages
+                        ? 'pointer-events-none border-border/30 text-muted-foreground opacity-40'
+                        : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5'
+                    }`}
+                  >
+                    Next
+                  </Link>
+                </div>
               </div>
             )}
           </div>
@@ -736,11 +762,64 @@ async function WorldwideJobsContent({ searchParams }: WorldwideJobsPageProps) {
 }
 
 // ============================================================
-// MAIN EXPORT WITH ERROR BOUNDARY
+// EMPTY STATE COMPONENT
 // ============================================================
 
+function EmptyWorldwideResult() {
+  return (
+    <div className="rounded-2xl border border-border/60 bg-card p-12 text-center lg:p-16">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/10 text-4xl">
+        🌍
+      </div>
+      <h3 className="text-lg font-black text-foreground">No worldwide jobs found</h3>
+      <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+        We couldn&apos;t find any global AI opportunities right now. Check back later or explore country-specific jobs.
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Link href="/jobs">
+          <Button variant="outline" className="rounded-xl text-sm font-bold">
+            <Briefcase className="mr-2 h-4 w-4" />
+            Browse All Jobs
+          </Button>
+        </Link>
+        <Link href="/categories">
+          <Button className="rounded-xl text-sm font-bold">
+            <Filter className="mr-2 h-4 w-4" />
+            Browse Categories
+          </Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 // ============================================================
-// MAIN EXPORT
+// ERROR STATE COMPONENT
+// ============================================================
+
+function ErrorResult() {
+  return (
+    <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-12 text-center lg:p-16">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/10 text-3xl">
+        ⚠️
+      </div>
+      <h3 className="text-lg font-black text-red-600">Something went wrong</h3>
+      <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+        We encountered an error while loading worldwide jobs. Please try refreshing the page.
+      </p>
+      <div className="mt-6">
+        <Link href="/jobs/worldwide">
+          <Button variant="outline" className="rounded-xl text-sm font-bold">
+            Refresh
+          </Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================================
 
 export default function WorldwideJobsPage({
