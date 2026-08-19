@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { PaymentMethodSelector } from '@/components/payment/PaymentMethodSelector';
 import { 
-CheckoutSkeleton,
+
   ArrowLeft, 
   ShoppingBag, 
   Shield, 
@@ -413,16 +413,38 @@ const formatCurrency = (amount: number, currency: string = 'USD'): string => {
 };
 
 
-export default function CheckoutPage() {
+// =============================================
+// CHECKOUT SKELETON
+// =============================================
 
+function CheckoutSkeleton() {
   return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-primary/5">
+      <div className="text-center space-y-4">
+        <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
 
-    <Suspense fallback={<CheckoutSkeleton />}>
+        <div className="space-y-2">
+          <p className="text-lg font-medium">
+            Loading checkout...
+          </p>
 
-      <CheckoutContent />
-
-    </Suspense>
-
+          <p className="text-sm text-muted-foreground">
+            Please wait while we prepare your order
+          </p>
+        </div>
+      </div>
+    </div>
   );
+}
 
+// =============================================
+// PAGE EXPORT
+// =============================================
+
+export default function CheckoutPage() {
+  return (
+    <Suspense fallback={<CheckoutSkeleton />}>
+      <CheckoutContent />
+    </Suspense>
+  );
 }
