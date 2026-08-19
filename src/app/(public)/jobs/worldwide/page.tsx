@@ -570,12 +570,17 @@ async function WorldwideJobsContent({
       job.salary_type,
     );
 
+
     const employmentType =
       isValidEmploymentType(
         job.employment_type,
       )
         ? job.employment_type
         : 'contract';
+
+const company = Array.isArray(job.companies)
+  ? job.companies[0]
+  : job.companies;
 
     return {
       id: job.id,
