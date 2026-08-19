@@ -52,3 +52,18 @@ The final implementation should be **clean, maintainable, production-ready, and 
 
 
 
+Full necessary fixed code please. Only implement the necessary fixes identified during the audit. Do not introduce new features or make unnecessary changes.
+
+Keep the existing architecture, logic, functionality, data structures, design vision, and workflows intact unless a change is required to fix an issue.
+
+Specifically:
+
+* Fix any missing or incorrect database tables, columns, relationships, constraints, indexes, triggers, functions, views, or RLS policies only where necessary.
+* Resolve any mismatches between the frontend and Supabase.
+* Correct broken data flows, API integrations, authentication, storage, or CRUD operations where required.
+* Address production-critical issues, security concerns, performance bottlenecks, and best-practice improvements only when they are necessary.
+* Preserve all existing functionality, UI/UX, business logic, application flow, and project structure.
+* Leave everything else untouched and unchanged.
+
+The goal is to apply only the essential fixes needed to make the application fully production-ready while keeping the remainder of the project exactly as it is.
+
