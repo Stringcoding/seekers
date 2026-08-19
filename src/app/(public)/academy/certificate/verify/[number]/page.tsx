@@ -66,7 +66,8 @@ import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { formatDistanceToNow, format, getInitials } from '@/lib/utils';
+import { format, formatDistanceToNow } from 'date-fns';
+import { getInitials } from '@/lib/utils';
 // ✅ FIX 1: Added Error Boundary import
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
