@@ -76,7 +76,7 @@ export async function getSupportedCountries(): Promise<SupportedCountry[]> {
 export async function getPopularCountries(): Promise<SupportedCountry[]> {
   try {
     const popular = COUNTRIES.filter((country) =>
-      POPULAR_COUNTRY_CODES.includes(country.code)
+      POPULAR_COUNTRIES.includes(country.code)
     );
 
     return popular.map(normalizeCountry);
@@ -96,7 +96,7 @@ export async function getSupportedCountriesWithMeta(): Promise<
   try {
     return COUNTRIES.map((country) => ({
       ...normalizeCountry(country),
-      isPopular: POPULAR_COUNTRY_CODES.includes(country.code),
+      isPopular: POPULAR_COUNTRIES.includes(country.code),
       isWorldwide: country.code === 'WW',
     }));
   } catch (error) {
