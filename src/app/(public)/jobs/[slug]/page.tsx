@@ -2939,7 +2939,9 @@ function JobDetailContent() {
 
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/90 p-3 backdrop-blur-2xl lg:hidden">
         <div className="container mx-auto flex max-w-7xl items-center gap-2">
-          <SaveJobButton
+         <JobSaveButton
+  jobId={job.id}
+  jobTitle={job.title}
   companyName={job.company?.name}
   variant="outline"
   size="sm"
