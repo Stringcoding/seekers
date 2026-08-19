@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { CountrySelector } from '@/components/country/country-selector';
 import { getCountryPreference } from '@/lib/actions/country/get-country-preference';
 import { getCountryName, getCountryFlag, getCountrySlug } from '@/lib/utils/country';
-import { ErrorBoundary } from '@/components/shared/error-boundary';
+
 import {
   Globe,
   MapPin,
@@ -920,24 +920,12 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
 
 // ============================================================
 // MAIN EXPORT WITH ERROR BOUNDARY
+// ============================================================// ============================================================
+// MAIN EXPORT
 // ============================================================
 
-export default function AllJobsPage({ searchParams }: AllJobsPageProps) {
-  return (
-    <ErrorBoundary
-      variant="hero"
-      showReport={true}
-      onError={(error, errorInfo) => {
-        console.error('All Jobs page error:', error);
-        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
-          // Send to error tracking service
-        }
-      }}
-      onReset={() => {
-        window.location.reload();
-      }}
-    >
-      <AllJobsContent searchParams={searchParams} />
-    </ErrorBoundary>
-  );
+export default async function AllJobsPage({
+  searchParams,
+}: AllJobsPageProps) {
+  return <AllJobsContent searchParams={searchParams} />;
 }
