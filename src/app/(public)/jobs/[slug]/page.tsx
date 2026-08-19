@@ -60,7 +60,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useCountry } from '@/providers/country-provider';
-import JobSaveButton from '@/components/jobs/job-save-button';
+
 import {
   formatCountryDisplay,
   getJobEligibilityBadges,
