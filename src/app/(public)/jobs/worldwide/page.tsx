@@ -1,14 +1,20 @@
-// src/app/(public)/jobs/worldwide/page.tsx
-
 import { createClient } from '@/lib/supabase/server';
 import { JobCard } from '@/components/jobs/job-card';
 import { JobFilters } from '@/components/jobs/job-filters';
+import { Pagination } from '@/components/shared/pagination';
 import { CountrySelector } from '@/components/country/country-selector';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
-import { getCountryName, getCountryFlag } from '@/lib/utils/country';
+
+import { getCountryPreference } from '@/lib/actions/country/get-country-preference';
+import {
+  getCountryName,
+  getCountryFlag,
+  getCountrySlug,
+} from '@/lib/utils/country';
 
 import {
   Globe,
+  MapPin,
   Briefcase,
   Building2,
   Zap,
@@ -17,6 +23,7 @@ import {
   Award,
   Filter,
   SlidersHorizontal,
+  ArrowLeft,
   Sparkles,
 } from 'lucide-react';
 
