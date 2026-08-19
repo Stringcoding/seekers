@@ -954,7 +954,10 @@ async function SearchResults({ searchParams }: SearchPageProps) {
 
 export default function SearchPage({ searchParams }: SearchPageProps) {
     return (
-        <ErrorBoundary variant="hero" showReport={true}>
+        <ErrorBoundary
+            variant="hero"
+            showReport={true}
+        >
             <Suspense
                 fallback={
                     <div className="min-h-screen bg-background">
