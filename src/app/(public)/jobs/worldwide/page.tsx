@@ -1,4 +1,4 @@
-/ src/app/(public)/jobs/worldwide/page.tsx
+// src/app/(public)/jobs/worldwide/page.tsx
 
 // ❌ REMOVED: 'use client';
 // This is now a Server Component (default in Next.js App Router)
