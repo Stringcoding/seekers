@@ -739,20 +739,17 @@ async function WorldwideJobsContent({ searchParams }: WorldwideJobsPageProps) {
 // MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================================
 
-export default function WorldwideJobsPage({ searchParams }: WorldwideJobsPageProps) {
+// ============================================================
+// MAIN EXPORT
+// ============================================================
+
+export default function WorldwideJobsPage({
+  searchParams,
+}: WorldwideJobsPageProps) {
   return (
     <ErrorBoundary
       variant="hero"
       showReport={true}
-      onError={(error, errorInfo) => {
-        console.error('Worldwide Jobs page error:', error);
-        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
-          // Send to error tracking service
-        }
-      }}
-      onReset={() => {
-        window.location.reload();
-      }}
     >
       <WorldwideJobsContent searchParams={searchParams} />
     </ErrorBoundary>
