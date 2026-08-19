@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { PaymentMethodSelector } from '@/components/payment/PaymentMethodSelector';
 import { 
+CheckoutSkeleton,
   ArrowLeft, 
   ShoppingBag, 
   Shield, 
