@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { ReceiptButton } from '@/components/payment/ReceiptButton';
 
-function PaymentSuccessSkeleton() {
+export default function PaymentSuccessPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const checkoutId = searchParams.get('session_id');
@@ -196,6 +196,19 @@ function PaymentSuccessSkeleton() {
   );
 }
 
+
+function PaymentSuccessSkeleton() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="text-center space-y-4">
+        <div className="mx-auto h-12 w-12 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
+        <p className="text-sm text-muted-foreground">
+          Loading payment details...
+        </p>
+      </div>
+    </div>
+  );
+}
 
 export default function PaymentSuccessPage() {
   return (
