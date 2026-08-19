@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, Suspense, useState, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { ReceiptButton } from '@/components/payment/ReceiptButton';
 
-export default function PaymentSuccessPage() {
+function PaymentSuccessSkeleton() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const checkoutId = searchParams.get('session_id');
@@ -193,5 +193,14 @@ export default function PaymentSuccessPage() {
         )}
       </Card>
     </div>
+  );
+}
+
+
+export default function PaymentSuccessPage() {
+  return (
+    <Suspense fallback={<PaymentSuccessSkeleton />}>
+      <PaymentSuccessContent />
+    </Suspense>
   );
 }
