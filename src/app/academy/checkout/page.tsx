@@ -1,6 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  Suspense,
+} from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -42,7 +48,7 @@ interface CheckoutItem {
 // MAIN COMPONENT
 // =============================================
 
-export default function CheckoutPage() {
+function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
@@ -404,3 +410,18 @@ const formatCurrency = (amount: number, currency: string = 'USD'): string => {
     maximumFractionDigits: 2,
   }).format(amount);
 };
+
+
+export default function CheckoutPage() {
+
+  return (
+
+    <Suspense fallback={<CheckoutSkeleton />}>
+
+      <CheckoutContent />
+
+    </Suspense>
+
+  );
+
+}
