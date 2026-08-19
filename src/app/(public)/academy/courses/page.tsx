@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Suspense,  useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -1687,9 +1687,13 @@ function CoursesSkeleton() {
 // EXPORT WITH ERROR BOUNDARY
 // =============================================
 
+// =============================================
+// EXPORT WITH ERROR BOUNDARY + SUSPENSE
+// =============================================
+
 export default function CoursesPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
       showReport={true}
       onError={(error) => {
@@ -1699,7 +1703,9 @@ export default function CoursesPage() {
         window.location.reload();
       }}
     >
-      <CoursesContent />
+      <Suspense fallback={<CoursesSkeleton />}>
+        <CoursesContent />
+      </Suspense>
     </ErrorBoundary>
   );
 }
