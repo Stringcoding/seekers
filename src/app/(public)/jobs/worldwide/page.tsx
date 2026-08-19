@@ -563,12 +563,12 @@ async function WorldwideJobsContent({
   // ============================================================
 
   const transformedJobs = (
-    (jobs || []) as JobRow[]
-  ).map((job) => {
-    const salaryType =
-      normalizeSalaryType(
-        job.salary_type,
-      );
+  (jobs || []) as unknown as JobRow[]
+).map((job) => {
+  const salaryType =
+    normalizeSalaryType(
+      job.salary_type,
+    );
 
     const employmentType =
       isValidEmploymentType(
