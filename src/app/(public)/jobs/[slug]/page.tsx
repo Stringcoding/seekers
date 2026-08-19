@@ -2938,16 +2938,14 @@ function JobDetailContent() {
 
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/90 p-3 backdrop-blur-2xl lg:hidden">
         <div className="container mx-auto flex max-w-7xl items-center gap-2">
-          <JobSaveButton
-            jobId={job.id}
-            jobTitle={job.title}
-            companyName={job.company?.name}
-            variant="outline"
-            size="icon"
-            initialSaved={isSaved}
-            className="h-11 w-11 shrink-0 rounded-xl"
-            showLabel={false}
-          />
+          <SaveJobButton
+  companyName={job.company?.name}
+  variant="outline"
+  size="sm"
+  initialSaved={isSaved}
+  className="h-11 w-11 shrink-0 rounded-xl"
+  showLabel={false}
+/>
 
           <Button
             variant="outline"
