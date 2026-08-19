@@ -28,7 +28,7 @@ export interface GetSupportedCountriesResult {
 // POPULAR COUNTRY CODES
 // ============================================================
 
-const POPULAR_COUNTRY_CODES = [
+const POPULAR_COUNTRIES = [
   'US',
   'NG',
   'GB',
