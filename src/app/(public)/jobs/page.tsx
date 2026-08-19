@@ -4,7 +4,6 @@ import { createClient } from '@/lib/supabase/server';
 import { JobCard } from '@/components/jobs/job-card';
 import { JobFilters } from '@/components/jobs/job-filters';
 import { CountrySelector } from '@/components/country/country-selector';
-import { Pagination } from '@/components/shared/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -77,12 +76,26 @@ interface JobWithCompany {
 }
 
 // ============================================================
+// SALARY TYPES
+// ============================================================
+
+type SalaryType =
+  | 'hourly'
+  | 'yearly'
+  | 'monthly'
+  | 'per-project'
+  | 'per-task';
+
+// ============================================================
 // CONSTANTS
 // ============================================================
 
 const ITEMS_PER_PAGE = 12;
 
-const SALARY_TYPE_SUFFIX: Record<string, string> = {
+const SALARY_TYPE_SUFFIX: Record<
+  SalaryType,
+  string
+> = {
   hourly: '/hr',
   yearly: '/yr',
   monthly: '/mo',
@@ -100,30 +113,77 @@ const SOFT_CARD_STYLES =
 // HELPERS
 // ============================================================
 
-function getSalarySuffix(salaryType?: string | null): string {
+function getSalarySuffix(
+  salaryType?: string | null,
+): string {
   if (!salaryType) return '';
 
-  return SALARY_TYPE_SUFFIX[salaryType] || '';
+  if (
+    salaryType === 'hourly' ||
+    salaryType === 'yearly' ||
+    salaryType === 'monthly' ||
+    salaryType === 'per-project' ||
+    salaryType === 'per-task'
+  ) {
+    return SALARY_TYPE_SUFFIX[salaryType];
+  }
+
+  return '';
 }
 
-function formatPostedDate(date?: string | null): string {
+/**
+ * Convert database salary_type into the exact
+ * union expected by the JobCard component.
+ *
+ * Database:
+ * string | null
+ *
+ * JobCard:
+ * 'hourly' | 'yearly' | 'monthly'
+ * | 'per-project' | 'per-task' | undefined
+ */
+function normalizeSalaryType(
+  salaryType?: string | null,
+): SalaryType | undefined {
+  if (
+    salaryType === 'hourly' ||
+    salaryType === 'yearly' ||
+    salaryType === 'monthly' ||
+    salaryType === 'per-project' ||
+    salaryType === 'per-task'
+  ) {
+    return salaryType;
+  }
+
+  return undefined;
+}
+
+function formatPostedDate(
+  date?: string | null,
+): string {
   if (!date) return '';
 
   try {
-    return new Date(date).toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
+    return new Date(date).toLocaleDateString(
+      undefined,
+      {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      },
+    );
   } catch {
     return '';
   }
 }
 
-function getCountryFromUrl(countryParam?: string): string | null {
+function getCountryFromUrl(
+  countryParam?: string,
+): string | null {
   if (!countryParam) return null;
 
-  const normalized = countryParam.trim().toLowerCase();
+  const normalized =
+    countryParam.trim().toLowerCase();
 
   if (normalized === 'worldwide') {
     return null;
@@ -133,7 +193,10 @@ function getCountryFromUrl(countryParam?: string): string | null {
     return normalized.toUpperCase();
   }
 
-  const slugMap: Record<string, string> = {
+  const slugMap: Record<
+    string,
+    string
+  > = {
     nigeria: 'NG',
     'united-states': 'US',
     'united-states-of-america': 'US',
@@ -154,8 +217,13 @@ function getCountryFromUrl(countryParam?: string): string | null {
   return slugMap[normalized] || null;
 }
 
-function isWorldwideCountry(countryParam?: string): boolean {
-  return countryParam?.trim().toLowerCase() === 'worldwide';
+function isWorldwideCountry(
+  countryParam?: string,
+): boolean {
+  return (
+    countryParam?.trim().toLowerCase() ===
+    'worldwide'
+  );
 }
 
 // ============================================================
@@ -166,16 +234,28 @@ export async function generateMetadata({
   searchParams,
 }: AllJobsPageProps): Promise<Metadata> {
   const params = await searchParams;
-  const countryParam = params.country;
 
-  const isWorldwide = isWorldwideCountry(countryParam);
-  const countryCode = getCountryFromUrl(countryParam);
+  const countryParam =
+    params.country;
+
+  const isWorldwide =
+    isWorldwideCountry(
+      countryParam,
+    );
+
+  const countryCode =
+    getCountryFromUrl(
+      countryParam,
+    );
 
   if (isWorldwide) {
     return {
-      title: '🌍 Worldwide AI Jobs | AI Seeker',
+      title:
+        '🌍 Worldwide AI Jobs | AI Seeker',
+
       description:
         'Browse worldwide AI training, data annotation, machine learning, and remote AI jobs from verified platforms and companies.',
+
       keywords: [
         'worldwide AI jobs',
         'global AI jobs',
@@ -184,12 +264,19 @@ export async function generateMetadata({
         'data annotation jobs',
         'machine learning jobs',
       ],
+
       openGraph: {
-        title: '🌍 Worldwide AI Jobs | AI Seeker',
+        title:
+          '🌍 Worldwide AI Jobs | AI Seeker',
+
         description:
           'Browse worldwide AI training, data annotation, machine learning, and remote AI opportunities.',
-        url: 'https://aiseeker.com/jobs?country=worldwide',
+
+        url:
+          'https://aiseeker.com/jobs?country=worldwide',
+
         type: 'website',
+
         images: [
           {
             url: '/Seekers.jpg',
@@ -199,22 +286,31 @@ export async function generateMetadata({
           },
         ],
       },
+
       alternates: {
-        canonical: 'https://aiseeker.com/jobs?country=worldwide',
+        canonical:
+          'https://aiseeker.com/jobs?country=worldwide',
       },
     };
   }
 
   if (countryCode) {
     const countryName =
-      getCountryName(countryCode) || countryCode;
+      getCountryName(
+        countryCode,
+      ) || countryCode;
 
     const countryFlag =
-      getCountryFlag(countryCode) || '🌍';
+      getCountryFlag(
+        countryCode,
+      ) || '🌍';
 
     return {
       title: `${countryFlag} AI Jobs in ${countryName} | AI Seeker`,
-      description: `Browse AI training, data annotation, machine learning, and remote AI jobs available in ${countryName}.`,
+
+      description:
+        `Browse AI training, data annotation, machine learning, and remote AI jobs available in ${countryName}.`,
+
       keywords: [
         `${countryName} AI jobs`,
         `remote AI jobs ${countryName}`,
@@ -222,30 +318,43 @@ export async function generateMetadata({
         `data annotation ${countryName}`,
         `machine learning jobs ${countryName}`,
       ],
+
       openGraph: {
-        title: `${countryFlag} AI Jobs in ${countryName}`,
-        description: `Browse AI opportunities available in ${countryName}, plus worldwide opportunities.`,
-        url: `https://aiseeker.com/jobs?country=${countryParam}`,
+        title:
+          `${countryFlag} AI Jobs in ${countryName}`,
+
+        description:
+          `Browse AI opportunities available in ${countryName}, plus worldwide opportunities.`,
+
+        url:
+          `https://aiseeker.com/jobs?country=${countryParam}`,
+
         type: 'website',
+
         images: [
           {
             url: '/Seekers.jpg',
             width: 1200,
             height: 630,
-            alt: `AI Jobs in ${countryName}`,
+            alt:
+              `AI Jobs in ${countryName}`,
           },
         ],
       },
+
       alternates: {
-        canonical: `https://aiseeker.com/jobs?country=${countryParam}`,
+        canonical:
+          `https://aiseeker.com/jobs?country=${countryParam}`,
       },
     };
   }
 
   return {
     title: 'AI Jobs | AI Seeker',
+
     description:
       'Browse AI training, data annotation, machine learning, and remote AI jobs personalized to your location.',
+
     keywords: [
       'AI jobs',
       'remote AI training',
@@ -254,12 +363,18 @@ export async function generateMetadata({
       'AI trainer',
       'prompt engineering',
     ],
+
     openGraph: {
       title: 'AI Jobs | AI Seeker',
+
       description:
         'Find verified AI training, data annotation, and machine learning opportunities.',
-      url: 'https://aiseeker.com/jobs',
+
+      url:
+        'https://aiseeker.com/jobs',
+
       type: 'website',
+
       images: [
         {
           url: '/Seekers.jpg',
@@ -269,8 +384,10 @@ export async function generateMetadata({
         },
       ],
     },
+
     alternates: {
-      canonical: 'https://aiseeker.com/jobs',
+      canonical:
+        'https://aiseeker.com/jobs',
     },
   };
 }
@@ -297,7 +414,9 @@ function JobsSkeleton() {
         <Skeleton className="h-9 w-28 rounded-xl" />
       </div>
 
-      {Array.from({ length: 5 }).map((_, index) => (
+      {Array.from({
+        length: 5,
+      }).map((_, index) => (
         <div
           key={index}
           className={`${CARD_STYLES} p-5`}
@@ -307,6 +426,7 @@ function JobsSkeleton() {
 
             <div className="flex-1 space-y-2">
               <Skeleton className="h-5 w-3/4" />
+
               <Skeleton className="h-4 w-1/2" />
 
               <div className="flex gap-2 pt-2">
@@ -331,7 +451,9 @@ function StatBadge({
   label,
   value,
 }: {
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{
+    className?: string;
+  }>;
   label: string;
   value: number | string;
 }) {
@@ -343,7 +465,8 @@ function StatBadge({
 
       <div className="min-w-0">
         <div className="text-base font-black tracking-tight">
-          {typeof value === 'number'
+          {typeof value ===
+          'number'
             ? value.toLocaleString()
             : value}
         </div>
@@ -390,18 +513,33 @@ function CountryInfoCard({
 
         <ul className="mt-4 space-y-2 text-xs text-muted-foreground">
           <li className="flex items-start gap-2">
-            <span className="mt-0.5 text-blue-500">•</span>
-            <span>No country restrictions</span>
+            <span className="mt-0.5 text-blue-500">
+              •
+            </span>
+
+            <span>
+              No country restrictions
+            </span>
           </li>
 
           <li className="flex items-start gap-2">
-            <span className="mt-0.5 text-blue-500">•</span>
-            <span>Remote-first opportunities</span>
+            <span className="mt-0.5 text-blue-500">
+              •
+            </span>
+
+            <span>
+              Remote-first opportunities
+            </span>
           </li>
 
           <li className="flex items-start gap-2">
-            <span className="mt-0.5 text-blue-500">•</span>
-            <span>Open to applicants worldwide</span>
+            <span className="mt-0.5 text-blue-500">
+              •
+            </span>
+
+            <span>
+              Open to applicants worldwide
+            </span>
           </li>
         </ul>
       </div>
@@ -428,21 +566,30 @@ function CountryInfoCard({
 
       <ul className="mt-4 space-y-2 text-xs text-muted-foreground">
         <li className="flex items-start gap-2">
-          <span className="mt-0.5 text-primary">•</span>
+          <span className="mt-0.5 text-primary">
+            •
+          </span>
+
           <span>
             Jobs eligible in {countryName}
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-0.5 text-primary">•</span>
+          <span className="mt-0.5 text-primary">
+            •
+          </span>
+
           <span>
             🌍 Worldwide jobs included
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-0.5 text-primary">•</span>
+          <span className="mt-0.5 text-primary">
+            •
+          </span>
+
           <span>
             Change your country anytime
           </span>
@@ -459,7 +606,8 @@ function CountryInfoCard({
 async function AllJobsContent({
   searchParams,
 }: AllJobsPageProps) {
-  const params = await searchParams;
+  const params =
+    await searchParams;
 
   const {
     page = '1',
@@ -477,21 +625,28 @@ async function AllJobsContent({
   );
 
   const from =
-    (currentPage - 1) * ITEMS_PER_PAGE;
+    (currentPage - 1) *
+    ITEMS_PER_PAGE;
 
   const to =
-    from + ITEMS_PER_PAGE - 1;
+    from +
+    ITEMS_PER_PAGE -
+    1;
 
-  const supabase = await createClient();
+  const supabase =
+    await createClient();
 
   // ==========================================================
   // USER COUNTRY
   // ==========================================================
 
-  const headersList = await headers();
+  const headersList =
+    await headers();
 
   const userAgent =
-    headersList.get('user-agent') || '';
+    headersList.get(
+      'user-agent',
+    ) || '';
 
   const isBot =
     /bot|crawl|spider|facebook|twitter|googlebot|bingbot|slurp|duckduckbot|baiduspider|yandexbot/i.test(
@@ -499,8 +654,12 @@ async function AllJobsContent({
     );
 
   let userCountry = 'US';
-  let userCountryName = 'United States';
-  let userCountryFlag = '🇺🇸';
+
+  let userCountryName =
+    'United States';
+
+  let userCountryFlag =
+    '🇺🇸';
 
   if (!isBot) {
     try {
@@ -516,11 +675,15 @@ async function AllJobsContent({
           preference.countryCode.toUpperCase();
 
         userCountryName =
-          getCountryName(userCountry) ||
+          getCountryName(
+            userCountry,
+          ) ||
           userCountryName;
 
         userCountryFlag =
-          getCountryFlag(userCountry) ||
+          getCountryFlag(
+            userCountry,
+          ) ||
           userCountryFlag;
       }
     } catch (error) {
@@ -536,33 +699,49 @@ async function AllJobsContent({
   // ==========================================================
 
   const isWorldwideFilter =
-    isWorldwideCountry(countryParam);
+    isWorldwideCountry(
+      countryParam,
+    );
 
   const urlCountryCode =
     isWorldwideFilter
       ? null
-      : getCountryFromUrl(countryParam);
+      : getCountryFromUrl(
+          countryParam,
+        );
 
   const hasCountryFilter =
-    isWorldwideFilter || Boolean(urlCountryCode);
+    isWorldwideFilter ||
+    Boolean(urlCountryCode);
 
   const effectiveCountry =
-    urlCountryCode || userCountry;
+    urlCountryCode ||
+    userCountry;
 
   const effectiveCountryName =
     isWorldwideFilter
       ? 'Worldwide'
-      : getCountryName(effectiveCountry) ||
+      : getCountryName(
+          effectiveCountry,
+        ) ||
         userCountryName;
 
   const effectiveCountryFlag =
     isWorldwideFilter
       ? '🌍'
-      : getCountryFlag(effectiveCountry) ||
+      : getCountryFlag(
+          effectiveCountry,
+        ) ||
         userCountryFlag;
 
+  // Keep country slug available for future
+  // country-specific routes/navigation.
   const effectiveCountrySlug =
-    getCountrySlug(effectiveCountry);
+    getCountrySlug(
+      effectiveCountry,
+    );
+
+  void effectiveCountrySlug;
 
   // ==========================================================
   // JOB QUERY
@@ -599,14 +778,20 @@ async function AllJobsContent({
       },
     )
     .eq('is_active', true)
-    .eq('status', 'published');
+    .eq(
+      'status',
+      'published',
+    );
 
   // ==========================================================
   // COUNTRY FILTER
   // ==========================================================
 
   if (isWorldwideFilter) {
-    query = query.eq('is_worldwide', true);
+    query = query.eq(
+      'is_worldwide',
+      true,
+    );
   } else {
     query = query.or(
       `countries.cs.{${effectiveCountry}},is_worldwide.eq.true`,
@@ -618,30 +803,39 @@ async function AllJobsContent({
   // ==========================================================
 
   if (category) {
-    const { data: categoryData } =
-      await supabase
-        .from('categories')
-        .select('id')
-        .eq('slug', category)
-        .maybeSingle();
+    const {
+      data: categoryData,
+    } = await supabase
+      .from('categories')
+      .select('id')
+      .eq(
+        'slug',
+        category,
+      )
+      .maybeSingle();
 
     if (categoryData) {
-      const { data: jobCategories } =
-        await supabase
-          .from('job_categories')
-          .select('job_id')
-          .eq(
-            'category_id',
-            categoryData.id,
-          );
+      const {
+        data: jobCategories,
+      } = await supabase
+        .from('job_categories')
+        .select('job_id')
+        .eq(
+          'category_id',
+          categoryData.id,
+        );
 
       const jobIds =
         jobCategories?.map(
-          (item) => item.job_id,
+          (item) =>
+            item.job_id,
         ) || [];
 
       if (jobIds.length > 0) {
-        query = query.in('id', jobIds);
+        query = query.in(
+          'id',
+          jobIds,
+        );
       } else {
         query = query.eq(
           'id',
@@ -656,7 +850,10 @@ async function AllJobsContent({
   // ==========================================================
 
   if (remote === 'true') {
-    query = query.eq('is_remote', true);
+    query = query.eq(
+      'is_remote',
+      true,
+    );
   }
 
   // ==========================================================
@@ -675,10 +872,14 @@ async function AllJobsContent({
   // ==========================================================
 
   if (q?.trim()) {
-    const safeQuery = q
-      .trim()
-      .replace(/[%_]/g, '')
-      .slice(0, 100);
+    const safeQuery =
+      q
+        .trim()
+        .replace(
+          /[%_]/g,
+          '',
+        )
+        .slice(0, 100);
 
     if (safeQuery) {
       query = query.or(
@@ -698,7 +899,9 @@ async function AllJobsContent({
         ascending: false,
       },
     );
-  } else if (sort === 'salary') {
+  } else if (
+    sort === 'salary'
+  ) {
     query = query.order(
       'salary_max',
       {
@@ -708,22 +911,31 @@ async function AllJobsContent({
     );
   } else {
     query = query
-      .order('is_featured', {
-        ascending: false,
-      })
-      .order('posted_at', {
-        ascending: false,
-      });
+      .order(
+        'is_featured',
+        {
+          ascending: false,
+        },
+      )
+      .order(
+        'posted_at',
+        {
+          ascending: false,
+        },
+      );
   }
 
   // ==========================================================
   // PAGINATION
   // ==========================================================
 
-  query = query.range(from, to);
+  query = query.range(
+    from,
+    to,
+  );
 
   // ==========================================================
-  // EXECUTE JOB QUERY
+  // EXECUTE QUERY
   // ==========================================================
 
   const {
@@ -746,14 +958,17 @@ async function AllJobsContent({
   const typedJobs =
     (jobs || []) as unknown as JobWithCompany[];
 
-  const totalJobs = count || 0;
+  const totalJobs =
+    count || 0;
 
-  const totalPages = Math.ceil(
-    totalJobs / ITEMS_PER_PAGE,
-  );
+  const totalPages =
+    Math.ceil(
+      totalJobs /
+        ITEMS_PER_PAGE,
+    );
 
   // ==========================================================
-  // GLOBAL ACTIVE JOB COUNT
+  // TOTAL ACTIVE JOBS
   // ==========================================================
 
   const {
@@ -764,18 +979,33 @@ async function AllJobsContent({
       count: 'exact',
       head: true,
     })
-    .eq('is_active', true)
-    .eq('status', 'published');
+    .eq(
+      'is_active',
+      true,
+    )
+    .eq(
+      'status',
+      'published',
+    );
 
   // ==========================================================
-  // COUNTRY-MATCHED COMPANY COUNT
+  // COMPANY COUNT
   // ==========================================================
 
-  let companyQuery = supabase
-    .from('jobs')
-    .select('company_id')
-    .eq('is_active', true)
-    .eq('status', 'published');
+  let companyQuery =
+    supabase
+      .from('jobs')
+      .select(
+        'company_id',
+      )
+      .eq(
+        'is_active',
+        true,
+      )
+      .eq(
+        'status',
+        'published',
+      );
 
   if (isWorldwideFilter) {
     companyQuery =
@@ -784,9 +1014,10 @@ async function AllJobsContent({
         true,
       );
   } else {
-    companyQuery = companyQuery.or(
-      `countries.cs.{${effectiveCountry}},is_worldwide.eq.true`,
-    );
+    companyQuery =
+      companyQuery.or(
+        `countries.cs.{${effectiveCountry}},is_worldwide.eq.true`,
+      );
   }
 
   const {
@@ -797,24 +1028,36 @@ async function AllJobsContent({
     new Set(
       companyJobs
         ?.map(
-          (job) => job.company_id,
+          (job) =>
+            job.company_id,
         )
-        .filter(Boolean) || [],
+        .filter(Boolean) ||
+        [],
     );
 
   // ==========================================================
   // REMOTE COUNT
   // ==========================================================
 
-  let remoteQuery = supabase
-    .from('jobs')
-    .select('*', {
-      count: 'exact',
-      head: true,
-    })
-    .eq('is_active', true)
-    .eq('status', 'published')
-    .eq('is_remote', true);
+  let remoteQuery =
+    supabase
+      .from('jobs')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      })
+      .eq(
+        'is_active',
+        true,
+      )
+      .eq(
+        'status',
+        'published',
+      )
+      .eq(
+        'is_remote',
+        true,
+      );
 
   if (isWorldwideFilter) {
     remoteQuery =
@@ -823,9 +1066,10 @@ async function AllJobsContent({
         true,
       );
   } else {
-    remoteQuery = remoteQuery.or(
-      `countries.cs.{${effectiveCountry}},is_worldwide.eq.true`,
-    );
+    remoteQuery =
+      remoteQuery.or(
+        `countries.cs.{${effectiveCountry}},is_worldwide.eq.true`,
+      );
   }
 
   const {
@@ -836,15 +1080,25 @@ async function AllJobsContent({
   // URGENT COUNT
   // ==========================================================
 
-  let urgentQuery = supabase
-    .from('jobs')
-    .select('*', {
-      count: 'exact',
-      head: true,
-    })
-    .eq('is_active', true)
-    .eq('status', 'published')
-    .eq('is_urgent', true);
+  let urgentQuery =
+    supabase
+      .from('jobs')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      })
+      .eq(
+        'is_active',
+        true,
+      )
+      .eq(
+        'status',
+        'published',
+      )
+      .eq(
+        'is_urgent',
+        true,
+      );
 
   if (isWorldwideFilter) {
     urgentQuery =
@@ -853,9 +1107,10 @@ async function AllJobsContent({
         true,
       );
   } else {
-    urgentQuery = urgentQuery.or(
-      `countries.cs.{${effectiveCountry}},is_worldwide.eq.true`,
-    );
+    urgentQuery =
+      urgentQuery.or(
+        `countries.cs.{${effectiveCountry}},is_worldwide.eq.true`,
+      );
   }
 
   const {
@@ -867,127 +1122,156 @@ async function AllJobsContent({
   // ==========================================================
 
   const transformedJobs =
-    typedJobs.map((job) => {
-      const salaryCurrency =
-        job.salary_currency || '$';
+    typedJobs.map(
+      (job) => {
+        const salaryCurrency =
+          job.salary_currency ||
+          '$';
 
-      const salaryMin =
-        job.salary_min;
+        const salaryMin =
+          job.salary_min;
 
-      const salaryMax =
-        job.salary_max;
+        const salaryMax =
+          job.salary_max;
 
-      let salaryDisplay =
-        'Competitive';
-
-      if (
-        salaryMin != null &&
-        salaryMax != null
-      ) {
-        salaryDisplay =
-          `${salaryCurrency}${salaryMin.toLocaleString()} - ${salaryCurrency}${salaryMax.toLocaleString()}`;
-
-        if (job.salary_type) {
-          salaryDisplay += ` ${getSalarySuffix(
+        const normalizedSalaryType =
+          normalizeSalaryType(
             job.salary_type,
-          )}`;
+          );
+
+        let salaryDisplay =
+          'Competitive';
+
+        if (
+          salaryMin != null &&
+          salaryMax != null
+        ) {
+          salaryDisplay =
+            `${salaryCurrency}${salaryMin.toLocaleString()} - ${salaryCurrency}${salaryMax.toLocaleString()}`;
+
+          if (
+            normalizedSalaryType
+          ) {
+            salaryDisplay +=
+              ` ${getSalarySuffix(
+                normalizedSalaryType,
+              )}`;
+          }
+        } else if (
+          salaryMin != null
+        ) {
+          salaryDisplay =
+            `${salaryCurrency}${salaryMin.toLocaleString()}+`;
+
+          if (
+            normalizedSalaryType
+          ) {
+            salaryDisplay +=
+              ` ${getSalarySuffix(
+                normalizedSalaryType,
+              )}`;
+          }
+        } else if (
+          salaryMax != null
+        ) {
+          salaryDisplay =
+            `Up to ${salaryCurrency}${salaryMax.toLocaleString()}`;
+
+          if (
+            normalizedSalaryType
+          ) {
+            salaryDisplay +=
+              ` ${getSalarySuffix(
+                normalizedSalaryType,
+              )}`;
+          }
         }
-      } else if (
-        salaryMin != null
-      ) {
-        salaryDisplay =
-          `${salaryCurrency}${salaryMin.toLocaleString()}+`;
 
-        if (job.salary_type) {
-          salaryDisplay += ` ${getSalarySuffix(
-            job.salary_type,
-          )}`;
-        }
-      } else if (
-        salaryMax != null
-      ) {
-        salaryDisplay =
-          `Up to ${salaryCurrency}${salaryMax.toLocaleString()}`;
+        return {
+          id: job.id,
 
-        if (job.salary_type) {
-          salaryDisplay += ` ${getSalarySuffix(
-            job.salary_type,
-          )}`;
-        }
-      }
+          title: job.title,
 
-      return {
-        id: job.id,
-        title: job.title,
-        slug: job.slug,
+          slug: job.slug,
 
-        company:
-          job.companies?.name ||
-          'Partner Company',
+          company:
+            job.companies?.name ||
+            'Partner Company',
 
-        companyLogo:
-          job.companies?.logo_url ||
-          undefined,
+          companyLogo:
+            job.companies
+              ?.logo_url ||
+            undefined,
 
-        companyVerified:
-          job.companies?.is_verified ||
-          false,
+          companyVerified:
+            job.companies
+              ?.is_verified ||
+            false,
 
-        location:
-          job.location || 'Remote',
+          location:
+            job.location ||
+            'Remote',
 
-        salary: salaryDisplay,
+          salary:
+            salaryDisplay,
 
-        salaryMin:
-          salaryMin ?? undefined,
+          salaryMin:
+            salaryMin ??
+            undefined,
 
-        salaryMax:
-          salaryMax ?? undefined,
+          salaryMax:
+            salaryMax ??
+            undefined,
 
-        salaryCurrency,
+          salaryCurrency,
 
-        salaryType:
-          job.salary_type,
+          // IMPORTANT:
+          // This is now correctly typed as:
+          // SalaryType | undefined
+          salaryType:
+            normalizedSalaryType,
 
-        postedAt:
-          job.posted_at,
-
-        postedTime:
-          formatPostedDate(
+          postedAt:
             job.posted_at,
-          ),
 
-        type:
-          job.employment_type as
-            | 'contract'
-            | 'full-time'
-            | 'one-time-gig'
-            | 'part-time'
-            | 'freelance',
+          postedTime:
+            formatPostedDate(
+              job.posted_at,
+            ),
 
-        category: [
-          'AI Training',
-        ],
+          type:
+            job.employment_type as
+              | 'contract'
+              | 'full-time'
+              | 'one-time-gig'
+              | 'part-time'
+              | 'freelance',
 
-        isFeatured:
-          job.is_featured,
+          category: [
+            'AI Training',
+          ],
 
-        isRemote:
-          job.is_remote,
+          isFeatured:
+            job.is_featured,
 
-        isUrgent:
-          job.is_urgent,
+          isRemote:
+            job.is_remote,
 
-        isWorldwide:
-          job.is_worldwide,
+          isUrgent:
+            job.is_urgent,
 
-        countries:
-          job.countries || [],
+          isWorldwide:
+            job.is_worldwide,
 
-        experienceLevel:
-          undefined,
-      };
-    });
+          countries:
+            job.countries ||
+            [],
+
+          experienceLevel:
+            undefined,
+        };
+      },
+    );
 
   // ==========================================================
   // URL BUILDER
@@ -1057,7 +1341,9 @@ async function AllJobsContent({
             value,
           );
         } else {
-          urlParams.delete(key);
+          urlParams.delete(
+            key,
+          );
         }
       },
     );
@@ -1071,7 +1357,7 @@ async function AllJobsContent({
   };
 
   // ==========================================================
-  // UI STATE
+  // PAGE COPY
   // ==========================================================
 
   const pageTitle =
@@ -1101,6 +1387,7 @@ async function AllJobsContent({
 
       <section className="border-b border-border/50 bg-background">
         <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8 lg:py-10">
+
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
 
             <div className="flex min-w-0 items-center gap-4">
@@ -1112,6 +1399,7 @@ async function AllJobsContent({
               <div className="min-w-0">
 
                 <div className="mb-2 flex flex-wrap items-center gap-2">
+
                   <Badge
                     variant="secondary"
                     className="border-primary/10 bg-primary/5 text-[10px] font-black uppercase tracking-wider text-primary"
@@ -1124,6 +1412,7 @@ async function AllJobsContent({
                   >
                     Live
                   </Badge>
+
                 </div>
 
                 <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl">
@@ -1135,6 +1424,7 @@ async function AllJobsContent({
                 </p>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+
                   <span className="font-black text-foreground">
                     {totalJobs.toLocaleString()}
                   </span>
@@ -1152,23 +1442,28 @@ async function AllJobsContent({
                       ? '🌍 Worldwide eligibility'
                       : `${effectiveCountryFlag} ${effectiveCountryName} + Worldwide`}
                   </span>
+
                 </div>
+
               </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-3">
               <CountrySelector variant="default" />
             </div>
+
           </div>
 
-          {/* Mobile country selector */}
           <div className="mt-5 flex items-center gap-2 lg:hidden">
+
             <span className="text-xs font-medium text-muted-foreground">
               Browse by country:
             </span>
 
             <CountrySelector variant="compact" />
+
           </div>
+
         </div>
       </section>
 
@@ -1178,38 +1473,51 @@ async function AllJobsContent({
 
       <section className="border-b border-border/50 bg-muted/[0.035]">
         <div className="mx-auto max-w-7xl px-4 py-4 lg:px-8">
+
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-4">
 
             <StatBadge
               icon={Briefcase}
               label="Total Jobs"
-              value={totalActiveJobs || 0}
+              value={
+                totalActiveJobs ||
+                0
+              }
             />
 
             <StatBadge
               icon={Building2}
               label="Companies"
-              value={uniqueCompanies.size}
+              value={
+                uniqueCompanies.size
+              }
             />
 
             <StatBadge
               icon={Globe}
               label="Remote Roles"
-              value={remoteJobsCount || 0}
+              value={
+                remoteJobsCount ||
+                0
+              }
             />
 
             <StatBadge
               icon={Zap}
               label="Urgent"
-              value={urgentJobsCount || 0}
+              value={
+                urgentJobsCount ||
+                0
+              }
             />
 
           </div>
+
         </div>
       </section>
 
       {/* ======================================================
-          MAIN CONTENT
+          MAIN
       ====================================================== */}
 
       <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
@@ -1221,9 +1529,9 @@ async function AllJobsContent({
           ================================================== */}
 
           <aside className="hidden lg:block">
+
             <div className="sticky top-6 space-y-4">
 
-              {/* Filters */}
               <div className={CARD_STYLES}>
 
                 <div className="flex items-center gap-3 border-b border-border/50 p-4">
@@ -1250,7 +1558,6 @@ async function AllJobsContent({
 
               </div>
 
-              {/* Country information */}
               <CountryInfoCard
                 countryName={
                   effectiveCountryName
@@ -1263,7 +1570,6 @@ async function AllJobsContent({
                 }
               />
 
-              {/* Verification */}
               <div className="rounded-2xl border border-primary/10 bg-primary/[0.035] p-5">
 
                 <div className="flex items-center gap-3">
@@ -1273,6 +1579,7 @@ async function AllJobsContent({
                   </div>
 
                   <div>
+
                     <span className="text-xs font-black uppercase tracking-wider text-primary">
                       Verified
                     </span>
@@ -1280,6 +1587,7 @@ async function AllJobsContent({
                     <p className="text-[10px] font-medium text-muted-foreground">
                       Trusted opportunities
                     </p>
+
                   </div>
 
                 </div>
@@ -1299,7 +1607,6 @@ async function AllJobsContent({
 
           <section className="min-w-0">
 
-            {/* Mobile toolbar */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 lg:hidden">
 
               <div className="flex items-center gap-2">
@@ -1328,41 +1635,66 @@ async function AllJobsContent({
               </div>
 
               <div className="text-xs text-muted-foreground">
+
                 <span className="font-black text-foreground">
                   {totalJobs.toLocaleString()}
                 </span>{' '}
                 jobs
+
               </div>
 
             </div>
 
-            {/* Results toolbar */}
+            {/* ==================================================
+                SORT
+            ================================================== */}
+
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-4">
 
               <div className="inline-flex items-center rounded-xl border border-border/60 bg-card p-1 shadow-sm">
 
                 {[
-                  ['featured', 'Featured'],
-                  ['latest', 'Latest'],
-                  ['salary', 'Top Pay'],
+                  [
+                    'featured',
+                    'Featured',
+                  ],
+                  [
+                    'latest',
+                    'Latest',
+                  ],
+                  [
+                    'salary',
+                    'Top Pay',
+                  ],
                 ].map(
-                  ([value, label]) => {
+                  ([
+                    value,
+                    label,
+                  ]) => {
                     const isActive =
-                      sort === value;
+                      sort ===
+                      value;
 
                     return (
                       <Link
-                        key={value}
-                        href={buildUrl({
-                          sort: value,
-                          page: '1',
-                        })}
+                        key={
+                          value
+                        }
+                        href={buildUrl(
+                          {
+                            sort:
+                              value,
+                            page: '1',
+                          },
+                        )}
                         className={[
                           'rounded-lg px-3.5 py-2 text-xs font-black transition-all',
                           isActive
                             ? 'bg-primary text-primary-foreground shadow-sm'
                             : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                        ].join(' ')}
+                        ].join(
+                          ' ',
+                        )}
                       >
                         {label}
                       </Link>
@@ -1373,13 +1705,18 @@ async function AllJobsContent({
               </div>
 
               <div className="hidden text-xs text-muted-foreground sm:block">
+
                 Showing{' '}
+
                 <span className="font-black text-foreground">
-                  {totalJobs === 0
+                  {totalJobs ===
+                  0
                     ? 0
                     : from + 1}
                 </span>{' '}
+
                 –{' '}
+
                 <span className="font-black text-foreground">
                   {Math.min(
                     from +
@@ -1387,28 +1724,38 @@ async function AllJobsContent({
                     totalJobs,
                   )}
                 </span>{' '}
+
                 of{' '}
+
                 <span className="font-black text-foreground">
                   {totalJobs.toLocaleString()}
                 </span>
+
               </div>
 
             </div>
 
-            {/* Job list */}
+            {/* ==================================================
+                JOB LIST
+            ================================================== */}
+
             <Suspense
               fallback={
                 <JobsSkeleton />
               }
             >
-              {transformedJobs.length > 0 ? (
+
+              {transformedJobs.length >
+              0 ? (
 
                 <div className="space-y-3.5 lg:space-y-4">
 
                   {transformedJobs.map(
                     (job) => (
                       <JobCard
-                        key={job.id}
+                        key={
+                          job.id
+                        }
                         job={job}
                         viewMode="list"
                         className="rounded-2xl border-border/60 bg-card shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-lg"
@@ -1422,7 +1769,9 @@ async function AllJobsContent({
 
               ) : (
 
-                <div className={`${SOFT_CARD_STYLES} p-10 text-center sm:p-14`}>
+                <div
+                  className={`${SOFT_CARD_STYLES} p-10 text-center sm:p-14`}
+                >
 
                   <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-4xl">
                     {effectiveCountryFlag}
@@ -1445,9 +1794,8 @@ async function AllJobsContent({
                   <div className="mt-6 flex flex-wrap justify-center gap-3">
 
                     {!isWorldwideFilter && (
-                      <Link
-                        href="/jobs?country=worldwide"
-                      >
+                      <Link href="/jobs?country=worldwide">
+
                         <Button
                           variant="outline"
                           className="rounded-xl text-sm font-bold"
@@ -1455,13 +1803,16 @@ async function AllJobsContent({
                           <Globe className="mr-2 h-4 w-4" />
                           Browse Worldwide
                         </Button>
+
                       </Link>
                     )}
 
                     <Link href="/jobs">
+
                       <Button className="rounded-xl text-sm font-bold">
                         Reset Filters
                       </Button>
+
                     </Link>
 
                   </div>
@@ -1469,16 +1820,22 @@ async function AllJobsContent({
                 </div>
 
               )}
+
             </Suspense>
 
-            {/* Pagination */}
+            {/* ==================================================
+                PAGINATION
+            ================================================== */}
+
             {totalPages > 1 && (
               <div className="mt-8 border-t border-border/50 pt-6">
 
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
                   <p className="text-xs font-medium text-muted-foreground">
+
                     Showing{' '}
+
                     <span className="font-black text-foreground">
                       {Math.min(
                         from + 1,
@@ -1491,58 +1848,73 @@ async function AllJobsContent({
                         totalJobs,
                       )}
                     </span>{' '}
+
                     of{' '}
+
                     <span className="font-black text-foreground">
                       {totalJobs.toLocaleString()}
                     </span>{' '}
+
                     jobs
+
                   </p>
 
                   <div className="flex items-center gap-2">
 
                     <Link
-                      href={buildUrl({
-                        page: String(
-                          Math.max(
-                            1,
-                            currentPage - 1,
+                      href={buildUrl(
+                        {
+                          page: String(
+                            Math.max(
+                              1,
+                              currentPage -
+                                1,
+                            ),
                           ),
-                        ),
-                      })}
+                        },
+                      )}
                       className={[
                         'rounded-xl border px-3.5 py-2 text-xs font-bold transition-all',
-                        currentPage <= 1
+                        currentPage <=
+                        1
                           ? 'pointer-events-none border-border/30 text-muted-foreground opacity-40'
                           : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5',
-                      ].join(' ')}
+                      ].join(
+                        ' ',
+                      )}
                     >
                       Previous
                     </Link>
 
                     {Array.from(
                       {
-                        length: Math.min(
-                          5,
-                          totalPages,
-                        ),
+                        length:
+                          Math.min(
+                            5,
+                            totalPages,
+                          ),
                       },
                       (_, index) => {
-
                         let pageNumber: number;
 
                         if (
-                          totalPages <= 5
+                          totalPages <=
+                          5
                         ) {
                           pageNumber =
-                            index + 1;
+                            index +
+                            1;
                         } else if (
-                          currentPage <= 3
+                          currentPage <=
+                          3
                         ) {
                           pageNumber =
-                            index + 1;
+                            index +
+                            1;
                         } else if (
                           currentPage >=
-                          totalPages - 2
+                          totalPages -
+                            2
                         ) {
                           pageNumber =
                             totalPages -
@@ -1573,30 +1945,39 @@ async function AllJobsContent({
                               pageNumber
                                 ? 'border-primary bg-primary text-primary-foreground shadow-sm'
                                 : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5',
-                            ].join(' ')}
+                            ].join(
+                              ' ',
+                            )}
                           >
-                            {pageNumber}
+                            {
+                              pageNumber
+                            }
                           </Link>
                         );
                       },
                     )}
 
                     <Link
-                      href={buildUrl({
-                        page: String(
-                          Math.min(
-                            totalPages,
-                            currentPage + 1,
+                      href={buildUrl(
+                        {
+                          page: String(
+                            Math.min(
+                              totalPages,
+                              currentPage +
+                                1,
+                            ),
                           ),
-                        ),
-                      })}
+                        },
+                      )}
                       className={[
                         'rounded-xl border px-3.5 py-2 text-xs font-bold transition-all',
                         currentPage >=
                         totalPages
                           ? 'pointer-events-none border-border/30 text-muted-foreground opacity-40'
                           : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5',
-                      ].join(' ')}
+                      ].join(
+                        ' ',
+                      )}
                     >
                       Next
                     </Link>
@@ -1616,6 +1997,7 @@ async function AllJobsContent({
       ====================================================== */}
 
       <section className="border-t border-border/50 bg-muted/[0.035]">
+
         <div className="mx-auto max-w-7xl px-4 py-12 lg:px-8 lg:py-16">
 
           <div className="mx-auto max-w-2xl text-center">
@@ -1642,25 +2024,29 @@ async function AllJobsContent({
             {[
               {
                 icon: MapPin,
-                title: 'Location-Aware',
+                title:
+                  'Location-Aware',
                 description:
                   'Discover opportunities you can actually apply for based on your country.',
               },
               {
                 icon: Award,
-                title: 'Verified Employers',
+                title:
+                  'Verified Employers',
                 description:
                   'Explore opportunities from vetted AI platforms and companies.',
               },
               {
                 icon: TrendingUp,
-                title: 'Fresh Opportunities',
+                title:
+                  'Fresh Opportunities',
                 description:
                   'Find new AI jobs and opportunities added across multiple networks.',
               },
               {
                 icon: Sparkles,
-                title: 'AI-Focused',
+                title:
+                  'AI-Focused',
                 description:
                   'Focused specifically on AI training, data annotation, and machine learning.',
               },
@@ -1674,6 +2060,7 @@ async function AllJobsContent({
                   key={title}
                   className="group rounded-2xl border border-border/60 bg-card p-6 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-md"
                 >
+
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform group-hover:scale-105">
                     <Icon className="h-6 w-6" />
                   </div>
@@ -1685,13 +2072,17 @@ async function AllJobsContent({
                   <p className="mt-2 text-xs font-medium leading-relaxed text-muted-foreground">
                     {description}
                   </p>
+
                 </div>
               ),
             )}
 
           </div>
+
         </div>
+
       </section>
+
     </div>
   );
 }
@@ -1705,7 +2096,9 @@ export default async function AllJobsPage({
 }: AllJobsPageProps) {
   return (
     <AllJobsContent
-      searchParams={searchParams}
+      searchParams={
+        searchParams
+      }
     />
   );
 }
