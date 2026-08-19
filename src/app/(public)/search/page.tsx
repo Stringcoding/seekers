@@ -12,21 +12,14 @@ import { ErrorBoundary } from '@/components/shared/error-boundary'; // ✅ ADDED
 import {
     Search,
     Globe,
-    MapPin,
     Briefcase,
     Building2,
     Filter,
     SlidersHorizontal,
-    ChevronDown,
     X,
-    AlertCircle,
-    ArrowLeft,
-    TrendingUp,
     Sparkles,
-    Clock,
-    DollarSign,
-    Users,
-    Eye,
+    ArrowLeft,
+LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -247,7 +240,7 @@ function SearchSkeleton() {
 // STATS BADGE COMPONENT
 // ============================================================
 
-function StatBadge({ icon: Icon, label, value }: { icon: any; label: string; value: number | string }) {
+function StatBadge({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: number | string }) {
     return (
         <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-background px-3 py-2">
             <Icon className="h-4 w-4 text-primary" />
@@ -955,34 +948,32 @@ async function SearchResults({ searchParams }: SearchPageProps) {
 // ✅ MAIN EXPORT WITH ERROR BOUNDARY
 // ============================================================
 
+// ============================================================
+// MAIN EXPORT
+// ============================================================
+
 export default function SearchPage({ searchParams }: SearchPageProps) {
     return (
-        <ErrorBoundary
-            variant="hero"
-            showReport={true}
-            onError={(error, errorInfo) => {
-                console.error('Search page error:', error);
-                if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
-                    // Send to error tracking
-                }
-            }}
-            onReset={() => {
-                window.location.reload();
-            }}
-        >
-            <Suspense fallback={
-                <div className="min-h-screen bg-background">
-                    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
-                        <Skeleton className="h-12 w-64 mb-4" />
-                        <Skeleton className="h-4 w-48 mb-8" />
-                        <div className="space-y-4">
-                            {Array.from({ length: 5 }).map((_, i) => (
-                                <Skeleton key={i} className="h-32 rounded-2xl" />
-                            ))}
+        <ErrorBoundary variant="hero" showReport={true}>
+            <Suspense
+                fallback={
+                    <div className="min-h-screen bg-background">
+                        <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+                            <Skeleton className="mb-4 h-12 w-64" />
+                            <Skeleton className="mb-8 h-4 w-48" />
+
+                            <div className="space-y-4">
+                                {Array.from({ length: 5 }).map((_, i) => (
+                                    <Skeleton
+                                        key={i}
+                                        className="h-32 rounded-2xl"
+                                    />
+                                ))}
+                            </div>
                         </div>
                     </div>
-                </div>
-            }>
+                }
+            >
                 <SearchResults searchParams={searchParams} />
             </Suspense>
         </ErrorBoundary>
