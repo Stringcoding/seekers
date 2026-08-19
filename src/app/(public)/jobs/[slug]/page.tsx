@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { SaveJobButton } from '@/components/jobs/save-job-button';
+import { JobSaveButton } from '@/components/jobs/job-save-button';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
