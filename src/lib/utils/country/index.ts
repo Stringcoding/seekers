@@ -1,6 +1,6 @@
 // src/lib/utils/country/index.ts
 
-import { COUNTRIES, SUPPORTED_COUNTRIES, POPULAR_COUNTRY_CODES } from '@/lib/constants/countries';
+import { COUNTRIES, SUPPORTED_COUNTRIES, POPULAR_COUNTRIES } from '@/lib/constants/countries';
 import { Country } from '@/types/country';
 
 // ✅ Re-export getInitials from the main utils
