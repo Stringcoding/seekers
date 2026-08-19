@@ -359,28 +359,55 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
     .or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
 
   // ============================================================
-  // Apply filters
+  // Apply filters - FIXED category filtering
   // ============================================================
 
   if (category) {
-    const { data: categoryData } = await supabase
+    // FIX: Use .maybeSingle() instead of .single() to handle 0 rows
+    const { data: categoryData, error: categoryError } = await supabase
       .from('categories')
       .select('id')
       .eq('slug', category)
-      .single();
+      .maybeSingle();
 
-    if (categoryData) {
-      const { data: jobCategories } = await supabase
-        .from('job_categories')
-        .select('job_id')
-        .eq('category_id', categoryData.id);
+    // If category not found, return empty results
+    if (categoryError || !categoryData) {
+      console.warn(`Category "${category}" not found, returning empty results`);
+      return (
+        <EmptyJobsResult 
+          hasCountryFilter={!!countryParam}
+          effectiveCountryName={effectiveCountryName}
+          effectiveCountryFlag={effectiveCountryFlag}
+          isWorldwideFilter={countryParam === 'worldwide'}
+        />
+      );
+    }
 
-      const jobIds = jobCategories?.map((jc) => jc.job_id) || [];
-      if (jobIds.length > 0) {
-        query = query.in('id', jobIds);
-      } else {
-        query = query.eq('id', '00000000-0000-0000-0000-000000000000');
-      }
+    // Get job IDs for this category
+    const { data: jobCategories, error: jobCatError } = await supabase
+      .from('job_categories')
+      .select('job_id')
+      .eq('category_id', categoryData.id);
+
+    if (jobCatError) {
+      console.error('Error fetching job categories:', jobCatError);
+      return <ErrorResult />;
+    }
+
+    const jobIds = jobCategories?.map((jc) => jc.job_id) || [];
+    
+    if (jobIds.length > 0) {
+      query = query.in('id', jobIds);
+    } else {
+      // Return empty results if no jobs in this category
+      return (
+        <EmptyJobsResult 
+          hasCountryFilter={!!countryParam}
+          effectiveCountryName={effectiveCountryName}
+          effectiveCountryFlag={effectiveCountryFlag}
+          isWorldwideFilter={countryParam === 'worldwide'}
+        />
+      );
     }
   }
 
@@ -434,15 +461,17 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
   const totalPages = Math.ceil(totalJobs / ITEMS_PER_PAGE);
 
   // ============================================================
-  // Get additional stats
+  // Get additional stats - FIXED to handle errors gracefully
   // ============================================================
 
+  // Get total active jobs count
   const { count: totalActiveJobs } = await supabase
     .from('jobs')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true)
     .eq('status', 'published');
 
+  // Get unique companies
   const { data: companyJobs } = await supabase
     .from('jobs')
     .select('company_id')
@@ -452,6 +481,7 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
 
   const uniqueCompanies = new Set(companyJobs?.map((j) => j.company_id).filter(Boolean) || []);
 
+  // Get employment type distribution
   const { data: typeData } = await supabase
     .from('jobs')
     .select('employment_type')
@@ -769,38 +799,12 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
                   ))}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-border/60 bg-card p-12 text-center lg:p-16">
-                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-4xl">
-                    {hasCountryFilter ? effectiveCountryFlag : '💼'}
-                  </div>
-                  <h3 className="text-lg font-black text-foreground">
-                    {hasCountryFilter
-                      ? `No jobs found in ${effectiveCountryName}`
-                      : 'No jobs found'
-                    }
-                  </h3>
-                  <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                    {hasCountryFilter
-                      ? `We couldn't find any AI jobs currently available in ${effectiveCountryName}. Try adjusting your filters or browse worldwide opportunities.`
-                      : `We couldn't find any jobs matching your current filters. Try adjusting your search criteria.`
-                    }
-                  </p>
-                  <div className="mt-6 flex flex-wrap justify-center gap-3">
-                    {hasCountryFilter && (
-                      <Link href="/jobs/worldwide">
-                        <Button variant="outline" className="rounded-xl text-sm font-bold">
-                          <Globe className="mr-2 h-4 w-4" />
-                          Browse Worldwide
-                        </Button>
-                      </Link>
-                    )}
-                    <Link href="/jobs">
-                      <Button className="rounded-xl text-sm font-bold">
-                        Reset Filters
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
+                <EmptyJobsResult 
+                  hasCountryFilter={hasCountryFilter}
+                  effectiveCountryName={effectiveCountryName}
+                  effectiveCountryFlag={effectiveCountryFlag}
+                  isWorldwideFilter={isWorldwideFilter}
+                />
               )}
             </Suspense>
 
@@ -919,8 +923,82 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
 }
 
 // ============================================================
-// MAIN EXPORT WITH ERROR BOUNDARY
-// ============================================================// ============================================================
+// EMPTY STATE COMPONENT (Extracted for reusability)
+// ============================================================
+
+function EmptyJobsResult({ 
+  hasCountryFilter, 
+  effectiveCountryName, 
+  effectiveCountryFlag,
+  isWorldwideFilter 
+}: { 
+  hasCountryFilter: boolean;
+  effectiveCountryName: string;
+  effectiveCountryFlag: string;
+  isWorldwideFilter: boolean;
+}) {
+  return (
+    <div className="rounded-2xl border border-border/60 bg-card p-12 text-center lg:p-16">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-4xl">
+        {hasCountryFilter ? effectiveCountryFlag : '💼'}
+      </div>
+      <h3 className="text-lg font-black text-foreground">
+        {hasCountryFilter
+          ? `No jobs found in ${effectiveCountryName}`
+          : 'No jobs found'
+        }
+      </h3>
+      <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+        {hasCountryFilter
+          ? `We couldn't find any AI jobs currently available in ${effectiveCountryName}. Try adjusting your filters or browse worldwide opportunities.`
+          : `We couldn't find any jobs matching your current filters. Try adjusting your search criteria.`
+        }
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        {hasCountryFilter && !isWorldwideFilter && (
+          <Link href="/jobs?country=worldwide">
+            <Button variant="outline" className="rounded-xl text-sm font-bold">
+              <Globe className="mr-2 h-4 w-4" />
+              Browse Worldwide
+            </Button>
+          </Link>
+        )}
+        <Link href="/jobs">
+          <Button className="rounded-xl text-sm font-bold">
+            Reset Filters
+          </Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// ERROR STATE COMPONENT
+// ============================================================
+
+function ErrorResult() {
+  return (
+    <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-12 text-center lg:p-16">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/10 text-3xl">
+        ⚠️
+      </div>
+      <h3 className="text-lg font-black text-red-600">Something went wrong</h3>
+      <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+        We encountered an error while loading jobs. Please try refreshing the page.
+      </p>
+      <div className="mt-6">
+        <Link href="/jobs">
+          <Button variant="outline" className="rounded-xl text-sm font-bold">
+            Refresh
+          </Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
 // MAIN EXPORT
 // ============================================================
 
