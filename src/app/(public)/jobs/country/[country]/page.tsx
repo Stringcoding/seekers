@@ -1,6 +1,7 @@
-// src/app/(public)/jobs/[country]/page.tsx
+// src/app/(public)/jobs/country/[country]/page.tsx
 
 import { createClient } from '@/lib/supabase/server';
+
 import {
   getCountryBySlug,
   getCountryName,
@@ -11,7 +12,6 @@ import {
 import { JobCard } from '@/components/jobs/job-card';
 import { JobFilters } from '@/components/jobs/job-filters';
 import { Pagination } from '@/components/shared/pagination';
-import { ErrorBoundary } from '@/components/shared/error-boundary';
 import { CountrySelector } from '@/components/country/country-selector';
 
 import { Badge } from '@/components/ui/badge';
@@ -23,10 +23,12 @@ import {
   Award,
   Briefcase,
   Building2,
+  CheckCircle2,
+  ChevronRight,
   Filter,
-  Globe,
+  Globe2,
   MapPin,
-  SlidersHorizontal,
+  Search,
   Sparkles,
   TrendingUp,
   Users,
@@ -35,7 +37,6 @@ import {
 
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
 import type { Metadata } from 'next';
 
 // ============================================================
@@ -97,8 +98,10 @@ interface JobRow {
 }
 
 // ============================================================
-// HELPERS
+// CONSTANTS
 // ============================================================
+
+const ITEMS_PER_PAGE = 12;
 
 const SALARY_TYPE_SUFFIX: Record<SalaryType, string> = {
   hourly: '/hr',
@@ -108,11 +111,13 @@ const SALARY_TYPE_SUFFIX: Record<SalaryType, string> = {
   'per-task': '/task',
 };
 
+// ============================================================
+// HELPERS
+// ============================================================
+
 function normalizeSalaryType(
   value: string | null | undefined,
 ): SalaryType | undefined {
-  if (!value) return undefined;
-
   if (
     value === 'hourly' ||
     value === 'yearly' ||
@@ -181,15 +186,21 @@ function formatJobSalary(
   const suffix = getSalarySuffix(salaryType);
 
   if (min != null && max != null) {
-    return `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}${suffix ? ` ${suffix}` : ''}`;
+    return `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}${
+      suffix ? ` ${suffix}` : ''
+    }`;
   }
 
   if (min != null) {
-    return `${currency}${min.toLocaleString()}+${suffix ? ` ${suffix}` : ''}`;
+    return `${currency}${min.toLocaleString()}+${
+      suffix ? ` ${suffix}` : ''
+    }`;
   }
 
   if (max != null) {
-    return `Up to ${currency}${max.toLocaleString()}${suffix ? ` ${suffix}` : ''}`;
+    return `Up to ${currency}${max.toLocaleString()}${
+      suffix ? ` ${suffix}` : ''
+    }`;
   }
 
   return 'Competitive';
@@ -209,7 +220,8 @@ export async function generateMetadata({
   if (!countryObj) {
     return {
       title: 'Country Not Found | AI Seeker',
-      description: 'The requested country could not be found.',
+      description:
+        'The requested country could not be found.',
     };
   }
 
@@ -220,7 +232,7 @@ export async function generateMetadata({
     title: `${countryFlag} AI Jobs in ${countryName} | AI Seeker`,
 
     description:
-      `Find remote AI training, data annotation, and machine learning jobs available in ${countryName}. ${countryName}-eligible AI opportunities from top platforms.`,
+      `Discover AI training, data annotation, machine learning and remote AI jobs available in ${countryName}.`,
 
     keywords: [
       `${countryName} AI jobs`,
@@ -235,8 +247,8 @@ export async function generateMetadata({
     openGraph: {
       title: `${countryFlag} AI Jobs in ${countryName}`,
       description:
-        `Discover remote AI training, data annotation, and machine learning jobs available in ${countryName}.`,
-      url: `https://aiseeker.com/jobs/${country}`,
+        `Discover AI jobs and remote opportunities available in ${countryName}.`,
+      url: `https://aiseeker.com/jobs/country/${country}`,
       type: 'website',
       images: [
         {
@@ -252,12 +264,12 @@ export async function generateMetadata({
       card: 'summary_large_image',
       title: `${countryFlag} AI Jobs in ${countryName}`,
       description:
-        `Find remote AI training, data annotation, and machine learning jobs available in ${countryName}.`,
+        `Find AI jobs available in ${countryName}.`,
       images: ['/Seekers.jpg'],
     },
 
     alternates: {
-      canonical: `https://aiseeker.com/jobs/${country}`,
+      canonical: `https://aiseeker.com/jobs/country/${country}`,
     },
   };
 }
@@ -269,37 +281,28 @@ export async function generateMetadata({
 export const revalidate = 120;
 
 // ============================================================
-// LOADING SKELETON
+// SKELETON
 // ============================================================
 
 function JobsSkeleton() {
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="mt-2 h-4 w-32" />
-        </div>
-
-        <Skeleton className="h-10 w-32" />
-      </div>
-
-      {Array.from({ length: 5 }).map((_, index) => (
+      {Array.from({ length: 6 }).map((_, index) => (
         <div
           key={index}
           className="rounded-2xl border border-border/60 bg-card p-5"
         >
           <div className="flex gap-4">
-            <Skeleton className="h-12 w-12 rounded-xl" />
+            <Skeleton className="h-14 w-14 rounded-xl" />
 
-            <div className="flex-1 space-y-2">
+            <div className="flex-1 space-y-3">
               <Skeleton className="h-5 w-3/4" />
               <Skeleton className="h-4 w-1/2" />
 
-              <div className="flex gap-2 pt-2">
-                <Skeleton className="h-6 w-16" />
+              <div className="flex gap-2">
                 <Skeleton className="h-6 w-20" />
-                <Skeleton className="h-6 w-16" />
+                <Skeleton className="h-6 w-24" />
+                <Skeleton className="h-6 w-20" />
               </div>
             </div>
           </div>
@@ -310,33 +313,41 @@ function JobsSkeleton() {
 }
 
 // ============================================================
-// STAT BADGE
+// STAT CARD
 // ============================================================
 
-function StatBadge({
+function StatCard({
   icon: Icon,
   label,
   value,
+  description,
 }: {
   icon: typeof Briefcase;
   label: string;
   value: number | string;
+  description: string;
 }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-background px-3 py-2.5">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-        <Icon className="h-4 w-4 text-primary" />
-      </div>
+    <div className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">
+            {label}
+          </p>
 
-      <div className="min-w-0">
-        <div className="text-sm font-black">
-          {typeof value === 'number'
-            ? value.toLocaleString()
-            : value}
+          <p className="mt-1 text-2xl font-black tracking-tight">
+            {typeof value === 'number'
+              ? value.toLocaleString()
+              : value}
+          </p>
+
+          <p className="mt-1 text-[11px] font-medium text-muted-foreground">
+            {description}
+          </p>
         </div>
 
-        <div className="truncate text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-          {label}
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+          <Icon className="h-5 w-5 text-primary" />
         </div>
       </div>
     </div>
@@ -344,7 +355,7 @@ function StatBadge({
 }
 
 // ============================================================
-// EMPTY STATE COMPONENT
+// EMPTY STATE
 // ============================================================
 
 function EmptyState({
@@ -359,36 +370,35 @@ function EmptyState({
   category?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-border/60 bg-card p-12 text-center lg:p-16">
-      <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-4xl">
+    <div className="rounded-3xl border border-border/60 bg-card px-6 py-16 text-center shadow-sm">
+      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-4xl">
         {countryFlag}
       </div>
 
-      <h3 className="text-lg font-black text-foreground">
+      <h2 className="mt-5 text-xl font-black tracking-tight">
         No jobs found in {countryName}
-        {category ? ` for "${category}"` : ''}
-      </h3>
+      </h2>
 
-      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+      <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">
         {category
-          ? `We couldn't find any AI jobs for the category "${category}" in ${countryName}. Try adjusting your filters.`
-          : `We couldn't find any AI jobs currently available in ${countryName}. Try adjusting your filters or explore worldwide opportunities.`}
+          ? `We couldn't find any jobs matching "${category}" in ${countryName}. Try changing your filters or explore worldwide opportunities.`
+          : `There are currently no matching AI opportunities in ${countryName}. Try changing your filters or explore worldwide opportunities.`}
       </p>
 
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
+      <div className="mt-7 flex flex-wrap justify-center gap-3">
         <Link href="/jobs/worldwide">
           <Button
             variant="outline"
-            className="rounded-xl text-sm font-bold"
+            className="rounded-xl font-bold"
           >
-            <Globe className="mr-2 h-4 w-4" />
-            Browse Worldwide
+            <Globe2 className="mr-2 h-4 w-4" />
+            Worldwide Jobs
           </Button>
         </Link>
 
         <Link href={`/jobs/country/${countrySlug}`}>
-          <Button className="rounded-xl text-sm font-bold">
-            Reset Filters
+          <Button className="rounded-xl font-bold">
+            Clear Filters
           </Button>
         </Link>
       </div>
@@ -397,7 +407,7 @@ function EmptyState({
 }
 
 // ============================================================
-// MAIN CONTENT
+// PAGE CONTENT
 // ============================================================
 
 async function CountryJobsContent({
@@ -415,9 +425,9 @@ async function CountryJobsContent({
     q,
   } = await searchParams;
 
-  // ============================================================
+  // ==========================================================
   // COUNTRY
-  // ============================================================
+  // ==========================================================
 
   const countryObj = getCountryBySlug(country);
 
@@ -426,38 +436,46 @@ async function CountryJobsContent({
   }
 
   const countryCode = countryObj.code;
-  const countryName =
-    getCountryName(countryCode) || countryObj.name;
-  const countryFlag =
-    getCountryFlag(countryCode) || countryObj.flag;
-  const countrySlug = getCountrySlug(countryCode);
 
-  // ============================================================
+  const countryName =
+    getCountryName(countryCode) ||
+    countryObj.name;
+
+  const countryFlag =
+    getCountryFlag(countryCode) ||
+    countryObj.flag;
+
+  const countrySlug =
+    getCountrySlug(countryCode);
+
+  // ==========================================================
   // PAGINATION
-  // ============================================================
+  // ==========================================================
 
   const currentPage = Math.max(
     1,
     parseInt(page, 10) || 1,
   );
 
-  const ITEMS_PER_PAGE = 12;
-
   const from =
-    (currentPage - 1) * ITEMS_PER_PAGE;
+    (currentPage - 1) *
+    ITEMS_PER_PAGE;
 
   const to =
-    from + ITEMS_PER_PAGE - 1;
+    from +
+    ITEMS_PER_PAGE -
+    1;
 
-  // ============================================================
+  // ==========================================================
   // SUPABASE
-  // ============================================================
+  // ==========================================================
 
-  const supabase = await createClient();
+  const supabase =
+    await createClient();
 
-  // ============================================================
-  // BASE QUERY
-  // ============================================================
+  // ==========================================================
+  // JOB QUERY
+  // ==========================================================
 
   let query = supabase
     .from('jobs')
@@ -495,20 +513,24 @@ async function CountryJobsContent({
       `countries.cs.{${countryCode}},is_worldwide.eq.true`,
     );
 
-  // ============================================================
-  // CATEGORY FILTER - FIXED
-  // ============================================================
+  // ==========================================================
+  // CATEGORY
+  // ==========================================================
 
   if (category) {
-    // ✅ FIX: Use .maybeSingle() instead of .single()
-    const { data: categoryData, error: categoryError } = await supabase
+    const {
+      data: categoryData,
+      error: categoryError,
+    } = await supabase
       .from('categories')
       .select('id')
       .eq('slug', category)
       .maybeSingle();
 
-    // ✅ Handle case where category doesn't exist
-    if (categoryError || !categoryData) {
+    if (
+      categoryError ||
+      !categoryData
+    ) {
       return (
         <EmptyState
           countryFlag={countryFlag}
@@ -519,16 +541,22 @@ async function CountryJobsContent({
       );
     }
 
-    const { data: jobCategories } = await supabase
+    const {
+      data: jobCategories,
+    } = await supabase
       .from('job_categories')
       .select('job_id')
-      .eq('category_id', categoryData.id);
+      .eq(
+        'category_id',
+        categoryData.id,
+      );
 
-    const jobIds = jobCategories?.map((item) => item.job_id) || [];
+    const jobIds =
+      jobCategories?.map(
+        (item) => item.job_id,
+      ) || [];
 
-    if (jobIds.length > 0) {
-      query = query.in('id', jobIds);
-    } else {
+    if (jobIds.length === 0) {
       return (
         <EmptyState
           countryFlag={countryFlag}
@@ -538,19 +566,27 @@ async function CountryJobsContent({
         />
       );
     }
+
+    query = query.in(
+      'id',
+      jobIds,
+    );
   }
 
-  // ============================================================
-  // REMOTE FILTER
-  // ============================================================
+  // ==========================================================
+  // REMOTE
+  // ==========================================================
 
   if (remote === 'true') {
-    query = query.eq('is_remote', true);
+    query = query.eq(
+      'is_remote',
+      true,
+    );
   }
 
-  // ============================================================
-  // EMPLOYMENT TYPE
-  // ============================================================
+  // ==========================================================
+  // TYPE
+  // ==========================================================
 
   if (type) {
     query = query.eq(
@@ -559,9 +595,9 @@ async function CountryJobsContent({
     );
   }
 
-  // ============================================================
+  // ==========================================================
   // SEARCH
-  // ============================================================
+  // ==========================================================
 
   if (q?.trim()) {
     const safeQuery = q
@@ -576,9 +612,9 @@ async function CountryJobsContent({
     }
   }
 
-  // ============================================================
+  // ==========================================================
   // SORT
-  // ============================================================
+  // ==========================================================
 
   if (sort === 'latest') {
     query = query.order(
@@ -587,7 +623,9 @@ async function CountryJobsContent({
         ascending: false,
       },
     );
-  } else if (sort === 'salary') {
+  } else if (
+    sort === 'salary'
+  ) {
     query = query.order(
       'salary_max',
       {
@@ -597,23 +635,32 @@ async function CountryJobsContent({
     );
   } else {
     query = query
-      .order('is_featured', {
-        ascending: false,
-      })
-      .order('posted_at', {
-        ascending: false,
-      });
+      .order(
+        'is_featured',
+        {
+          ascending: false,
+        },
+      )
+      .order(
+        'posted_at',
+        {
+          ascending: false,
+        },
+      );
   }
 
-  // ============================================================
-  // PAGINATION
-  // ============================================================
+  // ==========================================================
+  // RANGE
+  // ==========================================================
 
-  query = query.range(from, to);
+  query = query.range(
+    from,
+    to,
+  );
 
-  // ============================================================
+  // ==========================================================
   // EXECUTE
-  // ============================================================
+  // ==========================================================
 
   const {
     data: jobs,
@@ -623,7 +670,7 @@ async function CountryJobsContent({
 
   if (error) {
     console.error(
-      '❌ Country jobs query error:',
+      'Country jobs query error:',
       error,
     );
 
@@ -632,21 +679,26 @@ async function CountryJobsContent({
     );
   }
 
-  const totalJobs = count || 0;
+  const totalJobs =
+    count || 0;
 
-  const totalPages = Math.ceil(
-    totalJobs / ITEMS_PER_PAGE,
-  );
+  const totalPages =
+    Math.ceil(
+      totalJobs /
+        ITEMS_PER_PAGE,
+    );
 
-  // ============================================================
-  // CURRENT PAGE STATS
-  // ============================================================
+  // ==========================================================
+  // PAGE STATS
+  // ==========================================================
 
   const countryEligibleOnPage =
     jobs?.filter(
       (job: any) =>
         !job.is_worldwide &&
-        job.countries?.includes(countryCode),
+        job.countries?.includes(
+          countryCode,
+        ),
     ).length || 0;
 
   const worldwideOnPage =
@@ -671,131 +723,135 @@ async function CountryJobsContent({
     new Set(
       jobs
         ?.map((job: any) => {
-          const company = getCompany(
-            job.companies,
-          );
+          const company =
+            getCompany(
+              job.companies,
+            );
 
           return company?.slug;
         })
         .filter(Boolean),
     ).size;
 
-  // ============================================================
+  // ==========================================================
   // TRANSFORM JOBS
-  // ============================================================
+  // ==========================================================
 
-  const transformedJobs = (
-    (jobs || []) as unknown as JobRow[]
-  ).map((job) => {
-    const salaryType =
-      normalizeSalaryType(
-        job.salary_type,
-      );
+  const transformedJobs =
+    ((jobs || []) as unknown as JobRow[])
+      .map((job) => {
+        const salaryType =
+          normalizeSalaryType(
+            job.salary_type,
+          );
 
-    const company =
-      getCompany(job.companies);
+        const company =
+          getCompany(
+            job.companies,
+          );
 
-    const salaryCurrency =
-      job.salary_currency || '$';
+        const salaryCurrency =
+          job.salary_currency ||
+          '$';
 
-    const salaryDisplay =
-      formatJobSalary(
-        salaryCurrency,
-        job.salary_min,
-        job.salary_max,
-        job.salary_type,
-      );
+        return {
+          id: job.id,
 
-    return {
-      id: job.id,
-      title: job.title,
-      slug: job.slug,
+          title: job.title,
 
-      company:
-        company?.name ||
-        'Partner Company',
+          slug: job.slug,
 
-      companyLogo:
-        company?.logo_url ||
-        undefined,
+          company:
+            company?.name ||
+            'Partner Company',
 
-      companyVerified:
-        company?.is_verified ||
-        false,
+          companyLogo:
+            company?.logo_url ||
+            undefined,
 
-      location:
-        job.location ||
-        'Remote',
+          companyVerified:
+            company?.is_verified ||
+            false,
 
-      salary: salaryDisplay,
+          location:
+            job.location ||
+            'Remote',
 
-      salaryMin:
-        job.salary_min ??
-        undefined,
+          salary:
+            formatJobSalary(
+              salaryCurrency,
+              job.salary_min,
+              job.salary_max,
+              job.salary_type,
+            ),
 
-      salaryMax:
-        job.salary_max ??
-        undefined,
+          salaryMin:
+            job.salary_min ??
+            undefined,
 
-      salaryCurrency,
+          salaryMax:
+            job.salary_max ??
+            undefined,
 
-      salaryType,
+          salaryCurrency,
 
-      postedAt:
-        job.posted_at,
+          salaryType,
 
-      postedTime:
-        formatPostedDate(
-          job.posted_at,
-        ),
+          postedAt:
+            job.posted_at,
 
-      type:
-        job.employment_type as
-          | 'contract'
-          | 'full-time'
-          | 'one-time-gig'
-          | 'part-time'
-          | 'freelance',
+          postedTime:
+            formatPostedDate(
+              job.posted_at,
+            ),
 
-      category: [
-        'AI Training',
-      ],
+          type:
+            job.employment_type as
+              | 'contract'
+              | 'full-time'
+              | 'one-time-gig'
+              | 'part-time'
+              | 'freelance',
 
-      isFeatured:
-        job.is_featured,
+          category: [
+            'AI Training',
+          ],
 
-      isRemote:
-        job.is_remote,
+          isFeatured:
+            job.is_featured,
 
-      isUrgent:
-        job.is_urgent,
+          isRemote:
+            job.is_remote,
 
-      isWorldwide:
-        job.is_worldwide,
+          isUrgent:
+            job.is_urgent,
 
-      countries:
-        job.countries || [],
+          isWorldwide:
+            job.is_worldwide,
 
-      experienceLevel:
-        undefined,
-    };
-  });
+          countries:
+            job.countries || [],
 
-  // ============================================================
+          experienceLevel:
+            undefined,
+        };
+      });
+
+  // ==========================================================
   // URL BUILDER
-  // ============================================================
+  // ==========================================================
 
   const buildUrl = (
-    overrideParams: Record<
+    overrides: Record<
       string,
       string | undefined
     >,
   ) => {
-    const urlParams =
+    const params =
       new URLSearchParams();
 
     if (category) {
-      urlParams.set(
+      params.set(
         'category',
         category,
       );
@@ -805,59 +861,62 @@ async function CountryJobsContent({
       sort &&
       sort !== 'featured'
     ) {
-      urlParams.set(
+      params.set(
         'sort',
         sort,
       );
     }
 
     if (remote) {
-      urlParams.set(
+      params.set(
         'remote',
         remote,
       );
     }
 
     if (type) {
-      urlParams.set(
+      params.set(
         'type',
         type,
       );
     }
 
     if (q) {
-      urlParams.set(
+      params.set(
         'q',
         q,
       );
     }
 
     Object.entries(
-      overrideParams,
+      overrides,
     ).forEach(
       ([key, value]) => {
-        if (value) {
-          urlParams.set(
+        if (
+          value !== undefined &&
+          value !== ''
+        ) {
+          params.set(
             key,
             value,
           );
         } else {
-          urlParams.delete(key);
+          params.delete(key);
         }
       },
     );
 
     const queryString =
-      urlParams.toString();
+      params.toString();
 
     return queryString
       ? `?${queryString}`
       : '';
   };
 
-  // ============================================================
+  // ==========================================================
   // RENDER
-  // ============================================================
+  // ==========================================================
 
   return (
     <div className="min-h-screen bg-background">
@@ -866,132 +925,165 @@ async function CountryJobsContent({
           HERO
       ====================================================== */}
 
-      <section className="border-b border-border/50 bg-muted/[0.06]">
-        <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8 lg:py-12">
+      <section className="relative overflow-hidden border-b border-border/60 bg-gradient-to-b from-primary/[0.07] via-background to-background">
 
-          {/* Back */}
-          <Link
-            href="/jobs"
-            className="mb-5 inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to all jobs
-          </Link>
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+          <div className="absolute -left-24 top-32 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
+        </div>
 
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+        <div className="relative mx-auto max-w-7xl px-4 py-8 lg:px-8 lg:py-12">
 
-            <div className="flex items-start gap-4">
+          {/* Breadcrumb */}
 
-              {/* Country Icon */}
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-3xl lg:h-16 lg:w-16">
+          <div className="mb-7 flex flex-wrap items-center gap-2 text-xs font-bold text-muted-foreground">
+
+            <Link
+              href="/jobs"
+              className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              All Jobs
+            </Link>
+
+            <ChevronRight className="h-3.5 w-3.5 opacity-50" />
+
+            <span className="text-foreground">
+              {countryName}
+            </span>
+
+          </div>
+
+          <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+
+            {/* Country */}
+
+            <div className="flex min-w-0 items-start gap-4">
+
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-primary/10 bg-card text-4xl shadow-sm sm:h-20 sm:w-20 sm:text-5xl">
                 {countryFlag}
               </div>
 
               <div className="min-w-0">
 
-                <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl">
-                  AI Jobs in {countryName}
-                </h1>
-
-                <div className="mt-2 flex flex-wrap items-center gap-2.5 text-sm text-muted-foreground">
-
-                  <span className="font-bold text-foreground">
-                    {totalJobs.toLocaleString()}
-                    {' '}
-                    opportunities
-                  </span>
-
-                  <span className="text-border">
-                    •
-                  </span>
-
-                  <span>
-                    {countryFlag}
-                    {' '}
-                    {countryName}-eligible
-                  </span>
-
-                  <span className="text-border">
-                    •
-                  </span>
-
-                  <span>
-                    🌍 Worldwide included
-                  </span>
+                <div className="mb-2 flex flex-wrap items-center gap-2">
 
                   <Badge
-                    className="border-primary/20 bg-primary/10 text-[10px] font-bold text-primary"
+                    variant="secondary"
+                    className="rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider"
                   >
                     <MapPin className="mr-1 h-3 w-3" />
                     Location-aware
                   </Badge>
 
+                  <Badge
+                    className="rounded-full bg-primary/10 text-[10px] font-black text-primary hover:bg-primary/10"
+                  >
+                    AI Opportunities
+                  </Badge>
+
                 </div>
+
+                <h1 className="text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
+                  AI Jobs in{' '}
+                  <span className="text-primary">
+                    {countryName}
+                  </span>
+                </h1>
+
+                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  Discover AI training, data annotation,
+                  evaluation, machine learning and remote
+                  opportunities available to people in{' '}
+                  <span className="font-bold text-foreground">
+                    {countryName}
+                  </span>
+                  .
+                </p>
 
               </div>
             </div>
 
-            {/* Desktop Country Selector */}
-            <div className="hidden lg:flex lg:items-center lg:gap-3">
-              <span className="text-xs font-medium text-muted-foreground">
-                Browse by:
-              </span>
+            {/* Country selector */}
+
+            <div className="shrink-0">
+
+              <div className="mb-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                Browse another country
+              </div>
 
               <CountrySelector
                 variant="default"
               />
+
             </div>
 
           </div>
 
-          {/* Mobile Country Selector */}
-          <div className="mt-5 flex items-center gap-2 lg:hidden">
-            <span className="text-xs font-medium text-muted-foreground">
-              Browse by:
-            </span>
+          {/* Hero eligibility */}
 
-            <CountrySelector
-              variant="compact"
-            />
+          <div className="mt-8 flex flex-wrap gap-2">
+
+            <div className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 text-xs font-bold shadow-sm">
+              <CheckCircle2 className="h-4 w-4 text-primary" />
+              {countryName}-eligible jobs
+            </div>
+
+            <div className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 text-xs font-bold shadow-sm">
+              <Globe2 className="h-4 w-4 text-primary" />
+              Worldwide opportunities included
+            </div>
+
+            <div className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 text-xs font-bold shadow-sm">
+              <Zap className="h-4 w-4 text-primary" />
+              Fresh AI opportunities
+            </div>
+
           </div>
 
         </div>
       </section>
 
       {/* ======================================================
-          QUICK STATS
+          STATS
       ====================================================== */}
 
-      <section className="border-b border-border/50 bg-card/50">
-        <div className="mx-auto max-w-7xl px-4 py-4 lg:px-8">
+      <section className="border-b border-border/60 bg-muted/[0.035]">
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-4">
+        <div className="mx-auto max-w-7xl px-4 py-5 lg:px-8">
 
-            <StatBadge
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+
+            <StatCard
               icon={Briefcase}
-              label="Jobs"
+              label="Available jobs"
               value={totalJobs}
+              description={`Opportunities for ${countryName}`}
             />
 
-            <StatBadge
+            <StatCard
               icon={Building2}
               label="Companies"
               value={companiesOnPage}
+              description="Companies on this page"
             />
 
-            <StatBadge
-              icon={Globe}
+            <StatCard
+              icon={Globe2}
               label="Worldwide"
               value={worldwideOnPage}
+              description="Global opportunities"
             />
 
-            <StatBadge
+            <StatCard
               icon={Zap}
               label="Urgent"
               value={urgentOnPage}
+              description="Hiring urgently"
             />
 
           </div>
+
         </div>
       </section>
 
@@ -999,127 +1091,138 @@ async function CountryJobsContent({
           MAIN
       ====================================================== */}
 
-      <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
+      <main className="mx-auto max-w-7xl px-4 py-7 lg:px-8 lg:py-10">
 
-        <div className="lg:grid lg:grid-cols-[280px_1fr] lg:gap-8 xl:gap-10">
+        <div className="lg:grid lg:grid-cols-[270px_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[290px_minmax(0,1fr)] xl:gap-10">
 
           {/* ==================================================
               SIDEBAR
-          ================================================== */}
+              ================================================== */}
 
           <aside className="hidden lg:block">
 
             <div className="sticky top-6 space-y-4">
 
-              {/* Filters */}
+              {/* Filter card */}
+
               <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm">
 
-                <div className="mb-4 flex items-center gap-2">
-                  <Filter className="h-4 w-4 text-primary" />
+                <div className="mb-5 flex items-center justify-between">
 
-                  <h3 className="text-sm font-black">
-                    Filters
-                  </h3>
+                  <div className="flex items-center gap-2">
+
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
+                      <Filter className="h-4 w-4 text-primary" />
+                    </div>
+
+                    <div>
+                      <h2 className="text-sm font-black">
+                        Filter Jobs
+                      </h2>
+
+                      <p className="text-[10px] text-muted-foreground">
+                        Refine opportunities
+                      </p>
+                    </div>
+
+                  </div>
+
                 </div>
 
                 <JobFilters />
 
               </div>
 
-              {/* Country Snapshot */}
-              <div className="rounded-2xl border border-primary/10 bg-primary/[0.035] p-5">
+              {/* Country snapshot */}
 
-                <div className="mb-4 flex items-center gap-2">
+              <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm">
 
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-                    <MapPin className="h-4 w-4 text-primary" />
+                <div className="flex items-center gap-3">
+
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-xl">
+                    {countryFlag}
                   </div>
 
                   <div>
-                    <h4 className="text-sm font-black">
-                      {countryFlag}
-                      {' '}
+                    <h3 className="text-sm font-black">
                       {countryName}
-                    </h4>
+                    </h3>
 
                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                      Job snapshot
+                      Current snapshot
                     </p>
                   </div>
 
                 </div>
 
-                <div className="space-y-3">
+                <div className="mt-5 space-y-3">
 
                   <div className="flex items-center justify-between text-xs">
+
                     <span className="text-muted-foreground">
                       Country eligible
                     </span>
 
-                    <span className="font-black text-foreground">
+                    <span className="font-black">
                       {countryEligibleOnPage}
                     </span>
+
                   </div>
 
                   <div className="flex items-center justify-between text-xs">
+
                     <span className="text-muted-foreground">
                       Worldwide
                     </span>
 
-                    <span className="font-black text-blue-600">
+                    <span className="font-black text-primary">
                       {worldwideOnPage}
                     </span>
+
                   </div>
 
                   <div className="flex items-center justify-between text-xs">
+
                     <span className="text-muted-foreground">
                       Remote
                     </span>
 
-                    <span className="font-black text-foreground">
+                    <span className="font-black">
                       {remoteOnPage}
                     </span>
+
                   </div>
 
                 </div>
 
               </div>
 
-              {/* Eligibility */}
-              <div className="rounded-2xl border border-blue-500/10 bg-blue-500/[0.035] p-5">
+              {/* Worldwide info */}
+
+              <div className="rounded-2xl border border-primary/10 bg-primary/[0.035] p-5">
 
                 <div className="flex items-center gap-2">
 
-                  <Globe className="h-4 w-4 text-blue-500" />
+                  <Globe2 className="h-4 w-4 text-primary" />
 
-                  <span className="text-xs font-black uppercase tracking-wider text-blue-600">
+                  <span className="text-xs font-black">
                     Worldwide included
                   </span>
 
                 </div>
 
-                <p className="mt-2 text-xs font-medium leading-relaxed text-muted-foreground">
-                  Jobs marked worldwide are included because they accept applicants regardless of country.
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  Jobs marked worldwide accept applicants
+                  regardless of their country.
                 </p>
 
-              </div>
-
-              {/* Verified */}
-              <div className="rounded-2xl border border-primary/10 bg-primary/[0.035] p-5">
-
-                <div className="flex items-center gap-2">
-
-                  <Award className="h-4 w-4 text-primary" />
-
-                  <span className="text-xs font-black uppercase tracking-wider text-primary">
-                    Verified
-                  </span>
-
-                </div>
-
-                <p className="mt-2 text-xs font-medium leading-relaxed text-muted-foreground">
-                  Opportunities are sourced from vetted AI platforms and companies.
-                </p>
+                <Link
+                  href="/jobs/worldwide"
+                  className="mt-4 inline-flex items-center gap-1 text-xs font-black text-primary hover:underline"
+                >
+                  View all worldwide jobs
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
 
               </div>
 
@@ -1128,61 +1231,123 @@ async function CountryJobsContent({
           </aside>
 
           {/* ==================================================
-              JOB CONTENT
-          ================================================== */}
+              JOB AREA
+              ================================================== */}
 
-          <div className="min-w-0">
+          <section className="min-w-0">
 
-            {/* Mobile Filters */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 lg:hidden">
+            {/* Search / mobile filters */}
 
-              <div className="flex items-center gap-2">
+            <div className="mb-5 rounded-2xl border border-border/60 bg-card p-3 shadow-sm">
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 text-xs font-bold"
+              <div className="flex flex-col gap-3 sm:flex-row">
+
+                <form
+                  action={`/jobs/country/${countrySlug}`}
+                  className="relative min-w-0 flex-1"
                 >
-                  <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
-                  Filters
-                </Button>
 
-                {(category ||
-                  remote ||
-                  type) && (
-                  <Badge
-                    variant="secondary"
-                    className="text-[10px] font-bold"
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+                  <input
+                    name="q"
+                    defaultValue={q || ''}
+                    placeholder={`Search jobs in ${countryName}...`}
+                    className="h-11 w-full rounded-xl border border-border/60 bg-background pl-10 pr-4 text-sm font-medium outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-primary/10"
+                  />
+
+                  {category && (
+                    <input
+                      type="hidden"
+                      name="category"
+                      value={category}
+                    />
+                  )}
+
+                  {sort && (
+                    <input
+                      type="hidden"
+                      name="sort"
+                      value={sort}
+                    />
+                  )}
+
+                  <button
+                    type="submit"
+                    className="absolute right-1.5 top-1.5 h-8 rounded-lg bg-primary px-3 text-xs font-black text-primary-foreground"
                   >
-                    Filters active
-                  </Badge>
-                )}
+                    Search
+                  </button>
 
-              </div>
+                </form>
 
-              <div className="text-xs text-muted-foreground">
-                <span className="font-black text-foreground">
-                  {totalJobs}
-                </span>
-                {' '}
-                jobs found
+                <Link
+                  href="/jobs/worldwide"
+                  className="hidden sm:flex"
+                >
+                  <Button
+                    variant="outline"
+                    className="h-11 rounded-xl font-bold"
+                  >
+                    <Globe2 className="mr-2 h-4 w-4" />
+                    Worldwide
+                  </Button>
+                </Link>
+
               </div>
 
             </div>
 
-            {/* Sort */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-4">
+            {/* Results header */}
+
+            <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+
+              <div>
+
+                <div className="flex items-center gap-2">
+
+                  <h2 className="text-lg font-black tracking-tight">
+                    {q
+                      ? `Results for "${q}"`
+                      : 'Latest opportunities'}
+                  </h2>
+
+                  <Badge
+                    variant="secondary"
+                    className="rounded-full text-[10px] font-black"
+                  >
+                    {totalJobs}
+                  </Badge>
+
+                </div>
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  AI opportunities available to applicants
+                  in {countryName}
+                </p>
+
+              </div>
+
+              {/* Sort */}
 
               <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-card p-1">
 
                 {[
-                  ['featured', 'Featured'],
-                  ['latest', 'Latest'],
-                  ['salary', 'Top Pay'],
+                  [
+                    'featured',
+                    'Featured',
+                  ],
+                  [
+                    'latest',
+                    'Latest',
+                  ],
+                  [
+                    'salary',
+                    'Top Pay',
+                  ],
                 ].map(
                   ([value, label]) => {
-
-                    const isActive =
+                    const active =
                       sort === value;
 
                     return (
@@ -1192,8 +1357,8 @@ async function CountryJobsContent({
                           sort: value,
                           page: '1',
                         })}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition-all ${
-                          isActive
+                        className={`rounded-lg px-3 py-2 text-[11px] font-black transition ${
+                          active
                             ? 'bg-primary text-primary-foreground shadow-sm'
                             : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                         }`}
@@ -1206,86 +1371,89 @@ async function CountryJobsContent({
 
               </div>
 
-              <div className="hidden text-sm text-muted-foreground lg:block">
-                Showing{' '}
-                <span className="font-bold text-foreground">
-                  {Math.min(
-                    totalJobs,
-                    ITEMS_PER_PAGE,
-                  )}
-                </span>{' '}
-                of{' '}
-                <span className="font-bold text-foreground">
-                  {totalJobs.toLocaleString()}
-                </span>{' '}
+            </div>
+
+            {/* Mobile filter */}
+
+            <div className="mb-5 flex items-center justify-between lg:hidden">
+
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-xl font-bold"
+              >
+                <Filter className="mr-2 h-4 w-4" />
+                Filters
+              </Button>
+
+              <span className="text-xs text-muted-foreground">
+                <strong className="font-black text-foreground">
+                  {totalJobs}
+                </strong>{' '}
                 jobs
-              </div>
+              </span>
 
             </div>
 
             {/* Jobs */}
-            <Suspense
-              fallback={
-                <JobsSkeleton />
-              }
-            >
 
-              {transformedJobs.length > 0 ? (
+            {transformedJobs.length > 0 ? (
 
-                <div className="space-y-3.5 lg:space-y-4">
+              <div className="space-y-4">
 
-                  {transformedJobs.map(
-                    (job) => (
-                      <JobCard
-                        key={job.id}
-                        job={job}
-                        viewMode="list"
-                        className="shadow-sm transition-all lg:rounded-2xl lg:shadow-[0_8px_30px_rgba(0,0,0,0.035)] lg:hover:-translate-y-0.5 lg:hover:shadow-lg"
-                        showSave
-                        showEligibility
-                      />
-                    ),
-                  )}
+                {transformedJobs.map(
+                  (job) => (
+                    <JobCard
+                      key={job.id}
+                      job={job}
+                      viewMode="list"
+                      className="rounded-2xl border-border/60 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-lg"
+                      showSave
+                      showEligibility
+                    />
+                  ),
+                )}
 
-                </div>
+              </div>
 
-              ) : (
+            ) : (
 
-                <EmptyState
-                  countryFlag={countryFlag}
-                  countryName={countryName}
-                  countrySlug={countrySlug}
-                />
+              <EmptyState
+                countryFlag={countryFlag}
+                countryName={countryName}
+                countrySlug={countrySlug}
+                category={category}
+              />
 
-              )}
-
-            </Suspense>
+            )}
 
             {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="mt-8 flex flex-col gap-4 border-t border-border/50 pt-6 sm:flex-row sm:items-center sm:justify-between">
 
-                <p className="text-sm text-muted-foreground">
+            {totalPages > 1 && (
+              <div className="mt-8 flex flex-col gap-4 border-t border-border/60 pt-6 sm:flex-row sm:items-center sm:justify-between">
+
+                <p className="text-xs text-muted-foreground">
+
                   Showing{' '}
-                  <span className="font-bold text-foreground">
+
+                  <span className="font-black text-foreground">
                     {Math.min(
-                      (currentPage - 1) *
-                        ITEMS_PER_PAGE +
-                        1,
+                      from + 1,
                       totalJobs,
                     )}
                     –
                     {Math.min(
-                      currentPage *
-                        ITEMS_PER_PAGE,
+                      to + 1,
                       totalJobs,
                     )}
-                  </span>{' '}
-                  of{' '}
-                  <span className="font-bold text-foreground">
+                  </span>
+
+                  {' '}of{' '}
+
+                  <span className="font-black text-foreground">
                     {totalJobs.toLocaleString()}
-                  </span>{' '}
-                  jobs
+                  </span>
+
                 </p>
 
                 <div className="flex items-center gap-2">
@@ -1299,10 +1467,10 @@ async function CountryJobsContent({
                         ),
                       ),
                     })}
-                    className={`rounded-lg border px-3.5 py-2 text-xs font-bold transition-all ${
+                    className={`rounded-xl border px-4 py-2.5 text-xs font-black ${
                       currentPage <= 1
-                        ? 'pointer-events-none border-border/30 text-muted-foreground opacity-40'
-                        : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5'
+                        ? 'pointer-events-none opacity-40'
+                        : 'border-border/60 bg-card hover:border-primary/40'
                     }`}
                   >
                     Previous
@@ -1317,30 +1485,27 @@ async function CountryJobsContent({
                     },
                     (_, index) => {
 
-                      let pageNumber: number;
+                      let pageNumber =
+                        index + 1;
 
                       if (
-                        totalPages <= 5
+                        totalPages > 5 &&
+                        currentPage > 3 &&
+                        currentPage <
+                          totalPages - 2
                       ) {
                         pageNumber =
-                          index + 1;
+                          currentPage -
+                          2 +
+                          index;
                       } else if (
-                        currentPage <= 3
-                      ) {
-                        pageNumber =
-                          index + 1;
-                      } else if (
+                        totalPages > 5 &&
                         currentPage >=
-                        totalPages - 2
+                          totalPages - 2
                       ) {
                         pageNumber =
                           totalPages -
                           4 +
-                          index;
-                      } else {
-                        pageNumber =
-                          currentPage -
-                          2 +
                           index;
                       }
 
@@ -1352,11 +1517,11 @@ async function CountryJobsContent({
                               pageNumber,
                             ),
                           })}
-                          className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-black transition-all ${
+                          className={`flex h-10 w-10 items-center justify-center rounded-xl border text-xs font-black ${
                             currentPage ===
                             pageNumber
-                              ? 'border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/20'
-                              : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5'
+                              ? 'border-primary bg-primary text-primary-foreground'
+                              : 'border-border/60 bg-card hover:border-primary/40'
                           }`}
                         >
                           {pageNumber}
@@ -1374,11 +1539,11 @@ async function CountryJobsContent({
                         ),
                       ),
                     })}
-                    className={`rounded-lg border px-3.5 py-2 text-xs font-bold transition-all ${
+                    className={`rounded-xl border px-4 py-2.5 text-xs font-black ${
                       currentPage >=
                       totalPages
-                        ? 'pointer-events-none border-border/30 text-muted-foreground opacity-40'
-                        : 'border-border/60 bg-card hover:border-primary/40 hover:bg-primary/5'
+                        ? 'pointer-events-none opacity-40'
+                        : 'border-border/60 bg-card hover:border-primary/40'
                     }`}
                   >
                     Next
@@ -1389,83 +1554,145 @@ async function CountryJobsContent({
               </div>
             )}
 
-          </div>
+          </section>
+
         </div>
       </main>
 
       {/* ======================================================
           WHY AI SEEKER
-      ====================================================== */}
+          ====================================================== */}
 
-      <section className="border-t border-border/50 bg-muted/[0.08]">
+      <section className="border-t border-border/60 bg-muted/[0.035]">
 
-        <div className="mx-auto max-w-7xl px-4 py-12 lg:px-8 lg:py-16">
+        <div className="mx-auto max-w-7xl px-4 py-14 lg:px-8 lg:py-20">
 
           <div className="mx-auto max-w-2xl text-center">
 
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Sparkles className="h-6 w-6" />
             </div>
 
-            <h2 className="text-2xl font-black tracking-tight">
-              Why Use AI Seeker?
+            <h2 className="mt-4 text-2xl font-black tracking-tight sm:text-3xl">
+              Your AI Career Starts Here
             </h2>
 
-            <p className="mt-2 text-sm text-muted-foreground">
-              Find AI opportunities that are relevant to where you can actually work.
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              AI Seeker connects you with AI opportunities
+              based on where you can actually work.
             </p>
 
           </div>
 
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
             {[
               {
                 icon: MapPin,
-                title: 'Location-Aware',
+                title: 'Location-aware',
                 description:
-                  `See AI jobs eligible in ${countryName}, plus worldwide opportunities.`,
+                  `See opportunities eligible in ${countryName}.`,
               },
               {
-                icon: Globe,
-                title: 'Worldwide Access',
+                icon: Globe2,
+                title: 'Worldwide',
                 description:
-                  'Global jobs are included when employers accept applicants everywhere.',
+                  'Access global jobs that accept applicants everywhere.',
               },
               {
                 icon: TrendingUp,
-                title: 'Fresh Opportunities',
+                title: 'Fresh opportunities',
                 description:
-                  'Discover new AI training, data annotation, and AI work opportunities.',
+                  'Discover new AI work as opportunities become available.',
               },
               {
                 icon: Award,
-                title: 'Verified Employers',
+                title: 'Quality opportunities',
                 description:
-                  'Opportunities are sourced from vetted AI platforms and companies.',
+                  'Find opportunities sourced from AI platforms and employers.',
               },
             ].map(
               (item) => (
                 <div
                   key={item.title}
-                  className="rounded-2xl border border-border/60 bg-card p-6 text-center"
+                  className="rounded-2xl border border-border/60 bg-card p-6 text-center shadow-sm"
                 >
 
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <item.icon className="h-6 w-6" />
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <item.icon className="h-5 w-5" />
                   </div>
 
-                  <h3 className="mt-3 text-sm font-black">
+                  <h3 className="mt-4 text-sm font-black">
                     {item.title}
                   </h3>
 
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                     {item.description}
                   </p>
 
                 </div>
               ),
             )}
+
+          </div>
+
+        </div>
+      </section>
+
+      {/* ======================================================
+          BOTTOM CTA
+          ====================================================== */}
+
+      <section className="border-t border-border/60">
+
+        <div className="mx-auto max-w-7xl px-4 py-12 lg:px-8">
+
+          <div className="relative overflow-hidden rounded-3xl border border-primary/15 bg-primary/[0.045] p-7 sm:p-10">
+
+            <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+
+            <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+
+              <div className="max-w-xl">
+
+                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-primary">
+                  <Users className="h-4 w-4" />
+                  AI Seeker
+                </div>
+
+                <h2 className="mt-2 text-2xl font-black tracking-tight">
+                  Looking beyond {countryName}?
+                </h2>
+
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  Explore worldwide AI opportunities or
+                  build your profile so employers can discover
+                  your skills.
+                </p>
+
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+
+                <Link href="/jobs/worldwide">
+                  <Button className="rounded-xl font-black">
+                    <Globe2 className="mr-2 h-4 w-4" />
+                    Worldwide Jobs
+                  </Button>
+                </Link>
+
+                <Link href="/talent-pool">
+                  <Button
+                    variant="outline"
+                    className="rounded-xl font-black"
+                  >
+                    Join Talent Pool
+                  </Button>
+                </Link>
+
+              </div>
+
+            </div>
 
           </div>
 
@@ -1478,35 +1705,17 @@ async function CountryJobsContent({
 }
 
 // ============================================================
-// MAIN EXPORT
+// PAGE
 // ============================================================
 
-export default function CountryJobsPage({
+export default async function CountryJobsPage({
   params,
   searchParams,
 }: CountryJobsPageProps) {
   return (
-    <ErrorBoundary
-      variant="hero"
-      showReport
-      onError={(error) => {
-        console.error(
-          'Country Jobs page error:',
-          error,
-        );
-      }}
-      onReset={() => {
-        if (
-          typeof window !== 'undefined'
-        ) {
-          window.location.reload();
-        }
-      }}
-    >
-      <CountryJobsContent
-        params={params}
-        searchParams={searchParams}
-      />
-    </ErrorBoundary>
+    <CountryJobsContent
+      params={params}
+      searchParams={searchParams}
+    />
   );
 }
