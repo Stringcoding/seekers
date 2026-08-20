@@ -344,6 +344,59 @@ function StatBadge({
 }
 
 // ============================================================
+// EMPTY STATE COMPONENT
+// ============================================================
+
+function EmptyState({
+  countryFlag,
+  countryName,
+  countrySlug,
+  category,
+}: {
+  countryFlag: string;
+  countryName: string;
+  countrySlug: string;
+  category?: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-border/60 bg-card p-12 text-center lg:p-16">
+      <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-4xl">
+        {countryFlag}
+      </div>
+
+      <h3 className="text-lg font-black text-foreground">
+        No jobs found in {countryName}
+        {category ? ` for "${category}"` : ''}
+      </h3>
+
+      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+        {category
+          ? `We couldn't find any AI jobs for the category "${category}" in ${countryName}. Try adjusting your filters.`
+          : `We couldn't find any AI jobs currently available in ${countryName}. Try adjusting your filters or explore worldwide opportunities.`}
+      </p>
+
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Link href="/jobs/worldwide">
+          <Button
+            variant="outline"
+            className="rounded-xl text-sm font-bold"
+          >
+            <Globe className="mr-2 h-4 w-4" />
+            Browse Worldwide
+          </Button>
+        </Link>
+
+        <Link href={`/jobs/${countrySlug}`}>
+          <Button className="rounded-xl text-sm font-bold">
+            Reset Filters
+          </Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
 // MAIN CONTENT
 // ============================================================
 
@@ -443,36 +496,47 @@ async function CountryJobsContent({
     );
 
   // ============================================================
-  // CATEGORY FILTER
+  // CATEGORY FILTER - FIXED
   // ============================================================
 
   if (category) {
-    const { data: categoryData } = await supabase
+    // ✅ FIX: Use .maybeSingle() instead of .single()
+    const { data: categoryData, error: categoryError } = await supabase
       .from('categories')
       .select('id')
       .eq('slug', category)
-      .single();
+      .maybeSingle();
 
-    if (categoryData) {
-      const { data: jobCategories } =
-        await supabase
-          .from('job_categories')
-          .select('job_id')
-          .eq('category_id', categoryData.id);
+    // ✅ Handle case where category doesn't exist
+    if (categoryError || !categoryData) {
+      return (
+        <EmptyState
+          countryFlag={countryFlag}
+          countryName={countryName}
+          countrySlug={countrySlug}
+          category={category}
+        />
+      );
+    }
 
-      const jobIds =
-        jobCategories?.map(
-          (item) => item.job_id,
-        ) || [];
+    const { data: jobCategories } = await supabase
+      .from('job_categories')
+      .select('job_id')
+      .eq('category_id', categoryData.id);
 
-      if (jobIds.length > 0) {
-        query = query.in('id', jobIds);
-      } else {
-        query = query.eq(
-          'id',
-          '00000000-0000-0000-0000-000000000000',
-        );
-      }
+    const jobIds = jobCategories?.map((item) => item.job_id) || [];
+
+    if (jobIds.length > 0) {
+      query = query.in('id', jobIds);
+    } else {
+      return (
+        <EmptyState
+          countryFlag={countryFlag}
+          countryName={countryName}
+          countrySlug={countrySlug}
+          category={category}
+        />
+      );
     }
   }
 
@@ -1187,42 +1251,11 @@ async function CountryJobsContent({
 
               ) : (
 
-                /* Empty State */
-                <div className="rounded-2xl border border-border/60 bg-card p-12 text-center lg:p-16">
-
-                  <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-4xl">
-                    {countryFlag}
-                  </div>
-
-                  <h3 className="text-lg font-black text-foreground">
-                    No jobs found in {countryName}
-                  </h3>
-
-                  <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-                    We couldn&apos;t find any AI jobs currently available in {countryName}. Try adjusting your filters or explore worldwide opportunities.
-                  </p>
-
-                  <div className="mt-6 flex flex-wrap justify-center gap-3">
-
-                    <Link href="/jobs/worldwide">
-                      <Button
-                        variant="outline"
-                        className="rounded-xl text-sm font-bold"
-                      >
-                        <Globe className="mr-2 h-4 w-4" />
-                        Browse Worldwide
-                      </Button>
-                    </Link>
-
-                    <Link href={`/jobs/${countrySlug}`}>
-                      <Button className="rounded-xl text-sm font-bold">
-                        Reset Filters
-                      </Button>
-                    </Link>
-
-                  </div>
-
-                </div>
+                <EmptyState
+                  countryFlag={countryFlag}
+                  countryName={countryName}
+                  countrySlug={countrySlug}
+                />
 
               )}
 
