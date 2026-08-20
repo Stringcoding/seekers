@@ -51,7 +51,7 @@ export const CountryCategorySection: React.FC<CountryCategorySectionProps> = ({
                 {visibleCategories.map((category) => (
                     <Link
                         key={category.id}
-                        href={`/jobs/${countrySlug}/${category.slug}`}
+                        href={`/jobs/country/${countrySlug}/${category.slug}`}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-background px-3 py-1.5 text-xs font-bold transition-all hover:border-primary/30 hover:bg-primary/5 lg:px-3.5 lg:py-2"
                     >
                         <span className="text-sm">{category.icon || '📋'}</span>

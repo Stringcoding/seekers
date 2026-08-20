@@ -177,7 +177,7 @@ function CategoryCard({
 
     return (
         <Link
-            href={`/jobs/${countrySlug}?category=${category.category_slug}`}
+            href={`/jobs/country/${countrySlug}?category=${category.category_slug}`}
             className="group block"
         >
             <div className="relative h-full rounded-2xl border border-border/60 bg-card p-6 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 hover:-translate-y-1">
@@ -571,7 +571,7 @@ export default async function CategoriesPage({
                                         {categoriesWithMeta.map((category) => (
                                             <Link
                                                 key={category.category_id}
-                                                href={`/jobs/${countrySlug}?category=${category.category_slug}`}
+                                                href={`/jobs/country/${countrySlug}?category=${category.category_slug}`}
                                                 className="flex items-center justify-between rounded-lg border border-border/40 bg-background/50 px-3 py-2 text-xs font-medium transition-all hover:border-primary/30 hover:bg-primary/5"
                                             >
                                                 <span className="flex items-center gap-2">
@@ -602,7 +602,7 @@ export default async function CategoriesPage({
                                 Check back later or browse worldwide opportunities.
                             </p>
                             <div className="mt-6 flex flex-wrap justify-center gap-3">
-                                <Link href={`/jobs/${countrySlug}`}>
+                                <Link href={`/jobs/country/${countrySlug}`}>
                                     <Button variant="outline" className="rounded-xl text-sm font-bold">
                                         <MapPin className="mr-2 h-4 w-4" />
                                         Browse all jobs in {countryName}

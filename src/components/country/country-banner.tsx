@@ -47,7 +47,7 @@ export const CountryBanner: React.FC<CountryBannerProps> = ({
           </div>
 
           <Link
-            href={`/jobs/${countrySlug}`}
+            href={`/jobs/country/${countrySlug}`}
             className="hidden shrink-0 items-center gap-1 rounded-lg border border-primary/20 bg-background/80 px-3 py-1.5 text-xs font-bold text-primary transition-all hover:border-primary/40 hover:bg-primary/10 sm:inline-flex lg:px-3.5 lg:py-2"
           >
             View all

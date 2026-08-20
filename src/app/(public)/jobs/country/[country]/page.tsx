@@ -386,7 +386,7 @@ function EmptyState({
           </Button>
         </Link>
 
-        <Link href={`/jobs/${countrySlug}`}>
+        <Link href={`/jobs/country/${countrySlug}`}>
           <Button className="rounded-xl text-sm font-bold">
             Reset Filters
           </Button>
