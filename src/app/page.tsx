@@ -1318,96 +1318,63 @@ export default async function HomePage({
   const userCountrySlug =
     userCountry.slug;
 
-  /* ==========================================================
-     COUNTRY DATA
-  ========================================================== */
+// app/page.tsx - REPLACE the country data section
 
-  let countryJobs: any[] = [];
-  let countryJobCount = 0;
+/* ------------------------------------------------------------
+   COUNTRY DATA
+------------------------------------------------------------ */
 
-  let worldwideJobs: any[] = [];
-  let worldwideJobCount = 0;
+let countryJobs: any[] = [];
+let countryJobCount = 0;
 
-  let countryStats: any = null;
-  let countryCategories: any[] = [];
+let worldwideJobs: any[] = [];
+let worldwideJobCount = 0;
 
-  try {
-    const [
-      countryResult,
-      worldwideResult,
-      statsResult,
-      categoriesResult,
-    ] =
-      await Promise.all([
-        userCountryCode !== 'WW'
-          ? getJobsForCountry({
-              countryCode:
-                userCountryCode,
-              limit: 8,
-              sort: 'featured',
-            })
-          : Promise.resolve({
-              jobs: [],
-              total: 0,
-            }),
+let countryStats: any = null;
+let countryCategories: any[] = [];
 
-        getWorldwideJobs({
-          limit: 4,
-          sort: 'featured',
-        }),
+try {
+  const [
+    countryResult,
+    worldwideResult,
+    statsResult,
+    categoriesResult,
+  ] = await Promise.all([
+    getJobsForCountry({
+      countryCode: userCountryCode,
+      limit: 8,
+      sort: 'featured',
+    }),
+    getWorldwideJobs({
+      limit: 4,
+      sort: 'featured',
+    }),
+    getCountryStats(userCountryCode),
+    getCountryCategoryStats(userCountryCode),
+  ]);
 
-        userCountryCode !== 'WW'
-          ? getCountryStats(
-              userCountryCode,
-            )
-          : Promise.resolve(
-              null,
-            ),
+  // ✅ Data is ALREADY TRANSFORMED by getJobsForCountry
+  // Just assign directly - no extra transformation needed
+  countryJobs = countryResult?.jobs || [];
+  countryJobCount = countryResult?.total || 0;
 
-        userCountryCode !== 'WW'
-          ? getCountryCategoryStats(
-              userCountryCode,
-            )
-          : Promise.resolve(
-              [],
-            ),
-      ]);
+  // ✅ Data is ALREADY TRANSFORMED by getWorldwideJobs
+  worldwideJobs = worldwideResult?.jobs || [];
+  worldwideJobCount = worldwideResult?.total || 0;
 
-    countryJobs =
-      (
-        countryResult?.jobs ||
-        []
-      ).map(
-        transformJobForCard,
-      );
+  countryStats = statsResult;
+  countryCategories = categoriesResult || [];
 
-    countryJobCount =
-      countryResult?.total ||
-      0;
-
-    worldwideJobs =
-      (
-        worldwideResult?.jobs ||
-        []
-      ).map(
-        transformJobForCard,
-      );
-
-    worldwideJobCount =
-      worldwideResult?.total ||
-      0;
-
-    countryStats =
-      statsResult;
-
-    countryCategories =
-      categoriesResult || [];
-  } catch (error) {
-    console.error(
-      'Country data error:',
-      error,
-    );
-  }
+  // ✅ Debug log
+  console.log('📊 Homepage - Country jobs ready:', {
+    countryCount: countryJobs.length,
+    firstJob: countryJobs[0]?.title,
+    firstCompany: countryJobs[0]?.company,
+    hasLogo: !!countryJobs[0]?.companyLogo,
+  });
+} catch (error) {
+  console.error('Country data error:', error);
+}
 
   /* ==========================================================
      GLOBAL STATS

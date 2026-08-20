@@ -1,122 +1,404 @@
-// src/lib/actions/stats/get-country-stats.ts
-
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
 
+// ============================================================
+// TYPES
+// ============================================================
+
 export interface CountryStats {
-  total_jobs: number;
-  featured_jobs: number;
-  urgent_jobs: number;
-  remote_jobs: number;
-  contract_jobs: number;
-  fulltime_jobs: number;
-  gig_jobs: number;
-  companies: number;
-  avg_salary_min: number | null;
-  avg_salary_max: number | null;
+  countryCode: string;
+  totalJobs: number;
+  featuredJobs: number;
+  remoteJobs: number;
+  totalCompanies: number;
+  newToday: number;
 }
 
-export async function getCountryStats(countryCode: string): Promise<CountryStats | null> {
+export interface CountryCategoryStats {
+  categoryId: string;
+  categoryName: string;
+  categorySlug: string;
+  jobCount: number;
+  featuredJobs: number;
+  remoteJobs: number;
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+
+function isValidCountryCode(countryCode: string): boolean {
+  return /^[A-Z]{2}$|^WW$/i.test(countryCode);
+}
+
+// ============================================================
+// GET COUNTRY STATS
+// ============================================================
+
+export async function getCountryStats(
+  countryCode: string
+): Promise<CountryStats | null> {
   try {
-    if (!countryCode) {
+    const supabase = await createClient();
+
+    const normalizedCountryCode = countryCode.trim().toUpperCase();
+
+    if (!isValidCountryCode(normalizedCountryCode)) {
+      console.warn(
+        `Invalid country code supplied to getCountryStats: ${countryCode}`
+      );
+
       return null;
     }
 
+    // ============================================================
+    // BASE COUNTRY FILTER
+    // ============================================================
+
+    const countryFilter =
+      normalizedCountryCode === 'WW'
+        ? 'is_worldwide.eq.true'
+        : `countries.cs.{${normalizedCountryCode}},is_worldwide.eq.true`;
+
+    // ============================================================
+    // TOTAL JOBS
+    // ============================================================
+
+    const { count: totalJobs, error: totalJobsError } = await supabase
+      .from('jobs')
+      .select('*', {
+        count: 'exact',
+        head: true,
+      })
+      .eq('is_active', true)
+      .eq('status', 'published')
+      .or(countryFilter);
+
+    if (totalJobsError) {
+      console.error(
+        'Error fetching total country jobs:',
+        totalJobsError
+      );
+    }
+
+    // ============================================================
+    // FEATURED JOBS
+    // ============================================================
+
+    const { count: featuredJobs, error: featuredJobsError } =
+      await supabase
+        .from('jobs')
+        .select('*', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('is_active', true)
+        .eq('status', 'published')
+        .eq('is_featured', true)
+        .or(countryFilter);
+
+    if (featuredJobsError) {
+      console.error(
+        'Error fetching featured country jobs:',
+        featuredJobsError
+      );
+    }
+
+    // ============================================================
+    // REMOTE JOBS
+    // ============================================================
+
+    const { count: remoteJobs, error: remoteJobsError } =
+      await supabase
+        .from('jobs')
+        .select('*', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('is_active', true)
+        .eq('status', 'published')
+        .eq('is_remote', true)
+        .or(countryFilter);
+
+    if (remoteJobsError) {
+      console.error(
+        'Error fetching remote country jobs:',
+        remoteJobsError
+      );
+    }
+
+    // ============================================================
+    // COMPANIES
+    // ============================================================
+
+    const { data: companyJobs, error: companyError } =
+      await supabase
+        .from('jobs')
+        .select('company_id')
+        .eq('is_active', true)
+        .eq('status', 'published')
+        .or(countryFilter);
+
+    if (companyError) {
+      console.error(
+        'Error fetching country companies:',
+        companyError
+      );
+    }
+
+    const uniqueCompanies = new Set(
+      (companyJobs ?? [])
+        .map((job) => job.company_id)
+        .filter(
+          (companyId): companyId is string =>
+            Boolean(companyId)
+        )
+    );
+
+    // ============================================================
+    // NEW JOBS TODAY
+    // ============================================================
+
+    const today = new Date();
+
+    today.setHours(0, 0, 0, 0);
+
+    const { count: newToday, error: newTodayError } =
+      await supabase
+        .from('jobs')
+        .select('*', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('is_active', true)
+        .eq('status', 'published')
+        .gte('posted_at', today.toISOString())
+        .or(countryFilter);
+
+    if (newTodayError) {
+      console.error(
+        'Error fetching new country jobs:',
+        newTodayError
+      );
+    }
+
+    // ============================================================
+    // RESULT
+    // ============================================================
+
+    return {
+      countryCode: normalizedCountryCode,
+      totalJobs: totalJobs ?? 0,
+      featuredJobs: featuredJobs ?? 0,
+      remoteJobs: remoteJobs ?? 0,
+      totalCompanies: uniqueCompanies.size,
+      newToday: newToday ?? 0,
+    };
+  } catch (error) {
+    console.error(
+      'Unexpected error fetching country stats:',
+      error
+    );
+
+    return null;
+  }
+}
+
+// ============================================================
+// GET COUNTRY CATEGORY STATS
+// ============================================================
+
+export async function getCountryCategoryStats(
+  countryCode: string
+): Promise<CountryCategoryStats[]> {
+  try {
     const supabase = await createClient();
 
-    // ✅ Build query - match what the JobFeed does
-    let query = supabase
+    const normalizedCountryCode = countryCode.trim().toUpperCase();
+
+    if (!isValidCountryCode(normalizedCountryCode)) {
+      console.warn(
+        `Invalid country code supplied to getCountryCategoryStats: ${countryCode}`
+      );
+
+      return [];
+    }
+
+    // ============================================================
+    // GET CATEGORIES
+    // ============================================================
+
+    const { data: categories, error: categoriesError } =
+      await supabase
+        .from('categories')
+        .select('id, name, slug')
+        .order('name', {
+          ascending: true,
+        });
+
+    if (categoriesError) {
+      console.error(
+        'Error fetching categories:',
+        categoriesError
+      );
+
+      return [];
+    }
+
+    if (!categories || categories.length === 0) {
+      return [];
+    }
+
+    // ============================================================
+    // GET ACTIVE/PUBLISHED JOBS
+    // ============================================================
+
+    let jobsQuery = supabase
       .from('jobs')
       .select(
         `
-        id,
-        company_id,
-        employment_type,
-        is_featured,
-        is_urgent,
-        is_remote,
-        salary_min,
-        salary_max,
-        is_worldwide,
-        countries
-      `,
-        { count: 'exact' }
+          id,
+          is_featured,
+          is_remote,
+          is_worldwide,
+          countries
+        `
       )
       .eq('is_active', true)
       .eq('status', 'published');
 
-    // ✅ Include both country-specific AND worldwide jobs
-    if (countryCode && countryCode !== 'WW') {
-      query = query.or(
-        `countries.cs.{${countryCode}},is_worldwide.eq.true`
+    if (normalizedCountryCode === 'WW') {
+      jobsQuery = jobsQuery.eq('is_worldwide', true);
+    } else {
+      jobsQuery = jobsQuery.or(
+        `countries.cs.{${normalizedCountryCode}},is_worldwide.eq.true`
       );
     }
 
-    const { data, count, error } = await query;
+    const { data: jobs, error: jobsError } =
+      await jobsQuery;
 
-    if (error) {
-      console.error('❌ getCountryStats error:', error);
-      return null;
+    if (jobsError) {
+      console.error(
+        'Error fetching country category jobs:',
+        jobsError
+      );
+
+      return [];
     }
 
-    if (!data || data.length === 0) {
-      return {
-        total_jobs: 0,
-        featured_jobs: 0,
-        urgent_jobs: 0,
-        remote_jobs: 0,
-        contract_jobs: 0,
-        fulltime_jobs: 0,
-        gig_jobs: 0,
-        companies: 0,
-        avg_salary_min: null,
-        avg_salary_max: null,
-      };
+    if (!jobs || jobs.length === 0) {
+      return categories.map((category) => ({
+        categoryId: category.id,
+        categoryName: category.name,
+        categorySlug: category.slug,
+        jobCount: 0,
+        featuredJobs: 0,
+        remoteJobs: 0,
+      }));
     }
 
-    // ✅ Calculate stats
-    const featuredJobs = data.filter((job: any) => job.is_featured).length;
-    const urgentJobs = data.filter((job: any) => job.is_urgent).length;
-    const remoteJobs = data.filter((job: any) => job.is_remote).length;
-    const contractJobs = data.filter((job: any) => job.employment_type === 'contract').length;
-    const fulltimeJobs = data.filter((job: any) => job.employment_type === 'full-time').length;
-    const gigJobs = data.filter((job: any) => job.employment_type === 'one-time-gig').length;
+    // ============================================================
+    // GET JOB/CATEGORY RELATIONSHIPS
+    // ============================================================
 
-    // ✅ Count unique companies
-    const uniqueCompanies = new Set(
-      data.map((job: any) => job.company_id).filter(Boolean)
+    const jobIds = jobs.map((job) => job.id);
+
+    const { data: jobCategories, error: jobCategoriesError } =
+      await supabase
+        .from('job_categories')
+        .select('job_id, category_id')
+        .in('job_id', jobIds);
+
+    if (jobCategoriesError) {
+      console.error(
+        'Error fetching job category relationships:',
+        jobCategoriesError
+      );
+
+      return [];
+    }
+
+    // ============================================================
+    // CREATE JOB LOOKUP
+    // ============================================================
+
+    const jobMap = new Map(
+      jobs.map((job) => [
+        job.id,
+        {
+          isFeatured: Boolean(job.is_featured),
+          isRemote: Boolean(job.is_remote),
+        },
+      ])
     );
 
-    // ✅ Calculate average salary
-    const jobsWithSalary = data.filter(
-      (job: any) => job.salary_min !== null && job.salary_max !== null
+    // ============================================================
+    // INITIALIZE CATEGORY STATS
+    // ============================================================
+
+    const stats = new Map<
+      string,
+      CountryCategoryStats
+    >();
+
+    categories.forEach((category) => {
+      stats.set(category.id, {
+        categoryId: category.id,
+        categoryName: category.name,
+        categorySlug: category.slug,
+        jobCount: 0,
+        featuredJobs: 0,
+        remoteJobs: 0,
+      });
+    });
+
+    // ============================================================
+    // CALCULATE STATS
+    // ============================================================
+
+    (jobCategories ?? []).forEach((relation) => {
+      const categoryStats = stats.get(
+        relation.category_id
+      );
+
+      const job = jobMap.get(relation.job_id);
+
+      if (!categoryStats || !job) {
+        return;
+      }
+
+      categoryStats.jobCount += 1;
+
+      if (job.isFeatured) {
+        categoryStats.featuredJobs += 1;
+      }
+
+      if (job.isRemote) {
+        categoryStats.remoteJobs += 1;
+      }
+    });
+
+    // ============================================================
+    // RETURN SORTED RESULTS
+    // ============================================================
+
+    return Array.from(stats.values()).sort(
+      (a, b) => b.jobCount - a.jobCount
     );
-
-    let avgSalaryMin: number | null = null;
-    let avgSalaryMax: number | null = null;
-
-    if (jobsWithSalary.length > 0) {
-      const sumMin = jobsWithSalary.reduce((acc: number, job: any) => acc + Number(job.salary_min), 0);
-      const sumMax = jobsWithSalary.reduce((acc: number, job: any) => acc + Number(job.salary_max), 0);
-      avgSalaryMin = Math.round(sumMin / jobsWithSalary.length);
-      avgSalaryMax = Math.round(sumMax / jobsWithSalary.length);
-    }
-
-    return {
-      total_jobs: count || 0,
-      featured_jobs: featuredJobs,
-      urgent_jobs: urgentJobs,
-      remote_jobs: remoteJobs,
-      contract_jobs: contractJobs,
-      fulltime_jobs: fulltimeJobs,
-      gig_jobs: gigJobs,
-      companies: uniqueCompanies.size,
-      avg_salary_min: avgSalaryMin,
-      avg_salary_max: avgSalaryMax,
-    };
   } catch (error) {
-    console.error('❌ getCountryStats error:', error);
-    return null;
+    console.error(
+      'Unexpected error fetching country category stats:',
+      error
+    );
+
+    return [];
   }
 }
+
+// ============================================================
+// DEFAULT EXPORT
+// ============================================================
+
+export default getCountryStats;
