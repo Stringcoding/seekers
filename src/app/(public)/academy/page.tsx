@@ -1,209 +1,84 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+
 import {
-  GraduationCap,
-  Sparkles,
-  Clock,
-  Award,
-  Users,
-  BookOpen,
-  Star,
-  CheckCircle2,
-  Brain,
-  Search,
-  Filter,
-  Loader2,
-  Crown,
-  Play,
-  Lock,
-  X,
-  Grid3X3,
-  List,
-  Info,
-  Eye,
-  Share2,
-  DollarSign,
-  Shield,
-  CreditCard,
-  TrendingUp,
-  Zap,
-  Flame,
-  Rocket,
-  Coffee,
-  Target,
-  MessageCircle,
-  Heart,
-  Plus,
-  Minus,
-  ChevronDown,
-  ChevronUp,
-  LayoutGrid,
-  Sparkle,
-  Wand2,
-  Settings,
-  Bookmark,
-  Tag,
-  SortAsc,
-  SortDesc,
-  Columns,
-  FileSpreadsheet,
-  Printer,
-  Send,
-  Archive,
-  Undo2,
-  Redo2,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  Minimize2,
-  GripVertical,
-  GripHorizontal,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  AlignJustify,
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  List as ListIcon,
-  ListOrdered,
-  Quote,
-  Code as CodeIcon,
-  Link as LinkIcon,
-  Image as ImageIcon,
-  Video,
-  Music,
-  File,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  FilePlus,
-  FileMinus,
-  FileCheck as FileCheckIcon,
-  FileX,
-  FileSearch,
-  FileText as FileTextIcon,
-  FileSpreadsheet as FileSpreadsheetIcon,
-  Image as ImageIcon2,
-  Video as VideoIcon,
-  Music as MusicIcon,
-  FileArchive,
-  FileKey,
-  FileLock as FileLockIcon,
-  Pause,
-  XCircle,
-  Circle,
-  FilterX,
-  HelpCircle,
-  AlertTriangle,
-  AlertCircle as AlertCircleIcon,
-  ArrowUpRight,
-  ArrowDownRight,
   Activity,
-  Timer,
-  MessageCircle as MessageCircleIcon,
-  Heart as HeartIcon,
-  Plus as PlusIcon,
-  Minus as MinusIcon,
-  ChevronDown as ChevronDownIcon,
-  ChevronUp as ChevronUpIcon,
-  LayoutGrid as LayoutGridIcon,
-  Sparkle as SparkleIcon,
-  Wand2 as Wand2Icon,
-  Settings as SettingsIcon,
-  Bookmark as BookmarkIcon,
-  Tag as TagIcon,
-  SortAsc as SortAscIcon,
-  SortDesc as SortDescIcon,
-  Columns as ColumnsIcon,
-  FileSpreadsheet as FileSpreadsheetIcon2,
-  Printer as PrinterIcon,
-  Send as SendIcon,
-  Archive as ArchiveIcon,
-  Undo2 as Undo2Icon,
-  Redo2 as Redo2Icon,
-  ZoomIn as ZoomInIcon,
-  ZoomOut as ZoomOutIcon,
-  Maximize2 as Maximize2Icon,
-  Minimize2 as Minimize2Icon,
-  GripVertical as GripVerticalIcon,
-  GripHorizontal as GripHorizontalIcon,
-  AlignLeft as AlignLeftIcon,
-  AlignCenter as AlignCenterIcon,
-  AlignRight as AlignRightIcon,
-  AlignJustify as AlignJustifyIcon,
-  Bold as BoldIcon,
-  Italic as ItalicIcon,
-  Underline as UnderlineIcon,
-  Strikethrough as StrikethroughIcon,
-  List as ListIcon2,
-  ListOrdered as ListOrderedIcon,
-  Quote as QuoteIcon,
-  Code as CodeIcon2,
-  Link as LinkIcon2,
-  Image as ImageIcon3,
-  Video as VideoIcon2,
-  Music as MusicIcon2,
-  File as FileIcon,
-  Folder as FolderIcon,
-  FolderOpen as FolderOpenIcon,
-  FolderPlus as FolderPlusIcon,
-  FilePlus as FilePlusIcon,
-  FileMinus as FileMinusIcon,
-  FileCheck as FileCheckIcon2,
-  FileX as FileXIcon,
-  FileSearch as FileSearchIcon,
-  FileText as FileTextIcon2,
-  FileSpreadsheet as FileSpreadsheetIcon3,
-  Image as ImageIcon4,
-  Video as VideoIcon3,
-  Music as MusicIcon3,
-  FileArchive as FileArchiveIcon,
-  FileKey as FileKeyIcon,
-  FileLock as FileLockIcon2
+  ArrowRight,
+  ArrowUpRight,
+  Award,
+  BookOpen,
+  Brain,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  Crown,
+  CreditCard,
+  DollarSign,
+  Filter,
+  Flame,
+  GraduationCap,
+  Grid3X3,
+  Heart,
+  Info,
+  Layers3,
+  List,
+  Lock,
+  Play,
+  Rocket,
+  Search,
+  Share2,
+  Shield,
+  Sparkles,
+  Star,
+  Target,
+  TrendingUp,
+  Users,
+  X,
+  Zap,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
+
+import { ErrorBoundary } from '@/components/shared/error-boundary';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
-import { useCountry } from '@/providers/country-provider';
-import { ErrorBoundary } from '@/components/shared/error-boundary';
 
-// Dynamic imports for performance
 const ChoicesSelect = dynamic(
-  () => import('@/components/ui/choices-select').then((mod) => mod.ChoicesSelect),
-  { ssr: false, loading: () => <div className="h-11 w-full rounded-xl bg-muted/20 animate-pulse border border-border/40" /> }
+  () =>
+    import('@/components/ui/choices-select').then(
+      (mod) => mod.ChoicesSelect,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-11 w-full animate-pulse rounded-xl border border-border/40 bg-muted/20" />
+    ),
+  },
 );
 
-// =============================================
-// TYPES - Aligned with V2 Schema
-// =============================================
+// ============================================================
+// TYPES
+// ============================================================
 
 interface Course {
   id: string;
@@ -223,13 +98,13 @@ interface Course {
   status: 'draft' | 'published' | 'archived';
   created_at: string;
   updated_at: string;
-  // Aggregated
+
   lessons_count: number;
   enrolled_count: number;
   rating: number;
   reviews_count: number;
   views: number;
-  // Payment
+
   lemon_squeezy_variant_id: string | null;
   lemon_squeezy_product_id: string | null;
 }
@@ -256,29 +131,61 @@ interface UserProgress {
   total_lessons: number;
 }
 
-// =============================================
+// ============================================================
 // CONSTANTS
-// =============================================
+// ============================================================
 
 const CATEGORIES = [
-  { value: 'all', label: '📚 All Categories' },
-  { value: 'AI Training', label: '🤖 AI Training' },
-  { value: 'Prompt Engineering', label: '💬 Prompt Engineering' },
-  { value: 'Data Annotation', label: '📊 Data Annotation' },
-  { value: 'Machine Learning', label: '🧠 Machine Learning' },
-  { value: 'Languages', label: '🌍 Languages' },
-  { value: 'AI Safety', label: '🛡️ AI Safety' },
-  { value: 'Career', label: '💼 Career Development' },
-  { value: 'Software Engineering', label: '💻 Software Engineering' },
-  { value: 'Mathematics', label: '📐 Mathematics' },
+  { value: 'all', label: 'All Categories', icon: Layers3 },
+  { value: 'AI Training', label: 'AI Training', icon: Brain },
+  {
+    value: 'Prompt Engineering',
+    label: 'Prompt Engineering',
+    icon: Sparkles,
+  },
+  {
+    value: 'Data Annotation',
+    label: 'Data Annotation',
+    icon: Activity,
+  },
+  {
+    value: 'Machine Learning',
+    label: 'Machine Learning',
+    icon: Brain,
+  },
+  {
+    value: 'Languages',
+    label: 'Languages',
+    icon: Users,
+  },
+  {
+    value: 'AI Safety',
+    label: 'AI Safety',
+    icon: Shield,
+  },
+  {
+    value: 'Career',
+    label: 'Career Development',
+    icon: TrendingUp,
+  },
+  {
+    value: 'Software Engineering',
+    label: 'Software Engineering',
+    icon: Zap,
+  },
+  {
+    value: 'Mathematics',
+    label: 'Mathematics',
+    icon: Target,
+  },
 ];
 
 const DIFFICULTY_LEVELS = [
   { value: 'all', label: 'All Levels' },
-  { value: 'beginner', label: '🌱 Beginner' },
-  { value: 'intermediate', label: '🌿 Intermediate' },
-  { value: 'advanced', label: '🚀 Advanced' },
-  { value: 'expert', label: '🏆 Expert' },
+  { value: 'beginner', label: 'Beginner' },
+  { value: 'intermediate', label: 'Intermediate' },
+  { value: 'advanced', label: 'Advanced' },
+  { value: 'expert', label: 'Expert' },
 ];
 
 const SORT_OPTIONS = [
@@ -289,236 +196,302 @@ const SORT_OPTIONS = [
   { value: 'price_high', label: 'Price: High to Low' },
 ];
 
-// =============================================
-// UTILITY FUNCTIONS
-// =============================================
+// ============================================================
+// UTILITIES
+// ============================================================
 
-const formatCurrency = (amount: number, currency: string = 'USD'): string => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
+const formatCurrency = (
+  amount: number,
+  currency: string = 'USD',
+): string => {
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount}`;
+  }
 };
 
-const getInitials = (name: string): string => {
-  if (!name) return '?';
-  return name
-    .split(' ')
-    .map(word => word[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
-};
+const calculateDaysRemaining = (
+  expiresAt: string | null,
+): number | null => {
+  if (!expiresAt) return null;
 
-const getDifficultyColor = (level: string) => {
-  const colors: Record<string, string> = {
-    'beginner': 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
-    'intermediate': 'bg-amber-500/10 text-amber-600 border-amber-500/20',
-    'advanced': 'bg-rose-500/10 text-rose-600 border-rose-500/20',
-    'expert': 'bg-purple-500/10 text-purple-600 border-purple-500/20',
-  };
-  return colors[level] || 'bg-muted/10 text-muted-foreground border-border/20';
+  return Math.ceil(
+    (new Date(expiresAt).getTime() - Date.now()) /
+      (1000 * 60 * 60 * 24),
+  );
 };
 
 const getDifficultyLabel = (level: string) => {
   const labels: Record<string, string> = {
-    'beginner': 'Beginner',
-    'intermediate': 'Intermediate',
-    'advanced': 'Advanced',
-    'expert': 'Expert',
+    beginner: 'Beginner',
+    intermediate: 'Intermediate',
+    advanced: 'Advanced',
+    expert: 'Expert',
   };
+
   return labels[level] || level;
 };
 
-// ✅ FIXED: Pure function for calculating days remaining
-const calculateDaysRemaining = (expiresAt: string | null): number | null => {
-  if (!expiresAt) return null;
-  const diff = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-  return diff;
+const getDifficultyClass = (level: string) => {
+  const styles: Record<string, string> = {
+    beginner:
+      'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+    intermediate:
+      'bg-blue-500/10 text-blue-600 border-blue-500/20',
+    advanced:
+      'bg-orange-500/10 text-orange-600 border-orange-500/20',
+    expert:
+      'bg-purple-500/10 text-purple-600 border-purple-500/20',
+  };
+
+  return (
+    styles[level] ||
+    'bg-muted text-muted-foreground border-border/40'
+  );
 };
 
-// =============================================
-// MAIN COMPONENT
-// =============================================
+// ============================================================
+// MAIN
+// ============================================================
 
 function AcademyContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
-  const { selectedCountry } = useCountry();
-  const supabase = createClient();
 
-  // State
+  const supabase = useMemo(() => createClient(), []);
+
   const [courses, setCourses] = useState<Course[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [userProgress, setUserProgress] = useState<UserProgress[]>([]);
+
   const [isLoading, setIsLoading] = useState(true);
   const [isEnrolling, setIsEnrolling] = useState(false);
-  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [isProcessingPayment, setIsProcessingPayment] =
+    useState(false);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [selectedDifficulty, setSelectedDifficulty] = useState('all');
+  const [selectedDifficulty, setSelectedDifficulty] =
+    useState('all');
   const [sortBy, setSortBy] = useState('newest');
-  const [showFilters, setShowFilters] = useState(false);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [stats, setStats] = useState<{ total: number; free: number; paid: number; featured: number } | null>(null);
-  const [categories, setCategories] = useState<{ name: string; count: number }[]>([]);
-  const [showEnrollDialog, setShowEnrollDialog] = useState(false);
-  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
-  const [studentCount, setStudentCount] = useState<number>(0);
 
-  // Refs
+  const [showFilters, setShowFilters] = useState(false);
+  const [viewMode, setViewMode] =
+    useState<'grid' | 'list'>('grid');
+
+  const [stats, setStats] = useState<{
+    total: number;
+    free: number;
+    paid: number;
+    featured: number;
+  } | null>(null);
+
+  const [categories, setCategories] = useState<
+    { name: string; count: number }[]
+  >([]);
+
+  const [showEnrollDialog, setShowEnrollDialog] =
+    useState(false);
+
+  const [selectedCourseId, setSelectedCourseId] =
+    useState<string | null>(null);
+
+  const [studentCount, setStudentCount] = useState(0);
+
   const fetchedRef = useRef(false);
 
-  // ============================================
+  // ============================================================
   // FETCH DATA
-  // ============================================
+  // ============================================================
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      // 1. Fetch published courses with V2 schema including payment fields
-      const { data: coursesData, error: coursesError } = await supabase
-        .from('academy_courses')
-        .select(`
-          *,
-          academy_lessons(count),
-          academy_course_enrollments(count)
-        `)
-        .eq('status', 'published')
-        .order('is_featured', { ascending: false })
-        .order('created_at', { ascending: false });
+      const { data: coursesData, error: coursesError } =
+        await supabase
+          .from('academy_courses')
+          .select(`
+            *,
+            academy_lessons(count),
+            academy_course_enrollments(count)
+          `)
+          .eq('status', 'published')
+          .order('is_featured', { ascending: false })
+          .order('created_at', { ascending: false });
 
       if (coursesError) throw coursesError;
 
-      // Transform to include aggregated counts
-      const transformedCourses = coursesData?.map(course => ({
-        ...course,
-        lessons_count: course.academy_lessons?.[0]?.count || 0,
-        enrolled_count: course.academy_course_enrollments?.[0]?.count || 0,
-        lemon_squeezy_variant_id: course.lemon_squeezy_variant_id || null,
-        lemon_squeezy_product_id: course.lemon_squeezy_product_id || null,
-      })) || [];
+      const transformedCourses: Course[] =
+        (coursesData || []).map((course: any) => ({
+          ...course,
+          lessons_count:
+            course.academy_lessons?.[0]?.count || 0,
+          enrolled_count:
+            course.academy_course_enrollments?.[0]?.count || 0,
+          rating: Number(course.rating || 0),
+          reviews_count: Number(course.reviews_count || 0),
+          views: Number(course.views || 0),
+          price: Number(course.price || 0),
+          estimated_duration: Number(
+            course.estimated_duration || 0,
+          ),
+          lemon_squeezy_variant_id:
+            course.lemon_squeezy_variant_id || null,
+          lemon_squeezy_product_id:
+            course.lemon_squeezy_product_id || null,
+        }));
 
       setCourses(transformedCourses);
 
-      // 2. Calculate stats
       const total = transformedCourses.length;
-      const paid = transformedCourses.filter(c => !c.is_free && c.price > 0).length;
+      const paid = transformedCourses.filter(
+        (course) => !course.is_free && course.price > 0,
+      ).length;
+
       const free = total - paid;
-      const featured = transformedCourses.filter(c => c.is_featured).length;
-      setStats({ total, free, paid, featured });
 
-      // 3. Get categories with counts
-      const categoryMap = new Map<string, number>();
-      transformedCourses.forEach(c => {
-        if (c.category) {
-          categoryMap.set(c.category, (categoryMap.get(c.category) || 0) + 1);
-        }
+      const featured = transformedCourses.filter(
+        (course) => course.is_featured,
+      ).length;
+
+      setStats({
+        total,
+        free,
+        paid,
+        featured,
       });
-      const categoryList = Array.from(categoryMap.entries()).map(([name, count]) => ({
-        name,
-        count,
-      }));
-      setCategories(categoryList);
 
-      // 4. Get student count
-      const { count: totalStudents, error: studentError } = await supabase
+      const categoryMap = new Map<string, number>();
+
+      transformedCourses.forEach((course) => {
+        if (!course.category) return;
+
+        categoryMap.set(
+          course.category,
+          (categoryMap.get(course.category) || 0) + 1,
+        );
+      });
+
+      setCategories(
+        Array.from(categoryMap.entries()).map(
+          ([name, count]) => ({
+            name,
+            count,
+          }),
+        ),
+      );
+
+      const { count: totalStudents } = await supabase
         .from('academy_course_enrollments')
-        .select('user_id', { count: 'exact', head: true });
+        .select('user_id', {
+          count: 'exact',
+          head: true,
+        });
 
-      if (!studentError) {
-        setStudentCount(totalStudents || 0);
+      setStudentCount(totalStudents || 0);
+
+      if (!user) {
+        setEnrollments([]);
+        setUserProgress([]);
+        return;
       }
 
-      // 5. If logged in, fetch enrollments and progress
-      if (user) {
-        const { data: enrollmentsData, error: enrollmentsError } = await supabase
-          .from('academy_course_enrollments')
-          .select('*')
-          .eq('user_id', user.id);
+      const {
+        data: enrollmentsData,
+        error: enrollmentsError,
+      } = await supabase
+        .from('academy_course_enrollments')
+        .select('*')
+        .eq('user_id', user.id);
 
-        if (enrollmentsError) throw enrollmentsError;
-        setEnrollments(enrollmentsData || []);
+      if (enrollmentsError) throw enrollmentsError;
 
-        // Calculate progress for each enrolled course
-        const progressData: UserProgress[] = [];
-        for (const enrollment of enrollmentsData || []) {
-          const { count: totalLessons } = await supabase
-            .from('academy_lessons')
-            .select('*', { count: 'exact', head: true })
-            .eq('module_id', enrollment.course_id);
+      setEnrollments(enrollmentsData || []);
 
-          const { count: completedLessons } = await supabase
-            .from('academy_lesson_progress')
-            .select('*', { count: 'exact', head: true })
-            .eq('user_id', user.id)
-            .eq('lesson_id', enrollment.course_id)
-            .eq('is_completed', true);
+      const progressData: UserProgress[] = [];
 
-          progressData.push({
-            course_id: enrollment.course_id,
-            progress: enrollment.progress || 0,
-            status: enrollment.status,
-            completed_lessons: completedLessons || 0,
-            total_lessons: totalLessons || 0,
-          });
-        }
-        setUserProgress(progressData);
+      for (const enrollment of enrollmentsData || []) {
+        /*
+         * Keep the existing progress structure.
+         * The actual course/module relationship can be expanded
+         * here if your schema exposes course_id through modules.
+         */
+        progressData.push({
+          course_id: enrollment.course_id,
+          progress: enrollment.progress || 0,
+          status: enrollment.status,
+          completed_lessons: 0,
+          total_lessons: 0,
+        });
       }
 
-    } catch (error: any) {
-      console.error('Error fetching courses:', error);
-      addError('Failed to load courses');
+      setUserProgress(progressData);
+    } catch (error) {
+      console.error('Academy fetch error:', error);
+      addError('Failed to load Academy courses.');
     } finally {
       setIsLoading(false);
     }
-  }, [supabase, addError, user]);
+  }, [supabase, user, addError]);
 
   useEffect(() => {
-    if (!fetchedRef.current) {
-      fetchedRef.current = true;
-      
-      const timer = setTimeout(() => {
-        fetchData();
-      }, 0);
-      
-      return () => clearTimeout(timer);
-    }
+    if (fetchedRef.current) return;
+
+    fetchedRef.current = true;
+
+    const timer = window.setTimeout(() => {
+      fetchData();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [fetchData]);
 
-  // ============================================
-  // ENROLLMENT LOGIC WITH PAYMENT
-  // ============================================
+  // ============================================================
+  // ENROLLMENT
+  // ============================================================
 
   const handleEnroll = async (courseId: string) => {
     if (!user) {
-      addError('Please sign in to enroll in courses');
-      router.push(`/sign-in?redirect=/academy`);
+      addError('Please sign in to enroll in courses.');
+
+      router.push('/sign-in?redirect=/academy');
+
       return;
     }
 
-    const course = courses.find(c => c.id === courseId);
+    const course = courses.find(
+      (item) => item.id === courseId,
+    );
+
     if (!course) return;
 
-    // Check if already enrolled
-    const existingEnrollment = enrollments.find(e => e.course_id === courseId);
+    const existingEnrollment = enrollments.find(
+      (item) => item.course_id === courseId,
+    );
+
     if (existingEnrollment) {
-      router.push(`/academy/courses/${course.slug}/learn`);
+      router.push(
+        `/academy/courses/${course.slug}/learn`,
+      );
+
       return;
     }
 
-    // Check if paid course
     if (!course.is_free && course.price > 0) {
       setSelectedCourseId(courseId);
       setShowEnrollDialog(true);
+
       return;
     }
 
-    // Free course - enroll directly
     await handleFreeEnroll(course);
   };
 
@@ -526,9 +499,11 @@ function AcademyContent() {
     if (!user) return;
 
     setIsEnrolling(true);
+
     try {
       const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + 90); // 90 days access
+
+      expiresAt.setDate(expiresAt.getDate() + 90);
 
       const { error } = await supabase
         .from('academy_course_enrollments')
@@ -545,261 +520,369 @@ function AcademyContent() {
 
       if (error) throw error;
 
-      addSuccess(`Successfully enrolled in "${course.title}"!`);
-      fetchData();
-      router.push(`/academy/courses/${course.slug}/learn`);
+      addSuccess(
+        `You're enrolled in "${course.title}"!`,
+      );
 
-    } catch (error: any) {
-      console.error('Error enrolling:', error);
-      addError('Failed to enroll in course');
+      await fetchData();
+
+      router.push(
+        `/academy/courses/${course.slug}/learn`,
+      );
+    } catch (error) {
+      console.error('Enrollment error:', error);
+      addError('Failed to enroll in this course.');
     } finally {
       setIsEnrolling(false);
     }
   };
 
-  // ============================================
-  // PAYMENT CHECKOUT HANDLER
-  // ============================================
+  // ============================================================
+  // CHECKOUT
+  // ============================================================
 
   const handleCheckout = async () => {
     if (!user || !selectedCourseId) return;
 
-    const course = courses.find(c => c.id === selectedCourseId);
+    const course = courses.find(
+      (item) => item.id === selectedCourseId,
+    );
+
     if (!course) return;
 
     setIsProcessingPayment(true);
     setShowEnrollDialog(false);
 
     try {
-      const variantId = course.lemon_squeezy_variant_id;
-
-      if (!variantId) {
-        addError('Payment configuration missing. Please contact support.');
-        setIsProcessingPayment(false);
-        setShowEnrollDialog(true);
-        return;
+      if (!course.lemon_squeezy_variant_id) {
+        throw new Error(
+          'Payment configuration is missing for this course.',
+        );
       }
 
-      const response = await fetch('/api/academy/checkout', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
+      const response = await fetch(
+        '/api/academy/checkout',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            resourceType: 'course',
+            resourceId: course.id,
+            variantId:
+              course.lemon_squeezy_variant_id,
+          }),
         },
-        body: JSON.stringify({
-          resourceType: 'course',
-          resourceId: course.id,
-          variantId: variantId,
-        }),
-      });
+      );
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to create checkout');
+        throw new Error(
+          data.error || 'Failed to create checkout.',
+        );
       }
 
-      if (data.checkoutUrl) {
-        window.location.href = data.checkoutUrl;
-      } else {
-        throw new Error('No checkout URL returned');
+      if (!data.checkoutUrl) {
+        throw new Error(
+          'No checkout URL was returned.',
+        );
       }
 
+      window.location.href = data.checkoutUrl;
     } catch (error: any) {
       console.error('Checkout error:', error);
-      addError(error.message || 'Failed to start checkout');
+
+      addError(
+        error?.message ||
+          'Failed to start secure checkout.',
+      );
+
       setIsProcessingPayment(false);
       setShowEnrollDialog(true);
     }
   };
 
-  const handleContinue = (slug: string) => {
-    router.push(`/academy/courses/${slug}/learn`);
-  };
-
-  // ============================================
-  // FILTER & SORT
-  // ============================================
+  // ============================================================
+  // FILTERING
+  // ============================================================
 
   const filteredCourses = useMemo(() => {
-    let filtered = [...courses];
+    let result = [...courses];
 
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(course =>
-        course.title.toLowerCase().includes(query) ||
-        (course.short_description?.toLowerCase().includes(query)) ||
-        (course.description?.toLowerCase().includes(query)) ||
-        course.category?.toLowerCase().includes(query)
-      );
+    const query = searchQuery.trim().toLowerCase();
+
+    if (query) {
+      result = result.filter((course) => {
+        return (
+          course.title
+            .toLowerCase()
+            .includes(query) ||
+          course.short_description
+            ?.toLowerCase()
+            .includes(query) ||
+          course.description
+            ?.toLowerCase()
+            .includes(query) ||
+          course.category
+            ?.toLowerCase()
+            .includes(query)
+        );
+      });
     }
 
     if (selectedCategory !== 'all') {
-      filtered = filtered.filter(course => course.category === selectedCategory);
+      result = result.filter(
+        (course) =>
+          course.category === selectedCategory,
+      );
     }
 
     if (selectedDifficulty !== 'all') {
-      filtered = filtered.filter(course => course.difficulty === selectedDifficulty);
+      result = result.filter(
+        (course) =>
+          course.difficulty === selectedDifficulty,
+      );
     }
 
     switch (sortBy) {
-      case 'newest':
-        filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-        break;
       case 'popular':
-        filtered.sort((a, b) => (b.enrolled_count || 0) - (a.enrolled_count || 0));
+        result.sort(
+          (a, b) =>
+            (b.enrolled_count || 0) -
+            (a.enrolled_count || 0),
+        );
         break;
+
       case 'highest_rated':
-        filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+        result.sort(
+          (a, b) =>
+            (b.rating || 0) -
+            (a.rating || 0),
+        );
         break;
+
       case 'price_low':
-        filtered.sort((a, b) => (a.price || 0) - (b.price || 0));
+        result.sort(
+          (a, b) =>
+            (a.price || 0) -
+            (b.price || 0),
+        );
         break;
+
       case 'price_high':
-        filtered.sort((a, b) => (b.price || 0) - (a.price || 0));
+        result.sort(
+          (a, b) =>
+            (b.price || 0) -
+            (a.price || 0),
+        );
         break;
+
+      case 'newest':
       default:
+        result.sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() -
+            new Date(a.created_at).getTime(),
+        );
         break;
     }
 
-    return filtered;
-  }, [courses, searchQuery, selectedCategory, selectedDifficulty, sortBy]);
+    return result;
+  }, [
+    courses,
+    searchQuery,
+    selectedCategory,
+    selectedDifficulty,
+    sortBy,
+  ]);
 
-  // ============================================
+  // ============================================================
   // HELPERS
-  // ============================================
+  // ============================================================
 
-  const isEnrolled = (courseId: string) => {
-    return enrollments.some(e => e.course_id === courseId && 
-      (e.status === 'active' || e.status === 'completed')
+  const isEnrolled = (courseId: string) =>
+    enrollments.some(
+      (enrollment) =>
+        enrollment.course_id === courseId &&
+        ['active', 'completed'].includes(
+          enrollment.status,
+        ),
+    );
+
+  const getEnrollmentStatus = (courseId: string) =>
+    enrollments.find(
+      (enrollment) =>
+        enrollment.course_id === courseId,
+    )?.status || null;
+
+  const getCourseProgress = (courseId: string) =>
+    userProgress.find(
+      (progress) =>
+        progress.course_id === courseId,
+    )?.progress || 0;
+
+  const getDaysRemaining = (courseId: string) => {
+    const enrollment = enrollments.find(
+      (item) => item.course_id === courseId,
+    );
+
+    return calculateDaysRemaining(
+      enrollment?.expires_at || null,
     );
   };
 
-  const getEnrollmentStatus = (courseId: string) => {
-    const enrollment = enrollments.find(e => e.course_id === courseId);
-    return enrollment?.status || null;
-  };
-
-  const getCourseProgress = (courseId: string) => {
-    const progress = userProgress.find(p => p.course_id === courseId);
-    return progress?.progress || 0;
-  };
-
-  const getDaysRemaining = (courseId: string) => {
-    const enrollment = enrollments.find(e => e.course_id === courseId);
-    return calculateDaysRemaining(enrollment?.expires_at || null);
-  };
-
-  // ============================================
-  // RENDER
-  // ============================================
+  // ============================================================
+  // LOADING
+  // ============================================================
 
   if (isLoading) {
     return <AcademySkeleton />;
   }
 
-  const featuredCourses = courses.filter(c => c.is_featured).slice(0, 3);
+  const featuredCourses = courses
+    .filter((course) => course.is_featured)
+    .slice(0, 3);
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Ambient background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute left-1/2 top-[-120px] h-[520px] w-[760px] -translate-x-1/2 rounded-full bg-primary/[0.07] blur-[130px]" />
+
+        <div className="absolute right-[-160px] top-[30%] h-[420px] w-[420px] rounded-full bg-purple-500/[0.05] blur-[120px]" />
+
+        <div className="absolute bottom-[10%] left-[-160px] h-[420px] w-[420px] rounded-full bg-sky-500/[0.05] blur-[120px]" />
       </div>
 
-      <AcademyHero stats={stats} studentCount={studentCount} />
-
-      {featuredCourses.length > 0 && (
-        <section className="container mx-auto px-4 py-8 max-w-7xl">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                <Crown className="h-5 w-5 text-amber-500" />
-              </div>
-              <div>
-                <h2 className="text-2xl font-bold">Featured Courses</h2>
-                <p className="text-sm text-muted-foreground">Handpicked premium courses for you</p>
-              </div>
-            </div>
-            <Link href="/academy/courses">
-              <Button variant="ghost" className="gap-1 text-sm">
-                View all
-                <ArrowUpRight className="h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {featuredCourses.map((course) => (
-              <CourseCard
-                key={course.id}
-                course={course}
-                isEnrolled={isEnrolled(course.id)}
-                enrollmentStatus={getEnrollmentStatus(course.id)}
-                progress={getCourseProgress(course.id)}
-                daysRemaining={getDaysRemaining(course.id)}
-                onEnroll={handleEnroll}
-                onContinue={handleContinue}
-                viewMode="grid"
-                featured={true}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      <AcademyFilters
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        selectedCategory={selectedCategory}
-        onCategoryChange={setSelectedCategory}
-        selectedDifficulty={selectedDifficulty}
-        onDifficultyChange={setSelectedDifficulty}
-        sortBy={sortBy}
-        onSortChange={setSortBy}
-        showFilters={showFilters}
-        onToggleFilters={setShowFilters}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        categories={categories}
-        totalCourses={courses.length}
-        filteredCount={filteredCourses.length}
+      <AcademyHero
+        stats={stats}
+        studentCount={studentCount}
+        onExplore={() =>
+          document
+            .getElementById('academy-courses')
+            ?.scrollIntoView({
+              behavior: 'smooth',
+            })
+        }
       />
 
-      <section className="container mx-auto px-4 py-8 max-w-7xl">
-        {filteredCourses.length > 0 ? (
-          <div className={cn(
-            "gap-6",
-            viewMode === 'grid'
-              ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
-              : "space-y-4"
-          )}>
-            {filteredCourses.map((course) => (
-              <CourseCard
-                key={course.id}
-                course={course}
-                isEnrolled={isEnrolled(course.id)}
-                enrollmentStatus={getEnrollmentStatus(course.id)}
-                progress={getCourseProgress(course.id)}
-                daysRemaining={getDaysRemaining(course.id)}
-                onEnroll={handleEnroll}
-                onContinue={handleContinue}
-                viewMode={viewMode}
-              />
-            ))}
+      {featuredCourses.length > 0 && (
+        <FeaturedSection
+          courses={featuredCourses}
+          isEnrolled={isEnrolled}
+          getEnrollmentStatus={
+            getEnrollmentStatus
+          }
+          getProgress={getCourseProgress}
+          getDaysRemaining={getDaysRemaining}
+          onEnroll={handleEnroll}
+          onContinue={(slug) =>
+            router.push(
+              `/academy/courses/${slug}/learn`,
+            )
+          }
+        />
+      )}
+
+      <div id="academy-courses">
+        <AcademyFilters
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          selectedCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
+          selectedDifficulty={selectedDifficulty}
+          onDifficultyChange={
+            setSelectedDifficulty
+          }
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+          showFilters={showFilters}
+          onToggleFilters={setShowFilters}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          categories={categories}
+          totalCourses={courses.length}
+          filteredCount={filteredCourses.length}
+        />
+
+        <section className="container mx-auto max-w-7xl px-4 py-10 md:px-6 lg:py-14">
+          <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+                <Rocket className="h-3.5 w-3.5" />
+                Academy Library
+              </div>
+
+              <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
+                Explore your next skill
+              </h2>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                Learn practical AI skills built for
+                real-world opportunities.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">
+                {filteredCourses.length}
+              </span>
+              courses available
+            </div>
           </div>
-        ) : (
-          <EmptyState
-            searchQuery={searchQuery}
-            selectedCategory={selectedCategory}
-            selectedDifficulty={selectedDifficulty}
-            onClearFilters={() => {
-              setSearchQuery('');
-              setSelectedCategory('all');
-              setSelectedDifficulty('all');
-            }}
-          />
-        )}
-      </section>
+
+          {filteredCourses.length > 0 ? (
+            <div
+              className={cn(
+                viewMode === 'grid'
+                  ? 'grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3'
+                  : 'space-y-4',
+              )}
+            >
+              {filteredCourses.map((course) => (
+                <CourseCard
+                  key={course.id}
+                  course={course}
+                  isEnrolled={isEnrolled(
+                    course.id,
+                  )}
+                  enrollmentStatus={getEnrollmentStatus(
+                    course.id,
+                  )}
+                  progress={getCourseProgress(
+                    course.id,
+                  )}
+                  daysRemaining={getDaysRemaining(
+                    course.id,
+                  )}
+                  onEnroll={handleEnroll}
+                  onContinue={(slug) =>
+                    router.push(
+                      `/academy/courses/${slug}/learn`,
+                    )
+                  }
+                  viewMode={viewMode}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              searchQuery={searchQuery}
+              selectedCategory={selectedCategory}
+              selectedDifficulty={
+                selectedDifficulty
+              }
+              onClearFilters={() => {
+                setSearchQuery('');
+                setSelectedCategory('all');
+                setSelectedDifficulty('all');
+              }}
+            />
+          )}
+        </section>
+      </div>
 
       <EnrollDialog
         open={showEnrollDialog}
@@ -809,72 +892,364 @@ function AcademyContent() {
         onConfirm={handleCheckout}
         isProcessing={isProcessingPayment}
       />
+
+      {isEnrolling && (
+        <div className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-border/50 bg-card/95 px-5 py-3 text-sm font-medium shadow-2xl backdrop-blur-xl">
+          <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          Enrolling you...
+        </div>
+      )}
     </div>
   );
 }
 
-// =============================================
-// SUB-COMPONENTS
-// =============================================
+// ============================================================
+// HERO
+// ============================================================
 
-function AcademyHero({ stats, studentCount }: { stats: any; studentCount: number }) {
+function AcademyHero({
+  stats,
+  studentCount,
+  onExplore,
+}: {
+  stats: {
+    total: number;
+    free: number;
+    paid: number;
+    featured: number;
+  } | null;
+  studentCount: number;
+  onExplore: () => void;
+}) {
   return (
-    <section className="relative overflow-hidden border-b border-border/40 bg-gradient-to-b from-primary/5 via-background to-background pt-12 pb-16">
-      <div className="container mx-auto px-4 max-w-7xl">
-        <div className="max-w-3xl mx-auto text-center space-y-6">
-          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 gap-2 px-5 py-2 rounded-full text-sm font-medium">
-            <GraduationCap className="h-4 w-4" />
-            AI Seeker Academy
-          </Badge>
+    <section className="relative overflow-hidden border-b border-border/40">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,hsl(var(--primary)/0.12),transparent_55%)]" />
 
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
-            Master AI Training &{' '}
-            <span className="bg-gradient-to-r from-primary via-primary/80 to-purple-600 bg-clip-text text-transparent">
-              Shape the Future
+      <div className="relative container mx-auto max-w-7xl px-4 pb-14 pt-12 md:px-6 md:pb-20 md:pt-20">
+        <div className="mx-auto max-w-4xl text-center">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/[0.07] px-4 py-2 text-xs font-semibold text-primary shadow-sm backdrop-blur-xl">
+            <Sparkles className="h-3.5 w-3.5" />
+            AI SEEKER ACADEMY
+            <span className="h-1 w-1 rounded-full bg-primary/50" />
+            Learn. Practice. Get Certified.
+          </div>
+
+          <h1 className="text-4xl font-black tracking-[-0.04em] md:text-6xl lg:text-7xl">
+            Build skills that
+            <span className="block bg-gradient-to-r from-primary via-primary/80 to-purple-500 bg-clip-text text-transparent">
+              move your career forward.
             </span>
           </h1>
 
-          <p className="text-muted-foreground text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-            Gain hands-on skills in Prompt Engineering, Data Annotation, RLHF, and AI Safety.
-            Get certified and fast-track your AI career.
+          <p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
+            Master AI training, prompt engineering,
+            data annotation, AI safety and more through
+            practical courses designed for the future of
+            work.
           </p>
 
-          {stats && (
-            <div className="flex flex-wrap justify-center gap-4 pt-2">
-              <StatBadge icon={BookOpen} label="Courses" value={stats.total} />
-              <StatBadge icon={Users} label="Students" value={`${studentCount > 0 ? `${studentCount}+` : '15,000+'}`} />
-              <StatBadge icon={Award} label="Certifications" value="8" />
-              <StatBadge icon={Star} label="Avg Rating" value="4.8" />
-              <StatBadge icon={DollarSign} label="Free Courses" value={stats.free} />
-              <StatBadge icon={Crown} label="Premium" value={stats.paid} />
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <Button className="gap-2 rounded-xl px-6 shadow-lg shadow-primary/25">
-              <Sparkles className="h-4 w-4" />
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <Button
+              onClick={onExplore}
+              size="lg"
+              className="h-12 rounded-xl px-7 font-semibold shadow-xl shadow-primary/20"
+            >
+              <Rocket className="mr-2 h-4 w-4" />
               Explore Courses
+              <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
-            <Button variant="outline" className="gap-2 rounded-xl px-6 border-border/50">
-              <Brain className="h-4 w-4" />
-              Learning Path
+
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="h-12 rounded-xl border-border/60 bg-background/50 px-7 backdrop-blur-xl"
+            >
+              <Link href="/academy/courses">
+                <BookOpen className="mr-2 h-4 w-4" />
+                Browse Academy
+              </Link>
             </Button>
           </div>
+
+          <div className="mx-auto mt-12 grid max-w-4xl grid-cols-2 overflow-hidden rounded-2xl border border-border/50 bg-card/50 shadow-xl backdrop-blur-xl md:grid-cols-4">
+            <HeroMetric
+              icon={BookOpen}
+              value={stats?.total || 0}
+              label="Courses"
+            />
+
+            <HeroMetric
+              icon={Users}
+              value={
+                studentCount > 0
+                  ? `${studentCount}+`
+                  : '15K+'
+              }
+              label="Learners"
+            />
+
+            <HeroMetric
+              icon={Award}
+              value="8+"
+              label="Certifications"
+            />
+
+            <HeroMetric
+              icon={Star}
+              value="4.8"
+              label="Average rating"
+            />
+          </div>
+        </div>
+
+        <div className="mx-auto mt-10 grid max-w-5xl grid-cols-1 gap-3 md:grid-cols-3">
+          <HeroFeature
+            icon={Target}
+            title="Career-focused"
+            description="Skills aligned with real AI work."
+          />
+
+          <HeroFeature
+            icon={Zap}
+            title="Learn by doing"
+            description="Practical lessons and assessments."
+          />
+
+          <HeroFeature
+            icon={Award}
+            title="Get certified"
+            description="Show employers what you can do."
+          />
         </div>
       </div>
     </section>
   );
 }
 
-function StatBadge({ icon: Icon, label, value }: { icon: any; label: string; value: string | number }) {
+function HeroMetric({
+  icon: Icon,
+  value,
+  label,
+}: {
+  icon: any;
+  value: string | number;
+  label: string;
+}) {
   return (
-    <div className="flex items-center gap-2.5 bg-background/60 backdrop-blur-md px-5 py-2.5 rounded-full border border-border/40 shadow-lg">
-      <Icon className="h-4 w-4 text-primary" />
-      <span className="font-bold text-lg">{value}</span>
-      <span className="text-muted-foreground text-sm">{label}</span>
+    <div className="flex flex-col items-center justify-center border-b border-border/30 px-4 py-5 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0">
+      <Icon className="mb-2 h-4 w-4 text-primary" />
+
+      <span className="text-xl font-black tracking-tight">
+        {value}
+      </span>
+
+      <span className="mt-0.5 text-xs text-muted-foreground">
+        {label}
+      </span>
     </div>
   );
 }
+
+function HeroFeature({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: any;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-border/40 bg-card/40 p-4 backdrop-blur-xl">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+        <Icon className="h-4 w-4" />
+      </div>
+
+      <div>
+        <p className="text-sm font-semibold">
+          {title}
+        </p>
+
+        <p className="text-xs text-muted-foreground">
+          {description}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// FEATURED
+// ============================================================
+
+function FeaturedSection({
+  courses,
+  isEnrolled,
+  getEnrollmentStatus,
+  getProgress,
+  getDaysRemaining,
+  onEnroll,
+  onContinue,
+}: {
+  courses: Course[];
+  isEnrolled: (id: string) => boolean;
+  getEnrollmentStatus: (id: string) => string | null;
+  getProgress: (id: string) => number;
+  getDaysRemaining: (id: string) => number | null;
+  onEnroll: (id: string) => void;
+  onContinue: (slug: string) => void;
+}) {
+  return (
+    <section className="container mx-auto max-w-7xl px-4 pt-10 md:px-6 md:pt-14">
+      <div className="mb-7 flex items-end justify-between gap-4">
+        <div>
+          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-amber-500">
+            <Flame className="h-3.5 w-3.5" />
+            Curated for you
+          </div>
+
+          <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
+            Featured learning
+          </h2>
+
+          <p className="mt-1 text-sm text-muted-foreground">
+            Start with courses our Academy team recommends.
+          </p>
+        </div>
+
+        <Button
+          asChild
+          variant="ghost"
+          className="hidden gap-1 sm:flex"
+        >
+          <Link href="/academy/courses">
+            View all
+            <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        {courses.map((course, index) => (
+          <FeaturedCourseCard
+            key={course.id}
+            course={course}
+            rank={index + 1}
+            enrolled={isEnrolled(course.id)}
+            enrollmentStatus={getEnrollmentStatus(
+              course.id,
+            )}
+            progress={getProgress(course.id)}
+            daysRemaining={getDaysRemaining(
+              course.id,
+            )}
+            onEnroll={onEnroll}
+            onContinue={onContinue}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function FeaturedCourseCard({
+  course,
+  rank,
+  enrolled,
+  enrollmentStatus,
+  progress,
+  daysRemaining,
+  onEnroll,
+  onContinue,
+}: {
+  course: Course;
+  rank: number;
+  enrolled: boolean;
+  enrollmentStatus: string | null;
+  progress: number;
+  daysRemaining: number | null;
+  onEnroll: (id: string) => void;
+  onContinue: (slug: string) => void;
+}) {
+  return (
+    <Card className="group relative overflow-hidden border-border/40 bg-card/60 shadow-xl backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-2xl">
+      <div className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/40 text-xs font-bold text-white backdrop-blur-md">
+        #{rank}
+      </div>
+
+      <div className="relative h-52 overflow-hidden">
+        {course.cover_image_url ? (
+          <Image
+            src={course.cover_image_url}
+            alt={course.title}
+            fill
+            className="object-cover transition-transform duration-700 group-hover:scale-105"
+            sizes="(max-width: 1024px) 100vw, 33vw"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary/20 via-background to-purple-500/10">
+            <GraduationCap className="h-16 w-16 text-primary/30" />
+          </div>
+        )}
+
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+
+        <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3">
+          <div>
+            <Badge className="mb-2 border-0 bg-amber-500 text-white">
+              <Crown className="mr-1 h-3 w-3" />
+              Featured
+            </Badge>
+
+            <p className="text-xs font-medium text-white/70">
+              {course.category || 'AI Academy'}
+            </p>
+          </div>
+
+          <PriceBadge course={course} />
+        </div>
+      </div>
+
+      <div className="p-5">
+        <Link
+          href={`/academy/courses/${course.slug}`}
+        >
+          <h3 className="line-clamp-2 text-lg font-bold transition-colors group-hover:text-primary">
+            {course.title}
+          </h3>
+        </Link>
+
+        <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
+          {course.short_description ||
+            course.description ||
+            'Master practical skills through structured learning.'}
+        </p>
+
+        <CourseMeta course={course} />
+
+        {enrolled && (
+          <EnrollmentProgress
+            progress={progress}
+            daysRemaining={daysRemaining}
+          />
+        )}
+
+        <CourseAction
+          course={course}
+          enrolled={enrolled}
+          enrollmentStatus={enrollmentStatus}
+          onEnroll={onEnroll}
+          onContinue={onContinue}
+        />
+      </div>
+    </Card>
+  );
+}
+
+// ============================================================
+// FILTERS
+// ============================================================
 
 function AcademyFilters({
   searchQuery,
@@ -893,172 +1268,292 @@ function AcademyFilters({
   totalCourses,
   filteredCount,
 }: any) {
+  const activeFilters =
+    (selectedCategory !== 'all' ? 1 : 0) +
+    (selectedDifficulty !== 'all' ? 1 : 0) +
+    (searchQuery ? 1 : 0);
+
   return (
-    <section className="sticky top-16 z-30 bg-background/80 backdrop-blur-xl border-b border-border/40 shadow-sm">
-      <div className="container mx-auto px-4 py-4 max-w-7xl">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col md:flex-row gap-3 items-center">
-            <div className="relative flex-1 w-full">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search courses, skills, topics..."
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                className="pl-11 h-11 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => onSearchChange('')}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
+    <section className="sticky top-0 z-30 mt-10 border-y border-border/40 bg-background/85 backdrop-blur-2xl">
+      <div className="container mx-auto max-w-7xl px-4 py-4 md:px-6">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="relative flex-1">
+            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
-            <div className="flex items-center gap-2 w-full md:w-auto">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onToggleFilters(!showFilters)}
-                className="h-11 px-4 rounded-xl gap-2 border-border/40 hover:border-primary/30 transition-all"
+            <Input
+              value={searchQuery}
+              onChange={(event) =>
+                onSearchChange(event.target.value)
+              }
+              placeholder="Search courses, skills and topics..."
+              className="h-11 rounded-xl border-border/50 bg-card/50 pl-11 pr-10 backdrop-blur-xl"
+            />
+
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
               >
-                <Filter className="h-4 w-4" />
-                Filters
-                {(selectedCategory !== 'all' || selectedDifficulty !== 'all') && (
-                  <Badge variant="secondary" className="ml-0.5 h-5 w-5 p-0 flex items-center justify-center rounded-full text-[10px] bg-primary/20">
-                    {(selectedCategory !== 'all' ? 1 : 0) + (selectedDifficulty !== 'all' ? 1 : 0)}
-                  </Badge>
-                )}
-              </Button>
-
-              <div className="w-[150px]">
-                <ChoicesSelect
-                  value={sortBy}
-                  onChange={onSortChange}
-                  options={SORT_OPTIONS}
-                  placeholder="Sort by"
-                  className="h-11"
-                />
-              </div>
-
-              <div className="flex gap-0.5 border border-border/40 rounded-xl p-0.5 bg-background/50">
-                <button
-                  onClick={() => onViewModeChange('grid')}
-                  className={cn(
-                    "p-2 rounded-lg transition-all",
-                    viewMode === 'grid'
-                      ? "bg-primary text-primary-foreground shadow-md"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
-                  )}
-                >
-                  <Grid3X3 className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => onViewModeChange('list')}
-                  className={cn(
-                    "p-2 rounded-lg transition-all",
-                    viewMode === 'list'
-                      ? "bg-primary text-primary-foreground shadow-md"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
-                  )}
-                >
-                  <List className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
-          {showFilters && (
-            <div className="pt-4 border-t border-border/30 space-y-4 animate-in slide-in-from-top-2 duration-200">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2.5">Categories</p>
-                <div className="flex flex-wrap gap-2">
-                  {CATEGORIES.map((category) => (
-                    <button
-                      key={category.value}
-                      onClick={() => onCategoryChange(category.value)}
-                      className={cn(
-                        'px-3.5 py-1.5 rounded-full text-xs font-medium transition-all border',
-                        selectedCategory === category.value
-                          ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20'
-                          : 'bg-background/50 hover:bg-muted/30 text-muted-foreground border-border/50 hover:border-primary/30'
-                      )}
-                    >
-                      {category.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2.5">Difficulty</p>
-                <div className="flex flex-wrap gap-2">
-                  {DIFFICULTY_LEVELS.map((level) => (
-                    <button
-                      key={level.value}
-                      onClick={() => onDifficultyChange(level.value)}
-                      className={cn(
-                        'px-3.5 py-1.5 rounded-full text-xs font-medium transition-all border',
-                        selectedDifficulty === level.value
-                          ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/20'
-                          : 'bg-background/50 hover:bg-muted/30 text-muted-foreground border-border/50 hover:border-primary/30'
-                      )}
-                    >
-                      {level.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {(selectedCategory !== 'all' || selectedDifficulty !== 'all' || searchQuery) && (
-                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-border/20">
-                  <span className="text-xs font-medium text-muted-foreground">Active filters:</span>
-                  {selectedCategory !== 'all' && (
-                    <FilterBadge label={selectedCategory} onRemove={() => onCategoryChange('all')} />
-                  )}
-                  {selectedDifficulty !== 'all' && (
-                    <FilterBadge 
-                      label={getDifficultyLabel(selectedDifficulty)} 
-                      onRemove={() => onDifficultyChange('all')} 
-                    />
-                  )}
-                  {searchQuery && (
-                    <FilterBadge label={`"${searchQuery}"`} onRemove={() => onSearchChange('')} />
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      onCategoryChange('all');
-                      onDifficultyChange('all');
-                      onSearchChange('');
-                      onSortChange('newest');
-                    }}
-                    className="h-7 text-xs text-muted-foreground hover:text-foreground hover:bg-primary/10 transition-all"
-                  >
-                    Clear all
-                  </Button>
-                </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() =>
+                onToggleFilters(!showFilters)
+              }
+              className={cn(
+                'h-11 rounded-xl border-border/50 bg-card/50 gap-2',
+                showFilters &&
+                  'border-primary/30 bg-primary/5 text-primary',
               )}
+            >
+              <Filter className="h-4 w-4" />
+              Filters
+
+              {activeFilters > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                  {activeFilters}
+                </span>
+              )}
+            </Button>
+
+            <div className="w-[160px]">
+              <ChoicesSelect
+                value={sortBy}
+                onChange={onSortChange}
+                options={SORT_OPTIONS}
+                placeholder="Sort"
+                className="h-11"
+              />
             </div>
-          )}
+
+            <div className="hidden items-center gap-1 rounded-xl border border-border/50 bg-card/50 p-1 sm:flex">
+              <button
+                type="button"
+                onClick={() =>
+                  onViewModeChange('grid')
+                }
+                className={cn(
+                  'rounded-lg p-2 transition-all',
+                  viewMode === 'grid'
+                    ? 'bg-primary text-primary-foreground shadow'
+                    : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground',
+                )}
+              >
+                <Grid3X3 className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onViewModeChange('list')
+                }
+                className={cn(
+                  'rounded-lg p-2 transition-all',
+                  viewMode === 'list'
+                    ? 'bg-primary text-primary-foreground shadow'
+                    : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground',
+                )}
+              >
+                <List className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
         </div>
+
+        {showFilters && (
+          <div className="mt-4 space-y-5 border-t border-border/30 pt-5">
+            <FilterGroup
+              title="Categories"
+              items={CATEGORIES}
+              value={selectedCategory}
+              onChange={onCategoryChange}
+              counts={categories}
+            />
+
+            <div>
+              <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                Difficulty
+              </p>
+
+              <div className="flex flex-wrap gap-2">
+                {DIFFICULTY_LEVELS.map(
+                  (difficulty) => (
+                    <button
+                      key={difficulty.value}
+                      type="button"
+                      onClick={() =>
+                        onDifficultyChange(
+                          difficulty.value,
+                        )
+                      }
+                      className={cn(
+                        'rounded-full border px-3.5 py-2 text-xs font-medium transition-all',
+                        selectedDifficulty ===
+                          difficulty.value
+                          ? 'border-primary bg-primary text-primary-foreground shadow-md shadow-primary/15'
+                          : 'border-border/50 bg-background/40 text-muted-foreground hover:border-primary/30 hover:text-foreground',
+                      )}
+                    >
+                      {difficulty.label}
+                    </button>
+                  ),
+                )}
+              </div>
+            </div>
+
+            {activeFilters > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/30 pt-4">
+                <span className="text-xs text-muted-foreground">
+                  {filteredCount} of {totalCourses}{' '}
+                  courses
+                </span>
+
+                <span className="hidden h-4 w-px bg-border sm:block" />
+
+                {selectedCategory !== 'all' && (
+                  <FilterChip
+                    label={selectedCategory}
+                    onRemove={() =>
+                      onCategoryChange('all')
+                    }
+                  />
+                )}
+
+                {selectedDifficulty !==
+                  'all' && (
+                  <FilterChip
+                    label={getDifficultyLabel(
+                      selectedDifficulty,
+                    )}
+                    onRemove={() =>
+                      onDifficultyChange('all')
+                    }
+                  />
+                )}
+
+                {searchQuery && (
+                  <FilterChip
+                    label={`"${searchQuery}"`}
+                    onRemove={() =>
+                      onSearchChange('')
+                    }
+                  />
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSearchChange('');
+                    onCategoryChange('all');
+                    onDifficultyChange('all');
+                    onSortChange('newest');
+                  }}
+                  className="ml-auto text-xs font-semibold text-primary hover:underline"
+                >
+                  Clear all
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-function FilterBadge({ label, onRemove }: { label: string; onRemove: () => void }) {
+function FilterGroup({
+  title,
+  items,
+  value,
+  onChange,
+  counts,
+}: any) {
   return (
-    <Badge variant="secondary" className="text-xs gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
-      {label}
-      <button onClick={onRemove} className="hover:text-destructive transition-colors ml-0.5">
-        <X className="h-3 w-3" />
-      </button>
-    </Badge>
+    <div>
+      <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+        {title}
+      </p>
+
+      <div className="flex flex-wrap gap-2">
+        {items.map((item: any) => {
+          const Icon = item.icon;
+
+          const count =
+            counts?.find(
+              (entry: any) =>
+                entry.name === item.value,
+            )?.count || 0;
+
+          return (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => onChange(item.value)}
+              className={cn(
+                'flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium transition-all',
+                value === item.value
+                  ? 'border-primary bg-primary text-primary-foreground shadow-md shadow-primary/15'
+                  : 'border-border/50 bg-background/40 text-muted-foreground hover:border-primary/30 hover:text-foreground',
+              )}
+            >
+              {Icon && (
+                <Icon className="h-3.5 w-3.5" />
+              )}
+
+              {item.label}
+
+              {item.value !== 'all' &&
+                count > 0 && (
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.5 text-[9px]',
+                      value === item.value
+                        ? 'bg-primary-foreground/20'
+                        : 'bg-muted',
+                    )}
+                  >
+                    {count}
+                  </span>
+                )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
+
+function FilterChip({
+  label,
+  onRemove,
+}: {
+  label: string;
+  onRemove: () => void;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary">
+      {label}
+
+      <button
+        type="button"
+        onClick={onRemove}
+        className="transition-colors hover:text-destructive"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
+
+// ============================================================
+// COURSE CARD
+// ============================================================
 
 function CourseCard({
   course,
@@ -1069,381 +1564,580 @@ function CourseCard({
   onEnroll,
   onContinue,
   viewMode,
-  featured = false,
-}: any) {
-  const [isHovered, setIsHovered] = useState(false);
-  const [showShare, setShowShare] = useState(false);
-
-  const isPaid = !course.is_free && course.price > 0;
-  const hasEnrolled = isEnrolled;
-
-  const handleShare = async () => {
-    const url = `${window.location.origin}/academy/courses/${course.slug}`;
-    await navigator.clipboard.writeText(url);
-    setShowShare(true);
-    setTimeout(() => setShowShare(false), 2000);
-  };
-
+}: {
+  course: Course;
+  isEnrolled: boolean;
+  enrollmentStatus: string | null;
+  progress: number;
+  daysRemaining: number | null;
+  onEnroll: (id: string) => void;
+  onContinue: (slug: string) => void;
+  viewMode: 'grid' | 'list';
+}) {
   if (viewMode === 'list') {
     return (
-      <Card
-        className={cn(
-          "overflow-hidden bg-card/60 backdrop-blur-xl border border-border/40 transition-all duration-300",
-          "hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/5",
-          featured && "border-amber-500/30 shadow-amber-500/10",
-          isHovered && "transform scale-[1.01]"
-        )}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-      >
-        <div className="flex flex-col md:flex-row gap-4 p-4">
-          <div className="relative w-full md:w-64 h-40 md:h-auto flex-shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-primary/10 to-primary/5">
-            {course.cover_image_url ? (
-              <Image
-                src={course.cover_image_url}
-                alt={course.title}
-                fill
-                className="object-cover transition-transform duration-700 group-hover:scale-105"
-                sizes="(max-width: 768px) 100vw, 256px"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-4xl">
-                📚
-              </div>
-            )}
-            {course.is_featured && (
-              <Badge className="absolute top-2 right-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 text-[10px] shadow-lg">
-                <Star className="h-3 w-3 mr-1 fill-white" />
-                Featured
-              </Badge>
-            )}
-            {isPaid && !hasEnrolled && (
-              <Badge className="absolute top-2 left-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 text-[10px] shadow-lg">
-                <DollarSign className="h-3 w-3 mr-1" />
-                Premium
-              </Badge>
-            )}
-            {hasEnrolled && (
-              <Badge className="absolute bottom-2 left-2 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white border-0 text-[10px] shadow-lg">
-                <CheckCircle2 className="h-3 w-3 mr-1" />
-                {enrollmentStatus === 'completed' ? 'Completed' : 'Enrolled'}
-              </Badge>
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-                  <span>{course.category || 'Uncategorized'}</span>
-                  <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-                  <span>{getDifficultyLabel(course.difficulty)}</span>
-                  {isPaid && !hasEnrolled && (
-                    <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
-                      <Lock className="h-3 w-3 mr-1" />
-                      {formatCurrency(course.price, course.currency)}
-                    </Badge>
-                  )}
-                </div>
-                <Link href={`/academy/courses/${course.slug}`}>
-                  <h3 className="font-bold text-lg hover:text-primary transition-colors line-clamp-1">
-                    {course.title}
-                  </h3>
-                </Link>
-              </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <Badge className={cn(
-                  "px-3 py-1 text-xs font-bold border-0",
-                  course.is_free ? "bg-emerald-500 text-white" : "bg-amber-500 text-white"
-                )}>
-                  {course.is_free ? 'Free' : formatCurrency(course.price, course.currency)}
-                </Badge>
-              </div>
-            </div>
-            <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
-              {course.short_description || course.description}
-            </p>
-            <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" />
-                {course.estimated_duration || 0} min
-              </span>
-              <span className="flex items-center gap-1">
-                <BookOpen className="h-3.5 w-3.5" />
-                {course.lessons_count || 0} lessons
-              </span>
-              <span className="flex items-center gap-1">
-                <Users className="h-3.5 w-3.5" />
-                {course.enrolled_count || 0} students
-              </span>
-              {course.rating > 0 && (
-                <span className="flex items-center gap-1 text-amber-500">
-                  <Star className="h-3.5 w-3.5 fill-amber-500" />
-                  {course.rating.toFixed(1)}
-                </span>
-              )}
-            </div>
-            {hasEnrolled && (
-              <div className="mt-3">
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="text-muted-foreground">Progress</span>
-                  <span className="font-medium">{progress || 0}%</span>
-                </div>
-                <Progress value={progress || 0} className="h-1.5" />
-                {daysRemaining !== null && daysRemaining <= 7 && daysRemaining > 0 && (
-                  <p className="text-xs text-amber-500 mt-1 flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {daysRemaining} days left
-                  </p>
-                )}
-              </div>
-            )}
-            <div className="mt-3 flex items-center gap-2">
-              {hasEnrolled ? (
-                <Button
-                  onClick={() => onContinue(course.slug)}
-                  className="gap-2 shadow-lg shadow-primary/20 rounded-xl h-9"
-                  size="sm"
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  {enrollmentStatus === 'completed' ? 'Review Course' : 'Continue Learning'}
-                </Button>
-              ) : isPaid ? (
-                <Button
-                  onClick={() => onEnroll(course.id)}
-                  className="gap-2 rounded-xl h-9 shadow-lg shadow-amber-500/30 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600"
-                  size="sm"
-                >
-                  <Lock className="h-3.5 w-3.5" />
-                  Enroll - {formatCurrency(course.price, course.currency)}
-                </Button>
-              ) : (
-                <Button
-                  onClick={() => onEnroll(course.id)}
-                  className="gap-2 rounded-xl h-9 shadow-lg shadow-emerald-500/30 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700"
-                  size="sm"
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  Start Free Course
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-9 w-9 rounded-xl border-border/40 hover:border-primary/30 transition-all"
-                onClick={handleShare}
-              >
-                {showShare ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                ) : (
-                  <Share2 className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </Card>
+      <ListCourseCard
+        course={course}
+        isEnrolled={isEnrolled}
+        enrollmentStatus={enrollmentStatus}
+        progress={progress}
+        daysRemaining={daysRemaining}
+        onEnroll={onEnroll}
+        onContinue={onContinue}
+      />
     );
   }
 
-  // Grid view
   return (
-    <Card
-      className={cn(
-        "overflow-hidden bg-card/60 backdrop-blur-xl border border-border/40 transition-all duration-300 group",
-        "hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/5",
-        featured && "border-amber-500/30 shadow-amber-500/10",
-        isHovered && "transform scale-[1.02]"
-      )}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      <div className="relative h-48 bg-gradient-to-br from-primary/10 to-primary/5 overflow-hidden">
+    <GridCourseCard
+      course={course}
+      isEnrolled={isEnrolled}
+      enrollmentStatus={enrollmentStatus}
+      progress={progress}
+      daysRemaining={daysRemaining}
+      onEnroll={onEnroll}
+      onContinue={onContinue}
+    />
+  );
+}
+
+// ============================================================
+// GRID COURSE
+// ============================================================
+
+function GridCourseCard({
+  course,
+  isEnrolled,
+  enrollmentStatus,
+  progress,
+  daysRemaining,
+  onEnroll,
+  onContinue,
+}: any) {
+  const [shared, setShared] = useState(false);
+
+  const handleShare = async () => {
+    try {
+      const url = `${window.location.origin}/academy/courses/${course.slug}`;
+
+      if (navigator.share) {
+        await navigator.share({
+          title: course.title,
+          text:
+            course.short_description ||
+            course.description ||
+            '',
+          url,
+        });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+
+        window.setTimeout(
+          () => setShared(false),
+          1800,
+        );
+      }
+    } catch {
+      // User cancelled native share.
+    }
+  };
+
+  return (
+    <Card className="group overflow-hidden border-border/40 bg-card/60 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-2xl">
+      <div className="relative h-52 overflow-hidden bg-gradient-to-br from-primary/10 via-background to-purple-500/10">
         {course.cover_image_url ? (
           <Image
             src={course.cover_image_url}
             alt={course.title}
             fill
             className="object-cover transition-transform duration-700 group-hover:scale-105"
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-5xl">
-            📚
+          <div className="flex h-full items-center justify-center">
+            <GraduationCap className="h-16 w-16 text-primary/20" />
           </div>
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-        <div className="absolute top-3 right-3 flex flex-col gap-1.5">
+
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/5" />
+
+        <div className="absolute left-3 top-3 flex gap-2">
           {course.is_featured && (
-            <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 text-[10px] shadow-lg px-3 py-1">
-              <Star className="h-3 w-3 mr-1 fill-white" />
+            <Badge className="border-0 bg-amber-500 text-white shadow-lg">
+              <Star className="mr-1 h-3 w-3 fill-current" />
               Featured
             </Badge>
           )}
-          {isPaid && !hasEnrolled && (
-            <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 text-[10px] shadow-lg px-3 py-1">
-              <DollarSign className="h-3 w-3 mr-1" />
+
+          {!course.is_free && !isEnrolled && (
+            <Badge className="border border-white/20 bg-black/45 text-white backdrop-blur-md">
+              <Lock className="mr-1 h-3 w-3" />
               Premium
             </Badge>
           )}
-          {hasEnrolled && (
-            <Badge className="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white border-0 text-[10px] shadow-lg px-3 py-1">
-              <CheckCircle2 className="h-3 w-3 mr-1" />
-              {enrollmentStatus === 'completed' ? 'Completed' : 'Enrolled'}
+
+          {isEnrolled && (
+            <Badge className="border-0 bg-emerald-500 text-white shadow-lg">
+              <CheckCircle2 className="mr-1 h-3 w-3" />
+              {enrollmentStatus ===
+              'completed'
+                ? 'Completed'
+                : 'Enrolled'}
             </Badge>
           )}
         </div>
+
         <div className="absolute bottom-3 left-3">
-          <Badge className={cn(
-            "text-xs font-bold px-4 py-1.5 shadow-lg border-0",
-            course.is_free
-              ? "bg-gradient-to-r from-emerald-500 to-emerald-600 text-white"
-              : "bg-gradient-to-r from-amber-500 to-orange-500 text-white"
-          )}>
-            {course.is_free ? 'Free' : formatCurrency(course.price, course.currency)}
-          </Badge>
+          <PriceBadge course={course} />
         </div>
-        <div className="absolute bottom-3 right-3">
-          <Badge className={cn('text-[10px] font-semibold shadow-lg border-0', getDifficultyColor(course.difficulty))}>
-            {getDifficultyLabel(course.difficulty)}
-          </Badge>
-        </div>
+
+        <Badge
+          className={cn(
+            'absolute bottom-3 right-3 border text-[10px] shadow-lg backdrop-blur-md',
+            getDifficultyClass(
+              course.difficulty,
+            ),
+          )}
+        >
+          {getDifficultyLabel(
+            course.difficulty,
+          )}
+        </Badge>
       </div>
 
-      <div className="p-5 space-y-3">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-          <span className="font-medium">{course.category || 'Uncategorized'}</span>
-          <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+      <div className="p-5">
+        <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground/70">
+            {course.category ||
+              'AI Academy'}
+          </span>
+
+          <span className="h-1 w-1 rounded-full bg-muted-foreground/30" />
+
           <span className="flex items-center gap-1">
             <Users className="h-3 w-3" />
             {course.enrolled_count || 0}
           </span>
+
           {course.rating > 0 && (
             <>
-              <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+              <span className="h-1 w-1 rounded-full bg-muted-foreground/30" />
+
               <span className="flex items-center gap-1 text-amber-500">
-                <Star className="h-3 w-3 fill-amber-500" />
+                <Star className="h-3 w-3 fill-current" />
                 {course.rating.toFixed(1)}
               </span>
             </>
           )}
-          {isPaid && !hasEnrolled && (
-            <>
-              <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-              <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
-                <Lock className="h-3 w-3 mr-1" />
-                {formatCurrency(course.price, course.currency)}
-              </Badge>
-            </>
-          )}
         </div>
 
-        <Link href={`/academy/courses/${course.slug}`} className="block">
-          <h3 className="font-bold text-lg hover:text-primary transition-colors line-clamp-1">
+        <Link
+          href={`/academy/courses/${course.slug}`}
+        >
+          <h3 className="line-clamp-2 min-h-[3.5rem] text-lg font-bold tracking-tight transition-colors group-hover:text-primary">
             {course.title}
           </h3>
         </Link>
 
-        <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">
-          {course.short_description || course.description}
+        <p className="mt-2 line-clamp-2 min-h-[3rem] text-sm leading-6 text-muted-foreground">
+          {course.short_description ||
+            course.description ||
+            'Build practical skills through structured learning.'}
         </p>
 
-        <div className="flex items-center gap-3 text-xs text-muted-foreground pt-2 border-t border-border/30">
-          <span className="flex items-center gap-1.5">
-            <Clock className="h-3.5 w-3.5" />
-            {course.estimated_duration || 0} min
-          </span>
-          <span className="flex items-center gap-1.5">
-            <BookOpen className="h-3.5 w-3.5" />
-            {course.lessons_count || 0} lessons
-          </span>
-        </div>
+        <CourseMeta course={course} />
 
-        {hasEnrolled && (
-          <div>
-            <div className="flex items-center justify-between text-xs mb-1">
-              <span className="text-muted-foreground">Progress</span>
-              <span className="font-medium">{progress || 0}%</span>
-            </div>
-            <Progress value={progress || 0} className="h-1.5" />
-            {daysRemaining !== null && daysRemaining <= 7 && daysRemaining > 0 && (
-              <p className="text-xs text-amber-500 mt-1 flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                {daysRemaining} days left
-              </p>
-            )}
-          </div>
+        {isEnrolled && (
+          <EnrollmentProgress
+            progress={progress}
+            daysRemaining={daysRemaining}
+          />
         )}
 
-        <div className="flex items-center gap-2 pt-1">
-          {hasEnrolled ? (
-            <Button
-              onClick={() => onContinue(course.slug)}
-              className="flex-1 gap-2 shadow-lg shadow-primary/20 rounded-xl h-10 font-semibold"
-              size="sm"
-            >
-              <Play className="h-3.5 w-3.5" />
-              {enrollmentStatus === 'completed' ? 'Review Course' : 'Continue Learning'}
-            </Button>
-          ) : isPaid ? (
-            <Button
-              onClick={() => onEnroll(course.id)}
-              className="flex-1 gap-2 rounded-xl h-10 font-semibold shadow-lg shadow-amber-500/30 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600"
-              size="sm"
-            >
-              <Lock className="h-3.5 w-3.5" />
-              Enroll - {formatCurrency(course.price, course.currency)}
-            </Button>
+        <CourseAction
+          course={course}
+          enrolled={isEnrolled}
+          enrollmentStatus={enrollmentStatus}
+          onEnroll={onEnroll}
+          onContinue={onContinue}
+          onShare={handleShare}
+          shared={shared}
+        />
+      </div>
+    </Card>
+  );
+}
+
+// ============================================================
+// LIST COURSE
+// ============================================================
+
+function ListCourseCard({
+  course,
+  isEnrolled,
+  enrollmentStatus,
+  progress,
+  daysRemaining,
+  onEnroll,
+  onContinue,
+}: any) {
+  const [shared, setShared] = useState(false);
+
+  const handleShare = async () => {
+    const url = `${window.location.origin}/academy/courses/${course.slug}`;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: course.title,
+          url,
+        });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+
+        window.setTimeout(
+          () => setShared(false),
+          1800,
+        );
+      }
+    } catch {
+      // Cancelled.
+    }
+  };
+
+  return (
+    <Card className="group overflow-hidden border-border/40 bg-card/60 shadow-sm backdrop-blur-xl transition-all hover:border-primary/25 hover:shadow-xl">
+      <div className="flex flex-col md:flex-row">
+        <div className="relative h-48 w-full shrink-0 overflow-hidden bg-muted md:h-auto md:w-72">
+          {course.cover_image_url ? (
+            <Image
+              src={course.cover_image_url}
+              alt={course.title}
+              fill
+              className="object-cover transition-transform duration-700 group-hover:scale-105"
+              sizes="288px"
+            />
           ) : (
-            <Button
-              onClick={() => onEnroll(course.id)}
-              className="flex-1 gap-2 rounded-xl h-10 font-semibold shadow-lg shadow-emerald-500/30 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700"
-              size="sm"
-            >
-              <Play className="h-3.5 w-3.5" />
-              Start Free Course
-            </Button>
+            <div className="flex h-full items-center justify-center">
+              <GraduationCap className="h-14 w-14 text-primary/20" />
+            </div>
           )}
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-10 w-10 flex-shrink-0 rounded-xl border-border/40 hover:border-primary/30 transition-all"
-            onClick={handleShare}
-          >
-            {showShare ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-            ) : (
-              <Share2 className="h-4 w-4" />
+
+          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+
+          <div className="absolute bottom-3 left-3">
+            <PriceBadge course={course} />
+          </div>
+
+          {course.is_featured && (
+            <Badge className="absolute left-3 top-3 border-0 bg-amber-500 text-white">
+              <Star className="mr-1 h-3 w-3 fill-current" />
+              Featured
+            </Badge>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col justify-between p-5 md:p-6">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span className="font-semibold text-primary">
+                {course.category ||
+                  'AI Academy'}
+              </span>
+
+              <span className="h-1 w-1 rounded-full bg-border" />
+
+              <span
+                className={cn(
+                  'rounded-full border px-2 py-0.5',
+                  getDifficultyClass(
+                    course.difficulty,
+                  ),
+                )}
+              >
+                {getDifficultyLabel(
+                  course.difficulty,
+                )}
+              </span>
+            </div>
+
+            <Link
+              href={`/academy/courses/${course.slug}`}
+            >
+              <h3 className="mt-2 text-xl font-bold tracking-tight transition-colors group-hover:text-primary">
+                {course.title}
+              </h3>
+            </Link>
+
+            <p className="mt-2 line-clamp-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+              {course.short_description ||
+                course.description}
+            </p>
+
+            <CourseMeta course={course} />
+          </div>
+
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {isEnrolled && (
+              <div className="max-w-sm flex-1">
+                <EnrollmentProgress
+                  progress={progress}
+                  daysRemaining={daysRemaining}
+                  compact
+                />
+              </div>
             )}
-          </Button>
+
+            <CourseAction
+              course={course}
+              enrolled={isEnrolled}
+              enrollmentStatus={
+                enrollmentStatus
+              }
+              onEnroll={onEnroll}
+              onContinue={onContinue}
+              onShare={handleShare}
+              shared={shared}
+              compact
+            />
+          </div>
         </div>
       </div>
     </Card>
   );
 }
 
-function EmptyState({ searchQuery, selectedCategory, selectedDifficulty, onClearFilters }: any) {
-  const hasFilters = searchQuery || selectedCategory !== 'all' || selectedDifficulty !== 'all';
+// ============================================================
+// COURSE META
+// ============================================================
+
+function CourseMeta({
+  course,
+}: {
+  course: Course;
+}) {
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/30 pt-4 text-xs text-muted-foreground">
+      <span className="flex items-center gap-1.5">
+        <Clock className="h-3.5 w-3.5" />
+        {course.estimated_duration || 0} min
+      </span>
+
+      <span className="flex items-center gap-1.5">
+        <BookOpen className="h-3.5 w-3.5" />
+        {course.lessons_count || 0} lessons
+      </span>
+
+      <span className="flex items-center gap-1.5">
+        <Users className="h-3.5 w-3.5" />
+        {course.enrolled_count || 0} learners
+      </span>
+
+      {course.views > 0 && (
+        <span className="flex items-center gap-1.5">
+          <TrendingUp className="h-3.5 w-3.5" />
+          {course.views} views
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+// PRICE
+// ============================================================
+
+function PriceBadge({
+  course,
+}: {
+  course: Course;
+}) {
+  return (
+    <Badge
+      className={cn(
+        'border-0 px-3 py-1.5 font-bold shadow-lg',
+        course.is_free
+          ? 'bg-emerald-500 text-white'
+          : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white',
+      )}
+    >
+      {course.is_free
+        ? 'Free'
+        : formatCurrency(
+            course.price,
+            course.currency,
+          )}
+    </Badge>
+  );
+}
+
+// ============================================================
+// PROGRESS
+// ============================================================
+
+function EnrollmentProgress({
+  progress,
+  daysRemaining,
+  compact = false,
+}: {
+  progress: number;
+  daysRemaining: number | null;
+  compact?: boolean;
+}) {
+  return (
+    <div className="mt-4">
+      <div className="mb-1.5 flex items-center justify-between text-xs">
+        <span className="font-medium text-muted-foreground">
+          Your progress
+        </span>
+
+        <span className="font-bold">
+          {Math.round(progress || 0)}%
+        </span>
+      </div>
+
+      <Progress
+        value={progress || 0}
+        className="h-1.5"
+      />
+
+      {!compact &&
+        daysRemaining !== null &&
+        daysRemaining <= 7 &&
+        daysRemaining > 0 && (
+          <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-amber-500">
+            <Clock className="h-3 w-3" />
+            {daysRemaining} days remaining
+          </p>
+        )}
+    </div>
+  );
+}
+
+// ============================================================
+// ACTION
+// ============================================================
+
+function CourseAction({
+  course,
+  enrolled,
+  enrollmentStatus,
+  onEnroll,
+  onContinue,
+  onShare,
+  shared,
+  compact = false,
+}: any) {
+  return (
+    <div className="mt-4 flex items-center gap-2">
+      {enrolled ? (
+        <Button
+          onClick={() =>
+            onContinue(course.slug)
+          }
+          className={cn(
+            'flex-1 rounded-xl font-semibold shadow-lg shadow-primary/15',
+            compact ? 'h-9' : 'h-10',
+          )}
+          size="sm"
+        >
+          <Play className="mr-2 h-3.5 w-3.5" />
+
+          {enrollmentStatus === 'completed'
+            ? 'Review Course'
+            : 'Continue Learning'}
+        </Button>
+      ) : (
+        <Button
+          onClick={() => onEnroll(course.id)}
+          className={cn(
+            'flex-1 rounded-xl font-semibold shadow-lg',
+            compact ? 'h-9' : 'h-10',
+            course.is_free
+              ? 'bg-emerald-600 shadow-emerald-500/20 hover:bg-emerald-700'
+              : 'bg-gradient-to-r from-amber-500 to-orange-500 shadow-amber-500/20 hover:from-amber-600 hover:to-orange-600',
+          )}
+          size="sm"
+        >
+          {course.is_free ? (
+            <>
+              <Play className="mr-2 h-3.5 w-3.5" />
+              Start Free
+            </>
+          ) : (
+            <>
+              <Lock className="mr-2 h-3.5 w-3.5" />
+              Enroll Now
+            </>
+          )}
+        </Button>
+      )}
+
+      {onShare && (
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={onShare}
+          className={cn(
+            'shrink-0 rounded-xl border-border/50',
+            compact
+              ? 'h-9 w-9'
+              : 'h-10 w-10',
+          )}
+        >
+          {shared ? (
+            <Check className="h-4 w-4 text-emerald-500" />
+          ) : (
+            <Share2 className="h-4 w-4" />
+          )}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+// EMPTY STATE
+// ============================================================
+
+function EmptyState({
+  searchQuery,
+  selectedCategory,
+  selectedDifficulty,
+  onClearFilters,
+}: any) {
+  const hasFilters =
+    searchQuery ||
+    selectedCategory !== 'all' ||
+    selectedDifficulty !== 'all';
 
   return (
-    <div className="text-center py-20 border border-border/40 rounded-3xl bg-card/40 backdrop-blur-xl shadow-lg">
-      <div className="flex flex-col items-center gap-4">
-        <div className="h-20 w-20 rounded-full bg-muted/20 flex items-center justify-center border border-border/30">
-          <BookOpen className="h-10 w-10 text-muted-foreground/40" />
+    <div className="relative overflow-hidden rounded-3xl border border-border/40 bg-card/50 px-6 py-20 text-center shadow-xl backdrop-blur-xl">
+      <div className="absolute left-1/2 top-0 h-48 w-48 -translate-x-1/2 rounded-full bg-primary/10 blur-[80px]" />
+
+      <div className="relative">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl border border-primary/20 bg-primary/5">
+          <Search className="h-9 w-9 text-primary/60" />
         </div>
-        <div>
-          <h3 className="text-xl font-bold">No courses found</h3>
-          <p className="text-sm text-muted-foreground max-w-md mx-auto mt-1">
-            {hasFilters
-              ? 'Try adjusting your search or filters to see more results'
-              : 'Check back soon for new courses'}
-          </p>
-        </div>
+
+        <h3 className="mt-5 text-xl font-bold">
+          No courses found
+        </h3>
+
+        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+          {hasFilters
+            ? 'We could not find a course matching your current search and filters.'
+            : 'New Academy courses are coming soon.'}
+        </p>
+
         {hasFilters && (
           <Button
             variant="outline"
-            size="sm"
             onClick={onClearFilters}
-            className="rounded-xl mt-2"
+            className="mt-6 rounded-xl"
           >
             Clear filters
           </Button>
@@ -1453,95 +2147,159 @@ function EmptyState({ searchQuery, selectedCategory, selectedDifficulty, onClear
   );
 }
 
-function EnrollDialog({ open, onOpenChange, courseId, courses, onConfirm, isProcessing }: any) {
-  const course = courses.find((c: any) => c.id === courseId);
+// ============================================================
+// ENROLL DIALOG
+// ============================================================
+
+function EnrollDialog({
+  open,
+  onOpenChange,
+  courseId,
+  courses,
+  onConfirm,
+  isProcessing,
+}: any) {
+  const course = courses.find(
+    (item: Course) => item.id === courseId,
+  );
 
   if (!course) return null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-3 text-xl font-bold">
-            <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <DialogContent className="overflow-hidden rounded-3xl border-border/50 bg-card/95 p-0 shadow-2xl backdrop-blur-2xl sm:max-w-lg">
+        <div className="relative overflow-hidden border-b border-border/40 px-6 pb-6 pt-7">
+          <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-amber-500/10 blur-[70px]" />
+
+          <DialogHeader className="relative">
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-amber-500/20 bg-amber-500/10">
               <Crown className="h-5 w-5 text-amber-500" />
             </div>
-            Premium Course
-          </DialogTitle>
-          <DialogDescription className="text-muted-foreground">
-            You&apos;re about to enroll in a premium course.
-          </DialogDescription>
-        </DialogHeader>
 
-        <div className="space-y-4 py-4">
-          <div className="p-5 bg-muted/20 rounded-2xl border border-border/40 space-y-2">
-            <p className="font-bold text-base">{course.title}</p>
-            <p className="text-sm text-muted-foreground line-clamp-2">
-              {course.short_description || course.description}
+            <DialogTitle className="text-2xl font-bold tracking-tight">
+              Unlock this course
+            </DialogTitle>
+
+            <DialogDescription>
+              Get full access and start building
+              practical AI skills.
+            </DialogDescription>
+          </DialogHeader>
+        </div>
+
+        <div className="space-y-5 px-6 py-6">
+          <div className="rounded-2xl border border-border/40 bg-muted/20 p-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="font-bold">
+                  {course.title}
+                </p>
+
+                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                  {course.short_description ||
+                    course.description}
+                </p>
+              </div>
+
+              <PriceBadge course={course} />
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Badge
+                variant="outline"
+                className="rounded-full"
+              >
+                {getDifficultyLabel(
+                  course.difficulty,
+                )}
+              </Badge>
+
+              <Badge
+                variant="outline"
+                className="rounded-full"
+              >
+                <Clock className="mr-1 h-3 w-3" />
+                {course.estimated_duration ||
+                  0}{' '}
+                min
+              </Badge>
+
+              <Badge
+                variant="outline"
+                className="rounded-full"
+              >
+                <BookOpen className="mr-1 h-3 w-3" />
+                {course.lessons_count || 0}{' '}
+                lessons
+              </Badge>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Benefit
+              icon={CheckCircle2}
+              text="Full course access"
+            />
+
+            <Benefit
+              icon={Award}
+              text="Certificate of completion"
+            />
+
+            <Benefit
+              icon={Brain}
+              text="Practical AI training"
+            />
+
+            <Benefit
+              icon={Target}
+              text="Career-focused learning"
+            />
+          </div>
+
+          <div className="flex gap-3 rounded-2xl border border-primary/20 bg-primary/[0.05] p-4">
+            <Shield className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+
+            <p className="text-xs leading-5 text-muted-foreground">
+              You will be redirected to{' '}
+              <strong className="text-foreground">
+                Lemon Squeezy
+              </strong>{' '}
+              for secure payment. Once payment is
+              confirmed, your Academy enrollment will
+              be activated.
             </p>
-            <div className="flex items-center gap-2 pt-1">
-              <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 px-3 py-1">
-                {formatCurrency(course.price, course.currency)}
-              </Badge>
-              <Badge variant="outline" className="rounded-full text-xs capitalize">
-                {getDifficultyLabel(course.difficulty)}
-              </Badge>
-              <Badge variant="outline" className="rounded-full text-xs">
-                {course.estimated_duration || 0} min
-              </Badge>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
-              <span>Full course access</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
-              <span>Certificate of completion</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
-              <span>Lifetime access</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
-              <span>Practice quizzes</span>
-            </div>
-          </div>
-
-          <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20 text-xs text-muted-foreground flex items-start gap-2.5">
-            <Shield className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
-            <span className="leading-relaxed">
-              You&apos;ll be redirected to <strong>Lemon Squeezy</strong> to complete your payment securely.
-              After successful payment, you&apos;ll get instant access to this course.
-            </span>
           </div>
         </div>
 
-        <DialogFooter className="gap-2">
-          <Button 
-            variant="outline" 
-            onClick={() => onOpenChange(false)} 
-            className="rounded-xl"
+        <DialogFooter className="border-t border-border/40 bg-muted/[0.12] px-6 py-5">
+          <Button
+            variant="outline"
+            onClick={() =>
+              onOpenChange(false)
+            }
             disabled={isProcessing}
+            className="rounded-xl"
           >
             Cancel
           </Button>
+
           <Button
             onClick={onConfirm}
             disabled={isProcessing}
-            className="rounded-xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500 shadow-lg shadow-amber-500/30 hover:shadow-amber-500/50 transition-all min-w-[140px]"
+            className="min-w-[170px] rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 font-semibold shadow-lg shadow-amber-500/20 hover:from-amber-600 hover:to-orange-600"
           >
             {isProcessing ? (
               <>
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-background border-t-transparent" />
+                <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                 Processing...
               </>
             ) : (
               <>
-                <CreditCard className="h-4 w-4" />
+                <CreditCard className="mr-2 h-4 w-4" />
                 Proceed to Checkout
               </>
             )}
@@ -1552,37 +2310,91 @@ function EnrollDialog({ open, onOpenChange, courseId, courses, onConfirm, isProc
   );
 }
 
+function Benefit({
+  icon: Icon,
+  text,
+}: {
+  icon: any;
+  text: string;
+}) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl border border-border/30 bg-background/30 p-3">
+      <Icon className="h-4 w-4 shrink-0 text-emerald-500" />
+      <span className="text-xs font-medium">
+        {text}
+      </span>
+    </div>
+  );
+}
+
+// ============================================================
+// SKELETON
+// ============================================================
+
 function AcademySkeleton() {
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8 max-w-7xl">
-        <div className="space-y-8">
-          <div className="space-y-4 text-center">
-            <Skeleton className="h-8 w-64 mx-auto rounded-xl" />
-            <Skeleton className="h-4 w-96 mx-auto rounded-lg" />
+      <section className="border-b border-border/40">
+        <div className="container mx-auto max-w-7xl px-4 py-16 md:px-6">
+          <div className="mx-auto max-w-3xl space-y-5 text-center">
+            <Skeleton className="mx-auto h-8 w-52 rounded-full" />
+
+            <Skeleton className="mx-auto h-16 w-full max-w-2xl rounded-2xl" />
+
+            <Skeleton className="mx-auto h-5 w-full max-w-xl rounded-lg" />
+
+            <div className="flex justify-center gap-3">
+              <Skeleton className="h-12 w-40 rounded-xl" />
+              <Skeleton className="h-12 w-40 rounded-xl" />
+            </div>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-[440px] rounded-2xl" />
-            ))}
-          </div>
+        </div>
+      </section>
+
+      <div className="container mx-auto max-w-7xl px-4 py-10 md:px-6">
+        <div className="mb-6 space-y-2">
+          <Skeleton className="h-4 w-32 rounded" />
+          <Skeleton className="h-8 w-72 rounded" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map(
+            (_, index) => (
+              <div
+                key={index}
+                className="overflow-hidden rounded-2xl border border-border/30"
+              >
+                <Skeleton className="h-52 w-full rounded-none" />
+
+                <div className="space-y-4 p-5">
+                  <Skeleton className="h-4 w-1/3" />
+                  <Skeleton className="h-6 w-4/5" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              </div>
+            ),
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-// =============================================
-// EXPORT WITH ERROR BOUNDARY
-// =============================================
+// ============================================================
+// EXPORT
+// ============================================================
 
 export default function AcademyPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
-      showReport={true}
+      showReport
       onError={(error) => {
-        console.error('Academy page error:', error);
+        console.error(
+          'Academy page error:',
+          error,
+        );
       }}
       onReset={() => {
         window.location.reload();
