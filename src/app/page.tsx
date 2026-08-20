@@ -48,7 +48,7 @@ import {
   Zap,
 } from 'lucide-react';
 
-export const revalidate = 120;
+export const revalidate = 60;
 
 /* ============================================================
    TYPES
