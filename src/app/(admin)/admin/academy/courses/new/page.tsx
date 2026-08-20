@@ -655,7 +655,7 @@ function AdminCreateCourseContent() {
                   placeholder="e.g., AI Data Annotation Fundamentals"
                   value={formData.title}
                   onChange={(e) => handleChange('title', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                  className="h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
                   required
                 />
               </div>
@@ -670,7 +670,7 @@ function AdminCreateCourseContent() {
                     placeholder="e.g., ai-data-annotation-fundamentals"
                     value={formData.slug}
                     onChange={(e) => handleSlugChange(e.target.value)}
-                    className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                    className="h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
                     required
                   />
                   <TooltipProvider>
@@ -757,7 +757,7 @@ function AdminCreateCourseContent() {
                   placeholder="https://example.com/thumbnail.jpg"
                   value={formData.thumbnail_url}
                   onChange={(e) => handleChange('thumbnail_url', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                  className="h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
                 />
               </div>
 
@@ -779,7 +779,7 @@ function AdminCreateCourseContent() {
                   placeholder="https://example.com/cover.jpg"
                   value={formData.cover_image_url}
                   onChange={(e) => handleChange('cover_image_url', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                  className="h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
                 />
               </div>
             </div>
@@ -792,13 +792,14 @@ function AdminCreateCourseContent() {
             )}
           </Card>
 
-          {/* Course Details */}
+          {/* Course Details - UPDATED SELECTS with consistent styling */}
           <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
               <Settings className="h-5 w-5 text-primary" />
               Course Details
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Category */}
               <div className="space-y-2">
                 <Label htmlFor="category" className="text-sm font-medium">
                   Category <span className="text-rose-500">*</span>
@@ -807,7 +808,7 @@ function AdminCreateCourseContent() {
                   value={formData.category}
                   onValueChange={(value) => handleChange('category', value)}
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
+                  <SelectTrigger className="h-10 w-full rounded-xl border-border/60 bg-background/50 focus:ring-2 focus:ring-primary/30">
                     <SelectValue placeholder="Select a category" />
                   </SelectTrigger>
                   <SelectContent>
@@ -820,6 +821,7 @@ function AdminCreateCourseContent() {
                 </Select>
               </div>
 
+              {/* Difficulty */}
               <div className="space-y-2">
                 <Label htmlFor="difficulty" className="text-sm font-medium">
                   Difficulty Level
@@ -828,7 +830,7 @@ function AdminCreateCourseContent() {
                   value={formData.difficulty}
                   onValueChange={(value: any) => handleChange('difficulty', value)}
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
+                  <SelectTrigger className="h-10 w-full rounded-xl border-border/60 bg-background/50 focus:ring-2 focus:ring-primary/30">
                     <SelectValue placeholder="Select difficulty" />
                   </SelectTrigger>
                   <SelectContent>
@@ -841,6 +843,7 @@ function AdminCreateCourseContent() {
                 </Select>
               </div>
 
+              {/* Estimated Duration */}
               <div className="space-y-2">
                 <Label htmlFor="estimated_duration" className="text-sm font-medium">
                   Estimated Duration (minutes)
@@ -852,10 +855,11 @@ function AdminCreateCourseContent() {
                   placeholder="60"
                   value={formData.estimated_duration}
                   onChange={(e) => handleChange('estimated_duration', parseInt(e.target.value) || 0)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                  className="h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
                 />
               </div>
 
+              {/* Course Type */}
               <div className="space-y-2">
                 <Label className="text-sm font-medium">Course Type</Label>
                 <div className="flex gap-4 pt-1">
@@ -880,6 +884,7 @@ function AdminCreateCourseContent() {
                 </div>
               </div>
 
+              {/* Price & Currency - Only if paid */}
               {!formData.is_free && (
                 <>
                   <div className="space-y-2">
@@ -894,7 +899,7 @@ function AdminCreateCourseContent() {
                       placeholder="29.99"
                       value={formData.price}
                       onChange={(e) => handleChange('price', parseFloat(e.target.value) || 0)}
-                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                      className="h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
                     />
                   </div>
 
@@ -906,7 +911,7 @@ function AdminCreateCourseContent() {
                       value={formData.currency}
                       onValueChange={(value) => handleChange('currency', value)}
                     >
-                      <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
+                      <SelectTrigger className="h-10 w-full rounded-xl border-border/60 bg-background/50 focus:ring-2 focus:ring-primary/30">
                         <SelectValue placeholder="Select currency" />
                       </SelectTrigger>
                       <SelectContent>
@@ -921,13 +926,14 @@ function AdminCreateCourseContent() {
                 </>
               )}
 
+              {/* Status */}
               <div className="space-y-2">
                 <Label className="text-sm font-medium">Status</Label>
                 <Select
                   value={formData.status}
                   onValueChange={(value: any) => handleChange('status', value)}
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
+                  <SelectTrigger className="h-10 w-full rounded-xl border-border/60 bg-background/50 focus:ring-2 focus:ring-primary/30">
                     <SelectValue placeholder="Select status" />
                   </SelectTrigger>
                   <SelectContent>
@@ -940,6 +946,7 @@ function AdminCreateCourseContent() {
                 </Select>
               </div>
 
+              {/* Featured */}
               <div className="space-y-2">
                 <Label className="text-sm font-medium">Featured</Label>
                 <div className="flex items-center gap-2 pt-1">
@@ -989,7 +996,7 @@ function AdminCreateCourseContent() {
                     placeholder="e.g., John Doe"
                     value={formData.instructor}
                     onChange={(e) => handleChange('instructor', e.target.value)}
-                    className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                    className="h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
                   />
                 </div>
 
@@ -1002,7 +1009,7 @@ function AdminCreateCourseContent() {
                     placeholder="https://example.com/avatar.jpg"
                     value={formData.instructor_avatar}
                     onChange={(e) => handleChange('instructor_avatar', e.target.value)}
-                    className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                    className="h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
                   />
                 </div>
 
