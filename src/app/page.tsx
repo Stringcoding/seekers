@@ -2478,75 +2478,65 @@ try {
         </section>
       )}
 
-      {/* ======================================================
-          WORLDWIDE
-      ====================================================== */}
+    
+{/* ======================================================
+    WORLDWIDE
+====================================================== */}
 
-      <section className="border-b border-border/50">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-          <div className="mb-6 flex items-end justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-bold text-primary">
-                <Globe2 className="h-3.5 w-3.5" />
-                GLOBAL DISCOVERY
-              </div>
-
-              <h2 className="mt-2 text-2xl font-black tracking-[-0.035em] sm:text-3xl">
-                Worldwide AI jobs
-              </h2>
-
-              <p className="mt-1 text-sm text-muted-foreground">
-                Remote opportunities
-                open to talent
-                around the world.
-              </p>
-            </div>
-
-            <Link
-              href="/jobs/worldwide"
-              className="hidden items-center gap-1 text-xs font-bold text-primary sm:flex"
-            >
-              View all
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          {worldwideJobs.length >
-          0 ? (
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-              {worldwideJobs.map(
-                (job) => (
-                  <div
-                    key={
-                      job.id
-                    }
-                    className="group rounded-2xl border border-border/60 bg-card transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg"
-                  >
-                    <JobCard
-                      job={job}
-                      viewMode="grid"
-                      className="border-0 shadow-none"
-                      showSave={
-                        false
-                      }
-                    />
-                  </div>
-                ),
-              )}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-border py-12 text-center">
-              <Globe2 className="mx-auto h-6 w-6 text-muted-foreground" />
-
-              <p className="mt-3 text-sm text-muted-foreground">
-                No worldwide
-                jobs available
-                right now.
-              </p>
-            </div>
-          )}
+<section className="border-b border-border/50">
+  <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <div className="mb-6 flex items-end justify-between">
+      <div>
+        <div className="flex items-center gap-2 text-xs font-bold text-primary">
+          <Globe2 className="h-3.5 w-3.5" />
+          GLOBAL DISCOVERY
         </div>
-      </section>
+
+        <h2 className="mt-2 text-2xl font-black tracking-[-0.035em] sm:text-3xl">
+          Worldwide AI jobs
+        </h2>
+
+        <p className="mt-1 text-sm text-muted-foreground">
+          Remote opportunities open to talent around the world.
+        </p>
+      </div>
+
+      <Link
+        href="/jobs/worldwide"
+        className="hidden items-center gap-1 text-xs font-bold text-primary sm:flex"
+      >
+        View all
+        <ArrowRight className="h-3.5 w-3.5" />
+      </Link>
+    </div>
+
+    {worldwideJobs.length > 0 ? (
+      // ✅ FIX: Change from 'grid' to 'list' and use space-y-3
+      <div className="space-y-3">
+        {worldwideJobs.map((job) => (
+          <div
+            key={job.id}
+            className="group rounded-2xl border border-border/60 bg-card transition-all hover:border-primary/25 hover:shadow-[0_15px_50px_rgba(0,0,0,0.06)]"
+          >
+            <JobCard
+              job={job}
+              viewMode="list"  // ✅ Changed from 'grid' to 'list'
+              className="border-0 shadow-none"
+              showSave={false}
+            />
+          </div>
+        ))}
+      </div>
+    ) : (
+      <div className="rounded-2xl border border-dashed border-border py-12 text-center">
+        <Globe2 className="mx-auto h-6 w-6 text-muted-foreground" />
+        <p className="mt-3 text-sm text-muted-foreground">
+          No worldwide jobs available right now.
+        </p>
+      </div>
+    )}
+  </div>
+</section>
 
       {/* ======================================================
           EXPLORE ALL JOBS
