@@ -136,6 +136,69 @@ function formatPostedDate(date?: string | null) {
   }
 }
 
+/**
+ * ✅ FIX: Transform a raw job from Supabase into the format JobCard expects
+ */
+function transformJobForCard(job: any) {
+  // Handle company data - it could be an array or object
+  let companyData = job.companies;
+  if (Array.isArray(companyData) && companyData.length > 0) {
+    companyData = companyData[0];
+  }
+
+  const salaryMin = job.salary_min;
+  const salaryMax = job.salary_max;
+  const salaryCurrency = job.salary_currency || '$';
+  const salaryType = job.salary_type;
+
+  let salaryDisplay = 'Competitive';
+  if (salaryMin && salaryMax) {
+    salaryDisplay = `${salaryCurrency}${salaryMin.toLocaleString()} - ${salaryCurrency}${salaryMax.toLocaleString()}`;
+    if (salaryType) {
+      salaryDisplay += ` ${getSalarySuffix(salaryType)}`;
+    }
+  } else if (salaryMin) {
+    salaryDisplay = `${salaryCurrency}${salaryMin.toLocaleString()}+`;
+    if (salaryType) {
+      salaryDisplay += ` ${getSalarySuffix(salaryType)}`;
+    }
+  } else if (salaryMax) {
+    salaryDisplay = `Up to ${salaryCurrency}${salaryMax.toLocaleString()}`;
+    if (salaryType) {
+      salaryDisplay += ` ${getSalarySuffix(salaryType)}`;
+    }
+  }
+
+  // ✅ Ensure we return all fields JobCard expects
+  return {
+    id: job.id,
+    title: job.title,
+    slug: job.slug,
+    company: companyData?.name || 'Partner Company',
+    companyLogo: companyData?.logo_url || undefined,
+    companyVerified: companyData?.is_verified || false,
+    location: job.location || 'Remote',
+    salary: salaryDisplay,
+    salaryMin: salaryMin || undefined,
+    salaryMax: salaryMax || undefined,
+    salaryCurrency: salaryCurrency,
+    salaryType: salaryType,
+    postedAt: job.posted_at,
+    postedTime: formatPostedDate(job.posted_at),
+    type: job.employment_type as 'contract' | 'full-time' | 'one-time-gig' | 'part-time' | 'freelance',
+    category: job.category || ['AI Training'],
+    isFeatured: job.is_featured || false,
+    isRemote: job.is_remote || false,
+    isUrgent: job.is_urgent || false,
+    isWorldwide: job.is_worldwide || false,
+    countries: job.countries || [],
+    experienceLevel: job.experience_level || undefined,
+    // ✅ Add these for the featured jobs display
+    company_name: companyData?.name || 'Partner Company',
+    company_logo: companyData?.logo_url || null,
+  };
+}
+
 /* ============================================================
    PREMIUM JOB FEED
 ============================================================ */
@@ -211,12 +274,13 @@ async function JobFeed({
       );
     }
 
+    // ✅ FIX: Use maybeSingle() instead of single()
     if (currentCategory) {
       const { data: matchedCategory } = await supabase
         .from('categories')
         .select('id')
         .eq('slug', currentCategory)
-        .single();
+        .maybeSingle();
 
       if (matchedCategory) {
         const { data: categoryJobs } = await supabase
@@ -289,7 +353,7 @@ async function JobFeed({
     if (error) {
       console.error('JobFeed query error:', error);
     } else {
-      jobsList = data || [];
+      jobsList = (data || []).map(transformJobForCard);
       totalFilteredJobs = count || 0;
     }
   } catch (error) {
@@ -334,60 +398,6 @@ async function JobFeed({
 
     return query ? `/?${query}` : '/';
   };
-
-  const transformJob = (job: any) => {
-    const salaryMin = job.salary_min;
-    const salaryMax = job.salary_max;
-
-    const salaryCurrency =
-      job.salary_currency || '$';
-
-    const salaryType = job.salary_type as
-      | 'hourly'
-      | 'yearly'
-      | 'monthly'
-      | 'per-project'
-      | 'per-task'
-      | undefined;
-
-    return {
-      id: job.id,
-      title: job.title,
-      slug: job.slug,
-      company:
-        job.companies?.name || 'Partner Company',
-      companyLogo:
-        job.companies?.logo_url || undefined,
-      companyVerified:
-        job.companies?.is_verified || false,
-      location: job.location || 'Remote',
-      salary: formatSalary(
-        salaryCurrency,
-        salaryMin,
-        salaryMax,
-        salaryType,
-      ),
-      salaryMin: salaryMin || undefined,
-      salaryMax: salaryMax || undefined,
-      salaryCurrency,
-      salaryType,
-      postedAt: job.posted_at,
-      postedTime: formatPostedDate(job.posted_at),
-      type: job.employment_type as
-        | 'contract'
-        | 'full-time'
-        | 'one-time-gig'
-        | 'part-time'
-        | 'freelance',
-      category: ['AI Training'],
-      isFeatured: job.is_featured || false,
-      isRemote: job.is_remote || false,
-      isUrgent: job.is_urgent || false,
-      experienceLevel: undefined,
-    };
-  };
-
-  const transformedJobs = jobsList.map(transformJob);
 
   return (
     <div>
@@ -443,9 +453,9 @@ async function JobFeed({
         </div>
       </div>
 
-      {transformedJobs.length ? (
+      {jobsList.length ? (
         <div className="space-y-3">
-          {transformedJobs.map((job) => (
+          {jobsList.map((job) => (
             <div
               key={job.id}
               className="group rounded-2xl border border-border/60 bg-card transition-all duration-200 hover:border-primary/25 hover:shadow-[0_12px_40px_rgba(0,0,0,0.06)]"
@@ -648,6 +658,7 @@ function Platforms({
                       width={28}
                       height={28}
                       className="h-full w-full object-cover"
+                      unoptimized
                     />
                   ) : (
                     company.name?.charAt(0)?.toUpperCase()
@@ -758,10 +769,12 @@ export default async function HomePage({
       getCountryCategoryStats(userCountryCode),
     ]);
 
-    countryJobs = countryResult.jobs || [];
+    // ✅ Transform country jobs for JobCard
+    countryJobs = (countryResult.jobs || []).map(transformJobForCard);
     countryJobCount = countryResult.total || 0;
 
-    worldwideJobs = worldwideResult.jobs || [];
+    // ✅ Transform worldwide jobs for JobCard
+    worldwideJobs = (worldwideResult.jobs || []).map(transformJobForCard);
     worldwideJobCount = worldwideResult.total || 0;
 
     countryStats = statsResult;
@@ -1040,7 +1053,7 @@ export default async function HomePage({
   }
 
   /* ------------------------------------------------------------
-     FEATURED
+     FEATURED JOBS - ✅ FIXED with transform
   ------------------------------------------------------------ */
 
   let featuredJobs: any[] = [];
@@ -1083,7 +1096,8 @@ export default async function HomePage({
       })
       .limit(6);
 
-    featuredJobs = data || [];
+    // ✅ Transform featured jobs for display
+    featuredJobs = (data || []).map(transformJobForCard);
   } catch (error) {
     console.error('Featured jobs error:', error);
   }
@@ -1395,7 +1409,7 @@ export default async function HomePage({
       </section>
 
       {/* ========================================================
-          FEATURED
+          FEATURED - ✅ FIXED with transformed jobs
       ======================================================== */}
 
       {featuredJobs.length > 0 && (
@@ -1428,100 +1442,82 @@ export default async function HomePage({
             </div>
 
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {featuredJobs.slice(0, 6).map(
-                (job: any) => (
-                  <Link
-                    key={job.id}
-                    href={`/jobs/${job.slug}`}
-                    className="group"
-                  >
-                    <article className="h-full rounded-2xl border border-border/60 bg-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[0_18px_50px_rgba(0,0,0,0.07)]">
+              {featuredJobs.slice(0, 6).map((job: any) => (
+                <Link
+                  key={job.id}
+                  href={`/jobs/${job.slug}`}
+                  className="group"
+                >
+                  <article className="h-full rounded-2xl border border-border/60 bg-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[0_18px_50px_rgba(0,0,0,0.07)]">
 
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
 
-                          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted text-sm font-black">
-                            {job.companies?.logo_url ? (
-                              <Image
-                                src={
-                                  job.companies
-                                    .logo_url
-                                }
-                                alt={
-                                  job.companies
-                                    ?.name ||
-                                  'Company'
-                                }
-                                width={44}
-                                height={44}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              job.companies?.name
-                                ?.charAt(0)
-                                ?.toUpperCase() ||
-                              'C'
-                            )}
-                          </div>
-
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-bold text-muted-foreground">
-                              {job.companies?.name ||
-                                'Partner Company'}
-                            </p>
-
-                            <h3 className="mt-0.5 line-clamp-2 text-sm font-black leading-tight group-hover:text-primary">
-                              {job.title}
-                            </h3>
-                          </div>
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted text-sm font-black">
+                          {job.companyLogo ? (
+                            <Image
+                              src={job.companyLogo}
+                              alt={job.company || 'Company'}
+                              width={44}
+                              height={44}
+                              className="h-full w-full object-cover"
+                              unoptimized
+                            />
+                          ) : (
+                            job.company?.charAt(0)?.toUpperCase() || 'C'
+                          )}
                         </div>
 
-                        <span className="rounded-full bg-primary/10 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-primary">
-                          Featured
-                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-muted-foreground">
+                            {job.company || 'Partner Company'}
+                          </p>
+
+                          <h3 className="mt-0.5 line-clamp-2 text-sm font-black leading-tight group-hover:text-primary">
+                            {job.title}
+                          </h3>
+                        </div>
                       </div>
 
-                      <div className="mt-5 flex flex-wrap gap-1.5">
-                        <span className="rounded-md bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">
-                          {job.is_remote
-                            ? 'Remote'
-                            : job.location ||
-                              'On-site'}
-                        </span>
+                      <span className="rounded-full bg-primary/10 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-primary">
+                        Featured
+                      </span>
+                    </div>
 
-                        <span className="rounded-md bg-muted px-2 py-1 text-[10px] font-bold capitalize text-muted-foreground">
-                          {job.employment_type?.replace(
-                            /-/g,
-                            ' ',
-                          )}
-                        </span>
+                    <div className="mt-5 flex flex-wrap gap-1.5">
+                      <span className="rounded-md bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">
+                        {job.isRemote ? 'Remote' : job.location || 'On-site'}
+                      </span>
 
-                        {job.is_worldwide && (
-                          <span className="rounded-md bg-blue-500/10 px-2 py-1 text-[10px] font-bold text-blue-600">
-                            Worldwide
-                          </span>
+                      <span className="rounded-md bg-muted px-2 py-1 text-[10px] font-bold capitalize text-muted-foreground">
+                        {job.type?.replace(/-/g, ' ') || job.employment_type?.replace(/-/g, ' ') || 'Contract'}
+                      </span>
+
+                      {job.isWorldwide && (
+                        <span className="rounded-md bg-blue-500/10 px-2 py-1 text-[10px] font-bold text-blue-600">
+                          Worldwide
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-5 flex items-center justify-between border-t border-border/50 pt-4">
+                      <span className="text-sm font-black text-primary">
+                        {formatSalary(
+                          job.salaryCurrency,
+                          job.salaryMin,
+                          job.salaryMax,
+                          job.salaryType,
                         )}
-                      </div>
+                      </span>
 
-                      <div className="mt-5 flex items-center justify-between border-t border-border/50 pt-4">
-                        <span className="text-sm font-black text-primary">
-                          {formatSalary(
-                            job.salary_currency,
-                            job.salary_min,
-                            job.salary_max,
-                            job.salary_type,
-                          )}
-                        </span>
-
-                        <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground group-hover:text-foreground">
-                          View
-                          <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                        </span>
-                      </div>
-                    </article>
-                  </Link>
-                ),
-              )}
+                      <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground group-hover:text-foreground">
+                        View
+                        <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+                  </article>
+                </Link>
+              ))}
             </div>
           </div>
         </section>
