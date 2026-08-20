@@ -1318,10 +1318,10 @@ export default async function HomePage({
   const userCountrySlug =
     userCountry.slug;
 
-// app/page.tsx - REPLACE the country data section
+// app/page.tsx - REPLACE the COUNTRY DATA section (around line 350-400)
 
 /* ------------------------------------------------------------
-   COUNTRY DATA
+   COUNTRY DATA - FIXED with direct Supabase queries
 ------------------------------------------------------------ */
 
 let countryJobs: any[] = [];
@@ -1334,44 +1334,147 @@ let countryStats: any = null;
 let countryCategories: any[] = [];
 
 try {
-  const [
-    countryResult,
-    worldwideResult,
-    statsResult,
-    categoriesResult,
-  ] = await Promise.all([
-    getJobsForCountry({
-      countryCode: userCountryCode,
-      limit: 8,
-      sort: 'featured',
-    }),
-    getWorldwideJobs({
-      limit: 4,
-      sort: 'featured',
-    }),
-    getCountryStats(userCountryCode),
-    getCountryCategoryStats(userCountryCode),
-  ]);
+  // ✅ FETCH COUNTRY JOBS DIRECTLY (same query as JobFeed)
+  const countryQuery = supabase
+    .from('jobs')
+    .select(
+      `
+        id,
+        title,
+        slug,
+        employment_type,
+        salary_min,
+        salary_max,
+        salary_currency,
+        salary_type,
+        is_remote,
+        location,
+        is_featured,
+        is_urgent,
+        posted_at,
+        is_worldwide,
+        countries,
+        companies (
+          name,
+          slug,
+          logo_url,
+          is_verified
+        )
+      `,
+      { count: 'exact' }
+    )
+    .eq('is_active', true)
+    .eq('status', 'published')
+    .or(`countries.cs.{${userCountryCode}},is_worldwide.eq.true`);
 
-  // ✅ Data is ALREADY TRANSFORMED by getJobsForCountry
-  // Just assign directly - no extra transformation needed
-  countryJobs = countryResult?.jobs || [];
-  countryJobCount = countryResult?.total || 0;
+  const { data: countryData, count: countryCount, error: countryError } = await countryQuery
+    .order('is_featured', { ascending: false })
+    .order('posted_at', { ascending: false })
+    .limit(8);
 
-  // ✅ Data is ALREADY TRANSFORMED by getWorldwideJobs
-  worldwideJobs = worldwideResult?.jobs || [];
-  worldwideJobCount = worldwideResult?.total || 0;
+  if (countryError) {
+    console.error('❌ Country jobs query error:', countryError);
+  } else {
+    countryJobs = (countryData || []).map(transformJobForCard);
+    countryJobCount = countryCount || 0;
+    console.log('✅ Country jobs loaded:', countryJobs.length);
+  }
 
-  countryStats = statsResult;
-  countryCategories = categoriesResult || [];
+  // ✅ FETCH WORLDWIDE JOBS DIRECTLY
+  const worldwideQuery = supabase
+    .from('jobs')
+    .select(
+      `
+        id,
+        title,
+        slug,
+        employment_type,
+        salary_min,
+        salary_max,
+        salary_currency,
+        salary_type,
+        is_remote,
+        location,
+        is_featured,
+        is_urgent,
+        posted_at,
+        is_worldwide,
+        countries,
+        companies (
+          name,
+          slug,
+          logo_url,
+          is_verified
+        )
+      `,
+      { count: 'exact' }
+    )
+    .eq('is_active', true)
+    .eq('status', 'published')
+    .eq('is_worldwide', true);
 
-  // ✅ Debug log
-  console.log('📊 Homepage - Country jobs ready:', {
-    countryCount: countryJobs.length,
-    firstJob: countryJobs[0]?.title,
-    firstCompany: countryJobs[0]?.company,
-    hasLogo: !!countryJobs[0]?.companyLogo,
+  const { data: worldwideData, count: worldwideCount, error: worldwideError } = await worldwideQuery
+    .order('is_featured', { ascending: false })
+    .order('posted_at', { ascending: false })
+    .limit(4);
+
+  if (worldwideError) {
+    console.error('❌ Worldwide jobs query error:', worldwideError);
+  } else {
+    worldwideJobs = (worldwideData || []).map(transformJobForCard);
+    worldwideJobCount = worldwideCount || 0;
+  }
+
+  // ✅ FETCH COUNTRY STATS
+  const statsQuery = supabase
+    .from('jobs')
+    .select('*', { count: 'exact', head: true })
+    .eq('is_active', true)
+    .eq('status', 'published')
+    .or(`countries.cs.{${userCountryCode}},is_worldwide.eq.true`);
+
+  const { count: statsCount, error: statsError } = await statsQuery;
+
+  if (statsError) {
+    console.error('❌ Country stats error:', statsError);
+  } else {
+    countryStats = { totalJobs: statsCount || 0 };
+  }
+
+  // ✅ FETCH CATEGORIES WITH COUNTS
+  const { data: categoriesData } = await supabase
+    .from('categories')
+    .select('id, name, slug, icon, is_featured, sort_order')
+    .eq('is_active', true)
+    .order('is_featured', { ascending: false })
+    .order('sort_order', { ascending: true });
+
+  // Get job counts for each category
+  const categoryStatsPromises = (categoriesData || []).map(async (category) => {
+    const { data: jobCats } = await supabase
+      .from('job_categories')
+      .select('job_id')
+      .eq('category_id', category.id);
+
+    const jobIds = jobCats?.map(jc => jc.job_id) || [];
+
+    if (jobIds.length === 0) {
+      return { ...category, count: 0 };
+    }
+
+    const { count } = await supabase
+      .from('jobs')
+      .select('*', { count: 'exact', head: true })
+      .eq('is_active', true)
+      .eq('status', 'published')
+      .in('id', jobIds)
+      .or(`countries.cs.{${userCountryCode}},is_worldwide.eq.true`);
+
+    return { ...category, count: count || 0 };
   });
+
+  countryCategories = await Promise.all(categoryStatsPromises);
+
 } catch (error) {
   console.error('Country data error:', error);
 }
