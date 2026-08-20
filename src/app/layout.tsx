@@ -88,12 +88,13 @@ export const metadata: Metadata = {
       'Discover high-paying remote AI training, data annotation, and machine learning jobs from top global platforms.',
     images: [
       {
-        url: '/Seekers.jpg',
+        url: '/Seekers.JPG',
         width: 1200,
         height: 630,
         alt: 'AI Seeker - Premium AI Training Job Board',
       },
     ],
+     
   },
 
   twitter: {
