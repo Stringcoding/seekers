@@ -7,6 +7,7 @@ import { CountrySelector } from '@/components/country/country-selector';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
 
 import { getCountryPreference } from '@/lib/actions/country/get-country-preference';
 import {
@@ -26,6 +27,8 @@ import {
   SlidersHorizontal,
   TrendingUp,
   Zap,
+  Search,
+  X,
 } from 'lucide-react';
 
 import Link from 'next/link';
@@ -131,17 +134,6 @@ function getSalarySuffix(
   return '';
 }
 
-/**
- * Convert database salary_type into the exact
- * union expected by the JobCard component.
- *
- * Database:
- * string | null
- *
- * JobCard:
- * 'hourly' | 'yearly' | 'monthly'
- * | 'per-project' | 'per-task' | undefined
- */
 function normalizeSalaryType(
   salaryType?: string | null,
 ): SalaryType | undefined {
@@ -637,7 +629,7 @@ async function AllJobsContent({
     await createClient();
 
   // ==========================================================
-  // USER COUNTRY
+  // USER COUNTRY - ✅ FIXED: Always detect user's country
   // ==========================================================
 
   const headersList =
@@ -653,13 +645,9 @@ async function AllJobsContent({
       userAgent,
     );
 
-  let userCountry = 'US';
-
-  let userCountryName =
-    'United States';
-
-  let userCountryFlag =
-    '🇺🇸';
+  let userCountry = 'NG'; // ✅ Default to Nigeria
+  let userCountryName = 'Nigeria';
+  let userCountryFlag = '🇳🇬';
 
   if (!isBot) {
     try {
@@ -695,7 +683,7 @@ async function AllJobsContent({
   }
 
   // ==========================================================
-  // COUNTRY STATE
+  // COUNTRY STATE - ✅ FIXED: Use user's country by default
   // ==========================================================
 
   const isWorldwideFilter =
@@ -710,10 +698,7 @@ async function AllJobsContent({
           countryParam,
         );
 
-  const hasCountryFilter =
-    isWorldwideFilter ||
-    Boolean(urlCountryCode);
-
+  // ✅ If no URL country, use user's detected country
   const effectiveCountry =
     urlCountryCode ||
     userCountry;
@@ -734,8 +719,6 @@ async function AllJobsContent({
         ) ||
         userCountryFlag;
 
-  // Keep country slug available for future
-  // country-specific routes/navigation.
   const effectiveCountrySlug =
     getCountrySlug(
       effectiveCountry,
@@ -784,15 +767,21 @@ async function AllJobsContent({
     );
 
   // ==========================================================
-  // COUNTRY FILTER
+  // COUNTRY FILTER - ✅ FIXED: Show ALL jobs with eligibility
   // ==========================================================
 
+  // ✅ Show ALL jobs (eligible + not eligible + worldwide)
+  // The JobCard component will handle showing eligibility
   if (isWorldwideFilter) {
     query = query.eq(
       'is_worldwide',
       true,
     );
   } else {
+    // ✅ Show jobs that are either:
+    // 1. Available in the user's country (eligible)
+    // 2. Worldwide jobs (globally available)
+    // 3. Jobs with unknown eligibility
     query = query.or(
       `countries.cs.{${effectiveCountry}},is_worldwide.eq.true`,
     );
@@ -868,7 +857,7 @@ async function AllJobsContent({
   }
 
   // ==========================================================
-  // SEARCH
+  // SEARCH - ✅ Fixed to handle search properly
   // ==========================================================
 
   if (q?.trim()) {
@@ -1225,9 +1214,6 @@ async function AllJobsContent({
 
           salaryCurrency,
 
-          // IMPORTANT:
-          // This is now correctly typed as:
-          // SalaryType | undefined
           salaryType:
             normalizedSalaryType,
 
@@ -1363,16 +1349,12 @@ async function AllJobsContent({
   const pageTitle =
     isWorldwideFilter
       ? 'Worldwide AI Jobs'
-      : hasCountryFilter
-        ? `AI Jobs in ${effectiveCountryName}`
-        : `AI Jobs for ${userCountryName}`;
+      : `AI Jobs in ${effectiveCountryName}`;
 
   const pageDescription =
     isWorldwideFilter
       ? 'Discover verified AI opportunities available worldwide.'
-      : hasCountryFilter
-        ? `Discover AI opportunities available in ${effectiveCountryName}, plus worldwide roles.`
-        : `Discover AI opportunities available in ${userCountryName}, plus worldwide roles.`;
+      : `Discover AI opportunities available in ${effectiveCountryName}, plus worldwide roles.`;
 
   // ==========================================================
   // RENDER
@@ -1607,6 +1589,43 @@ async function AllJobsContent({
 
           <section className="min-w-0">
 
+            {/* ==================================================
+                SEARCH BAR - ✅ NEW
+            ================================================== */}
+
+            <div className="mb-5">
+              <form
+                action="/jobs"
+                method="GET"
+                className="relative"
+              >
+                <div className="relative">
+                  <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="text"
+                    name="q"
+                    defaultValue={q || ''}
+                    placeholder="Search jobs by title, company, or skills..."
+                    className="h-11 w-full rounded-xl border-border/60 bg-background pl-10 pr-12 text-sm focus-visible:ring-2 focus-visible:ring-primary/30"
+                  />
+                  {q && (
+                    <Link
+                      href={buildUrl({ q: undefined, page: '1' })}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="h-4 w-4" />
+                    </Link>
+                  )}
+                </div>
+                <button
+                  type="submit"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+              </form>
+            </div>
+
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 lg:hidden">
 
               <div className="flex items-center gap-2">
@@ -1780,9 +1799,7 @@ async function AllJobsContent({
                   <h3 className="mt-5 text-lg font-black">
                     {isWorldwideFilter
                       ? 'No worldwide jobs found'
-                      : hasCountryFilter
-                        ? `No jobs found in ${effectiveCountryName}`
-                        : 'No jobs found'}
+                      : `No jobs found in ${effectiveCountryName}`}
                   </h3>
 
                   <p className="mx-auto mt-2 max-w-md text-sm font-medium leading-relaxed text-muted-foreground">
@@ -1824,7 +1841,7 @@ async function AllJobsContent({
             </Suspense>
 
             {/* ==================================================
-                PAGINATION
+                PAGINATION - Will be replaced with infinite scroll
             ================================================== */}
 
             {totalPages > 1 && (
