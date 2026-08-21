@@ -410,7 +410,7 @@ function AdminLessonsContent() {
   });
 
   // ============================================
-  // FETCH DATA - Single effect with Promise.all
+  // FETCH DATA - 🔧 FIXED: Removed nested course join
   // ============================================
 
   useEffect(() => {
@@ -420,7 +420,7 @@ function AdminLessonsContent() {
 
     const fetchData = async () => {
       try {
-        // Build lessons query
+        // 🔧 FIXED: Simplified query - only get module info, not nested course
         let lessonsQuery = supabase
           .from('academy_lessons')
           .select(`
@@ -428,15 +428,7 @@ function AdminLessonsContent() {
             academy_modules!module_id (
               id,
               title,
-              course_id,
-              academy_courses!course_id (
-                id,
-                title,
-                slug,
-                is_free,
-                price,
-                currency
-              )
+              course_id
             )
           `, { count: 'exact' });
 
@@ -519,7 +511,7 @@ function AdminLessonsContent() {
         if (cancelled) return;
 
         // ========================================
-        // PROCESS LESSONS
+        // 🔧 FIXED: Process lessons with separate course fetch
         // ========================================
 
         if (lessonsResult.error) {
@@ -527,12 +519,35 @@ function AdminLessonsContent() {
           addError('Failed to load lessons');
         } else {
           const data = lessonsResult.data || [];
+          
+          // 🔧 FIXED: Extract course IDs from the data
+          const courseIds = data
+            .map((lesson: any) => lesson.academy_modules?.course_id)
+            .filter(Boolean);
+
+          // 🔧 FIXED: Fetch course data separately
+          let courseMap: Record<string, any> = {};
+          if (courseIds.length > 0) {
+            const { data: coursesData, error: coursesError } = await supabase
+              .from('academy_courses')
+              .select('id, title, slug, is_free, price, currency')
+              .in('id', courseIds);
+
+            if (!coursesError && coursesData) {
+              courseMap = Object.fromEntries(
+                coursesData.map((course: any) => [course.id, course])
+              );
+            }
+          }
+
+          // 🔧 FIXED: Transform lessons with course data
           const transformedLessons = data.map((lesson: any) => {
-            const course = lesson.academy_modules?.academy_courses;
-            const isFree = lesson.is_free_preview || course?.is_free;
+            const moduleData = lesson.academy_modules;
+            const course = moduleData ? courseMap[moduleData.course_id] : null;
+            
             return {
               ...lesson,
-              module_title: lesson.academy_modules?.title || 'Unknown Module',
+              module_title: moduleData?.title || 'Unknown Module',
               course_title: course?.title || 'Unknown Course',
               course_slug: course?.slug || '',
               course_is_free: course?.is_free ?? true,

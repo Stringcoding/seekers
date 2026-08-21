@@ -747,418 +747,470 @@ function AdminAssessmentsContent() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Ambient Background */}
+      {/* Premium ambient background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-primary/[0.07] blur-3xl" />
+        <div className="absolute top-1/3 -left-32 h-72 w-72 rounded-full bg-blue-500/[0.04] blur-3xl" />
+        <div className="absolute bottom-0 -right-24 h-80 w-80 rounded-full bg-purple-500/[0.04] blur-3xl" />
       </div>
 
-      {/* Header */}
-      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl">
-        <div className="container mx-auto px-4 py-6 max-w-7xl">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Manage Assessments</h1>
-              <p className="text-muted-foreground text-sm mt-1">
-                Create and manage exams, quizzes, and certifications
+      <main className="mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+        {/* Header */}
+        <section className="relative overflow-hidden rounded-3xl border border-border/50 bg-card/80 shadow-sm backdrop-blur-xl">
+          <div className="absolute inset-0 bg-gradient-to-br from-primary/[0.06] via-transparent to-transparent" />
+          <div className="relative flex flex-col gap-6 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <div className="mb-3 flex items-center gap-2">
+                <Badge variant="outline" className="rounded-full border-primary/20 bg-primary/[0.06] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+                  <Target className="mr-1.5 h-3.5 w-3.5" />
+                  Academy assessments
+                </Badge>
+                {stats && (
+                  <span className="hidden text-xs text-muted-foreground sm:inline">
+                    {stats.total} total assessments
+                  </span>
+                )}
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">
+                Assessment Management
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+                Build, monitor and manage quizzes, course assessments, professional exams and certifications from one workspace.
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleRefresh}
-                className="gap-2 rounded-xl"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Refresh
-              </Button>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={handleRefresh}
+                      className="h-10 w-10 rounded-xl border-border/60 bg-background/70"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                      <span className="sr-only">Refresh assessments</span>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Refresh assessments</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+
               <Link href="/admin/academy/assessments/new">
-                <Button className="gap-2 rounded-xl shadow-lg shadow-primary/20">
+                <Button className="h-10 gap-2 rounded-xl px-4 shadow-lg shadow-primary/20">
                   <Plus className="h-4 w-4" />
-                  New Assessment
+                  <span className="hidden sm:inline">New Assessment</span>
+                  <span className="sm:hidden">New</span>
                 </Button>
               </Link>
             </div>
           </div>
-        </div>
-      </div>
+        </section>
 
-      {/* Stats */}
-      {stats && (
-        <div className="container mx-auto px-4 py-6 max-w-7xl">
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
-            <StatCard
-              label="Total"
-              value={stats.total}
-              icon={Target}
-              color="primary"
-            />
-            <StatCard
-              label="Published"
-              value={stats.published}
-              icon={CheckCircle2}
-              color="emerald"
-            />
-            <StatCard
-              label="Draft"
-              value={stats.draft}
-              icon={FileText}
-              color="amber"
-            />
-            <StatCard
-              label="Archived"
-              value={stats.archived}
-              icon={Archive}
-              color="muted"
-            />
-            <StatCard
-              label="Free"
-              value={stats.free}
-              icon={Sparkles}
-              color="emerald"
-            />
-            <StatCard
-              label="Premium"
-              value={stats.paid}
-              icon={Crown}
-              color="amber"
-            />
-            <StatCard
-              label="Pass Rate"
-              value={`${stats.avg_pass_rate}%`}
-              icon={TrendingUp}
+        {/* KPI overview */}
+        {stats && (
+          <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+            <StatCard label="Total" value={stats.total} icon={Target} color="primary" />
+            <StatCard label="Published" value={stats.published} icon={CheckCircle2} color="emerald" />
+            <StatCard label="Drafts" value={stats.draft} icon={FileText} color="amber" />
+            <StatCard label="Archived" value={stats.archived} icon={Archive} color="muted" />
+            <StatCard label="Free" value={stats.free} icon={Sparkles} color="emerald" />
+            <StatCard label="Premium" value={stats.paid} icon={Crown} color="amber" />
+            <StatCard label="Pass Rate" value={`${stats.avg_pass_rate}%`} icon={TrendingUp} color="blue" />
+          </section>
+        )}
+
+        {/* Secondary analytics strip */}
+        {stats && (
+          <section className="mt-4 grid gap-3 sm:grid-cols-3">
+            <MetricPanel
+              icon={Users}
+              label="Total Attempts"
+              value={stats.total_attempts}
+              detail={`${stats.total_completed} graded`}
               color="blue"
             />
-          </div>
-        </div>
-      )}
-
-      {/* Filters */}
-      <div className="container mx-auto px-4 pb-8 max-w-7xl">
-        <div className="flex flex-col md:flex-row gap-4 mb-6">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search assessments by title or description..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+            <MetricPanel
+              icon={CheckCircle2}
+              label="Successful Attempts"
+              value={stats.total_passed}
+              detail={`${stats.avg_pass_rate}% overall pass rate`}
+              color="emerald"
             />
-            {searchQuery && (
+            <MetricPanel
+              icon={Activity}
+              label="Assessment Mix"
+              value={stats.total}
+              detail={`${Object.keys(stats.by_type || {}).length} assessment types`}
+              color="purple"
+            />
+          </section>
+        )}
+
+        {/* Workspace */}
+        <section className="mt-5 overflow-hidden rounded-3xl border border-border/50 bg-card/70 shadow-sm backdrop-blur-xl">
+          {/* Toolbar */}
+          <div className="border-b border-border/40 p-4 sm:p-5">
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                <div className="relative min-w-0 flex-1 xl:max-w-2xl">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder="Search by title or description..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="h-11 rounded-xl border-border/60 bg-background/70 pl-10 pr-10 shadow-none transition-all focus-visible:border-primary/40 focus-visible:ring-4 focus-visible:ring-primary/10"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
+                    <Filter className="h-3.5 w-3.5" />
+                    <span>Refine results</span>
+                  </div>
+                  <div className="flex rounded-xl border border-border/50 bg-background/70 p-1">
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => setViewMode('grid')}
+                            className={cn(
+                              'flex h-8 w-9 items-center justify-center rounded-lg transition-all',
+                              viewMode === 'grid'
+                                ? 'bg-foreground text-background shadow-sm'
+                                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                            )}
+                          >
+                            <LayoutGrid className="h-4 w-4" />
+                            <span className="sr-only">Grid view</span>
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>Grid view</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => setViewMode('list')}
+                            className={cn(
+                              'flex h-8 w-9 items-center justify-center rounded-lg transition-all',
+                              viewMode === 'list'
+                                ? 'bg-foreground text-background shadow-sm'
+                                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                            )}
+                          >
+                            <ListIcon className="h-4 w-4" />
+                            <span className="sr-only">List view</span>
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>List view</TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:flex xl:flex-wrap">
+                <Select value={typeFilter} onValueChange={setTypeFilter}>
+                  <SelectTrigger className="h-10 w-full rounded-xl border-border/60 bg-background/70 xl:w-44">
+                    <SelectValue placeholder="Type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Types</SelectItem>
+                    <SelectItem value="practice">Practice</SelectItem>
+                    <SelectItem value="course">Course</SelectItem>
+                    <SelectItem value="professional">Professional</SelectItem>
+                    <SelectItem value="certification">Certification</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="h-10 w-full rounded-xl border-border/60 bg-background/70 xl:w-40">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="published">Published</SelectItem>
+                    <SelectItem value="draft">Draft</SelectItem>
+                    <SelectItem value="archived">Archived</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={priceFilter} onValueChange={setPriceFilter}>
+                  <SelectTrigger className="h-10 w-full rounded-xl border-border/60 bg-background/70 xl:w-40">
+                    <SelectValue placeholder="Price" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Pricing</SelectItem>
+                    <SelectItem value="free">Free</SelectItem>
+                    <SelectItem value="paid">Premium</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger className="h-10 w-full rounded-xl border-border/60 bg-background/70 xl:w-48">
+                    <SelectValue placeholder="Sort by" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SORT_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {(searchQuery || typeFilter !== 'all' || statusFilter !== 'all' || priceFilter !== 'all' || sortBy !== 'newest') && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setTypeFilter('all');
+                      setStatusFilter('all');
+                      setPriceFilter('all');
+                      setSortBy('newest');
+                    }}
+                    className="h-10 rounded-xl px-3 text-muted-foreground hover:text-foreground"
+                  >
+                    <FilterX className="mr-1.5 h-4 w-4" />
+                    Reset
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Selection / results bar */}
+          <div className="flex flex-col gap-3 border-b border-border/40 bg-muted/[0.12] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="flex min-w-0 items-center gap-3">
               <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                type="button"
+                onClick={toggleSelectAll}
+                className={cn(
+                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all',
+                  selectedAssessments.size === assessments.length && assessments.length > 0
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border/70 bg-background hover:border-primary/40'
+                )}
+                aria-label="Select all assessments"
               >
-                <X className="h-4 w-4" />
+                {selectedAssessments.size === assessments.length && assessments.length > 0 ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <span className="h-2.5 w-2.5 rounded-sm border border-muted-foreground/40" />
+                )}
               </button>
+              <div className="min-w-0">
+                <p className="text-sm font-medium">
+                  {selectedAssessments.size > 0
+                    ? `${selectedAssessments.size} selected`
+                    : 'Assessment library'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Showing <span className="font-medium text-foreground">{assessments.length}</span> of{' '}
+                  <span className="font-medium text-foreground">{totalCount}</span>
+                </p>
+              </div>
+            </div>
+
+            {selectedAssessments.size > 0 && (
+              <div className="flex items-center gap-2">
+                <DropdownMenu open={isBulkActionOpen} onOpenChange={setIsBulkActionOpen}>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-9 gap-2 rounded-xl bg-background">
+                      Bulk Actions
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52 rounded-xl">
+                    <DropdownMenuLabel>Update selected</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => handleBulkAction('publish')}>
+                      <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-500" />
+                      Publish
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleBulkAction('unpublish')}>
+                      <FileText className="mr-2 h-4 w-4 text-amber-500" />
+                      Move to Draft
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleBulkAction('archive')}>
+                      <Archive className="mr-2 h-4 w-4 text-muted-foreground" />
+                      Archive
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedAssessments(new Set())}
+                  className="h-9 rounded-xl text-muted-foreground"
+                >
+                  Clear
+                </Button>
+              </div>
             )}
           </div>
 
-          <div className="flex gap-2 flex-wrap">
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="practice">Practice</SelectItem>
-                <SelectItem value="course">Course</SelectItem>
-                <SelectItem value="professional">Professional</SelectItem>
-                <SelectItem value="certification">Certification</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="published">Published</SelectItem>
-                <SelectItem value="draft">Draft</SelectItem>
-                <SelectItem value="archived">Archived</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={priceFilter} onValueChange={setPriceFilter}>
-              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Price" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="free">Free</SelectItem>
-                <SelectItem value="paid">Premium</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <div className="flex gap-0.5 border border-border/40 rounded-xl p-0.5 bg-background/50">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={cn(
-                  "p-2 rounded-lg transition-all",
-                  viewMode === 'grid'
-                    ? "bg-primary text-primary-foreground shadow-md"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
-                )}
-              >
-                <LayoutGrid className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={cn(
-                  "p-2 rounded-lg transition-all",
-                  viewMode === 'list'
-                    ? "bg-primary text-primary-foreground shadow-md"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
-                )}
-              >
-                <ListIcon className="h-4 w-4" />
-              </button>
-            </div>
+          {/* Results */}
+          <div className="p-4 sm:p-5">
+            {assessments.length > 0 ? (
+              viewMode === 'grid' ? (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {assessments.map((assessment) => (
+                    <AssessmentGridCard
+                      key={assessment.id}
+                      assessment={assessment}
+                      onDelete={() => {
+                        setAssessmentToDelete(assessment);
+                        setDeleteDialogOpen(true);
+                      }}
+                      onCopyLink={copyAssessmentLink}
+                      copiedId={copiedId}
+                      isSelected={selectedAssessments.has(assessment.id)}
+                      onToggleSelect={() => toggleSelectAssessment(assessment.id)}
+                      getTypeConfig={getTypeConfig}
+                      getStatusConfig={getStatusConfig}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {assessments.map((assessment) => (
+                    <AssessmentListItem
+                      key={assessment.id}
+                      assessment={assessment}
+                      onDelete={() => {
+                        setAssessmentToDelete(assessment);
+                        setDeleteDialogOpen(true);
+                      }}
+                      onCopyLink={copyAssessmentLink}
+                      copiedId={copiedId}
+                      isSelected={selectedAssessments.has(assessment.id)}
+                      onToggleSelect={() => toggleSelectAssessment(assessment.id)}
+                      getTypeConfig={getTypeConfig}
+                      getStatusConfig={getStatusConfig}
+                    />
+                  ))}
+                </div>
+              )
+            ) : (
+              <EmptyState
+                searchQuery={searchQuery}
+                typeFilter={typeFilter}
+                statusFilter={statusFilter}
+                priceFilter={priceFilter}
+                onClearFilters={() => {
+                  setSearchQuery('');
+                  setTypeFilter('all');
+                  setStatusFilter('all');
+                  setPriceFilter('all');
+                }}
+              />
+            )}
           </div>
-        </div>
 
-        {/* Bulk Actions Bar */}
-        {selectedAssessments.size > 0 && (
-          <div className="flex items-center gap-3 p-2 bg-primary/5 rounded-xl border border-primary/20 mb-4">
-            <span className="text-sm font-medium">
-              {selectedAssessments.size} assessment{selectedAssessments.size > 1 ? 's' : ''} selected
-            </span>
-            <div className="h-4 w-px bg-border" />
-            <DropdownMenu open={isBulkActionOpen} onOpenChange={setIsBulkActionOpen}>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="gap-2">
-                  Bulk Actions
-                  <ChevronDown className="h-3 w-3" />
+          {/* Pagination */}
+          {totalCount > ITEMS_PER_PAGE && (
+            <div className="flex flex-col gap-3 border-t border-border/40 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <p className="text-xs text-muted-foreground">
+                Page <span className="font-medium text-foreground">{currentPage}</span> of{' '}
+                <span className="font-medium text-foreground">{Math.ceil(totalCount / ITEMS_PER_PAGE)}</span>
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="h-9 gap-1.5 rounded-xl"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Previous
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Bulk Actions</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => handleBulkAction('publish')}>
-                  <CheckCircle2 className="h-4 w-4 mr-2 text-emerald-500" />
-                  Publish
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleBulkAction('unpublish')}>
-                  <FileText className="h-4 w-4 mr-2 text-amber-500" />
-                  Unpublish
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleBulkAction('archive')}>
-                  <Archive className="h-4 w-4 mr-2 text-muted-foreground" />
-                  Archive
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setSelectedAssessments(new Set())}
-              className="text-muted-foreground"
-            >
-              <X className="h-3 w-3 mr-1" />
-              Clear
-            </Button>
-          </div>
-        )}
-
-        {/* Results Count */}
-        <div className="flex items-center justify-between mb-4">
-          <p className="text-sm text-muted-foreground">
-            Showing <span className="font-medium">{assessments.length}</span> of{' '}
-            <span className="font-medium">{totalCount}</span> assessments
-          </p>
-          {assessments.length !== totalCount && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setTypeFilter('all');
-                setStatusFilter('all');
-                setPriceFilter('all');
-                setSortBy('newest');
-              }}
-              className="text-xs"
-            >
-              Clear filters
-            </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(p => p + 1)}
+                  disabled={currentPage * ITEMS_PER_PAGE >= totalCount}
+                  className="h-9 gap-1.5 rounded-xl"
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
           )}
-        </div>
+        </section>
+      </main>
 
-        {/* Assessments View */}
-        {assessments.length > 0 ? (
-          viewMode === 'grid' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {assessments.map((assessment) => (
-                <AssessmentGridCard
-                  key={assessment.id}
-                  assessment={assessment}
-                  onDelete={() => {
-                    setAssessmentToDelete(assessment);
-                    setDeleteDialogOpen(true);
-                  }}
-                  onCopyLink={copyAssessmentLink}
-                  copiedId={copiedId}
-                  isSelected={selectedAssessments.has(assessment.id)}
-                  onToggleSelect={() => toggleSelectAssessment(assessment.id)}
-                  getTypeConfig={getTypeConfig}
-                  getStatusConfig={getStatusConfig}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {assessments.map((assessment) => (
-                <AssessmentListItem
-                  key={assessment.id}
-                  assessment={assessment}
-                  onDelete={() => {
-                    setAssessmentToDelete(assessment);
-                    setDeleteDialogOpen(true);
-                  }}
-                  onCopyLink={copyAssessmentLink}
-                  copiedId={copiedId}
-                  isSelected={selectedAssessments.has(assessment.id)}
-                  onToggleSelect={() => toggleSelectAssessment(assessment.id)}
-                  getTypeConfig={getTypeConfig}
-                  getStatusConfig={getStatusConfig}
-                />
-              ))}
-            </div>
-          )
-        ) : (
-          <EmptyState
-            searchQuery={searchQuery}
-            typeFilter={typeFilter}
-            statusFilter={statusFilter}
-            priceFilter={priceFilter}
-            onClearFilters={() => {
-              setSearchQuery('');
-              setTypeFilter('all');
-              setStatusFilter('all');
-              setPriceFilter('all');
-            }}
-          />
-        )}
-
-        {/* Pagination */}
-        {totalCount > ITEMS_PER_PAGE && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6 pt-4 border-t border-border/30">
-            <p className="text-sm text-muted-foreground">
-              Page {currentPage} of {Math.ceil(totalCount / ITEMS_PER_PAGE)}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="gap-1 rounded-xl"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage(p => p + 1)}
-                disabled={currentPage * ITEMS_PER_PAGE >= totalCount}
-                className="gap-1 rounded-xl"
-              >
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Delete Confirmation Dialog */}
+      {/* Delete confirmation */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
-              <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20">
+        <DialogContent className="max-w-md rounded-3xl border-border/50 bg-card/95 p-0 shadow-2xl backdrop-blur-2xl">
+          <div className="p-6 sm:p-7">
+            <DialogHeader>
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-500/20 bg-rose-500/10">
                 <AlertTriangle className="h-5 w-5 text-rose-500" />
               </div>
-              Delete Assessment
-            </DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete this assessment?
-            </DialogDescription>
-          </DialogHeader>
+              <DialogTitle className="text-xl font-bold">Delete assessment?</DialogTitle>
+              <DialogDescription className="pt-1 leading-6">
+                This action permanently removes the assessment and its associated rules/data.
+              </DialogDescription>
+            </DialogHeader>
 
-          <div className="space-y-4 py-4">
-            <div className="p-4 bg-muted/20 rounded-xl border border-border/40">
-              <p className="font-medium text-sm">{assessmentToDelete?.title}</p>
-              <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                <Badge className={cn('text-[10px] font-medium border-0', getTypeConfig(assessmentToDelete?.assessment_type || 'practice').color)}>
-                  {getTypeConfig(assessmentToDelete?.assessment_type || 'practice').emoji} {getTypeConfig(assessmentToDelete?.assessment_type || 'practice').label}
+            <div className="my-6 rounded-2xl border border-border/50 bg-muted/[0.18] p-4">
+              <p className="line-clamp-2 font-semibold">{assessmentToDelete?.title}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <Badge className={cn('rounded-full border px-2.5 py-1 text-[10px] font-medium', getTypeConfig(assessmentToDelete?.assessment_type || 'practice').color)}>
+                  {getTypeConfig(assessmentToDelete?.assessment_type || 'practice').emoji}{' '}
+                  {getTypeConfig(assessmentToDelete?.assessment_type || 'practice').label}
                 </Badge>
-                <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
                 <span>{assessmentToDelete?.question_count || 0} questions</span>
-                <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
+                <span className="h-1 w-1 rounded-full bg-muted-foreground/30" />
                 <span>{assessmentToDelete?.duration_minutes || 0} min</span>
               </div>
             </div>
+
             {assessmentToDelete?.attempt_count && assessmentToDelete.attempt_count > 0 ? (
-              <div className="bg-rose-500/10 p-4 rounded-xl border border-rose-500/20 text-sm text-rose-500 flex items-start gap-2.5">
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>
-                  This assessment has <strong>{assessmentToDelete.attempt_count}</strong> attempt(s).
-                  It cannot be deleted. Consider archiving it instead.
-                </span>
+              <div className="flex items-start gap-3 rounded-2xl border border-rose-500/20 bg-rose-500/[0.07] p-4 text-sm text-rose-500">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <p className="leading-5">
+                  This assessment has <strong>{assessmentToDelete.attempt_count}</strong> attempt(s), so it cannot be deleted. Consider archiving it instead.
+                </p>
               </div>
             ) : (
-              <div className="p-4 bg-muted/20 rounded-xl border border-border/40 text-sm text-muted-foreground">
-                <p>This action will:</p>
-                <ul className="list-disc list-inside mt-2 space-y-1 text-xs">
-                  <li>Permanently delete the assessment</li>
-                  <li>Remove all associated rules and data</li>
-                  <li>This action <strong className="text-rose-500">cannot be undone</strong></li>
-                </ul>
+              <div className="rounded-2xl border border-rose-500/15 bg-rose-500/[0.04] p-4 text-sm text-muted-foreground">
+                <p className="font-medium text-foreground">This cannot be undone.</p>
+                <p className="mt-1 text-xs leading-5">The assessment and its associated rules/data will be permanently removed.</p>
               </div>
             )}
-          </div>
 
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)} className="rounded-xl">
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDeleteAssessment}
-              disabled={isDeleting || (assessmentToDelete?.attempt_count || 0) > 0}
-              className="rounded-xl gap-2"
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-4 w-4" />
-                  Delete Assessment
-                </>
-              )}
-            </Button>
-          </DialogFooter>
+            <DialogFooter className="mt-6 gap-2 sm:justify-end">
+              <Button variant="outline" onClick={() => setDeleteDialogOpen(false)} className="rounded-xl">
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={handleDeleteAssessment}
+                disabled={isDeleting || (assessmentToDelete?.attempt_count || 0) > 0}
+                className="gap-2 rounded-xl"
+              >
+                {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                {isDeleting ? 'Deleting...' : 'Delete Assessment'}
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
@@ -1166,7 +1218,7 @@ function AdminAssessmentsContent() {
 }
 
 // =============================================
-// SUB-COMPONENTS
+// PREMIUM UI SUB-COMPONENTS
 // =============================================
 
 interface StatCardProps {
@@ -1178,26 +1230,57 @@ interface StatCardProps {
 
 function StatCard({ label, value, icon: Icon, color = 'primary' }: StatCardProps) {
   const colorClasses: Record<string, string> = {
-    primary: 'bg-primary/5 text-primary border-primary/20',
-    emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
-    amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
-    blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
-    purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
-    muted: 'bg-muted/10 text-muted-foreground border-border/20',
+    primary: 'bg-primary/10 text-primary ring-primary/10',
+    emerald: 'bg-emerald-500/10 text-emerald-500 ring-emerald-500/10',
+    amber: 'bg-amber-500/10 text-amber-500 ring-amber-500/10',
+    blue: 'bg-blue-500/10 text-blue-500 ring-blue-500/10',
+    purple: 'bg-purple-500/10 text-purple-500 ring-purple-500/10',
+    muted: 'bg-muted text-muted-foreground ring-border/20',
   };
 
   return (
-    <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+    <Card className="group relative overflow-hidden rounded-2xl border-border/50 bg-card/80 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-md">
       <div className="flex items-center gap-3">
-        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClasses[color])}>
-          <Icon className="h-4 w-4" />
+        <div className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1', colorClasses[color])}>
+          <Icon className="h-[18px] w-[18px]" />
         </div>
-        <div>
-          <p className="text-2xl font-bold">{value}</p>
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
+        <div className="min-w-0">
+          <p className="truncate text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
+          <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
         </div>
       </div>
     </Card>
+  );
+}
+
+interface MetricPanelProps {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: string | number;
+  detail: string;
+  color: 'blue' | 'emerald' | 'purple';
+}
+
+function MetricPanel({ icon: Icon, label, value, detail, color }: MetricPanelProps) {
+  const classes = {
+    blue: 'bg-blue-500/10 text-blue-500',
+    emerald: 'bg-emerald-500/10 text-emerald-500',
+    purple: 'bg-purple-500/10 text-purple-500',
+  };
+
+  return (
+    <div className="flex items-center justify-between rounded-2xl border border-border/50 bg-card/60 px-4 py-3.5 shadow-sm backdrop-blur-xl">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', classes[color])}>
+          <Icon className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
+          <p className="truncate text-sm font-semibold">{detail}</p>
+        </div>
+      </div>
+      <span className="ml-3 text-lg font-bold tracking-tight">{value}</span>
+    </div>
   );
 }
 
@@ -1224,126 +1307,158 @@ function AssessmentGridCard({
 }: AssessmentGridCardProps) {
   const typeConfig = getTypeConfig(assessment.assessment_type);
   const statusConfig = getStatusConfig(assessment.status);
+  const TypeIcon = typeConfig.icon;
+  const StatusIcon = statusConfig.icon;
+  const completionRate = assessment.attempt_count > 0
+    ? Math.min(100, Math.round((assessment.completed_count / assessment.attempt_count) * 100))
+    : 0;
 
   return (
     <Card className={cn(
-      "overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all group",
-      isSelected && "border-primary ring-2 ring-primary/20"
+      'group relative flex min-h-[330px] flex-col overflow-hidden rounded-2xl border-border/50 bg-card/80 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-lg',
+      isSelected && 'border-primary/60 bg-primary/[0.025] ring-2 ring-primary/10'
     )}>
-      <div className="p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge className={cn('text-[10px] font-medium border-0', typeConfig.color)}>
-                {typeConfig.emoji} {typeConfig.label}
-              </Badge>
-              <Badge className={statusConfig.className}>
-                <statusConfig.icon className="h-3 w-3 mr-1" />
-                {statusConfig.label}
-              </Badge>
-              {assessment.is_paid && assessment.price > 0 && (
-                <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
-                  <DollarSign className="h-3 w-3 mr-1" />
-                  {formatCurrency(assessment.price, assessment.currency)}
-                </Badge>
-              )}
-            </div>
-          </div>
-          <div className="flex items-center gap-0.5 shrink-0">
-            <input
-              type="checkbox"
-              checked={isSelected}
-              onChange={onToggleSelect}
-              className="rounded border-border/60"
-            />
-          </div>
+      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary/70 via-primary/20 to-transparent opacity-70" />
+
+      <div className="flex items-start justify-between gap-3 p-5 pb-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <Badge className={cn('rounded-full border px-2.5 py-1 text-[10px] font-semibold', typeConfig.color)}>
+            <TypeIcon className="mr-1 h-3 w-3" />
+            {typeConfig.label}
+          </Badge>
+          <Badge className={cn('rounded-full border px-2.5 py-1 text-[10px] font-semibold', statusConfig.className)}>
+            <StatusIcon className="mr-1 h-3 w-3" />
+            {statusConfig.label}
+          </Badge>
         </div>
 
-        <Link href={`/admin/academy/assessments/${assessment.id}`}>
-          <h3 className="font-medium mt-2 hover:text-primary transition-colors line-clamp-1">
+        <button
+          type="button"
+          onClick={onToggleSelect}
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all',
+            isSelected
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-border/60 bg-background/60 text-muted-foreground opacity-70 hover:border-primary/40 hover:opacity-100'
+          )}
+          aria-label={isSelected ? 'Deselect assessment' : 'Select assessment'}
+        >
+          {isSelected ? <Check className="h-4 w-4" /> : <span className="h-3 w-3 rounded border border-current" />}
+        </button>
+      </div>
+
+      <div className="min-w-0 flex-1 px-5">
+        <Link href={`/admin/academy/assessments/${assessment.id}`} className="block">
+          <h3 className="line-clamp-2 text-base font-bold leading-6 tracking-tight transition-colors group-hover:text-primary">
             {assessment.title}
           </h3>
         </Link>
 
-        {assessment.course_title && (
-          <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-            📚 {assessment.course_title}
-          </p>
+        {assessment.course_title ? (
+          <div className="mt-2 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted/70">
+              <BookOpen className="h-3 w-3" />
+            </div>
+            <span className="truncate">{assessment.course_title}</span>
+          </div>
+        ) : (
+          <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-muted/70">
+              <Target className="h-3 w-3" />
+            </div>
+            <span>Standalone assessment</span>
+          </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <FileText className="h-3 w-3" />
-            {assessment.question_count} Qs
-          </span>
-          <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-          <span className="flex items-center gap-1">
-            <Clock className="h-3 w-3" />
-            {assessment.duration_minutes}m
-          </span>
-          <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-          <span className="flex items-center gap-1">
-            <Target className="h-3 w-3" />
-            {assessment.passing_percentage}%
-          </span>
+        <div className="mt-5 grid grid-cols-3 divide-x divide-border/40 overflow-hidden rounded-xl border border-border/50 bg-muted/[0.18]">
+          <MiniMetric icon={FileText} value={assessment.question_count} label="Questions" />
+          <MiniMetric icon={Clock} value={`${assessment.duration_minutes}m`} label="Duration" />
+          <MiniMetric icon={Target} value={`${assessment.passing_percentage}%`} label="Pass mark" />
         </div>
 
-        <div className="flex items-center gap-3 mt-2 text-xs">
-          <div className="flex items-center gap-1">
-            <Users className="h-3 w-3 text-muted-foreground" />
-            <span>{assessment.attempt_count || 0}</span>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="mb-1.5 flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              <span>Engagement</span>
+              <span>{assessment.attempt_count || 0} attempts</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-primary/70 transition-all" style={{ width: `${completionRate}%` }} />
+            </div>
           </div>
-          {assessment.avg_score > 0 && (
-            <>
-              <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-              <div className="flex items-center gap-1">
-                <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                <span>{assessment.avg_score}%</span>
-              </div>
-            </>
-          )}
-          {assessment.pass_count > 0 && (
-            <>
-              <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-              <div className="flex items-center gap-1 text-emerald-500">
-                <CheckCircle className="h-3 w-3" />
-                <span>{assessment.pass_count} passed</span>
-              </div>
-            </>
-          )}
+          <div className="shrink-0 text-right">
+            <p className="text-sm font-bold">{assessment.avg_score || 0}%</p>
+            <p className="text-[10px] text-muted-foreground">avg. score</p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1 mt-3 pt-3 border-t border-border/30">
-          <Link href={`/admin/academy/assessments/${assessment.id}/edit`} className="flex-1">
-            <Button variant="ghost" size="sm" className="w-full gap-1 rounded-lg text-xs">
-              <Edit className="h-3.5 w-3.5" />
-              Edit
-            </Button>
-          </Link>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-primary"
-            onClick={() => onCopyLink(assessment.slug)}
-          >
-            {copiedId === assessment.slug ? (
-              <Check className="h-4 w-4 text-emerald-500" />
-            ) : (
-              <Copy className="h-4 w-4" />
-            )}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-rose-500"
-            onClick={onDelete}
-            disabled={assessment.attempt_count > 0}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/8 px-2 py-1 text-emerald-600 dark:text-emerald-400">
+            <CheckCircle className="h-3 w-3" />
+            {assessment.pass_count || 0} passed
+          </span>
+          {assessment.is_paid && assessment.price > 0 ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/8 px-2 py-1 font-medium text-amber-600 dark:text-amber-400">
+              <Crown className="h-3 w-3" />
+              {formatCurrency(assessment.price, assessment.currency)}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-muted-foreground">
+              <Sparkles className="h-3 w-3" />
+              Free
+            </span>
+          )}
         </div>
       </div>
+
+      <div className="mt-5 flex items-center gap-1 border-t border-border/40 bg-muted/[0.12] px-4 py-3">
+        <Link href={`/admin/academy/assessments/${assessment.id}/edit`} className="flex-1">
+          <Button variant="ghost" size="sm" className="h-9 w-full gap-1.5 rounded-lg text-xs font-semibold">
+            <Edit className="h-3.5 w-3.5" />
+            Edit
+          </Button>
+        </Link>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 rounded-lg text-muted-foreground hover:text-primary"
+                onClick={() => onCopyLink(assessment.slug)}
+              >
+                {copiedId === assessment.slug ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{copiedId === assessment.slug ? 'Copied' : 'Copy public link'}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 rounded-lg text-muted-foreground hover:text-rose-500 disabled:opacity-40"
+                onClick={onDelete}
+                disabled={assessment.attempt_count > 0}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{assessment.attempt_count > 0 ? 'Cannot delete: has attempts' : 'Delete assessment'}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </div>
     </Card>
+  );
+}
+
+function MiniMetric({ icon: Icon, value, label }: { icon: React.ComponentType<{ className?: string }>; value: string | number; label: string }) {
+  return (
+    <div className="min-w-0 px-2 py-2.5 text-center">
+      <Icon className="mx-auto mb-1 h-3.5 w-3.5 text-muted-foreground" />
+      <p className="truncate text-xs font-bold">{value}</p>
+      <p className="truncate text-[9px] uppercase tracking-wider text-muted-foreground">{label}</p>
+    </div>
   );
 }
 
@@ -1370,126 +1485,124 @@ function AssessmentListItem({
 }: AssessmentListItemProps) {
   const typeConfig = getTypeConfig(assessment.assessment_type);
   const statusConfig = getStatusConfig(assessment.status);
+  const TypeIcon = typeConfig.icon;
+  const StatusIcon = statusConfig.icon;
 
   return (
     <Card className={cn(
-      "p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all",
-      isSelected && "border-primary ring-2 ring-primary/20"
+      'overflow-hidden rounded-2xl border-border/50 bg-card/80 shadow-sm transition-all hover:border-primary/20 hover:shadow-md',
+      isSelected && 'border-primary/60 bg-primary/[0.025] ring-2 ring-primary/10'
     )}>
-      <div className="flex items-start gap-4">
-        <div className="flex items-center gap-2 pt-0.5">
-          <input
-            type="checkbox"
-            checked={isSelected}
-            onChange={onToggleSelect}
-            className="rounded border-border/60"
-          />
-        </div>
+      <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center">
+        <button
+          type="button"
+          onClick={onToggleSelect}
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all lg:self-start',
+            isSelected ? 'border-primary bg-primary text-primary-foreground' : 'border-border/60 text-muted-foreground hover:border-primary/40'
+          )}
+          aria-label={isSelected ? 'Deselect assessment' : 'Select assessment'}
+        >
+          {isSelected ? <Check className="h-4 w-4" /> : <span className="h-3 w-3 rounded border border-current" />}
+        </button>
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Badge className={cn('text-[10px] font-medium border-0', typeConfig.color)}>
-              {typeConfig.emoji} {typeConfig.label}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge className={cn('rounded-full border px-2.5 py-1 text-[10px] font-semibold', typeConfig.color)}>
+              <TypeIcon className="mr-1 h-3 w-3" />
+              {typeConfig.label}
             </Badge>
-            <Badge className={statusConfig.className}>
-              <statusConfig.icon className="h-3 w-3 mr-1" />
+            <Badge className={cn('rounded-full border px-2.5 py-1 text-[10px] font-semibold', statusConfig.className)}>
+              <StatusIcon className="mr-1 h-3 w-3" />
               {statusConfig.label}
             </Badge>
             {assessment.is_paid && assessment.price > 0 && (
-              <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
-                <DollarSign className="h-3 w-3 mr-1" />
+              <Badge className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                <Crown className="mr-1 h-3 w-3" />
                 {formatCurrency(assessment.price, assessment.currency)}
               </Badge>
             )}
           </div>
 
-          <Link href={`/admin/academy/assessments/${assessment.id}`}>
-            <h3 className="font-medium hover:text-primary transition-colors">
+          <Link href={`/admin/academy/assessments/${assessment.id}`} className="block">
+            <h3 className="mt-2 line-clamp-1 text-base font-bold tracking-tight transition-colors hover:text-primary">
               {assessment.title}
             </h3>
           </Link>
 
-          {assessment.course_title && (
-            <p className="text-xs text-muted-foreground">📚 {assessment.course_title}</p>
-          )}
+          <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <BookOpen className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{assessment.course_title || 'Standalone assessment'}</span>
+            <span className="hidden h-1 w-1 shrink-0 rounded-full bg-muted-foreground/30 sm:block" />
+            <span className="hidden shrink-0 sm:inline">Created {formatDate(assessment.created_at)}</span>
+          </div>
 
-          <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <FileText className="h-3.5 w-3.5" />
-              {assessment.question_count} questions
-            </span>
-            <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-            <span className="flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" />
-              {assessment.duration_minutes} min
-            </span>
-            <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-            <span className="flex items-center gap-1">
-              <Target className="h-3.5 w-3.5" />
-              {assessment.passing_percentage}% to pass
-            </span>
-            <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-            <span className="flex items-center gap-1">
-              <Users className="h-3.5 w-3.5" />
-              {assessment.attempt_count || 0} attempts
-            </span>
-            {assessment.avg_score > 0 && (
-              <>
-                <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-                <span className="flex items-center gap-1 text-amber-500">
-                  <Star className="h-3.5 w-3.5 fill-amber-500" />
-                  {assessment.avg_score}% avg
-                </span>
-              </>
-            )}
-            {assessment.pass_count > 0 && (
-              <>
-                <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-                <span className="flex items-center gap-1 text-emerald-500">
-                  <CheckCircle className="h-3.5 w-3.5" />
-                  {assessment.pass_count} passed
-                </span>
-              </>
-            )}
-            <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-            <span className="flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5" />
-              {formatDate(assessment.created_at)}
-            </span>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+            <MetaItem icon={FileText} value={`${assessment.question_count} questions`} />
+            <MetaItem icon={Clock} value={`${assessment.duration_minutes} min`} />
+            <MetaItem icon={Target} value={`${assessment.passing_percentage}% to pass`} />
+            <MetaItem icon={Users} value={`${assessment.attempt_count || 0} attempts`} />
+            <MetaItem icon={Star} value={`${assessment.avg_score || 0}% avg`} accent="amber" />
+            <MetaItem icon={CheckCircle} value={`${assessment.pass_count || 0} passed`} accent="emerald" />
           </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="grid grid-cols-3 gap-2 border-t border-border/40 pt-3 sm:max-w-xs lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+          <ListMetric label="Attempts" value={assessment.attempt_count || 0} />
+          <ListMetric label="Avg. score" value={`${assessment.avg_score || 0}%`} />
+          <ListMetric label="Passed" value={assessment.pass_count || 0} />
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1 border-t border-border/40 pt-3 lg:border-0 lg:pt-0">
           <Link href={`/admin/academy/assessments/${assessment.id}/edit`}>
-            <Button variant="ghost" size="sm" className="gap-1 rounded-lg text-xs h-8">
+            <Button variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl px-3">
               <Edit className="h-3.5 w-3.5" />
-              Edit
+              <span className="hidden sm:inline">Edit</span>
             </Button>
           </Link>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-primary"
-            onClick={() => onCopyLink(assessment.slug)}
-          >
-            {copiedId === assessment.slug ? (
-              <Check className="h-4 w-4 text-emerald-500" />
-            ) : (
-              <Copy className="h-4 w-4" />
-            )}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-rose-500"
-            onClick={onDelete}
-            disabled={assessment.attempt_count > 0}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl text-muted-foreground hover:text-primary" onClick={() => onCopyLink(assessment.slug)}>
+                  {copiedId === assessment.slug ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Copy public link</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl text-muted-foreground hover:text-rose-500 disabled:opacity-40" onClick={onDelete} disabled={assessment.attempt_count > 0}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{assessment.attempt_count > 0 ? 'Cannot delete: has attempts' : 'Delete assessment'}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </div>
     </Card>
+  );
+}
+
+function MetaItem({ icon: Icon, value, accent }: { icon: React.ComponentType<{ className?: string }>; value: string; accent?: 'amber' | 'emerald' }) {
+  return (
+    <span className={cn(
+      'inline-flex items-center gap-1',
+      accent === 'amber' && 'text-amber-500',
+      accent === 'emerald' && 'text-emerald-500'
+    )}>
+      <Icon className={cn('h-3.5 w-3.5', accent === 'amber' && 'fill-current')} />
+      {value}
+    </span>
+  );
+}
+
+function ListMetric({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-xl bg-muted/[0.18] px-3 py-2 text-center">
+      <p className="text-sm font-bold">{value}</p>
+      <p className="mt-0.5 text-[9px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+    </div>
   );
 }
 
@@ -1505,77 +1618,71 @@ function EmptyState({ searchQuery, typeFilter, statusFilter, priceFilter, onClea
   const hasFilters = searchQuery || typeFilter !== 'all' || statusFilter !== 'all' || priceFilter !== 'all';
 
   return (
-    <Card className="p-12 text-center bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-      <div className="flex flex-col items-center gap-4">
-        <div className="h-16 w-16 rounded-full bg-muted/20 flex items-center justify-center border border-border/30">
-          <Target className="h-8 w-8 text-muted-foreground/30" />
+    <div className="flex min-h-[430px] items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/[0.08] px-6 py-12">
+      <div className="max-w-md text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-border/50 bg-card shadow-sm">
+          {hasFilters ? <Search className="h-7 w-7 text-muted-foreground/50" /> : <Target className="h-7 w-7 text-primary/50" />}
         </div>
-        <div>
-          <h3 className="text-lg font-semibold">
-            {hasFilters ? 'No matching assessments' : 'No assessments yet'}
-          </h3>
-          <p className="text-sm text-muted-foreground max-w-sm">
-            {hasFilters
-              ? 'Try adjusting your search or filters to see more results'
-              : 'Create your first assessment to test students'}
-          </p>
-        </div>
-        {hasFilters ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onClearFilters}
-            className="rounded-xl mt-2"
-          >
-            Clear filters
-          </Button>
-        ) : (
-          <Link href="/admin/academy/assessments/new">
-            <Button className="rounded-xl gap-2">
-              <Plus className="h-4 w-4" />
-              Create Assessment
+        <h3 className="mt-5 text-lg font-bold tracking-tight">
+          {hasFilters ? 'No assessments found' : 'Your assessment library is empty'}
+        </h3>
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+          {hasFilters
+            ? 'No assessments match the current search and filters. Try broadening your criteria.'
+            : 'Create your first assessment to start evaluating learners and issuing certifications.'}
+        </p>
+        <div className="mt-5 flex items-center justify-center gap-2">
+          {hasFilters ? (
+            <Button variant="outline" size="sm" onClick={onClearFilters} className="gap-2 rounded-xl">
+              <FilterX className="h-4 w-4" />
+              Clear filters
             </Button>
-          </Link>
-        )}
+          ) : (
+            <Link href="/admin/academy/assessments/new">
+              <Button size="sm" className="gap-2 rounded-xl shadow-lg shadow-primary/20">
+                <Plus className="h-4 w-4" />
+                Create Assessment
+              </Button>
+            </Link>
+          )}
+        </div>
       </div>
-    </Card>
+    </div>
   );
 }
 
 function AdminAssessmentsSkeleton() {
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-6 max-w-7xl">
-        <div className="flex items-center justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-4 w-64" />
-          </div>
-          <div className="flex gap-2">
+      <main className="mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+        <div className="rounded-3xl border border-border/50 bg-card p-6">
+          <Skeleton className="h-5 w-40 rounded-full" />
+          <Skeleton className="mt-4 h-10 w-72 rounded-xl" />
+          <Skeleton className="mt-3 h-5 w-full max-w-2xl rounded-lg" />
+          <div className="mt-6 flex gap-2">
             <Skeleton className="h-10 w-24 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
+            <Skeleton className="h-10 w-36 rounded-xl" />
           </div>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 mt-6">
-          {[...Array(7)].map((_, i) => (
-            <Skeleton key={i} className="h-20 rounded-2xl" />
-          ))}
+
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+          {[...Array(7)].map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
         </div>
-        <div className="mt-6">
-          <div className="flex flex-col md:flex-row gap-4">
-            <Skeleton className="h-10 flex-1 rounded-xl" />
-            <Skeleton className="h-10 w-35 rounded-xl" />
-            <Skeleton className="h-10 w-35 rounded-xl" />
-            <Skeleton className="h-10 w-35 rounded-xl" />
-            <Skeleton className="h-10 w-35 rounded-xl" />
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-16 rounded-2xl" />)}
+        </div>
+
+        <div className="mt-5 overflow-hidden rounded-3xl border border-border/50 bg-card p-5">
+          <Skeleton className="h-11 w-full max-w-2xl rounded-xl" />
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 rounded-xl" />)}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-            {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-56 rounded-2xl" />
-            ))}
+          <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-[330px] rounded-2xl" />)}
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
@@ -1586,7 +1693,7 @@ function AdminAssessmentsSkeleton() {
 
 export default function AdminAssessmentsPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
       showReport={true}
       onError={(error) => {
