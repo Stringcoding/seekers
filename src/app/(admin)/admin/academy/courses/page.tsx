@@ -2223,87 +2223,75 @@ function AdminCoursesContent() {
                                   </Button>
                                 </DropdownMenuTrigger>
 
-                                <DropdownMenuContent align="end">
+                               <DropdownMenuContent align="end">
 
-                                  <DropdownMenuItem
-                                    asChild
-                                  >
-                                    <Link
-                                      href={`/admin/academy/courses/${course.id}/lessons`}
-                                      className="flex items-center w-full"
-                                    >
-                                      <ListIcon className="h-4 w-4 mr-2" />
-                                      Manage Lessons
-                                    </Link>
-                                  </DropdownMenuItem>
+  <DropdownMenuItem>
+    <Link
+      href={`/admin/academy/courses/${course.id}/lessons`}
+      className="flex items-center w-full"
+    >
+      <ListIcon className="h-4 w-4 mr-2" />
+      Manage Lessons
+    </Link>
+  </DropdownMenuItem>
 
-                                  <DropdownMenuItem
-                                    asChild
-                                  >
-                                    <Link
-                                      href={`/admin/academy/courses/${course.id}/exam`}
-                                      className="flex items-center w-full"
-                                    >
-                                      <Target className="h-4 w-4 mr-2" />
-                                      Manage Exams
-                                    </Link>
-                                  </DropdownMenuItem>
+  <DropdownMenuItem>
+    <Link
+      href={`/admin/academy/courses/${course.id}/exam`}
+      className="flex items-center w-full"
+    >
+      <Target className="h-4 w-4 mr-2" />
+      Manage Exams
+    </Link>
+  </DropdownMenuItem>
 
-                                  <DropdownMenuSeparator />
+  <DropdownMenuSeparator />
 
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      toggleFeatureCourse(
-                                        course.id,
-                                        course.is_featured
-                                      )
-                                    }
-                                  >
-                                    {course.is_featured ? (
-                                      <>
-                                        <X className="h-4 w-4 mr-2" />
-                                        Unfeature
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Crown className="h-4 w-4 mr-2 text-amber-500" />
-                                        Feature
-                                      </>
-                                    )}
-                                  </DropdownMenuItem>
+  <DropdownMenuItem
+    onClick={() =>
+      toggleFeatureCourse(
+        course.id,
+        course.is_featured
+      )
+    }
+  >
+    {course.is_featured ? (
+      <>
+        <X className="h-4 w-4 mr-2" />
+        Unfeature
+      </>
+    ) : (
+      <>
+        <Crown className="h-4 w-4 mr-2 text-amber-500" />
+        Feature
+      </>
+    )}
+  </DropdownMenuItem>
 
-                                  <DropdownMenuItem
-                                    asChild
-                                  >
-                                    <Link
-                                      href={`/admin/academy/courses/${course.id}/duplicate`}
-                                      className="flex items-center w-full"
-                                    >
-                                      <Copy className="h-4 w-4 mr-2" />
-                                      Duplicate
-                                    </Link>
-                                  </DropdownMenuItem>
+  <DropdownMenuItem>
+    <Link
+      href={`/admin/academy/courses/${course.id}/duplicate`}
+      className="flex items-center w-full"
+    >
+      <Copy className="h-4 w-4 mr-2" />
+      Duplicate
+    </Link>
+  </DropdownMenuItem>
 
-                                  <DropdownMenuSeparator />
+  <DropdownMenuSeparator />
 
-                                  <DropdownMenuItem
-                                    onClick={() => {
-                                      setCourseToDelete(
-                                        course
-                                      );
+  <DropdownMenuItem
+    onClick={() => {
+      setCourseToDelete(course);
+      setDeleteDialogOpen(true);
+    }}
+    className="text-rose-500 focus:text-rose-500"
+  >
+    <Trash2 className="h-4 w-4 mr-2" />
+    Archive
+  </DropdownMenuItem>
 
-                                      setDeleteDialogOpen(
-                                        true
-                                      );
-                                    }}
-                                    className="text-rose-500 focus:text-rose-500"
-                                  >
-                                    <Trash2 className="h-4 w-4 mr-2" />
-                                    Archive
-                                  </DropdownMenuItem>
-
-                                </DropdownMenuContent>
-
+</DropdownMenuContent>
                               </DropdownMenu>
 
                             </div>
