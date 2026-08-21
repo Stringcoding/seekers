@@ -322,6 +322,9 @@ function CompanyDetailContent() {
   const fetchCompany = useCallback(async () => {
     setIsLoading(true);
 
+    // ✅ Reset logo error when fetching new company
+    setLogoError(false);
+
     try {
       const {
         data: companyData,
@@ -1551,32 +1554,26 @@ function CompanyDetailContent() {
 
               <div className="flex items-start gap-4 sm:gap-6">
 
-                {/* LOGO */}
-
+                {/* LOGO - FIXED */}
                 <div className="relative flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-background shadow-lg">
-
-                  {company.logo_url &&
-                  !logoError ? (
-
+                  {company.logo_url && !logoError ? (
                     <Image
                       src={company.logo_url}
-                      alt={company.name}
-                      fill
-                      sizes="96px"
+                      alt={`${company.name} logo`}
+                      width={96}
+                      height={96}
                       className="object-contain p-2"
-                      onError={() =>
-                        setLogoError(true)
-                      }
+                      onError={() => {
+                        console.log('Logo failed to load:', company.logo_url);
+                        setLogoError(true);
+                      }}
+                      unoptimized
                     />
-
                   ) : (
-
                     <span className="text-3xl font-black text-primary">
-                      {company.name.charAt(0)}
+                      {company.name.charAt(0).toUpperCase()}
                     </span>
-
                   )}
-
                 </div>
 
 
