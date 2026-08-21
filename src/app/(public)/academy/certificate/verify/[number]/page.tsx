@@ -148,16 +148,28 @@ function VerificationStatus({
 }
 
 // =============================================
-// CERTIFICATE ARTWORK
+// CERTIFICATE ARTWORK - FIXED with props
 // =============================================
+
+interface CertificateArtworkProps {
+  certificate: Certificate;
+  isExpired: boolean;
+  isCopied: boolean;
+  copyUrl: () => void;
+  handleShare: () => void;
+  handleDownload: () => void;
+  isOwner: boolean;
+}
 
 function CertificateArtwork({
   certificate,
   isExpired,
-}: {
-  certificate: Certificate;
-  isExpired: boolean;
-}) {
+  isCopied,
+  copyUrl,
+  handleShare,
+  handleDownload,
+  isOwner,
+}: CertificateArtworkProps) {
   return (
     <Card
       className={cn(
@@ -612,7 +624,7 @@ function CertificateVerifyContent() {
           )
         `)
         .eq('certificate_number', number)
-        .single();
+        .maybeSingle();
 
       if (error || !data) {
         setIsValid(false);
@@ -930,10 +942,15 @@ function CertificateVerifyContent() {
             </div>
           </section>
 
-          {/* Certificate */}
+          {/* Certificate - FIXED: Passing all required props */}
           <CertificateArtwork
             certificate={certificate}
             isExpired={isExpired}
+            isCopied={isCopied}
+            copyUrl={copyUrl}
+            handleShare={handleShare}
+            handleDownload={handleDownload}
+            isOwner={isOwner}
           />
 
           {/* Credential information */}
