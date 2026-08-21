@@ -311,13 +311,9 @@ function AdminCoursesContent() {
     sortBy: 'newest',
   });
 
+    // ============================================
+  // FETCH DATA
   // ============================================
-  // FETCH DATA - Single effect with Promise.all
-  // ============================================
-  //
-  // IMPORTANT:
-  // The component already starts with isLoading = true
-  // so we don't need to set it again in the effect.
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -325,20 +321,22 @@ function AdminCoursesContent() {
     let cancelled = false;
 
     const fetchData = async () => {
+      setIsLoading(true);
+
       try {
-        // 1. Fetch courses
-        let query = supabase
+        // ========================================
+        // 1. FETCH COURSES
+        // ========================================
+
+        let coursesQuery = supabase
           .from('academy_courses')
-          .select(`
-            *,
-            academy_lessons(count),
-            academy_course_enrollments(count)
-          `, { count: 'exact' });
+          .select('*', { count: 'exact' });
 
         // Search
-        if (searchQuery) {
-          const queryText = searchQuery.toLowerCase();
-          query = query.or(
+        if (searchQuery.trim()) {
+          const queryText = searchQuery.trim();
+
+          coursesQuery = coursesQuery.or(
             `title.ilike.%${queryText}%,` +
             `short_description.ilike.%${queryText}%,` +
             `description.ilike.%${queryText}%,` +
@@ -346,104 +344,274 @@ function AdminCoursesContent() {
           );
         }
 
-        // Status filter
+        // Status
         if (statusFilter !== 'all') {
-          query = query.eq('status', statusFilter);
+          coursesQuery = coursesQuery.eq('status', statusFilter);
         }
 
-        // Difficulty filter
+        // Difficulty
         if (difficultyFilter !== 'all') {
-          query = query.eq('difficulty', difficultyFilter);
+          coursesQuery = coursesQuery.eq('difficulty', difficultyFilter);
         }
 
         // Sorting
         switch (sortBy) {
-          case 'newest':
-            query = query.order('created_at', { ascending: false });
-            break;
           case 'oldest':
-            query = query.order('created_at', { ascending: true });
+            coursesQuery = coursesQuery.order('created_at', {
+              ascending: true,
+            });
             break;
+
           case 'popular':
-            query = query.order('enrolled_count', { ascending: false });
+            coursesQuery = coursesQuery.order('enrolled_count', {
+              ascending: false,
+            });
             break;
+
           case 'rating':
-            query = query.order('rating', { ascending: false });
+            coursesQuery = coursesQuery.order('rating', {
+              ascending: false,
+            });
             break;
+
           case 'title':
-            query = query.order('title', { ascending: true });
+            coursesQuery = coursesQuery.order('title', {
+              ascending: true,
+            });
             break;
+
+          case 'newest':
           default:
-            query = query.order('created_at', { ascending: false });
+            coursesQuery = coursesQuery.order('created_at', {
+              ascending: false,
+            });
+            break;
         }
 
         // Pagination
         const from = (currentPage - 1) * ITEMS_PER_PAGE;
         const to = from + ITEMS_PER_PAGE - 1;
-        query = query.range(from, to);
 
-        // 2. Fetch stats
+        coursesQuery = coursesQuery.range(from, to);
+
+        // ========================================
+        // 2. FETCH STATS
+        // ========================================
+
         const statsQuery = supabase
           .from('academy_courses')
-          .select('status, is_featured, enrolled_count, rating, price, is_free');
+          .select(
+            'status, is_featured, enrolled_count, rating, price, is_free'
+          );
 
-        // 3. Get total lessons count
+        // ========================================
+        // 3. FETCH LESSONS
+        // ========================================
+
         const lessonsQuery = supabase
           .from('academy_lessons')
-          .select('*', { count: 'exact', head: true });
+          .select('id, course_id');
 
-        // Fetch all in parallel
+        // ========================================
+        // 4. FETCH ENROLLMENTS
+        // ========================================
+
+        const enrollmentsQuery = supabase
+          .from('academy_course_enrollments')
+          .select('id, course_id');
+
+        // ========================================
+        // RUN EVERYTHING IN PARALLEL
+        // ========================================
+
         const [
           coursesResult,
           statsResult,
-          lessonsResult
+          lessonsResult,
+          enrollmentsResult,
         ] = await Promise.all([
-          query,
+          coursesQuery,
           statsQuery,
-          lessonsQuery
+          lessonsQuery,
+          enrollmentsQuery,
         ]);
 
         if (cancelled) return;
 
         // ========================================
-        // PROCESS COURSES
+        // COURSES ERROR
         // ========================================
 
         if (coursesResult.error) {
-          console.error('Error fetching courses:', coursesResult.error);
-          addError('Failed to load courses');
-        } else {
-          const transformedCourses = coursesResult.data?.map((course: any) => ({
-            ...course,
-            lessons_count: course.academy_lessons?.[0]?.count || 0,
-            enrolled_count: course.academy_course_enrollments?.[0]?.count || 0,
-          })) || [];
+          console.error(
+            'Error fetching courses:',
+            coursesResult.error
+          );
 
-          setCourses(transformedCourses);
-          setTotalCount(coursesResult.count || 0);
+          addError(
+            `Failed to load courses: ${coursesResult.error.message}`
+          );
+
+          return;
         }
+
+        // ========================================
+        // LESSONS ERROR
+        // ========================================
+
+        if (lessonsResult.error) {
+          console.error(
+            'Error fetching lessons:',
+            lessonsResult.error
+          );
+
+          addError(
+            `Failed to load lesson data: ${lessonsResult.error.message}`
+          );
+
+          return;
+        }
+
+        // ========================================
+        // ENROLLMENTS ERROR
+        // ========================================
+
+        if (enrollmentsResult.error) {
+          console.error(
+            'Error fetching enrollments:',
+            enrollmentsResult.error
+          );
+
+          addError(
+            `Failed to load enrollment data: ${enrollmentsResult.error.message}`
+          );
+
+          return;
+        }
+
+        // ========================================
+        // BUILD LESSON COUNTS
+        // ========================================
+
+        const lessonCounts = new Map<string, number>();
+
+        for (const lesson of lessonsResult.data ?? []) {
+          if (!lesson.course_id) continue;
+
+          lessonCounts.set(
+            lesson.course_id,
+            (lessonCounts.get(lesson.course_id) ?? 0) + 1
+          );
+        }
+
+        // ========================================
+        // BUILD ENROLLMENT COUNTS
+        // ========================================
+
+        const enrollmentCounts = new Map<string, number>();
+
+        for (const enrollment of enrollmentsResult.data ?? []) {
+          if (!enrollment.course_id) continue;
+
+          enrollmentCounts.set(
+            enrollment.course_id,
+            (enrollmentCounts.get(enrollment.course_id) ?? 0) + 1
+          );
+        }
+
+        // ========================================
+        // TRANSFORM COURSES
+        // ========================================
+
+        const transformedCourses: Course[] = (
+          coursesResult.data ?? []
+        ).map((course: any) => ({
+          ...course,
+
+          lessons_count:
+            lessonCounts.get(course.id) ?? 0,
+
+          enrolled_count:
+            enrollmentCounts.get(course.id) ?? 0,
+
+          rating:
+            Number(course.rating ?? 0),
+
+          reviews_count:
+            Number(course.reviews_count ?? 0),
+
+          instructor:
+            course.instructor ?? null,
+
+          instructor_avatar:
+            course.instructor_avatar ?? null,
+        }));
+
+        setCourses(transformedCourses);
+        setTotalCount(coursesResult.count ?? 0);
 
         // ========================================
         // PROCESS STATS
         // ========================================
 
         if (statsResult.error) {
-          console.error('Error fetching stats:', statsResult.error);
+          console.error(
+            'Error fetching course stats:',
+            statsResult.error
+          );
         } else {
-          const data = statsResult.data || [];
+          const data = statsResult.data ?? [];
+
           const total = data.length;
-          const published = data.filter(c => c.status === 'published').length;
-          const draft = data.filter(c => c.status === 'draft').length;
-          const archived = data.filter(c => c.status === 'archived').length;
-          const featured = data.filter(c => c.is_featured).length;
-          const totalEnrollments = data.reduce((sum, c) => sum + (c.enrolled_count || 0), 0);
-          const avgRating = data
-            .filter(c => c.rating > 0)
-            .reduce((sum, c) => sum + c.rating, 0) / (data.filter(c => c.rating > 0).length || 1);
-          
+
+          const published = data.filter(
+            (course) => course.status === 'published'
+          ).length;
+
+          const draft = data.filter(
+            (course) => course.status === 'draft'
+          ).length;
+
+          const archived = data.filter(
+            (course) => course.status === 'archived'
+          ).length;
+
+          const featured = data.filter(
+            (course) => course.is_featured
+          ).length;
+
+          const totalEnrollments = Array.from(
+            enrollmentCounts.values()
+          ).reduce(
+            (sum, count) => sum + count,
+            0
+          );
+
+          const avgRatingValues = data
+            .map((course) => Number(course.rating ?? 0))
+            .filter((rating) => rating > 0);
+
+          const avgRating =
+            avgRatingValues.length > 0
+              ? avgRatingValues.reduce(
+                  (sum, rating) => sum + rating,
+                  0
+                ) / avgRatingValues.length
+              : 0;
+
           const totalRevenue = data
-            .filter(c => !c.is_free && c.price > 0)
-            .reduce((sum, c) => sum + (c.price * (c.enrolled_count || 0)), 0);
+            .filter(
+              (course) =>
+                !course.is_free &&
+                Number(course.price ?? 0) > 0
+            )
+            .reduce((sum, course) => {
+              return (
+                sum +
+                Number(course.price ?? 0) *
+                  Number(course.enrolled_count ?? 0)
+              );
+            }, 0);
 
           setStats({
             total,
@@ -452,16 +620,23 @@ function AdminCoursesContent() {
             archived,
             featured,
             total_enrollments: totalEnrollments,
-            total_lessons: lessonsResult.count || 0,
-            avg_rating: Math.round(avgRating * 10) / 10 || 0,
+            total_lessons: lessonsResult.data?.length ?? 0,
+            avg_rating:
+              Math.round(avgRating * 10) / 10,
             total_revenue: totalRevenue,
           });
         }
-
       } catch (error: any) {
         if (!cancelled) {
-          console.error('Error fetching data:', error);
-          addError('Failed to load data');
+          console.error(
+            'Error fetching academy courses:',
+            error
+          );
+
+          addError(
+            error?.message ||
+              'Failed to load academy courses'
+          );
         }
       } finally {
         if (!cancelled) {
@@ -475,7 +650,15 @@ function AdminCoursesContent() {
     return () => {
       cancelled = true;
     };
-  }, [isAdmin, addError, searchQuery, statusFilter, difficultyFilter, sortBy, currentPage]);
+  }, [
+    isAdmin,
+    addError,
+    searchQuery,
+    statusFilter,
+    difficultyFilter,
+    sortBy,
+    currentPage,
+  ]);
 
   // ============================================
   // RESET PAGE WHEN FILTERS CHANGE
