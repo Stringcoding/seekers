@@ -1062,6 +1062,9 @@ function FeaturedCourseCard({
   onEnroll: (id: string) => void;
   onContinue: (slug: string) => void;
 }) {
+  // ✅ Get the best available image
+  const imageUrl = course.cover_image_url || course.thumbnail_url || null;
+
   return (
     <Card className="group relative overflow-hidden border-border/40 bg-card/60 shadow-xl backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-2xl">
       <div className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/40 text-xs font-bold text-white backdrop-blur-md">
@@ -1069,9 +1072,9 @@ function FeaturedCourseCard({
       </div>
 
       <div className="relative h-52 overflow-hidden">
-        {course.cover_image_url ? (
+        {imageUrl ? (
           <Image
-            src={course.cover_image_url}
+            src={imageUrl}
             alt={course.title}
             fill
             className="object-cover transition-transform duration-700 group-hover:scale-105"
@@ -1467,7 +1470,7 @@ function CourseCard({
 }
 
 // ============================================================
-// GRID COURSE
+// GRID COURSE - ✅ FIXED IMAGE
 // ============================================================
 
 function GridCourseCard({
@@ -1480,6 +1483,9 @@ function GridCourseCard({
   onContinue,
 }: any) {
   const [shared, setShared] = useState(false);
+
+  // ✅ Get the best available image
+  const imageUrl = course.cover_image_url || course.thumbnail_url || null;
 
   const handleShare = async () => {
     try {
@@ -1510,13 +1516,14 @@ function GridCourseCard({
   return (
     <Card className="group overflow-hidden border-border/40 bg-card/60 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-2xl">
       <div className="relative h-52 overflow-hidden bg-gradient-to-br from-primary/10 via-background to-purple-500/10">
-        {course.cover_image_url ? (
+        {imageUrl ? (
           <Image
-            src={course.cover_image_url}
+            src={imageUrl}
             alt={course.title}
             fill
             className="object-cover transition-transform duration-700 group-hover:scale-105"
             sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+            unoptimized
           />
         ) : (
           <div className="flex h-full items-center justify-center">
@@ -1626,7 +1633,7 @@ function GridCourseCard({
 }
 
 // ============================================================
-// LIST COURSE
+// LIST COURSE - ✅ FIXED IMAGE
 // ============================================================
 
 function ListCourseCard({
@@ -1639,6 +1646,9 @@ function ListCourseCard({
   onContinue,
 }: any) {
   const [shared, setShared] = useState(false);
+
+  // ✅ Get the best available image
+  const imageUrl = course.cover_image_url || course.thumbnail_url || null;
 
   const handleShare = async () => {
     const url = `${window.location.origin}/academy/courses/${course.slug}`;
@@ -1667,13 +1677,14 @@ function ListCourseCard({
     <Card className="group overflow-hidden border-border/40 bg-card/60 shadow-sm backdrop-blur-xl transition-all hover:border-primary/25 hover:shadow-xl">
       <div className="flex flex-col md:flex-row">
         <div className="relative h-48 w-full shrink-0 overflow-hidden bg-muted md:h-auto md:w-72">
-          {course.cover_image_url ? (
+          {imageUrl ? (
             <Image
-              src={course.cover_image_url}
+              src={imageUrl}
               alt={course.title}
               fill
               className="object-cover transition-transform duration-700 group-hover:scale-105"
               sizes="288px"
+              unoptimized
             />
           ) : (
             <div className="flex h-full items-center justify-center">
