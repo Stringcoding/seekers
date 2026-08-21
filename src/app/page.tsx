@@ -2352,7 +2352,7 @@ try {
                 userCountryCode ===
                 'WW'
                   ? '/jobs/worldwide'
-                  : `/jobs/country/${userCountrySlug}`
+                  : `/jobs/${userCountrySlug}`
               }
               className="hidden items-center gap-1 text-xs font-bold text-primary sm:flex"
             >
