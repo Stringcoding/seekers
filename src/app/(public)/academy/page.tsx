@@ -1,3 +1,5 @@
+// src/app/(public)/academy/page.tsx
+
 'use client';
 
 import {
@@ -305,75 +307,72 @@ function AcademyContent() {
 
   const [studentCount, setStudentCount] = useState(0);
 
-  const fetchedRef = useRef(false);
-
   // ============================================================
-  // FETCH DATA
+  // FETCH DATA - ✅ FIXED
   // ============================================================
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      const { data: coursesData, error: coursesError } =
-        await supabase
-          .from('academy_courses')
-          .select(`
-            *,
-            academy_lessons(count),
-            academy_course_enrollments(count)
-          `)
-          .eq('status', 'published')
-          .order('is_featured', { ascending: false })
-          .order('created_at', { ascending: false });
+      // ✅ CORRECTED: Fetch courses with modules → lessons (not direct)
+      const { data: coursesData, error: coursesError } = await supabase
+        .from('academy_courses')
+        .select(`
+          *,
+          academy_modules(
+            id,
+            academy_lessons(count)
+          ),
+          academy_course_enrollments(count)
+        `)
+        .eq('status', 'published')
+        .order('is_featured', { ascending: false })
+        .order('created_at', { ascending: false });
 
       if (coursesError) throw coursesError;
 
-      const transformedCourses: Course[] =
-        (coursesData || []).map((course: any) => ({
+      // ✅ CORRECTED: Calculate lessons_count by summing across modules
+      const transformedCourses: Course[] = (coursesData || []).map((course: any) => {
+        const lessonsCount = course.academy_modules?.reduce(
+          (total: number, module: any) => {
+            return total + (module.academy_lessons?.[0]?.count || 0);
+          },
+          0,
+        ) || 0;
+
+        return {
           ...course,
-          lessons_count:
-            course.academy_lessons?.[0]?.count || 0,
-          enrolled_count:
-            course.academy_course_enrollments?.[0]?.count || 0,
+          lessons_count: lessonsCount,
+          enrolled_count: course.academy_course_enrollments?.[0]?.count || 0,
           rating: Number(course.rating || 0),
           reviews_count: Number(course.reviews_count || 0),
           views: Number(course.views || 0),
           price: Number(course.price || 0),
-          estimated_duration: Number(
-            course.estimated_duration || 0,
-          ),
-          lemon_squeezy_variant_id:
-            course.lemon_squeezy_variant_id || null,
-          lemon_squeezy_product_id:
-            course.lemon_squeezy_product_id || null,
-        }));
+          estimated_duration: Number(course.estimated_duration || 0),
+          lemon_squeezy_variant_id: course.lemon_squeezy_variant_id || null,
+          lemon_squeezy_product_id: course.lemon_squeezy_product_id || null,
+        };
+      });
 
       setCourses(transformedCourses);
 
+      // Calculate stats
       const total = transformedCourses.length;
       const paid = transformedCourses.filter(
         (course) => !course.is_free && course.price > 0,
       ).length;
-
       const free = total - paid;
-
       const featured = transformedCourses.filter(
         (course) => course.is_featured,
       ).length;
 
-      setStats({
-        total,
-        free,
-        paid,
-        featured,
-      });
+      setStats({ total, free, paid, featured });
 
+      // Category counts
       const categoryMap = new Map<string, number>();
-
       transformedCourses.forEach((course) => {
         if (!course.category) return;
-
         categoryMap.set(
           course.category,
           (categoryMap.get(course.category) || 0) + 1,
@@ -382,13 +381,11 @@ function AcademyContent() {
 
       setCategories(
         Array.from(categoryMap.entries()).map(
-          ([name, count]) => ({
-            name,
-            count,
-          }),
+          ([name, count]) => ({ name, count }),
         ),
       );
 
+      // Student count
       const { count: totalStudents } = await supabase
         .from('academy_course_enrollments')
         .select('user_id', {
@@ -398,32 +395,25 @@ function AcademyContent() {
 
       setStudentCount(totalStudents || 0);
 
+      // User enrollments
       if (!user) {
         setEnrollments([]);
         setUserProgress([]);
         return;
       }
 
-      const {
-        data: enrollmentsData,
-        error: enrollmentsError,
-      } = await supabase
-        .from('academy_course_enrollments')
-        .select('*')
-        .eq('user_id', user.id);
+      const { data: enrollmentsData, error: enrollmentsError } =
+        await supabase
+          .from('academy_course_enrollments')
+          .select('*')
+          .eq('user_id', user.id);
 
       if (enrollmentsError) throw enrollmentsError;
 
       setEnrollments(enrollmentsData || []);
 
       const progressData: UserProgress[] = [];
-
       for (const enrollment of enrollmentsData || []) {
-        /*
-         * Keep the existing progress structure.
-         * The actual course/module relationship can be expanded
-         * here if your schema exposes course_id through modules.
-         */
         progressData.push({
           course_id: enrollment.course_id,
           progress: enrollment.progress || 0,
@@ -442,16 +432,9 @@ function AcademyContent() {
     }
   }, [supabase, user, addError]);
 
+  // ✅ CLEANER useEffect (no fetchedRef workaround needed)
   useEffect(() => {
-    if (fetchedRef.current) return;
-
-    fetchedRef.current = true;
-
-    const timer = window.setTimeout(() => {
-      fetchData();
-    }, 0);
-
-    return () => window.clearTimeout(timer);
+    fetchData();
   }, [fetchData]);
 
   // ============================================================
@@ -461,9 +444,7 @@ function AcademyContent() {
   const handleEnroll = async (courseId: string) => {
     if (!user) {
       addError('Please sign in to enroll in courses.');
-
       router.push('/sign-in?redirect=/academy');
-
       return;
     }
 
@@ -478,17 +459,13 @@ function AcademyContent() {
     );
 
     if (existingEnrollment) {
-      router.push(
-        `/academy/courses/${course.slug}/learn`,
-      );
-
+      router.push(`/academy/courses/${course.slug}/learn`);
       return;
     }
 
     if (!course.is_free && course.price > 0) {
       setSelectedCourseId(courseId);
       setShowEnrollDialog(true);
-
       return;
     }
 
@@ -502,7 +479,6 @@ function AcademyContent() {
 
     try {
       const expiresAt = new Date();
-
       expiresAt.setDate(expiresAt.getDate() + 90);
 
       const { error } = await supabase
@@ -520,15 +496,9 @@ function AcademyContent() {
 
       if (error) throw error;
 
-      addSuccess(
-        `You're enrolled in "${course.title}"!`,
-      );
-
+      addSuccess(`You're enrolled in "${course.title}"!`);
       await fetchData();
-
-      router.push(
-        `/academy/courses/${course.slug}/learn`,
-      );
+      router.push(`/academy/courses/${course.slug}/learn`);
     } catch (error) {
       console.error('Enrollment error:', error);
       addError('Failed to enroll in this course.');
@@ -560,45 +530,32 @@ function AcademyContent() {
         );
       }
 
-      const response = await fetch(
-        '/api/academy/checkout',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            resourceType: 'course',
-            resourceId: course.id,
-            variantId:
-              course.lemon_squeezy_variant_id,
-          }),
+      const response = await fetch('/api/academy/checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
         },
-      );
+        body: JSON.stringify({
+          resourceType: 'course',
+          resourceId: course.id,
+          variantId: course.lemon_squeezy_variant_id,
+        }),
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.error || 'Failed to create checkout.',
-        );
+        throw new Error(data.error || 'Failed to create checkout.');
       }
 
       if (!data.checkoutUrl) {
-        throw new Error(
-          'No checkout URL was returned.',
-        );
+        throw new Error('No checkout URL was returned.');
       }
 
       window.location.href = data.checkoutUrl;
     } catch (error: any) {
       console.error('Checkout error:', error);
-
-      addError(
-        error?.message ||
-          'Failed to start secure checkout.',
-      );
-
+      addError(error?.message || 'Failed to start secure checkout.');
       setIsProcessingPayment(false);
       setShowEnrollDialog(true);
     }
@@ -616,66 +573,48 @@ function AcademyContent() {
     if (query) {
       result = result.filter((course) => {
         return (
-          course.title
-            .toLowerCase()
-            .includes(query) ||
-          course.short_description
-            ?.toLowerCase()
-            .includes(query) ||
-          course.description
-            ?.toLowerCase()
-            .includes(query) ||
-          course.category
-            ?.toLowerCase()
-            .includes(query)
+          course.title.toLowerCase().includes(query) ||
+          course.short_description?.toLowerCase().includes(query) ||
+          course.description?.toLowerCase().includes(query) ||
+          course.category?.toLowerCase().includes(query)
         );
       });
     }
 
     if (selectedCategory !== 'all') {
       result = result.filter(
-        (course) =>
-          course.category === selectedCategory,
+        (course) => course.category === selectedCategory,
       );
     }
 
     if (selectedDifficulty !== 'all') {
       result = result.filter(
-        (course) =>
-          course.difficulty === selectedDifficulty,
+        (course) => course.difficulty === selectedDifficulty,
       );
     }
 
     switch (sortBy) {
       case 'popular':
         result.sort(
-          (a, b) =>
-            (b.enrolled_count || 0) -
-            (a.enrolled_count || 0),
+          (a, b) => (b.enrolled_count || 0) - (a.enrolled_count || 0),
         );
         break;
 
       case 'highest_rated':
         result.sort(
-          (a, b) =>
-            (b.rating || 0) -
-            (a.rating || 0),
+          (a, b) => (b.rating || 0) - (a.rating || 0),
         );
         break;
 
       case 'price_low':
         result.sort(
-          (a, b) =>
-            (a.price || 0) -
-            (b.price || 0),
+          (a, b) => (a.price || 0) - (b.price || 0),
         );
         break;
 
       case 'price_high':
         result.sort(
-          (a, b) =>
-            (b.price || 0) -
-            (a.price || 0),
+          (a, b) => (b.price || 0) - (a.price || 0),
         );
         break;
 
@@ -706,21 +645,17 @@ function AcademyContent() {
     enrollments.some(
       (enrollment) =>
         enrollment.course_id === courseId &&
-        ['active', 'completed'].includes(
-          enrollment.status,
-        ),
+        ['active', 'completed'].includes(enrollment.status),
     );
 
   const getEnrollmentStatus = (courseId: string) =>
     enrollments.find(
-      (enrollment) =>
-        enrollment.course_id === courseId,
+      (enrollment) => enrollment.course_id === courseId,
     )?.status || null;
 
   const getCourseProgress = (courseId: string) =>
     userProgress.find(
-      (progress) =>
-        progress.course_id === courseId,
+      (progress) => progress.course_id === courseId,
     )?.progress || 0;
 
   const getDaysRemaining = (courseId: string) => {
@@ -728,9 +663,7 @@ function AcademyContent() {
       (item) => item.course_id === courseId,
     );
 
-    return calculateDaysRemaining(
-      enrollment?.expires_at || null,
-    );
+    return calculateDaysRemaining(enrollment?.expires_at || null);
   };
 
   // ============================================================
@@ -750,9 +683,7 @@ function AcademyContent() {
       {/* Ambient background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute left-1/2 top-[-120px] h-[520px] w-[760px] -translate-x-1/2 rounded-full bg-primary/[0.07] blur-[130px]" />
-
         <div className="absolute right-[-160px] top-[30%] h-[420px] w-[420px] rounded-full bg-purple-500/[0.05] blur-[120px]" />
-
         <div className="absolute bottom-[10%] left-[-160px] h-[420px] w-[420px] rounded-full bg-sky-500/[0.05] blur-[120px]" />
       </div>
 
@@ -772,16 +703,12 @@ function AcademyContent() {
         <FeaturedSection
           courses={featuredCourses}
           isEnrolled={isEnrolled}
-          getEnrollmentStatus={
-            getEnrollmentStatus
-          }
+          getEnrollmentStatus={getEnrollmentStatus}
           getProgress={getCourseProgress}
           getDaysRemaining={getDaysRemaining}
           onEnroll={handleEnroll}
           onContinue={(slug) =>
-            router.push(
-              `/academy/courses/${slug}/learn`,
-            )
+            router.push(`/academy/courses/${slug}/learn`)
           }
         />
       )}
@@ -793,9 +720,7 @@ function AcademyContent() {
           selectedCategory={selectedCategory}
           onCategoryChange={setSelectedCategory}
           selectedDifficulty={selectedDifficulty}
-          onDifficultyChange={
-            setSelectedDifficulty
-          }
+          onDifficultyChange={setSelectedDifficulty}
           sortBy={sortBy}
           onSortChange={setSortBy}
           showFilters={showFilters}
@@ -820,8 +745,7 @@ function AcademyContent() {
               </h2>
 
               <p className="mt-1 text-sm text-muted-foreground">
-                Learn practical AI skills built for
-                real-world opportunities.
+                Learn practical AI skills built for real-world opportunities.
               </p>
             </div>
 
@@ -845,23 +769,13 @@ function AcademyContent() {
                 <CourseCard
                   key={course.id}
                   course={course}
-                  isEnrolled={isEnrolled(
-                    course.id,
-                  )}
-                  enrollmentStatus={getEnrollmentStatus(
-                    course.id,
-                  )}
-                  progress={getCourseProgress(
-                    course.id,
-                  )}
-                  daysRemaining={getDaysRemaining(
-                    course.id,
-                  )}
+                  isEnrolled={isEnrolled(course.id)}
+                  enrollmentStatus={getEnrollmentStatus(course.id)}
+                  progress={getCourseProgress(course.id)}
+                  daysRemaining={getDaysRemaining(course.id)}
                   onEnroll={handleEnroll}
                   onContinue={(slug) =>
-                    router.push(
-                      `/academy/courses/${slug}/learn`,
-                    )
+                    router.push(`/academy/courses/${slug}/learn`)
                   }
                   viewMode={viewMode}
                 />
@@ -871,9 +785,7 @@ function AcademyContent() {
             <EmptyState
               searchQuery={searchQuery}
               selectedCategory={selectedCategory}
-              selectedDifficulty={
-                selectedDifficulty
-              }
+              selectedDifficulty={selectedDifficulty}
               onClearFilters={() => {
                 setSearchQuery('');
                 setSelectedCategory('all');
@@ -942,10 +854,7 @@ function AcademyHero({
           </h1>
 
           <p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
-            Master AI training, prompt engineering,
-            data annotation, AI safety and more through
-            practical courses designed for the future of
-            work.
+            Master AI training, prompt engineering, data annotation, AI safety and more through practical courses designed for the future of work.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -981,11 +890,7 @@ function AcademyHero({
 
             <HeroMetric
               icon={Users}
-              value={
-                studentCount > 0
-                  ? `${studentCount}+`
-                  : '15K+'
-              }
+              value={studentCount > 0 ? `${studentCount}+` : '15K+'}
               label="Learners"
             />
 
@@ -1039,14 +944,8 @@ function HeroMetric({
   return (
     <div className="flex flex-col items-center justify-center border-b border-border/30 px-4 py-5 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0">
       <Icon className="mb-2 h-4 w-4 text-primary" />
-
-      <span className="text-xl font-black tracking-tight">
-        {value}
-      </span>
-
-      <span className="mt-0.5 text-xs text-muted-foreground">
-        {label}
-      </span>
+      <span className="text-xl font-black tracking-tight">{value}</span>
+      <span className="mt-0.5 text-xs text-muted-foreground">{label}</span>
     </div>
   );
 }
@@ -1067,13 +966,8 @@ function HeroFeature({
       </div>
 
       <div>
-        <p className="text-sm font-semibold">
-          {title}
-        </p>
-
-        <p className="text-xs text-muted-foreground">
-          {description}
-        </p>
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="text-xs text-muted-foreground">{description}</p>
       </div>
     </div>
   );
@@ -1137,13 +1031,9 @@ function FeaturedSection({
             course={course}
             rank={index + 1}
             enrolled={isEnrolled(course.id)}
-            enrollmentStatus={getEnrollmentStatus(
-              course.id,
-            )}
+            enrollmentStatus={getEnrollmentStatus(course.id)}
             progress={getProgress(course.id)}
-            daysRemaining={getDaysRemaining(
-              course.id,
-            )}
+            daysRemaining={getDaysRemaining(course.id)}
             onEnroll={onEnroll}
             onContinue={onContinue}
           />
@@ -1212,9 +1102,7 @@ function FeaturedCourseCard({
       </div>
 
       <div className="p-5">
-        <Link
-          href={`/academy/courses/${course.slug}`}
-        >
+        <Link href={`/academy/courses/${course.slug}`}>
           <h3 className="line-clamp-2 text-lg font-bold transition-colors group-hover:text-primary">
             {course.title}
           </h3>
@@ -1303,9 +1191,7 @@ function AcademyFilters({
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              onClick={() =>
-                onToggleFilters(!showFilters)
-              }
+              onClick={() => onToggleFilters(!showFilters)}
               className={cn(
                 'h-11 rounded-xl border-border/50 bg-card/50 gap-2',
                 showFilters &&
@@ -1335,9 +1221,7 @@ function AcademyFilters({
             <div className="hidden items-center gap-1 rounded-xl border border-border/50 bg-card/50 p-1 sm:flex">
               <button
                 type="button"
-                onClick={() =>
-                  onViewModeChange('grid')
-                }
+                onClick={() => onViewModeChange('grid')}
                 className={cn(
                   'rounded-lg p-2 transition-all',
                   viewMode === 'grid'
@@ -1350,9 +1234,7 @@ function AcademyFilters({
 
               <button
                 type="button"
-                onClick={() =>
-                  onViewModeChange('list')
-                }
+                onClick={() => onViewModeChange('list')}
                 className={cn(
                   'rounded-lg p-2 transition-all',
                   viewMode === 'list'
@@ -1382,36 +1264,30 @@ function AcademyFilters({
               </p>
 
               <div className="flex flex-wrap gap-2">
-                {DIFFICULTY_LEVELS.map(
-                  (difficulty) => (
-                    <button
-                      key={difficulty.value}
-                      type="button"
-                      onClick={() =>
-                        onDifficultyChange(
-                          difficulty.value,
-                        )
-                      }
-                      className={cn(
-                        'rounded-full border px-3.5 py-2 text-xs font-medium transition-all',
-                        selectedDifficulty ===
-                          difficulty.value
-                          ? 'border-primary bg-primary text-primary-foreground shadow-md shadow-primary/15'
-                          : 'border-border/50 bg-background/40 text-muted-foreground hover:border-primary/30 hover:text-foreground',
-                      )}
-                    >
-                      {difficulty.label}
-                    </button>
-                  ),
-                )}
+                {DIFFICULTY_LEVELS.map((difficulty) => (
+                  <button
+                    key={difficulty.value}
+                    type="button"
+                    onClick={() =>
+                      onDifficultyChange(difficulty.value)
+                    }
+                    className={cn(
+                      'rounded-full border px-3.5 py-2 text-xs font-medium transition-all',
+                      selectedDifficulty === difficulty.value
+                        ? 'border-primary bg-primary text-primary-foreground shadow-md shadow-primary/15'
+                        : 'border-border/50 bg-background/40 text-muted-foreground hover:border-primary/30 hover:text-foreground',
+                    )}
+                  >
+                    {difficulty.label}
+                  </button>
+                ))}
               </div>
             </div>
 
             {activeFilters > 0 && (
               <div className="flex flex-wrap items-center gap-2 border-t border-border/30 pt-4">
                 <span className="text-xs text-muted-foreground">
-                  {filteredCount} of {totalCourses}{' '}
-                  courses
+                  {filteredCount} of {totalCourses} courses
                 </span>
 
                 <span className="hidden h-4 w-px bg-border sm:block" />
@@ -1419,30 +1295,21 @@ function AcademyFilters({
                 {selectedCategory !== 'all' && (
                   <FilterChip
                     label={selectedCategory}
-                    onRemove={() =>
-                      onCategoryChange('all')
-                    }
+                    onRemove={() => onCategoryChange('all')}
                   />
                 )}
 
-                {selectedDifficulty !==
-                  'all' && (
+                {selectedDifficulty !== 'all' && (
                   <FilterChip
-                    label={getDifficultyLabel(
-                      selectedDifficulty,
-                    )}
-                    onRemove={() =>
-                      onDifficultyChange('all')
-                    }
+                    label={getDifficultyLabel(selectedDifficulty)}
+                    onRemove={() => onDifficultyChange('all')}
                   />
                 )}
 
                 {searchQuery && (
                   <FilterChip
                     label={`"${searchQuery}"`}
-                    onRemove={() =>
-                      onSearchChange('')
-                    }
+                    onRemove={() => onSearchChange('')}
                   />
                 )}
 
@@ -1502,9 +1369,7 @@ function FilterGroup({
                   : 'border-border/50 bg-background/40 text-muted-foreground hover:border-primary/30 hover:text-foreground',
               )}
             >
-              {Icon && (
-                <Icon className="h-3.5 w-3.5" />
-              )}
+              {Icon && <Icon className="h-3.5 w-3.5" />}
 
               {item.label}
 
@@ -1623,8 +1488,7 @@ function GridCourseCard({
       if (navigator.share) {
         await navigator.share({
           title: course.title,
-          text:
-            course.short_description ||
+          text: course.short_description ||
             course.description ||
             '',
           url,
@@ -1680,8 +1544,7 @@ function GridCourseCard({
           {isEnrolled && (
             <Badge className="border-0 bg-emerald-500 text-white shadow-lg">
               <CheckCircle2 className="mr-1 h-3 w-3" />
-              {enrollmentStatus ===
-              'completed'
+              {enrollmentStatus === 'completed'
                 ? 'Completed'
                 : 'Enrolled'}
             </Badge>
@@ -1695,22 +1558,17 @@ function GridCourseCard({
         <Badge
           className={cn(
             'absolute bottom-3 right-3 border text-[10px] shadow-lg backdrop-blur-md',
-            getDifficultyClass(
-              course.difficulty,
-            ),
+            getDifficultyClass(course.difficulty),
           )}
         >
-          {getDifficultyLabel(
-            course.difficulty,
-          )}
+          {getDifficultyLabel(course.difficulty)}
         </Badge>
       </div>
 
       <div className="p-5">
         <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
           <span className="font-medium text-foreground/70">
-            {course.category ||
-              'AI Academy'}
+            {course.category || 'AI Academy'}
           </span>
 
           <span className="h-1 w-1 rounded-full bg-muted-foreground/30" />
@@ -1732,9 +1590,7 @@ function GridCourseCard({
           )}
         </div>
 
-        <Link
-          href={`/academy/courses/${course.slug}`}
-        >
+        <Link href={`/academy/courses/${course.slug}`}>
           <h3 className="line-clamp-2 min-h-[3.5rem] text-lg font-bold tracking-tight transition-colors group-hover:text-primary">
             {course.title}
           </h3>
@@ -1843,8 +1699,7 @@ function ListCourseCard({
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="font-semibold text-primary">
-                {course.category ||
-                  'AI Academy'}
+                {course.category || 'AI Academy'}
               </span>
 
               <span className="h-1 w-1 rounded-full bg-border" />
@@ -1852,20 +1707,14 @@ function ListCourseCard({
               <span
                 className={cn(
                   'rounded-full border px-2 py-0.5',
-                  getDifficultyClass(
-                    course.difficulty,
-                  ),
+                  getDifficultyClass(course.difficulty),
                 )}
               >
-                {getDifficultyLabel(
-                  course.difficulty,
-                )}
+                {getDifficultyLabel(course.difficulty)}
               </span>
             </div>
 
-            <Link
-              href={`/academy/courses/${course.slug}`}
-            >
+            <Link href={`/academy/courses/${course.slug}`}>
               <h3 className="mt-2 text-xl font-bold tracking-tight transition-colors group-hover:text-primary">
                 {course.title}
               </h3>
@@ -1893,9 +1742,7 @@ function ListCourseCard({
             <CourseAction
               course={course}
               enrolled={isEnrolled}
-              enrollmentStatus={
-                enrollmentStatus
-              }
+              enrollmentStatus={enrollmentStatus}
               onEnroll={onEnroll}
               onContinue={onContinue}
               onShare={handleShare}
@@ -1965,10 +1812,7 @@ function PriceBadge({
     >
       {course.is_free
         ? 'Free'
-        : formatCurrency(
-            course.price,
-            course.currency,
-          )}
+        : formatCurrency(course.price, course.currency)}
     </Badge>
   );
 }
@@ -2034,9 +1878,7 @@ function CourseAction({
     <div className="mt-4 flex items-center gap-2">
       {enrolled ? (
         <Button
-          onClick={() =>
-            onContinue(course.slug)
-          }
+          onClick={() => onContinue(course.slug)}
           className={cn(
             'flex-1 rounded-xl font-semibold shadow-lg shadow-primary/15',
             compact ? 'h-9' : 'h-10',
@@ -2083,9 +1925,7 @@ function CourseAction({
           onClick={onShare}
           className={cn(
             'shrink-0 rounded-xl border-border/50',
-            compact
-              ? 'h-9 w-9'
-              : 'h-10 w-10',
+            compact ? 'h-9 w-9' : 'h-10 w-10',
           )}
         >
           {shared ? (
@@ -2184,8 +2024,7 @@ function EnrollDialog({
             </DialogTitle>
 
             <DialogDescription>
-              Get full access and start building
-              practical AI skills.
+              Get full access and start building practical AI skills.
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -2194,9 +2033,7 @@ function EnrollDialog({
           <div className="rounded-2xl border border-border/40 bg-muted/20 p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="font-bold">
-                  {course.title}
-                </p>
+                <p className="font-bold">{course.title}</p>
 
                 <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                   {course.short_description ||
@@ -2212,9 +2049,7 @@ function EnrollDialog({
                 variant="outline"
                 className="rounded-full"
               >
-                {getDifficultyLabel(
-                  course.difficulty,
-                )}
+                {getDifficultyLabel(course.difficulty)}
               </Badge>
 
               <Badge
@@ -2222,9 +2057,7 @@ function EnrollDialog({
                 className="rounded-full"
               >
                 <Clock className="mr-1 h-3 w-3" />
-                {course.estimated_duration ||
-                  0}{' '}
-                min
+                {course.estimated_duration || 0} min
               </Badge>
 
               <Badge
@@ -2232,8 +2065,7 @@ function EnrollDialog({
                 className="rounded-full"
               >
                 <BookOpen className="mr-1 h-3 w-3" />
-                {course.lessons_count || 0}{' '}
-                lessons
+                {course.lessons_count || 0} lessons
               </Badge>
             </div>
           </div>
@@ -2278,9 +2110,7 @@ function EnrollDialog({
         <DialogFooter className="border-t border-border/40 bg-muted/[0.12] px-6 py-5">
           <Button
             variant="outline"
-            onClick={() =>
-              onOpenChange(false)
-            }
+            onClick={() => onOpenChange(false)}
             disabled={isProcessing}
             className="rounded-xl"
           >
@@ -2320,9 +2150,7 @@ function Benefit({
   return (
     <div className="flex items-center gap-2.5 rounded-xl border border-border/30 bg-background/30 p-3">
       <Icon className="h-4 w-4 shrink-0 text-emerald-500" />
-      <span className="text-xs font-medium">
-        {text}
-      </span>
+      <span className="text-xs font-medium">{text}</span>
     </div>
   );
 }
@@ -2391,10 +2219,7 @@ export default function AcademyPage() {
       variant="hero"
       showReport
       onError={(error) => {
-        console.error(
-          'Academy page error:',
-          error,
-        );
+        console.error('Academy page error:', error);
       }}
       onReset={() => {
         window.location.reload();
