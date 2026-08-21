@@ -11,19 +11,18 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
-  Brain,
+  ArrowLeft,
+  BookOpen,
+  Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  CheckCircle2,
-  XCircle,
   Clock3,
-  BookOpen,
   Info,
   RefreshCw,
-  ArrowLeft,
-  Trophy,
-  Target,
   SkipForward,
+  Trophy,
+  XCircle,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -113,28 +112,6 @@ interface PracticeAnswer {
    CONSTANTS
 ========================================================= */
 
-const QUESTION_TYPES: Array<{
-  value: SelectedType;
-  label: string;
-}> = [
-  {
-    value: 'all',
-    label: 'All Types',
-  },
-  {
-    value: 'multiple_choice',
-    label: 'Multiple Choice',
-  },
-  {
-    value: 'true_false',
-    label: 'True / False',
-  },
-  {
-    value: 'image_based',
-    label: 'Image Based',
-  },
-];
-
 const QUESTION_COUNTS = [5, 10, 15, 20, 25, 30] as const;
 
 const DIFFICULTY_CONFIG: Record<
@@ -149,25 +126,25 @@ const DIFFICULTY_CONFIG: Record<
     label: 'Easy',
     emoji: '🌱',
     className:
-      'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+      'border-emerald-500/20 bg-emerald-500/10 text-emerald-600',
   },
   medium: {
     label: 'Medium',
     emoji: '🌿',
     className:
-      'bg-amber-500/10 text-amber-600 border-amber-500/20',
+      'border-amber-500/20 bg-amber-500/10 text-amber-600',
   },
   hard: {
     label: 'Hard',
     emoji: '🚀',
     className:
-      'bg-rose-500/10 text-rose-600 border-rose-500/20',
+      'border-rose-500/20 bg-rose-500/10 text-rose-600',
   },
   expert: {
     label: 'Expert',
     emoji: '🏆',
     className:
-      'bg-purple-500/10 text-purple-600 border-purple-500/20',
+      'border-purple-500/20 bg-purple-500/10 text-purple-600',
   },
 };
 
@@ -184,7 +161,7 @@ const QUESTION_TYPE_CONFIG: Record<
   },
   true_false: {
     label: 'True / False',
-    emoji: '✅',
+    emoji: '✓',
   },
   image_based: {
     label: 'Image Based',
@@ -199,8 +176,14 @@ const QUESTION_TYPE_CONFIG: Record<
 function shuffleArray<T>(items: T[]): T[] {
   const shuffled = [...items];
 
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const randomIndex = Math.floor(Math.random() * (index + 1));
+  for (
+    let index = shuffled.length - 1;
+    index > 0;
+    index -= 1
+  ) {
+    const randomIndex = Math.floor(
+      Math.random() * (index + 1),
+    );
 
     [shuffled[index], shuffled[randomIndex]] = [
       shuffled[randomIndex],
@@ -227,7 +210,7 @@ function formatMinutes(minutes: number): string {
 }
 
 /* =========================================================
-   MAIN PRACTICE CONTENT
+   PRACTICE CONTENT
 ========================================================= */
 
 function PracticeContent() {
@@ -237,12 +220,10 @@ function PracticeContent() {
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
 
-  /*
-   * Keep the Supabase browser client stable.
-   * Creating it directly on every render can make callbacks/effects
-   * unnecessarily unstable.
-   */
-  const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(
+    () => createClient(),
+    [],
+  );
 
   const courseSlug =
     typeof params?.courseSlug === 'string'
@@ -250,17 +231,22 @@ function PracticeContent() {
       : '';
 
   /* -------------------------------------------------------
-     Course / question state
+     COURSE / QUESTIONS
   ------------------------------------------------------- */
 
-  const [course, setCourse] = useState<Course | null>(null);
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const [course, setCourse] =
+    useState<Course | null>(null);
+
+  const [questions, setQuestions] =
+    useState<Question[]>([]);
 
   /* -------------------------------------------------------
-     Practice state
+     PRACTICE STATE
   ------------------------------------------------------- */
 
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] =
+    useState(0);
+
   const [answers, setAnswers] = useState<
     Record<string, PracticeAnswer>
   >({});
@@ -271,50 +257,47 @@ function PracticeContent() {
   const [correctAnswerId, setCorrectAnswerId] =
     useState<string | null>(null);
 
-  const [isAnswered, setIsAnswered] = useState(false);
+  const [isAnswered, setIsAnswered] =
+    useState(false);
+
   const [showExplanation, setShowExplanation] =
     useState(false);
 
   /* -------------------------------------------------------
-     Session state
+     SESSION
   ------------------------------------------------------- */
 
   const [session, setSession] =
     useState<PracticeSession | null>(null);
 
   /* -------------------------------------------------------
-     UI state
+     UI
   ------------------------------------------------------- */
 
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] =
+    useState(true);
+
   const [isSubmitting, setIsSubmitting] =
     useState(false);
-  const [showResults, setShowResults] = useState(false);
 
-  const [selectedType, setSelectedType] =
-    useState<SelectedType>('all');
+  const [showResults, setShowResults] =
+    useState(false);
 
   const [questionCount, setQuestionCount] =
     useState<number>(10);
 
-  /*
-   * IMPORTANT:
-   *
-   * Do NOT do:
-   *
-   * useRef(Date.now())
-   *
-   * React 19's purity rule rejects Date.now() during render.
-   *
-   * We initialize the ref inside useEffect instead.
-   */
-  const startTimeRef = useRef<number | null>(null);
+  /* -------------------------------------------------------
+     TIMER
+  ------------------------------------------------------- */
+
+  const startTimeRef =
+    useRef<number | null>(null);
 
   const [elapsedMinutes, setElapsedMinutes] =
     useState(0);
 
   /* -------------------------------------------------------
-     Request / lifecycle refs
+     REQUEST / FINISH REFS
   ------------------------------------------------------- */
 
   const requestIdRef = useRef(0);
@@ -328,13 +311,16 @@ function PracticeContent() {
     startTimeRef.current = Date.now();
 
     const intervalId = window.setInterval(() => {
-      const startedAt = startTimeRef.current;
+      const startedAt =
+        startTimeRef.current;
 
       if (startedAt === null) {
         return;
       }
 
-      const elapsedMs = Date.now() - startedAt;
+      const elapsedMs =
+        Date.now() - startedAt;
+
       const minutes = Math.floor(
         elapsedMs / 60_000,
       );
@@ -354,315 +340,324 @@ function PracticeContent() {
   const currentQuestion =
     questions[currentIndex] ?? null;
 
-  const totalQuestions = questions.length;
+  const totalQuestions =
+    questions.length;
 
-  const answeredCount = Object.keys(answers).length;
+  const answeredCount =
+    Object.keys(answers).length;
 
   const progress =
     totalQuestions > 0
       ? Math.round(
-          (answeredCount / totalQuestions) * 100,
+          (answeredCount /
+            totalQuestions) *
+            100,
         )
       : 0;
 
-  const correctCount = Object.values(answers).filter(
-    (answer) => answer.is_correct === true,
-  ).length;
+  const correctCount =
+    Object.values(answers).filter(
+      (answer) =>
+        answer.is_correct === true,
+    ).length;
 
-  const incorrectCount = Object.values(answers).filter(
-    (answer) => answer.is_correct === false,
-  ).length;
+  const incorrectCount =
+    Object.values(answers).filter(
+      (answer) =>
+        answer.is_correct === false,
+    ).length;
 
-  const skippedCount = Object.values(answers).filter(
-    (answer) =>
-      answer.selected_option_id === null,
-  ).length;
+  const skippedCount =
+    Object.values(answers).filter(
+      (answer) =>
+        answer.selected_option_id ===
+        null,
+    ).length;
 
   const score =
     totalQuestions > 0
       ? Math.round(
-          (correctCount / totalQuestions) * 100,
+          (correctCount /
+            totalQuestions) *
+            100,
         )
       : 0;
-
-  /* =======================================================
-     RESET CURRENT QUESTION
-  ======================================================= */
-
-  const resetCurrentQuestionState = useCallback(
-    (question: Question | null) => {
-      if (!question) {
-        setSelectedOption(null);
-        setCorrectAnswerId(null);
-        setIsAnswered(false);
-        setShowExplanation(false);
-        return;
-      }
-
-      const previousAnswer = answers[question.id];
-
-      setSelectedOption(
-        previousAnswer?.selected_option_id ?? null,
-      );
-
-      setIsAnswered(
-        previousAnswer !== undefined &&
-          previousAnswer.selected_option_id !== null,
-      );
-
-      setShowExplanation(
-        previousAnswer !== undefined &&
-          previousAnswer.is_correct !== null,
-      );
-
-      setCorrectAnswerId(null);
-    },
-    [answers],
-  );
 
   /* =======================================================
      LOAD PRACTICE
   ======================================================= */
 
-  const loadPractice = useCallback(async () => {
-    if (!courseSlug) {
-      return;
-    }
-
-    const requestId = ++requestIdRef.current;
-
-    setIsLoading(true);
-    setShowResults(false);
-    setQuestions([]);
-    setCourse(null);
-    setSession(null);
-    setAnswers({});
-    setCurrentIndex(0);
-    setSelectedOption(null);
-    setCorrectAnswerId(null);
-    setIsAnswered(false);
-    setShowExplanation(false);
-
-    try {
-      /* ---------------------------------------------------
-         1. Fetch course
-      --------------------------------------------------- */
-
-      const {
-        data: courseData,
-        error: courseError,
-      } = await supabase
-        .from('academy_courses')
-        .select(
-          `
-            id,
-            title,
-            slug,
-            difficulty,
-            is_free,
-            category
-          `,
-        )
-        .eq('slug', courseSlug)
-        .eq('status', 'published')
-        .maybeSingle();
-
-      if (requestId !== requestIdRef.current) {
+  const loadPractice = useCallback(
+    async () => {
+      if (!courseSlug) {
         return;
       }
 
-      if (courseError) {
-        throw courseError;
-      }
+      const requestId =
+        ++requestIdRef.current;
 
-      if (!courseData) {
-        addError('Course not found.');
+      setIsLoading(true);
+      setShowResults(false);
+      setQuestions([]);
+      setCourse(null);
+      setSession(null);
+      setAnswers({});
+      setCurrentIndex(0);
+      setSelectedOption(null);
+      setCorrectAnswerId(null);
+      setIsAnswered(false);
+      setShowExplanation(false);
 
-        router.push('/academy/courses');
+      try {
+        /* -------------------------------------------------
+           COURSE
+        ------------------------------------------------- */
 
-        return;
-      }
-
-      setCourse(courseData as Course);
-
-      /* ---------------------------------------------------
-         2. Fetch published questions
-      --------------------------------------------------- */
-
-      let questionQuery = supabase
-        .from('academy_exam_questions')
-        .select(
-          `
-            id,
-            question_text,
-            question_type,
-            difficulty,
-            points,
-            explanation,
-            image_url,
-            academy_question_options (
-              id,
-              option_key,
-              option_text,
-              display_order
-            )
-          `,
-        )
-        .eq('course_id', courseData.id)
-        .eq('status', 'published');
-
-      if (selectedType !== 'all') {
-        questionQuery = questionQuery.eq(
-          'question_type',
-          selectedType,
-        );
-      }
-
-      const {
-        data: questionData,
-        error: questionError,
-      } = await questionQuery.order('created_at', {
-        ascending: false,
-      });
-
-      if (requestId !== requestIdRef.current) {
-        return;
-      }
-
-      if (questionError) {
-        throw questionError;
-      }
-
-      const normalizedQuestions: Question[] = (
-        questionData ?? []
-      ).map((question) => ({
-        id: question.id,
-        question_text: question.question_text,
-        question_type:
-          question.question_type as QuestionType,
-        difficulty:
-          question.difficulty as QuestionDifficulty,
-        points: question.points,
-        explanation: question.explanation,
-        image_url: question.image_url,
-        options: (
-          question.academy_question_options ?? []
-        )
-          .map((option) => ({
-            id: option.id,
-            option_key: option.option_key,
-            option_text: option.option_text,
-            display_order: option.display_order,
-          }))
-          .sort(
-            (a, b) =>
-              a.display_order - b.display_order,
-          ),
-      }));
-
-      const selectedQuestions = shuffleArray(
-        normalizedQuestions,
-      ).slice(
-        0,
-        Math.min(
-          questionCount,
-          normalizedQuestions.length,
-        ),
-      );
-
-      setQuestions(selectedQuestions);
-
-      /* ---------------------------------------------------
-         3. Start practice session
-      --------------------------------------------------- */
-
-      if (user && selectedQuestions.length > 0) {
         const {
-          data: sessionData,
-          error: sessionError,
+          data: courseData,
+          error: courseError,
         } = await supabase
-          .from('academy_practice_sessions')
-          .insert({
-            user_id: user.id,
-            course_id: courseData.id,
-            question_count:
-              selectedQuestions.length,
-            started_at: new Date().toISOString(),
-          })
+          .from('academy_courses')
           .select(
             `
               id,
-              user_id,
-              course_id,
-              module_id,
-              question_count,
-              correct_count,
-              incorrect_count,
-              skipped_count,
-              score,
-              started_at,
-              completed_at
+              title,
+              slug,
+              difficulty,
+              is_free,
+              category
             `,
           )
-          .single();
+          .eq('slug', courseSlug)
+          .eq('status', 'published')
+          .maybeSingle();
 
         if (
-          requestId !== requestIdRef.current
+          requestId !==
+          requestIdRef.current
         ) {
           return;
         }
 
-        if (sessionError) {
-          console.error(
-            'Failed to create practice session:',
-            sessionError,
+        if (courseError) {
+          throw courseError;
+        }
+
+        if (!courseData) {
+          addError(
+            'Course not found.',
           );
 
-          /*
-           * The questions can still be used even if
-           * session creation fails.
-           */
-        } else if (sessionData) {
-          setSession(
-            sessionData as PracticeSession,
+          router.push(
+            '/academy/courses',
+          );
+
+          return;
+        }
+
+        setCourse(
+          courseData as Course,
+        );
+
+        /* -------------------------------------------------
+           QUESTIONS
+        ------------------------------------------------- */
+
+        const {
+          data: questionData,
+          error: questionError,
+        } = await supabase
+          .from('academy_exam_questions')
+          .select(
+            `
+              id,
+              question_text,
+              question_type,
+              difficulty,
+              points,
+              explanation,
+              image_url,
+              academy_question_options (
+                id,
+                option_key,
+                option_text,
+                display_order
+              )
+            `,
+          )
+          .eq(
+            'course_id',
+            courseData.id,
+          )
+          .eq(
+            'status',
+            'published',
+          )
+          .order('created_at', {
+            ascending: false,
+          });
+
+        if (
+          requestId !==
+          requestIdRef.current
+        ) {
+          return;
+        }
+
+        if (questionError) {
+          throw questionError;
+        }
+
+        const normalizedQuestions: Question[] =
+          (questionData ?? []).map(
+            (question) => ({
+              id: question.id,
+              question_text:
+                question.question_text,
+              question_type:
+                question.question_type as QuestionType,
+              difficulty:
+                question.difficulty as QuestionDifficulty,
+              points: question.points,
+              explanation:
+                question.explanation,
+              image_url:
+                question.image_url,
+              options: (
+                question.academy_question_options ??
+                []
+              )
+                .map((option) => ({
+                  id: option.id,
+                  option_key:
+                    option.option_key,
+                  option_text:
+                    option.option_text,
+                  display_order:
+                    option.display_order,
+                }))
+                .sort(
+                  (a, b) =>
+                    a.display_order -
+                    b.display_order,
+                ),
+            }),
+          );
+
+        const selectedQuestions =
+          shuffleArray(
+            normalizedQuestions,
+          ).slice(
+            0,
+            Math.min(
+              questionCount,
+              normalizedQuestions.length,
+            ),
+          );
+
+        setQuestions(
+          selectedQuestions,
+        );
+
+        /* -------------------------------------------------
+           SESSION
+        ------------------------------------------------- */
+
+        if (
+          user &&
+          selectedQuestions.length > 0
+        ) {
+          const {
+            data: sessionData,
+            error: sessionError,
+          } = await supabase
+            .from(
+              'academy_practice_sessions',
+            )
+            .insert({
+              user_id: user.id,
+              course_id:
+                courseData.id,
+              question_count:
+                selectedQuestions.length,
+              started_at:
+                new Date().toISOString(),
+            })
+            .select(
+              `
+                id,
+                user_id,
+                course_id,
+                module_id,
+                question_count,
+                correct_count,
+                incorrect_count,
+                skipped_count,
+                score,
+                started_at,
+                completed_at
+              `,
+            )
+            .single();
+
+          if (
+            requestId !==
+            requestIdRef.current
+          ) {
+            return;
+          }
+
+          if (sessionError) {
+            console.error(
+              'Failed to create practice session:',
+              sessionError,
+            );
+          } else if (sessionData) {
+            setSession(
+              sessionData as PracticeSession,
+            );
+          }
+        }
+
+        startTimeRef.current =
+          Date.now();
+
+        setElapsedMinutes(0);
+      } catch (error) {
+        console.error(
+          'Failed to load practice:',
+          error,
+        );
+
+        if (
+          requestId ===
+          requestIdRef.current
+        ) {
+          addError(
+            'Unable to load practice questions. Please try again.',
           );
         }
+      } finally {
+        if (
+          requestId ===
+          requestIdRef.current
+        ) {
+          setIsLoading(false);
+        }
       }
-
-      /*
-       * Start timer from the actual practice load.
-       * This happens inside an async callback, never during render.
-       */
-      startTimeRef.current = Date.now();
-      setElapsedMinutes(0);
-    } catch (error) {
-      console.error(
-        'Failed to load practice:',
-        error,
-      );
-
-      if (requestId === requestIdRef.current) {
-        addError(
-          'Unable to load practice questions. Please try again.',
-        );
-      }
-    } finally {
-      if (requestId === requestIdRef.current) {
-        setIsLoading(false);
-      }
-    }
-  }, [
-    addError,
-    courseSlug,
-    questionCount,
-    router,
-    selectedType,
-    supabase,
-    user,
-  ]);
+    },
+    [
+      addError,
+      courseSlug,
+      questionCount,
+      router,
+      supabase,
+      user,
+    ],
+  );
 
   /* =======================================================
-     INITIAL / FILTER LOAD - ✅ FIXED with setTimeout
+     INITIAL LOAD
   ======================================================= */
 
   useEffect(() => {
@@ -680,47 +675,69 @@ function PracticeContent() {
      SELECT OPTION
   ======================================================= */
 
-  const handleSelectOption = useCallback(
-    (optionId: string) => {
-      if (isAnswered || isSubmitting) {
-        return;
-      }
+  const handleSelectOption =
+    useCallback(
+      (optionId: string) => {
+        if (
+          isAnswered ||
+          isSubmitting
+        ) {
+          return;
+        }
 
-      setSelectedOption(optionId);
-    },
-    [isAnswered, isSubmitting],
-  );
+        setSelectedOption(
+          optionId,
+        );
+      },
+      [
+        isAnswered,
+        isSubmitting,
+      ],
+    );
 
   /* =======================================================
-     LOAD CORRECT ANSWER
+     GET CORRECT ANSWER
   ======================================================= */
 
-  const getCorrectAnswer = useCallback(
-    async (questionId: string) => {
-      const {
-        data,
-        error,
-      } = await supabase
-        .from('academy_question_answers')
-        .select('correct_option_id')
-        .eq('question_id', questionId)
-        .maybeSingle();
+  const getCorrectAnswer =
+    useCallback(
+      async (
+        questionId: string,
+      ) => {
+        const {
+          data,
+          error,
+        } = await supabase
+          .from(
+            'academy_question_answers',
+          )
+          .select(
+            'correct_option_id',
+          )
+          .eq(
+            'question_id',
+            questionId,
+          )
+          .maybeSingle();
 
-      if (error) {
-        throw error;
-      }
+        if (error) {
+          throw error;
+        }
 
-      return data?.correct_option_id ?? null;
-    },
-    [supabase],
-  );
+        return (
+          data?.correct_option_id ??
+          null
+        );
+      },
+      [supabase],
+    );
 
   /* =======================================================
      SUBMIT ANSWER
   ======================================================= */
 
-  const handleSubmitAnswer = useCallback(
-    async () => {
+  const handleSubmitAnswer =
+    useCallback(async () => {
       if (
         !currentQuestion ||
         !selectedOption ||
@@ -733,19 +750,6 @@ function PracticeContent() {
       setIsSubmitting(true);
 
       try {
-        /*
-         * IMPORTANT:
-         *
-         * Your current V2 RLS design protects
-         * academy_question_answers from students.
-         *
-         * This direct query therefore requires either:
-         *
-         * 1. a suitable RLS/RPC implementation, or
-         * 2. a server-side grading endpoint.
-         *
-         * See note after the code.
-         */
         const correctId =
           await getCorrectAnswer(
             currentQuestion.id,
@@ -753,28 +757,35 @@ function PracticeContent() {
 
         const isCorrect =
           correctId !== null &&
-          correctId === selectedOption;
+          correctId ===
+            selectedOption;
 
-        const answer: PracticeAnswer = {
-          question_id: currentQuestion.id,
-          selected_option_id: selectedOption,
-          is_correct: isCorrect,
-          answered_at:
-            new Date().toISOString(),
-        };
+        const answer: PracticeAnswer =
+          {
+            question_id:
+              currentQuestion.id,
+            selected_option_id:
+              selectedOption,
+            is_correct:
+              isCorrect,
+            answered_at:
+              new Date().toISOString(),
+          };
 
-        setCorrectAnswerId(correctId);
-        setAnswers((previous) => ({
-          ...previous,
-          [currentQuestion.id]: answer,
-        }));
+        setCorrectAnswerId(
+          correctId,
+        );
+
+        setAnswers(
+          (previous) => ({
+            ...previous,
+            [currentQuestion.id]:
+              answer,
+          }),
+        );
 
         setIsAnswered(true);
         setShowExplanation(true);
-
-        /* -----------------------------------------------
-           Update session statistics
-        ------------------------------------------------ */
 
         if (session) {
           const newCorrectCount =
@@ -799,7 +810,10 @@ function PracticeContent() {
               'academy_practice_sessions',
             )
             .update(updates)
-            .eq('id', session.id);
+            .eq(
+              'id',
+              session.id,
+            );
 
           if (updateError) {
             console.error(
@@ -808,13 +822,14 @@ function PracticeContent() {
             );
           }
 
-          setSession((previous) =>
-            previous
-              ? {
-                  ...previous,
-                  ...updates,
-                }
-              : previous,
+          setSession(
+            (previous) =>
+              previous
+                ? {
+                    ...previous,
+                    ...updates,
+                  }
+                : previous,
           );
         }
       } catch (error) {
@@ -829,8 +844,7 @@ function PracticeContent() {
       } finally {
         setIsSubmitting(false);
       }
-    },
-    [
+    }, [
       addError,
       correctCount,
       currentQuestion,
@@ -841,15 +855,14 @@ function PracticeContent() {
       selectedOption,
       session,
       supabase,
-    ],
-  );
+    ]);
 
   /* =======================================================
-     SAVE SKIPPED QUESTION
+     SKIP
   ======================================================= */
 
-  const handleSkipQuestion = useCallback(
-    async () => {
+  const handleSkipQuestion =
+    useCallback(async () => {
       if (
         !currentQuestion ||
         isAnswered ||
@@ -858,34 +871,42 @@ function PracticeContent() {
         return;
       }
 
-      const answer: PracticeAnswer = {
-        question_id: currentQuestion.id,
-        selected_option_id: null,
-        is_correct: null,
-        answered_at:
-          new Date().toISOString(),
-      };
+      const answer: PracticeAnswer =
+        {
+          question_id:
+            currentQuestion.id,
+          selected_option_id:
+            null,
+          is_correct: null,
+          answered_at:
+            new Date().toISOString(),
+        };
 
-      setAnswers((previous) => ({
-        ...previous,
-        [currentQuestion.id]: answer,
-      }));
+      setAnswers(
+        (previous) => ({
+          ...previous,
+          [currentQuestion.id]:
+            answer,
+        }),
+      );
 
       if (session) {
         const newSkippedCount =
           skippedCount + 1;
 
-        const {
-          error,
-        } = await supabase
-          .from(
-            'academy_practice_sessions',
-          )
-          .update({
-            skipped_count:
-              newSkippedCount,
-          })
-          .eq('id', session.id);
+        const { error } =
+          await supabase
+            .from(
+              'academy_practice_sessions',
+            )
+            .update({
+              skipped_count:
+                newSkippedCount,
+            })
+            .eq(
+              'id',
+              session.id,
+            );
 
         if (error) {
           console.error(
@@ -894,14 +915,15 @@ function PracticeContent() {
           );
         }
 
-        setSession((previous) =>
-          previous
-            ? {
-                ...previous,
-                skipped_count:
-                  newSkippedCount,
-              }
-            : previous,
+        setSession(
+          (previous) =>
+            previous
+              ? {
+                  ...previous,
+                  skipped_count:
+                    newSkippedCount,
+                }
+              : previous,
         );
       }
 
@@ -909,18 +931,21 @@ function PracticeContent() {
         currentIndex <
         totalQuestions - 1
       ) {
+        const nextIndex =
+          currentIndex + 1;
+
         setCurrentIndex(
-          (index) => index + 1,
+          nextIndex,
         );
+
+        setSelectedOption(null);
+        setCorrectAnswerId(null);
+        setIsAnswered(false);
+        setShowExplanation(false);
       } else {
-        /*
-         * The final skipped question is already included
-         * in local answers before the results screen.
-         */
         setShowResults(true);
       }
-    },
-    [
+    }, [
       currentIndex,
       currentQuestion,
       isAnswered,
@@ -929,86 +954,36 @@ function PracticeContent() {
       skippedCount,
       supabase,
       totalQuestions,
-    ],
-  );
+    ]);
 
   /* =======================================================
-     NEXT QUESTION
+     NEXT
   ======================================================= */
 
-  const handleNext = useCallback(() => {
-    if (
-      currentIndex >=
-      totalQuestions - 1
-    ) {
-      setShowResults(true);
-      return;
-    }
-
-    const nextIndex =
-      currentIndex + 1;
-
-    setCurrentIndex(nextIndex);
-
-    const nextQuestion =
-      questions[nextIndex];
-
-    const previousAnswer =
-      nextQuestion
-        ? answers[nextQuestion.id]
-        : undefined;
-
-    setSelectedOption(
-      previousAnswer?.selected_option_id ??
-        null,
-    );
-
-    setIsAnswered(
-      Boolean(
-        previousAnswer &&
-          previousAnswer.selected_option_id,
-      ),
-    );
-
-    setShowExplanation(
-      Boolean(
-        previousAnswer &&
-          previousAnswer.is_correct !== null,
-      ),
-    );
-
-    setCorrectAnswerId(null);
-  }, [
-    answers,
-    currentIndex,
-    questions,
-    totalQuestions,
-  ]);
-
-  /* =======================================================
-     PREVIOUS QUESTION
-  ======================================================= */
-
-  const handlePrevious = useCallback(
-    async () => {
-      if (currentIndex <= 0) {
+  const handleNext =
+    useCallback(() => {
+      if (
+        currentIndex >=
+        totalQuestions - 1
+      ) {
+        setShowResults(true);
         return;
       }
 
-      const previousIndex =
-        currentIndex - 1;
+      const nextIndex =
+        currentIndex + 1;
 
-      const previousQuestion =
-        questions[previousIndex];
+      const nextQuestion =
+        questions[nextIndex];
 
-      setCurrentIndex(previousIndex);
-
-      if (!previousQuestion) {
-        return;
-      }
+      setCurrentIndex(nextIndex);
 
       const previousAnswer =
-        answers[previousQuestion.id];
+        nextQuestion
+          ? answers[
+              nextQuestion.id
+            ]
+          : undefined;
 
       setSelectedOption(
         previousAnswer?.selected_option_id ??
@@ -1025,7 +1000,65 @@ function PracticeContent() {
       setShowExplanation(
         Boolean(
           previousAnswer &&
-            previousAnswer.is_correct !== null,
+            previousAnswer.is_correct !==
+              null,
+        ),
+      );
+
+      setCorrectAnswerId(null);
+    }, [
+      answers,
+      currentIndex,
+      questions,
+      totalQuestions,
+    ]);
+
+  /* =======================================================
+     PREVIOUS
+  ======================================================= */
+
+  const handlePrevious =
+    useCallback(async () => {
+      if (currentIndex <= 0) {
+        return;
+      }
+
+      const previousIndex =
+        currentIndex - 1;
+
+      const previousQuestion =
+        questions[previousIndex];
+
+      setCurrentIndex(
+        previousIndex,
+      );
+
+      if (!previousQuestion) {
+        return;
+      }
+
+      const previousAnswer =
+        answers[
+          previousQuestion.id
+        ];
+
+      setSelectedOption(
+        previousAnswer?.selected_option_id ??
+          null,
+      );
+
+      setIsAnswered(
+        Boolean(
+          previousAnswer &&
+            previousAnswer.selected_option_id,
+        ),
+      );
+
+      setShowExplanation(
+        Boolean(
+          previousAnswer &&
+            previousAnswer.is_correct !==
+              null,
         ),
       );
 
@@ -1036,7 +1069,9 @@ function PracticeContent() {
               previousQuestion.id,
             );
 
-          setCorrectAnswerId(correctId);
+          setCorrectAnswerId(
+            correctId,
+          );
         } catch (error) {
           console.error(
             'Failed to load previous answer:',
@@ -1048,21 +1083,19 @@ function PracticeContent() {
       } else {
         setCorrectAnswerId(null);
       }
-    },
-    [
+    }, [
       answers,
       currentIndex,
       getCorrectAnswer,
       questions,
-    ],
-  );
+    ]);
 
   /* =======================================================
-     FINISH PRACTICE
+     FINISH
   ======================================================= */
 
-  const finishPractice = useCallback(
-    async () => {
+  const finishPractice =
+    useCallback(async () => {
       if (
         finishingRef.current ||
         isSubmitting
@@ -1075,19 +1108,27 @@ function PracticeContent() {
 
       try {
         const finalCorrectCount =
-          Object.values(answers).filter(
+          Object.values(
+            answers,
+          ).filter(
             (answer) =>
-              answer.is_correct === true,
+              answer.is_correct ===
+              true,
           ).length;
 
         const finalIncorrectCount =
-          Object.values(answers).filter(
+          Object.values(
+            answers,
+          ).filter(
             (answer) =>
-              answer.is_correct === false,
+              answer.is_correct ===
+              false,
           ).length;
 
         const finalSkippedCount =
-          Object.values(answers).filter(
+          Object.values(
+            answers,
+          ).filter(
             (answer) =>
               answer.selected_option_id ===
               null,
@@ -1106,44 +1147,49 @@ function PracticeContent() {
           const completedAt =
             new Date().toISOString();
 
-          const {
-            error,
-          } = await supabase
-            .from(
-              'academy_practice_sessions',
-            )
-            .update({
-              correct_count:
-                finalCorrectCount,
-              incorrect_count:
-                finalIncorrectCount,
-              skipped_count:
-                finalSkippedCount,
-              score: finalScore,
-              completed_at:
-                completedAt,
-            })
-            .eq('id', session.id);
+          const { error } =
+            await supabase
+              .from(
+                'academy_practice_sessions',
+              )
+              .update({
+                correct_count:
+                  finalCorrectCount,
+                incorrect_count:
+                  finalIncorrectCount,
+                skipped_count:
+                  finalSkippedCount,
+                score:
+                  finalScore,
+                completed_at:
+                  completedAt,
+              })
+              .eq(
+                'id',
+                session.id,
+              );
 
           if (error) {
             throw error;
           }
 
-          setSession((previous) =>
-            previous
-              ? {
-                  ...previous,
-                  correct_count:
-                    finalCorrectCount,
-                  incorrect_count:
-                    finalIncorrectCount,
-                  skipped_count:
-                    finalSkippedCount,
-                  score: finalScore,
-                  completed_at:
-                    completedAt,
-                }
-              : previous,
+          setSession(
+            (previous) =>
+              previous
+                ? {
+                    ...previous,
+                    correct_count:
+                      finalCorrectCount,
+                    incorrect_count:
+                      finalIncorrectCount,
+                    skipped_count:
+                      finalSkippedCount,
+                    score:
+                      finalScore,
+                    completed_at:
+                      completedAt,
+                  }
+                : previous,
           );
         }
 
@@ -1162,11 +1208,12 @@ function PracticeContent() {
           'We could not save your practice result.',
         );
       } finally {
-        finishingRef.current = false;
+        finishingRef.current =
+          false;
+
         setIsSubmitting(false);
       }
-    },
-    [
+    }, [
       addError,
       addSuccess,
       answers,
@@ -1174,55 +1221,51 @@ function PracticeContent() {
       session,
       supabase,
       totalQuestions,
-    ],
-  );
+    ]);
 
   /* =======================================================
      RETRY
   ======================================================= */
 
-  const handleRetry = useCallback(() => {
-    setShowResults(false);
-    setCurrentIndex(0);
-    setAnswers({});
-    setSelectedOption(null);
-    setCorrectAnswerId(null);
-    setIsAnswered(false);
-    setShowExplanation(false);
-    setSession(null);
+  const handleRetry =
+    useCallback(() => {
+      setShowResults(false);
+      setCurrentIndex(0);
+      setAnswers({});
+      setSelectedOption(null);
+      setCorrectAnswerId(null);
+      setIsAnswered(false);
+      setShowExplanation(false);
+      setSession(null);
 
-    startTimeRef.current = Date.now();
-    setElapsedMinutes(0);
+      startTimeRef.current =
+        Date.now();
 
-    void loadPractice();
-  }, [loadPractice]);
+      setElapsedMinutes(0);
+
+      void loadPractice();
+    }, [loadPractice]);
 
   /* =======================================================
      VIEW COURSE
   ======================================================= */
 
-  const handleViewCourse = useCallback(() => {
-    if (!courseSlug) {
-      router.push('/academy/courses');
-      return;
-    }
+  const handleViewCourse =
+    useCallback(() => {
+      if (!courseSlug) {
+        router.push(
+          '/academy/courses',
+        );
+        return;
+      }
 
-    router.push(
-      `/academy/courses/${courseSlug}`,
-    );
-  }, [courseSlug, router]);
-
-  /* =======================================================
-     AUTO FINISH WHEN FINAL ANSWER HAS BEEN SAVED
-  ======================================================= */
-
-  useEffect(() => {
-    /*
-     * We intentionally don't automatically finish here.
-     * The user gets to see the explanation of the final
-     * question before pressing Finish.
-     */
-  }, []);
+      router.push(
+        `/academy/courses/${courseSlug}`,
+      );
+    }, [
+      courseSlug,
+      router,
+    ]);
 
   /* =======================================================
      LOADING
@@ -1233,7 +1276,7 @@ function PracticeContent() {
   }
 
   /* =======================================================
-     NO COURSE / QUESTIONS
+     EMPTY STATE
   ======================================================= */
 
   if (
@@ -1243,22 +1286,22 @@ function PracticeContent() {
     return (
       <div className="min-h-screen bg-background">
         <div className="mx-auto flex min-h-screen max-w-xl items-center justify-center px-4">
-          <Card className="w-full rounded-3xl border-border/40 bg-card/70 p-8 text-center shadow-xl backdrop-blur-xl">
-            <div className="mx-auto mb-5 flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-              <Brain className="size-8 text-primary" />
+          <Card className="w-full rounded-3xl border-border/40 bg-card/80 p-8 text-center shadow-xl backdrop-blur-xl">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-primary/10">
+              <BookOpen className="size-7 text-primary" />
             </div>
 
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className="mt-5 text-2xl font-bold tracking-tight">
               No Practice Questions
             </h1>
 
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
               There are currently no published
-              practice questions available for
-              this course.
+              practice questions available
+              for this course.
             </p>
 
-            <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+            <div className="mt-7 flex flex-col gap-2 sm:flex-row sm:justify-center">
               <Button
                 onClick={() => {
                   void loadPractice();
@@ -1271,7 +1314,9 @@ function PracticeContent() {
 
               <Button
                 variant="outline"
-                onClick={handleViewCourse}
+                onClick={
+                  handleViewCourse
+                }
                 className="rounded-xl"
               >
                 <ArrowLeft className="mr-2 size-4" />
@@ -1294,85 +1339,129 @@ function PracticeContent() {
     return (
       <div className="min-h-screen bg-background">
         <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-          <div className="absolute left-1/2 top-20 size-96 -translate-x-1/2 rounded-full bg-primary/5 blur-3xl" />
-          <div className="absolute bottom-20 right-10 size-72 rounded-full bg-purple-500/5 blur-3xl" />
+          <div className="absolute left-1/2 top-0 size-[28rem] -translate-x-1/2 rounded-full bg-primary/5 blur-3xl" />
+          <div className="absolute bottom-0 right-0 size-96 rounded-full bg-purple-500/5 blur-3xl" />
         </div>
 
-        <main className="mx-auto max-w-4xl px-4 py-8 sm:py-12">
-          <Card className="overflow-hidden rounded-3xl border-border/40 bg-card/70 shadow-2xl backdrop-blur-xl">
-            <div className="p-6 text-center sm:p-10">
-              <div
-                className={cn(
-                  'mx-auto flex size-24 items-center justify-center rounded-full border-4 text-4xl',
-                  passed
-                    ? 'border-emerald-500/30 bg-emerald-500/10'
-                    : 'border-amber-500/30 bg-amber-500/10',
-                )}
-              >
-                {passed ? '🎉' : '📚'}
-              </div>
+        {/* Results header */}
+        <header className="border-b border-border/40 bg-background/80 backdrop-blur-xl">
+          <div className="mx-auto flex h-16 max-w-4xl items-center px-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={
+                handleViewCourse
+              }
+              className="rounded-xl px-2"
+            >
+              <ArrowLeft className="mr-2 size-4" />
+              Course
+            </Button>
 
-              <div className="mt-6">
+            <Separator
+              orientation="vertical"
+              className="mx-3 h-6"
+            />
+
+            <span className="truncate text-sm font-semibold">
+              Practice Results
+            </span>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-4xl px-4 py-8 sm:py-12">
+          <Card className="overflow-hidden rounded-[2rem] border-border/40 bg-card/80 shadow-2xl backdrop-blur-xl">
+            <div className="p-6 sm:p-10">
+              {/* Result hero */}
+              <div className="text-center">
+                <div
+                  className={cn(
+                    'mx-auto flex size-20 items-center justify-center rounded-3xl border',
+                    passed
+                      ? 'border-emerald-500/20 bg-emerald-500/10'
+                      : 'border-amber-500/20 bg-amber-500/10',
+                  )}
+                >
+                  {passed ? (
+                    <Trophy className="size-9 text-emerald-500" />
+                  ) : (
+                    <BookOpen className="size-9 text-amber-500" />
+                  )}
+                </div>
+
                 <Badge
                   variant="outline"
-                  className="rounded-full border-border/40 px-3 py-1"
+                  className="mt-5 rounded-full border-border/40 px-3 py-1"
                 >
-                  <Trophy className="mr-1.5 size-3.5" />
                   Practice Complete
                 </Badge>
+
+                <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">
+                  {passed
+                    ? 'Excellent Work!'
+                    : 'Keep Practicing!'}
+                </h1>
+
+                <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">
+                  {passed
+                    ? 'You demonstrated a strong understanding of the material.'
+                    : 'Review the explanations and practice again to improve your score.'}
+                </p>
               </div>
 
-              <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
-                {passed
-                  ? 'Excellent Work!'
-                  : 'Keep Practicing!'}
-              </h1>
-
-              <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">
-                {passed
-                  ? 'You demonstrated a strong understanding of the material.'
-                  : 'Review the explanations and try the practice again to improve your score.'}
-              </p>
-
-              <div className="mx-auto mt-8 flex size-36 items-center justify-center rounded-full border-8 border-primary/10 bg-primary/5">
-                <div>
-                  <p className="text-4xl font-black">
+              {/* Score */}
+              <div className="mx-auto mt-8 flex size-44 items-center justify-center rounded-full border-[10px] border-primary/10 bg-primary/5">
+                <div className="text-center">
+                  <p className="text-5xl font-black tracking-tight">
                     {score}%
                   </p>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    Score
+
+                  <p className="mt-1 text-xs font-medium text-muted-foreground">
+                    Overall Score
                   </p>
                 </div>
               </div>
 
+              {/* Stats */}
               <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <ResultStat
                   label="Questions"
-                  value={totalQuestions}
+                  value={
+                    totalQuestions
+                  }
                 />
 
                 <ResultStat
                   label="Correct"
-                  value={correctCount}
+                  value={
+                    correctCount
+                  }
                   valueClassName="text-emerald-500"
                 />
 
                 <ResultStat
                   label="Incorrect"
-                  value={incorrectCount}
+                  value={
+                    incorrectCount
+                  }
                   valueClassName="text-rose-500"
                 />
 
                 <ResultStat
                   label="Skipped"
-                  value={skippedCount}
+                  value={
+                    skippedCount
+                  }
                   valueClassName="text-muted-foreground"
                 />
               </div>
 
-              <div className="mt-8 rounded-2xl border border-border/40 bg-muted/20 p-4 text-left">
+              {/* Time */}
+              <div className="mt-4 flex items-center justify-between rounded-2xl border border-border/40 bg-muted/20 px-4 py-4">
                 <div className="flex items-center gap-3">
-                  <Clock3 className="size-5 text-primary" />
+                  <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10">
+                    <Clock3 className="size-4 text-primary" />
+                  </div>
 
                   <div>
                     <p className="text-sm font-semibold">
@@ -1380,19 +1469,28 @@ function PracticeContent() {
                     </p>
 
                     <p className="text-xs text-muted-foreground">
-                      {formatMinutes(
-                        elapsedMinutes,
-                      )}
+                      Complete practice duration
                     </p>
                   </div>
                 </div>
+
+                <p className="text-sm font-bold">
+                  {formatMinutes(
+                    elapsedMinutes,
+                  )}
+                </p>
               </div>
 
+              {/* Actions */}
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
                 <Button
-                  onClick={handleRetry}
-                  disabled={isSubmitting}
-                  className="rounded-xl"
+                  onClick={
+                    handleRetry
+                  }
+                  disabled={
+                    isSubmitting
+                  }
+                  className="h-11 rounded-xl px-6"
                 >
                   <RefreshCw className="mr-2 size-4" />
                   Practice Again
@@ -1400,8 +1498,10 @@ function PracticeContent() {
 
                 <Button
                   variant="outline"
-                  onClick={handleViewCourse}
-                  className="rounded-xl"
+                  onClick={
+                    handleViewCourse
+                  }
+                  className="h-11 rounded-xl px-6"
                 >
                   <BookOpen className="mr-2 size-4" />
                   Back to Course
@@ -1415,7 +1515,7 @@ function PracticeContent() {
   }
 
   /* =======================================================
-     MAIN PRACTICE
+     CURRENT QUESTION
   ======================================================= */
 
   if (!currentQuestion) {
@@ -1432,21 +1532,36 @@ function PracticeContent() {
       currentQuestion.question_type
     ];
 
+  const selectedOptionData =
+    currentQuestion.options.find(
+      (option) =>
+        option.id ===
+        selectedOption,
+    );
+
+  /* =======================================================
+     MAIN PRACTICE UI
+  ======================================================= */
+
   return (
     <div className="min-h-screen bg-background">
-      {/* Ambient background */}
+      {/* ===================================================
+          AMBIENT BACKGROUND
+      =================================================== */}
+
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute left-1/2 top-1/4 size-150 -translate-x-1/2 rounded-full bg-primary/5 blur-3xl" />
-        <div className="absolute bottom-1/3 right-0 size-100 rounded-full bg-sky-500/5 blur-3xl" />
-        <div className="absolute left-0 top-1/2 size-75 rounded-full bg-purple-500/5 blur-3xl" />
+        <div className="absolute left-1/2 top-20 size-[32rem] -translate-x-1/2 rounded-full bg-primary/5 blur-3xl" />
+        <div className="absolute -left-20 top-1/2 size-72 rounded-full bg-purple-500/5 blur-3xl" />
+        <div className="absolute -right-20 bottom-20 size-80 rounded-full bg-sky-500/5 blur-3xl" />
       </div>
 
       {/* ===================================================
           HEADER
       =================================================== */}
 
-      <header className="sticky top-0 z-40 border-b border-border/40 bg-background/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-50 border-b border-border/40 bg-background/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4">
+          {/* Left */}
           <div className="flex min-w-0 items-center gap-3">
             <Link
               href={`/academy/courses/${courseSlug}`}
@@ -1455,11 +1570,11 @@ function PracticeContent() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="rounded-xl px-2"
+                className="rounded-xl px-2 sm:px-3"
               >
                 <ChevronLeft className="size-4" />
 
-                <span className="hidden sm:inline">
+                <span className="ml-1 hidden sm:inline">
                   Exit
                 </span>
               </Button>
@@ -1471,58 +1586,63 @@ function PracticeContent() {
             />
 
             <div className="min-w-0">
-              <p className="text-sm font-semibold">
+              <p className="text-xs font-medium text-muted-foreground">
                 Practice Mode
               </p>
 
-              <p className="max-w-56 truncate text-xs text-muted-foreground sm:max-w-md">
+              <p className="max-w-[12rem] truncate text-sm font-semibold sm:max-w-sm">
                 {course.title}
               </p>
             </div>
           </div>
 
+          {/* Right */}
           <div className="flex shrink-0 items-center gap-2">
-            <Badge
-              variant="outline"
-              className="rounded-full border-border/40"
-            >
-              <Target className="mr-1.5 size-3.5" />
-              {answeredCount}/{totalQuestions}
-            </Badge>
+            <div className="hidden items-center gap-2 rounded-full border border-border/40 bg-muted/20 px-3 py-1.5 sm:flex">
+              <Clock3 className="size-3.5 text-muted-foreground" />
+
+              <span className="text-xs font-semibold">
+                {formatMinutes(
+                  elapsedMinutes,
+                )}
+              </span>
+            </div>
 
             <Badge
               variant="outline"
-              className="rounded-full border-border/40"
+              className="rounded-full border-border/40 px-3 py-1.5"
             >
-              <Clock3 className="mr-1.5 size-3.5" />
-              {formatMinutes(
-                elapsedMinutes,
-              )}
+              {currentIndex + 1}/
+              {totalQuestions}
             </Badge>
           </div>
         </div>
       </header>
 
       {/* ===================================================
-          CONTENT
+          MAIN
       =================================================== */}
 
-      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
-        {/* Progress */}
+      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
+        {/* =================================================
+            TOP PROGRESS
+        ================================================= */}
+
         <section className="mb-6">
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-3 flex items-end justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold">
+              <p className="text-sm font-bold">
                 Practice Progress
               </p>
 
-              <p className="text-xs text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {answeredCount} of{' '}
-                {totalQuestions} answered
+                {totalQuestions}{' '}
+                questions completed
               </p>
             </div>
 
-            <span className="text-sm font-bold">
+            <span className="text-sm font-black">
               {progress}%
             </span>
           </div>
@@ -1533,18 +1653,21 @@ function PracticeContent() {
           />
         </section>
 
-        {/* Question card */}
-        <Card className="overflow-hidden rounded-3xl border-border/40 bg-card/70 shadow-xl backdrop-blur-xl">
-          <div className="p-5 sm:p-7">
+        {/* =================================================
+            QUESTION CARD
+        ================================================= */}
+
+        <Card className="overflow-hidden rounded-[2rem] border-border/40 bg-card/80 shadow-xl backdrop-blur-xl">
+          <div className="p-5 sm:p-8">
             {/* Question metadata */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge
                   variant="outline"
                   className="rounded-full border-border/40"
                 >
-                  Question {currentIndex + 1}{' '}
-                  of {totalQuestions}
+                  Question{' '}
+                  {currentIndex + 1}
                 </Badge>
 
                 <Badge
@@ -1572,23 +1695,30 @@ function PracticeContent() {
                   className="rounded-full border-border/40"
                 >
                   {currentQuestion.points}{' '}
-                  {currentQuestion.points === 1
+                  {currentQuestion.points ===
+                  1
                     ? 'point'
                     : 'points'}
                 </Badge>
               </div>
             </div>
 
-            {/* Question */}
+            {/* Question title */}
             <div className="mt-7">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary">
+                Your Question
+              </p>
+
               <h1 className="text-xl font-bold leading-relaxed tracking-tight sm:text-2xl">
-                {currentQuestion.question_text}
+                {
+                  currentQuestion.question_text
+                }
               </h1>
             </div>
 
             {/* Question image */}
             {currentQuestion.image_url && (
-              <div className="relative mt-6 min-h-56 overflow-hidden rounded-2xl border border-border/40 bg-muted/20 sm:min-h-72">
+              <div className="relative mt-7 min-h-56 overflow-hidden rounded-2xl border border-border/40 bg-muted/20 sm:min-h-72">
                 <Image
                   src={
                     currentQuestion.image_url
@@ -1596,7 +1726,7 @@ function PracticeContent() {
                   alt="Question illustration"
                   fill
                   sizes="(max-width: 768px) 100vw, 768px"
-                  className="object-contain p-2"
+                  className="object-contain p-3"
                 />
               </div>
             )}
@@ -1634,46 +1764,57 @@ function PracticeContent() {
                         )
                       }
                       className={cn(
-                        'group flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-all duration-200',
+                        'group relative flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-all duration-200',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
                         !isAnswered &&
                           !isSelected &&
-                          'border-border/40 bg-background/30 hover:border-primary/30 hover:bg-primary/[0.03]',
+                          'border-border/50 bg-background/40 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-primary/[0.03] hover:shadow-md',
                         !isAnswered &&
                           isSelected &&
-                          'border-primary bg-primary/5 ring-2 ring-primary/10',
+                          'border-primary bg-primary/[0.06] ring-2 ring-primary/10',
                         isCorrect &&
-                          'border-emerald-500/50 bg-emerald-500/10 ring-2 ring-emerald-500/10',
+                          'border-emerald-500/40 bg-emerald-500/[0.08] ring-2 ring-emerald-500/10',
                         isWrong &&
-                          'border-rose-500/50 bg-rose-500/10 ring-2 ring-rose-500/10',
+                          'border-rose-500/40 bg-rose-500/[0.08] ring-2 ring-rose-500/10',
                         isAnswered &&
                           !isSelected &&
                           !isCorrect &&
-                          'opacity-60',
+                          'opacity-50',
                       )}
                     >
+                      {/* Option letter */}
                       <span
                         className={cn(
-                          'flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold transition-colors',
+                          'flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold transition-all',
                           !isAnswered &&
                             !isSelected &&
-                            'bg-muted/40 text-muted-foreground',
+                            'bg-muted/60 text-muted-foreground',
                           !isAnswered &&
                             isSelected &&
-                            'bg-primary text-primary-foreground',
+                            'bg-primary text-primary-foreground shadow-sm',
                           isCorrect &&
                             'bg-emerald-500 text-white',
                           isWrong &&
                             'bg-rose-500 text-white',
                         )}
                       >
-                        {option.option_key}
+                        {isCorrect ? (
+                          <Check className="size-5" />
+                        ) : isWrong ? (
+                          <XCircle className="size-5" />
+                        ) : (
+                          option.option_key
+                        )}
                       </span>
 
+                      {/* Text */}
                       <span className="min-w-0 flex-1 text-sm font-medium leading-6">
-                        {option.option_text}
+                        {
+                          option.option_text
+                        }
                       </span>
 
+                      {/* Status */}
                       {isCorrect && (
                         <CheckCircle2 className="size-5 shrink-0 text-emerald-500" />
                       )}
@@ -1686,24 +1827,91 @@ function PracticeContent() {
                 },
               )}
             </div>
+
+            {/* Selected answer hint */}
+            {!isAnswered &&
+              selectedOptionData && (
+                <div className="mt-4 rounded-xl bg-primary/[0.04] px-3 py-2 text-xs text-muted-foreground">
+                  Selected:{' '}
+                  <span className="font-semibold text-foreground">
+                    {
+                      selectedOptionData.option_text
+                    }
+                  </span>
+                </div>
+              )}
           </div>
+
+          {/* =================================================
+              ANSWER STATE
+          ================================================= */}
+
+          {isAnswered && (
+            <div
+              className={cn(
+                'border-t px-5 py-4 sm:px-8',
+                selectedOption ===
+                  correctAnswerId
+                  ? 'border-emerald-500/20 bg-emerald-500/[0.04]'
+                  : 'border-rose-500/20 bg-rose-500/[0.04]',
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className={cn(
+                    'flex size-9 shrink-0 items-center justify-center rounded-xl',
+                    selectedOption ===
+                      correctAnswerId
+                      ? 'bg-emerald-500/10 text-emerald-500'
+                      : 'bg-rose-500/10 text-rose-500',
+                  )}
+                >
+                  {selectedOption ===
+                  correctAnswerId ? (
+                    <CheckCircle2 className="size-5" />
+                  ) : (
+                    <XCircle className="size-5" />
+                  )}
+                </div>
+
+                <div>
+                  <p className="text-sm font-bold">
+                    {selectedOption ===
+                    correctAnswerId
+                      ? 'Correct answer!'
+                      : 'Not quite.'}
+                  </p>
+
+                  <p className="text-xs text-muted-foreground">
+                    {selectedOption ===
+                    correctAnswerId
+                      ? 'Great job. Keep going!'
+                      : 'Review the explanation below and try again later.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </Card>
 
-        {/* Explanation */}
+        {/* =================================================
+            EXPLANATION
+        ================================================= */}
+
         {showExplanation &&
           currentQuestion.explanation && (
-            <Card className="mt-4 rounded-2xl border-primary/20 bg-primary/5 p-4">
+            <Card className="mt-4 rounded-2xl border-primary/20 bg-primary/[0.04] p-5">
               <div className="flex items-start gap-3">
-                <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                   <Info className="size-4 text-primary" />
                 </div>
 
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-primary">
+                  <p className="text-sm font-bold">
                     Explanation
                   </p>
 
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
                     {
                       currentQuestion.explanation
                     }
@@ -1713,96 +1921,192 @@ function PracticeContent() {
             </Card>
           )}
 
-        {/* Navigation */}
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Button
-            variant="outline"
-            onClick={() => {
-              void handlePrevious();
-            }}
-            disabled={
-              currentIndex === 0 ||
-              isSubmitting
-            }
-            className="w-full rounded-xl sm:w-auto"
-          >
-            <ChevronLeft className="mr-2 size-4" />
-            Previous
-          </Button>
+        {/* =================================================
+            NAVIGATION
+        ================================================= */}
 
-          <div className="flex w-full gap-2 sm:w-auto">
-            {!isAnswered && (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  void handleSkipQuestion();
-                }}
-                disabled={isSubmitting}
-                className="flex-1 rounded-xl sm:flex-none"
-              >
-                <SkipForward className="mr-2 size-4" />
-                Skip
-              </Button>
-            )}
+        <div className="mt-5 rounded-2xl border border-border/40 bg-card/60 p-3 shadow-sm backdrop-blur-xl sm:p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {/* Previous */}
+            <Button
+              variant="outline"
+              onClick={() => {
+                void handlePrevious();
+              }}
+              disabled={
+                currentIndex === 0 ||
+                isSubmitting
+              }
+              className="h-11 w-full rounded-xl sm:w-auto"
+            >
+              <ChevronLeft className="mr-2 size-4" />
+              Previous
+            </Button>
 
-            {!isAnswered ? (
-              <Button
-                onClick={() => {
-                  void handleSubmitAnswer();
-                }}
-                disabled={
-                  !selectedOption ||
-                  isSubmitting
-                }
-                className="flex-1 rounded-xl sm:flex-none"
-              >
-                {isSubmitting ? (
-                  <>
-                    <RefreshCw className="mr-2 size-4 animate-spin" />
-                    Checking...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="mr-2 size-4" />
-                    Submit Answer
-                  </>
-                )}
-              </Button>
-            ) : (
-              <Button
-                onClick={() => {
-                  if (
-                    currentIndex ===
-                    totalQuestions - 1
-                  ) {
-                    void finishPractice();
-                  } else {
-                    handleNext();
+            {/* Right controls */}
+            <div className="flex w-full gap-2 sm:w-auto">
+              {!isAnswered && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    void handleSkipQuestion();
+                  }}
+                  disabled={
+                    isSubmitting
                   }
-                }}
-                disabled={isSubmitting}
-                className="flex-1 rounded-xl sm:flex-none"
-              >
-                {isSubmitting ? (
-                  <>
-                    <RefreshCw className="mr-2 size-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : currentIndex ===
-                  totalQuestions - 1 ? (
-                  <>
-                    Finish Practice
-                    <Trophy className="ml-2 size-4" />
-                  </>
-                ) : (
-                  <>
-                    Next Question
-                    <ChevronRight className="ml-2 size-4" />
-                  </>
-                )}
-              </Button>
-            )}
+                  className="h-11 flex-1 rounded-xl sm:flex-none"
+                >
+                  <SkipForward className="mr-2 size-4" />
+                  Skip
+                </Button>
+              )}
+
+              {!isAnswered ? (
+                <Button
+                  onClick={() => {
+                    void handleSubmitAnswer();
+                  }}
+                  disabled={
+                    !selectedOption ||
+                    isSubmitting
+                  }
+                  className="h-11 flex-1 rounded-xl sm:flex-none"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <RefreshCw className="mr-2 size-4 animate-spin" />
+                      Checking...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="mr-2 size-4" />
+                      Submit Answer
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => {
+                    if (
+                      currentIndex ===
+                      totalQuestions -
+                        1
+                    ) {
+                      void finishPractice();
+                    } else {
+                      handleNext();
+                    }
+                  }}
+                  disabled={
+                    isSubmitting
+                  }
+                  className="h-11 flex-1 rounded-xl sm:flex-none"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <RefreshCw className="mr-2 size-4 animate-spin" />
+                      Saving...
+                    </>
+                  ) : currentIndex ===
+                    totalQuestions -
+                      1 ? (
+                    <>
+                      Finish Practice
+                      <Trophy className="ml-2 size-4" />
+                    </>
+                  ) : (
+                    <>
+                      Next Question
+                      <ChevronRight className="ml-2 size-4" />
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
           </div>
+        </div>
+
+        {/* Bottom progress indicator */}
+        <div className="mt-5 flex items-center justify-center gap-1.5">
+          {questions.map(
+            (question, index) => {
+              const answer =
+                answers[question.id];
+
+              const isCurrent =
+                index === currentIndex;
+
+              const isCorrect =
+                answer?.is_correct ===
+                true;
+
+              const isIncorrect =
+                answer?.is_correct ===
+                false;
+
+              const isSkipped =
+                answer?.selected_option_id ===
+                null;
+
+              return (
+                <button
+                  key={question.id}
+                  type="button"
+                  onClick={() => {
+                    if (
+                      isSubmitting
+                    ) {
+                      return;
+                    }
+
+                    setCurrentIndex(
+                      index,
+                    );
+
+                    setSelectedOption(
+                      answer?.selected_option_id ??
+                        null,
+                    );
+
+                    setIsAnswered(
+                      Boolean(
+                        answer &&
+                          answer.selected_option_id,
+                      ),
+                    );
+
+                    setShowExplanation(
+                      Boolean(
+                        answer &&
+                          answer.is_correct !==
+                            null,
+                      ),
+                    );
+
+                    setCorrectAnswerId(
+                      null,
+                    );
+                  }}
+                  aria-label={`Go to question ${index + 1}`}
+                  className={cn(
+                    'h-1.5 rounded-full transition-all',
+                    isCurrent
+                      ? 'w-7 bg-primary'
+                      : 'w-2 bg-muted-foreground/20 hover:bg-muted-foreground/40',
+                    isCorrect &&
+                      !isCurrent &&
+                      'bg-emerald-500',
+                    isIncorrect &&
+                      !isCurrent &&
+                      'bg-rose-500',
+                    isSkipped &&
+                      !isCurrent &&
+                      'bg-amber-500',
+                  )}
+                />
+              );
+            },
+          )}
         </div>
       </main>
     </div>
@@ -1825,7 +2129,7 @@ function ResultStat({
   valueClassName,
 }: ResultStatProps) {
   return (
-    <div className="rounded-2xl border border-border/40 bg-muted/20 p-4">
+    <div className="rounded-2xl border border-border/40 bg-muted/20 p-4 text-center">
       <p
         className={cn(
           'text-2xl font-black',
@@ -1860,36 +2164,47 @@ function PracticeSkeleton() {
             />
 
             <div className="space-y-1.5">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-3 w-48" />
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-4 w-40" />
             </div>
           </div>
 
           <div className="flex gap-2">
-            <Skeleton className="h-7 w-16 rounded-full" />
-            <Skeleton className="h-7 w-16 rounded-full" />
+            <Skeleton className="h-8 w-16 rounded-full" />
+            <Skeleton className="h-8 w-12 rounded-full" />
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-8">
-        <div className="mb-6 space-y-2">
+        {/* Progress */}
+        <div className="mb-6 space-y-3">
           <div className="flex justify-between">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-4 w-12" />
+            <div className="space-y-1">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-40" />
+            </div>
+
+            <Skeleton className="h-4 w-10" />
           </div>
 
           <Skeleton className="h-2 w-full rounded-full" />
         </div>
 
-        <Card className="rounded-3xl border-border/40 p-6">
-          <div className="flex justify-between">
-            <Skeleton className="h-7 w-32 rounded-full" />
-            <Skeleton className="h-7 w-24 rounded-full" />
+        {/* Card */}
+        <Card className="rounded-[2rem] border-border/40 p-5 sm:p-8">
+          <div className="flex justify-between gap-3">
+            <div className="flex gap-2">
+              <Skeleton className="h-7 w-28 rounded-full" />
+              <Skeleton className="h-7 w-24 rounded-full" />
+            </div>
+
+            <Skeleton className="h-7 w-20 rounded-full" />
           </div>
 
-          <Skeleton className="mt-8 h-8 w-full" />
-          <Skeleton className="mt-3 h-8 w-3/4" />
+          <Skeleton className="mt-8 h-3 w-24" />
+          <Skeleton className="mt-3 h-7 w-full" />
+          <Skeleton className="mt-3 h-7 w-3/4" />
 
           <div className="mt-8 space-y-3">
             <Skeleton className="h-16 w-full rounded-2xl" />
@@ -1899,9 +2214,11 @@ function PracticeSkeleton() {
           </div>
         </Card>
 
-        <div className="mt-5 flex justify-between">
-          <Skeleton className="h-10 w-28 rounded-xl" />
-          <Skeleton className="h-10 w-36 rounded-xl" />
+        <div className="mt-5 rounded-2xl border border-border/40 p-4">
+          <div className="flex justify-between">
+            <Skeleton className="h-10 w-28 rounded-xl" />
+            <Skeleton className="h-10 w-36 rounded-xl" />
+          </div>
         </div>
       </main>
     </div>
