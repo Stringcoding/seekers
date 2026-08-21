@@ -1,1163 +1,1408 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import Image from 'next/image';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter, useParams } from 'next/navigation';
+import { FaTwitter, FaLinkedin } from 'react-icons/fa';
+
 import {
-  BookOpen,
-  GraduationCap,
-  Clock,
-  CheckCircle2,
   Award,
-  Users,
-  Star,
-  Brain,
-  Target,
-  Calendar,
-  TrendingUp,
-  BarChart3,
-  Trophy,
-  Medal,
-  Gem,
-  Diamond,
-  ArrowUpRight,
-  ArrowDownRight,
-  Activity,
-  Timer,
-  MessageCircle,
-  Heart,
-  Plus,
-  Minus,
-  ChevronDown,
-  ChevronUp,
-  LayoutGrid,
-  Sparkle,
-  Wand2,
-  Settings,
-  Bookmark,
-  Tag,
-  SortAsc,
-  SortDesc,
-  Columns,
-  FileSpreadsheet,
-  Printer,
-  Send,
-  Archive,
-  Undo2,
-  Redo2,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  Minimize2,
-  GripVertical,
-  GripHorizontal,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  AlignJustify,
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  List as ListIcon,
-  ListOrdered,
-  Quote,
-  Code as CodeIcon,
-  Link as LinkIcon,
-  Image as ImageIcon,
-  Video,
-  Music,
-  File,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  FilePlus,
-  FileMinus,
-  FileCheck as FileCheckIcon,
-  FileX,
-  FileSearch,
-  FileText as FileTextIcon,
-  FileSpreadsheet as FileSpreadsheetIcon,
-  Image as ImageIcon2,
-  Video as VideoIcon,
-  Music as MusicIcon,
-  FileArchive,
-  FileKey,
-  FileLock,
-  Play,
-  Eye,
-  Info,
-  AlertCircle,
-  Sparkles,
-  Crown,
-  Zap,
-  Flame,
-  Rocket,
-  Coffee,
-  Target as TargetIcon,
-  Users as UsersIcon,
-  Award as AwardIcon,
-  Search,
-  Filter,
-  X,
-  Loader2,
-  RefreshCw,
+  BookOpen,
+  Check,
+  CheckCircle2,
   ChevronLeft,
-  ChevronRight,
-  Pause,
+  Clock3,
+  Copy,
+  Download,
+  Eye,
+  FileText,
+  Mail,
+  RefreshCw,
+  Share2,
+  Sparkles,
+  Target,
+  TrendingUp,
+  Trophy,
+  XCircle,
+  Printer,
 } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Separator } from '@/components/ui/separator';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
-// =============================================
-// TYPES - Aligned with V2 Schema
-// =============================================
+// ============================================================
+// TYPES
+// ============================================================
 
-interface Course {
+interface Result {
   id: string;
-  title: string;
-  slug: string;
-  short_description: string | null;
-  description: string | null;
-  thumbnail_url: string | null;
-  cover_image_url: string | null;
-  category: string | null;
-  difficulty: 'beginner' | 'intermediate' | 'advanced' | 'expert';
-  estimated_duration: number;
-  is_free: boolean;
-  price: number;
-  currency: string;
-  is_featured: boolean;
-  status: 'draft' | 'published' | 'archived';
-  created_at: string;
-  updated_at: string;
-  lessons_count: number;
-  enrolled_count: number;
-  rating: number;
-  reviews_count: number;
-  instructor: string | null;
-  instructor_avatar: string | null;
-}
-
-interface Enrollment {
-  id: string;
+  attempt_id: string;
   user_id: string;
-  course_id: string;
-  status: 'active' | 'completed' | 'paused' | 'dropped' | 'expired';
-  progress: number;
-  current_lesson_id: string | null;
-  enrolled_at: string;
-  completed_at: string | null;
-  expires_at: string | null;
-  payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
-  amount_paid: number;
+  exam_id: string;
+
+  total_questions: number;
+  correct_answers: number;
+  incorrect_answers: number;
+  skipped_answers: number;
+
+  total_points: number;
+  earned_points: number;
+
+  percentage: number;
+  passed: boolean;
+
+  time_spent_seconds: number;
+
+  skill_scores: Record<string, number>;
+
+  created_at: string;
+
+  academy_exam_attempts?: {
+    id: string;
+    attempt_number: number;
+    started_at: string;
+    submitted_at: string;
+
+    academy_exams: {
+      id: string;
+      title: string;
+      slug: string;
+      description: string | null;
+      passing_percentage: number;
+      assessment_type: string;
+      question_count: number;
+      duration_minutes: number;
+    };
+  };
+
+  academy_credentials?: {
+    id: string;
+    credential_number: string;
+    title: string;
+    issued_at: string;
+    status: string;
+  }[];
 }
 
-interface CourseProgress {
-  course_id: string;
-  total_lessons: number;
-  completed_lessons: number;
-  progress: number;
-  status: string;
+interface SkillBreakdown {
+  name: string;
+  score: number;
+  level: 'beginner' | 'intermediate' | 'advanced' | 'expert';
 }
 
-interface Stats {
-  total: number;
-  active: number;
-  completed: number;
-  paused: number;
-  expired: number;
-  avg_progress: number;
-}
-
-// =============================================
+// ============================================================
 // CONSTANTS
-// =============================================
+// ============================================================
 
-const DIFFICULTY_CONFIG = {
-  beginner: { label: 'Beginner', emoji: '🌱', color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
-  intermediate: { label: 'Intermediate', emoji: '🌿', color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
-  advanced: { label: 'Advanced', emoji: '🚀', color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
-  expert: { label: 'Expert', emoji: '🏆', color: 'bg-purple-500/10 text-purple-500 border-purple-500/20' },
+const SKILL_LEVELS = {
+  beginner: {
+    label: 'Beginner',
+    emoji: '🌱',
+    className:
+      'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+  },
+
+  intermediate: {
+    label: 'Intermediate',
+    emoji: '🌿',
+    className:
+      'bg-amber-500/10 text-amber-600 border-amber-500/20',
+  },
+
+  advanced: {
+    label: 'Advanced',
+    emoji: '🚀',
+    className:
+      'bg-blue-500/10 text-blue-600 border-blue-500/20',
+  },
+
+  expert: {
+    label: 'Expert',
+    emoji: '🏆',
+    className:
+      'bg-purple-500/10 text-purple-600 border-purple-500/20',
+  },
 };
 
-const STATUS_CONFIG = {
-  active: { label: 'In Progress', icon: Play, className: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
-  completed: { label: 'Completed', icon: CheckCircle2, className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
-  paused: { label: 'Paused', icon: Pause, className: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
-  dropped: { label: 'Dropped', icon: X, className: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
-  expired: { label: 'Expired', icon: Clock, className: 'bg-muted/10 text-muted-foreground border-border/20' },
+const TYPE_CONFIG: Record<
+  string,
+  {
+    label: string;
+    emoji: string;
+    className: string;
+  }
+> = {
+  practice: {
+    label: 'Practice',
+    emoji: '📝',
+    className:
+      'bg-blue-500/10 text-blue-600 border-blue-500/20',
+  },
+
+  course: {
+    label: 'Course Assessment',
+    emoji: '📚',
+    className:
+      'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+  },
+
+  professional: {
+    label: 'Professional',
+    emoji: '🏆',
+    className:
+      'bg-amber-500/10 text-amber-600 border-amber-500/20',
+  },
+
+  certification: {
+    label: 'Certification',
+    emoji: '🎓',
+    className:
+      'bg-purple-500/10 text-purple-600 border-purple-500/20',
+  },
 };
 
-const SORT_OPTIONS = [
-  { value: 'recent', label: 'Recently Enrolled' },
-  { value: 'progress', label: 'Progress' },
-  { value: 'title', label: 'Title' },
-  { value: 'deadline', label: 'Deadline' },
-];
+// ============================================================
+// HELPERS
+// ============================================================
 
-const COLOR_CLASSES: Record<string, string> = {
-  primary: 'bg-primary/5 text-primary border-primary/20',
-  emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
-  amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
-  blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
-  purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
-  muted: 'bg-muted/10 text-muted-foreground border-border/20',
-};
+function formatTime(seconds: number) {
+  if (!seconds || seconds <= 0) return '0m';
 
-// =============================================
-// UTILITY FUNCTIONS
-// =============================================
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
 
-const formatDate = (dateString: string) => {
-  return new Date(dateString).toLocaleDateString('en-US', {
-    year: 'numeric',
+  if (mins === 0) return `${secs}s`;
+  if (secs === 0) return `${mins}m`;
+
+  return `${mins}m ${secs}s`;
+}
+
+function formatDate(dateString?: string) {
+  if (!dateString) return '—';
+
+  const date = new Date(dateString);
+
+  if (Number.isNaN(date.getTime())) return '—';
+
+  return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
+    year: 'numeric',
   });
-};
+}
 
-const getDaysRemaining = (dateString: string | null) => {
-  if (!dateString) return null;
-  const diff = Math.ceil((new Date(dateString).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-  return diff;
-};
+function formatDateTime(dateString?: string) {
+  if (!dateString) return '—';
 
-const getInitials = (name: string): string => {
-  if (!name) return '?';
-  return name
-    .split(' ')
-    .map(word => word[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
-};
+  const date = new Date(dateString);
 
-// =============================================
-// MAIN COMPONENT
-// =============================================
+  if (Number.isNaN(date.getTime())) return '—';
 
-function MyCoursesContent() {
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function getSkillLevel(
+  score: number,
+): 'beginner' | 'intermediate' | 'advanced' | 'expert' {
+  if (score >= 90) return 'expert';
+  if (score >= 75) return 'advanced';
+  if (score >= 50) return 'intermediate';
+
+  return 'beginner';
+}
+
+function getScoreColor(score: number) {
+  if (score >= 80) return 'text-emerald-500';
+  if (score >= 60) return 'text-amber-500';
+
+  return 'text-rose-500';
+}
+
+function getProgressColor(score: number) {
+  if (score >= 80) return '[&>div]:bg-emerald-500';
+  if (score >= 60) return '[&>div]:bg-amber-500';
+
+  return '[&>div]:bg-rose-500';
+}
+
+// ============================================================
+// MAIN CONTENT
+// ============================================================
+
+function ResultsContent() {
+  const params = useParams();
   const router = useRouter();
+
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
+
   const supabase = createClient();
 
-  // State
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [courses, setCourses] = useState<Record<string, Course>>({});
-  const [progress, setProgress] = useState<Record<string, CourseProgress>>({});
-  const [stats, setStats] = useState<Stats | null>(null);
+  const resultId = params?.resultId as string;
+
+  const [result, setResult] = useState<Result | null>(null);
+  const [skills, setSkills] = useState<SkillBreakdown[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [difficultyFilter, setDifficultyFilter] = useState('all');
-  const [sortBy, setSortBy] = useState('recent');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [copied, setCopied] = useState(false);
 
-  const isMounted = useRef(true);
+  const fetchedRef = useRef(false);
 
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
+  // ============================================================
+  // FETCH RESULT
+  // ============================================================
 
-  // ============================================
-  // FETCH DATA
-  // ============================================
+  const fetchResult = useCallback(async () => {
+    if (!resultId || !user) return;
 
-  const fetchMyCourses = useCallback(async () => {
-    if (!user) return;
     setIsLoading(true);
 
     try {
-      // 1. Fetch enrollments
-      const { data: enrollmentsData, error: enrollmentsError } = await supabase
-        .from('academy_course_enrollments')
-        .select('*')
+      const { data, error } = await supabase
+        .from('academy_assessment_results')
+        .select(`
+          *,
+          academy_exam_attempts!inner (
+            id,
+            attempt_number,
+            started_at,
+            submitted_at,
+            academy_exams!inner (
+              id,
+              title,
+              slug,
+              description,
+              passing_percentage,
+              assessment_type,
+              question_count,
+              duration_minutes
+            )
+          ),
+          academy_credentials (
+            id,
+            credential_number,
+            title,
+            issued_at,
+            status
+          )
+        `)
+        .eq('id', resultId)
         .eq('user_id', user.id)
-        .order('enrolled_at', { ascending: false });
+        .single();
 
-      if (enrollmentsError) throw enrollmentsError;
-      if (!isMounted.current) return;
-      setEnrollments(enrollmentsData || []);
-
-      // 2. Fetch course details
-      const courseIds = (enrollmentsData || []).map(e => e.course_id);
-      if (courseIds.length > 0) {
-        const { data: coursesData, error: coursesError } = await supabase
-          .from('academy_courses')
-          .select('*')
-          .in('id', courseIds);
-
-        if (!coursesError && coursesData && isMounted.current) {
-          const courseMap: Record<string, Course> = {};
-          coursesData.forEach((c: any) => {
-            courseMap[c.id] = c;
-          });
-          setCourses(courseMap);
-        }
-
-        // 3. Fetch lesson progress
-        const { data: progressData, error: progressError } = await supabase
-          .from('academy_lesson_progress')
-          .select('lesson_id, is_completed')
-          .eq('user_id', user.id);
-
-        if (!progressError && progressData && isMounted.current) {
-          // Get total lessons per course
-          const { data: moduleData } = await supabase
-            .from('academy_modules')
-            .select('id, course_id')
-            .in('course_id', courseIds);
-
-          const moduleToCourse: Record<string, string> = {};
-          if (moduleData) {
-            moduleData.forEach((m: any) => {
-              moduleToCourse[m.id] = m.course_id;
-            });
-          }
-
-          const { data: lessonsData } = await supabase
-            .from('academy_lessons')
-            .select('id, module_id')
-            .in('module_id', Object.keys(moduleToCourse));
-
-          const progressMap: Record<string, CourseProgress> = {};
-          
-          // Initialize with courses
-          courseIds.forEach(cid => {
-            progressMap[cid] = {
-              course_id: cid,
-              total_lessons: 0,
-              completed_lessons: 0,
-              progress: 0,
-              status: 'active',
-            };
-          });
-
-          // Count total lessons per course
-          if (lessonsData) {
-            lessonsData.forEach((lesson: any) => {
-              const courseId = moduleToCourse[lesson.module_id];
-              if (courseId && progressMap[courseId]) {
-                progressMap[courseId].total_lessons++;
-              }
-            });
-          }
-
-          // Count completed lessons
-          const completedLessonIds = progressData?.filter(p => p.is_completed).map(p => p.lesson_id) || [];
-          
-          // For each course, count completed lessons
-          if (lessonsData) {
-            lessonsData.forEach((lesson: any) => {
-              const courseId = moduleToCourse[lesson.module_id];
-              if (courseId && progressMap[courseId] && completedLessonIds.includes(lesson.id)) {
-                progressMap[courseId].completed_lessons++;
-              }
-            });
-          }
-
-          // Calculate progress percentage
-          Object.keys(progressMap).forEach(cid => {
-            const p = progressMap[cid];
-            if (p.total_lessons > 0) {
-              p.progress = Math.round((p.completed_lessons / p.total_lessons) * 100);
-            }
-            // Use enrollment progress as fallback
-            const enrollment = enrollmentsData?.find(e => e.course_id === cid);
-            if (enrollment && p.progress === 0) {
-              p.progress = enrollment.progress || 0;
-            }
-          });
-
-          setProgress(progressMap);
-        }
+      if (error || !data) {
+        addError('Result not found.');
+        router.push('/dashboard/academy');
+        return;
       }
 
-      // 4. Calculate stats
-      const total = enrollmentsData?.length || 0;
-      const active = enrollmentsData?.filter(e => e.status === 'active').length || 0;
-      const completed = enrollmentsData?.filter(e => e.status === 'completed').length || 0;
-      const paused = enrollmentsData?.filter(e => e.status === 'paused').length || 0;
-      const expired = enrollmentsData?.filter(e => e.status === 'expired').length || 0;
-      const totalProgress = enrollmentsData?.reduce((sum, e) => sum + (e.progress || 0), 0) || 0;
-      const avgProgress = total > 0 ? Math.round(totalProgress / total) : 0;
+      setResult(data);
 
-      if (isMounted.current) {
-        setStats({
-          total,
-          active,
-          completed,
-          paused,
-          expired,
-          avg_progress: avgProgress,
+      if (
+        data.skill_scores &&
+        typeof data.skill_scores === 'object'
+      ) {
+        const parsedSkills = Object.entries(
+          data.skill_scores,
+        ).map(([name, value]) => {
+          const score =
+            typeof value === 'number' ? value : 0;
+
+          return {
+            name,
+            score,
+            level: getSkillLevel(score),
+          };
         });
-      }
 
-    } catch (error: any) {
-      console.error('Error fetching my courses:', error);
-      addError('Failed to load your courses');
+        setSkills(parsedSkills);
+      }
+    } catch (error) {
+      console.error('Error loading assessment result:', error);
+      addError('Failed to load assessment result.');
     } finally {
-      if (isMounted.current) {
-        setIsLoading(false);
-      }
+      setIsLoading(false);
     }
-  }, [user, supabase, addError]);
-
-  // ============================================
-  // EFFECT - Proper React 19 pattern with mounted flag
-  // ============================================
+  }, [
+    resultId,
+    user,
+    supabase,
+    addError,
+    router,
+  ]);
 
   useEffect(() => {
-    let isEffectMounted = true;
+    if (!user || fetchedRef.current) return;
 
-    const loadData = async () => {
-      if (!isEffectMounted) return;
-      await fetchMyCourses();
-    };
+    fetchedRef.current = true;
 
-    void loadData();
+    const timer = window.setTimeout(() => {
+      fetchResult();
+    }, 0);
 
-    return () => {
-      isEffectMounted = false;
-    };
-  }, [user, fetchMyCourses]);
+    return () => window.clearTimeout(timer);
+  }, [user, fetchResult]);
 
-  // ============================================
-  // HELPERS
-  // ============================================
+  // ============================================================
+  // ACTIONS
+  // ============================================================
 
-  const getCourse = useCallback((courseId: string) => {
-    return courses[courseId];
-  }, [courses]);
+  const copyLink = async () => {
+    try {
+      const url = window.location.href;
 
-  const getCourseProgress = (courseId: string) => {
-    return progress[courseId] || { progress: 0, total_lessons: 0, completed_lessons: 0 };
+      await navigator.clipboard.writeText(url);
+
+      setCopied(true);
+      addSuccess('Result link copied.');
+
+      window.setTimeout(() => {
+        setCopied(false);
+      }, 2500);
+    } catch {
+      addError('Unable to copy the result link.');
+    }
   };
 
-  const getDaysRemainingForEnrollment = (enrollment: Enrollment) => {
-    return getDaysRemaining(enrollment.expires_at);
-  };
+  const share = (platform: string) => {
+    if (!result) return;
 
-  const getStatusConfig = (status: string) => {
-    return STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.active;
-  };
+    const examTitle =
+      result.academy_exam_attempts?.academy_exams?.title ||
+      'AI Seeker Assessment';
 
-  const getDifficultyConfig = (difficulty: string) => {
-    return DIFFICULTY_CONFIG[difficulty as keyof typeof DIFFICULTY_CONFIG] || DIFFICULTY_CONFIG.beginner;
-  };
+    const url = encodeURIComponent(window.location.href);
 
-  // ============================================
-  // FILTER & SORT
-  // ============================================
-
-  const filteredEnrollments = useMemo(() => {
-    let filtered = [...enrollments];
-
-    // Search
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(e => {
-        const course = getCourse(e.course_id);
-        return course?.title.toLowerCase().includes(query) ||
-               course?.short_description?.toLowerCase().includes(query) ||
-               course?.category?.toLowerCase().includes(query);
-      });
-    }
-
-    // Status filter
-    if (statusFilter !== 'all') {
-      filtered = filtered.filter(e => e.status === statusFilter);
-    }
-
-    // Difficulty filter
-    if (difficultyFilter !== 'all') {
-      filtered = filtered.filter(e => {
-        const course = getCourse(e.course_id);
-        return course?.difficulty === difficultyFilter;
-      });
-    }
-
-    // Sort
-    switch (sortBy) {
-      case 'recent':
-        filtered.sort((a, b) => new Date(b.enrolled_at).getTime() - new Date(a.enrolled_at).getTime());
-        break;
-      case 'progress':
-        filtered.sort((a, b) => (b.progress || 0) - (a.progress || 0));
-        break;
-      case 'title':
-        filtered.sort((a, b) => {
-          const courseA = getCourse(a.course_id);
-          const courseB = getCourse(b.course_id);
-          return (courseA?.title || '').localeCompare(courseB?.title || '');
-        });
-        break;
-      case 'deadline':
-        filtered.sort((a, b) => {
-          if (!a.expires_at) return 1;
-          if (!b.expires_at) return -1;
-          return new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime();
-        });
-        break;
-      default:
-        break;
-    }
-
-    return filtered;
-  }, [enrollments, searchQuery, statusFilter, difficultyFilter, sortBy, getCourse]);
-
-  // ============================================
-  // RENDER HELPERS
-  // ============================================
-
-  const renderStatusBadge = (enrollment: Enrollment) => {
-    const config = getStatusConfig(enrollment.status);
-    const StatusIcon = config.icon;
-    return (
-      <Badge className={config.className}>
-        <StatusIcon className="h-3 w-3 mr-1" />
-        {config.label}
-      </Badge>
+    const text = encodeURIComponent(
+      `🎉 I scored ${Math.round(
+        result.percentage,
+      )}% on ${examTitle} through AI Seeker Academy.`,
     );
+
+    const urls: Record<string, string> = {
+      twitter: `https://twitter.com/intent/tweet?text=${text}&url=${url}`,
+
+      linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
+
+      email: `mailto:?subject=${text}&body=${text}%0A%0A${url}`,
+    };
+
+    if (urls[platform]) {
+      window.open(
+        urls[platform],
+        '_blank',
+        'width=650,height=550',
+      );
+    }
   };
 
-  // ============================================
-  // LOADING STATE
-  // ============================================
+  const handlePrint = () => {
+    window.print();
+  };
+
+  // ============================================================
+  // LOADING
+  // ============================================================
 
   if (isLoading) {
-    return <MyCoursesSkeleton />;
+    return <ResultsSkeleton />;
   }
 
-  // ============================================
-  // MAIN RENDER
-  // ============================================
+  if (!result) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <div className="mx-auto mb-6 h-20 w-20 rounded-3xl border bg-muted/20 flex items-center justify-center">
+            <Target className="h-9 w-9 text-muted-foreground/50" />
+          </div>
+
+          <h1 className="text-2xl font-bold">
+            Result not found
+          </h1>
+
+          <p className="mt-2 text-sm text-muted-foreground">
+            We could not find the assessment result you are
+            looking for.
+          </p>
+
+          <Button
+            className="mt-6 rounded-xl"
+            onClick={() =>
+              router.push('/dashboard/academy')
+            }
+          >
+            Back to Academy
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================
+  // DERIVED DATA
+  // ============================================================
+
+  const exam =
+    result.academy_exam_attempts?.academy_exams;
+
+  const attempt = result.academy_exam_attempts;
+
+  const passed = result.passed;
+
+  const percentage = Math.round(result.percentage);
+
+  const credential =
+    result.academy_credentials?.[0];
+
+  const typeConfig =
+    TYPE_CONFIG[
+      exam?.assessment_type || 'professional'
+    ] || TYPE_CONFIG.professional;
+
+  const pointPercentage =
+    result.total_points > 0
+      ? Math.min(
+          100,
+          (result.earned_points /
+            result.total_points) *
+            100,
+        )
+      : 0;
+
+  const timeLimitSeconds =
+    (exam?.duration_minutes || 60) * 60;
+
+  const timePercentage =
+    timeLimitSeconds > 0
+      ? Math.min(
+          100,
+          (result.time_spent_seconds /
+            timeLimitSeconds) *
+            100,
+        )
+      : 0;
+
+  // ============================================================
+  // UI
+  // ============================================================
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Ambient Background */}
+      {/* Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute left-1/2 top-0 h-[420px] w-[700px] -translate-x-1/2 rounded-full bg-primary/[0.04] blur-[120px]" />
+
+        <div className="absolute right-0 top-1/3 h-[350px] w-[350px] rounded-full bg-blue-500/[0.035] blur-[110px]" />
+
+        <div className="absolute bottom-0 left-0 h-[350px] w-[350px] rounded-full bg-purple-500/[0.035] blur-[110px]" />
       </div>
 
-      {/* Header */}
-      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl">
-        <div className="container mx-auto px-4 py-6 max-w-7xl">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">My Courses</h1>
-              <p className="text-muted-foreground text-sm mt-1">
-                Track your enrolled courses and learning progress
+      {/* ======================================================
+          TOP NAV
+      ====================================================== */}
+
+      <header className="print:hidden border-b border-border/40 bg-background/80 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+          <Link href="/dashboard/academy">
+            <Button
+              variant="ghost"
+              className="gap-2 rounded-xl px-2 text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">
+                Academy
+              </span>
+            </Button>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={copyLink}
+              className="rounded-xl gap-2"
+            >
+              {copied ? (
+                <Check className="h-4 w-4 text-emerald-500" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
+
+              <span className="hidden sm:inline">
+                {copied ? 'Copied' : 'Copy'}
+              </span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handlePrint}
+              className="rounded-xl"
+            >
+              <Printer className="h-4 w-4" />
+            </Button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="rounded-xl"
+                >
+                  <Share2 className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>
+                  Share Result
+                </DropdownMenuLabel>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem
+                  onClick={() => share('twitter')}
+                >
+                  <FaTwitter className="mr-2 h-4 w-4 text-sky-500" />
+                  Twitter / X
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={() => share('linkedin')}
+                >
+                  <FaLinkedin className="mr-2 h-4 w-4 text-blue-600" />
+                  LinkedIn
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={() => share('email')}
+                >
+                  <Mail className="mr-2 h-4 w-4" />
+                  Email
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </header>
+
+      {/* ======================================================
+          MAIN
+      ====================================================== */}
+
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
+        {/* PAGE INTRO */}
+        <section className="mx-auto max-w-3xl text-center">
+          <Badge
+            variant="outline"
+            className={cn(
+              'rounded-full px-3 py-1 text-xs font-medium',
+              typeConfig.className,
+            )}
+          >
+            {typeConfig.emoji} {typeConfig.label}
+          </Badge>
+
+          <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+            Assessment Complete
+          </h1>
+
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
+            {exam?.title}
+          </p>
+
+          <p className="mt-2 text-xs text-muted-foreground">
+            Attempt #{attempt?.attempt_number || 1}
+            {' • '}
+            {formatDate(result.created_at)}
+          </p>
+        </section>
+
+        {/* ====================================================
+            RESULT HERO
+        ==================================================== */}
+
+        <section className="mx-auto mt-8 max-w-4xl">
+          <Card
+            className={cn(
+              'relative overflow-hidden rounded-3xl border p-6 shadow-sm sm:p-10',
+              passed
+                ? 'border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.07] via-card to-card'
+                : 'border-amber-500/25 bg-gradient-to-br from-amber-500/[0.07] via-card to-card',
+            )}
+          >
+            {/* Decorative glow */}
+            <div
+              className={cn(
+                'pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full blur-3xl',
+                passed
+                  ? 'bg-emerald-500/10'
+                  : 'bg-amber-500/10',
+              )}
+            />
+
+            <div className="relative flex flex-col items-center">
+              <div
+                className={cn(
+                  'flex h-20 w-20 items-center justify-center rounded-full border-8 sm:h-24 sm:w-24',
+                  passed
+                    ? 'border-emerald-500/20 bg-emerald-500/10'
+                    : 'border-amber-500/20 bg-amber-500/10',
+                )}
+              >
+                {passed ? (
+                  <Trophy className="h-9 w-9 text-emerald-500 sm:h-11 sm:w-11" />
+                ) : (
+                  <BookOpen className="h-9 w-9 text-amber-500 sm:h-11 sm:w-11" />
+                )}
+              </div>
+
+              <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                Your Score
               </p>
+
+              <div className="mt-1 text-7xl font-black tracking-tight sm:text-8xl">
+                {percentage}
+                <span className="text-4xl text-muted-foreground sm:text-5xl">
+                  %
+                </span>
+              </div>
+
+              <Badge
+                className={cn(
+                  'mt-4 rounded-full border-0 px-5 py-2 text-sm font-bold',
+                  passed
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-amber-500 text-white',
+                )}
+              >
+                {passed
+                  ? '✓ Assessment Passed'
+                  : 'Assessment Not Passed'}
+              </Badge>
+
+              <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <span>
+                  Passing score:{' '}
+                  <strong className="text-foreground">
+                    {exam?.passing_percentage || 0}%
+                  </strong>
+                </span>
+
+                <span className="hidden sm:inline">
+                  •
+                </span>
+
+                <span>
+                  {result.correct_answers} of{' '}
+                  {result.total_questions} correct
+                </span>
+              </div>
             </div>
-            <Link href="/academy/courses">
-              <Button className="gap-2 rounded-xl shadow-lg shadow-primary/20">
-                <Plus className="h-4 w-4" />
-                Browse Courses
+          </Card>
+        </section>
+
+        {/* ====================================================
+            QUICK STATS
+        ==================================================== */}
+
+        <section className="mx-auto mt-5 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
+          <ResultStat
+            icon={FileText}
+            label="Questions"
+            value={result.total_questions}
+          />
+
+          <ResultStat
+            icon={CheckCircle2}
+            label="Correct"
+            value={result.correct_answers}
+            tone="emerald"
+          />
+
+          <ResultStat
+            icon={XCircle}
+            label="Incorrect"
+            value={result.incorrect_answers}
+            tone="rose"
+          />
+
+          <ResultStat
+            icon={Clock3}
+            label="Time Spent"
+            value={formatTime(
+              result.time_spent_seconds,
+            )}
+          />
+        </section>
+
+        {/* ====================================================
+            MAIN GRID
+        ==================================================== */}
+
+        <section className="mx-auto mt-6 grid max-w-4xl gap-6 lg:grid-cols-[1.15fr_.85fr]">
+          {/* LEFT */}
+          <div className="space-y-6">
+            {/* PERFORMANCE */}
+            <Card className="rounded-2xl border-border/50 bg-card/70 p-5 backdrop-blur-xl sm:p-6">
+              <SectionHeading
+                icon={TrendingUp}
+                title="Performance"
+                description="A breakdown of your assessment result."
+              />
+
+              <div className="mt-6 space-y-5">
+                <MetricRow
+                  label="Points earned"
+                  value={`${result.earned_points} / ${result.total_points}`}
+                  progress={pointPercentage}
+                  progressClass={getProgressColor(
+                    pointPercentage,
+                  )}
+                />
+
+                <MetricRow
+                  label="Correct answers"
+                  value={`${result.correct_answers} / ${result.total_questions}`}
+                  progress={
+                    result.total_questions > 0
+                      ? (result.correct_answers /
+                          result.total_questions) *
+                        100
+                      : 0
+                  }
+                  progressClass={getProgressColor(
+                    percentage,
+                  )}
+                />
+
+                <MetricRow
+                  label="Time used"
+                  value={`${formatTime(
+                    result.time_spent_seconds,
+                  )} / ${
+                    exam?.duration_minutes || 60
+                  } min`}
+                  progress={timePercentage}
+                  progressClass="[&>div]:bg-primary"
+                />
+              </div>
+            </Card>
+
+            {/* SKILLS */}
+            {skills.length > 0 && (
+              <Card className="rounded-2xl border-border/50 bg-card/70 p-5 backdrop-blur-xl sm:p-6">
+                <SectionHeading
+                  icon={Sparkles}
+                  title="Skill Breakdown"
+                  description="See where your strongest skills are."
+                />
+
+                <div className="mt-6 space-y-5">
+                  {skills.map((skill) => {
+                    const level =
+                      SKILL_LEVELS[skill.level];
+
+                    return (
+                      <div key={skill.name}>
+                        <div className="mb-2 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">
+                              {skill.name}
+                            </p>
+
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'mt-1 rounded-full px-2 py-0 text-[10px]',
+                                level.className,
+                              )}
+                            >
+                              {level.emoji}{' '}
+                              {level.label}
+                            </Badge>
+                          </div>
+
+                          <span
+                            className={cn(
+                              'shrink-0 text-sm font-bold',
+                              getScoreColor(
+                                skill.score,
+                              ),
+                            )}
+                          >
+                            {Math.round(skill.score)}%
+                          </span>
+                        </div>
+
+                        <Progress
+                          value={skill.score}
+                          className={cn(
+                            'h-2 bg-muted/40',
+                            getProgressColor(
+                              skill.score,
+                            ),
+                          )}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            )}
+
+            {/* DETAILS */}
+            <Card className="rounded-2xl border-border/50 bg-card/70 p-5 backdrop-blur-xl sm:p-6">
+              <SectionHeading
+                icon={Target}
+                title="Assessment Details"
+                description="Information about this attempt."
+              />
+
+              <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-5 sm:grid-cols-3">
+                <Detail
+                  label="Attempt"
+                  value={`#${attempt?.attempt_number || 1}`}
+                />
+
+                <Detail
+                  label="Questions"
+                  value={`${result.total_questions}`}
+                />
+
+                <Detail
+                  label="Passing score"
+                  value={`${exam?.passing_percentage || 0}%`}
+                />
+
+                <Detail
+                  label="Started"
+                  value={formatDateTime(
+                    attempt?.started_at,
+                  )}
+                />
+
+                <Detail
+                  label="Submitted"
+                  value={formatDateTime(
+                    attempt?.submitted_at,
+                  )}
+                />
+
+                <Detail
+                  label="Assessment"
+                  value={typeConfig.label}
+                />
+              </div>
+            </Card>
+          </div>
+
+          {/* RIGHT */}
+          <div className="space-y-6">
+            {/* CERTIFICATE */}
+            {passed && credential ? (
+              <Card className="relative overflow-hidden rounded-2xl border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] to-card p-6">
+                <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-emerald-500/10 blur-3xl" />
+
+                <div className="relative">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10">
+                    <Award className="h-6 w-6 text-emerald-500" />
+                  </div>
+
+                  <Badge className="mt-5 rounded-full border-0 bg-emerald-500/10 text-emerald-600">
+                    ✓ Credential Issued
+                  </Badge>
+
+                  <h2 className="mt-3 text-xl font-bold">
+                    Congratulations!
+                  </h2>
+
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    You successfully completed this
+                    assessment and earned a credential.
+                  </p>
+
+                  <div className="mt-5 rounded-xl border border-border/50 bg-background/60 p-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Credential Number
+                    </p>
+
+                    <p className="mt-1 break-all font-mono text-sm font-semibold">
+                      {credential.credential_number}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex flex-col gap-2">
+                    <Link
+                      href={`/academy/certificates/${credential.id}`}
+                      className="w-full"
+                    >
+                      <Button className="w-full rounded-xl gap-2">
+                        <Eye className="h-4 w-4" />
+                        View Certificate
+                      </Button>
+                    </Link>
+
+                    <Button
+                      variant="outline"
+                      className="w-full rounded-xl gap-2"
+                      onClick={handlePrint}
+                    >
+                      <Download className="h-4 w-4" />
+                      Download / Print
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            ) : (
+              <Card className="rounded-2xl border-amber-500/20 bg-gradient-to-br from-amber-500/[0.06] to-card p-6">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10">
+                  <BookOpen className="h-6 w-6 text-amber-500" />
+                </div>
+
+                <h2 className="mt-5 text-xl font-bold">
+                  Keep Learning
+                </h2>
+
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  You did not reach the passing score this
+                  time. Review the material and try again
+                  when you are ready.
+                </p>
+
+                {exam && (
+                  <Link
+                    href={`/academy/assessments/${exam.slug}`}
+                    className="mt-5 block"
+                  >
+                    <Button className="w-full rounded-xl gap-2">
+                      <RefreshCw className="h-4 w-4" />
+                      Retake Assessment
+                    </Button>
+                  </Link>
+                )}
+              </Card>
+            )}
+
+            {/* SHARE */}
+            <Card className="rounded-2xl border-border/50 bg-card/70 p-5 backdrop-blur-xl">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                  <Share2 className="h-5 w-5 text-primary" />
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold">
+                    Share your achievement
+                  </h3>
+
+                  <p className="text-xs text-muted-foreground">
+                    Let your network know about your progress.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl"
+                  onClick={() => share('twitter')}
+                >
+                  <FaTwitter className="h-4 w-4 text-sky-500" />
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl"
+                  onClick={() => share('linkedin')}
+                >
+                  <FaLinkedin className="h-4 w-4 text-blue-600" />
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl"
+                  onClick={copyLink}
+                >
+                  {copied ? (
+                    <Check className="h-4 w-4 text-emerald-500" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+            </Card>
+
+            {/* NEXT STEPS */}
+            <Card className="rounded-2xl border-border/50 bg-card/70 p-5 backdrop-blur-xl">
+              <SectionHeading
+                icon={Sparkles}
+                title="What's Next?"
+                description="Continue your AI Seeker journey."
+              />
+
+              <div className="mt-5 space-y-2">
+                {exam && (
+                  <Link
+                    href={`/academy/assessments/${exam.slug}`}
+                    className="group flex items-center gap-3 rounded-xl border border-border/40 p-3 transition hover:border-primary/30 hover:bg-muted/30"
+                  >
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
+                      <RefreshCw className="h-4 w-4 text-primary" />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium">
+                        Review Assessment
+                      </p>
+
+                      <p className="text-xs text-muted-foreground">
+                        Revisit the assessment content.
+                      </p>
+                    </div>
+
+                    <ChevronLeft className="h-4 w-4 rotate-180 text-muted-foreground transition group-hover:text-foreground" />
+                  </Link>
+                )}
+
+                <Link
+                  href="/dashboard/academy"
+                  className="group flex items-center gap-3 rounded-xl border border-border/40 p-3 transition hover:border-primary/30 hover:bg-muted/30"
+                >
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10">
+                    <BookOpen className="h-4 w-4 text-blue-500" />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">
+                      Explore Academy
+                    </p>
+
+                    <p className="text-xs text-muted-foreground">
+                      Continue learning and build new skills.
+                    </p>
+                  </div>
+
+                  <ChevronLeft className="h-4 w-4 rotate-180 text-muted-foreground transition group-hover:text-foreground" />
+                </Link>
+              </div>
+            </Card>
+          </div>
+        </section>
+
+        {/* ====================================================
+            BOTTOM ACTIONS
+        ==================================================== */}
+
+        <section className="mx-auto mt-8 flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Link href="/dashboard/academy">
+            <Button
+              variant="outline"
+              className="w-full rounded-xl gap-2 sm:w-auto"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Back to Academy
+            </Button>
+          </Link>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            {exam && (
+              <Link
+                href={`/academy/assessments/${exam.slug}`}
+              >
+                <Button
+                  variant="outline"
+                  className="w-full rounded-xl gap-2 sm:w-auto"
+                >
+                  <Eye className="h-4 w-4" />
+                  View Assessment
+                </Button>
+              </Link>
+            )}
+
+            <Link href="/dashboard/academy">
+              <Button className="w-full rounded-xl gap-2 sm:w-auto">
+                <BookOpen className="h-4 w-4" />
+                Continue Learning
               </Button>
             </Link>
           </div>
-        </div>
-      </div>
+        </section>
+      </main>
 
-      {/* Stats */}
-      {stats && (
-        <div className="container mx-auto px-4 py-6 max-w-7xl">
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            <StatCard
-              label="Total"
-              value={stats.total}
-              icon={BookOpen}
-              color="primary"
-            />
-            <StatCard
-              label="In Progress"
-              value={stats.active}
-              icon={Play}
-              color="blue"
-            />
-            <StatCard
-              label="Completed"
-              value={stats.completed}
-              icon={CheckCircle2}
-              color="emerald"
-            />
-            <StatCard
-              label="Paused"
-              value={stats.paused}
-              icon={Pause}
-              color="amber"
-            />
-            <StatCard
-              label="Expired"
-              value={stats.expired}
-              icon={Clock}
-              color="muted"
-            />
-            <StatCard
-              label="Avg Progress"
-              value={`${stats.avg_progress}%`}
-              icon={TrendingUp}
-              color="purple"
-            />
-          </div>
-        </div>
-      )}
+      {/* PRINT ONLY */}
+      <div className="hidden print:block">
+        <div className="mx-auto max-w-3xl p-8">
+          <h1 className="text-3xl font-bold">
+            AI Seeker Academy — Assessment Result
+          </h1>
 
-      {/* Filters */}
-      <div className="container mx-auto px-4 pb-8 max-w-7xl">
-        <div className="flex flex-col md:flex-row gap-4 mb-6">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search your courses..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+          <p className="mt-2">
+            {exam?.title}
+          </p>
+
+          <div className="mt-8 border p-6">
+            <p className="text-sm text-muted-foreground">
+              Score
+            </p>
+
+            <p className="text-6xl font-bold">
+              {percentage}%
+            </p>
+
+            <p className="mt-2">
+              {passed ? 'PASSED' : 'NOT PASSED'}
+            </p>
           </div>
 
-          <div className="flex gap-2 flex-wrap">
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="active">In Progress</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
-                <SelectItem value="paused">Paused</SelectItem>
-                <SelectItem value="expired">Expired</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="mt-6 grid grid-cols-3 gap-4">
+            <div>
+              <p className="text-sm text-muted-foreground">
+                Correct
+              </p>
+              <p className="font-bold">
+                {result.correct_answers}
+              </p>
+            </div>
 
-            <Select value={difficultyFilter} onValueChange={setDifficultyFilter}>
-              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Level" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Levels</SelectItem>
-                <SelectItem value="beginner">Beginner</SelectItem>
-                <SelectItem value="intermediate">Intermediate</SelectItem>
-                <SelectItem value="advanced">Advanced</SelectItem>
-                <SelectItem value="expert">Expert</SelectItem>
-              </SelectContent>
-            </Select>
+            <div>
+              <p className="text-sm text-muted-foreground">
+                Incorrect
+              </p>
+              <p className="font-bold">
+                {result.incorrect_answers}
+              </p>
+            </div>
 
-            <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <div className="flex gap-0.5 border border-border/40 rounded-xl p-0.5 bg-background/50">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={cn(
-                  "p-2 rounded-lg transition-all",
-                  viewMode === 'grid'
-                    ? "bg-primary text-primary-foreground shadow-md"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
+            <div>
+              <p className="text-sm text-muted-foreground">
+                Time
+              </p>
+              <p className="font-bold">
+                {formatTime(
+                  result.time_spent_seconds,
                 )}
-              >
-                <LayoutGrid className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={cn(
-                  "p-2 rounded-lg transition-all",
-                  viewMode === 'list'
-                    ? "bg-primary text-primary-foreground shadow-md"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
-                )}
-              >
-                <ListIcon className="h-4 w-4" />
-              </button>
+              </p>
             </div>
           </div>
         </div>
-
-        {/* Results Count */}
-        <div className="flex items-center justify-between mb-4">
-          <p className="text-sm text-muted-foreground">
-            Showing <span className="font-medium">{filteredEnrollments.length}</span> of{' '}
-            <span className="font-medium">{enrollments.length}</span> courses
-          </p>
-          {filteredEnrollments.length !== enrollments.length && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setStatusFilter('all');
-                setDifficultyFilter('all');
-                setSortBy('recent');
-              }}
-              className="text-xs"
-            >
-              Clear filters
-            </Button>
-          )}
-        </div>
-
-        {/* Courses Grid/List */}
-        {filteredEnrollments.length > 0 ? (
-          <div className={cn(
-            "gap-4",
-            viewMode === 'grid'
-              ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
-              : "space-y-4"
-          )}>
-            {filteredEnrollments.map((enrollment) => {
-              const course = getCourse(enrollment.course_id);
-              if (!course) return null;
-              const courseProgress = getCourseProgress(enrollment.course_id);
-              const daysLeft = getDaysRemainingForEnrollment(enrollment);
-              const difficulty = getDifficultyConfig(course.difficulty);
-
-              if (viewMode === 'list') {
-                return (
-                  <CourseListItem
-                    key={enrollment.id}
-                    course={course}
-                    enrollment={enrollment}
-                    progress={courseProgress}
-                    daysLeft={daysLeft}
-                    difficulty={difficulty}
-                    renderStatusBadge={renderStatusBadge}
-                  />
-                );
-              }
-
-              return (
-                <CourseGridItem
-                  key={enrollment.id}
-                  course={course}
-                  enrollment={enrollment}
-                  progress={courseProgress}
-                  daysLeft={daysLeft}
-                  difficulty={difficulty}
-                  renderStatusBadge={renderStatusBadge}
-                />
-              );
-            })}
-          </div>
-        ) : (
-          <EmptyState
-            searchQuery={searchQuery}
-            statusFilter={statusFilter}
-            difficultyFilter={difficultyFilter}
-            onClearFilters={() => {
-              setSearchQuery('');
-              setStatusFilter('all');
-              setDifficultyFilter('all');
-            }}
-          />
-        )}
       </div>
     </div>
   );
 }
 
-// =============================================
-// SUB-COMPONENTS
-// =============================================
+// ============================================================
+// RESULT STAT
+// ============================================================
 
-interface StatCardProps {
+function ResultStat({
+  icon: Icon,
+  label,
+  value,
+  tone = 'primary',
+}: {
+  icon: React.ElementType;
   label: string;
   value: string | number;
-  icon: React.ElementType;
-  color: string;
-}
+  tone?: 'primary' | 'emerald' | 'rose';
+}) {
+  const tones = {
+    primary:
+      'bg-primary/5 text-primary border-primary/10',
 
-function StatCard({ label, value, icon: Icon, color }: StatCardProps) {
-  const colorClass = COLOR_CLASSES[color] || COLOR_CLASSES.primary;
+    emerald:
+      'bg-emerald-500/5 text-emerald-500 border-emerald-500/10',
+
+    rose:
+      'bg-rose-500/5 text-rose-500 border-rose-500/10',
+  };
 
   return (
-    <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+    <Card className="rounded-2xl border-border/50 bg-card/70 p-4 backdrop-blur-xl">
       <div className="flex items-center gap-3">
-        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClass)}>
+        <div
+          className={cn(
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border',
+            tones[tone],
+          )}
+        >
           <Icon className="h-4 w-4" />
         </div>
-        <div>
-          <p className="text-2xl font-bold">{value}</p>
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
-        </div>
-      </div>
-    </Card>
-  );
-}
 
-interface CourseGridItemProps {
-  course: Course;
-  enrollment: Enrollment;
-  progress: CourseProgress;
-  daysLeft: number | null;
-  difficulty: { label: string; emoji: string; color: string };
-  renderStatusBadge: (enrollment: Enrollment) => React.ReactNode;
-}
-
-function CourseGridItem({ course, enrollment, progress, daysLeft, difficulty, renderStatusBadge }: CourseGridItemProps) {
-  // Handle null/undefined image URLs
-  const imageUrl = course.cover_image_url || course.thumbnail_url || '/placeholder-course.jpg';
-  const hasImage = !!(course.cover_image_url || course.thumbnail_url);
-
-  return (
-    <Card className="overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all group">
-      <div className="relative h-40 bg-linear-to-br from-primary/10 to-primary/5">
-        {hasImage ? (
-          <Image
-            src={imageUrl}
-            alt={course.title}
-            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-            width={400}
-            height={160}
-            unoptimized
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-5xl">📚</div>
-        )}
-        <div className="absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
-        <div className="absolute top-3 right-3">
-          {renderStatusBadge(enrollment)}
-        </div>
-        <div className="absolute bottom-3 left-3">
-          <Badge className={cn('text-[10px] font-medium border-0', difficulty.color)}>
-            {difficulty.emoji} {difficulty.label}
-          </Badge>
-        </div>
-        {daysLeft !== null && daysLeft <= 7 && daysLeft > 0 && enrollment.status !== 'completed' && (
-          <div className="absolute bottom-3 right-3">
-            <Badge className="bg-linear-to-r from-amber-500 to-red-500 text-white border-0 text-[10px] animate-pulse">
-              <Clock className="h-3 w-3 mr-1" />
-              {daysLeft} days left
-            </Badge>
-          </div>
-        )}
-      </div>
-      <div className="p-4">
-        <Link href={`/academy/courses/${course.slug}`}>
-          <h3 className="font-semibold hover:text-primary transition-colors line-clamp-1">
-            {course.title}
-          </h3>
-        </Link>
-        <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
-          {course.short_description || 'No description'}
-        </p>
-        <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <BookOpen className="h-3 w-3" />
-            {progress.total_lessons || 0} lessons
-          </span>
-          <span className="flex items-center gap-1">
-            <Clock className="h-3 w-3" />
-            {course.estimated_duration || 0} min
-          </span>
-          {course.rating > 0 && (
-            <span className="flex items-center gap-1 text-amber-500">
-              <Star className="h-3 w-3 fill-amber-500" />
-              {course.rating.toFixed(1)}
-            </span>
-          )}
-        </div>
-        <div className="mt-3">
-          <div className="flex justify-between text-xs mb-1">
-            <span className="text-muted-foreground">Progress</span>
-            <span className="font-medium">{progress.progress || 0}%</span>
-          </div>
-          <Progress value={progress.progress || 0} className="h-1.5 bg-muted/30" />
-        </div>
-        <div className="flex items-center justify-between mt-3">
-          <div className="text-xs text-muted-foreground">
-            {enrollment.status === 'completed' ? (
-              <span className="text-emerald-500">✅ Completed</span>
-            ) : (
-              <span>{progress.completed_lessons || 0}/{progress.total_lessons || 0} completed</span>
-            )}
-          </div>
-          <Link href={`/academy/courses/${course.slug}/learn`}>
-            <Button variant="ghost" size="sm" className="h-8 rounded-xl text-xs gap-1">
-              {enrollment.status === 'completed' ? 'Review' : 'Continue'}
-              <ArrowUpRight className="h-3 w-3" />
-            </Button>
-          </Link>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-interface CourseListItemProps {
-  course: Course;
-  enrollment: Enrollment;
-  progress: CourseProgress;
-  daysLeft: number | null;
-  difficulty: { label: string; emoji: string; color: string };
-  renderStatusBadge: (enrollment: Enrollment) => React.ReactNode;
-}
-
-function CourseListItem({ course, enrollment, progress, daysLeft, difficulty, renderStatusBadge }: CourseListItemProps) {
-  // Handle null/undefined image URLs
-  const imageUrl = course.cover_image_url || course.thumbnail_url || '/placeholder-course.jpg';
-  const hasImage = !!(course.cover_image_url || course.thumbnail_url);
-
-  return (
-    <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative h-32 sm:h-auto sm:w-48 shrink-0 rounded-xl overflow-hidden bg-linear-to-br from-primary/10 to-primary/5">
-          {hasImage ? (
-            <Image
-              src={imageUrl}
-              alt={course.title}
-              className="w-full h-full object-cover"
-              width={192}
-              height={128}
-              unoptimized
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-4xl">📚</div>
-          )}
-          <div className="absolute top-2 right-2">
-            {renderStatusBadge(enrollment)}
-          </div>
-          <div className="absolute bottom-2 left-2">
-            <Badge className={cn('text-[10px] font-medium border-0', difficulty.color)}>
-              {difficulty.emoji} {difficulty.label}
-            </Badge>
-          </div>
-          {daysLeft !== null && daysLeft <= 7 && daysLeft > 0 && enrollment.status !== 'completed' && (
-            <div className="absolute bottom-2 right-2">
-              <Badge className="bg-linear-to-r from-amber-500 to-red-500 text-white border-0 text-[10px] animate-pulse">
-                <Clock className="h-3 w-3 mr-1" />
-                {daysLeft} days left
-              </Badge>
-            </div>
-          )}
-        </div>
-        <div className="flex-1 min-w-0">
-          <Link href={`/academy/courses/${course.slug}`}>
-            <h3 className="font-semibold hover:text-primary transition-colors">
-              {course.title}
-            </h3>
-          </Link>
-          <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
-            {course.short_description || course.description || 'No description'}
+        <div className="min-w-0">
+          <p className="truncate text-lg font-bold">
+            {value}
           </p>
-          <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <BookOpen className="h-3 w-3" />
-              {progress.total_lessons || 0} lessons
-            </span>
-            <span className="flex items-center gap-1">
-              <Clock className="h-3 w-3" />
-              {course.estimated_duration || 0} min
-            </span>
-            {course.rating > 0 && (
-              <span className="flex items-center gap-1 text-amber-500">
-                <Star className="h-3 w-3 fill-amber-500" />
-                {course.rating.toFixed(1)}
-              </span>
-            )}
-            {course.instructor && (
-              <>
-                <span className="w-1 h-1 rounded-full bg-muted-foreground/30" />
-                <span className="flex items-center gap-1">
-                  {course.instructor_avatar ? (
-                    <Image
-                      src={course.instructor_avatar}
-                      alt={course.instructor}
-                      className="h-4 w-4 rounded-full object-cover"
-                      width={16}
-                      height={16}
-                      unoptimized
-                    />
-                  ) : (
-                    <div className="h-4 w-4 rounded-full bg-primary/10 flex items-center justify-center text-[8px] font-bold text-primary">
-                      {getInitials(course.instructor)}
-                    </div>
-                  )}
-                  {course.instructor}
-                </span>
-              </>
-            )}
-          </div>
-          <div className="mt-3">
-            <div className="flex justify-between text-xs mb-1">
-              <span className="text-muted-foreground">Progress</span>
-              <span className="font-medium">{progress.progress || 0}%</span>
-            </div>
-            <Progress value={progress.progress || 0} className="h-1.5 bg-muted/30" />
-          </div>
-          <div className="flex items-center justify-between mt-3">
-            <div className="text-xs text-muted-foreground">
-              {enrollment.status === 'completed' ? (
-                <span className="text-emerald-500">✅ Completed</span>
-              ) : (
-                <span>{progress.completed_lessons || 0}/{progress.total_lessons || 0} completed</span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {enrollment.status !== 'completed' && enrollment.status !== 'expired' && (
-                <Link href={`/academy/courses/${course.slug}/learn`}>
-                  <Button size="sm" className="rounded-xl gap-1 h-8">
-                    Continue
-                    <Play className="h-3 w-3" />
-                  </Button>
-                </Link>
-              )}
-              {enrollment.status === 'completed' && (
-                <Link href={`/academy/courses/${course.slug}`}>
-                  <Button variant="outline" size="sm" className="rounded-xl h-8 gap-1">
-                    <Eye className="h-3 w-3" />
-                    View
-                  </Button>
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </Card>
-  );
-}
 
-interface EmptyStateProps {
-  searchQuery: string;
-  statusFilter: string;
-  difficultyFilter: string;
-  onClearFilters: () => void;
-}
-
-function EmptyState({ searchQuery, statusFilter, difficultyFilter, onClearFilters }: EmptyStateProps) {
-  const hasFilters = searchQuery || statusFilter !== 'all' || difficultyFilter !== 'all';
-
-  return (
-    <Card className="p-12 text-center bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-      <div className="flex flex-col items-center gap-4">
-        <div className="h-16 w-16 rounded-full bg-muted/20 flex items-center justify-center border border-border/30">
-          <BookOpen className="h-8 w-8 text-muted-foreground/30" />
-        </div>
-        <div>
-          <h3 className="text-lg font-semibold">
-            {hasFilters ? 'No matching courses' : 'No courses yet'}
-          </h3>
-          <p className="text-sm text-muted-foreground max-w-sm">
-            {hasFilters
-              ? 'Try adjusting your search or filters to see more results'
-              : 'Start your learning journey by enrolling in a course'}
+          <p className="truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            {label}
           </p>
         </div>
-        {hasFilters ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onClearFilters}
-            className="rounded-xl mt-2"
-          >
-            Clear filters
-          </Button>
-        ) : (
-          <Link href="/academy/courses">
-            <Button className="rounded-xl gap-2">
-              <Plus className="h-4 w-4" />
-              Browse Courses
-            </Button>
-          </Link>
-        )}
       </div>
     </Card>
   );
 }
 
-function MyCoursesSkeleton() {
+// ============================================================
+// SECTION HEADING
+// ============================================================
+
+function SectionHeading({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: React.ElementType;
+  title: string;
+  description?: string;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+        <Icon className="h-4 w-4 text-primary" />
+      </div>
+
+      <div>
+        <h2 className="text-sm font-semibold">
+          {title}
+        </h2>
+
+        {description && (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {description}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// METRIC ROW
+// ============================================================
+
+function MetricRow({
+  label,
+  value,
+  progress,
+  progressClass,
+}: {
+  label: string;
+  value: string;
+  progress: number;
+  progressClass?: string;
+}) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between gap-4">
+        <span className="text-sm text-muted-foreground">
+          {label}
+        </span>
+
+        <span className="text-sm font-semibold">
+          {value}
+        </span>
+      </div>
+
+      <Progress
+        value={Math.min(100, Math.max(0, progress))}
+        className={cn(
+          'h-2 bg-muted/40',
+          progressClass,
+        )}
+      />
+    </div>
+  );
+}
+
+// ============================================================
+// DETAIL
+// ============================================================
+
+function Detail({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </p>
+
+      <p className="mt-1 truncate text-sm font-medium">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+// ============================================================
+// SKELETON
+// ============================================================
+
+function ResultsSkeleton() {
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-6 max-w-7xl">
-        <div className="flex items-center justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-4 w-64" />
+      <div className="mx-auto max-w-6xl px-4 py-10">
+        <div className="mx-auto max-w-4xl space-y-6">
+          <div className="space-y-3 text-center">
+            <Skeleton className="mx-auto h-6 w-28 rounded-full" />
+            <Skeleton className="mx-auto h-10 w-72 rounded-xl" />
+            <Skeleton className="mx-auto h-5 w-96 max-w-full rounded-lg" />
           </div>
-          <Skeleton className="h-10 w-32 rounded-xl" />
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mt-6">
-          {[...Array(6)].map((_, i) => (
-            <Skeleton key={i} className="h-20 rounded-2xl" />
-          ))}
-        </div>
-        <div className="mt-6">
-          <div className="flex flex-col md:flex-row gap-4">
-            <Skeleton className="h-10 flex-1 rounded-xl" />
-            <Skeleton className="h-10 w-35 rounded-xl" />
-            <Skeleton className="h-10 w-35 rounded-xl" />
-            <Skeleton className="h-10 w-35 rounded-xl" />
+
+          <Skeleton className="h-80 rounded-3xl" />
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {Array.from({ length: 4 }).map(
+              (_, index) => (
+                <Skeleton
+                  key={index}
+                  className="h-20 rounded-2xl"
+                />
+              ),
+            )}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-            {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-64 rounded-2xl" />
-            ))}
+
+          <div className="grid gap-6 lg:grid-cols-[1.15fr_.85fr]">
+            <div className="space-y-6">
+              <Skeleton className="h-72 rounded-2xl" />
+              <Skeleton className="h-80 rounded-2xl" />
+            </div>
+
+            <div className="space-y-6">
+              <Skeleton className="h-72 rounded-2xl" />
+              <Skeleton className="h-48 rounded-2xl" />
+            </div>
           </div>
         </div>
       </div>
@@ -1165,23 +1410,26 @@ function MyCoursesSkeleton() {
   );
 }
 
-// =============================================
-// EXPORT WITH ERROR BOUNDARY
-// =============================================
+// ============================================================
+// EXPORT
+// ============================================================
 
-export default function MyCoursesPage() {
+export default function ResultsPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
-      showReport={true}
+      showReport
       onError={(error) => {
-        console.error('My courses page error:', error);
+        console.error(
+          'Academy results page error:',
+          error,
+        );
       }}
       onReset={() => {
         window.location.reload();
       }}
     >
-      <MyCoursesContent />
+      <ResultsContent />
     </ErrorBoundary>
   );
 }
