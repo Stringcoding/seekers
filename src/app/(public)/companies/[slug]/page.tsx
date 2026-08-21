@@ -1554,27 +1554,27 @@ function CompanyDetailContent() {
 
               <div className="flex items-start gap-4 sm:gap-6">
 
-                {/* LOGO - FIXED */}
-                <div className="relative flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-background shadow-lg">
-                  {company.logo_url && !logoError ? (
-                    <Image
-                      src={company.logo_url}
-                      alt={`${company.name} logo`}
-                      width={96}
-                      height={96}
-                      className="object-contain p-2"
-                      onError={() => {
-                        console.log('Logo failed to load:', company.logo_url);
-                        setLogoError(true);
-                      }}
-                      unoptimized
-                    />
-                  ) : (
-                    <span className="text-3xl font-black text-primary">
-                      {company.name.charAt(0).toUpperCase()}
-                    </span>
-                  )}
-                </div>
+                {/* LOGO - COVERS THE ENTIRE CONTAINER */}
+<div className="relative flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-background shadow-lg">
+  {company.logo_url && !logoError ? (
+    <Image
+      src={company.logo_url}
+      alt={`${company.name} logo`}
+      width={96}
+      height={96}
+      className="object-cover"  // ✅ This makes it cover the entire area
+      onError={() => {
+        console.log('Logo failed to load:', company.logo_url);
+        setLogoError(true);
+      }}
+      unoptimized
+    />
+  ) : (
+    <span className="text-3xl font-black text-primary">
+      {company.name.charAt(0).toUpperCase()}
+    </span>
+  )}
+</div>
 
 
                 {/* NAME */}
