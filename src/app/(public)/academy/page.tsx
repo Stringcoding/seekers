@@ -1071,7 +1071,7 @@ function FeaturedCourseCard({
         #{rank}
       </div>
 
-      <div className="relative h-52 overflow-hidden">
+      <div className="relative h-52 overflow-hidden bg-gradient-to-br from-primary/10 via-background to-purple-500/10">
         {imageUrl ? (
           <Image
             src={imageUrl}
@@ -1079,9 +1079,10 @@ function FeaturedCourseCard({
             fill
             className="object-cover transition-transform duration-700 group-hover:scale-105"
             sizes="(max-width: 1024px) 100vw, 33vw"
+            unoptimized
           />
         ) : (
-          <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary/20 via-background to-purple-500/10">
+          <div className="flex h-full items-center justify-center">
             <GraduationCap className="h-16 w-16 text-primary/30" />
           </div>
         )}
@@ -1094,12 +1095,10 @@ function FeaturedCourseCard({
               <Crown className="mr-1 h-3 w-3" />
               Featured
             </Badge>
-
             <p className="text-xs font-medium text-white/70">
               {course.category || 'AI Academy'}
             </p>
           </div>
-
           <PriceBadge course={course} />
         </div>
       </div>
