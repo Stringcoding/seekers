@@ -1,163 +1,86 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
-import { FaTwitter, FaLinkedin } from "react-icons/fa";
+import { useRouter, useParams } from 'next/navigation';
+import { FaTwitter, FaLinkedin } from 'react-icons/fa';
+
 import {
-  Target,
-  ChevronLeft,
-  Clock,
   Award,
-  Users,
   BookOpen,
-  Star,
-  CheckCircle2,
-  Brain,
-  Lock,
-  Play,
-  Share2,
-  Copy,
   Check,
-  Eye,
-  Info,
-  AlertCircle,
-  TrendingUp,
-  BarChart3,
-  Trophy,
-  Medal,
-  Gem,
-  Diamond,
-  ArrowUpRight,
-  ArrowDownRight,
-  Activity,
-  Timer,
-  MessageCircle,
-  Heart,
-  Plus,
-  Minus,
-  ChevronDown,
-  ChevronUp,
-  LayoutGrid,
-  Sparkle,
-  Wand2,
-  Settings,
-  Bookmark,
-  Tag,
-  SortAsc,
-  SortDesc,
-  Columns,
-  FileSpreadsheet,
-  Printer,
-  Send,
-  Archive,
-  Undo2,
-  Redo2,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  Minimize2,
-  GripVertical,
-  GripHorizontal,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  AlignJustify,
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  List as ListIcon,
-  ListOrdered,
-  Quote,
-  Code as CodeIcon,
-  Link as LinkIcon,
-  Image as ImageIcon,
-  Video,
-  Music,
-  File,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  FilePlus,
-  FileMinus,
-  FileCheck as FileCheckIcon,
-  FileX,
-  FileSearch,
-  FileText as FileTextIcon,
-  FileSpreadsheet as FileSpreadsheetIcon,
-  Image as ImageIcon2,
-  Video as VideoIcon,
-  Music as MusicIcon,
-  FileArchive,
-  FileKey,
-  FileLock,
+  CheckCircle2,
+  ChevronLeft,
+  Clock3,
+  Copy,
   Download,
-  Printer as PrinterIcon,
+  Eye,
+  FileText,
   Mail,
+  RefreshCw,
+  Share2,
+  Sparkles,
+  Target,
+  TrendingUp,
+  Trophy,
   XCircle,
-  RefreshCw
+  Printer,
 } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Separator } from '@/components/ui/separator';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
-// =============================================
-// TYPES - Aligned with V2 Schema
-// =============================================
+// ============================================================
+// TYPES
+// ============================================================
 
 interface Result {
   id: string;
   attempt_id: string;
   user_id: string;
   exam_id: string;
+
   total_questions: number;
   correct_answers: number;
   incorrect_answers: number;
   skipped_answers: number;
+
   total_points: number;
   earned_points: number;
+
   percentage: number;
   passed: boolean;
+
   time_spent_seconds: number;
+
   skill_scores: Record<string, number>;
+
   created_at: string;
-  // Related data
+
   academy_exam_attempts?: {
     id: string;
     attempt_number: number;
     started_at: string;
     submitted_at: string;
+
     academy_exams: {
       id: string;
       title: string;
@@ -169,6 +92,7 @@ interface Result {
       duration_minutes: number;
     };
   };
+
   academy_credentials?: {
     id: string;
     credential_number: string;
@@ -182,92 +106,178 @@ interface SkillBreakdown {
   name: string;
   score: number;
   level: 'beginner' | 'intermediate' | 'advanced' | 'expert';
-  color: string;
 }
 
-// =============================================
+// ============================================================
 // CONSTANTS
-// =============================================
+// ============================================================
 
 const SKILL_LEVELS = {
-  beginner: { label: 'Beginner', emoji: '🌱', color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
-  intermediate: { label: 'Intermediate', emoji: '🌿', color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
-  advanced: { label: 'Advanced', emoji: '🚀', color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
-  expert: { label: 'Expert', emoji: '🏆', color: 'bg-purple-500/10 text-purple-500 border-purple-500/20' },
+  beginner: {
+    label: 'Beginner',
+    emoji: '🌱',
+    className:
+      'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+  },
+
+  intermediate: {
+    label: 'Intermediate',
+    emoji: '🌿',
+    className:
+      'bg-amber-500/10 text-amber-600 border-amber-500/20',
+  },
+
+  advanced: {
+    label: 'Advanced',
+    emoji: '🚀',
+    className:
+      'bg-blue-500/10 text-blue-600 border-blue-500/20',
+  },
+
+  expert: {
+    label: 'Expert',
+    emoji: '🏆',
+    className:
+      'bg-purple-500/10 text-purple-600 border-purple-500/20',
+  },
 };
 
-const TYPE_CONFIG = {
-  practice: { label: 'Practice', emoji: '📝', color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
-  course: { label: 'Course Assessment', emoji: '📚', color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
-  professional: { label: 'Professional', emoji: '🏆', color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
-  certification: { label: 'Certification', emoji: '🎓', color: 'bg-purple-500/10 text-purple-500 border-purple-500/20' },
+const TYPE_CONFIG: Record<
+  string,
+  {
+    label: string;
+    emoji: string;
+    className: string;
+  }
+> = {
+  practice: {
+    label: 'Practice',
+    emoji: '📝',
+    className:
+      'bg-blue-500/10 text-blue-600 border-blue-500/20',
+  },
+
+  course: {
+    label: 'Course Assessment',
+    emoji: '📚',
+    className:
+      'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+  },
+
+  professional: {
+    label: 'Professional',
+    emoji: '🏆',
+    className:
+      'bg-amber-500/10 text-amber-600 border-amber-500/20',
+  },
+
+  certification: {
+    label: 'Certification',
+    emoji: '🎓',
+    className:
+      'bg-purple-500/10 text-purple-600 border-purple-500/20',
+  },
 };
 
-// =============================================
-// UTILITY FUNCTIONS
-// =============================================
+// ============================================================
+// HELPERS
+// ============================================================
 
-const formatTime = (seconds: number) => {
+function formatTime(seconds: number) {
+  if (!seconds || seconds <= 0) return '0m';
+
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
-  if (mins === 0) return `${secs}s`;
-  return `${mins}m ${secs}s`;
-};
 
-const formatDate = (dateString: string) => {
-  return new Date(dateString).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
+  if (mins === 0) return `${secs}s`;
+  if (secs === 0) return `${mins}m`;
+
+  return `${mins}m ${secs}s`;
+}
+
+function formatDate(dateString?: string) {
+  if (!dateString) return '—';
+
+  const date = new Date(dateString);
+
+  if (Number.isNaN(date.getTime())) return '—';
+
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
     day: 'numeric',
-    hour: '2-digit',
+    year: 'numeric',
+  });
+}
+
+function formatDateTime(dateString?: string) {
+  if (!dateString) return '—';
+
+  const date = new Date(dateString);
+
+  if (Number.isNaN(date.getTime())) return '—';
+
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
     minute: '2-digit',
   });
-};
+}
 
-const getSkillLevel = (score: number): 'beginner' | 'intermediate' | 'advanced' | 'expert' => {
+function getSkillLevel(
+  score: number,
+): 'beginner' | 'intermediate' | 'advanced' | 'expert' {
   if (score >= 90) return 'expert';
   if (score >= 75) return 'advanced';
   if (score >= 50) return 'intermediate';
+
   return 'beginner';
-};
+}
 
-const getInitials = (name: string): string => {
-  if (!name) return '?';
-  return name
-    .split(' ')
-    .map(word => word[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
-};
+function getScoreColor(score: number) {
+  if (score >= 80) return 'text-emerald-500';
+  if (score >= 60) return 'text-amber-500';
 
-// =============================================
-// MAIN COMPONENT
-// =============================================
+  return 'text-rose-500';
+}
+
+function getProgressColor(score: number) {
+  if (score >= 80) return '[&>div]:bg-emerald-500';
+  if (score >= 60) return '[&>div]:bg-amber-500';
+
+  return '[&>div]:bg-rose-500';
+}
+
+// ============================================================
+// MAIN CONTENT
+// ============================================================
 
 function ResultsContent() {
   const params = useParams();
   const router = useRouter();
+
   const { addError, addSuccess } = useToast();
   const { user } = useAuth();
+
   const supabase = createClient();
+
   const resultId = params?.resultId as string;
 
-  // State
   const [result, setResult] = useState<Result | null>(null);
-  const [skillBreakdown, setSkillBreakdown] = useState<SkillBreakdown[]>([]);
+  const [skills, setSkills] = useState<SkillBreakdown[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  // Refs
   const fetchedRef = useRef(false);
 
-  // ============================================
-  // FETCH DATA
-  // ============================================
+  // ============================================================
+  // FETCH RESULT
+  // ============================================================
 
   const fetchResult = useCallback(async () => {
     if (!resultId || !user) return;
+
     setIsLoading(true);
 
     try {
@@ -304,71 +314,108 @@ function ResultsContent() {
         .single();
 
       if (error || !data) {
-        addError('Result not found');
+        addError('Result not found.');
         router.push('/dashboard/academy');
         return;
       }
 
       setResult(data);
 
-      // Parse skill scores
-      if (data.skill_scores && typeof data.skill_scores === 'object') {
-        const skills = Object.entries(data.skill_scores).map(([name, score]) => ({
-          name,
-          score: typeof score === 'number' ? score : 0,
-          level: getSkillLevel(typeof score === 'number' ? score : 0),
-          color: SKILL_LEVELS[getSkillLevel(typeof score === 'number' ? score : 0)]?.color || 'bg-muted/10 text-muted-foreground border-border/20',
-        }));
-        setSkillBreakdown(skills);
-      }
+      if (
+        data.skill_scores &&
+        typeof data.skill_scores === 'object'
+      ) {
+        const parsedSkills = Object.entries(
+          data.skill_scores,
+        ).map(([name, value]) => {
+          const score =
+            typeof value === 'number' ? value : 0;
 
-    } catch (error: any) {
-      console.error('Error fetching result:', error);
-      addError('Failed to load result');
+          return {
+            name,
+            score,
+            level: getSkillLevel(score),
+          };
+        });
+
+        setSkills(parsedSkills);
+      }
+    } catch (error) {
+      console.error('Error loading assessment result:', error);
+      addError('Failed to load assessment result.');
     } finally {
       setIsLoading(false);
     }
-  }, [resultId, supabase, addError, router, user]);
+  }, [
+    resultId,
+    user,
+    supabase,
+    addError,
+    router,
+  ]);
 
-  // ✅ FIXED: Use setTimeout to break synchronous state updates
   useEffect(() => {
-    if (!fetchedRef.current && user) {
-      fetchedRef.current = true;
-      
-      const timer = setTimeout(() => {
-        fetchResult();
-      }, 0);
-      
-      return () => clearTimeout(timer);
-    }
-  }, [fetchResult, user]);
+    if (!user || fetchedRef.current) return;
 
-  // ============================================
-  // HELPERS
-  // ============================================
+    fetchedRef.current = true;
+
+    const timer = window.setTimeout(() => {
+      fetchResult();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [user, fetchResult]);
+
+  // ============================================================
+  // ACTIONS
+  // ============================================================
 
   const copyLink = async () => {
-    const url = `${window.location.origin}/academy/results/${resultId}`;
-    await navigator.clipboard.writeText(url);
-    setCopiedId('link');
-    addSuccess('Result link copied to clipboard');
-    setTimeout(() => setCopiedId(null), 3000);
+    try {
+      const url = window.location.href;
+
+      await navigator.clipboard.writeText(url);
+
+      setCopied(true);
+      addSuccess('Result link copied.');
+
+      window.setTimeout(() => {
+        setCopied(false);
+      }, 2500);
+    } catch {
+      addError('Unable to copy the result link.');
+    }
   };
 
-  const shareOnPlatform = (platform: string) => {
+  const share = (platform: string) => {
     if (!result) return;
-    const url = encodeURIComponent(`${window.location.origin}/academy/results/${resultId}`);
-    const title = encodeURIComponent(`🎉 I scored ${result.percentage}% on the ${result.academy_exam_attempts?.academy_exams?.title || 'assessment'}!`);
-    
-    const shareUrls: Record<string, string> = {
-      twitter: `https://twitter.com/intent/tweet?url=${url}&text=${title}`,
+
+    const examTitle =
+      result.academy_exam_attempts?.academy_exams?.title ||
+      'AI Seeker Assessment';
+
+    const url = encodeURIComponent(window.location.href);
+
+    const text = encodeURIComponent(
+      `🎉 I scored ${Math.round(
+        result.percentage,
+      )}% on ${examTitle} through AI Seeker Academy.`,
+    );
+
+    const urls: Record<string, string> = {
+      twitter: `https://twitter.com/intent/tweet?text=${text}&url=${url}`,
+
       linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
-      email: `mailto:?subject=${title}&body=${title}%0A%0A${url}`,
+
+      email: `mailto:?subject=${text}&body=${text}%0A%0A${url}`,
     };
 
-    const shareUrl = shareUrls[platform];
-    if (shareUrl) {
-      window.open(shareUrl, '_blank', 'width=600,height=500');
+    if (urls[platform]) {
+      window.open(
+        urls[platform],
+        '_blank',
+        'width=650,height=550',
+      );
     }
   };
 
@@ -376,24 +423,9 @@ function ResultsContent() {
     window.print();
   };
 
-  // ============================================
-  // RENDER HELPERS
-  // ============================================
-
-  const renderTypeBadge = () => {
-    if (!result) return null;
-    const type = result.academy_exam_attempts?.academy_exams?.assessment_type || 'professional';
-    const config = TYPE_CONFIG[type as keyof typeof TYPE_CONFIG] || TYPE_CONFIG.professional;
-    return (
-      <Badge className={cn('text-xs font-semibold border-0', config.color)}>
-        {config.emoji} {config.label}
-      </Badge>
-    );
-  };
-
-  // ============================================
-  // LOADING STATE
-  // ============================================
+  // ============================================================
+  // LOADING
+  // ============================================================
 
   if (isLoading) {
     return <ResultsSkeleton />;
@@ -401,404 +433,783 @@ function ResultsContent() {
 
   if (!result) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <div className="h-20 w-20 rounded-full bg-muted/20 flex items-center justify-center border border-border/30 mx-auto">
-            <Target className="h-10 w-10 text-muted-foreground/40" />
+      <div className="min-h-screen bg-background flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <div className="mx-auto mb-6 h-20 w-20 rounded-3xl border bg-muted/20 flex items-center justify-center">
+            <Target className="h-9 w-9 text-muted-foreground/50" />
           </div>
-          <h2 className="text-2xl font-bold">Result Not Found</h2>
-          <p className="text-muted-foreground">The result you&apos;re looking for doesn&apos;t exist.</p>
-          <Button onClick={() => router.push('/dashboard/academy')} className="rounded-xl">
-            Back to Dashboard
+
+          <h1 className="text-2xl font-bold">
+            Result not found
+          </h1>
+
+          <p className="mt-2 text-sm text-muted-foreground">
+            We could not find the assessment result you are
+            looking for.
+          </p>
+
+          <Button
+            className="mt-6 rounded-xl"
+            onClick={() =>
+              router.push('/dashboard/academy')
+            }
+          >
+            Back to Academy
           </Button>
         </div>
       </div>
     );
   }
 
-  const exam = result.academy_exam_attempts?.academy_exams;
-  const attempt = result.academy_exam_attempts;
-  const passed = result.passed;
-  const percentage = Math.round(result.percentage);
-  const credential = result.academy_credentials?.[0];
+  // ============================================================
+  // DERIVED DATA
+  // ============================================================
 
-  // ============================================
-  // MAIN RENDER
-  // ============================================
+  const exam =
+    result.academy_exam_attempts?.academy_exams;
+
+  const attempt = result.academy_exam_attempts;
+
+  const passed = result.passed;
+
+  const percentage = Math.round(result.percentage);
+
+  const credential =
+    result.academy_credentials?.[0];
+
+  const typeConfig =
+    TYPE_CONFIG[
+      exam?.assessment_type || 'professional'
+    ] || TYPE_CONFIG.professional;
+
+  const pointPercentage =
+    result.total_points > 0
+      ? Math.min(
+          100,
+          (result.earned_points /
+            result.total_points) *
+            100,
+        )
+      : 0;
+
+  const timeLimitSeconds =
+    (exam?.duration_minutes || 60) * 60;
+
+  const timePercentage =
+    timeLimitSeconds > 0
+      ? Math.min(
+          100,
+          (result.time_spent_seconds /
+            timeLimitSeconds) *
+            100,
+        )
+      : 0;
+
+  // ============================================================
+  // UI
+  // ============================================================
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Ambient Background */}
+      {/* Background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+        <div className="absolute left-1/2 top-0 h-[420px] w-[700px] -translate-x-1/2 rounded-full bg-primary/[0.04] blur-[120px]" />
+
+        <div className="absolute right-0 top-1/3 h-[350px] w-[350px] rounded-full bg-blue-500/[0.035] blur-[110px]" />
+
+        <div className="absolute bottom-0 left-0 h-[350px] w-[350px] rounded-full bg-purple-500/[0.035] blur-[110px]" />
       </div>
 
-      {/* Back Button */}
-      <div className="container mx-auto px-4 pt-6 max-w-4xl">
-        <Link href="/dashboard/academy">
-          <Button variant="ghost" className="gap-2 text-muted-foreground hover:text-foreground rounded-xl -ml-3">
-            <ChevronLeft className="h-4 w-4" />
-            Back to Dashboard
-          </Button>
-        </Link>
-      </div>
+      {/* ======================================================
+          TOP NAV
+      ====================================================== */}
 
-      <div className="container mx-auto px-4 py-6 max-w-4xl">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold">Assessment Complete</h1>
-          <p className="text-muted-foreground mt-1">{exam?.title}</p>
-          <div className="flex items-center justify-center gap-2 mt-2">
-            {renderTypeBadge()}
-            <span className="text-xs text-muted-foreground">
-              Attempt #{attempt?.attempt_number || 1}
-            </span>
-          </div>
-        </div>
-
-        {/* Score Card */}
-        <Card className={cn(
-          "p-8 text-center bg-gradient-to-br border-2",
-          passed 
-            ? "from-emerald-500/5 to-background border-emerald-500/30" 
-            : "from-amber-500/5 to-background border-amber-500/30"
-        )}>
-          <div className="flex justify-center mb-4">
-            <div className={cn(
-              "h-24 w-24 rounded-full flex items-center justify-center text-4xl border-4",
-              passed 
-                ? "bg-emerald-500/10 border-emerald-500/30" 
-                : "bg-amber-500/10 border-amber-500/30"
-            )}>
-              {passed ? '🎉' : '📚'}
-            </div>
-          </div>
-
-          <div className="text-6xl font-bold mb-2">
-            {percentage}%
-          </div>
-
-          <Badge className={cn(
-            "text-lg px-6 py-1.5 font-bold border-0",
-            passed 
-              ? "bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-emerald-500/30" 
-              : "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-amber-500/30"
-          )}>
-            {passed ? '✅ PASSED' : '❌ NOT PASSED'}
-          </Badge>
-
-          <div className="mt-4 text-sm text-muted-foreground">
-            Passing Score: {exam?.passing_percentage}%
-          </div>
-        </Card>
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-          <StatCard
-            label="Total Questions"
-            value={result.total_questions}
-            icon={FileTextIcon}
-          />
-          <StatCard
-            label="Correct"
-            value={result.correct_answers}
-            icon={CheckCircle2}
-            color="emerald"
-          />
-          <StatCard
-            label="Incorrect"
-            value={result.incorrect_answers}
-            icon={XCircle}
-            color="rose"
-          />
-          <StatCard
-            label="Time Spent"
-            value={formatTime(result.time_spent_seconds)}
-            icon={Clock}
-          />
-        </div>
-
-        {/* Score Breakdown */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-          {/* Points */}
-          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-            <h3 className="font-semibold text-sm mb-3">Points Breakdown</h3>
-            <div className="space-y-3">
-              <div>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-muted-foreground">Earned Points</span>
-                  <span className="font-medium text-emerald-500">{result.earned_points}</span>
-                </div>
-                <Progress 
-                  value={(result.earned_points / result.total_points) * 100} 
-                  className="h-1.5 bg-muted/30" 
-                />
-              </div>
-              <div>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-muted-foreground">Total Points</span>
-                  <span className="font-medium">{result.total_points}</span>
-                </div>
-                <Progress value={100} className="h-1.5 bg-muted/30" />
-              </div>
-            </div>
-          </Card>
-
-          {/* Time */}
-          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-            <h3 className="font-semibold text-sm mb-3">Time Breakdown</h3>
-            <div className="space-y-3">
-              <div>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-muted-foreground">Time Spent</span>
-                  <span className="font-medium">{formatTime(result.time_spent_seconds)}</span>
-                </div>
-                <Progress 
-                  value={(result.time_spent_seconds / (exam?.duration_minutes || 60) * 60) * 100} 
-                  className="h-1.5 bg-muted/30" 
-                />
-              </div>
-              <div>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-muted-foreground">Time Limit</span>
-                  <span className="font-medium">{exam?.duration_minutes || 60} min</span>
-                </div>
-                <Progress value={100} className="h-1.5 bg-muted/30" />
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        {/* Skill Breakdown */}
-        {skillBreakdown.length > 0 && (
-          <Card className="mt-6 p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-            <h3 className="font-semibold text-sm mb-4 flex items-center gap-2">
-              <TrendingUp className="h-4 w-4" />
-              Skill Breakdown
-            </h3>
-            <div className="space-y-4">
-              {skillBreakdown.map((skill) => (
-                <div key={skill.name}>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="font-medium">{skill.name}</span>
-                    <span className={cn(
-                      "font-medium",
-                      skill.score >= 70 ? "text-emerald-500" : 
-                      skill.score >= 50 ? "text-amber-500" : 
-                      "text-rose-500"
-                    )}>
-                      {skill.score}% 
-                      <span className="text-xs text-muted-foreground ml-1">
-                        ({SKILL_LEVELS[skill.level]?.label || 'Beginner'})
-                      </span>
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Progress 
-                      value={skill.score} 
-                      className="flex-1 h-2 bg-muted/30" 
-                    />
-                    <Badge className={cn('text-[10px] font-medium border-0', skill.color)}>
-                      {SKILL_LEVELS[skill.level]?.emoji} {SKILL_LEVELS[skill.level]?.label}
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        )}
-
-        {/* Credential */}
-        {passed && credential && (
-          <Card className="mt-6 p-6 border-emerald-500/30 bg-emerald-500/5 rounded-2xl">
-            <div className="flex items-start gap-4">
-              <div className="h-12 w-12 rounded-full bg-emerald-500/10 flex items-center justify-center flex-shrink-0">
-                <Award className="h-6 w-6 text-emerald-500" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h4 className="font-semibold text-lg">Certificate Issued</h4>
-                <p className="text-sm text-muted-foreground">
-                  {credential.title}
-                </p>
-                <div className="flex flex-wrap items-center gap-3 mt-2">
-                  <Badge variant="outline" className="text-xs bg-background/50">
-                    🏷️ {credential.credential_number}
-                  </Badge>
-                  <span className="text-xs text-muted-foreground">
-                    Issued: {formatDate(credential.issued_at)}
-                  </span>
-                  <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-xs">
-                    {credential.status === 'active' ? '✅ Active' : credential.status}
-                  </Badge>
-                </div>
-                <div className="flex flex-wrap gap-2 mt-3">
-                  <Link href={`/academy/certificates/${credential.id}`}>
-                    <Button size="sm" className="rounded-xl gap-2">
-                      <Eye className="h-4 w-4" />
-                      View Certificate
-                    </Button>
-                  </Link>
-                  <Button variant="outline" size="sm" className="rounded-xl gap-2">
-                    <Download className="h-4 w-4" />
-                    Download PDF
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </Card>
-        )}
-
-        {/* Actions */}
-        <div className="flex flex-wrap gap-3 mt-8">
-          {exam && (
-            <Link href={`/academy/assessments/${exam.slug}`}>
-              <Button variant="outline" className="rounded-xl gap-2">
-                <Eye className="h-4 w-4" />
-                View Assessment
-              </Button>
-            </Link>
-          )}
-          {!passed && exam && (
-            <Link href={`/academy/assessments/${exam.slug}`}>
-              <Button className="rounded-xl gap-2 bg-gradient-to-r from-primary to-primary/80 shadow-primary/30">
-                <RefreshCw className="h-4 w-4" />
-                Retake Assessment
-              </Button>
-            </Link>
-          )}
+      <header className="print:hidden border-b border-border/40 bg-background/80 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
           <Link href="/dashboard/academy">
-            <Button variant="outline" className="rounded-xl gap-2">
-              <BookOpen className="h-4 w-4" />
-              My Courses
+            <Button
+              variant="ghost"
+              className="gap-2 rounded-xl px-2 text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">
+                Academy
+              </span>
             </Button>
           </Link>
-          <div className="flex items-center gap-2 ml-auto">
+
+          <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
-              className="rounded-xl gap-2 border-border/40"
               onClick={copyLink}
+              className="rounded-xl gap-2"
             >
-              {copiedId === 'link' ? (
+              {copied ? (
                 <Check className="h-4 w-4 text-emerald-500" />
               ) : (
                 <Copy className="h-4 w-4" />
               )}
-              Copy Link
+
+              <span className="hidden sm:inline">
+                {copied ? 'Copied' : 'Copy'}
+              </span>
             </Button>
+
             <Button
               variant="outline"
-              size="sm"
-              className="rounded-xl gap-2 border-border/40"
+              size="icon"
               onClick={handlePrint}
+              className="rounded-xl"
             >
-              <PrinterIcon className="h-4 w-4" />
+              <Printer className="h-4 w-4" />
             </Button>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="rounded-xl border-border/40">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="rounded-xl"
+                >
                   <Share2 className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
+
               <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Share</DropdownMenuLabel>
+                <DropdownMenuLabel>
+                  Share Result
+                </DropdownMenuLabel>
+
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => shareOnPlatform('twitter')}>
-                  <FaTwitter className="h-4 w-4 mr-2 text-sky-500" />
-                  Twitter
+
+                <DropdownMenuItem
+                  onClick={() => share('twitter')}
+                >
+                  <FaTwitter className="mr-2 h-4 w-4 text-sky-500" />
+                  Twitter / X
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => shareOnPlatform('linkedin')}>
-                  <FaLinkedin className="h-4 w-4 mr-2 text-blue-600" />
+
+                <DropdownMenuItem
+                  onClick={() => share('linkedin')}
+                >
+                  <FaLinkedin className="mr-2 h-4 w-4 text-blue-600" />
                   LinkedIn
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => shareOnPlatform('email')}>
-                  <Mail className="h-4 w-4 mr-2" />
+
+                <DropdownMenuItem
+                  onClick={() => share('email')}
+                >
+                  <Mail className="mr-2 h-4 w-4" />
                   Email
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
+      </header>
 
-        {/* Attempt History */}
-        <Card className="mt-6 p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-          <h3 className="font-semibold text-sm mb-3">Assessment Details</h3>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
-            <div>
-              <p className="text-muted-foreground">Started</p>
-              <p className="font-medium">{formatDate(attempt?.started_at || '')}</p>
+      {/* ======================================================
+          MAIN
+      ====================================================== */}
+
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
+        {/* PAGE INTRO */}
+        <section className="mx-auto max-w-3xl text-center">
+          <Badge
+            variant="outline"
+            className={cn(
+              'rounded-full px-3 py-1 text-xs font-medium',
+              typeConfig.className,
+            )}
+          >
+            {typeConfig.emoji} {typeConfig.label}
+          </Badge>
+
+          <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+            Assessment Complete
+          </h1>
+
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
+            {exam?.title}
+          </p>
+
+          <p className="mt-2 text-xs text-muted-foreground">
+            Attempt #{attempt?.attempt_number || 1}
+            {' • '}
+            {formatDate(result.created_at)}
+          </p>
+        </section>
+
+        {/* ====================================================
+            RESULT HERO
+        ==================================================== */}
+
+        <section className="mx-auto mt-8 max-w-4xl">
+          <Card
+            className={cn(
+              'relative overflow-hidden rounded-3xl border p-6 shadow-sm sm:p-10',
+              passed
+                ? 'border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.07] via-card to-card'
+                : 'border-amber-500/25 bg-gradient-to-br from-amber-500/[0.07] via-card to-card',
+            )}
+          >
+            {/* Decorative glow */}
+            <div
+              className={cn(
+                'pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full blur-3xl',
+                passed
+                  ? 'bg-emerald-500/10'
+                  : 'bg-amber-500/10',
+              )}
+            />
+
+            <div className="relative flex flex-col items-center">
+              <div
+                className={cn(
+                  'flex h-20 w-20 items-center justify-center rounded-full border-8 sm:h-24 sm:w-24',
+                  passed
+                    ? 'border-emerald-500/20 bg-emerald-500/10'
+                    : 'border-amber-500/20 bg-amber-500/10',
+                )}
+              >
+                {passed ? (
+                  <Trophy className="h-9 w-9 text-emerald-500 sm:h-11 sm:w-11" />
+                ) : (
+                  <BookOpen className="h-9 w-9 text-amber-500 sm:h-11 sm:w-11" />
+                )}
+              </div>
+
+              <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                Your Score
+              </p>
+
+              <div className="mt-1 text-7xl font-black tracking-tight sm:text-8xl">
+                {percentage}
+                <span className="text-4xl text-muted-foreground sm:text-5xl">
+                  %
+                </span>
+              </div>
+
+              <Badge
+                className={cn(
+                  'mt-4 rounded-full border-0 px-5 py-2 text-sm font-bold',
+                  passed
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-amber-500 text-white',
+                )}
+              >
+                {passed
+                  ? '✓ Assessment Passed'
+                  : 'Assessment Not Passed'}
+              </Badge>
+
+              <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <span>
+                  Passing score:{' '}
+                  <strong className="text-foreground">
+                    {exam?.passing_percentage || 0}%
+                  </strong>
+                </span>
+
+                <span className="hidden sm:inline">
+                  •
+                </span>
+
+                <span>
+                  {result.correct_answers} of{' '}
+                  {result.total_questions} correct
+                </span>
+              </div>
             </div>
-            <div>
-              <p className="text-muted-foreground">Submitted</p>
-              <p className="font-medium">{formatDate(attempt?.submitted_at || '')}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Attempt</p>
-              <p className="font-medium">#{attempt?.attempt_number || 1}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Questions</p>
-              <p className="font-medium">{result.total_questions}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Correct</p>
-              <p className="font-medium text-emerald-500">{result.correct_answers}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Incorrect</p>
-              <p className="font-medium text-rose-500">{result.incorrect_answers}</p>
-            </div>
+          </Card>
+        </section>
+
+        {/* ====================================================
+            QUICK STATS
+        ==================================================== */}
+
+        <section className="mx-auto mt-5 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
+          <ResultStat
+            icon={FileText}
+            label="Questions"
+            value={result.total_questions}
+          />
+
+          <ResultStat
+            icon={CheckCircle2}
+            label="Correct"
+            value={result.correct_answers}
+            tone="emerald"
+          />
+
+          <ResultStat
+            icon={XCircle}
+            label="Incorrect"
+            value={result.incorrect_answers}
+            tone="rose"
+          />
+
+          <ResultStat
+            icon={Clock3}
+            label="Time Spent"
+            value={formatTime(
+              result.time_spent_seconds,
+            )}
+          />
+        </section>
+
+        {/* ====================================================
+            MAIN GRID
+        ==================================================== */}
+
+        <section className="mx-auto mt-6 grid max-w-4xl gap-6 lg:grid-cols-[1.15fr_.85fr]">
+          {/* LEFT */}
+          <div className="space-y-6">
+            {/* PERFORMANCE */}
+            <Card className="rounded-2xl border-border/50 bg-card/70 p-5 backdrop-blur-xl sm:p-6">
+              <SectionHeading
+                icon={TrendingUp}
+                title="Performance"
+                description="A breakdown of your assessment result."
+              />
+
+              <div className="mt-6 space-y-5">
+                <MetricRow
+                  label="Points earned"
+                  value={`${result.earned_points} / ${result.total_points}`}
+                  progress={pointPercentage}
+                  progressClass={getProgressColor(
+                    pointPercentage,
+                  )}
+                />
+
+                <MetricRow
+                  label="Correct answers"
+                  value={`${result.correct_answers} / ${result.total_questions}`}
+                  progress={
+                    result.total_questions > 0
+                      ? (result.correct_answers /
+                          result.total_questions) *
+                        100
+                      : 0
+                  }
+                  progressClass={getProgressColor(
+                    percentage,
+                  )}
+                />
+
+                <MetricRow
+                  label="Time used"
+                  value={`${formatTime(
+                    result.time_spent_seconds,
+                  )} / ${
+                    exam?.duration_minutes || 60
+                  } min`}
+                  progress={timePercentage}
+                  progressClass="[&>div]:bg-primary"
+                />
+              </div>
+            </Card>
+
+            {/* SKILLS */}
+            {skills.length > 0 && (
+              <Card className="rounded-2xl border-border/50 bg-card/70 p-5 backdrop-blur-xl sm:p-6">
+                <SectionHeading
+                  icon={Sparkles}
+                  title="Skill Breakdown"
+                  description="See where your strongest skills are."
+                />
+
+                <div className="mt-6 space-y-5">
+                  {skills.map((skill) => {
+                    const level =
+                      SKILL_LEVELS[skill.level];
+
+                    return (
+                      <div key={skill.name}>
+                        <div className="mb-2 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">
+                              {skill.name}
+                            </p>
+
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'mt-1 rounded-full px-2 py-0 text-[10px]',
+                                level.className,
+                              )}
+                            >
+                              {level.emoji}{' '}
+                              {level.label}
+                            </Badge>
+                          </div>
+
+                          <span
+                            className={cn(
+                              'shrink-0 text-sm font-bold',
+                              getScoreColor(
+                                skill.score,
+                              ),
+                            )}
+                          >
+                            {Math.round(skill.score)}%
+                          </span>
+                        </div>
+
+                        <Progress
+                          value={skill.score}
+                          className={cn(
+                            'h-2 bg-muted/40',
+                            getProgressColor(
+                              skill.score,
+                            ),
+                          )}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            )}
+
+            {/* DETAILS */}
+            <Card className="rounded-2xl border-border/50 bg-card/70 p-5 backdrop-blur-xl sm:p-6">
+              <SectionHeading
+                icon={Target}
+                title="Assessment Details"
+                description="Information about this attempt."
+              />
+
+              <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-5 sm:grid-cols-3">
+                <Detail
+                  label="Attempt"
+                  value={`#${attempt?.attempt_number || 1}`}
+                />
+
+                <Detail
+                  label="Questions"
+                  value={`${result.total_questions}`}
+                />
+
+                <Detail
+                  label="Passing score"
+                  value={`${exam?.passing_percentage || 0}%`}
+                />
+
+                <Detail
+                  label="Started"
+                  value={formatDateTime(
+                    attempt?.started_at,
+                  )}
+                />
+
+                <Detail
+                  label="Submitted"
+                  value={formatDateTime(
+                    attempt?.submitted_at,
+                  )}
+                />
+
+                <Detail
+                  label="Assessment"
+                  value={typeConfig.label}
+                />
+              </div>
+            </Card>
           </div>
-        </Card>
-      </div>
-    </div>
-  );
-}
 
-// =============================================
-// SUB-COMPONENTS
-// =============================================
+          {/* RIGHT */}
+          <div className="space-y-6">
+            {/* CERTIFICATE */}
+            {passed && credential ? (
+              <Card className="relative overflow-hidden rounded-2xl border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] to-card p-6">
+                <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-emerald-500/10 blur-3xl" />
 
-function StatCard({ label, value, icon: Icon, color = 'primary' }: any) {
-  // ✅ FIXED: Properly typed color mapping
-  const colorClasses: Record<string, string> = {
-    primary: 'text-primary bg-primary/5 border-primary/20',
-    emerald: 'text-emerald-500 bg-emerald-500/5 border-emerald-500/20',
-    rose: 'text-rose-500 bg-rose-500/5 border-rose-500/20',
-    blue: 'text-blue-500 bg-blue-500/5 border-blue-500/20',
-  };
+                <div className="relative">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10">
+                    <Award className="h-6 w-6 text-emerald-500" />
+                  </div>
 
-  const colorClass = colorClasses[color] || colorClasses.primary;
+                  <Badge className="mt-5 rounded-full border-0 bg-emerald-500/10 text-emerald-600">
+                    ✓ Credential Issued
+                  </Badge>
 
-  return (
-    <Card className="p-4 text-center bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-      <Icon className={cn("h-5 w-5 mx-auto mb-1.5", colorClass)} />
-      <p className="text-2xl font-bold">{value}</p>
-      <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
-    </Card>
-  );
-}
+                  <h2 className="mt-3 text-xl font-bold">
+                    Congratulations!
+                  </h2>
 
-function ResultsSkeleton() {
-  return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <div className="space-y-6">
-          <div className="text-center space-y-2">
-            <Skeleton className="h-8 w-48 mx-auto rounded-xl" />
-            <Skeleton className="h-4 w-64 mx-auto rounded-lg" />
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    You successfully completed this
+                    assessment and earned a credential.
+                  </p>
+
+                  <div className="mt-5 rounded-xl border border-border/50 bg-background/60 p-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Credential Number
+                    </p>
+
+                    <p className="mt-1 break-all font-mono text-sm font-semibold">
+                      {credential.credential_number}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex flex-col gap-2">
+                    <Link
+                      href={`/academy/certificates/${credential.id}`}
+                      className="w-full"
+                    >
+                      <Button className="w-full rounded-xl gap-2">
+                        <Eye className="h-4 w-4" />
+                        View Certificate
+                      </Button>
+                    </Link>
+
+                    <Button
+                      variant="outline"
+                      className="w-full rounded-xl gap-2"
+                      onClick={handlePrint}
+                    >
+                      <Download className="h-4 w-4" />
+                      Download / Print
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            ) : (
+              <Card className="rounded-2xl border-amber-500/20 bg-gradient-to-br from-amber-500/[0.06] to-card p-6">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10">
+                  <BookOpen className="h-6 w-6 text-amber-500" />
+                </div>
+
+                <h2 className="mt-5 text-xl font-bold">
+                  Keep Learning
+                </h2>
+
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  You did not reach the passing score this
+                  time. Review the material and try again
+                  when you are ready.
+                </p>
+
+                {exam && (
+                  <Link
+                    href={`/academy/assessments/${exam.slug}`}
+                    className="mt-5 block"
+                  >
+                    <Button className="w-full rounded-xl gap-2">
+                      <RefreshCw className="h-4 w-4" />
+                      Retake Assessment
+                    </Button>
+                  </Link>
+                )}
+              </Card>
+            )}
+
+            {/* SHARE */}
+            <Card className="rounded-2xl border-border/50 bg-card/70 p-5 backdrop-blur-xl">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                  <Share2 className="h-5 w-5 text-primary" />
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold">
+                    Share your achievement
+                  </h3>
+
+                  <p className="text-xs text-muted-foreground">
+                    Let your network know about your progress.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl"
+                  onClick={() => share('twitter')}
+                >
+                  <FaTwitter className="h-4 w-4 text-sky-500" />
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl"
+                  onClick={() => share('linkedin')}
+                >
+                  <FaLinkedin className="h-4 w-4 text-blue-600" />
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl"
+                  onClick={copyLink}
+                >
+                  {copied ? (
+                    <Check className="h-4 w-4 text-emerald-500" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+            </Card>
+
+            {/* NEXT STEPS */}
+            <Card className="rounded-2xl border-border/50 bg-card/70 p-5 backdrop-blur-xl">
+              <SectionHeading
+                icon={Sparkles}
+                title="What's Next?"
+                description="Continue your AI Seeker journey."
+              />
+
+              <div className="mt-5 space-y-2">
+                {exam && (
+                  <Link
+                    href={`/academy/assessments/${exam.slug}`}
+                    className="group flex items-center gap-3 rounded-xl border border-border/40 p-3 transition hover:border-primary/30 hover:bg-muted/30"
+                  >
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
+                      <RefreshCw className="h-4 w-4 text-primary" />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium">
+                        Review Assessment
+                      </p>
+
+                      <p className="text-xs text-muted-foreground">
+                        Revisit the assessment content.
+                      </p>
+                    </div>
+
+                    <ChevronLeft className="h-4 w-4 rotate-180 text-muted-foreground transition group-hover:text-foreground" />
+                  </Link>
+                )}
+
+                <Link
+                  href="/dashboard/academy"
+                  className="group flex items-center gap-3 rounded-xl border border-border/40 p-3 transition hover:border-primary/30 hover:bg-muted/30"
+                >
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10">
+                    <BookOpen className="h-4 w-4 text-blue-500" />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">
+                      Explore Academy
+                    </p>
+
+                    <p className="text-xs text-muted-foreground">
+                      Continue learning and build new skills.
+                    </p>
+                  </div>
+
+                  <ChevronLeft className="h-4 w-4 rotate-180 text-muted-foreground transition group-hover:text-foreground" />
+                </Link>
+              </div>
+            </Card>
           </div>
-          <Skeleton className="h-64 rounded-2xl" />
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[...Array(4)].map((_, i) => (
-              <Skeleton key={i} className="h-24 rounded-2xl" />
-            ))}
+        </section>
+
+        {/* ====================================================
+            BOTTOM ACTIONS
+        ==================================================== */}
+
+        <section className="mx-auto mt-8 flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Link href="/dashboard/academy">
+            <Button
+              variant="outline"
+              className="w-full rounded-xl gap-2 sm:w-auto"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Back to Academy
+            </Button>
+          </Link>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            {exam && (
+              <Link
+                href={`/academy/assessments/${exam.slug}`}
+              >
+                <Button
+                  variant="outline"
+                  className="w-full rounded-xl gap-2 sm:w-auto"
+                >
+                  <Eye className="h-4 w-4" />
+                  View Assessment
+                </Button>
+              </Link>
+            )}
+
+            <Link href="/dashboard/academy">
+              <Button className="w-full rounded-xl gap-2 sm:w-auto">
+                <BookOpen className="h-4 w-4" />
+                Continue Learning
+              </Button>
+            </Link>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Skeleton className="h-32 rounded-2xl" />
-            <Skeleton className="h-32 rounded-2xl" />
+        </section>
+      </main>
+
+      {/* PRINT ONLY */}
+      <div className="hidden print:block">
+        <div className="mx-auto max-w-3xl p-8">
+          <h1 className="text-3xl font-bold">
+            AI Seeker Academy — Assessment Result
+          </h1>
+
+          <p className="mt-2">
+            {exam?.title}
+          </p>
+
+          <div className="mt-8 border p-6">
+            <p className="text-sm text-muted-foreground">
+              Score
+            </p>
+
+            <p className="text-6xl font-bold">
+              {percentage}%
+            </p>
+
+            <p className="mt-2">
+              {passed ? 'PASSED' : 'NOT PASSED'}
+            </p>
+          </div>
+
+          <div className="mt-6 grid grid-cols-3 gap-4">
+            <div>
+              <p className="text-sm text-muted-foreground">
+                Correct
+              </p>
+              <p className="font-bold">
+                {result.correct_answers}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-sm text-muted-foreground">
+                Incorrect
+              </p>
+              <p className="font-bold">
+                {result.incorrect_answers}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-sm text-muted-foreground">
+                Time
+              </p>
+              <p className="font-bold">
+                {formatTime(
+                  result.time_spent_seconds,
+                )}
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -806,17 +1217,213 @@ function ResultsSkeleton() {
   );
 }
 
-// =============================================
-// EXPORT WITH ERROR BOUNDARY
-// =============================================
+// ============================================================
+// RESULT STAT
+// ============================================================
+
+function ResultStat({
+  icon: Icon,
+  label,
+  value,
+  tone = 'primary',
+}: {
+  icon: React.ElementType;
+  label: string;
+  value: string | number;
+  tone?: 'primary' | 'emerald' | 'rose';
+}) {
+  const tones = {
+    primary:
+      'bg-primary/5 text-primary border-primary/10',
+
+    emerald:
+      'bg-emerald-500/5 text-emerald-500 border-emerald-500/10',
+
+    rose:
+      'bg-rose-500/5 text-rose-500 border-rose-500/10',
+  };
+
+  return (
+    <Card className="rounded-2xl border-border/50 bg-card/70 p-4 backdrop-blur-xl">
+      <div className="flex items-center gap-3">
+        <div
+          className={cn(
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border',
+            tones[tone],
+          )}
+        >
+          <Icon className="h-4 w-4" />
+        </div>
+
+        <div className="min-w-0">
+          <p className="truncate text-lg font-bold">
+            {value}
+          </p>
+
+          <p className="truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            {label}
+          </p>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ============================================================
+// SECTION HEADING
+// ============================================================
+
+function SectionHeading({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: React.ElementType;
+  title: string;
+  description?: string;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+        <Icon className="h-4 w-4 text-primary" />
+      </div>
+
+      <div>
+        <h2 className="text-sm font-semibold">
+          {title}
+        </h2>
+
+        {description && (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {description}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// METRIC ROW
+// ============================================================
+
+function MetricRow({
+  label,
+  value,
+  progress,
+  progressClass,
+}: {
+  label: string;
+  value: string;
+  progress: number;
+  progressClass?: string;
+}) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between gap-4">
+        <span className="text-sm text-muted-foreground">
+          {label}
+        </span>
+
+        <span className="text-sm font-semibold">
+          {value}
+        </span>
+      </div>
+
+      <Progress
+        value={Math.min(100, Math.max(0, progress))}
+        className={cn(
+          'h-2 bg-muted/40',
+          progressClass,
+        )}
+      />
+    </div>
+  );
+}
+
+// ============================================================
+// DETAIL
+// ============================================================
+
+function Detail({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </p>
+
+      <p className="mt-1 truncate text-sm font-medium">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+// ============================================================
+// SKELETON
+// ============================================================
+
+function ResultsSkeleton() {
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="mx-auto max-w-6xl px-4 py-10">
+        <div className="mx-auto max-w-4xl space-y-6">
+          <div className="space-y-3 text-center">
+            <Skeleton className="mx-auto h-6 w-28 rounded-full" />
+            <Skeleton className="mx-auto h-10 w-72 rounded-xl" />
+            <Skeleton className="mx-auto h-5 w-96 max-w-full rounded-lg" />
+          </div>
+
+          <Skeleton className="h-80 rounded-3xl" />
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {Array.from({ length: 4 }).map(
+              (_, index) => (
+                <Skeleton
+                  key={index}
+                  className="h-20 rounded-2xl"
+                />
+              ),
+            )}
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-[1.15fr_.85fr]">
+            <div className="space-y-6">
+              <Skeleton className="h-72 rounded-2xl" />
+              <Skeleton className="h-80 rounded-2xl" />
+            </div>
+
+            <div className="space-y-6">
+              <Skeleton className="h-72 rounded-2xl" />
+              <Skeleton className="h-48 rounded-2xl" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// EXPORT
+// ============================================================
 
 export default function ResultsPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
-      showReport={true}
+      showReport
       onError={(error) => {
-        console.error('Results page error:', error);
+        console.error(
+          'Academy results page error:',
+          error,
+        );
       }}
       onReset={() => {
         window.location.reload();
