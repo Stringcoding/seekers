@@ -1,117 +1,44 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import Link from 'next/link';
 import {
-  Target,
-  GraduationCap,
-  Clock,
-  CheckCircle2,
   Award,
-  Users,
   BookOpen,
-  Star,
-  Brain,
-  Calendar,
-  TrendingUp,
-  BarChart3,
-  Trophy,
-  Medal,
-  Gem,
-  Diamond,
-  ArrowUpRight,
-  ArrowDownRight,
-  Activity,
-  Timer,
-  MessageCircle,
-  Heart,
-  Plus,
-  Minus,
-  ChevronDown,
-  ChevronUp,
-  LayoutGrid,
-  Sparkle,
-  Wand2,
-  Settings,
-  Bookmark,
-  Tag,
-  SortAsc,
-  SortDesc,
-  Columns,
-  FileSpreadsheet,
-  Printer,
-  Send,
-  Archive,
-  Undo2,
-  Redo2,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  Minimize2,
-  GripVertical,
-  GripHorizontal,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  AlignJustify,
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  List as ListIcon,
-  ListOrdered,
-  Quote,
-  Code as CodeIcon,
-  Link as LinkIcon,
-  Image as ImageIcon,
-  Video,
-  Music,
-  File,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  FilePlus,
-  FileMinus,
-  FileCheck as FileCheckIcon,
-  FileX,
-  FileSearch,
-  FileText as FileTextIcon,
-  FileSpreadsheet as FileSpreadsheetIcon,
-  Image as ImageIcon2,
-  Video as VideoIcon,
-  Music as MusicIcon,
-  FileArchive,
-  FileKey,
-  FileLock,
-  Play,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
   Eye,
-  Info,
-  AlertCircle,
-  Sparkles,
-  Crown,
-  Zap,
-  Flame,
-  Rocket,
-  Coffee,
-  Target as TargetIcon,
-  Users as UsersIcon,
-  Award as AwardIcon,
-  Search,
-  Filter,
-  X,
+  FileText,
+  GraduationCap,
+  LayoutGrid,
+  List as ListIcon,
   Loader2,
+  Medal,
   RefreshCw,
-  ChevronLeft,
-  ChevronRight
+  Search,
+  Target,
+  Timer,
+  TrendingUp,
+  Trophy,
+  Users,
+  X,
+  Zap,
 } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
+
 import {
   Select,
   SelectContent,
@@ -119,44 +46,60 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from '@/components/ui/dropdown-menu';
+
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
-// =============================================
-// TYPES - Aligned with V2 Schema
-// =============================================
+// ============================================================
+// TYPES
+// ============================================================
+
+type AssessmentType =
+  | 'practice'
+  | 'course'
+  | 'professional'
+  | 'certification';
+
+type AttemptStatus =
+  | 'in_progress'
+  | 'submitted'
+  | 'expired'
+  | 'graded';
+
+interface AssessmentResult {
+  id: string;
+  percentage: number;
+  passed: boolean;
+  total_questions: number;
+  correct_answers: number;
+  incorrect_answers: number;
+  skipped_answers: number;
+  earned_points: number;
+  total_points: number;
+  created_at: string;
+}
+
+interface Attempt {
+  id: string;
+  user_id: string;
+  exam_id: string;
+  attempt_number: number;
+  started_at: string;
+  expires_at: string | null;
+  submitted_at: string | null;
+  status: AttemptStatus;
+  result?: AssessmentResult | null;
+}
 
 interface Assessment {
   id: string;
   title: string;
   slug: string;
   description: string | null;
-  assessment_type: 'practice' | 'course' | 'professional' | 'certification';
+  assessment_type: AssessmentType;
   question_count: number;
   duration_minutes: number;
   passing_percentage: number;
@@ -172,195 +115,433 @@ interface Assessment {
   attempts: Attempt[];
 }
 
-interface Attempt {
-  id: string;
-  user_id: string;
-  exam_id: string;
-  attempt_number: number;
-  started_at: string;
-  expires_at: string | null;
-  submitted_at: string | null;
-  status: 'in_progress' | 'submitted' | 'expired' | 'graded';
-  result?: {
-    id: string;
-    percentage: number;
-    passed: boolean;
-    total_questions: number;
-    correct_answers: number;
-    incorrect_answers: number;
-    skipped_answers: number;
-    earned_points: number;
-    total_points: number;
-    created_at: string;
-  };
-}
-
 interface Stats {
   total: number;
+  attempted: number;
   completed: number;
   passed: number;
   failed: number;
-  in_progress: number;
-  avg_score: number;
+  inProgress: number;
+  avgScore: number;
   certifications: number;
   professional: number;
 }
 
-// =============================================
-// CONSTANTS
-// =============================================
+// ============================================================
+// CONFIG
+// ============================================================
 
-const TYPE_CONFIG = {
+const TYPE_CONFIG: Record<
+  AssessmentType,
+  {
+    label: string;
+    description: string;
+    icon: typeof Target;
+    className: string;
+    iconClassName: string;
+  }
+> = {
   practice: {
     label: 'Practice',
-    emoji: '📝',
-    color: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
-    icon: Brain
+    description: 'Build confidence',
+    icon: Zap,
+    className:
+      'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
+    iconClassName: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
   },
+
   course: {
     label: 'Course Assessment',
-    emoji: '📚',
-    color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-    icon: BookOpen
+    description: 'Test your learning',
+    icon: BookOpen,
+    className:
+      'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+    iconClassName:
+      'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
   },
+
   professional: {
     label: 'Professional',
-    emoji: '🏆',
-    color: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-    icon: Trophy
+    description: 'Validate your skills',
+    icon: Trophy,
+    className:
+      'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+    iconClassName:
+      'bg-amber-500/10 text-amber-600 dark:text-amber-400',
   },
+
   certification: {
     label: 'Certification',
-    emoji: '🎓',
-    color: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
-    icon: Award
-  },
-};
-
-const STATUS_CONFIG = {
-  in_progress: {
-    label: 'In Progress',
-    icon: Clock,
-    className: 'bg-blue-500/10 text-blue-500 border-blue-500/20'
-  },
-  submitted: {
-    label: 'Submitted',
-    icon: Clock,
-    className: 'bg-amber-500/10 text-amber-500 border-amber-500/20'
-  },
-  graded: {
-    label: 'Graded',
-    icon: CheckCircle2,
-    className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-  },
-  expired: {
-    label: 'Expired',
-    icon: X,
-    className: 'bg-rose-500/10 text-rose-500 border-rose-500/20'
-  },
-  passed: {
-    label: 'Passed',
-    icon: CheckCircle2,
-    className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-  },
-  failed: {
-    label: 'Failed',
-    icon: AlertCircle,
-    className: 'bg-rose-500/10 text-rose-500 border-rose-500/20'
-  },
-  not_started: {
-    label: 'Not Started',
-    icon: Clock,
-    className: 'bg-muted/10 text-muted-foreground border-border/20'
+    description: 'Earn your credential',
+    icon: GraduationCap,
+    className:
+      'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+    iconClassName:
+      'bg-purple-500/10 text-purple-600 dark:text-purple-400',
   },
 };
 
 const SORT_OPTIONS = [
-  { value: 'recent', label: 'Most Recent' },
-  { value: 'score', label: 'Highest Score' },
-  { value: 'status', label: 'Status' },
-  { value: 'type', label: 'Type' },
+  {
+    value: 'recent',
+    label: 'Recently Added',
+  },
+  {
+    value: 'activity',
+    label: 'Recent Activity',
+  },
+  {
+    value: 'score',
+    label: 'Highest Score',
+  },
+  {
+    value: 'type',
+    label: 'Assessment Type',
+  },
 ];
 
-const COLOR_CLASSES: Record<string, string> = {
-  primary: 'bg-primary/5 text-primary border-primary/20',
-  emerald: 'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
-  amber: 'bg-amber-500/5 text-amber-500 border-amber-500/20',
-  blue: 'bg-blue-500/5 text-blue-500 border-blue-500/20',
-  purple: 'bg-purple-500/5 text-purple-500 border-purple-500/20',
-  rose: 'bg-rose-500/5 text-rose-500 border-rose-500/20',
-};
+// ============================================================
+// HELPERS
+// ============================================================
 
-// =============================================
-// UTILITY FUNCTIONS
-// =============================================
+function formatPrice(
+  price: number,
+  currency: string,
+): string {
+  if (!price || price <= 0) {
+    return 'Free';
+  }
 
-const formatDate = (dateString: string) => {
-  return new Date(dateString).toLocaleDateString('en-US', {
-    year: 'numeric',
+  try {
+    return new Intl.NumberFormat('en-NG', {
+      style: 'currency',
+      currency: currency || 'NGN',
+      maximumFractionDigits: 0,
+    }).format(price);
+  } catch {
+    return `${currency || 'NGN'} ${price}`;
+  }
+}
+
+function getLatestAttempt(
+  attempts: Attempt[],
+): Attempt | null {
+  if (!attempts.length) {
+    return null;
+  }
+
+  return attempts.reduce((latest, current) => {
+    return new Date(current.started_at).getTime() >
+      new Date(latest.started_at).getTime()
+      ? current
+      : latest;
+  }, attempts[0]);
+}
+
+function getBestAttempt(
+  attempts: Attempt[],
+): Attempt | null {
+  const graded = attempts.filter(
+    (attempt) =>
+      attempt.status === 'graded' &&
+      attempt.result,
+  );
+
+  if (!graded.length) {
+    return null;
+  }
+
+  return graded.reduce((best, current) => {
+    const bestScore = best.result?.percentage ?? 0;
+    const currentScore =
+      current.result?.percentage ?? 0;
+
+    return currentScore > bestScore
+      ? current
+      : best;
+  }, graded[0]);
+}
+
+function getBestScore(
+  attempts: Attempt[],
+): number | null {
+  return getBestAttempt(attempts)?.result?.percentage ?? null;
+}
+
+function hasPassed(
+  attempts: Attempt[],
+): boolean {
+  return attempts.some(
+    (attempt) =>
+      attempt.status === 'graded' &&
+      attempt.result?.passed === true,
+  );
+}
+
+function hasInProgress(
+  attempts: Attempt[],
+): boolean {
+  return attempts.some(
+    (attempt) => attempt.status === 'in_progress',
+  );
+}
+
+function getAssessmentStatus(
+  attempts: Attempt[],
+): 'in_progress' | 'passed' | 'failed' | 'submitted' | 'expired' | 'not_started' {
+  if (hasInProgress(attempts)) {
+    return 'in_progress';
+  }
+
+  if (hasPassed(attempts)) {
+    return 'passed';
+  }
+
+  if (
+    attempts.some(
+      (attempt) =>
+        attempt.status === 'graded' &&
+        attempt.result?.passed === false,
+    )
+  ) {
+    return 'failed';
+  }
+
+  if (
+    attempts.some(
+      (attempt) => attempt.status === 'submitted',
+    )
+  ) {
+    return 'submitted';
+  }
+
+  if (
+    attempts.some(
+      (attempt) => attempt.status === 'expired',
+    )
+  ) {
+    return 'expired';
+  }
+
+  return 'not_started';
+}
+
+function formatRelativeDate(
+  dateString: string,
+): string {
+  const date = new Date(dateString);
+  const now = new Date();
+
+  const diff =
+    now.getTime() - date.getTime();
+
+  const minutes = Math.floor(
+    diff / 1000 / 60,
+  );
+
+  if (minutes < 1) {
+    return 'Just now';
+  }
+
+  if (minutes < 60) {
+    return `${minutes}m ago`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+
+  if (hours < 24) {
+    return `${hours}h ago`;
+  }
+
+  const days = Math.floor(hours / 24);
+
+  if (days < 7) {
+    return `${days}d ago`;
+  }
+
+  return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
+    year: date.getFullYear() !== now.getFullYear()
+      ? 'numeric'
+      : undefined,
   });
-};
+}
 
-// =============================================
-// MAIN COMPONENT
-// =============================================
+// ============================================================
+// STATUS BADGE
+// ============================================================
+
+function StatusBadge({
+  attempts,
+}: {
+  attempts: Attempt[];
+}) {
+  const status = getAssessmentStatus(attempts);
+
+  const config = {
+    in_progress: {
+      label: 'In Progress',
+      icon: Clock,
+      className:
+        'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
+    },
+
+    passed: {
+      label: 'Passed',
+      icon: CheckCircle2,
+      className:
+        'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+    },
+
+    failed: {
+      label: 'Failed',
+      icon: X,
+      className:
+        'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
+    },
+
+    submitted: {
+      label: 'Submitted',
+      icon: Timer,
+      className:
+        'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+    },
+
+    expired: {
+      label: 'Expired',
+      icon: X,
+      className:
+        'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
+    },
+
+    not_started: {
+      label: 'Not Started',
+      icon: Clock,
+      className:
+        'bg-muted text-muted-foreground border-border/50',
+    },
+  }[status];
+
+  const Icon = config.icon;
+
+  return (
+    <Badge
+      variant="outline"
+      className={cn(
+        'gap-1.5 text-[11px] font-medium',
+        config.className,
+      )}
+    >
+      <Icon className="h-3 w-3" />
+      {config.label}
+    </Badge>
+  );
+}
+
+// ============================================================
+// MAIN CONTENT
+// ============================================================
 
 function MyAssessmentsContent() {
-  const router = useRouter();
-  const { addError, addSuccess } = useToast();
   const { user } = useAuth();
-  const supabase = createClient();
+  const { addError } = useToast();
 
-  // State
-  const [assessments, setAssessments] = useState<Assessment[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [sortBy, setSortBy] = useState('recent');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const supabase = useMemo(
+    () => createClient(),
+    [],
+  );
 
   const isMounted = useRef(true);
 
+  const [
+    assessments,
+    setAssessments,
+  ] = useState<Assessment[]>([]);
+
+  const [
+    stats,
+    setStats,
+  ] = useState<Stats | null>(null);
+
+  const [
+    isLoading,
+    setIsLoading,
+  ] = useState(true);
+
+  const [
+    isRefreshing,
+    setIsRefreshing,
+  ] = useState(false);
+
+  const [
+    searchQuery,
+    setSearchQuery,
+  ] = useState('');
+
+  const [
+    typeFilter,
+    setTypeFilter,
+  ] = useState('all');
+
+  const [
+    statusFilter,
+    setStatusFilter,
+  ] = useState('all');
+
+  const [
+    sortBy,
+    setSortBy,
+  ] = useState('activity');
+
+  const [
+    viewMode,
+    setViewMode,
+  ] = useState<'grid' | 'list'>('grid');
+
+  // ============================================================
+  // MOUNT
+  // ============================================================
+
   useEffect(() => {
     isMounted.current = true;
+
     return () => {
       isMounted.current = false;
     };
   }, []);
 
-  // ============================================
-  // FETCH DATA
-  // ============================================
+  // ============================================================
+  // FETCH ASSESSMENTS
+  // ============================================================
 
-  const fetchMyAssessments = useCallback(async () => {
-    if (!user) return;
-    setIsLoading(true);
+  const fetchAssessments = useCallback(
+    async (refresh = false) => {
+      if (!user) {
+        if (isMounted.current) {
+          setIsLoading(false);
+        }
 
-    try {
-      // 1. Fetch all attempts
-      const { data: attemptsData, error: attemptsError } = await supabase
-        .from('academy_exam_attempts')
-        .select(`
-          *,
-          academy_assessment_results!left (
-            id,
-            percentage,
-            passed,
-            total_questions,
-            correct_answers,
-            incorrect_answers,
-            skipped_answers,
-            earned_points,
-            total_points,
-            created_at
-          ),
-          academy_exams!inner (
+        return;
+      }
+
+      if (refresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
+
+      try {
+        // --------------------------------------------------------
+        // 1. FETCH ALL PUBLISHED ASSESSMENTS
+        // --------------------------------------------------------
+
+        const {
+          data: examsData,
+          error: examsError,
+        } = await supabase
+          .from('academy_exams')
+          .select(`
             id,
             title,
             slug,
@@ -380,881 +561,1622 @@ function MyAssessmentsContent() {
               title,
               slug
             )
-          )
-        `)
-        .eq('user_id', user.id)
-        .order('started_at', { ascending: false });
-
-      if (attemptsError) throw attemptsError;
-
-      // Process attempts and build assessment list
-      const examMap = new Map<string, Assessment>();
-      const processedAttempts = attemptsData || [];
-
-      processedAttempts.forEach((attempt: any) => {
-        const exam = attempt.academy_exams;
-        if (!exam) return;
-
-        if (!examMap.has(exam.id)) {
-          examMap.set(exam.id, {
-            ...exam,
-            course_id: exam.course_id || null,
-            course_title: exam.academy_courses?.title || null,
-            course_slug: exam.academy_courses?.slug || null,
-            attempts: [],
+          `)
+          .eq('status', 'published')
+          .order('created_at', {
+            ascending: false,
           });
+
+        if (examsError) {
+          throw examsError;
         }
-        const assessment = examMap.get(exam.id)!;
-        assessment.attempts.push({
-          ...attempt,
-          result: attempt.academy_assessment_results || undefined,
+
+        // --------------------------------------------------------
+        // 2. FETCH CURRENT USER ATTEMPTS
+        // --------------------------------------------------------
+
+        const {
+          data: attemptsData,
+          error: attemptsError,
+        } = await supabase
+          .from('academy_exam_attempts')
+          .select(`
+            id,
+            user_id,
+            exam_id,
+            attempt_number,
+            started_at,
+            expires_at,
+            submitted_at,
+            status,
+            academy_assessment_results (
+              id,
+              percentage,
+              passed,
+              total_questions,
+              correct_answers,
+              incorrect_answers,
+              skipped_answers,
+              earned_points,
+              total_points,
+              created_at
+            )
+          `)
+          .eq('user_id', user.id)
+          .order('started_at', {
+            ascending: false,
+          });
+
+        if (attemptsError) {
+          throw attemptsError;
+        }
+
+        // --------------------------------------------------------
+        // 3. MAP ATTEMPTS TO EXAMS
+        // --------------------------------------------------------
+
+        const attemptsByExam =
+          new Map<string, Attempt[]>();
+
+        (attemptsData || []).forEach(
+          (rawAttempt: any) => {
+            const resultData =
+              rawAttempt.academy_assessment_results;
+
+            const result: AssessmentResult | null =
+              Array.isArray(resultData)
+                ? resultData[0] ?? null
+                : resultData ?? null;
+
+            const attempt: Attempt = {
+              id: rawAttempt.id,
+              user_id: rawAttempt.user_id,
+              exam_id: rawAttempt.exam_id,
+              attempt_number:
+                rawAttempt.attempt_number,
+              started_at:
+                rawAttempt.started_at,
+              expires_at:
+                rawAttempt.expires_at,
+              submitted_at:
+                rawAttempt.submitted_at,
+              status:
+                rawAttempt.status,
+              result,
+            };
+
+            const existing =
+              attemptsByExam.get(
+                rawAttempt.exam_id,
+              ) || [];
+
+            existing.push(attempt);
+
+            attemptsByExam.set(
+              rawAttempt.exam_id,
+              existing,
+            );
+          },
+        );
+
+        // --------------------------------------------------------
+        // 4. BUILD ASSESSMENT LIST
+        // --------------------------------------------------------
+
+        const assessmentList: Assessment[] =
+          (examsData || []).map(
+            (exam: any) => ({
+              id: exam.id,
+              title: exam.title,
+              slug: exam.slug,
+              description:
+                exam.description,
+              assessment_type:
+                exam.assessment_type,
+              question_count:
+                exam.question_count,
+              duration_minutes:
+                exam.duration_minutes,
+              passing_percentage:
+                exam.passing_percentage,
+              max_attempts:
+                exam.max_attempts,
+              is_paid:
+                exam.is_paid,
+              price:
+                exam.price,
+              currency:
+                exam.currency,
+              status:
+                exam.status,
+              created_at:
+                exam.created_at,
+              course_id:
+                exam.course_id || null,
+              course_title:
+                exam.academy_courses?.title ||
+                null,
+              course_slug:
+                exam.academy_courses?.slug ||
+                null,
+              attempts:
+                attemptsByExam.get(exam.id) ||
+                [],
+            }),
+          );
+
+        // --------------------------------------------------------
+        // 5. CALCULATE USER STATS
+        // --------------------------------------------------------
+
+        const allAttempts =
+          attemptsData || [];
+
+        const completedAttempts =
+          allAttempts.filter(
+            (attempt: any) =>
+              attempt.status === 'graded',
+          );
+
+        const passedAttempts =
+          allAttempts.filter((attempt: any) => {
+            const result =
+              Array.isArray(
+                attempt.academy_assessment_results,
+              )
+                ? attempt
+                    .academy_assessment_results[0]
+                : attempt.academy_assessment_results;
+
+            return (
+              attempt.status === 'graded' &&
+              result?.passed === true
+            );
+          });
+
+        const failedAttempts =
+          allAttempts.filter(
+            (attempt: any) => {
+              const result =
+                Array.isArray(
+                  attempt.academy_assessment_results,
+                )
+                  ? attempt
+                      .academy_assessment_results[0]
+                  : attempt.academy_assessment_results;
+
+              return (
+                attempt.status === 'graded' &&
+                result?.passed === false
+              );
+            },
+          );
+
+        const inProgressAttempts =
+          allAttempts.filter(
+            (attempt: any) =>
+              attempt.status === 'in_progress',
+          );
+
+        const scores = allAttempts
+          .map((attempt: any) => {
+            const result =
+              Array.isArray(
+                attempt.academy_assessment_results,
+              )
+                ? attempt
+                    .academy_assessment_results[0]
+                : attempt.academy_assessment_results;
+
+            return result?.percentage;
+          })
+          .filter(
+            (score): score is number =>
+              typeof score === 'number',
+          );
+
+        const avgScore =
+          scores.length > 0
+            ? Math.round(
+                scores.reduce(
+                  (sum, score) =>
+                    sum + score,
+                  0,
+                ) / scores.length,
+              )
+            : 0;
+
+        const certifications =
+          allAttempts.filter(
+            (attempt: any) => {
+              const exam = assessmentList.find(
+                (item) =>
+                  item.id ===
+                  attempt.exam_id,
+              );
+
+              const result =
+                Array.isArray(
+                  attempt.academy_assessment_results,
+                )
+                  ? attempt
+                      .academy_assessment_results[0]
+                  : attempt.academy_assessment_results;
+
+              return (
+                exam?.assessment_type ===
+                  'certification' &&
+                result?.passed === true
+              );
+            },
+          ).length;
+
+        const professional =
+          allAttempts.filter(
+            (attempt: any) => {
+              const exam = assessmentList.find(
+                (item) =>
+                  item.id ===
+                  attempt.exam_id,
+              );
+
+              const result =
+                Array.isArray(
+                  attempt.academy_assessment_results,
+                )
+                  ? attempt
+                      .academy_assessment_results[0]
+                  : attempt.academy_assessment_results;
+
+              return (
+                exam?.assessment_type ===
+                  'professional' &&
+                result?.passed === true
+              );
+            },
+          ).length;
+
+        if (!isMounted.current) {
+          return;
+        }
+
+        setAssessments(
+          assessmentList,
+        );
+
+        setStats({
+          total:
+            assessmentList.length,
+          attempted:
+            new Set(
+              allAttempts.map(
+                (attempt: any) =>
+                  attempt.exam_id,
+              ),
+            ).size,
+          completed:
+            completedAttempts.length,
+          passed:
+            passedAttempts.length,
+          failed:
+            failedAttempts.length,
+          inProgress:
+            inProgressAttempts.length,
+          avgScore,
+          certifications,
+          professional,
         });
-      });
+      } catch (error) {
+        console.error(
+          'Error fetching assessments:',
+          error,
+        );
 
-      if (!isMounted.current) return;
-      
-      const assessmentList = Array.from(examMap.values());
-      setAssessments(assessmentList);
-
-      // 2. Calculate stats
-      const total = processedAttempts.length;
-      const completed = processedAttempts.filter((a: any) => a.status === 'graded').length;
-      const passed = processedAttempts.filter((a: any) => a.academy_assessment_results?.passed).length;
-      const failed = processedAttempts.filter((a: any) => a.status === 'graded' && !a.academy_assessment_results?.passed).length;
-      const in_progress = processedAttempts.filter((a: any) => a.status === 'in_progress').length;
-      
-      const scores = processedAttempts
-        .filter((a: any) => a.academy_assessment_results)
-        .map((a: any) => a.academy_assessment_results.percentage);
-      const avgScore = scores.length > 0 
-        ? Math.round(scores.reduce((a: number, b: number) => a + b, 0) / scores.length) 
-        : 0;
-
-      const certifications = processedAttempts.filter((a: any) => 
-        a.academy_exams?.assessment_type === 'certification' && a.academy_assessment_results?.passed
-      ).length;
-      const professional = processedAttempts.filter((a: any) => 
-        a.academy_exams?.assessment_type === 'professional' && a.academy_assessment_results?.passed
-      ).length;
-
-      setStats({
-        total,
-        completed,
-        passed,
-        failed,
-        in_progress,
-        avg_score: avgScore,
-        certifications,
-        professional,
-      });
-
-    } catch (error: any) {
-      console.error('Error fetching assessments:', error);
-      addError('Failed to load your assessments');
-    } finally {
-      if (isMounted.current) {
-        setIsLoading(false);
+        if (isMounted.current) {
+          addError(
+            'Failed to load your assessments',
+          );
+        }
+      } finally {
+        if (isMounted.current) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
-    }
-  }, [user, supabase, addError]);
+    },
+    [
+      user,
+      supabase,
+      addError,
+    ],
+  );
 
-  // ============================================
-  // EFFECT - Proper React 19 pattern with mounted flag
-  // ============================================
+  // ============================================================
+  // INITIAL FETCH
+  // ============================================================
 
   useEffect(() => {
-    let isEffectMounted = true;
+    void fetchAssessments();
+  }, [fetchAssessments]);
 
-    const loadData = async () => {
-      if (!isEffectMounted) return;
-      await fetchMyAssessments();
-    };
+  // ============================================================
+  // FILTER + SORT
+  // ============================================================
 
-    void loadData();
+  const filteredAssessments =
+    useMemo(() => {
+      let result = [
+        ...assessments,
+      ];
 
-    return () => {
-      isEffectMounted = false;
-    };
-  }, [fetchMyAssessments]);
+      // Search
+      if (searchQuery.trim()) {
+        const query =
+          searchQuery
+            .trim()
+            .toLowerCase();
 
-  // ============================================
-  // HELPERS
-  // ============================================
+        result =
+          result.filter(
+            (assessment) =>
+              assessment.title
+                .toLowerCase()
+                .includes(query) ||
+              assessment.description
+                ?.toLowerCase()
+                .includes(query) ||
+              assessment.course_title
+                ?.toLowerCase()
+                .includes(query),
+          );
+      }
 
-  const getTypeConfig = (type: string) => {
-    return TYPE_CONFIG[type as keyof typeof TYPE_CONFIG] || TYPE_CONFIG.practice;
-  };
+      // Type
+      if (typeFilter !== 'all') {
+        result =
+          result.filter(
+            (assessment) =>
+              assessment.assessment_type ===
+              typeFilter,
+          );
+      }
 
-  const getStatusConfig = (status: string) => {
-    return STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.not_started;
-  };
+      // Status
+      if (statusFilter !== 'all') {
+        result =
+          result.filter(
+            (assessment) =>
+              getAssessmentStatus(
+                assessment.attempts,
+              ) === statusFilter,
+          );
+      }
 
-  const getBestAttempt = (attempts: Attempt[]) => {
-    const graded = attempts.filter(a => a.status === 'graded' && a.result);
-    if (graded.length === 0) return null;
-    return graded.reduce((best, current) => {
-      const bestScore = best.result?.percentage || 0;
-      const currentScore = current.result?.percentage || 0;
-      return currentScore > bestScore ? current : best;
-    }, graded[0]);
-  };
+      // Sort
+      result.sort((a, b) => {
+        switch (sortBy) {
+          case 'recent':
+            return (
+              new Date(
+                b.created_at,
+              ).getTime() -
+              new Date(
+                a.created_at,
+              ).getTime()
+            );
 
-  const getLatestAttempt = (attempts: Attempt[]) => {
-    if (attempts.length === 0) return null;
-    return attempts.reduce((latest, current) => {
-      return new Date(current.started_at) > new Date(latest.started_at) ? current : latest;
-    }, attempts[0]);
-  };
+          case 'activity': {
+            const aLatest =
+              getLatestAttempt(
+                a.attempts,
+              );
 
-  const getStatus = (attempts: Attempt[]): string => {
-    if (attempts.some(a => a.status === 'in_progress')) return 'in_progress';
-    if (attempts.some(a => a.status === 'graded' && a.result?.passed)) return 'passed';
-    if (attempts.some(a => a.status === 'graded' && !a.result?.passed)) return 'failed';
-    if (attempts.some(a => a.status === 'submitted')) return 'submitted';
-    if (attempts.some(a => a.status === 'expired')) return 'expired';
-    return 'not_started';
-  };
+            const bLatest =
+              getLatestAttempt(
+                b.attempts,
+              );
 
-  const getAttemptsCount = (attempts: Attempt[]) => {
-    return attempts.length;
-  };
+            const aDate =
+              aLatest
+                ? new Date(
+                    aLatest.started_at,
+                  ).getTime()
+                : new Date(
+                    a.created_at,
+                  ).getTime();
 
-  const getBestScore = (attempts: Attempt[]): number | null => {
-    const best = getBestAttempt(attempts);
-    return best?.result?.percentage || null;
-  };
+            const bDate =
+              bLatest
+                ? new Date(
+                    bLatest.started_at,
+                  ).getTime()
+                : new Date(
+                    b.created_at,
+                  ).getTime();
 
-  const isPassed = (attempts: Attempt[]) => {
-    return attempts.some(a => a.status === 'graded' && a.result?.passed);
-  };
+            return bDate - aDate;
+          }
 
-  const hasInProgress = (attempts: Attempt[]) => {
-    return attempts.some(a => a.status === 'in_progress');
-  };
+          case 'score':
+            return (
+              (getBestScore(
+                b.attempts,
+              ) ?? -1) -
+              (getBestScore(
+                a.attempts,
+              ) ?? -1)
+            );
 
-  // ============================================
-  // FILTER & SORT
-  // ============================================
+          case 'type': {
+            const order: Record<
+              AssessmentType,
+              number
+            > = {
+              certification: 0,
+              professional: 1,
+              course: 2,
+              practice: 3,
+            };
 
-  const filteredAssessments = useMemo(() => {
-    let filtered = [...assessments];
+            return (
+              order[
+                b.assessment_type
+              ] -
+              order[
+                a.assessment_type
+              ]
+            );
+          }
 
-    // Search
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(a =>
-        a.title.toLowerCase().includes(query) ||
-        (a.description?.toLowerCase().includes(query)) ||
-        (a.course_title?.toLowerCase().includes(query))
-      );
-    }
-
-    // Type filter
-    if (typeFilter !== 'all') {
-      filtered = filtered.filter(a => a.assessment_type === typeFilter);
-    }
-
-    // Status filter
-    if (statusFilter !== 'all') {
-      filtered = filtered.filter(a => {
-        const status = getStatus(a.attempts);
-        return status === statusFilter;
+          default:
+            return 0;
+        }
       });
-    }
 
-    // Sort
-    switch (sortBy) {
-      case 'recent':
-        filtered.sort((a, b) => {
-          const aLatest = getLatestAttempt(a.attempts);
-          const bLatest = getLatestAttempt(b.attempts);
-          if (!aLatest) return 1;
-          if (!bLatest) return -1;
-          return new Date(bLatest.started_at).getTime() - new Date(aLatest.started_at).getTime();
-        });
-        break;
-      case 'score':
-        filtered.sort((a, b) => {
-          const aScore = getBestScore(a.attempts) || 0;
-          const bScore = getBestScore(b.attempts) || 0;
-          return bScore - aScore;
-        });
-        break;
-      case 'status':
-        filtered.sort((a, b) => {
-          const statusOrder = { passed: 0, in_progress: 1, submitted: 2, failed: 3, expired: 4, not_started: 5 };
-          const aStatus = getStatus(a.attempts);
-          const bStatus = getStatus(b.attempts);
-          return (statusOrder[aStatus as keyof typeof statusOrder] || 5) - (statusOrder[bStatus as keyof typeof statusOrder] || 5);
-        });
-        break;
-      case 'type':
-        filtered.sort((a, b) => {
-          const typeOrder = { certification: 0, professional: 1, course: 2, practice: 3 };
-          return (typeOrder[a.assessment_type as keyof typeof typeOrder] || 4) - (typeOrder[b.assessment_type as keyof typeof typeOrder] || 4);
-        });
-        break;
-      default:
-        break;
-    }
+      return result;
+    }, [
+      assessments,
+      searchQuery,
+      typeFilter,
+      statusFilter,
+      sortBy,
+    ]);
 
-    return filtered;
-  }, [assessments, searchQuery, typeFilter, statusFilter, sortBy]);
+  // ============================================================
+  // RESET FILTERS
+  // ============================================================
 
-  // ============================================
-  // RENDER HELPERS
-  // ============================================
-
-  const renderStatusBadge = (attempts: Attempt[]) => {
-    const status = getStatus(attempts);
-    const config = getStatusConfig(status);
-    
-    if (status === 'passed') {
-      return (
-        <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-          <CheckCircle2 className="h-3 w-3 mr-1" />
-          Passed
-        </Badge>
-      );
-    }
-    if (status === 'failed') {
-      return (
-        <Badge className="bg-rose-500/10 text-rose-500 border-rose-500/20">
-          <AlertCircle className="h-3 w-3 mr-1" />
-          Failed
-        </Badge>
-      );
-    }
-    if (status === 'not_started') {
-      return (
-        <Badge className="bg-muted/10 text-muted-foreground border-border/20">
-          <Clock className="h-3 w-3 mr-1" />
-          Not Started
-        </Badge>
-      );
-    }
-    return (
-      <Badge className={config.className}>
-        <config.icon className="h-3 w-3 mr-1" />
-        {config.label}
-      </Badge>
-    );
+  const clearFilters = () => {
+    setSearchQuery('');
+    setTypeFilter('all');
+    setStatusFilter('all');
+    setSortBy('activity');
   };
 
-  // ============================================
-  // LOADING STATE
-  // ============================================
+  const hasFilters =
+    searchQuery.trim() ||
+    typeFilter !== 'all' ||
+    statusFilter !== 'all';
+
+  // ============================================================
+  // LOADING
+  // ============================================================
 
   if (isLoading) {
-    return <MyAssessmentsSkeleton />;
+    return <AssessmentsSkeleton />;
   }
 
-  // ============================================
-  // MAIN RENDER
-  // ============================================
+  // ============================================================
+  // RENDER
+  // ============================================================
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Ambient Background */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
-      </div>
+      {/* ======================================================
+          HERO
+      ====================================================== */}
 
-      {/* Header */}
-      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl">
-        <div className="container mx-auto px-4 py-6 max-w-7xl">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">My Assessments</h1>
-              <p className="text-muted-foreground text-sm mt-1">
-                Track your assessment history and performance
+      <section className="relative overflow-hidden border-b border-border/40">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute -top-32 left-1/4 h-72 w-72 rounded-full bg-primary/8 blur-3xl" />
+          <div className="absolute top-20 right-0 h-80 w-80 rounded-full bg-purple-500/6 blur-3xl" />
+        </div>
+
+        <div className="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl">
+              <div className="mb-3 flex items-center gap-2">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Target className="h-5 w-5" />
+                </div>
+
+                <span className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+                  Academy
+                </span>
+              </div>
+
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                My Assessments
+              </h1>
+
+              <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
+                Test your knowledge, track your progress,
+                and earn credentials that help you stand out.
               </p>
+
+              {stats && (
+                <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                    <span>
+                      <strong className="text-foreground">
+                        {stats.passed}
+                      </strong>{' '}
+                      passed
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-primary" />
+                    <span>
+                      <strong className="text-foreground">
+                        {stats.avgScore}%
+                      </strong>{' '}
+                      average
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <GraduationCap className="h-4 w-4 text-purple-500" />
+                    <span>
+                      <strong className="text-foreground">
+                        {stats.certifications}
+                      </strong>{' '}
+                      certifications
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
-            <Link href="/academy/assessments">
-              <Button className="gap-2 rounded-xl shadow-lg shadow-primary/20">
-                <Target className="h-4 w-4" />
-                Browse Assessments
+
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-10 w-10 rounded-xl"
+                onClick={() =>
+                  void fetchAssessments(true)
+                }
+                disabled={isRefreshing}
+                aria-label="Refresh assessments"
+              >
+                {isRefreshing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4" />
+                )}
               </Button>
-            </Link>
+
+              <Link href="/academy/assessments">
+                <Button className="h-10 gap-2 rounded-xl px-5 shadow-lg shadow-primary/20">
+                  <Target className="h-4 w-4" />
+                  Browse Assessments
+                </Button>
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Stats */}
+      {/* ======================================================
+          PERFORMANCE OVERVIEW
+      ====================================================== */}
+
       {stats && (
-        <div className="container mx-auto px-4 py-6 max-w-7xl">
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
-            <StatCard
-              label="Total"
+        <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <PerformanceCard
+              label="Assessments"
               value={stats.total}
+              helper={`${stats.attempted} attempted`}
               icon={Target}
-              color="primary"
+              className="text-primary"
             />
-            <StatCard
-              label="In Progress"
-              value={stats.in_progress}
-              icon={Clock}
-              color="blue"
-            />
-            <StatCard
-              label="Completed"
-              value={stats.completed}
-              icon={CheckCircle2}
-              color="emerald"
-            />
-            <StatCard
+
+            <PerformanceCard
               label="Passed"
               value={stats.passed}
-              icon={Award}
-              color="emerald"
+              helper={`${stats.completed} completed`}
+              icon={CheckCircle2}
+              className="text-emerald-500"
             />
-            <StatCard
+
+            <PerformanceCard
+              label="Average Score"
+              value={`${stats.avgScore}%`}
+              helper={
+                stats.avgScore >= 70
+                  ? 'Strong performance'
+                  : 'Keep improving'
+              }
+              icon={TrendingUp}
+              className="text-amber-500"
+            />
+
+            <PerformanceCard
+              label="Credentials"
+              value={
+                stats.certifications +
+                stats.professional
+              }
+              helper={`${stats.certifications} certifications`}
+              icon={Award}
+              className="text-purple-500"
+            />
+          </div>
+
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            <MiniStat
+              label="In Progress"
+              value={stats.inProgress}
+              icon={Clock}
+            />
+
+            <MiniStat
               label="Failed"
               value={stats.failed}
               icon={X}
-              color="rose"
             />
-            <StatCard
-              label="Avg Score"
-              value={`${stats.avg_score}%`}
-              icon={TrendingUp}
-              color="amber"
-            />
-            <StatCard
-              label="Certifications"
-              value={stats.certifications}
-              icon={GraduationCap}
-              color="purple"
+
+            <MiniStat
+              label="Professional"
+              value={stats.professional}
+              icon={Trophy}
             />
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Filters */}
-      <div className="container mx-auto px-4 pb-8 max-w-7xl">
-        <div className="flex flex-col md:flex-row gap-4 mb-6">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search assessments..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-10 bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+      {/* ======================================================
+          TOOLBAR
+      ====================================================== */}
+
+      <section className="mx-auto max-w-7xl px-4 pb-5 sm:px-6 lg:px-8">
+        <div className="rounded-2xl border border-border/50 bg-card/50 p-3 shadow-sm backdrop-blur-xl">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            {/* Search */}
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+              <Input
+                value={searchQuery}
+                onChange={(event) =>
+                  setSearchQuery(
+                    event.target.value,
+                  )
+                }
+                placeholder="Search assessments, courses..."
+                className="h-10 rounded-xl border-border/50 bg-background/60 pl-9 pr-9"
+              />
+
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSearchQuery('')
+                  }
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                  aria-label="Clear search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Filters */}
+            <div className="flex gap-2 overflow-x-auto pb-0.5">
+              <Select
+                value={typeFilter}
+                onValueChange={setTypeFilter}
               >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+                <SelectTrigger className="h-10 w-36 shrink-0 rounded-xl border-border/50 bg-background/60">
+                  <SelectValue placeholder="Type" />
+                </SelectTrigger>
 
-          <div className="flex gap-2 flex-wrap">
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="practice">Practice</SelectItem>
-                <SelectItem value="course">Course</SelectItem>
-                <SelectItem value="professional">Professional</SelectItem>
-                <SelectItem value="certification">Certification</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="passed">Passed</SelectItem>
-                <SelectItem value="failed">Failed</SelectItem>
-                <SelectItem value="in_progress">In Progress</SelectItem>
-                <SelectItem value="expired">Expired</SelectItem>
-                <SelectItem value="not_started">Not Started</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="h-10 w-35 rounded-xl border-border/60 bg-background/50">
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
+                <SelectContent>
+                  <SelectItem value="all">
+                    All Types
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                  <SelectItem value="practice">
+                    Practice
+                  </SelectItem>
+                  <SelectItem value="course">
+                    Course
+                  </SelectItem>
+                  <SelectItem value="professional">
+                    Professional
+                  </SelectItem>
+                  <SelectItem value="certification">
+                    Certification
+                  </SelectItem>
+                </SelectContent>
+              </Select>
 
-            <div className="flex gap-0.5 border border-border/40 rounded-xl p-0.5 bg-background/50">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={cn(
-                  "p-2 rounded-lg transition-all",
-                  viewMode === 'grid'
-                    ? "bg-primary text-primary-foreground shadow-md"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
-                )}
+              <Select
+                value={statusFilter}
+                onValueChange={setStatusFilter}
               >
-                <LayoutGrid className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={cn(
-                  "p-2 rounded-lg transition-all",
-                  viewMode === 'list'
-                    ? "bg-primary text-primary-foreground shadow-md"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
-                )}
+                <SelectTrigger className="h-10 w-36 shrink-0 rounded-xl border-border/50 bg-background/60">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="all">
+                    All Status
+                  </SelectItem>
+                  <SelectItem value="not_started">
+                    Not Started
+                  </SelectItem>
+                  <SelectItem value="in_progress">
+                    In Progress
+                  </SelectItem>
+                  <SelectItem value="passed">
+                    Passed
+                  </SelectItem>
+                  <SelectItem value="failed">
+                    Failed
+                  </SelectItem>
+                  <SelectItem value="expired">
+                    Expired
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={sortBy}
+                onValueChange={setSortBy}
               >
-                <ListIcon className="h-4 w-4" />
-              </button>
+                <SelectTrigger className="h-10 w-40 shrink-0 rounded-xl border-border/50 bg-background/60">
+                  <SelectValue placeholder="Sort" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  {SORT_OPTIONS.map(
+                    (option) => (
+                      <SelectItem
+                        key={option.value}
+                        value={option.value}
+                      >
+                        {option.label}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+
+              <div className="flex shrink-0 items-center rounded-xl border border-border/50 bg-background/60 p-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setViewMode('grid')
+                  }
+                  className={cn(
+                    'flex h-8 w-8 items-center justify-center rounded-lg transition-all',
+                    viewMode === 'grid'
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                  )}
+                  aria-label="Grid view"
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setViewMode('list')
+                  }
+                  className={cn(
+                    'flex h-8 w-8 items-center justify-center rounded-lg transition-all',
+                    viewMode === 'list'
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                  )}
+                  aria-label="List view"
+                >
+                  <ListIcon className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Results Count */}
-        <div className="flex items-center justify-between mb-4">
-          <p className="text-sm text-muted-foreground">
-            Showing <span className="font-medium">{filteredAssessments.length}</span> of{' '}
-            <span className="font-medium">{assessments.length}</span> assessments
+        {/* Result meta */}
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Showing{' '}
+            <span className="font-semibold text-foreground">
+              {filteredAssessments.length}
+            </span>{' '}
+            of{' '}
+            <span className="font-semibold text-foreground">
+              {assessments.length}
+            </span>{' '}
+            assessments
           </p>
-          {filteredAssessments.length !== assessments.length && (
+
+          {hasFilters && (
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setTypeFilter('all');
-                setStatusFilter('all');
-                setSortBy('recent');
-              }}
-              className="text-xs"
+              onClick={clearFilters}
+              className="h-8 rounded-lg text-xs"
             >
               Clear filters
             </Button>
           )}
         </div>
+      </section>
 
-        {/* Assessments Grid/List */}
+      {/* ======================================================
+          ASSESSMENTS
+      ====================================================== */}
+
+      <main className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
         {filteredAssessments.length > 0 ? (
-          <div className={cn(
-            "gap-4",
-            viewMode === 'grid'
-              ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
-              : "space-y-4"
-          )}>
-            {filteredAssessments.map((assessment) => {
-              const attempts = assessment.attempts;
-              const typeConfig = getTypeConfig(assessment.assessment_type);
-              const bestScore = getBestScore(attempts);
-              const passed = isPassed(attempts);
-              const inProgress = hasInProgress(attempts);
-              const attemptCount = getAttemptsCount(attempts);
-              const latestAttempt = getLatestAttempt(attempts);
-
-              if (viewMode === 'list') {
-                return (
+          <div
+            className={cn(
+              viewMode === 'grid'
+                ? 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'
+                : 'space-y-3',
+            )}
+          >
+            {filteredAssessments.map(
+              (assessment) =>
+                viewMode === 'grid' ? (
+                  <AssessmentCard
+                    key={assessment.id}
+                    assessment={assessment}
+                  />
+                ) : (
                   <AssessmentListItem
                     key={assessment.id}
                     assessment={assessment}
-                    attempts={attempts}
-                    typeConfig={typeConfig}
-                    bestScore={bestScore}
-                    passed={passed}
-                    inProgress={inProgress}
-                    attemptCount={attemptCount}
-                    latestAttempt={latestAttempt}
-                    renderStatusBadge={renderStatusBadge}
                   />
-                );
-              }
-
-              return (
-                <AssessmentGridItem
-                  key={assessment.id}
-                  assessment={assessment}
-                  attempts={attempts}
-                  typeConfig={typeConfig}
-                  bestScore={bestScore}
-                  passed={passed}
-                  inProgress={inProgress}
-                  attemptCount={attemptCount}
-                  latestAttempt={latestAttempt}
-                  renderStatusBadge={renderStatusBadge}
-                />
-              );
-            })}
+                ),
+            )}
           </div>
         ) : (
           <EmptyState
-            searchQuery={searchQuery}
-            typeFilter={typeFilter}
-            statusFilter={statusFilter}
-            onClearFilters={() => {
-              setSearchQuery('');
-              setTypeFilter('all');
-              setStatusFilter('all');
-            }}
+            hasFilters={Boolean(
+              hasFilters,
+            )}
+            onClear={clearFilters}
           />
         )}
+      </main>
+    </div>
+  );
+}
+
+// ============================================================
+// PERFORMANCE CARD
+// ============================================================
+
+function PerformanceCard({
+  label,
+  value,
+  helper,
+  icon: Icon,
+  className,
+}: {
+  label: string;
+  value: string | number;
+  helper: string;
+  icon: typeof Target;
+  className: string;
+}) {
+  return (
+    <Card className="relative overflow-hidden rounded-2xl border-border/50 bg-card/60 p-4 backdrop-blur-xl">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-muted-foreground">
+            {label}
+          </p>
+
+          <p className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+            {value}
+          </p>
+
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {helper}
+          </p>
+        </div>
+
+        <div
+          className={cn(
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-current/10',
+            className,
+          )}
+        >
+          <Icon className="h-4 w-4" />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ============================================================
+// MINI STAT
+// ============================================================
+
+function MiniStat({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string;
+  value: number;
+  icon: typeof Target;
+}) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl border border-border/40 bg-card/30 px-3 py-2.5">
+      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+
+      <div className="min-w-0">
+        <p className="truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+          {label}
+        </p>
+
+        <p className="text-sm font-bold">
+          {value}
+        </p>
       </div>
     </div>
   );
 }
 
-// =============================================
-// SUB-COMPONENTS
-// =============================================
+// ============================================================
+// ASSESSMENT CARD
+// ============================================================
 
-interface StatCardProps {
-  label: string;
-  value: string | number;
-  icon: React.ElementType;
-  color: string;
-}
-
-function StatCard({ label, value, icon: Icon, color }: StatCardProps) {
-  const colorClass = COLOR_CLASSES[color] || COLOR_CLASSES.primary;
-
-  return (
-    <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-      <div className="flex items-center gap-3">
-        <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center", colorClass)}>
-          <Icon className="h-4 w-4" />
-        </div>
-        <div>
-          <p className="text-2xl font-bold">{value}</p>
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-interface AssessmentGridItemProps {
-  assessment: Assessment;
-  attempts: Attempt[];
-  typeConfig: { label: string; emoji: string; color: string };
-  bestScore: number | null;
-  passed: boolean;
-  inProgress: boolean;
-  attemptCount: number;
-  latestAttempt: Attempt | null;
-  renderStatusBadge: (attempts: Attempt[]) => React.ReactNode;
-}
-
-function AssessmentGridItem({
+function AssessmentCard({
   assessment,
-  attempts,
-  typeConfig,
-  bestScore,
-  passed,
-  inProgress,
-  attemptCount,
-  latestAttempt,
-  renderStatusBadge,
-}: AssessmentGridItemProps) {
+}: {
+  assessment: Assessment;
+}) {
+  const config =
+    TYPE_CONFIG[
+      assessment.assessment_type
+    ];
+
+  const Icon = config.icon;
+
+  const attempts =
+    assessment.attempts;
+
+  const bestScore =
+    getBestScore(attempts);
+
+  const passed =
+    hasPassed(attempts);
+
+  const inProgress =
+    hasInProgress(attempts);
+
+  const latestAttempt =
+    getLatestAttempt(attempts);
+
+  const attemptCount =
+    attempts.length;
+
+  const hasReachedMaxAttempts =
+    assessment.max_attempts > 0 &&
+    attemptCount >=
+      assessment.max_attempts;
+
   return (
-    <Card className="overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all group">
-      <div className="p-5 space-y-4">
-        <div className="flex items-start justify-between">
-          <div className="flex flex-wrap gap-1.5">
-            <Badge className={cn('text-[10px] font-semibold border-0', typeConfig.color)}>
-              {typeConfig.emoji} {typeConfig.label}
-            </Badge>
-          </div>
-          {renderStatusBadge(attempts)}
-        </div>
-
-        <Link href={`/academy/assessments/${assessment.slug}`}>
-          <h3 className="font-bold text-lg hover:text-primary transition-colors line-clamp-1">
-            {assessment.title}
-          </h3>
-        </Link>
-
-        <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">
-          {assessment.description}
-        </p>
-
-        {assessment.course_title && (
-          <p className="text-xs text-muted-foreground">
-            📚 {assessment.course_title}
-          </p>
+    <Card className="group relative overflow-hidden rounded-2xl border-border/50 bg-card/60 backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-xl hover:shadow-primary/5">
+      {/* Type accent */}
+      <div
+        className={cn(
+          'absolute inset-x-0 top-0 h-0.5',
+          assessment.assessment_type ===
+            'practice' &&
+            'bg-blue-500',
+          assessment.assessment_type ===
+            'course' &&
+            'bg-emerald-500',
+          assessment.assessment_type ===
+            'professional' &&
+            'bg-amber-500',
+          assessment.assessment_type ===
+            'certification' &&
+            'bg-purple-500',
         )}
+      />
 
-        <div className="flex flex-wrap gap-2 text-xs text-muted-foreground pt-2 border-t border-border/30">
-          <span className="flex items-center gap-1">
-            <FileTextIcon className="h-3.5 w-3.5" />
-            {assessment.question_count} Qs
-          </span>
-          <span className="flex items-center gap-1">
-            <Clock className="h-3.5 w-3.5" />
-            {assessment.duration_minutes}m
-          </span>
-          <span className="flex items-center gap-1">
-            <Target className="h-3.5 w-3.5" />
-            {assessment.passing_percentage}%
-          </span>
-          {attemptCount > 0 && (
-            <span className="flex items-center gap-1 ml-auto">
-              <Users className="h-3.5 w-3.5" />
-              {attemptCount} attempt{attemptCount > 1 ? 's' : ''}
-            </span>
-          )}
-        </div>
+      <div className="p-5">
+        {/* Top row */}
+        <div className="flex items-start justify-between gap-3">
+          <div
+            className={cn(
+              'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+              config.iconClassName,
+            )}
+          >
+            <Icon className="h-5 w-5" />
+          </div>
 
-        {bestScore !== null && (
-          <div className="space-y-1">
-            <div className="flex justify-between text-xs">
-              <span className="text-muted-foreground">Best score</span>
-              <span className={cn(
-                "font-medium",
-                passed ? "text-emerald-500" : "text-amber-500"
-              )}>
-                {bestScore}%
-              </span>
-            </div>
-            <Progress 
-              value={bestScore} 
-              className="h-1.5"
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <Badge
+              variant="outline"
+              className={cn(
+                'text-[10px] font-medium',
+                config.className,
+              )}
+            >
+              {config.label}
+            </Badge>
+
+            <StatusBadge
+              attempts={attempts}
             />
           </div>
-        )}
-
-        <div className="flex items-center gap-2 pt-1">
-          {inProgress ? (
-            <Link href={`/academy/assessments/${assessment.slug}/attempt/${latestAttempt?.id}`} className="flex-1">
-              <Button className="w-full gap-2 rounded-xl bg-linear-to-r from-amber-500 to-amber-600 shadow-amber-500/30">
-                <Clock className="h-3.5 w-3.5" />
-                Continue
-              </Button>
-            </Link>
-          ) : passed ? (
-            <Link href={`/academy/assessments/${assessment.slug}`} className="flex-1">
-              <Button variant="outline" className="w-full gap-2 rounded-xl">
-                <Eye className="h-3.5 w-3.5" />
-                Review
-              </Button>
-            </Link>
-          ) : (
-            <Link href={`/academy/assessments/${assessment.slug}`} className="flex-1">
-              <Button className="w-full gap-2 rounded-xl bg-linear-to-r from-primary to-primary/80 shadow-primary/30">
-                <Target className="h-3.5 w-3.5" />
-                {attemptCount > 0 ? 'Retry' : 'Start'}
-              </Button>
-            </Link>
-          )}
         </div>
-      </div>
-    </Card>
-  );
-}
 
-interface AssessmentListItemProps {
-  assessment: Assessment;
-  attempts: Attempt[];
-  typeConfig: { label: string; emoji: string; color: string };
-  bestScore: number | null;
-  passed: boolean;
-  inProgress: boolean;
-  attemptCount: number;
-  latestAttempt: Attempt | null;
-  renderStatusBadge: (attempts: Attempt[]) => React.ReactNode;
-}
-
-function AssessmentListItem({
-  assessment,
-  attempts,
-  typeConfig,
-  bestScore,
-  passed,
-  inProgress,
-  attemptCount,
-  latestAttempt,
-  renderStatusBadge,
-}: AssessmentListItemProps) {
-  return (
-    <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl hover:border-primary/20 transition-all">
-      <div className="flex flex-col md:flex-row gap-4 items-start md:items-center">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Badge className={cn('text-[10px] font-semibold border-0', typeConfig.color)}>
-              {typeConfig.emoji} {typeConfig.label}
-            </Badge>
-            {renderStatusBadge(attempts)}
-            {assessment.is_paid && assessment.price > 0 && (
-              <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
-                💰 Premium
-              </Badge>
-            )}
-          </div>
-          <Link href={`/academy/assessments/${assessment.slug}`}>
-            <h3 className="font-semibold hover:text-primary transition-colors mt-1">
+        {/* Title */}
+        <div className="mt-4">
+          <Link
+            href={`/academy/assessments/${assessment.slug}`}
+            className="group/title"
+          >
+            <h3 className="line-clamp-2 text-base font-bold leading-6 transition-colors group-hover/title:text-primary">
               {assessment.title}
             </h3>
           </Link>
-          <p className="text-sm text-muted-foreground line-clamp-1">
-            {assessment.description}
+
+          <p className="mt-1.5 line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">
+            {assessment.description ||
+              config.description}
           </p>
-          <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-muted-foreground">
-            <span>{assessment.question_count} questions</span>
+        </div>
+
+        {/* Course */}
+        {assessment.course_title && (
+          <div className="mt-3 flex items-center gap-2 rounded-lg bg-muted/30 px-2.5 py-2 text-xs text-muted-foreground">
+            <BookOpen className="h-3.5 w-3.5 shrink-0" />
+
+            <span className="truncate">
+              {assessment.course_title}
+            </span>
+          </div>
+        )}
+
+        {/* Meta */}
+        <div className="mt-4 grid grid-cols-3 gap-2 border-y border-border/40 py-3">
+          <MetaItem
+            icon={FileText}
+            label="Questions"
+            value={`${assessment.question_count}`}
+          />
+
+          <MetaItem
+            icon={Clock}
+            label="Duration"
+            value={`${assessment.duration_minutes}m`}
+          />
+
+          <MetaItem
+            icon={Target}
+            label="Pass mark"
+            value={`${assessment.passing_percentage}%`}
+          />
+        </div>
+
+        {/* Score */}
+        {bestScore !== null ? (
+          <div className="mt-4 rounded-xl bg-muted/30 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Best Score
+                </p>
+
+                <p
+                  className={cn(
+                    'mt-0.5 text-lg font-bold',
+                    passed
+                      ? 'text-emerald-500'
+                      : 'text-amber-500',
+                  )}
+                >
+                  {bestScore}%
+                </p>
+              </div>
+
+              <div className="text-right">
+                <p className="text-[10px] text-muted-foreground">
+                  {attemptCount}{' '}
+                  attempt
+                  {attemptCount !== 1
+                    ? 's'
+                    : ''}
+                </p>
+
+                {latestAttempt && (
+                  <p className="mt-0.5 text-[10px] text-muted-foreground">
+                    {formatRelativeDate(
+                      latestAttempt.started_at,
+                    )}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <Progress
+              value={bestScore}
+              className="mt-2 h-1.5"
+            />
+          </div>
+        ) : (
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-dashed border-border/50 bg-muted/20 px-3 py-2.5">
+            <Target className="h-4 w-4 text-muted-foreground" />
+
+            <span className="text-xs text-muted-foreground">
+              You haven't attempted this assessment yet.
+            </span>
+          </div>
+        )}
+
+        {/* Bottom */}
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <div>
+            {assessment.is_paid &&
+            assessment.price > 0 ? (
+              <div>
+                <p className="text-[10px] text-muted-foreground">
+                  Assessment fee
+                </p>
+
+                <p className="text-sm font-bold">
+                  {formatPrice(
+                    assessment.price,
+                    assessment.currency,
+                  )}
+                </p>
+              </div>
+            ) : (
+              <Badge
+                variant="outline"
+                className="border-emerald-500/20 bg-emerald-500/10 text-[10px] text-emerald-600 dark:text-emerald-400"
+              >
+                Free
+              </Badge>
+            )}
+          </div>
+
+          <AssessmentAction
+            assessment={assessment}
+            inProgress={inProgress}
+            passed={passed}
+            latestAttempt={latestAttempt}
+            hasReachedMaxAttempts={
+              hasReachedMaxAttempts
+            }
+          />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ============================================================
+// LIST ITEM
+// ============================================================
+
+function AssessmentListItem({
+  assessment,
+}: {
+  assessment: Assessment;
+}) {
+  const config =
+    TYPE_CONFIG[
+      assessment.assessment_type
+    ];
+
+  const Icon = config.icon;
+
+  const attempts =
+    assessment.attempts;
+
+  const bestScore =
+    getBestScore(attempts);
+
+  const passed =
+    hasPassed(attempts);
+
+  const inProgress =
+    hasInProgress(attempts);
+
+  const latestAttempt =
+    getLatestAttempt(attempts);
+
+  const hasReachedMaxAttempts =
+    assessment.max_attempts > 0 &&
+    attempts.length >=
+      assessment.max_attempts;
+
+  return (
+    <Card className="rounded-2xl border-border/50 bg-card/60 p-4 backdrop-blur-xl transition-all hover:border-primary/20">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+        {/* Icon */}
+        <div
+          className={cn(
+            'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl',
+            config.iconClassName,
+          )}
+        >
+          <Icon className="h-5 w-5" />
+        </div>
+
+        {/* Main */}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge
+              variant="outline"
+              className={cn(
+                'text-[10px]',
+                config.className,
+              )}
+            >
+              {config.label}
+            </Badge>
+
+            <StatusBadge
+              attempts={attempts}
+            />
+
+            {assessment.is_paid &&
+              assessment.price > 0 && (
+                <Badge
+                  variant="outline"
+                  className="border-amber-500/20 bg-amber-500/10 text-[10px] text-amber-600 dark:text-amber-400"
+                >
+                  Premium
+                </Badge>
+              )}
+          </div>
+
+          <Link
+            href={`/academy/assessments/${assessment.slug}`}
+          >
+            <h3 className="mt-1 truncate font-semibold hover:text-primary">
+              {assessment.title}
+            </h3>
+          </Link>
+
+          <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">
+            {assessment.description ||
+              config.description}
+          </p>
+
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              {assessment.question_count}{' '}
+              questions
+            </span>
+
             <span>•</span>
-            <span>{assessment.duration_minutes} min</span>
+
+            <span>
+              {assessment.duration_minutes}{' '}
+              min
+            </span>
+
             <span>•</span>
-            <span>{assessment.passing_percentage}% to pass</span>
+
+            <span>
+              {assessment.passing_percentage}%
+              {' '}to pass
+            </span>
+
             {assessment.course_title && (
               <>
                 <span>•</span>
-                <span>📚 {assessment.course_title}</span>
+                <span className="max-w-48 truncate">
+                  {assessment.course_title}
+                </span>
               </>
             )}
-            {attemptCount > 0 && (
-              <>
-                <span>•</span>
-                <span>{attemptCount} attempt{attemptCount > 1 ? 's' : ''}</span>
-              </>
-            )}
+
             {bestScore !== null && (
               <>
                 <span>•</span>
-                <span className={passed ? "text-emerald-500" : "text-amber-500"}>
+
+                <span
+                  className={
+                    passed
+                      ? 'text-emerald-500'
+                      : 'text-amber-500'
+                  }
+                >
                   Best: {bestScore}%
                 </span>
               </>
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {inProgress ? (
-            <Link href={`/academy/assessments/${assessment.slug}/attempt/${latestAttempt?.id}`}>
-              <Button className="gap-2 rounded-xl bg-linear-to-r from-amber-500 to-amber-600 shadow-amber-500/30">
-                <Clock className="h-3.5 w-3.5" />
-                Continue
-              </Button>
-            </Link>
-          ) : passed ? (
-            <Link href={`/academy/assessments/${assessment.slug}`}>
-              <Button variant="outline" className="gap-2 rounded-xl">
-                <Eye className="h-3.5 w-3.5" />
-                Review
-              </Button>
-            </Link>
-          ) : (
-            <Link href={`/academy/assessments/${assessment.slug}`}>
-              <Button className="gap-2 rounded-xl bg-linear-to-r from-primary to-primary/80 shadow-primary/30">
-                <Target className="h-3.5 w-3.5" />
-                {attemptCount > 0 ? 'Retry' : 'Start'}
-              </Button>
-            </Link>
-          )}
+
+        {/* Action */}
+        <div className="flex shrink-0 items-center gap-3">
+          {assessment.is_paid &&
+            assessment.price > 0 && (
+              <div className="hidden text-right sm:block">
+                <p className="text-[10px] text-muted-foreground">
+                  Price
+                </p>
+
+                <p className="text-sm font-semibold">
+                  {formatPrice(
+                    assessment.price,
+                    assessment.currency,
+                  )}
+                </p>
+              </div>
+            )}
+
+          <AssessmentAction
+            assessment={assessment}
+            inProgress={inProgress}
+            passed={passed}
+            latestAttempt={latestAttempt}
+            hasReachedMaxAttempts={
+              hasReachedMaxAttempts
+            }
+          />
         </div>
       </div>
     </Card>
   );
 }
 
-interface EmptyStateProps {
-  searchQuery: string;
-  typeFilter: string;
-  statusFilter: string;
-  onClearFilters: () => void;
+// ============================================================
+// META ITEM
+// ============================================================
+
+function MetaItem({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: typeof FileText;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <Icon className="h-3 w-3" />
+        <span>{label}</span>
+      </div>
+
+      <p className="mt-0.5 truncate text-xs font-semibold">
+        {value}
+      </p>
+    </div>
+  );
 }
 
-function EmptyState({ searchQuery, typeFilter, statusFilter, onClearFilters }: EmptyStateProps) {
-  const hasFilters = searchQuery || typeFilter !== 'all' || statusFilter !== 'all';
+// ============================================================
+// ACTION
+// ============================================================
+
+function AssessmentAction({
+  assessment,
+  inProgress,
+  passed,
+  latestAttempt,
+  hasReachedMaxAttempts,
+}: {
+  assessment: Assessment;
+  inProgress: boolean;
+  passed: boolean;
+  latestAttempt: Attempt | null;
+  hasReachedMaxAttempts: boolean;
+}) {
+  if (inProgress && latestAttempt) {
+    return (
+      <Link
+        href={`/academy/assessments/${assessment.slug}/attempt/${latestAttempt.id}`}
+      >
+        <Button className="h-9 gap-1.5 rounded-xl px-4 text-xs">
+          <Clock className="h-3.5 w-3.5" />
+          Continue
+        </Button>
+      </Link>
+    );
+  }
+
+  if (passed) {
+    return (
+      <Link
+        href={`/academy/assessments/${assessment.slug}`}
+      >
+        <Button
+          variant="outline"
+          className="h-9 gap-1.5 rounded-xl px-4 text-xs"
+        >
+          <Eye className="h-3.5 w-3.5" />
+          Review
+        </Button>
+      </Link>
+    );
+  }
+
+  if (hasReachedMaxAttempts) {
+    return (
+      <Link
+        href={`/academy/assessments/${assessment.slug}`}
+      >
+        <Button
+          variant="outline"
+          className="h-9 gap-1.5 rounded-xl px-4 text-xs"
+        >
+          View Details
+          <ChevronRight className="h-3.5 w-3.5" />
+        </Button>
+      </Link>
+    );
+  }
+
+  const hasAttempts =
+    assessment.attempts.length > 0;
 
   return (
-    <Card className="p-12 text-center bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-      <div className="flex flex-col items-center gap-4">
-        <div className="h-16 w-16 rounded-full bg-muted/20 flex items-center justify-center border border-border/30">
-          <Target className="h-8 w-8 text-muted-foreground/30" />
+    <Link
+      href={`/academy/assessments/${assessment.slug}`}
+    >
+      <Button className="h-9 gap-1.5 rounded-xl px-4 text-xs shadow-sm">
+        {hasAttempts ? (
+          <>
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry
+          </>
+        ) : (
+          <>
+            <Target className="h-3.5 w-3.5" />
+            Start
+          </>
+        )}
+      </Button>
+    </Link>
+  );
+}
+
+// ============================================================
+// EMPTY STATE
+// ============================================================
+
+function EmptyState({
+  hasFilters,
+  onClear,
+}: {
+  hasFilters: boolean;
+  onClear: () => void;
+}) {
+  return (
+    <Card className="rounded-2xl border-border/50 bg-card/50 px-6 py-16 text-center backdrop-blur-xl">
+      <div className="mx-auto flex max-w-md flex-col items-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <Search className="h-7 w-7" />
         </div>
-        <div>
-          <h3 className="text-lg font-semibold">
-            {hasFilters ? 'No matching assessments' : 'No assessments yet'}
-          </h3>
-          <p className="text-sm text-muted-foreground max-w-sm">
-            {hasFilters
-              ? 'Try adjusting your search or filters to see more results'
-              : 'Start your assessment journey by taking an assessment'}
-          </p>
-        </div>
-        {hasFilters ? (
+
+        <h3 className="mt-5 text-lg font-bold">
+          {hasFilters
+            ? 'No matching assessments'
+            : 'No assessments available'}
+        </h3>
+
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          {hasFilters
+            ? 'Try changing your search or filters to find what you are looking for.'
+            : 'Published assessments will appear here when they become available.'}
+        </p>
+
+        {hasFilters && (
           <Button
             variant="outline"
-            size="sm"
-            onClick={onClearFilters}
-            className="rounded-xl mt-2"
+            onClick={onClear}
+            className="mt-5 rounded-xl"
           >
             Clear filters
           </Button>
-        ) : (
-          <Link href="/academy/assessments">
-            <Button className="rounded-xl gap-2">
-              <Target className="h-4 w-4" />
-              Browse Assessments
-            </Button>
-          </Link>
         )}
       </div>
     </Card>
   );
 }
 
-function MyAssessmentsSkeleton() {
+// ============================================================
+// SKELETON
+// ============================================================
+
+function AssessmentsSkeleton() {
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-6 max-w-7xl">
-        <div className="flex items-center justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-4 w-64" />
-          </div>
-          <Skeleton className="h-10 w-32 rounded-xl" />
+      {/* Hero */}
+      <div className="border-b border-border/40">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <Skeleton className="h-5 w-24" />
+
+          <Skeleton className="mt-4 h-10 w-64" />
+
+          <Skeleton className="mt-3 h-5 w-full max-w-xl" />
+
+          <Skeleton className="mt-5 h-5 w-80" />
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 mt-6">
-          {[...Array(7)].map((_, i) => (
-            <Skeleton key={i} className="h-20 rounded-2xl" />
+      </div>
+
+      {/* Stats */}
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {Array.from({
+            length: 4,
+          }).map((_, index) => (
+            <Skeleton
+              key={index}
+              className="h-24 rounded-2xl"
+            />
           ))}
         </div>
-        <div className="mt-6">
-          <div className="flex flex-col md:flex-row gap-4">
-            <Skeleton className="h-10 flex-1 rounded-xl" />
-            <Skeleton className="h-10 w-35 rounded-xl" />
-            <Skeleton className="h-10 w-35 rounded-xl" />
-            <Skeleton className="h-10 w-35 rounded-xl" />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-            {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-64 rounded-2xl" />
-            ))}
-          </div>
+
+        <div className="mt-3 grid grid-cols-3 gap-3">
+          {Array.from({
+            length: 3,
+          }).map((_, index) => (
+            <Skeleton
+              key={index}
+              className="h-14 rounded-xl"
+            />
+          ))}
         </div>
+      </div>
+
+      {/* Toolbar */}
+      <div className="mx-auto max-w-7xl px-4 pb-5 sm:px-6 lg:px-8">
+        <Skeleton className="h-16 rounded-2xl" />
+      </div>
+
+      {/* Cards */}
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 pb-12 sm:px-6 md:grid-cols-2 lg:grid-cols-3 lg:px-8">
+        {Array.from({
+          length: 6,
+        }).map((_, index) => (
+          <Skeleton
+            key={index}
+            className="h-96 rounded-2xl"
+          />
+        ))}
       </div>
     </div>
   );
 }
 
-// =============================================
-// EXPORT WITH ERROR BOUNDARY
-// =============================================
+// ============================================================
+// ERROR BOUNDARY
+// ============================================================
 
 export default function MyAssessmentsPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
       showReport={true}
       onError={(error) => {
-        console.error('My assessments page error:', error);
+        console.error(
+          'My assessments page error:',
+          error,
+        );
       }}
       onReset={() => {
         window.location.reload();
