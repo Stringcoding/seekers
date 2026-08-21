@@ -1560,8 +1560,8 @@ function CompanyDetailContent() {
     <Image
       src={company.logo_url}
       alt={`${company.name} logo`}
-      width={96}
-      height={96}
+      width={100}
+      height={100}
       className="object-cover"  // ✅ This makes it cover the entire area
       onError={() => {
         console.log('Logo failed to load:', company.logo_url);
