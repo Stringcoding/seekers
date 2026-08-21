@@ -343,192 +343,210 @@ function AdminAssessmentsContent() {
   // The component already starts with isLoading = true
   // so we don't need to set it again in the effect.
 
-  useEffect(() => {
-    if (!isAdmin) return;
+ useEffect(() => {
+  if (!isAdmin) return;
 
-    let cancelled = false;
+  let cancelled = false;
 
-    const fetchData = async () => {
-      try {
-        // Build query
-        let query = supabase
-          .from('academy_exams')
-          .select(`
-            *,
-            academy_courses!course_id (id, title, slug),
-            academy_exam_attempts(count),
-            academy_assessment_results(count),
-            academy_assessment_results!inner(passed, percentage)
-          `, { count: 'exact' });
+  const fetchData = async () => {
+    try {
+      // 1. Fetch assessments with course data
+      let query = supabase
+        .from('academy_exams')
+        .select(`
+          *,
+          academy_courses!course_id (id, title, slug)
+        `, { count: 'exact' });
 
-        // Search
-        if (searchQuery) {
-          const queryText = searchQuery.toLowerCase();
-          query = query.or(
-            `title.ilike.%${queryText}%,` +
-            `description.ilike.%${queryText}%`
-          );
+      // Search
+      if (searchQuery) {
+        const queryText = searchQuery.toLowerCase();
+        query = query.or(
+          `title.ilike.%${queryText}%,` +
+          `description.ilike.%${queryText}%`
+        );
+      }
+
+      // Type filter
+      if (typeFilter !== 'all') {
+        query = query.eq('assessment_type', typeFilter);
+      }
+
+      // Status filter
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+
+      // Price filter
+      if (priceFilter === 'paid') {
+        query = query.eq('is_paid', true);
+      } else if (priceFilter === 'free') {
+        query = query.eq('is_paid', false);
+      }
+
+      // Sorting
+      switch (sortBy) {
+        case 'newest':
+          query = query.order('created_at', { ascending: false });
+          break;
+        case 'oldest':
+          query = query.order('created_at', { ascending: true });
+          break;
+        case 'popular':
+          query = query.order('created_at', { ascending: false });
+          break;
+        case 'score':
+          query = query.order('created_at', { ascending: false });
+          break;
+        case 'attempts':
+          query = query.order('created_at', { ascending: false });
+          break;
+        default:
+          query = query.order('created_at', { ascending: false });
+      }
+
+      // Pagination
+      const from = (currentPage - 1) * ITEMS_PER_PAGE;
+      const to = from + ITEMS_PER_PAGE - 1;
+      query = query.range(from, to);
+
+      // Fetch assessments
+      const assessmentsResult = await query;
+
+      if (cancelled) return;
+
+      if (assessmentsResult.error) {
+        console.error('Error fetching assessments:', assessmentsResult.error);
+        addError('Failed to load assessments');
+        setAssessments([]);
+        setTotalCount(0);
+        return;
+      }
+
+      const data = assessmentsResult.data || [];
+      const examIds = data.map((item: any) => item.id);
+
+      // 2. Fetch attempt counts separately
+      let attemptCounts: Record<string, number> = {};
+      let resultCounts: Record<string, { total: number; passed: number; avg_score: number }> = {};
+
+      if (examIds.length > 0) {
+        // Get attempt counts
+        const { data: attemptsData } = await supabase
+          .from('academy_exam_attempts')
+          .select('exam_id')
+          .in('exam_id', examIds);
+
+        if (attemptsData) {
+          attemptCounts = attemptsData.reduce((acc: Record<string, number>, item: any) => {
+            acc[item.exam_id] = (acc[item.exam_id] || 0) + 1;
+            return acc;
+          }, {});
         }
 
-        // Type filter
-        if (typeFilter !== 'all') {
-          query = query.eq('assessment_type', typeFilter);
-        }
+        // Get result data
+        const { data: resultsData } = await supabase
+          .from('academy_assessment_results')
+          .select('exam_id, passed, percentage')
+          .in('exam_id', examIds);
 
-        // Status filter
-        if (statusFilter !== 'all') {
-          query = query.eq('status', statusFilter);
-        }
+        if (resultsData) {
+          resultCounts = resultsData.reduce((acc: Record<string, { total: number; passed: number; avg_score: number }>, item: any) => {
+            if (!acc[item.exam_id]) {
+              acc[item.exam_id] = { total: 0, passed: 0, avg_score: 0 };
+            }
+            acc[item.exam_id].total += 1;
+            if (item.passed) acc[item.exam_id].passed += 1;
+            acc[item.exam_id].avg_score += item.percentage || 0;
+            return acc;
+          }, {});
 
-        // Price filter
-        if (priceFilter === 'paid') {
-          query = query.eq('is_paid', true);
-        } else if (priceFilter === 'free') {
-          query = query.eq('is_paid', false);
-        }
-
-        // Sorting
-        switch (sortBy) {
-          case 'newest':
-            query = query.order('created_at', { ascending: false });
-            break;
-          case 'oldest':
-            query = query.order('created_at', { ascending: true });
-            break;
-          case 'popular':
-            query = query.order('attempt_count', { ascending: false });
-            break;
-          case 'score':
-            query = query.order('avg_score', { ascending: false });
-            break;
-          case 'attempts':
-            query = query.order('attempt_count', { ascending: false });
-            break;
-          default:
-            query = query.order('created_at', { ascending: false });
-        }
-
-        // Pagination
-        const from = (currentPage - 1) * ITEMS_PER_PAGE;
-        const to = from + ITEMS_PER_PAGE - 1;
-        query = query.range(from, to);
-
-        // Fetch all data in parallel
-        const [
-          assessmentsResult,
-          statsResult
-        ] = await Promise.all([
-          query,
-          supabase
-            .from('academy_exams')
-            .select('status, assessment_type, is_paid')
-        ]);
-
-        if (cancelled) return;
-
-        // ========================================
-        // PROCESS ASSESSMENTS
-        // ========================================
-
-        if (assessmentsResult.error) {
-          console.error('Error fetching assessments:', assessmentsResult.error);
-          addError('Failed to load assessments');
-        } else {
-          const data = assessmentsResult.data || [];
-          const transformedAssessments = data.map((item: any) => {
-            const results = item.academy_assessment_results || [];
-            const totalResults = results.length;
-            const passedResults = results.filter((r: any) => r.passed).length;
-            const avgScore = results.length > 0 
-              ? Math.round(results.reduce((sum: number, r: any) => sum + (r.percentage || 0), 0) / results.length) 
-              : 0;
-
-            return {
-              ...item,
-              course_id: item.academy_courses?.id || null,
-              course_title: item.academy_courses?.title || null,
-              course_slug: item.academy_courses?.slug || null,
-              attempt_count: item.academy_exam_attempts?.[0]?.count || 0,
-              completed_count: totalResults,
-              pass_count: passedResults,
-              avg_score: avgScore,
-            };
+          // Calculate averages
+          Object.keys(resultCounts).forEach(key => {
+            const stats = resultCounts[key];
+            stats.avg_score = stats.total > 0 ? Math.round(stats.avg_score / stats.total) : 0;
           });
-
-          setAssessments(transformedAssessments);
-          setTotalCount(assessmentsResult.count || 0);
-        }
-
-        // ========================================
-        // PROCESS STATS
-        // ========================================
-
-        if (statsResult.error) {
-          console.error('Error fetching stats:', statsResult.error);
-        } else {
-          const data = statsResult.data || [];
-          const total = data.length;
-          const published = data.filter(a => a.status === 'published').length;
-          const draft = data.filter(a => a.status === 'draft').length;
-          const archived = data.filter(a => a.status === 'archived').length;
-          const byType: Record<string, number> = {};
-          const paid = data.filter(a => a.is_paid).length;
-          const free = total - paid;
-
-          data.forEach(a => {
-            byType[a.assessment_type] = (byType[a.assessment_type] || 0) + 1;
-          });
-
-          // Get attempt stats
-          const { data: attemptsData } = await supabase
-            .from('academy_exam_attempts')
-            .select('status');
-
-          const totalAttempts = attemptsData?.length || 0;
-          const completedAttempts = attemptsData?.filter(a => a.status === 'graded').length || 0;
-
-          // Get pass stats
-          const { data: resultsData } = await supabase
-            .from('academy_assessment_results')
-            .select('passed');
-
-          const totalPassed = resultsData?.filter(r => r.passed).length || 0;
-          const totalResults = resultsData?.length || 0;
-          const passRate = totalResults > 0 ? Math.round((totalPassed / totalResults) * 100) : 0;
-
-          setStats({
-            total,
-            published,
-            draft,
-            archived,
-            by_type: byType,
-            paid,
-            free,
-            total_attempts: totalAttempts,
-            total_completed: completedAttempts,
-            total_passed: totalPassed,
-            avg_pass_rate: passRate,
-          });
-        }
-
-      } catch (error: any) {
-        if (!cancelled) {
-          console.error('Error fetching data:', error);
-          addError('Failed to load data');
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
         }
       }
-    };
 
-    void fetchData();
+      // 3. Transform assessments with stats
+      const transformedAssessments = data.map((item: any) => {
+        const attemptCount = attemptCounts[item.id] || 0;
+        const resultStats = resultCounts[item.id] || { total: 0, passed: 0, avg_score: 0 };
 
-    return () => {
-      cancelled = true;
-    };
-  }, [isAdmin, addError, searchQuery, typeFilter, statusFilter, priceFilter, sortBy, currentPage]);
+        return {
+          ...item,
+          course_id: item.academy_courses?.id || null,
+          course_title: item.academy_courses?.title || null,
+          course_slug: item.academy_courses?.slug || null,
+          attempt_count: attemptCount,
+          completed_count: resultStats.total,
+          pass_count: resultStats.passed,
+          avg_score: resultStats.avg_score,
+        };
+      });
+
+      setAssessments(transformedAssessments);
+      setTotalCount(assessmentsResult.count || 0);
+
+      // 4. Fetch stats
+      const { data: statsData } = await supabase
+        .from('academy_exams')
+        .select('status, assessment_type, is_paid');
+
+      if (statsData) {
+        const total = statsData.length;
+        const published = statsData.filter(a => a.status === 'published').length;
+        const draft = statsData.filter(a => a.status === 'draft').length;
+        const archived = statsData.filter(a => a.status === 'archived').length;
+        const byType: Record<string, number> = {};
+        const paid = statsData.filter(a => a.is_paid).length;
+        const free = total - paid;
+
+        statsData.forEach(a => {
+          byType[a.assessment_type] = (byType[a.assessment_type] || 0) + 1;
+        });
+
+        // Get attempt stats from the counts we already have
+        const totalAttempts = Object.values(attemptCounts).reduce((sum, val) => sum + val, 0);
+        const totalCompleted = Object.values(resultCounts).reduce((sum, val) => sum + val.total, 0);
+        const totalPassed = Object.values(resultCounts).reduce((sum, val) => sum + val.passed, 0);
+        const totalResults = Object.values(resultCounts).reduce((sum, val) => sum + val.total, 0);
+        const passRate = totalResults > 0 ? Math.round((totalPassed / totalResults) * 100) : 0;
+
+        setStats({
+          total,
+          published,
+          draft,
+          archived,
+          by_type: byType,
+          paid,
+          free,
+          total_attempts: totalAttempts,
+          total_completed: totalCompleted,
+          total_passed: totalPassed,
+          avg_pass_rate: passRate,
+        });
+      }
+
+    } catch (error: any) {
+      if (!cancelled) {
+        console.error('Error fetching data:', error);
+        addError('Failed to load data');
+      }
+    } finally {
+      if (!cancelled) {
+        setIsLoading(false);
+      }
+    }
+  };
+
+  void fetchData();
+
+  return () => {
+    cancelled = true;
+  };
+}, [isAdmin, addError, searchQuery, typeFilter, statusFilter, priceFilter, sortBy, currentPage]);
 
   // ============================================
   // RESET PAGE WHEN FILTERS CHANGE
