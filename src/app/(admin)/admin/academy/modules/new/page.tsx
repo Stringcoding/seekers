@@ -39,13 +39,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -383,33 +376,26 @@ function AdminCreateModuleContent() {
               Course Selection
             </h2>
 
+            {/* ✅ FIXED: Native select for Course */}
             <div className="space-y-2">
-              <Label htmlFor="course_id" className="text-sm font-medium">
+              <label className="text-sm font-medium">
                 Course <span className="text-rose-500">*</span>
-              </Label>
-              <Select
+              </label>
+              <select
                 value={formData.course_id}
-                onValueChange={handleCourseChange}
-              >
-                <SelectTrigger className={cn(
-                  "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                onChange={(e) => handleCourseChange(e.target.value)}
+                className={cn(
+                  "w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all",
                   validationErrors.course_id && "border-rose-500/50 focus-visible:ring-rose-500/20"
-                )}>
-                  <SelectValue placeholder="Select a course" />
-                </SelectTrigger>
-                <SelectContent>
-                  {courses.map((course) => (
-                    <SelectItem key={course.id} value={course.id}>
-                      <div className="flex items-center gap-2">
-                        <span>{course.title}</span>
-                        <Badge variant="outline" className="text-[10px]">
-                          {course.status}
-                        </Badge>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                )}
+              >
+                <option value="">Select a course...</option>
+                {courses.map((course) => (
+                  <option key={course.id} value={course.id}>
+                    {course.title} ({course.status})
+                  </option>
+                ))}
+              </select>
               {validationErrors.course_id && (
                 <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
                   <AlertCircle className="h-3 w-3" />
