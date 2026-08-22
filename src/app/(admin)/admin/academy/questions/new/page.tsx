@@ -54,7 +54,11 @@ import {
   List as ListIcon,
   ListOrdered,
   Quote,
-  Code as CodeIcon
+  Code as CodeIcon,
+  Upload,
+  Trash,
+  FileImage,
+  FileVideo,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -64,13 +68,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {
   Tooltip,
   TooltipContent,
@@ -183,6 +180,13 @@ const getInitials = (name: string): string => {
     .slice(0, 2);
 };
 
+const generateSlug = (text: string): string => {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+};
+
 // =============================================
 // MAIN COMPONENT
 // =============================================
@@ -190,7 +194,7 @@ const getInitials = (name: string): string => {
 function AdminCreateQuestionContent() {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
 
   // Form state
   const [formData, setFormData] = useState<QuestionFormData>({
@@ -225,6 +229,11 @@ function AdminCreateQuestionContent() {
   const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState<'basic' | 'options' | 'advanced'>('basic');
+
+  // Upload states
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   // ============================================
   // FETCH DATA (Defined with useCallback)
@@ -285,6 +294,124 @@ function AdminCreateQuestionContent() {
       fetchData();
     }
   }, [isAdmin, fetchData]);
+
+  // ============================================
+  // UPLOAD HANDLERS
+  // ============================================
+
+  const uploadFile = async (file: File, folder: 'images' | 'videos'): Promise<string> => {
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${Date.now()}-${generateSlug(file.name)}.${fileExt}`;
+    const filePath = `${folder}/${fileName}`;
+
+    const { data, error } = await supabase.storage
+      .from('question-assets')
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: false,
+      });
+
+    if (error) {
+      throw error;
+    }
+
+    const { data: { publicUrl } } = supabase.storage
+      .from('question-assets')
+      .getPublicUrl(filePath);
+
+    return publicUrl;
+  };
+
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      addError('Please upload an image file');
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      addError('Image must be less than 5MB');
+      return;
+    }
+
+    setIsUploadingImage(true);
+    setUploadProgress(0);
+
+    try {
+      // Simulate progress
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => Math.min(prev + 10, 90));
+      }, 200);
+
+      const publicUrl = await uploadFile(file, 'images');
+
+      clearInterval(progressInterval);
+      setUploadProgress(100);
+
+      setFormData(prev => ({ ...prev, image_url: publicUrl }));
+      addSuccess('Image uploaded successfully!');
+
+    } catch (error: any) {
+      console.error('Upload error:', error);
+      addError(error.message || 'Failed to upload image');
+    } finally {
+      setIsUploadingImage(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleVideoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('video/')) {
+      addError('Please upload a video file');
+      return;
+    }
+
+    // Validate file size (max 50MB)
+    if (file.size > 50 * 1024 * 1024) {
+      addError('Video must be less than 50MB');
+      return;
+    }
+
+    setIsUploadingVideo(true);
+    setUploadProgress(0);
+
+    try {
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => Math.min(prev + 10, 90));
+      }, 200);
+
+      const publicUrl = await uploadFile(file, 'videos');
+
+      clearInterval(progressInterval);
+      setUploadProgress(100);
+
+      setFormData(prev => ({ ...prev, video_url: publicUrl }));
+      addSuccess('Video uploaded successfully!');
+
+    } catch (error: any) {
+      console.error('Upload error:', error);
+      addError(error.message || 'Failed to upload video');
+    } finally {
+      setIsUploadingVideo(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const removeImage = () => {
+    setFormData(prev => ({ ...prev, image_url: '' }));
+  };
+
+  const removeVideo = () => {
+    setFormData(prev => ({ ...prev, video_url: '' }));
+  };
 
   // ============================================
   // HANDLERS
@@ -556,28 +683,26 @@ function AdminCreateQuestionContent() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* ✅ FIXED: Native select for Course */}
               <div className="space-y-2">
-                <Label htmlFor="course_id" className="text-sm font-medium">
+                <label className="text-sm font-medium">
                   Course <span className="text-rose-500">*</span>
-                </Label>
-                <Select
+                </label>
+                <select
                   value={formData.course_id}
-                  onValueChange={(value) => handleChange('course_id', value)}
-                >
-                  <SelectTrigger className={cn(
-                    "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                  onChange={(e) => handleChange('course_id', e.target.value)}
+                  className={cn(
+                    "w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all",
                     validationErrors.course_id && "border-rose-500/50 focus-visible:ring-rose-500/20"
-                  )}>
-                    <SelectValue placeholder="Select a course" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {courses.map((course) => (
-                      <SelectItem key={course.id} value={course.id}>
-                        {course.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  )}
+                >
+                  <option value="">Select a course...</option>
+                  {courses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.title}
+                    </option>
+                  ))}
+                </select>
                 {validationErrors.course_id && (
                   <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
                     <AlertCircle className="h-3 w-3" />
@@ -586,26 +711,23 @@ function AdminCreateQuestionContent() {
                 )}
               </div>
 
+              {/* ✅ FIXED: Native select for Module */}
               <div className="space-y-2">
-                <Label htmlFor="module_id" className="text-sm font-medium">
+                <label className="text-sm font-medium">
                   Module
-                </Label>
-                <Select
+                </label>
+                <select
                   value={formData.module_id}
-                  onValueChange={(value) => handleChange('module_id', value)}
+                  onChange={(e) => handleChange('module_id', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select a module (optional)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">None</SelectItem>
-                    {modules.map((module) => (
-                      <SelectItem key={module.id} value={module.id}>
-                        {module.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <option value="">Select a module (optional)...</option>
+                  {modules.map((module) => (
+                    <option key={module.id} value={module.id}>
+                      {module.title}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -640,46 +762,40 @@ function AdminCreateQuestionContent() {
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* ✅ FIXED: Native select for Question Type */}
               <div className="space-y-2">
-                <Label htmlFor="question_type" className="text-sm font-medium">
+                <label className="text-sm font-medium">
                   Question Type <span className="text-rose-500">*</span>
-                </Label>
-                <Select
+                </label>
+                <select
                   value={formData.question_type}
-                  onValueChange={(value: any) => handleChange('question_type', value)}
+                  onChange={(e) => handleChange('question_type', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {QUESTION_TYPES.map((type) => (
-                      <SelectItem key={type.value} value={type.value}>
-                        {type.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {QUESTION_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
+              {/* ✅ FIXED: Native select for Difficulty */}
               <div className="space-y-2">
-                <Label htmlFor="difficulty" className="text-sm font-medium">
+                <label className="text-sm font-medium">
                   Difficulty
-                </Label>
-                <Select
+                </label>
+                <select
                   value={formData.difficulty}
-                  onValueChange={(value: any) => handleChange('difficulty', value)}
+                  onChange={(e) => handleChange('difficulty', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select difficulty" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DIFFICULTY_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {DIFFICULTY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="space-y-2">
@@ -710,52 +826,46 @@ function AdminCreateQuestionContent() {
                 />
               </div>
 
+              {/* ✅ FIXED: Native select for Skill */}
               <div className="space-y-2">
-                <Label htmlFor="skill_id" className="text-sm font-medium">
+                <label className="text-sm font-medium">
                   Skill
-                </Label>
-                <Select
+                </label>
+                <select
                   value={formData.skill_id}
-                  onValueChange={(value) => handleChange('skill_id', value)}
+                  onChange={(e) => handleChange('skill_id', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select a skill (optional)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">None</SelectItem>
-                    {skills.map((skill) => (
-                      <SelectItem key={skill.id} value={skill.id}>
-                        {skill.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <option value="">Select a skill (optional)...</option>
+                  {skills.map((skill) => (
+                    <option key={skill.id} value={skill.id}>
+                      {skill.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
+              {/* ✅ FIXED: Native select for Status */}
               <div className="space-y-2">
-                <Label htmlFor="status" className="text-sm font-medium">
+                <label className="text-sm font-medium">
                   Status
-                </Label>
-                <Select
+                </label>
+                <select
                   value={formData.status}
-                  onValueChange={(value: any) => handleChange('status', value)}
+                  onChange={(e) => handleChange('status', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STATUS_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           </Card>
 
-          {/* Options */}
+          {/* Options - KEPT AS-IS */}
           <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold flex items-center gap-2">
@@ -836,7 +946,7 @@ function AdminCreateQuestionContent() {
             </p>
           </Card>
 
-          {/* Advanced Options */}
+          {/* Advanced Options with Upload */}
           <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
               <Settings className="h-5 w-5 text-primary" />
@@ -857,33 +967,149 @@ function AdminCreateQuestionContent() {
                 />
               </div>
 
+              {/* Image Upload */}
               <div className="space-y-2">
-                <Label htmlFor="image_url" className="text-sm font-medium">
-                  Image URL
+                <Label className="text-sm font-medium">
+                  Image
                 </Label>
-                <Input
-                  id="image_url"
-                  placeholder="https://example.com/image.jpg"
-                  value={formData.image_url}
-                  onChange={(e) => handleChange('image_url', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                />
+                <div className="flex flex-col gap-2">
+                  {formData.image_url ? (
+                    <div className="relative rounded-xl overflow-hidden border border-border/40 bg-muted/10">
+                      <Image
+                        src={formData.image_url}
+                        alt="Uploaded image"
+                        width={200}
+                        height={150}
+                        className="object-contain w-full h-32"
+                      />
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={removeImage}
+                        className="absolute top-2 right-2 rounded-xl"
+                      >
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => document.getElementById('image-upload')?.click()}
+                        disabled={isUploadingImage}
+                        className="flex-1 rounded-xl gap-2"
+                      >
+                        {isUploadingImage ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Uploading... {uploadProgress}%
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="h-4 w-4" />
+                            Upload Image
+                          </>
+                        )}
+                      </Button>
+                      <Input
+                        id="image-upload"
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </div>
+                  )}
+                  {formData.image_url && (
+                    <Input
+                      value={formData.image_url}
+                      onChange={(e) => handleChange('image_url', e.target.value)}
+                      placeholder="Or enter image URL"
+                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                    />
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Max 5MB. Supported: JPG, PNG, GIF, WebP
+                  </p>
+                </div>
               </div>
 
+              {/* Video Upload */}
               <div className="space-y-2">
-                <Label htmlFor="video_url" className="text-sm font-medium">
-                  Video URL
+                <Label className="text-sm font-medium">
+                  Video
                 </Label>
-                <Input
-                  id="video_url"
-                  placeholder="https://example.com/video.mp4"
-                  value={formData.video_url}
-                  onChange={(e) => handleChange('video_url', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                />
+                <div className="flex flex-col gap-2">
+                  {formData.video_url ? (
+                    <div className="relative rounded-xl overflow-hidden border border-border/40 bg-muted/10 p-4">
+                      <div className="flex items-center gap-3">
+                        <FileVideo className="h-8 w-8 text-primary" />
+                        <span className="text-sm text-muted-foreground truncate flex-1">
+                          {formData.video_url.split('/').pop() || 'Video uploaded'}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={removeVideo}
+                          className="rounded-xl"
+                        >
+                          <Trash className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <video
+                        src={formData.video_url}
+                        controls
+                        className="mt-2 w-full rounded-xl max-h-48"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => document.getElementById('video-upload')?.click()}
+                        disabled={isUploadingVideo}
+                        className="flex-1 rounded-xl gap-2"
+                      >
+                        {isUploadingVideo ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Uploading... {uploadProgress}%
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="h-4 w-4" />
+                            Upload Video
+                          </>
+                        )}
+                      </Button>
+                      <Input
+                        id="video-upload"
+                        type="file"
+                        accept="video/*"
+                        onChange={handleVideoUpload}
+                        className="hidden"
+                      />
+                    </div>
+                  )}
+                  {formData.video_url && (
+                    <Input
+                      value={formData.video_url}
+                      onChange={(e) => handleChange('video_url', e.target.value)}
+                      placeholder="Or enter video URL"
+                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                    />
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Max 50MB. Supported: MP4, WebM, MOV, AVI
+                  </p>
+                </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="reference_url" className="text-sm font-medium">
                   Reference URL
                 </Label>
