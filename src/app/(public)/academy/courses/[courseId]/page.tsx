@@ -1,5 +1,3 @@
-// src/app/(public)/academy/courses/[courseId]/page.tsx
-
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -320,7 +318,7 @@ function CourseDetailContent() {
   const fetchedRef = useRef(false);
 
   // ============================================================
-  // FETCH COURSE
+  // FETCH COURSE - FIXED
   // ============================================================
 
   const fetchCourse = useCallback(async () => {
@@ -329,6 +327,7 @@ function CourseDetailContent() {
     setIsLoading(true);
 
     try {
+      // ✅ FIXED: Query through academy_modules for lesson count
       const {
         data: courseData,
         error: courseError,
@@ -336,8 +335,12 @@ function CourseDetailContent() {
         .from('academy_courses')
         .select(`
           *,
-          academy_lessons(count),
-          academy_course_enrollments(count)
+          academy_modules (
+            id,
+            course_id,
+            academy_lessons (id)
+          ),
+          academy_course_enrollments (id)
         `)
         .eq('slug', slug)
         .eq('status', 'published')
@@ -349,13 +352,19 @@ function CourseDetailContent() {
         return;
       }
 
+      // ✅ FIXED: Calculate lessons_count through modules
+      const modulesData = courseData.academy_modules || [];
+      const lessonsCount = modulesData.reduce(
+        (total: number, module: any) => {
+          return total + (module.academy_lessons?.length || 0);
+        },
+        0
+      );
+
       const transformedCourse: Course = {
         ...courseData,
-        lessons_count:
-          courseData.academy_lessons?.[0]?.count || 0,
-        enrolled_count:
-          courseData.academy_course_enrollments?.[0]?.count ||
-          0,
+        lessons_count: lessonsCount,
+        enrolled_count: courseData.academy_course_enrollments?.length || 0,
       };
 
       setCourse(transformedCourse);
@@ -365,7 +374,7 @@ function CourseDetailContent() {
       // ----------------------------------------------------------
 
       const {
-        data: modulesData,
+        data: modulesWithLessons,
         error: modulesError,
       } = await supabase
         .from('academy_modules')
@@ -391,7 +400,7 @@ function CourseDetailContent() {
       }
 
       const processedModules: Module[] =
-        (modulesData || []).map((module: any) => {
+        (modulesWithLessons || []).map((module: any) => {
           const lessons =
             module.academy_lessons || [];
 
@@ -545,9 +554,21 @@ function CourseDetailContent() {
     if (!course) return;
 
     if (enrollment) {
-      router.push(
-        `/academy/courses/${slug}/learn`
-      );
+      // ✅ FIXED: Redirect to first lesson or course page if no current lesson
+      if (enrollment.current_lesson_id) {
+        router.push(
+          `/academy/courses/${slug}/lesson/${enrollment.current_lesson_id}`
+        );
+      } else if (modules.length > 0 && modules[0].lessons.length > 0) {
+        const firstLesson = modules[0].lessons[0];
+        router.push(
+          `/academy/courses/${slug}/lesson/${firstLesson.id}`
+        );
+      } else {
+        router.push(
+          `/academy/courses/${slug}`
+        );
+      }
 
       return;
     }
@@ -587,9 +608,17 @@ function CourseDetailContent() {
 
       await fetchCourse();
 
-      router.push(
-        `/academy/courses/${slug}/learn`
-      );
+      // ✅ FIXED: Redirect to first lesson
+      if (modules.length > 0 && modules[0].lessons.length > 0) {
+        const firstLesson = modules[0].lessons[0];
+        router.push(
+          `/academy/courses/${slug}/lesson/${firstLesson.id}`
+        );
+      } else {
+        router.push(
+          `/academy/courses/${slug}`
+        );
+      }
     } catch (error) {
       console.error(
         'Enrollment error:',
@@ -749,7 +778,7 @@ function CourseDetailContent() {
           </h2>
 
           <p className="mt-2 text-muted-foreground">
-            The course you're looking for doesn't
+            The course you&apos;re looking for doesn&apos;t
             exist or is no longer available.
           </p>
 
@@ -2097,14 +2126,15 @@ function LessonItem({
   const canAccess =
     isEnrolled || lesson.is_free_preview;
 
+  // ✅ FIXED: Correct lesson URL path
   const lessonHref =
-    isEnrolled
-      ? `/academy/courses/${courseSlug}/learn/${lesson.id}`
-      : `/academy/courses/${courseSlug}/preview/${lesson.id}`;
+    canAccess
+      ? `/academy/courses/${courseSlug}/lesson/${lesson.id}`
+      : '#';
 
   return (
     <Link
-      href={canAccess ? lessonHref : '#'}
+      href={lessonHref}
       onClick={(event) => {
         if (!canAccess) {
           event.preventDefault();
@@ -2392,7 +2422,7 @@ function EmptyCurriculum() {
       </h3>
 
       <p className="mt-1 text-sm text-muted-foreground">
-        Lessons for this course haven't
+        Lessons for this course haven&apos;t
         been published yet.
       </p>
     </div>
@@ -2452,7 +2482,7 @@ function EnrollDialog({
           </DialogTitle>
 
           <DialogDescription>
-            You're about to enroll in a
+            You&apos;re about to enroll in a
             premium AI Seeker Academy course.
           </DialogDescription>
         </DialogHeader>
@@ -2489,7 +2519,7 @@ function EnrollDialog({
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
 
             <p className="text-xs leading-5 text-muted-foreground">
-              You'll be redirected to
+              You&apos;ll be redirected to
               complete payment. After
               successful payment, the course
               will become available in your
