@@ -385,20 +385,25 @@ function CoursesContent() {
     useState<string | null>(null);
 
   /* =======================================================
-     FETCH DATA
+     FETCH DATA - FIXED
   ======================================================= */
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
 
     try {
+      // ✅ FIXED: Query through academy_modules instead of direct academy_lessons
       let query = supabase
         .from('academy_courses')
         .select(
           `
             *,
-            academy_lessons(count),
-            academy_course_enrollments(count)
+            academy_modules (
+              id,
+              course_id,
+              academy_lessons (id)
+            ),
+            academy_course_enrollments (id)
           `,
           { count: 'exact' },
         )
@@ -502,20 +507,29 @@ function CoursesContent() {
 
       if (error) throw error;
 
+      // ✅ FIXED: Transform data with lessons counted through modules
       const transformedCourses: Course[] =
-        (data || []).map((course: any) => ({
-          ...course,
-          lessons_count:
-            course.academy_lessons?.[0]?.count || 0,
-          enrolled_count:
-            course.academy_course_enrollments?.[0]
-              ?.count || 0,
-          rating: Number(course.rating || 0),
-          reviews_count: Number(
-            course.reviews_count || 0,
-          ),
-          views: Number(course.views || 0),
-        }));
+        (data || []).map((course: any) => {
+          // Count lessons through modules
+          const modules = course.academy_modules || [];
+          const lessonsCount = modules.reduce(
+            (total: number, module: any) => {
+              return total + (module.academy_lessons?.length || 0);
+            },
+            0
+          );
+
+          return {
+            ...course,
+            lessons_count: lessonsCount,
+            enrolled_count: course.academy_course_enrollments?.length || 0,
+            rating: Number(course.rating || 0),
+            reviews_count: Number(
+              course.reviews_count || 0,
+            ),
+            views: Number(course.views || 0),
+          };
+        });
 
       setCourses(transformedCourses);
 

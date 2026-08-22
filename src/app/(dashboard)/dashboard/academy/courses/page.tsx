@@ -272,7 +272,7 @@ function ResultsContent() {
   const fetchedRef = useRef(false);
 
   // ============================================================
-  // FETCH RESULT
+  // FETCH RESULT - FIXED
   // ============================================================
 
   const fetchResult = useCallback(async () => {
@@ -281,6 +281,7 @@ function ResultsContent() {
     setIsLoading(true);
 
     try {
+      // ✅ FIXED: Correct relationship path for academy_exams
       const { data, error } = await supabase
         .from('academy_assessment_results')
         .select(`
@@ -290,7 +291,7 @@ function ResultsContent() {
             attempt_number,
             started_at,
             submitted_at,
-            academy_exams!inner (
+            academy_exams!exam_id (
               id,
               title,
               slug,
