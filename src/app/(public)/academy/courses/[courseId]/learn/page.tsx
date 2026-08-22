@@ -37,7 +37,6 @@ import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -296,25 +295,15 @@ function LearnPageContent() {
           const progress = lesson.academy_lesson_progress?.[0];
           const isCompleted = completedLessonIds.has(lesson.id);
 
-          // Determine if lesson is locked
-          // First lesson is always unlocked if enrolled or free preview
-          // Subsequent lessons are locked until previous is completed
           const isFirstLesson = lesson.order_number === 1;
           const isFreePreview = lesson.is_free_preview === true;
           const isEnrolled = !!userEnrollment;
-          const isCourseFree = courseData.is_free === true;
 
-          // A lesson is unlocked if:
-          // - It's a free preview, OR
-          // - User is enrolled and it's the first lesson, OR
-          // - User is enrolled and previous lesson is completed
           const isUnlocked =
             isFreePreview ||
             (isEnrolled && isFirstLesson) ||
             (isEnrolled && !isFirstLesson);
 
-          // For the lock status, we need to check if the previous lesson is completed
-          // This will be handled after sorting
           return {
             ...lesson,
             progress_percentage: progress?.progress_percentage || 0,
@@ -323,30 +312,25 @@ function LearnPageContent() {
           };
         });
 
-        // Sort lessons by order_number
         const sortedLessons = lessons.sort(
           (a: Lesson, b: Lesson) => a.order_number - b.order_number
         );
 
-        // Now calculate locks based on previous lesson completion
         let previousCompleted = true;
         const lessonsWithLocks = sortedLessons.map((lesson: Lesson) => {
           const isFirstLesson = lesson.order_number === 1;
           const isFreePreview = lesson.is_free_preview === true;
           const isEnrolled = !!userEnrollment;
 
-          // If it's the first lesson or free preview, it's unlocked
           if (isFirstLesson || isFreePreview) {
             previousCompleted = lesson.is_completed;
             return { ...lesson, is_locked: false };
           }
 
-          // If not enrolled, all non-free-preview lessons are locked
           if (!isEnrolled) {
             return { ...lesson, is_locked: true };
           }
 
-          // Otherwise, check if previous lesson is completed
           const isLocked = !previousCompleted;
           if (lesson.is_completed) {
             previousCompleted = true;
@@ -374,7 +358,6 @@ function LearnPageContent() {
 
       setModules(processedModules);
 
-      // Auto-expand modules with incomplete lessons or first module
       const modulesToExpand = processedModules
         .filter((m) => m.progress_percentage < 100 || m.order_number === 1)
         .map((m) => m.id);
@@ -401,7 +384,6 @@ function LearnPageContent() {
           avg_score: 0,
         }));
 
-        // Get attempt data for user
         if (user) {
           const { data: attemptsData } = await supabase
             .from('academy_exam_attempts')
@@ -750,31 +732,31 @@ function LearnPageContent() {
           </Card>
         )}
 
-        {/* Instructor Info */}
-        // Find this section in your LearnPage component
-{course.instructor_avatar ? (
-  <Image
-    src={course.instructor_avatar}
-    alt={course.instructor}
-    fill
-    className="object-cover"
-    sizes="40px"
-    onError={(e) => {
-      // ✅ Add this fallback: hide the broken image and show initials
-      (e.target as HTMLImageElement).style.display = 'none';
-      // Show the initials fallback div
-      const parent = (e.target as HTMLImageElement).parentElement;
-      if (parent) {
-        const fallback = parent.querySelector('.fallback-initials') as HTMLElement;
-        if (fallback) fallback.style.display = 'flex';
-      }
-    }}
-  />
-) : (
-  <div className="flex h-full w-full items-center justify-center text-sm font-bold text-primary fallback-initials">
-    {getInitials(course.instructor)}
-  </div>
-)}
+        {/* ✅ FIXED: Instructor Info with Image Fallback */}
+        {course.instructor && (
+          <div className="mt-6 p-4 rounded-2xl border border-border/40 bg-card/40">
+            <div className="flex items-center gap-3">
+              <div className="relative h-10 w-10 overflow-hidden rounded-full border border-primary/20 bg-primary/5 flex-shrink-0">
+                {course.instructor_avatar ? (
+                  <Image
+                    src={course.instructor_avatar}
+                    alt={course.instructor}
+                    fill
+                    className="object-cover"
+                    sizes="40px"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none';
+                      const parent = (e.target as HTMLImageElement).parentElement;
+                      if (parent) {
+                        const fallback = parent.querySelector('.fallback-initials') as HTMLElement;
+                        if (fallback) fallback.style.display = 'flex';
+                      }
+                    }}
+                  />
+                ) : null}
+                <div className="flex h-full w-full items-center justify-center text-sm font-bold text-primary fallback-initials" style={{ display: course.instructor_avatar ? 'none' : 'flex' }}>
+                  {getInitials(course.instructor)}
+                </div>
               </div>
               <div>
                 <p className="text-sm font-medium">{course.instructor}</p>
