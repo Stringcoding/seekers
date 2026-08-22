@@ -751,23 +751,30 @@ function LearnPageContent() {
         )}
 
         {/* Instructor Info */}
-        {course.instructor && (
-          <div className="mt-6 p-4 rounded-2xl border border-border/40 bg-card/40">
-            <div className="flex items-center gap-3">
-              <div className="relative h-10 w-10 overflow-hidden rounded-full border border-primary/20 bg-primary/5">
-                {course.instructor_avatar ? (
-                  <Image
-                    src={course.instructor_avatar}
-                    alt={course.instructor}
-                    fill
-                    className="object-cover"
-                    sizes="40px"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-sm font-bold text-primary">
-                    {getInitials(course.instructor)}
-                  </div>
-                )}
+        // Find this section in your LearnPage component
+{course.instructor_avatar ? (
+  <Image
+    src={course.instructor_avatar}
+    alt={course.instructor}
+    fill
+    className="object-cover"
+    sizes="40px"
+    onError={(e) => {
+      // ✅ Add this fallback: hide the broken image and show initials
+      (e.target as HTMLImageElement).style.display = 'none';
+      // Show the initials fallback div
+      const parent = (e.target as HTMLImageElement).parentElement;
+      if (parent) {
+        const fallback = parent.querySelector('.fallback-initials') as HTMLElement;
+        if (fallback) fallback.style.display = 'flex';
+      }
+    }}
+  />
+) : (
+  <div className="flex h-full w-full items-center justify-center text-sm font-bold text-primary fallback-initials">
+    {getInitials(course.instructor)}
+  </div>
+)}
               </div>
               <div>
                 <p className="text-sm font-medium">{course.instructor}</p>
