@@ -108,13 +108,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -271,10 +264,6 @@ function AdminCreateAssessmentContent() {
   // ============================================
   // FETCH DATA - Single effect with proper loading
   // ============================================
-  //
-  // IMPORTANT:
-  // The component already starts with isLoading = true
-  // so we don't need to set it again in the effect.
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -647,50 +636,41 @@ function AdminCreateAssessmentContent() {
             </div>
 
             <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* ✅ FIXED: Native select for Course */}
               <div className="space-y-2">
-                <Label htmlFor="course_id" className="text-sm font-medium">
+                <label className="text-sm font-medium">
                   Course
-                </Label>
-                <Select
+                </label>
+                <select
                   value={formData.course_id}
-                  onValueChange={(value) => handleChange('course_id', value)}
+                  onChange={(e) => handleChange('course_id', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select a course (optional)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">None</SelectItem>
-                    {courses.map((course) => (
-                      <SelectItem key={course.id} value={course.id}>
-                        {course.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <option value="">Select a course (optional)...</option>
+                  {courses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.title}
+                    </option>
+                  ))}
+                </select>
               </div>
 
+              {/* ✅ FIXED: Native select for Assessment Type */}
               <div className="space-y-2">
-                <Label htmlFor="assessment_type" className="text-sm font-medium">
+                <label className="text-sm font-medium">
                   Assessment Type <span className="text-rose-500">*</span>
-                </Label>
-                <Select
+                </label>
+                <select
                   value={formData.assessment_type}
-                  onValueChange={(value: any) => handleChange('assessment_type', value)}
+                  onChange={(e) => handleChange('assessment_type', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ASSESSMENT_TYPES.map((type) => (
-                      <SelectItem key={type.value} value={type.value}>
-                        <div>
-                          <span>{type.label}</span>
-                          <span className="text-xs text-muted-foreground block">{type.description}</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {ASSESSMENT_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label} - {type.description}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           </Card>
@@ -797,25 +777,22 @@ function AdminCreateAssessmentContent() {
                 )}
               </div>
 
+              {/* ✅ FIXED: Native select for Attempt Policy */}
               <div className="space-y-2">
-                <Label htmlFor="attempt_policy" className="text-sm font-medium">
+                <label className="text-sm font-medium">
                   Attempt Policy
-                </Label>
-                <Select
+                </label>
+                <select
                   value={formData.attempt_policy}
-                  onValueChange={(value: any) => handleChange('attempt_policy', value)}
+                  onChange={(e) => handleChange('attempt_policy', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select policy" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ATTEMPT_POLICIES.map((policy) => (
-                      <SelectItem key={policy.value} value={policy.value}>
-                        {policy.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {ATTEMPT_POLICIES.map((policy) => (
+                    <option key={policy.value} value={policy.value}>
+                      {policy.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="space-y-2">
@@ -1021,25 +998,22 @@ function AdminCreateAssessmentContent() {
                     )}
                   </div>
 
+                  {/* ✅ FIXED: Native select for Currency */}
                   <div className="space-y-2">
-                    <Label htmlFor="currency" className="text-sm font-medium">
+                    <label className="text-sm font-medium">
                       Currency
-                    </Label>
-                    <Select
+                    </label>
+                    <select
                       value={formData.currency}
-                      onValueChange={(value) => handleChange('currency', value)}
+                      onChange={(e) => handleChange('currency', e.target.value)}
+                      className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                     >
-                      <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                        <SelectValue placeholder="Select currency" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CURRENCY_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      {CURRENCY_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               )}
@@ -1057,21 +1031,18 @@ function AdminCreateAssessmentContent() {
               <Label htmlFor="status" className="text-sm font-medium">
                 Status
               </Label>
-              <Select
+              {/* ✅ FIXED: Native select for Status */}
+              <select
                 value={formData.status}
-                onValueChange={(value: any) => handleChange('status', value)}
+                onChange={(e) => handleChange('status', e.target.value)}
+                className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
               >
-                <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                  <SelectValue placeholder="Select status" />
-                </SelectTrigger>
-                <SelectContent>
-                  {STATUS_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
               <p className="text-xs text-muted-foreground">
                 Published assessments are visible to students. Draft assessments are hidden.
               </p>
