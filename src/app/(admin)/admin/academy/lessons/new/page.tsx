@@ -57,13 +57,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -183,10 +176,6 @@ function AdminCreateLessonContent() {
   // ============================================
   // FETCH DATA - Single effect with proper loading
   // ============================================
-  //
-  // IMPORTANT:
-  // The component already starts with isLoading = true
-  // so we don't need to set it again in the effect.
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -508,33 +497,26 @@ function AdminCreateLessonContent() {
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* ✅ FIXED: Native select for Module */}
               <div className="space-y-2">
-                <Label htmlFor="module_id" className="text-sm font-medium">
+                <label className="text-sm font-medium">
                   Module <span className="text-rose-500">*</span>
-                </Label>
-                <Select
+                </label>
+                <select
                   value={formData.module_id}
-                  onValueChange={handleModuleChange}
-                >
-                  <SelectTrigger className={cn(
-                    "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                  onChange={(e) => handleModuleChange(e.target.value)}
+                  className={cn(
+                    "w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all",
                     validationErrors.module_id && "border-rose-500/50 focus-visible:ring-rose-500/20"
-                  )}>
-                    <SelectValue placeholder="Select a module" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {modules.map((module) => (
-                      <SelectItem key={module.id} value={module.id}>
-                        <div className="flex items-center gap-2">
-                          <span>{module.title}</span>
-                          <Badge variant="outline" className="text-[10px]">
-                            {module.course_title}
-                          </Badge>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  )}
+                >
+                  <option value="">Select a module...</option>
+                  {modules.map((module) => (
+                    <option key={module.id} value={module.id}>
+                      {module.title} ({module.course_title})
+                    </option>
+                  ))}
+                </select>
                 {validationErrors.module_id && (
                   <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
                     <AlertCircle className="h-3 w-3" />
@@ -548,25 +530,22 @@ function AdminCreateLessonContent() {
                 )}
               </div>
 
+              {/* ✅ FIXED: Native select for Status */}
               <div className="space-y-2">
-                <Label htmlFor="status" className="text-sm font-medium">
+                <label className="text-sm font-medium">
                   Status
-                </Label>
-                <Select
+                </label>
+                <select
                   value={formData.status}
-                  onValueChange={(value: any) => handleChange('status', value)}
+                  onChange={(e) => handleChange('status', e.target.value as any)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STATUS_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
