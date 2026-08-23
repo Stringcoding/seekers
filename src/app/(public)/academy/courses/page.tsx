@@ -109,15 +109,27 @@ interface Course {
   status: 'draft' | 'published' | 'archived';
   created_at: string;
   updated_at: string;
-
   lessons_count: number;
   enrolled_count: number;
   rating: number;
   reviews_count: number;
   views: number;
-
   instructor: string | null;
   instructor_avatar: string | null;
+
+  // CourseCard compatibility fields
+  level?: 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert';
+  duration?: string;
+  lessons?: number;
+  students?: number;
+  icon?: React.ReactNode;
+  image?: string;
+  isPopular?: boolean;
+  isNew?: boolean;
+  isFeatured?: boolean;
+  progress?: number;
+  instructor_name?: string | null;
+  instructor_bio?: string | null;
 }
 
 interface Enrollment {
