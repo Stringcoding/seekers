@@ -71,8 +71,8 @@ import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
-// ✅ Import the reusable CourseCard component
-import { CourseCard } from '@/components/academy/course-card';
+// ✅ Import the reusable CourseCard component AND its Course type
+import { CourseCard, type Course } from '@/components/academy/course-card';
 
 const ChoicesSelect = dynamic(
   () =>
@@ -91,46 +91,8 @@ const ChoicesSelect = dynamic(
    TYPES
 ========================================================= */
 
-interface Course {
-  id: string;
-  title: string;
-  slug: string;
-  short_description: string | null;
-  description: string | null;
-  thumbnail_url: string | null;
-  cover_image_url: string | null;
-  category: string | null;
-  difficulty: 'beginner' | 'intermediate' | 'advanced' | 'expert';
-  estimated_duration: number;
-  is_free: boolean;
-  price: number;
-  currency: string;
-  is_featured: boolean;
-  status: 'draft' | 'published' | 'archived';
-  created_at: string;
-  updated_at: string;
-  lessons_count: number;
-  enrolled_count: number;
-  rating: number;
-  reviews_count: number;
-  views: number;
-  instructor: string | null;
-  instructor_avatar: string | null;
-
-  // CourseCard compatibility fields
-  level?: 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert';
-  duration?: string;
-  lessons?: number;
-  students?: number;
-  icon?: React.ReactNode;
-  image?: string;
-  isPopular?: boolean;
-  isNew?: boolean;
-  isFeatured?: boolean;
-  progress?: number;
-  instructor_name?: string | null;
-  instructor_bio?: string | null;
-}
+// ✅ REMOVED local Course interface - using imported type from CourseCard
+// The Course type is now imported from '@/components/academy/course-card'
 
 interface Enrollment {
   id: string;
@@ -521,7 +483,7 @@ const fetchData = useCallback(async () => {
 
     if (error) throw error;
 
-    // ✅ FIXED: Transform data with all required fields
+    // ✅ FIXED: Transform data to match the imported Course type
     const transformedCourses: Course[] =
       (data || []).map((course: any) => {
         const modules = course.academy_modules || [];
@@ -532,7 +494,7 @@ const fetchData = useCallback(async () => {
           0
         );
 
-        // ✅ FIX: Convert difficulty to level format
+        // ✅ Convert difficulty to level format
         const levelMap: Record<string, string> = {
           beginner: 'Beginner',
           intermediate: 'Intermediate',
@@ -541,28 +503,51 @@ const fetchData = useCallback(async () => {
         };
 
         return {
-          ...course,
-          // Existing fields
-          lessons_count: lessonsCount,
-          enrolled_count: course.academy_course_enrollments?.length || 0,
-          rating: Number(course.rating || 0),
-          reviews_count: Number(course.reviews_count || 0),
-          views: Number(course.views || 0),
-          
-          // ✅ FIX: Ensure description is always a string
+          id: course.id,
+          slug: course.slug,
+          title: course.title,
+          // ✅ Ensure description is ALWAYS a string
           description: course.description || course.short_description || 'Explore this course and build practical AI skills.',
-          
-          // ✅ FIX: Add required CourseCard fields
+          short_description: course.short_description,
+          // ✅ Required fields for CourseCard
           level: levelMap[course.difficulty] || 'Beginner',
           duration: `${course.estimated_duration || 0} min`,
           lessons: lessonsCount,
           students: course.enrolled_count || 0,
+          rating: course.rating || 0,
+          category: course.category || 'General',
+          // ✅ icon field - use emoji
+          icon: getCategoryIcon(course.category) || '📚',
           image: course.cover_image_url || course.thumbnail_url || undefined,
+          isPopular: false,
+          isNew: false,
           isFeatured: course.is_featured || false,
-          instructor_name: course.instructor,
-          instructor_bio: course.instructor_bio || null,
-          // ✅ FIX: Ensure price is a string or number
           price: course.is_free ? 'Free' : (course.price || 0),
+          progress: 0,
+          instructor: {
+            name: course.instructor || 'AI Seeker Academy',
+            role: 'Course Instructor',
+            avatar: course.instructor_avatar || '',
+            bio: course.instructor_bio || '',
+          },
+          // Keep original fields for reference
+          thumbnail_url: course.thumbnail_url,
+          cover_image_url: course.cover_image_url,
+          difficulty: course.difficulty,
+          estimated_duration: course.estimated_duration,
+          is_free: course.is_free,
+          currency: course.currency,
+          is_featured: course.is_featured,
+          status: course.status,
+          created_at: course.created_at,
+          updated_at: course.updated_at,
+          lessons_count: lessonsCount,
+          enrolled_count: course.academy_course_enrollments?.length || 0,
+          reviews_count: Number(course.reviews_count || 0),
+          views: Number(course.views || 0),
+          instructor_name: course.instructor,
+          instructor_avatar: course.instructor_avatar,
+          instructor_bio: course.instructor_bio || null,
         };
       });
 
@@ -1484,7 +1469,7 @@ const fetchData = useCallback(async () => {
               </div>
             </div>
 
-            {/* ✅ FIXED: Using reusable CourseCard component */}
+            {/* ✅ Using reusable CourseCard component */}
             <div
               className={cn(
                 viewMode === 'grid'
