@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
-
   Clock,
   Users,
   Star,
@@ -584,7 +583,7 @@ export const CourseCard = ({
     onCopyLink?.(course.slug);
   };
 
-  // Handle practice
+  // ✅ FIXED: Handle practice - navigates to /academy/practice/[slug]
   const handlePractice = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -1118,24 +1117,25 @@ export const CourseCard = ({
 
           {showActions && (
             <div className="flex items-center gap-2">
-              {/* ✅ PRACTICE BUTTON */}
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={handlePractice}
-                      className="h-10 w-10 flex-shrink-0 rounded-xl border-border/40 hover:border-primary/30 transition-all"
-                      aria-label="Practice"
-                    >
-                      <Brain className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Practice with random questions</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              {/* ✅ PRACTICE BUTTON - FIXED WITH CORRECT LINK */}
+              <Link href={`/academy/practice/${course.slug}`}>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-10 w-10 flex-shrink-0 rounded-xl border-border/40 hover:border-primary/30 transition-all"
+                        aria-label="Practice"
+                      >
+                        <Brain className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Practice with random questions</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </Link>
 
               {/* SAVE/BOOKMARK */}
               <TooltipProvider>
