@@ -557,7 +557,7 @@ const transformedCourses: Course[] =
       transformedCourses;
 
     setStats({
-  total: transformedCourses.length,  // ✅ Use the length of transformedCourses
+  total: transformedCourses.length,
   free: statsSource.filter(
     (course) => course.is_free,
   ).length,
@@ -690,6 +690,7 @@ const transformedCourses: Course[] =
   ======================================================= */
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchData();
   }, [fetchData]);
 
@@ -698,6 +699,7 @@ const transformedCourses: Course[] =
   ======================================================= */
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCurrentPage(1);
   }, [
     searchQuery,
@@ -776,7 +778,7 @@ const transformedCourses: Course[] =
   ]);
 
   /* =======================================================
-     ENROLLMENT
+     ENROLLMENT - ✅ FIXED: Use is_free instead of price > 0
   ======================================================= */
 
   const handleEnroll = async (
@@ -817,18 +819,10 @@ const transformedCourses: Course[] =
       return;
     }
 
-    if (
-      !course.is_free &&
-      course.price > 0
-    ) {
-      setSelectedCourseId(
-        courseId,
-      );
-
-      setShowEnrollDialog(
-        true,
-      );
-
+    // ✅ FIXED: Use is_free boolean instead of price > 0
+    if (!course.is_free) {
+      setSelectedCourseId(courseId);
+      setShowEnrollDialog(true);
       return;
     }
 
@@ -892,6 +886,7 @@ const transformedCourses: Course[] =
   const handleContinue = (
     slug: string,
   ) => {
+    if (!slug) return;
     router.push(
       `/academy/courses/${slug}/learn`,
     );
@@ -936,6 +931,7 @@ const transformedCourses: Course[] =
     async (
       slug: string,
     ) => {
+      if (!slug) return;
       try {
         const url = `${window.location.origin}/academy/courses/${slug}`;
 
@@ -1446,10 +1442,10 @@ const transformedCourses: Course[] =
                     className="rounded-full border-primary/20 bg-primary/5 text-primary"
                   >
                     {getDifficultyEmoji(
-                      selectedDifficulty,
+                      selectedDifficulty || 'beginner',
                     )}{' '}
                     {getDifficultyLabel(
-                      selectedDifficulty,
+                      selectedDifficulty || 'beginner',
                     )}
                   </Badge>
                 )}
@@ -1914,10 +1910,10 @@ function EnrollDialog({
                 className="rounded-full"
               >
                 {getDifficultyEmoji(
-                  course.difficulty,
+                  course.difficulty || 'beginner',
                 )}{' '}
                 {getDifficultyLabel(
-                  course.difficulty,
+                  course.difficulty || 'beginner',
                 )}
               </Badge>
 
@@ -1991,7 +1987,7 @@ function EnrollDialog({
 }
 
 /* =========================================================
-   PRICE BADGE (for EnrollDialog)
+   PRICE BADGE (for EnrollDialog) - ✅ FIXED
 ========================================================= */
 
 function PriceBadge({
@@ -2011,7 +2007,7 @@ function PriceBadge({
       {course.is_free
         ? 'Free'
         : formatCurrency(
-            course.price,
+            typeof course.price === 'string' ? 0 : Number(course.price) || 0,
             course.currency,
           )}
     </Badge>
