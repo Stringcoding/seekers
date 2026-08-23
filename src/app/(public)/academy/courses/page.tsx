@@ -71,6 +71,9 @@ import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
+// ✅ Import the reusable CourseCard component
+import { CourseCard } from '@/components/academy/course-card';
+
 const ChoicesSelect = dynamic(
   () =>
     import('@/components/ui/choices-select').then(
@@ -385,14 +388,13 @@ function CoursesContent() {
     useState<string | null>(null);
 
   /* =======================================================
-     FETCH DATA - FIXED
+     FETCH DATA
   ======================================================= */
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      // ✅ FIXED: Query through academy_modules instead of direct academy_lessons
       let query = supabase
         .from('academy_courses')
         .select(
@@ -507,10 +509,8 @@ function CoursesContent() {
 
       if (error) throw error;
 
-      // ✅ FIXED: Transform data with lessons counted through modules
       const transformedCourses: Course[] =
         (data || []).map((course: any) => {
-          // Count lessons through modules
           const modules = course.academy_modules || [];
           const lessonsCount = modules.reduce(
             (total: number, module: any) => {
@@ -1026,10 +1026,11 @@ function CoursesContent() {
                   </Button>
                 </Link>
 
-                <Link href={`/academy/practice/${course.slug}`}>
+                <Link href={`/academy/practice/${courses[0]?.slug || ''}`}>
                   <Button
                     variant="outline"
                     className="gap-2 rounded-xl"
+                    disabled={courses.length === 0}
                   >
                     <Brain className="h-4 w-4" />
                     Practice
@@ -1448,8 +1449,7 @@ function CoursesContent() {
               </div>
             </div>
 
-            {/* Courses */}
-
+            {/* ✅ FIXED: Using reusable CourseCard component */}
             <div
               className={cn(
                 viewMode === 'grid'
@@ -1457,46 +1457,31 @@ function CoursesContent() {
                   : 'space-y-4',
               )}
             >
-              {courses.map(
-                (course) => {
-                  const enrollment =
-                    getEnrollment(
-                      course.id,
-                    );
+              {courses.map((course) => {
+                const enrollment = getEnrollment(course.id);
 
-                  return (
-                    <CourseCard
-                      key={
-                        course.id
-                      }
-                      course={
-                        course
-                      }
-                      enrollment={
-                        enrollment
-                      }
-                      onEnroll={
-                        handleEnroll
-                      }
-                      onContinue={
-                        handleContinue
-                      }
-                      onCopyLink={
-                        copyCourseLink
-                      }
-                      copiedId={
-                        copiedId
-                      }
-                      viewMode={
-                        viewMode
-                      }
-                      isEnrolling={
-                        isEnrolling
-                      }
-                    />
-                  );
-                },
-              )}
+                return (
+                  <CourseCard
+                    key={course.id}
+                    course={course}
+                    userProgress={{
+                      status: enrollment?.status || 'not_enrolled',
+                      progress: enrollment?.progress || 0,
+                      current_lesson_id: enrollment?.current_lesson_id,
+                      days_remaining: calculateDaysRemaining(enrollment?.expires_at || null),
+                      payment_status: enrollment?.payment_status,
+                      amount_paid: enrollment?.amount_paid,
+                    }}
+                    onEnroll={handleEnroll}
+                    onContinue={handleContinue}
+                    onCopyLink={copyCourseLink}
+                    onPractice={(slug) => router.push(`/academy/practice/${slug}`)}
+                    viewMode={viewMode}
+                    copiedId={copiedId}
+                    isProcessing={isEnrolling}
+                  />
+                );
+              })}
             </div>
 
             {/* Pagination */}
@@ -1676,633 +1661,6 @@ function FilterBadge({
         <X className="h-3 w-3" />
       </button>
     </Badge>
-  );
-}
-
-/* =========================================================
-   COURSE CARD
-========================================================= */
-
-function CourseCard({
-  course,
-  enrollment,
-  onEnroll,
-  onContinue,
-  onCopyLink,
-  copiedId,
-  viewMode,
-  isEnrolling,
-}: {
-  course: Course;
-  enrollment?: Enrollment;
-  onEnroll: (
-    courseId: string,
-  ) => void;
-  onContinue: (
-    slug: string,
-  ) => void;
-  onCopyLink: (
-    slug: string,
-  ) => void;
-  copiedId: string | null;
-  viewMode: 'grid' | 'list';
-  isEnrolling: boolean;
-}) {
-  const isEnrolled =
-    enrollment?.status ===
-      'active' ||
-    enrollment?.status ===
-      'completed';
-
-  const progress =
-    enrollment?.progress || 0;
-
-  const daysRemaining =
-    calculateDaysRemaining(
-      enrollment?.expires_at ||
-        null,
-    );
-
-  const isExpiring =
-    isEnrolled &&
-    daysRemaining !== null &&
-    daysRemaining > 0 &&
-    daysRemaining <= 7;
-
-  if (viewMode === 'list') {
-    return (
-      <Card className="group overflow-hidden border-border/40 bg-card/60 transition-all hover:border-primary/30 hover:shadow-xl hover:shadow-primary/5">
-        <div className="flex flex-col gap-5 p-4 md:flex-row">
-          <CourseImage
-            course={course}
-            className="h-48 w-full md:h-40 md:w-64"
-          />
-
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                <CourseMeta
-                  course={course}
-                />
-
-                <Link
-                  href={`/academy/courses/${course.slug}`}
-                >
-                  <h3 className="mt-1 line-clamp-1 text-xl font-bold transition-colors hover:text-primary">
-                    {course.title}
-                  </h3>
-                </Link>
-
-                <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">
-                  {course.short_description ||
-                    course.description ||
-                    'Explore this course and build practical AI skills.'}
-                </p>
-              </div>
-
-              <PriceBadge
-                course={course}
-              />
-            </div>
-
-            <CourseDetails
-              course={course}
-            />
-
-            {isEnrolled && (
-              <CourseProgress
-                progress={
-                  progress
-                }
-              />
-            )}
-
-            <div className="mt-auto flex flex-wrap gap-2 pt-4">
-              <CourseAction
-                course={course}
-                isEnrolled={
-                  isEnrolled
-                }
-                enrollmentStatus={
-                  enrollment?.status
-                }
-                onEnroll={
-                  onEnroll
-                }
-                onContinue={
-                  onContinue
-                }
-                isEnrolling={
-                  isEnrolling
-                }
-              />
-
-              <ShareButton
-                course={course}
-                copiedId={
-                  copiedId
-                }
-                onCopyLink={
-                  onCopyLink
-                }
-              />
-
-              <Link
-                href={`/academy/courses/${course.slug}`}
-              >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-9 rounded-xl"
-                >
-                  <Eye className="mr-1.5 h-3.5 w-3.5" />
-                  View
-                </Button>
-              </Link>
-            </div>
-
-            {isExpiring && (
-              <p className="mt-2 text-xs font-medium text-amber-600">
-                Access expires in{' '}
-                {daysRemaining}{' '}
-                days.
-              </p>
-            )}
-          </div>
-        </div>
-      </Card>
-    );
-  }
-
-  return (
-    <Card className="group overflow-hidden border-border/40 bg-card/60 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/5">
-      <CourseImage
-        course={course}
-        className="h-52"
-      />
-
-      <div className="space-y-4 p-5">
-        <CourseMeta
-          course={course}
-        />
-
-        <div>
-          <Link
-            href={`/academy/courses/${course.slug}`}
-          >
-            <h3 className="line-clamp-1 text-lg font-bold transition-colors hover:text-primary">
-              {course.title}
-            </h3>
-          </Link>
-
-          <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">
-            {course.short_description ||
-              course.description ||
-              'Build practical AI skills through this structured course.'}
-          </p>
-        </div>
-
-        <CourseDetails
-          course={course}
-        />
-
-        {course.instructor && (
-          <Instructor
-            name={
-              course.instructor
-            }
-            avatar={
-              course.instructor_avatar
-            }
-          />
-        )}
-
-        {isEnrolled && (
-          <CourseProgress
-            progress={
-              progress
-            }
-          />
-        )}
-
-        <div className="flex gap-2 pt-1">
-          <CourseAction
-            course={course}
-            isEnrolled={
-              isEnrolled
-            }
-            enrollmentStatus={
-              enrollment?.status
-            }
-            onEnroll={
-              onEnroll
-            }
-            onContinue={
-              onContinue
-            }
-            isEnrolling={
-              isEnrolling
-            }
-          />
-
-          <ShareButton
-            course={course}
-            copiedId={
-              copiedId
-            }
-            onCopyLink={
-              onCopyLink
-            }
-          />
-
-          <Link
-            href={`/academy/courses/${course.slug}`}
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-10 w-10 rounded-xl"
-              aria-label="View course"
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
-          </Link>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-/* =========================================================
-   COURSE IMAGE
-========================================================= */
-
-function CourseImage({
-  course,
-  className,
-}: {
-  course: Course;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        'relative flex-shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-background',
-        className,
-      )}
-    >
-      {course.cover_image_url ||
-      course.thumbnail_url ? (
-        <Image
-          src={
-            course.cover_image_url ||
-            course.thumbnail_url ||
-            ''
-          }
-          alt={course.title}
-          fill
-          className="object-cover transition-transform duration-700 group-hover:scale-105"
-          sizes="(max-width: 768px) 100vw, 320px"
-        />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center text-6xl">
-          {getCategoryIcon(
-            course.category,
-          )}
-        </div>
-      )}
-
-      <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-
-      <div className="absolute left-3 top-3 flex flex-wrap gap-2">
-        {course.is_featured && (
-          <Badge className="border-0 bg-amber-500 text-white shadow-lg">
-            <Star className="mr-1 h-3 w-3 fill-current" />
-            Featured
-          </Badge>
-        )}
-      </div>
-
-      <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
-        <PriceBadge
-          course={course}
-        />
-
-        <Badge
-          className={cn(
-            'border shadow-lg',
-            getDifficultyColor(
-              course.difficulty,
-            ),
-          )}
-        >
-          {getDifficultyEmoji(
-            course.difficulty,
-          )}{' '}
-          {getDifficultyLabel(
-            course.difficulty,
-          )}
-        </Badge>
-      </div>
-    </div>
-  );
-}
-
-/* =========================================================
-   COURSE META
-========================================================= */
-
-function CourseMeta({
-  course,
-}: {
-  course: Course;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <span className="font-medium text-foreground/80">
-        {course.category ||
-          'AI Skills'}
-      </span>
-
-      <span className="h-1 w-1 rounded-full bg-muted-foreground/30" />
-
-      <span className="flex items-center gap-1">
-        <Users className="h-3 w-3" />
-        {course.enrolled_count ||
-          0}
-      </span>
-
-      {course.rating > 0 && (
-        <>
-          <span className="h-1 w-1 rounded-full bg-muted-foreground/30" />
-
-          <span className="flex items-center gap-1 text-amber-500">
-            <Star className="h-3 w-3 fill-current" />
-            {course.rating.toFixed(
-              1,
-            )}
-          </span>
-        </>
-      )}
-    </div>
-  );
-}
-
-/* =========================================================
-   PRICE
-========================================================= */
-
-function PriceBadge({
-  course,
-}: {
-  course: Course;
-}) {
-  return (
-    <Badge
-      className={cn(
-        'border-0 px-3 py-1.5 font-bold shadow-lg',
-        course.is_free
-          ? 'bg-emerald-500 text-white shadow-emerald-500/20'
-          : 'bg-amber-500 text-white shadow-amber-500/20',
-      )}
-    >
-      {course.is_free
-        ? 'Free'
-        : formatCurrency(
-            course.price,
-            course.currency,
-          )}
-    </Badge>
-  );
-}
-
-/* =========================================================
-   COURSE DETAILS
-========================================================= */
-
-function CourseDetails({
-  course,
-}: {
-  course: Course;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-3 border-t border-border/30 pt-3 text-xs text-muted-foreground">
-      <span className="flex items-center gap-1.5">
-        <Clock className="h-3.5 w-3.5" />
-        {course.estimated_duration ||
-          0}{' '}
-        min
-      </span>
-
-      <span className="flex items-center gap-1.5">
-        <BookOpen className="h-3.5 w-3.5" />
-        {course.lessons_count ||
-          0}{' '}
-        lessons
-      </span>
-
-      <span className="flex items-center gap-1.5">
-        <Eye className="h-3.5 w-3.5" />
-        {course.views || 0}
-      </span>
-
-      <span className="ml-auto hidden items-center gap-1.5 sm:flex">
-        <Calendar className="h-3.5 w-3.5" />
-        {getTimeAgo(
-          course.created_at,
-        )}
-      </span>
-    </div>
-  );
-}
-
-/* =========================================================
-   INSTRUCTOR
-========================================================= */
-
-function Instructor({
-  name,
-  avatar,
-}: {
-  name: string;
-  avatar: string | null;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <div className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-primary/20 bg-primary/10 text-[9px] font-bold text-primary">
-        {avatar ? (
-          <Image
-            src={avatar}
-            alt={name}
-            fill
-            className="object-cover"
-            sizes="28px"
-          />
-        ) : (
-          getInitials(name)
-        )}
-      </div>
-
-      <div>
-        <p className="text-xs font-medium">
-          {name}
-        </p>
-
-        <p className="text-[10px] text-muted-foreground">
-          Course instructor
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/* =========================================================
-   PROGRESS
-========================================================= */
-
-function CourseProgress({
-  progress,
-}: {
-  progress: number;
-}) {
-  return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between text-xs">
-        <span className="text-muted-foreground">
-          Your progress
-        </span>
-
-        <span className="font-semibold">
-          {progress}%
-        </span>
-      </div>
-
-      <Progress
-        value={progress}
-        className="h-1.5"
-      />
-    </div>
-  );
-}
-
-/* =========================================================
-   COURSE ACTION
-========================================================= */
-
-function CourseAction({
-  course,
-  isEnrolled,
-  enrollmentStatus,
-  onEnroll,
-  onContinue,
-  isEnrolling,
-}: {
-  course: Course;
-  isEnrolled: boolean;
-  enrollmentStatus?:
-    | Enrollment['status'];
-  onEnroll: (
-    courseId: string,
-  ) => void;
-  onContinue: (
-    slug: string,
-  ) => void;
-  isEnrolling: boolean;
-}) {
-  if (isEnrolled) {
-    return (
-      <Button
-        onClick={() =>
-          onContinue(
-            course.slug,
-          )
-        }
-        className="flex-1 gap-2 rounded-xl shadow-lg shadow-primary/20"
-      >
-        <Play className="h-4 w-4" />
-
-        {enrollmentStatus ===
-        'completed'
-          ? 'Review Course'
-          : 'Continue Learning'}
-      </Button>
-    );
-  }
-
-  return (
-    <Button
-      disabled={isEnrolling}
-      onClick={() =>
-        onEnroll(course.id)
-      }
-      className={cn(
-        'flex-1 gap-2 rounded-xl shadow-lg',
-        course.is_free
-          ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
-          : 'shadow-primary/20',
-      )}
-    >
-      {course.is_free ? (
-        <>
-          <Play className="h-4 w-4" />
-          Start Free
-        </>
-      ) : (
-        <>
-          <Lock className="h-4 w-4" />
-          Enroll Now
-        </>
-      )}
-    </Button>
-  );
-}
-
-/* =========================================================
-   SHARE
-========================================================= */
-
-function ShareButton({
-  course,
-  copiedId,
-  onCopyLink,
-}: {
-  course: Course;
-  copiedId: string | null;
-  onCopyLink: (
-    slug: string,
-  ) => void;
-}) {
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() =>
-              onCopyLink(
-                course.slug,
-              )
-            }
-            className="h-10 w-10 flex-shrink-0 rounded-xl"
-          >
-            {copiedId ===
-            course.slug ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-            ) : (
-              <Share2 className="h-4 w-4" />
-            )}
-          </Button>
-        </TooltipTrigger>
-
-        <TooltipContent>
-          {copiedId ===
-          course.slug
-            ? 'Copied'
-            : 'Share course'}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
   );
 }
 
@@ -2622,6 +1980,34 @@ function EnrollDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/* =========================================================
+   PRICE BADGE (for EnrollDialog)
+========================================================= */
+
+function PriceBadge({
+  course,
+}: {
+  course: Course;
+}) {
+  return (
+    <Badge
+      className={cn(
+        'border-0 px-3 py-1.5 font-bold shadow-lg',
+        course.is_free
+          ? 'bg-emerald-500 text-white shadow-emerald-500/20'
+          : 'bg-amber-500 text-white shadow-amber-500/20',
+      )}
+    >
+      {course.is_free
+        ? 'Free'
+        : formatCurrency(
+            course.price,
+            course.currency,
+          )}
+    </Badge>
   );
 }
 
