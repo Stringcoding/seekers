@@ -483,84 +483,71 @@ const fetchData = useCallback(async () => {
 
     if (error) throw error;
 
-    // ✅ FIXED: Transform data to match the imported Course type
-    const transformedCourses: Course[] =
-      (data || []).map((course: any) => {
-        const modules = course.academy_modules || [];
-        const lessonsCount = modules.reduce(
-          (total: number, module: any) => {
-            return total + (module.academy_lessons?.length || 0);
-          },
-          0
-        );
-
-        // ✅ Convert difficulty to level format
-        const levelMap: Record<string, string> = {
-          beginner: 'Beginner',
-          intermediate: 'Intermediate',
-          advanced: 'Advanced',
-          expert: 'Expert',
-        };
-
-        return {
-          id: course.id,
-          slug: course.slug,
-          title: course.title,
-          // ✅ Ensure description is ALWAYS a string
-          description: course.description || course.short_description || 'Explore this course and build practical AI skills.',
-          short_description: course.short_description,
-          // ✅ Required fields for CourseCard
-          level: levelMap[course.difficulty] || 'Beginner',
-          duration: `${course.estimated_duration || 0} min`,
-          lessons: lessonsCount,
-          students: course.enrolled_count || 0,
-          rating: course.rating || 0,
-          category: course.category || 'General',
-          // ✅ icon field - use emoji
-          icon: getCategoryIcon(course.category) || '📚',
-          image: course.cover_image_url || course.thumbnail_url || undefined,
-          isPopular: false,
-          isNew: false,
-          isFeatured: course.is_featured || false,
-          price: course.is_free ? 'Free' : (course.price || 0),
-          progress: 0,
-          instructor: {
-            name: course.instructor || 'AI Seeker Academy',
-            role: 'Course Instructor',
-            avatar: course.instructor_avatar || '',
-            bio: course.instructor_bio || '',
-          },
-          // Keep original fields for reference
-          thumbnail_url: course.thumbnail_url,
-          cover_image_url: course.cover_image_url,
-          difficulty: course.difficulty,
-          estimated_duration: course.estimated_duration,
-          is_free: course.is_free,
-          currency: course.currency,
-          is_featured: course.is_featured,
-          status: course.status,
-          created_at: course.created_at,
-          updated_at: course.updated_at,
-          lessons_count: lessonsCount,
-          enrolled_count: course.academy_course_enrollments?.length || 0,
-          reviews_count: Number(course.reviews_count || 0),
-          views: Number(course.views || 0),
-          instructor_name: course.instructor,
-          instructor_avatar: course.instructor_avatar,
-          instructor_bio: course.instructor_bio || null,
-        };
-      });
-
-    setCourses(transformedCourses);
-
-    const total = count || 0;
-
-    setTotalCount(total);
-    setTotalPages(
-      Math.ceil(
-        total / ITEMS_PER_PAGE,
-      ),
+// ✅ FIXED: Explicitly type the return value
+const transformedCourses: Course[] =
+  (data || []).map((course: any): Course => {
+    const modules = course.academy_modules || [];
+    const lessonsCount = modules.reduce(
+      (total: number, module: any) => {
+        return total + (module.academy_lessons?.length || 0);
+      },
+      0
     );
+
+    const levelMap: Record<string, Course['level']> = {
+      beginner: 'Beginner',
+      intermediate: 'Intermediate',
+      advanced: 'Advanced',
+      expert: 'Expert',
+    };
+
+    const level: Course['level'] = levelMap[course.difficulty] || 'Beginner';
+
+    return {
+      id: course.id,
+      slug: course.slug,
+      title: course.title,
+      description: course.description || course.short_description || 'Explore this course and build practical AI skills.',
+      short_description: course.short_description,
+      level,
+      duration: `${course.estimated_duration || 0} min`,
+      lessons: lessonsCount,
+      students: course.enrolled_count || 0,
+      rating: course.rating || 0,
+      category: course.category || 'General',
+      icon: getCategoryIcon(course.category) || '📚',
+      image: course.cover_image_url || course.thumbnail_url || undefined,
+      isPopular: false,
+      isNew: false,
+      isFeatured: course.is_featured || false,
+      price: course.is_free ? 'Free' : (course.price || 0),
+      progress: 0,
+      instructor: {
+        name: course.instructor || 'AI Seeker Academy',
+        role: 'Course Instructor',
+        avatar: course.instructor_avatar || '',
+        bio: course.instructor_bio || '',
+      },
+      // Keep original fields for reference
+      thumbnail_url: course.thumbnail_url,
+      cover_image_url: course.cover_image_url,
+      difficulty: course.difficulty,
+      estimated_duration: course.estimated_duration,
+      is_free: course.is_free,
+      currency: course.currency,
+      is_featured: course.is_featured,
+      status: course.status,
+      created_at: course.created_at,
+      updated_at: course.updated_at,
+      lessons_count: lessonsCount,
+      enrolled_count: course.academy_course_enrollments?.length || 0,
+      reviews_count: Number(course.reviews_count || 0),
+      views: Number(course.views || 0),
+      instructor_name: course.instructor,
+      instructor_avatar: course.instructor_avatar,
+      instructor_bio: course.instructor_bio || null,
+    };
+  });
 
     /* ---------------------------------------------------
        Current page stats
