@@ -403,292 +403,315 @@ function CoursesContent() {
      FETCH DATA
   ======================================================= */
 
-  const fetchData = useCallback(async () => {
-    setIsLoading(true);
+const fetchData = useCallback(async () => {
+  setIsLoading(true);
 
-    try {
-      let query = supabase
-        .from('academy_courses')
-        .select(
-          `
-            *,
-            academy_modules (
-              id,
-              course_id,
-              academy_lessons (id)
-            ),
-            academy_course_enrollments (id)
-          `,
-          { count: 'exact' },
-        )
-        .eq('status', 'published');
+  try {
+    let query = supabase
+      .from('academy_courses')
+      .select(
+        `
+          *,
+          academy_modules (
+            id,
+            course_id,
+            academy_lessons (id)
+          ),
+          academy_course_enrollments (id)
+        `,
+        { count: 'exact' },
+      )
+      .eq('status', 'published');
 
-      /* Search */
+    /* Search */
 
-      if (searchQuery.trim()) {
-        const search = searchQuery.trim();
+    if (searchQuery.trim()) {
+      const search = searchQuery.trim();
 
-        query = query.or(
-          `title.ilike.%${search}%,` +
-            `short_description.ilike.%${search}%,` +
-            `description.ilike.%${search}%,` +
-            `category.ilike.%${search}%`,
-        );
-      }
-
-      /* Category */
-
-      if (selectedCategory !== 'all') {
-        query = query.eq(
-          'category',
-          selectedCategory,
-        );
-      }
-
-      /* Difficulty */
-
-      if (selectedDifficulty !== 'all') {
-        query = query.eq(
-          'difficulty',
-          selectedDifficulty,
-        );
-      }
-
-      /* Sorting */
-
-      switch (sortBy) {
-        case 'popular':
-          query = query.order(
-            'enrolled_count',
-            { ascending: false },
-          );
-          break;
-
-        case 'highest_rated':
-          query = query.order(
-            'rating',
-            { ascending: false },
-          );
-          break;
-
-        case 'price_low':
-          query = query.order(
-            'price',
-            { ascending: true },
-          );
-          break;
-
-        case 'price_high':
-          query = query.order(
-            'price',
-            { ascending: false },
-          );
-          break;
-
-        case 'featured':
-          query = query
-            .order('is_featured', {
-              ascending: false,
-            })
-            .order('created_at', {
-              ascending: false,
-            });
-          break;
-
-        default:
-          query = query.order(
-            'created_at',
-            { ascending: false },
-          );
-      }
-
-      /* Pagination */
-
-      const from =
-        (currentPage - 1) *
-        ITEMS_PER_PAGE;
-
-      const to =
-        from + ITEMS_PER_PAGE - 1;
-
-      query = query.range(from, to);
-
-      const {
-        data,
-        error,
-        count,
-      } = await query;
-
-      if (error) throw error;
-
-      const transformedCourses: Course[] =
-        (data || []).map((course: any) => {
-          const modules = course.academy_modules || [];
-          const lessonsCount = modules.reduce(
-            (total: number, module: any) => {
-              return total + (module.academy_lessons?.length || 0);
-            },
-            0
-          );
-
-          return {
-            ...course,
-            lessons_count: lessonsCount,
-            enrolled_count: course.academy_course_enrollments?.length || 0,
-            rating: Number(course.rating || 0),
-            reviews_count: Number(
-              course.reviews_count || 0,
-            ),
-            views: Number(course.views || 0),
-          };
-        });
-
-      setCourses(transformedCourses);
-
-      const total = count || 0;
-
-      setTotalCount(total);
-      setTotalPages(
-        Math.ceil(
-          total / ITEMS_PER_PAGE,
-        ),
+      query = query.or(
+        `title.ilike.%${search}%,` +
+          `short_description.ilike.%${search}%,` +
+          `description.ilike.%${search}%,` +
+          `category.ilike.%${search}%`,
       );
+    }
 
-      /* ---------------------------------------------------
-         Current page stats
-      --------------------------------------------------- */
+    /* Category */
 
-      const statsSource =
-        transformedCourses;
+    if (selectedCategory !== 'all') {
+      query = query.eq(
+        'category',
+        selectedCategory,
+      );
+    }
 
-      setStats({
-        total,
-        free: statsSource.filter(
-          (course) => course.is_free,
-        ).length,
-        paid: statsSource.filter(
-          (course) => !course.is_free,
-        ).length,
-        featured: statsSource.filter(
-          (course) => course.is_featured,
-        ).length,
-        beginner: statsSource.filter(
-          (course) =>
-            course.difficulty === 'beginner',
-        ).length,
-        intermediate: statsSource.filter(
-          (course) =>
-            course.difficulty ===
-            'intermediate',
-        ).length,
-        advanced: statsSource.filter(
-          (course) =>
-            course.difficulty === 'advanced',
-        ).length,
-        expert: statsSource.filter(
-          (course) =>
-            course.difficulty === 'expert',
-        ).length,
+    /* Difficulty */
+
+    if (selectedDifficulty !== 'all') {
+      query = query.eq(
+        'difficulty',
+        selectedDifficulty,
+      );
+    }
+
+    /* Sorting */
+
+    switch (sortBy) {
+      case 'popular':
+        query = query.order(
+          'enrolled_count',
+          { ascending: false },
+        );
+        break;
+
+      case 'highest_rated':
+        query = query.order(
+          'rating',
+          { ascending: false },
+        );
+        break;
+
+      case 'price_low':
+        query = query.order(
+          'price',
+          { ascending: true },
+        );
+        break;
+
+      case 'price_high':
+        query = query.order(
+          'price',
+          { ascending: false },
+        );
+        break;
+
+      case 'featured':
+        query = query
+          .order('is_featured', {
+            ascending: false,
+          })
+          .order('created_at', {
+            ascending: false,
+          });
+        break;
+
+      default:
+        query = query.order(
+          'created_at',
+          { ascending: false },
+        );
+    }
+
+    /* Pagination */
+
+    const from =
+      (currentPage - 1) *
+      ITEMS_PER_PAGE;
+
+    const to =
+      from + ITEMS_PER_PAGE - 1;
+
+    query = query.range(from, to);
+
+    const {
+      data,
+      error,
+      count,
+    } = await query;
+
+    if (error) throw error;
+
+    // ✅ FIXED: Transform data with all required fields
+    const transformedCourses: Course[] =
+      (data || []).map((course: any) => {
+        const modules = course.academy_modules || [];
+        const lessonsCount = modules.reduce(
+          (total: number, module: any) => {
+            return total + (module.academy_lessons?.length || 0);
+          },
+          0
+        );
+
+        // ✅ FIX: Convert difficulty to level format
+        const levelMap: Record<string, string> = {
+          beginner: 'Beginner',
+          intermediate: 'Intermediate',
+          advanced: 'Advanced',
+          expert: 'Expert',
+        };
+
+        return {
+          ...course,
+          // Existing fields
+          lessons_count: lessonsCount,
+          enrolled_count: course.academy_course_enrollments?.length || 0,
+          rating: Number(course.rating || 0),
+          reviews_count: Number(course.reviews_count || 0),
+          views: Number(course.views || 0),
+          
+          // ✅ FIX: Ensure description is always a string
+          description: course.description || course.short_description || 'Explore this course and build practical AI skills.',
+          
+          // ✅ FIX: Add required CourseCard fields
+          level: levelMap[course.difficulty] || 'Beginner',
+          duration: `${course.estimated_duration || 0} min`,
+          lessons: lessonsCount,
+          students: course.enrolled_count || 0,
+          image: course.cover_image_url || course.thumbnail_url || undefined,
+          isFeatured: course.is_featured || false,
+          instructor_name: course.instructor,
+          instructor_bio: course.instructor_bio || null,
+          // ✅ FIX: Ensure price is a string or number
+          price: course.is_free ? 'Free' : (course.price || 0),
+        };
       });
 
-      /* ---------------------------------------------------
-         Category counts
-      --------------------------------------------------- */
+    setCourses(transformedCourses);
 
-      const categoryMap =
-        new Map<string, number>();
+    const total = count || 0;
 
-      transformedCourses.forEach(
-        (course) => {
-          if (!course.category) return;
+    setTotalCount(total);
+    setTotalPages(
+      Math.ceil(
+        total / ITEMS_PER_PAGE,
+      ),
+    );
 
-          categoryMap.set(
+    /* ---------------------------------------------------
+       Current page stats
+    --------------------------------------------------- */
+
+    const statsSource =
+      transformedCourses;
+
+    setStats({
+      total,
+      free: statsSource.filter(
+        (course) => course.is_free,
+      ).length,
+      paid: statsSource.filter(
+        (course) => !course.is_free,
+      ).length,
+      featured: statsSource.filter(
+        (course) => course.is_featured,
+      ).length,
+      beginner: statsSource.filter(
+        (course) =>
+          course.difficulty === 'beginner',
+      ).length,
+      intermediate: statsSource.filter(
+        (course) =>
+          course.difficulty ===
+          'intermediate',
+      ).length,
+      advanced: statsSource.filter(
+        (course) =>
+          course.difficulty === 'advanced',
+      ).length,
+      expert: statsSource.filter(
+        (course) =>
+          course.difficulty === 'expert',
+      ).length,
+    });
+
+    /* ---------------------------------------------------
+       Category counts
+    --------------------------------------------------- */
+
+    const categoryMap =
+      new Map<string, number>();
+
+    transformedCourses.forEach(
+      (course) => {
+        if (!course.category) return;
+
+        categoryMap.set(
+          course.category,
+          (categoryMap.get(
             course.category,
-            (categoryMap.get(
-              course.category,
-            ) || 0) + 1,
-          );
-        },
-      );
+          ) || 0) + 1,
+        );
+      },
+    );
 
-      setCategories(
-        Array.from(
-          categoryMap.entries(),
-        ).map(([name, categoryCount]) => ({
-          name,
-          count: categoryCount,
-        })),
-      );
+    setCategories(
+      Array.from(
+        categoryMap.entries(),
+      ).map(([name, categoryCount]) => ({
+        name,
+        count: categoryCount,
+      })),
+    );
 
-      /* ---------------------------------------------------
-         Total students
-      --------------------------------------------------- */
+    /* ---------------------------------------------------
+       Total students
+    --------------------------------------------------- */
 
+    const {
+      count: totalStudents,
+    } = await supabase
+      .from(
+        'academy_course_enrollments',
+      )
+      .select('user_id', {
+        count: 'exact',
+        head: true,
+      });
+
+    setStudentCount(
+      totalStudents || 0,
+    );
+
+    /* ---------------------------------------------------
+       User enrollments
+    --------------------------------------------------- */
+
+    if (user) {
       const {
-        count: totalStudents,
+        data: enrollmentData,
+        error: enrollmentError,
       } = await supabase
         .from(
           'academy_course_enrollments',
         )
-        .select('user_id', {
-          count: 'exact',
-          head: true,
-        });
-
-      setStudentCount(
-        totalStudents || 0,
-      );
-
-      /* ---------------------------------------------------
-         User enrollments
-      --------------------------------------------------- */
-
-      if (user) {
-        const {
-          data: enrollmentData,
-          error: enrollmentError,
-        } = await supabase
-          .from(
-            'academy_course_enrollments',
-          )
-          .select('*')
-          .eq(
-            'user_id',
-            user.id,
-          );
-
-        if (enrollmentError) {
-          throw enrollmentError;
-        }
-
-        setEnrollments(
-          enrollmentData || [],
+        .select('*')
+        .eq(
+          'user_id',
+          user.id,
         );
-      } else {
-        setEnrollments([]);
-      }
-    } catch (error) {
-      console.error(
-        'Error fetching academy courses:',
-        error,
-      );
 
-      addError(
-        'Failed to load academy courses.',
+      if (enrollmentError) {
+        throw enrollmentError;
+      }
+
+      setEnrollments(
+        enrollmentData || [],
       );
-    } finally {
-      setIsLoading(false);
+    } else {
+      setEnrollments([]);
     }
-  }, [
-    supabase,
-    user,
-    searchQuery,
-    selectedCategory,
-    selectedDifficulty,
-    sortBy,
-    currentPage,
-    addError,
-  ]);
+  } catch (error) {
+    console.error(
+      'Error fetching academy courses:',
+      error,
+    );
+
+    addError(
+      'Failed to load academy courses.',
+    );
+  } finally {
+    setIsLoading(false);
+  }
+}, [
+  supabase,
+  user,
+  searchQuery,
+  selectedCategory,
+  selectedDifficulty,
+  sortBy,
+  currentPage,
+  addError,
+]);
 
   /* =======================================================
      FETCH WHEN FILTERS / PAGE CHANGE
