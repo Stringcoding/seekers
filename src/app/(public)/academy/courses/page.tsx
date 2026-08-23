@@ -1461,30 +1461,31 @@ const transformedCourses: Course[] =
               )}
             >
               {courses.map((course) => {
-                const enrollment = getEnrollment(course.id);
+  const enrollment = getEnrollment(course.id);
 
-                return (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    userProgress={{
-                      status: enrollment?.status || 'not_enrolled',
-                      progress: enrollment?.progress || 0,
-                      current_lesson_id: enrollment?.current_lesson_id,
-                      days_remaining: calculateDaysRemaining(enrollment?.expires_at || null),
-                      payment_status: enrollment?.payment_status,
-                      amount_paid: enrollment?.amount_paid,
-                    }}
-                    onEnroll={handleEnroll}
-                    onContinue={handleContinue}
-                    onCopyLink={copyCourseLink}
-                    onPractice={(slug) => router.push(`/academy/practice/${slug}`)}
-                    viewMode={viewMode}
-                    copiedId={copiedId}
-                    isProcessing={isEnrolling}
-                  />
-                );
-              })}
+  return (
+    <CourseCard
+      key={course.id}
+      course={course}
+      userProgress={{
+        // ✅ FIXED: Map 'dropped' to 'not_enrolled'
+        status: (enrollment?.status === 'dropped' ? 'not_enrolled' : enrollment?.status) || 'not_enrolled',
+        progress: enrollment?.progress || 0,
+        current_lesson_id: enrollment?.current_lesson_id,
+        days_remaining: calculateDaysRemaining(enrollment?.expires_at || null),
+        payment_status: enrollment?.payment_status,
+        amount_paid: enrollment?.amount_paid,
+      }}
+      onEnroll={handleEnroll}
+      onContinue={handleContinue}
+      onCopyLink={copyCourseLink}
+      onPractice={(slug) => router.push(`/academy/practice/${slug}`)}
+      viewMode={viewMode}
+      copiedId={copiedId}
+      isProcessing={isEnrolling}
+    />
+  );
+})}
             </div>
 
             {/* Pagination */}
