@@ -557,34 +557,34 @@ const transformedCourses: Course[] =
       transformedCourses;
 
     setStats({
-      total,
-      free: statsSource.filter(
-        (course) => course.is_free,
-      ).length,
-      paid: statsSource.filter(
-        (course) => !course.is_free,
-      ).length,
-      featured: statsSource.filter(
-        (course) => course.is_featured,
-      ).length,
-      beginner: statsSource.filter(
-        (course) =>
-          course.difficulty === 'beginner',
-      ).length,
-      intermediate: statsSource.filter(
-        (course) =>
-          course.difficulty ===
-          'intermediate',
-      ).length,
-      advanced: statsSource.filter(
-        (course) =>
-          course.difficulty === 'advanced',
-      ).length,
-      expert: statsSource.filter(
-        (course) =>
-          course.difficulty === 'expert',
-      ).length,
-    });
+  total: transformedCourses.length,  // ✅ Use the length of transformedCourses
+  free: statsSource.filter(
+    (course) => course.is_free,
+  ).length,
+  paid: statsSource.filter(
+    (course) => !course.is_free,
+  ).length,
+  featured: statsSource.filter(
+    (course) => course.is_featured,
+  ).length,
+  beginner: statsSource.filter(
+    (course) =>
+      course.difficulty === 'beginner',
+  ).length,
+  intermediate: statsSource.filter(
+    (course) =>
+      course.difficulty ===
+      'intermediate',
+  ).length,
+  advanced: statsSource.filter(
+    (course) =>
+      course.difficulty === 'advanced',
+  ).length,
+  expert: statsSource.filter(
+    (course) =>
+      course.difficulty === 'expert',
+  ).length,
+});
 
     /* ---------------------------------------------------
        Category counts
