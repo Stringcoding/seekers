@@ -1026,7 +1026,7 @@ function CoursesContent() {
                   </Button>
                 </Link>
 
-                <Link href={`/academy/practice/${course.slug}`}>Practice</Link>
+                <Link href={`/academy/practice/${course.slug}`}>
                   <Button
                     variant="outline"
                     className="gap-2 rounded-xl"
