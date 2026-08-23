@@ -1035,7 +1035,7 @@ export const CourseCard = ({
               </Link>
               {isEnrolled && (
                 <Badge className={cn('text-[10px] border-0', statusConfig.className)}>
-                  <statusIcon className="h-3 w-3 mr-1" />
+                  <StatusIcon className="h-3 w-3 mr-1" />
                   {statusConfig.label}
                 </Badge>
               )}
