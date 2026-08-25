@@ -461,7 +461,7 @@ async function runDatabaseDiagnostics(
     } else {
       console.log(
         '\x1b[32m%s\x1b[0m',
-        `[AiSeeker] ✅ jobs columns accessible`,
+        '[AiSeeker] ✅ jobs columns accessible',
       );
 
       console.log(
@@ -600,7 +600,7 @@ async function runDatabaseDiagnostics(
   }
 
   // ----------------------------------------------------------
-  // 5. TEST COMPANIES RELATIONSHIP
+  // 5. TEST COMPANIES RELATIONSHIP - FIXED
   // ----------------------------------------------------------
 
   try {
@@ -644,21 +644,30 @@ async function runDatabaseDiagnostics(
     } else {
       console.log(
         '\x1b[32m%s\x1b[0m',
-        `[AiSeeker] ✅ companies relationship TEST PASSED`,
+        '[AiSeeker] ✅ companies relationship TEST PASSED',
       );
 
+      // ✅ FIXED: Properly type-check the sample company
       const sampleCompany =
         data?.[0]?.companies;
 
-      if (Array.isArray(sampleCompany)) {
+      if (sampleCompany) {
+        if (Array.isArray(sampleCompany)) {
+          console.log(
+            '\x1b[90m%s\x1b[0m',
+            `[AiSeeker] Sample company: ${sampleCompany[0]?.name || 'none'}`,
+          );
+        } else if (typeof sampleCompany === 'object') {
+          const company = sampleCompany as { name?: string; slug?: string; logo_url?: string | null; is_verified?: boolean };
+          console.log(
+            '\x1b[90m%s\x1b[0m',
+            `[AiSeeker] Sample company: ${company.name || 'none'}`,
+          );
+        }
+      } else {
         console.log(
           '\x1b[90m%s\x1b[0m',
-          `[AiSeeker] Sample company: ${sampleCompany[0]?.name || 'none'}`,
-        );
-      } else if (sampleCompany) {
-        console.log(
-          '\x1b[90m%s\x1b[0m',
-          `[AiSeeker] Sample company: ${sampleCompany.name || 'none'}`,
+          '[AiSeeker] Sample company: none',
         );
       }
 
@@ -710,7 +719,7 @@ async function runDatabaseDiagnostics(
     } else {
       console.log(
         '\x1b[32m%s\x1b[0m',
-        `[AiSeeker] ✅ categories table TEST PASSED`,
+        '[AiSeeker] ✅ categories table TEST PASSED',
       );
 
       results.push({
@@ -763,7 +772,7 @@ async function runDatabaseDiagnostics(
     } else {
       console.log(
         '\x1b[32m%s\x1b[0m',
-        `[AiSeeker] ✅ job_categories table TEST PASSED`,
+        '[AiSeeker] ✅ job_categories table TEST PASSED',
       );
 
       results.push({
