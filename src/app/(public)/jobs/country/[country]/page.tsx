@@ -131,7 +131,7 @@ const SALARY_TYPE_SUFFIX: Record<SalaryType, string> = {
 };
 
 // ============================================================
-// DEBUG HELPERS
+// DEBUG HELPERS - ENHANCED
 // ============================================================
 
 function debugLog(
@@ -176,6 +176,7 @@ function debugError(
         details: e.details,
         hint: e.hint,
         status: e.status,
+        stack: e.stack,
       },
     );
   }
@@ -330,7 +331,7 @@ function formatJobSalary(
 }
 
 // ============================================================
-// DATABASE DIAGNOSTICS
+// DATABASE DIAGNOSTICS - ENHANCED
 // ============================================================
 
 async function runDatabaseDiagnostics(
@@ -341,17 +342,19 @@ async function runDatabaseDiagnostics(
 ) {
   const results: DiagnosticResult[] = [];
 
-  debugLog(
-    '==================================================',
+  console.log(
+    '\n%s',
+    '='.repeat(80),
   );
 
-  debugLog(
-    'STARTING DATABASE DIAGNOSTICS',
+  console.log(
+    '\x1b[36m%s\x1b[0m',
+    '[AiSeeker] 🔍 STARTING DATABASE DIAGNOSTICS',
   );
 
-  debugLog(
-    'Country code being tested',
-    countryCode,
+  console.log(
+    '\x1b[33m%s\x1b[0m',
+    `[AiSeeker] Country code: ${countryCode}`,
   );
 
   // ----------------------------------------------------------
@@ -359,6 +362,11 @@ async function runDatabaseDiagnostics(
   // ----------------------------------------------------------
 
   try {
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      '[AiSeeker] 📊 Testing jobs table...',
+    );
+
     const {
       data,
       error,
@@ -381,11 +389,9 @@ async function runDatabaseDiagnostics(
         error,
       });
     } else {
-      debugLog(
-        'jobs table EXISTS',
-        {
-          sampleRows: data?.length ?? 0,
-        },
+      console.log(
+        '\x1b[32m%s\x1b[0m',
+        `[AiSeeker] ✅ jobs table EXISTS (${data?.length ?? 0} rows sampled)`,
       );
 
       results.push({
@@ -406,6 +412,11 @@ async function runDatabaseDiagnostics(
   // ----------------------------------------------------------
 
   try {
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      '[AiSeeker] 📊 Testing jobs columns...',
+    );
+
     const {
       data,
       error,
@@ -448,9 +459,14 @@ async function runDatabaseDiagnostics(
         error,
       });
     } else {
-      debugLog(
-        'jobs columns LOOK CORRECT',
-        data?.[0] ?? null,
+      console.log(
+        '\x1b[32m%s\x1b[0m',
+        `[AiSeeker] ✅ jobs columns accessible`,
+      );
+
+      console.log(
+        '\x1b[90m%s\x1b[0m',
+        `[AiSeeker] Sample columns: ${Object.keys(data?.[0] || {}).join(', ')}`,
       );
 
       results.push({
@@ -472,6 +488,11 @@ async function runDatabaseDiagnostics(
   // ----------------------------------------------------------
 
   try {
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      `[AiSeeker] 📊 Testing countries array for ${countryCode}...`,
+    );
+
     const {
       data,
       error,
@@ -499,14 +520,17 @@ async function runDatabaseDiagnostics(
         error,
       });
     } else {
-      debugLog(
-        'COUNTRIES ARRAY TEST PASSED',
-        {
-          matchingJobs:
-            data?.length ?? 0,
-          rows: data,
-        },
+      console.log(
+        '\x1b[32m%s\x1b[0m',
+        `[AiSeeker] ✅ countries array TEST PASSED (${data?.length ?? 0} matching jobs)`,
       );
+
+      if (data && data.length > 0) {
+        console.log(
+          '\x1b[90m%s\x1b[0m',
+          `[AiSeeker] Sample: ${data[0].title} (countries: ${data[0].countries?.join(', ') || 'none'})`,
+        );
+      }
 
       results.push({
         name: 'countries array',
@@ -526,6 +550,11 @@ async function runDatabaseDiagnostics(
   // ----------------------------------------------------------
 
   try {
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      '[AiSeeker] 📊 Testing is_worldwide column...',
+    );
+
     const {
       data,
       error,
@@ -551,12 +580,9 @@ async function runDatabaseDiagnostics(
         error,
       });
     } else {
-      debugLog(
-        'WORLDWIDE TEST PASSED',
-        {
-          worldwideJobs:
-            data?.length ?? 0,
-        },
+      console.log(
+        '\x1b[32m%s\x1b[0m',
+        `[AiSeeker] ✅ is_worldwide TEST PASSED (${data?.length ?? 0} worldwide jobs)`,
       );
 
       results.push({
@@ -578,6 +604,11 @@ async function runDatabaseDiagnostics(
   // ----------------------------------------------------------
 
   try {
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      '[AiSeeker] 📊 Testing companies relationship...',
+    );
+
     const {
       data,
       error,
@@ -611,10 +642,25 @@ async function runDatabaseDiagnostics(
         error,
       });
     } else {
-      debugLog(
-        'COMPANIES RELATIONSHIP TEST PASSED',
-        data?.[0] ?? null,
+      console.log(
+        '\x1b[32m%s\x1b[0m',
+        `[AiSeeker] ✅ companies relationship TEST PASSED`,
       );
+
+      const sampleCompany =
+        data?.[0]?.companies;
+
+      if (Array.isArray(sampleCompany)) {
+        console.log(
+          '\x1b[90m%s\x1b[0m',
+          `[AiSeeker] Sample company: ${sampleCompany[0]?.name || 'none'}`,
+        );
+      } else if (sampleCompany) {
+        console.log(
+          '\x1b[90m%s\x1b[0m',
+          `[AiSeeker] Sample company: ${sampleCompany.name || 'none'}`,
+        );
+      }
 
       results.push({
         name: 'companies relationship',
@@ -635,6 +681,11 @@ async function runDatabaseDiagnostics(
   // ----------------------------------------------------------
 
   try {
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      '[AiSeeker] 📊 Testing categories table...',
+    );
+
     const {
       data,
       error,
@@ -657,9 +708,9 @@ async function runDatabaseDiagnostics(
         error,
       });
     } else {
-      debugLog(
-        'categories table TEST PASSED',
-        data,
+      console.log(
+        '\x1b[32m%s\x1b[0m',
+        `[AiSeeker] ✅ categories table TEST PASSED`,
       );
 
       results.push({
@@ -681,6 +732,11 @@ async function runDatabaseDiagnostics(
   // ----------------------------------------------------------
 
   try {
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      '[AiSeeker] 📊 Testing job_categories table...',
+    );
+
     const {
       data,
       error,
@@ -705,9 +761,9 @@ async function runDatabaseDiagnostics(
         error,
       });
     } else {
-      debugLog(
-        'job_categories TEST PASSED',
-        data,
+      console.log(
+        '\x1b[32m%s\x1b[0m',
+        `[AiSeeker] ✅ job_categories table TEST PASSED`,
       );
 
       results.push({
@@ -724,17 +780,73 @@ async function runDatabaseDiagnostics(
     );
   }
 
-  debugLog(
-    'DATABASE DIAGNOSTICS COMPLETE',
+  // ----------------------------------------------------------
+  // 8. TEST ACTIVE JOBS COUNT
+  // ----------------------------------------------------------
+
+  try {
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      '[AiSeeker] 📊 Counting active published jobs...',
+    );
+
+    const {
+      count,
+      error,
+    } = await supabase
+      .from('jobs')
+      .select('id', {
+        count: 'exact',
+        head: true,
+      })
+      .eq('is_active', true)
+      .eq('status', 'published');
+
+    if (error) {
+      debugError(
+        'ACTIVE JOBS COUNT FAILED',
+        error,
+      );
+
+      results.push({
+        name: 'active jobs count',
+        success: false,
+        message:
+          describeSupabaseError(error),
+        error,
+      });
+    } else {
+      console.log(
+        '\x1b[32m%s\x1b[0m',
+        `[AiSeeker] ✅ Active published jobs: ${count || 0}`,
+      );
+
+      results.push({
+        name: 'active jobs count',
+        success: true,
+        message: `Found ${count || 0} active jobs`,
+      });
+    }
+  } catch (error) {
+    debugError(
+      'Unexpected active jobs count exception',
+      error,
+    );
+  }
+
+  console.log(
+    '\x1b[36m%s\x1b[0m',
+    '[AiSeeker] ✅ DATABASE DIAGNOSTICS COMPLETE',
   );
 
-  debugLog(
-    'Diagnostic summary',
-    results,
+  console.log(
+    '\x1b[90m%s\x1b[0m',
+    `[AiSeeker] Summary: ${results.filter((r) => r.success).length}/${results.length} tests passed`,
   );
 
-  debugLog(
-    '==================================================',
+  console.log(
+    '\n%s',
+    '='.repeat(80),
   );
 
   return results;
@@ -1063,6 +1175,16 @@ async function CountryJobsContent({
   // REQUEST
   // ==========================================================
 
+  console.log(
+    '\n%s',
+    '='.repeat(80),
+  );
+
+  console.log(
+    '\x1b[36m%s\x1b[0m',
+    '[AiSeeker] 🌍 COUNTRY JOBS PAGE REQUEST',
+  );
+
   const { country } = await params;
 
   const {
@@ -1074,27 +1196,39 @@ async function CountryJobsContent({
     q,
   } = await searchParams;
 
-  debugLog(
-    'PAGE REQUEST',
-    {
-      country,
-      page,
-      category,
-      sort,
-      remote,
-      type,
-      q,
-    },
+  console.log(
+    '\x1b[33m%s\x1b[0m',
+    '[AiSeeker] Request parameters:',
   );
+
+  console.log({
+    country,
+    page,
+    category,
+    sort,
+    remote,
+    type,
+    q,
+  });
 
   // ==========================================================
   // COUNTRY
   // ==========================================================
 
+  console.log(
+    '\x1b[34m%s\x1b[0m',
+    '[AiSeeker] 🌍 Resolving country...',
+  );
+
   const countryObj =
     getCountryBySlug(country);
 
   if (!countryObj) {
+    console.error(
+      '\x1b[31m%s\x1b[0m',
+      `[AiSeeker] ❌ Country not found: ${country}`,
+    );
+
     debugError(
       'COUNTRY NOT FOUND',
       {
@@ -1119,15 +1253,9 @@ async function CountryJobsContent({
   const countrySlug =
     getCountrySlug(countryCode);
 
-  debugLog(
-    'COUNTRY RESOLVED',
-    {
-      requestedSlug: country,
-      countryCode,
-      countryName,
-      countryFlag,
-      countrySlug,
-    },
+  console.log(
+    '\x1b[32m%s\x1b[0m',
+    `[AiSeeker] ✅ Country resolved: ${countryName} (${countryCode}) ${countryFlag}`,
   );
 
   // ==========================================================
@@ -1148,35 +1276,43 @@ async function CountryJobsContent({
     ITEMS_PER_PAGE -
     1;
 
-  debugLog(
-    'PAGINATION',
-    {
-      currentPage,
-      from,
-      to,
-      itemsPerPage:
-        ITEMS_PER_PAGE,
-    },
+  console.log(
+    '\x1b[34m%s\x1b[0m',
+    '[AiSeeker] 📄 Pagination:',
   );
+
+  console.log({
+    currentPage,
+    from,
+    to,
+    itemsPerPage: ITEMS_PER_PAGE,
+  });
 
   // ==========================================================
   // SUPABASE CLIENT
   // ==========================================================
 
+  console.log(
+    '\x1b[34m%s\x1b[0m',
+    '[AiSeeker] 🔌 Creating Supabase client...',
+  );
+
   let supabase;
 
   try {
-    debugLog(
-      'Creating Supabase server client...',
-    );
-
     supabase =
       await createClient();
 
-    debugLog(
-      'Supabase server client CREATED',
+    console.log(
+      '\x1b[32m%s\x1b[0m',
+      '[AiSeeker] ✅ Supabase client created',
     );
   } catch (error) {
+    console.error(
+      '\x1b[31m%s\x1b[0m',
+      '[AiSeeker] ❌ Failed to create Supabase client',
+    );
+
     debugError(
       'SUPABASE CLIENT CREATION FAILED',
       error,
@@ -1210,22 +1346,10 @@ async function CountryJobsContent({
   // BASE JOB QUERY
   // ==========================================================
 
-  debugLog(
-    'BUILDING BASE JOB QUERY',
+  console.log(
+    '\x1b[34m%s\x1b[0m',
+    '[AiSeeker] 📊 Building base job query...',
   );
-
-  /**
-   * We deliberately start with the base columns and
-   * companies relationship separately.
-   *
-   * This lets us determine whether the problem is:
-   *
-   *   jobs table/columns
-   *   OR
-   *   jobs -> companies relationship
-   *
-   * instead of failing everything at once.
-   */
 
   let query = supabase
     .from('jobs')
@@ -1260,22 +1384,18 @@ async function CountryJobsContent({
   // COUNTRY FILTER
   // ==========================================================
 
-  debugLog(
-    'APPLYING COUNTRY FILTER',
-    {
-      countryCode,
-      filter:
-        `countries contains ${countryCode} OR is_worldwide = true`,
-    },
+  console.log(
+    '\x1b[34m%s\x1b[0m',
+    `[AiSeeker] 🌍 Applying country filter: ${countryCode}`,
   );
 
-  /**
-   * Using .contains() instead of manually constructing
-   * PostgREST "{NG}" syntax makes the array operation
-   * considerably easier to diagnose.
-   */
   query = query.or(
     `is_worldwide.eq.true,countries.cs.{${countryCode}}`,
+  );
+
+  console.log(
+    '\x1b[90m%s\x1b[0m',
+    `[AiSeeker] Filter: is_worldwide.eq.true OR countries.cs.{${countryCode}}`,
   );
 
   // ==========================================================
@@ -1286,11 +1406,9 @@ async function CountryJobsContent({
     string[] | null = null;
 
   if (category) {
-    debugLog(
-      'CATEGORY FILTER REQUESTED',
-      {
-        category,
-      },
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      `[AiSeeker] 🏷️ Applying category filter: ${category}`,
     );
 
     const {
@@ -1303,6 +1421,11 @@ async function CountryJobsContent({
       .maybeSingle();
 
     if (categoryError) {
+      console.error(
+        '\x1b[31m%s\x1b[0m',
+        '[AiSeeker] ❌ Category lookup failed',
+      );
+
       debugError(
         'CATEGORY LOOKUP FAILED',
         categoryError,
@@ -1323,17 +1446,10 @@ async function CountryJobsContent({
       );
     }
 
-    debugLog(
-      'CATEGORY LOOKUP RESULT',
-      categoryData,
-    );
-
     if (!categoryData) {
-      debugLog(
-        'CATEGORY DOES NOT EXIST',
-        {
-          category,
-        },
+      console.log(
+        '\x1b[33m%s\x1b[0m',
+        `[AiSeeker] ⚠️ Category "${category}" not found`,
       );
 
       return (
@@ -1350,6 +1466,11 @@ async function CountryJobsContent({
       );
     }
 
+    console.log(
+      '\x1b[32m%s\x1b[0m',
+      `[AiSeeker] ✅ Category found: ${categoryData.id}`,
+    );
+
     const {
       data: jobCategories,
       error: jobCategoriesError,
@@ -1362,6 +1483,11 @@ async function CountryJobsContent({
       );
 
     if (jobCategoriesError) {
+      console.error(
+        '\x1b[31m%s\x1b[0m',
+        '[AiSeeker] ❌ job_categories lookup failed',
+      );
+
       debugError(
         'JOB_CATEGORIES LOOKUP FAILED',
         jobCategoriesError,
@@ -1387,13 +1513,9 @@ async function CountryJobsContent({
         (item) => item.job_id,
       ) || [];
 
-    debugLog(
-      'CATEGORY JOB IDS',
-      {
-        count:
-          categoryJobIds.length,
-        jobIds: categoryJobIds,
-      },
+    console.log(
+      '\x1b[32m%s\x1b[0m',
+      `[AiSeeker] ✅ Found ${categoryJobIds.length} jobs in category`,
     );
 
     if (
@@ -1424,8 +1546,9 @@ async function CountryJobsContent({
   // ==========================================================
 
   if (remote === 'true') {
-    debugLog(
-      'REMOTE FILTER ENABLED',
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      '[AiSeeker] 🏠 Applying remote filter: true',
     );
 
     query = query.eq(
@@ -1439,9 +1562,9 @@ async function CountryJobsContent({
   // ==========================================================
 
   if (type) {
-    debugLog(
-      'EMPLOYMENT TYPE FILTER',
-      type,
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      `[AiSeeker] 💼 Applying employment type filter: ${type}`,
     );
 
     query = query.eq(
@@ -1460,12 +1583,9 @@ async function CountryJobsContent({
       .replace(/[%_]/g, '')
       .slice(0, 100);
 
-    debugLog(
-      'SEARCH FILTER',
-      {
-        original: q,
-        sanitized: safeQuery,
-      },
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      `[AiSeeker] 🔍 Applying search filter: "${safeQuery}"`,
     );
 
     if (safeQuery) {
@@ -1479,11 +1599,12 @@ async function CountryJobsContent({
   // SORT
   // ==========================================================
 
-  if (sort === 'latest') {
-    debugLog(
-      'SORT: latest',
-    );
+  console.log(
+    '\x1b[34m%s\x1b[0m',
+    `[AiSeeker] 📊 Applying sort: ${sort}`,
+  );
 
+  if (sort === 'latest') {
     query = query.order(
       'posted_at',
       {
@@ -1493,10 +1614,6 @@ async function CountryJobsContent({
   } else if (
     sort === 'salary'
   ) {
-    debugLog(
-      'SORT: salary',
-    );
-
     query = query.order(
       'salary_max',
       {
@@ -1505,10 +1622,6 @@ async function CountryJobsContent({
       },
     );
   } else {
-    debugLog(
-      'SORT: featured',
-    );
-
     query = query
       .order(
         'is_featured',
@@ -1533,13 +1646,16 @@ async function CountryJobsContent({
     to,
   );
 
-  debugLog(
-    'EXECUTING JOB QUERY',
-  );
-
   // ==========================================================
   // EXECUTE BASE QUERY
   // ==========================================================
+
+  console.log(
+    '\x1b[34m%s\x1b[0m',
+    '[AiSeeker] 🚀 Executing main job query...',
+  );
+
+  const queryStart = Date.now();
 
   const {
     data: baseJobs,
@@ -1547,18 +1663,26 @@ async function CountryJobsContent({
     error: baseError,
   } = await query;
 
+  const queryDuration =
+    Date.now() - queryStart;
+
+  console.log(
+    '\x1b[32m%s\x1b[0m',
+    `[AiSeeker] ✅ Query completed in ${queryDuration}ms`,
+  );
+
   if (baseError) {
+    console.error(
+      '\x1b[31m%s\x1b[0m',
+      '[AiSeeker] ❌ Main job query failed:',
+    );
+
+    console.error(baseError);
+
     debugError(
       'MAIN JOB QUERY FAILED',
       baseError,
     );
-
-    /**
-     * This is the most important log.
-     *
-     * If you see this in Vercel, it will tell us exactly
-     * what Supabase/PostgREST rejected.
-     */
 
     return (
       <div className="min-h-screen bg-background">
@@ -1575,28 +1699,21 @@ async function CountryJobsContent({
     );
   }
 
-  debugLog(
-    'MAIN JOB QUERY SUCCESS',
-    {
-      returnedRows:
-        baseJobs?.length ?? 0,
-      totalCount: count ?? 0,
-      firstRows:
-        baseJobs?.slice(0, 3) ?? [],
-    },
+  console.log(
+    '\x1b[32m%s\x1b[0m',
+    `[AiSeeker] ✅ Query returned ${baseJobs?.length ?? 0} jobs, total count: ${count ?? 0}`,
   );
+
+  if (baseJobs && baseJobs.length > 0) {
+    console.log(
+      '\x1b[90m%s\x1b[0m',
+      `[AiSeeker] Sample job: ${baseJobs[0].title} (${baseJobs[0].id})`,
+    );
+  }
 
   // ==========================================================
   // COMPANY RELATIONSHIP
   // ==========================================================
-
-  /**
-   * Now that we know the jobs query itself works,
-   * separately load the companies relationship.
-   *
-   * If this fails, jobs will STILL display instead of
-   * crashing the entire page.
-   */
 
   const baseJobIds =
     (baseJobs || []).map(
@@ -1607,20 +1724,11 @@ async function CountryJobsContent({
     new Map<string, CompanyInfo>();
 
   if (baseJobIds.length > 0) {
-    debugLog(
-      'LOADING COMPANIES FOR JOBS',
-      {
-        jobCount:
-          baseJobIds.length,
-      },
+    console.log(
+      '\x1b[34m%s\x1b[0m',
+      `[AiSeeker] 🏢 Loading companies for ${baseJobIds.length} jobs...`,
     );
 
-    /**
-     * First try the expected relationship.
-     *
-     * We use the job query itself to retrieve the
-     * relationship for these specific jobs.
-     */
     const {
       data: jobsWithCompanies,
       error: companyRelationError,
@@ -1643,14 +1751,19 @@ async function CountryJobsContent({
       );
 
     if (companyRelationError) {
+      console.error(
+        '\x1b[33m%s\x1b[0m',
+        '[AiSeeker] ⚠️ Companies relationship failed, jobs will still render',
+      );
+
       debugError(
         'COMPANIES RELATIONSHIP FAILED — JOBS WILL STILL RENDER',
         companyRelationError,
       );
     } else {
-      debugLog(
-        'COMPANIES RELATIONSHIP LOADED',
-        jobsWithCompanies,
+      console.log(
+        '\x1b[32m%s\x1b[0m',
+        `[AiSeeker] ✅ Companies loaded successfully`,
       );
 
       jobsWithCompanies?.forEach(
@@ -1674,6 +1787,11 @@ async function CountryJobsContent({
           }
         },
       );
+
+      console.log(
+        '\x1b[32m%s\x1b[0m',
+        `[AiSeeker] ✅ Found ${companyMap.size} companies`,
+      );
     }
   }
 
@@ -1692,21 +1810,9 @@ async function CountryJobsContent({
       }),
     );
 
-  debugLog(
-    'FINAL JOB DATA AFTER COMPANY MERGE',
-    {
-      totalJobs:
-        jobs.length,
-      companiesFound:
-        companyMap.size,
-      jobsWithoutCompany:
-        jobs.filter(
-          (job) =>
-            !job.companies,
-        ).length,
-      sample:
-        jobs.slice(0, 3),
-    },
+  console.log(
+    '\x1b[32m%s\x1b[0m',
+    `[AiSeeker] ✅ Combined ${jobs.length} jobs with company data`,
   );
 
   // ==========================================================
@@ -1722,16 +1828,18 @@ async function CountryJobsContent({
         ITEMS_PER_PAGE,
     );
 
-  debugLog(
-    'PAGINATION RESULT',
-    {
-      totalJobs,
-      totalPages,
-      currentPage,
-      from,
-      to,
-    },
+  console.log(
+    '\x1b[34m%s\x1b[0m',
+    '[AiSeeker] 📄 Pagination result:',
   );
+
+  console.log({
+    totalJobs,
+    totalPages,
+    currentPage,
+    from,
+    to,
+  });
 
   // ==========================================================
   // PAGE STATS
@@ -1780,6 +1888,19 @@ async function CountryJobsContent({
         })
         .filter(Boolean),
     ).size;
+
+  console.log(
+    '\x1b[34m%s\x1b[0m',
+    '[AiSeeker] 📊 Page stats:',
+  );
+
+  console.log({
+    countryEligibleOnPage,
+    worldwideOnPage,
+    remoteOnPage,
+    urgentOnPage,
+    companiesOnPage,
+  });
 
   // ==========================================================
   // TRANSFORM JOBS
@@ -1884,19 +2005,6 @@ async function CountryJobsContent({
       };
     });
 
-  debugLog(
-    'TRANSFORMED JOB DATA',
-    {
-      count:
-        transformedJobs.length,
-      jobs:
-        transformedJobs.slice(
-          0,
-          3,
-        ),
-    },
-  );
-
   // ==========================================================
   // URL BUILDER
   // ==========================================================
@@ -1973,6 +2081,16 @@ async function CountryJobsContent({
       ? `?${queryString}`
       : '';
   };
+
+  console.log(
+    '\x1b[32m%s\x1b[0m',
+    '[AiSeeker] ✅ Country jobs page ready to render',
+  );
+
+  console.log(
+    '\n%s',
+    '='.repeat(80),
+  );
 
   // ==========================================================
   // RENDER
