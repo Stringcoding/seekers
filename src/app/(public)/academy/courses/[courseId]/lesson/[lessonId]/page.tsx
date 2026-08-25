@@ -142,10 +142,7 @@ const formatTime = (seconds: number) => {
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
 
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(
-    2,
-    '0'
-  )}`;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 };
 
 // =============================================
@@ -163,10 +160,8 @@ function LessonPlayerContent() {
 
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Prevent duplicate initial fetches.
   const fetchedRef = useRef(false);
 
-  // Prevent excessive progress writes.
   const lastSavedPercentageRef = useRef<number>(-1);
 
   // =============================================
@@ -200,38 +195,28 @@ function LessonPlayerContent() {
   const [showCompleteDialog, setShowCompleteDialog] =
     useState(false);
 
-  const [isSubmitting, setIsSubmitting] =
-    useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [notes, setNotes] = useState('');
 
-  const [isNotesOpen, setIsNotesOpen] =
-    useState(false);
+  const [isNotesOpen, setIsNotesOpen] = useState(false);
 
   // Video state
-  const [isFullscreen, setIsFullscreen] =
-    useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const [isMuted, setIsMuted] =
-    useState(false);
+  const [isMuted, setIsMuted] = useState(false);
 
-  const [isPlaying, setIsPlaying] =
-    useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
 
-  const [currentTime, setCurrentTime] =
-    useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
 
-  const [duration, setDuration] =
-    useState(0);
+  const [duration, setDuration] = useState(0);
 
-  const [volume, setVolume] =
-    useState(1);
+  const [volume, setVolume] = useState(1);
 
-  const [playbackRate, setPlaybackRate] =
-    useState(1);
+  const [playbackRate, setPlaybackRate] = useState(1);
 
-  const [showSettings, setShowSettings] =
-    useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   // =============================================
   // FETCH LESSON
@@ -252,18 +237,14 @@ function LessonPlayerContent() {
       const { data: courseData, error: courseError } =
         await supabase
           .from('academy_courses')
-          .select(
-            'id, title, slug, difficulty, is_free'
-          )
+          .select('id, title, slug, difficulty, is_free')
           .eq('slug', courseId)
           .eq('status', 'published')
           .single();
 
       if (courseError || !courseData) {
         addError('Course not found');
-
         router.push('/academy/courses');
-
         return;
       }
 
@@ -297,9 +278,7 @@ function LessonPlayerContent() {
       ) {
         addError('Lesson not found');
 
-        router.push(
-          `/academy/courses/${courseId}`
-        );
+        router.push(`/academy/courses/${courseId}`);
 
         return;
       }
@@ -334,7 +313,6 @@ function LessonPlayerContent() {
 
         if (!enrollmentError && enrollmentData) {
           userEnrollment = enrollmentData as Enrollment;
-
           setEnrollment(userEnrollment);
         }
       }
@@ -357,9 +335,7 @@ function LessonPlayerContent() {
           'You need to enroll to access this lesson'
         );
 
-        router.push(
-          `/academy/courses/${courseId}`
-        );
+        router.push(`/academy/courses/${courseId}`);
 
         return;
       }
@@ -380,9 +356,7 @@ function LessonPlayerContent() {
           .maybeSingle();
 
         if (!progressError && progressData) {
-          setProgress(
-            progressData as LessonProgress
-          );
+          setProgress(progressData as LessonProgress);
 
           setIsCompleted(
             progressData.is_completed === true
@@ -417,10 +391,6 @@ function LessonPlayerContent() {
         .eq('status', 'published');
 
       if (!navigationError && allLessons) {
-        // ---------------------------------------
-        // COMPLETED LESSON IDS
-        // ---------------------------------------
-
         let completedIds: string[] = [];
 
         if (user && isEnrolled) {
@@ -436,10 +406,6 @@ function LessonPlayerContent() {
               (item) => item.lesson_id
             ) || [];
         }
-
-        // ---------------------------------------
-        // SORT BY MODULE + LESSON
-        // ---------------------------------------
 
         const sortedLessons = [...allLessons].sort(
           (a: any, b: any) => {
@@ -460,10 +426,6 @@ function LessonPlayerContent() {
           }
         );
 
-        // ---------------------------------------
-        // BUILD NAVIGATION
-        // ---------------------------------------
-
         const navItems: NavigationItem[] =
           sortedLessons.map((item: any) => ({
             id: item.id,
@@ -471,25 +433,19 @@ function LessonPlayerContent() {
             slug: item.slug,
             order_number: item.order_number,
             module_id: item.module_id,
-            is_completed:
-              completedIds.includes(item.id),
+            is_completed: completedIds.includes(item.id),
             is_current: item.id === lessonId,
             is_locked: false,
             module_title:
-              item.academy_modules?.title ||
-              'Module',
+              item.academy_modules?.title || 'Module',
             module_order:
-              item.academy_modules?.order_number ||
-              0,
+              item.academy_modules?.order_number || 0,
           }));
 
         setNavigation(navItems);
       }
     } catch (error) {
-      console.error(
-        'Error fetching lesson:',
-        error
-      );
+      console.error('Error fetching lesson:', error);
 
       addError(
         'Failed to load lesson. Please try again.'
@@ -527,7 +483,7 @@ function LessonPlayerContent() {
   }, [fetchLesson]);
 
   // =============================================
-  // FULLSCREEN STATE
+  // FULLSCREEN
   // =============================================
 
   useEffect(() => {
@@ -583,17 +539,13 @@ function LessonPlayerContent() {
   const handleVolumeChange = (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const newVolume = Number(
-      event.target.value
-    );
+    const newVolume = Number(event.target.value);
 
     setVolume(newVolume);
 
     if (videoRef.current) {
       videoRef.current.volume = newVolume;
-
-      videoRef.current.muted =
-        newVolume === 0;
+      videoRef.current.muted = newVolume === 0;
     }
 
     setIsMuted(newVolume === 0);
@@ -623,16 +575,11 @@ function LessonPlayerContent() {
         await document.exitFullscreen();
       }
     } catch (error) {
-      console.error(
-        'Fullscreen error:',
-        error
-      );
+      console.error('Fullscreen error:', error);
     }
   };
 
-  const handlePlaybackRate = (
-    rate: number
-  ) => {
+  const handlePlaybackRate = (rate: number) => {
     if (!videoRef.current) {
       return;
     }
@@ -651,11 +598,7 @@ function LessonPlayerContent() {
     percentage: number,
     watchTime: number
   ) => {
-    if (
-      !user ||
-      !lesson ||
-      !enrollment
-    ) {
+    if (!user || !lesson || !enrollment) {
       return;
     }
 
@@ -670,8 +613,6 @@ function LessonPlayerContent() {
     const nowCompleted =
       roundedPercentage >= 95;
 
-    // Don't write to Supabase on every
-    // video timeupdate event.
     if (
       !nowCompleted &&
       Math.abs(
@@ -683,8 +624,7 @@ function LessonPlayerContent() {
     }
 
     try {
-      const now =
-        new Date().toISOString();
+      const now = new Date().toISOString();
 
       let updatedProgress:
         | LessonProgress
@@ -695,19 +635,14 @@ function LessonPlayerContent() {
           await supabase
             .from('academy_lesson_progress')
             .update({
-              progress_percentage:
-                roundedPercentage,
-              watch_time_seconds:
-                watchTime,
+              progress_percentage: roundedPercentage,
+              watch_time_seconds: watchTime,
               last_position: watchTime,
               is_completed:
-                nowCompleted ||
-                wasCompleted,
+                nowCompleted || wasCompleted,
               completed_at:
-                nowCompleted ||
-                wasCompleted
-                  ? progress.completed_at ||
-                    now
+                nowCompleted || wasCompleted
+                  ? progress.completed_at || now
                   : null,
               updated_at: now,
             })
@@ -728,13 +663,10 @@ function LessonPlayerContent() {
             .insert({
               user_id: user.id,
               lesson_id: lesson.id,
-              progress_percentage:
-                roundedPercentage,
-              watch_time_seconds:
-                watchTime,
+              progress_percentage: roundedPercentage,
+              watch_time_seconds: watchTime,
               last_position: watchTime,
-              is_completed:
-                nowCompleted,
+              is_completed: nowCompleted,
               started_at: now,
               completed_at:
                 nowCompleted ? now : null,
@@ -757,10 +689,6 @@ function LessonPlayerContent() {
       lastSavedPercentageRef.current =
         roundedPercentage;
 
-      // -----------------------------------------
-      // COMPLETION EVENT
-      // -----------------------------------------
-
       if (
         nowCompleted &&
         !wasCompleted
@@ -768,39 +696,26 @@ function LessonPlayerContent() {
         setIsCompleted(true);
         setShowCompleteDialog(true);
 
-        addSuccess(
-          '🎉 Lesson completed!'
-        );
+        addSuccess('🎉 Lesson completed!');
       }
 
-      // -----------------------------------------
-      // COURSE PROGRESS
-      // -----------------------------------------
-
-      const {
-        data: allProgress,
-      } = await supabase
-        .from('academy_lesson_progress')
-        .select(
-          'lesson_id, is_completed'
-        )
-        .eq('user_id', user.id);
+      const { data: allProgress } =
+        await supabase
+          .from('academy_lesson_progress')
+          .select('lesson_id, is_completed')
+          .eq('user_id', user.id);
 
       const completedLessons =
         allProgress?.filter(
-          (item) =>
-            item.is_completed === true
+          (item) => item.is_completed === true
         ).length || 0;
 
       const totalLessons =
         navigation.length || 1;
 
-      const overallProgress =
-        Math.round(
-          (completedLessons /
-            totalLessons) *
-            100
-        );
+      const overallProgress = Math.round(
+        (completedLessons / totalLessons) * 100
+      );
 
       await supabase
         .from('academy_course_enrollments')
@@ -808,14 +723,9 @@ function LessonPlayerContent() {
           progress: overallProgress,
           updated_at: now,
           completed_at:
-            overallProgress >= 100
-              ? now
-              : null,
+            overallProgress >= 100 ? now : null,
         })
-        .eq(
-          'id',
-          enrollment.id
-        );
+        .eq('id', enrollment.id);
     } catch (error) {
       console.error(
         'Error updating progress:',
@@ -833,14 +743,11 @@ function LessonPlayerContent() {
       return;
     }
 
-    const video =
-      videoRef.current;
+    const video = videoRef.current;
 
-    const current =
-      video.currentTime;
+    const current = video.currentTime;
 
-    const videoDuration =
-      video.duration;
+    const videoDuration = video.duration;
 
     setCurrentTime(current);
 
@@ -855,9 +762,7 @@ function LessonPlayerContent() {
 
     if (user && enrollment) {
       const percentage =
-        (current /
-          videoDuration) *
-        100;
+        (current / videoDuration) * 100;
 
       void updateProgress(
         percentage,
@@ -873,24 +778,18 @@ function LessonPlayerContent() {
   const getNavigationItems = () => {
     const currentIndex =
       navigation.findIndex(
-        (item) =>
-          item.id === lessonId
+        (item) => item.id === lessonId
       );
 
     const previous =
       currentIndex > 0
-        ? navigation[
-            currentIndex - 1
-          ]
+        ? navigation[currentIndex - 1]
         : null;
 
     const next =
       currentIndex >= 0 &&
-      currentIndex <
-        navigation.length - 1
-        ? navigation[
-            currentIndex + 1
-          ]
+      currentIndex < navigation.length - 1
+        ? navigation[currentIndex + 1]
         : null;
 
     return {
@@ -932,13 +831,24 @@ function LessonPlayerContent() {
         const now =
           new Date().toISOString();
 
+        const currentNavigation =
+          navigation.findIndex(
+            (item) =>
+              item.id === lessonId
+          );
+
+        const nextLesson =
+          currentNavigation >= 0 &&
+          currentNavigation <
+            navigation.length - 1
+            ? navigation[
+                currentNavigation + 1
+              ]
+            : null;
+
         let savedProgress:
           | LessonProgress
           | null = null;
-
-        // ---------------------------------------
-        // UPSERT PROGRESS
-        // ---------------------------------------
 
         if (progress) {
           const {
@@ -1029,23 +939,18 @@ function LessonPlayerContent() {
 
         lastSavedPercentageRef.current = 100;
 
-        // ---------------------------------------
-        // REFRESH COMPLETED LESSONS
-        // ---------------------------------------
-
-        const {
-          data: allProgress,
-        } = await supabase
-          .from(
-            'academy_lesson_progress'
-          )
-          .select(
-            'lesson_id, is_completed'
-          )
-          .eq(
-            'user_id',
-            user.id
-          );
+        const { data: allProgress } =
+          await supabase
+            .from(
+              'academy_lesson_progress'
+            )
+            .select(
+              'lesson_id, is_completed'
+            )
+            .eq(
+              'user_id',
+              user.id
+            );
 
         const completedLessons =
           allProgress?.filter(
@@ -1067,10 +972,6 @@ function LessonPlayerContent() {
             )
           );
 
-        // ---------------------------------------
-        // UPDATE ENROLLMENT
-        // ---------------------------------------
-
         const enrollmentUpdate =
           await supabase
             .from(
@@ -1080,7 +981,7 @@ function LessonPlayerContent() {
               progress:
                 overallProgress,
               current_lesson_id:
-                next?.id ||
+                nextLesson?.id ||
                 lesson.id,
               updated_at: now,
               completed_at:
@@ -1113,7 +1014,7 @@ function LessonPlayerContent() {
                 progress:
                   overallProgress,
                 current_lesson_id:
-                  next?.id ||
+                  nextLesson?.id ||
                   lesson.id,
                 completed_at:
                   overallProgress >=
@@ -1153,9 +1054,7 @@ function LessonPlayerContent() {
   // =============================================
 
   if (isLoading) {
-    return (
-      <LessonPlayerSkeleton />
-    );
+    return <LessonPlayerSkeleton />;
   }
 
   // =============================================
@@ -1166,15 +1065,15 @@ function LessonPlayerContent() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <div className="w-full max-w-md text-center">
-          <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-border/40 bg-card">
+          <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[2rem] border border-border/50 bg-card shadow-sm">
             <BookOpen className="h-9 w-9 text-muted-foreground/50" />
           </div>
 
-          <h1 className="text-2xl font-bold">
+          <h1 className="text-2xl font-bold tracking-tight">
             Lesson Not Found
           </h1>
 
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             The lesson you're looking for
             doesn't exist or is no longer
             available.
@@ -1186,7 +1085,7 @@ function LessonPlayerContent() {
                 `/academy/courses/${courseId}`
               )
             }
-            className="mt-6 rounded-xl"
+            className="mt-6 rounded-xl px-5"
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back to Course
@@ -1205,8 +1104,7 @@ function LessonPlayerContent() {
 
   const completedCount =
     navigation.filter(
-      (item) =>
-        item.is_completed
+      (item) => item.is_completed
     ).length;
 
   const courseProgress =
@@ -1231,8 +1129,7 @@ function LessonPlayerContent() {
       ) => {
         if (!groups[item.module_id]) {
           groups[item.module_id] = {
-            moduleId:
-              item.module_id,
+            moduleId: item.module_id,
             moduleTitle:
               item.module_title,
             moduleOrder:
@@ -1278,26 +1175,28 @@ function LessonPlayerContent() {
       {/* ======================================= */}
 
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute left-1/2 top-0 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-primary/[0.035] blur-[130px]" />
+        <div className="absolute left-[20%] top-[-180px] h-[520px] w-[520px] rounded-full bg-primary/[0.035] blur-[140px]" />
 
-        <div className="absolute bottom-0 right-0 h-[400px] w-[400px] rounded-full bg-sky-500/[0.025] blur-[120px]" />
+        <div className="absolute right-[-100px] top-[30%] h-[500px] w-[500px] rounded-full bg-sky-500/[0.025] blur-[150px]" />
+
+        <div className="absolute bottom-[-200px] left-[35%] h-[500px] w-[500px] rounded-full bg-primary/[0.02] blur-[150px]" />
       </div>
 
       {/* ======================================= */}
       {/* LEARNING HEADER                         */}
       {/* ======================================= */}
 
-      <header className="sticky top-0 z-50 border-b border-border/40 bg-background/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-4 lg:px-6">
-
+      <header className="sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-2xl">
+        <div className="mx-auto flex h-[68px] max-w-[1680px] items-center gap-3 px-4 lg:px-7">
           {/* Back */}
           <Link
             href={`/academy/courses/${courseId}`}
+            className="shrink-0"
           >
             <Button
               variant="ghost"
               size="icon"
-              className="rounded-xl"
+              className="h-10 w-10 rounded-xl border border-transparent hover:border-border/40 hover:bg-muted/50"
             >
               <ChevronLeft className="h-5 w-5" />
             </Button>
@@ -1308,26 +1207,37 @@ function LessonPlayerContent() {
             className="hidden h-7 sm:block"
           />
 
-          {/* Course / lesson */}
+          {/* Course information */}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">
-              {course.title}
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="truncate text-sm font-semibold tracking-tight">
+                {course.title}
+              </p>
 
-            <p className="truncate text-xs text-muted-foreground">
-              {moduleInfo?.title} ·{' '}
+              {course.is_free && (
+                <Badge
+                  variant="secondary"
+                  className="hidden rounded-md px-1.5 py-0 text-[9px] font-semibold uppercase tracking-wider sm:inline-flex"
+                >
+                  Free
+                </Badge>
+              )}
+            </div>
+
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+              {moduleInfo?.title} <span className="mx-1">·</span>{' '}
               {lesson.title}
             </p>
           </div>
 
-          {/* Desktop progress */}
-          <div className="hidden w-36 md:block">
-            <div className="mb-1 flex items-center justify-between text-[10px]">
-              <span className="text-muted-foreground">
+          {/* Progress */}
+          <div className="hidden w-44 lg:block">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                 Course progress
               </span>
 
-              <span className="font-semibold">
+              <span className="text-[10px] font-bold">
                 {courseProgress}%
               </span>
             </div>
@@ -1338,33 +1248,38 @@ function LessonPlayerContent() {
             />
           </div>
 
-          {/* Lesson number */}
-          <Badge
-            variant="outline"
-            className="hidden rounded-lg border-border/50 sm:flex"
-          >
-            {currentIndex + 1} / {total}
-          </Badge>
+          {/* Lesson counter */}
+          <div className="hidden items-center gap-1 rounded-xl border border-border/50 bg-muted/20 px-3 py-2 sm:flex">
+            <span className="text-xs font-bold">
+              {currentIndex + 1}
+            </span>
 
-          {/* Complete button */}
+            <span className="text-xs text-muted-foreground">
+              /
+            </span>
+
+            <span className="text-xs text-muted-foreground">
+              {total}
+            </span>
+          </div>
+
+          {/* Complete */}
           {enrollment && (
             <Button
               size="sm"
               onClick={() =>
-                setShowCompleteDialog(
-                  true
-                )
+                setShowCompleteDialog(true)
               }
               disabled={isCompleted}
               className={cn(
-                'rounded-xl gap-2',
+                'h-10 gap-2 rounded-xl px-3 shadow-sm',
                 isCompleted &&
                   'border border-emerald-500/20 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/10'
               )}
             >
               <CheckCircle2 className="h-4 w-4" />
 
-              <span className="hidden sm:inline">
+              <span className="hidden font-semibold sm:inline">
                 {isCompleted
                   ? 'Completed'
                   : 'Complete'}
@@ -1375,25 +1290,22 @@ function LessonPlayerContent() {
       </header>
 
       {/* ======================================= */}
-      {/* MAIN                                    */}
+      {/* MAIN                                  */}
       {/* ======================================= */}
 
-      <main className="mx-auto w-full max-w-[1600px] px-4 py-5 lg:px-6">
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-
+      <main className="mx-auto w-full max-w-[1680px] px-4 pb-10 pt-5 lg:px-7 lg:pt-7">
+        <div className="grid grid-cols-1 gap-7 xl:grid-cols-[minmax(0,1fr)_390px]">
           {/* =================================== */}
           {/* LEFT — LEARNING AREA                */}
           {/* =================================== */}
 
-          <section className="min-w-0 space-y-5">
-
+          <section className="min-w-0 space-y-6">
             {/* ================================= */}
-            {/* VIDEO PLAYER                       */}
+            {/* VIDEO                              */}
             {/* ================================= */}
 
-            <Card className="group overflow-hidden rounded-2xl border-border/40 bg-black shadow-xl">
+            <Card className="group relative overflow-hidden rounded-[1.5rem] border-border/40 bg-black shadow-2xl shadow-black/10">
               <div className="relative aspect-video">
-
                 {lesson.video_url ? (
                   <video
                     ref={videoRef}
@@ -1452,292 +1364,309 @@ function LessonPlayerContent() {
                     controls={false}
                   />
                 ) : (
-                  <div className="flex h-full flex-col items-center justify-center text-center">
-                    <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-white/10">
-                      <Video className="h-9 w-9 text-white/60" />
+                  <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                    <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-[1.5rem] border border-white/10 bg-white/[0.06]">
+                      <Video className="h-9 w-9 text-white/50" />
                     </div>
 
-                    <p className="font-medium text-white">
+                    <p className="text-base font-semibold text-white">
                       No video available
                     </p>
 
-                    <p className="mt-1 text-sm text-white/50">
+                    <p className="mt-1.5 max-w-sm text-sm leading-6 text-white/45">
                       Continue with the lesson
-                      content below.
+                      material below.
                     </p>
                   </div>
                 )}
 
-                {/* ============================= */}
-                {/* VIDEO CONTROLS                 */}
-                {/* ============================= */}
-
+                {/* Video overlay */}
                 {lesson.video_url && (
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent p-4 pt-14 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">
+                  <>
+                    {/* Top gradient */}
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/40 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
-                    <input
-                      type="range"
-                      min={0}
-                      max={duration || 1}
-                      value={currentTime}
-                      onChange={handleSeek}
-                      aria-label="Video progress"
-                      className="mb-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/20 accent-primary"
-                    />
+                    {/* Bottom controls */}
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent p-4 pt-16 opacity-0 transition-all duration-300 group-hover:opacity-100 group-focus-within:opacity-100 sm:p-5 sm:pt-20">
+                      {/* Progress */}
+                      <input
+                        type="range"
+                        min={0}
+                        max={duration || 1}
+                        value={currentTime}
+                        onChange={handleSeek}
+                        aria-label="Video progress"
+                        className="mb-4 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/20 accent-primary"
+                      />
 
-                    <div className="flex items-center gap-2 sm:gap-3">
-
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={
-                          handlePlayPause
-                        }
-                        className="h-9 w-9 rounded-full text-white hover:bg-white/10"
-                      >
-                        {isPlaying ? (
-                          <Pause className="h-5 w-5" />
-                        ) : (
-                          <Play className="h-5 w-5 fill-current" />
-                        )}
-                      </Button>
-
-                      <span className="font-mono text-xs text-white/80">
-                        {formatTime(
-                          currentTime
-                        )}
-                      </span>
-
-                      <span className="text-xs text-white/30">
-                        /
-                      </span>
-
-                      <span className="font-mono text-xs text-white/80">
-                        {formatTime(
-                          duration
-                        )}
-                      </span>
-
-                      <div className="ml-auto flex items-center gap-1">
-
-                        {/* Volume */}
+                      <div className="flex items-center gap-2">
                         <Button
                           variant="ghost"
                           size="icon"
                           onClick={
-                            toggleMute
+                            handlePlayPause
                           }
-                          className="h-9 w-9 rounded-full text-white hover:bg-white/10"
+                          className="h-10 w-10 rounded-full text-white hover:bg-white/10"
                         >
-                          {isMuted ? (
-                            <VolumeX className="h-4 w-4" />
+                          {isPlaying ? (
+                            <Pause className="h-5 w-5" />
                           ) : (
-                            <Volume2 className="h-4 w-4" />
+                            <Play className="h-5 w-5 fill-current" />
                           )}
                         </Button>
 
-                        <input
-                          type="range"
-                          min={0}
-                          max={1}
-                          step={0.01}
-                          value={
-                            isMuted
-                              ? 0
-                              : volume
-                          }
-                          onChange={
-                            handleVolumeChange
-                          }
-                          aria-label="Volume"
-                          className="hidden w-16 cursor-pointer accent-primary sm:block"
-                        />
-
-                        {/* Settings */}
-                        <DropdownMenu
-                          open={
-                            showSettings
-                          }
-                          onOpenChange={
-                            setShowSettings
-                          }
-                        >
-                          <DropdownMenuTrigger
-                            asChild
-                          >
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-9 w-9 rounded-full text-white hover:bg-white/10"
-                            >
-                              <Settings className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-
-                          <DropdownMenuContent
-                            align="end"
-                            className="w-40"
-                          >
-                            <DropdownMenuLabel>
-                              Playback speed
-                            </DropdownMenuLabel>
-
-                            <DropdownMenuSeparator />
-
-                            {[
-                              0.5,
-                              0.75,
-                              1,
-                              1.25,
-                              1.5,
-                              2,
-                            ].map(
-                              (
-                                rate
-                              ) => (
-                                <DropdownMenuItem
-                                  key={
-                                    rate
-                                  }
-                                  onClick={() =>
-                                    handlePlaybackRate(
-                                      rate
-                                    )
-                                  }
-                                >
-                                  {rate}x
-
-                                  {playbackRate ===
-                                    rate && (
-                                    <Check className="ml-auto h-4 w-4" />
-                                  )}
-                                </DropdownMenuItem>
-                              )
+                        <div className="flex items-center gap-1.5 font-mono text-[11px] text-white/80">
+                          <span>
+                            {formatTime(
+                              currentTime
                             )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                          </span>
 
-                        {/* Fullscreen */}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={
-                            toggleFullscreen
-                          }
-                          className="h-9 w-9 rounded-full text-white hover:bg-white/10"
-                        >
-                          {isFullscreen ? (
-                            <Minimize2 className="h-4 w-4" />
-                          ) : (
-                            <Maximize2 className="h-4 w-4" />
-                          )}
-                        </Button>
+                          <span className="text-white/30">
+                            /
+                          </span>
+
+                          <span>
+                            {formatTime(
+                              duration
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="ml-auto flex items-center gap-0.5">
+                          {/* Volume */}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={
+                              toggleMute
+                            }
+                            className="h-10 w-10 rounded-full text-white hover:bg-white/10"
+                          >
+                            {isMuted ? (
+                              <VolumeX className="h-4 w-4" />
+                            ) : (
+                              <Volume2 className="h-4 w-4" />
+                            )}
+                          </Button>
+
+                          <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.01}
+                            value={
+                              isMuted
+                                ? 0
+                                : volume
+                            }
+                            onChange={
+                              handleVolumeChange
+                            }
+                            aria-label="Volume"
+                            className="hidden w-16 cursor-pointer accent-primary sm:block"
+                          />
+
+                          {/* Settings */}
+                          <DropdownMenu
+                            open={
+                              showSettings
+                            }
+                            onOpenChange={
+                              setShowSettings
+                            }
+                          >
+                            <DropdownMenuTrigger
+                              asChild
+                            >
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-10 w-10 rounded-full text-white hover:bg-white/10"
+                              >
+                                <Settings className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+
+                            <DropdownMenuContent
+                              align="end"
+                              className="w-44 rounded-xl"
+                            >
+                              <DropdownMenuLabel className="text-xs">
+                                Playback speed
+                              </DropdownMenuLabel>
+
+                              <DropdownMenuSeparator />
+
+                              {[
+                                0.5,
+                                0.75,
+                                1,
+                                1.25,
+                                1.5,
+                                2,
+                              ].map(
+                                (rate) => (
+                                  <DropdownMenuItem
+                                    key={rate}
+                                    onClick={() =>
+                                      handlePlaybackRate(
+                                        rate
+                                      )
+                                    }
+                                    className="rounded-lg"
+                                  >
+                                    {rate}x
+
+                                    {playbackRate ===
+                                      rate && (
+                                      <Check className="ml-auto h-4 w-4" />
+                                    )}
+                                  </DropdownMenuItem>
+                                )
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+
+                          {/* Fullscreen */}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={
+                              toggleFullscreen
+                            }
+                            className="h-10 w-10 rounded-full text-white hover:bg-white/10"
+                          >
+                            {isFullscreen ? (
+                              <Minimize2 className="h-4 w-4" />
+                            ) : (
+                              <Maximize2 className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  </>
                 )}
               </div>
             </Card>
 
             {/* ================================= */}
-            {/* LESSON INFORMATION                 */}
+            {/* LESSON HERO INFO                  */}
             {/* ================================= */}
 
-            <Card className="rounded-2xl border-border/40 bg-card/60 p-5 backdrop-blur-xl sm:p-6">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-
-                <div className="min-w-0">
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-
-                    <Badge
-                      variant="outline"
-                      className="rounded-lg"
-                    >
-                      Lesson{' '}
-                      {currentIndex +
-                        1}
-                    </Badge>
-
-                    {lesson.is_free_preview && (
-                      <Badge className="rounded-lg bg-primary/10 text-primary hover:bg-primary/10">
-                        Free Preview
+            <Card className="overflow-hidden rounded-[1.5rem] border-border/40 bg-card/60 backdrop-blur-xl">
+              <div className="p-5 sm:p-7">
+                <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0">
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant="outline"
+                        className="rounded-lg border-border/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                      >
+                        Lesson {currentIndex + 1}
                       </Badge>
-                    )}
 
-                    {isCompleted && (
-                      <Badge className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/10">
-                        <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                        Completed
-                      </Badge>
-                    )}
+                      {lesson.is_free_preview && (
+                        <Badge className="rounded-lg bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary hover:bg-primary/10">
+                          Free Preview
+                        </Badge>
+                      )}
+
+                      {isCompleted && (
+                        <Badge className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-500 hover:bg-emerald-500/10">
+                          <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                          Completed
+                        </Badge>
+                      )}
+                    </div>
+
+                    <h1 className="max-w-4xl text-2xl font-bold tracking-tight sm:text-3xl lg:text-[2rem]">
+                      {lesson.title}
+                    </h1>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-sm text-muted-foreground">
+                      <span className="flex items-center gap-1.5">
+                        <Clock className="h-4 w-4" />
+
+                        {lesson.duration
+                          ? `${lesson.duration} min`
+                          : 'No duration'}
+                      </span>
+
+                      <span className="flex items-center gap-1.5">
+                        <BookOpen className="h-4 w-4" />
+
+                        {moduleInfo?.title}
+                      </span>
+                    </div>
                   </div>
 
-                  <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                    {lesson.title}
-                  </h1>
+                  {enrollment && (
+                    <div className="shrink-0 rounded-2xl border border-border/40 bg-muted/20 px-5 py-4 lg:min-w-[145px] lg:text-right">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Lesson progress
+                      </p>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
-
-                    <span className="flex items-center gap-1.5">
-                      <Clock className="h-4 w-4" />
-                      {lesson.duration
-                        ? `${lesson.duration} min`
-                        : 'No duration'}
-                    </span>
-
-                    <span className="flex items-center gap-1.5">
-                      <BookOpen className="h-4 w-4" />
-                      {moduleInfo?.title}
-                    </span>
-                  </div>
+                      <p className="mt-1 text-2xl font-bold tracking-tight">
+                        {progress?.progress_percentage ?? 0}
+                        <span className="text-sm text-muted-foreground">
+                          %
+                        </span>
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {enrollment && (
-                  <div className="shrink-0 sm:text-right">
-                    <p className="text-xs text-muted-foreground">
-                      Lesson progress
-                    </p>
+                  <div className="mt-6">
+                    <div className="mb-2 flex items-center justify-between text-[10px]">
+                      <span className="font-medium uppercase tracking-wider text-muted-foreground">
+                        Current lesson
+                      </span>
 
-                    <p className="text-lg font-bold">
-                      {progress?.progress_percentage ??
-                        0}
-                      %
-                    </p>
+                      <span className="font-semibold">
+                        {progress?.progress_percentage ?? 0}%
+                      </span>
+                    </div>
+
+                    <Progress
+                      value={
+                        progress?.progress_percentage ?? 0
+                      }
+                      className="h-2"
+                    />
                   </div>
                 )}
               </div>
-
-              {enrollment && (
-                <Progress
-                  value={
-                    progress?.progress_percentage ??
-                    0
-                  }
-                  className="mt-5 h-1.5"
-                />
-              )}
             </Card>
 
             {/* ================================= */}
             {/* LESSON CONTENT                     */}
             {/* ================================= */}
 
-            <Card className="overflow-hidden rounded-2xl border-border/40 bg-card/60 backdrop-blur-xl">
+            <Card className="overflow-hidden rounded-[1.5rem] border-border/40 bg-card/60 backdrop-blur-xl">
+              <div className="border-b border-border/40 bg-muted/[0.08] px-5 py-5 sm:px-7">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/10 bg-primary/10">
+                    <BookOpen className="h-4 w-4 text-primary" />
+                  </div>
 
-              <div className="border-b border-border/40 px-5 py-4 sm:px-6">
-                <h2 className="font-semibold">
-                  Lesson Overview
-                </h2>
+                  <div>
+                    <h2 className="font-semibold tracking-tight">
+                      Lesson Overview
+                    </h2>
 
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Work through the material
-                  before continuing to the
-                  next lesson.
-                </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Work through the material before
+                      continuing to the next lesson.
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="px-5 py-6 sm:px-8 sm:py-8">
-                <article className="prose prose-sm max-w-none dark:prose-invert sm:prose-base">
+              <div className="px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
+                <article className="prose prose-sm max-w-none leading-7 dark:prose-invert sm:prose-base sm:leading-8">
                   {lesson.content ? (
                     <div
                       dangerouslySetInnerHTML={{
@@ -1746,10 +1675,18 @@ function LessonPlayerContent() {
                       }}
                     />
                   ) : (
-                    <p className="text-muted-foreground">
-                      No content available
-                      for this lesson.
-                    </p>
+                    <div className="rounded-2xl border border-dashed border-border/50 bg-muted/10 p-8 text-center">
+                      <FileText className="mx-auto h-8 w-8 text-muted-foreground/40" />
+
+                      <p className="mt-3 text-sm font-medium">
+                        No lesson content available
+                      </p>
+
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        This lesson does not have additional
+                        written material yet.
+                      </p>
+                    </div>
                   )}
                 </article>
               </div>
@@ -1759,41 +1696,39 @@ function LessonPlayerContent() {
             {/* NOTES                              */}
             {/* ================================= */}
 
-            <Card className="overflow-hidden rounded-2xl border-border/40 bg-card/60 backdrop-blur-xl">
-
+            <Card className="overflow-hidden rounded-[1.5rem] border-border/40 bg-card/60 backdrop-blur-xl">
               <button
                 type="button"
                 onClick={() =>
                   setIsNotesOpen(
-                    (value) =>
-                      !value
+                    (value) => !value
                   )
                 }
-                className="flex w-full items-center justify-between p-5 text-left sm:p-6"
+                className="flex w-full items-center justify-between p-5 text-left transition-colors hover:bg-muted/[0.04] sm:p-6"
               >
-                <div className="flex items-center gap-3">
-
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/10 bg-primary/10">
                     <FileText className="h-4 w-4 text-primary" />
                   </div>
 
                   <div>
-                    <p className="font-semibold">
+                    <p className="font-semibold tracking-tight">
                       My Notes
                     </p>
 
-                    <p className="text-xs text-muted-foreground">
-                      Save your thoughts
-                      for this lesson
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Save your thoughts for this lesson
                     </p>
                   </div>
                 </div>
 
-                {isNotesOpen ? (
-                  <ChevronUp className="h-5 w-5 text-muted-foreground" />
-                ) : (
-                  <ChevronDown className="h-5 w-5 text-muted-foreground" />
-                )}
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted/40">
+                  {isNotesOpen ? (
+                    <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                  )}
+                </div>
               </button>
 
               {isNotesOpen && (
@@ -1802,17 +1737,20 @@ function LessonPlayerContent() {
                     value={notes}
                     onChange={(event) =>
                       setNotes(
-                        event.target
-                          .value
+                        event.target.value
                       )
                     }
                     placeholder="Write something you want to remember from this lesson..."
-                    className="min-h-[140px] resize-none rounded-xl border-border/40 bg-muted/20"
+                    className="min-h-[150px] resize-none rounded-2xl border-border/40 bg-muted/20 px-4 py-3 leading-6"
                   />
 
-                  <div className="mt-3 flex justify-end">
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <p className="hidden text-xs text-muted-foreground sm:block">
+                      Notes are currently saved for this session.
+                    </p>
+
                     <Button
-                      className="gap-2 rounded-xl"
+                      className="ml-auto gap-2 rounded-xl"
                       onClick={() => {
                         addSuccess(
                           'Notes saved locally for this session.'
@@ -1832,7 +1770,6 @@ function LessonPlayerContent() {
             {/* ================================= */}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-
               {/* Previous */}
               <Button
                 variant="outline"
@@ -1843,16 +1780,18 @@ function LessonPlayerContent() {
                     previous.id
                   )
                 }
-                className="h-auto justify-start rounded-2xl p-4 text-left"
+                className="group h-auto min-h-[92px] justify-start rounded-[1.25rem] border-border/50 bg-card/40 p-4 text-left hover:bg-card sm:p-5"
               >
-                <ChevronLeft className="mr-3 h-5 w-5 shrink-0" />
+                <div className="mr-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted/60 transition-colors group-hover:bg-muted">
+                  <ChevronLeft className="h-5 w-5" />
+                </div>
 
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Previous lesson
                   </p>
 
-                  <p className="mt-1 truncate text-sm font-medium">
+                  <p className="mt-1.5 truncate text-sm font-semibold">
                     {previous?.title ||
                       'This is the first lesson'}
                   </p>
@@ -1868,20 +1807,22 @@ function LessonPlayerContent() {
                     next.id
                   )
                 }
-                className="h-auto justify-end rounded-2xl p-4 text-right"
+                className="group h-auto min-h-[92px] justify-end rounded-[1.25rem] p-4 text-right shadow-sm sm:p-5"
               >
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wide opacity-70">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider opacity-70">
                     Next lesson
                   </p>
 
-                  <p className="mt-1 truncate text-sm font-medium">
+                  <p className="mt-1.5 truncate text-sm font-semibold">
                     {next?.title ||
                       'Course completed'}
                   </p>
                 </div>
 
-                <ChevronRight className="ml-3 h-5 w-5 shrink-0" />
+                <div className="ml-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10">
+                  <ChevronRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" />
+                </div>
               </Button>
             </div>
           </section>
@@ -1891,50 +1832,54 @@ function LessonPlayerContent() {
           {/* =================================== */}
 
           <aside className="min-w-0">
-            <Card className="sticky top-[84px] overflow-hidden rounded-2xl border-border/40 bg-card/60 backdrop-blur-xl">
-
+            <Card className="overflow-hidden rounded-[1.5rem] border-border/40 bg-card/70 shadow-sm backdrop-blur-xl xl:sticky xl:top-[92px]">
               {/* Sidebar header */}
-              <div className="border-b border-border/40 p-5">
-
+              <div className="border-b border-border/40 p-5 sm:p-6">
                 <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="mb-2 flex items-center gap-2">
+                      <div className="h-1.5 w-1.5 rounded-full bg-primary" />
 
-                  <div>
-                    <h2 className="font-semibold">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                        Learning path
+                      </span>
+                    </div>
+
+                    <h2 className="text-lg font-bold tracking-tight">
                       Course Content
                     </h2>
 
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {completedCount}{' '}
-                      of{' '}
-                      {navigation.length}{' '}
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                      {completedCount} of {navigation.length}{' '}
                       lessons completed
                     </p>
                   </div>
 
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/10 bg-primary/10">
                     <BookOpen className="h-5 w-5 text-primary" />
                   </div>
                 </div>
 
-                <Progress
-                  value={courseProgress}
-                  className="mt-4 h-1.5"
-                />
+                <div className="mt-5">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Your progress
+                    </span>
 
-                <div className="mt-2 flex justify-between text-[10px] text-muted-foreground">
-                  <span>
-                    Your progress
-                  </span>
+                    <span className="text-xs font-bold">
+                      {courseProgress}%
+                    </span>
+                  </div>
 
-                  <span className="font-medium text-foreground">
-                    {courseProgress}%
-                  </span>
+                  <Progress
+                    value={courseProgress}
+                    className="h-2"
+                  />
                 </div>
               </div>
 
-              {/* Sidebar lessons */}
-              <div className="max-h-[calc(100vh-250px)] overflow-y-auto p-3">
-
+              {/* Lessons */}
+              <div className="max-h-[calc(100vh-270px)] overflow-y-auto p-3 scrollbar-thin">
                 {modules.map(
                   (module) => {
                     const moduleCompleted =
@@ -1943,49 +1888,66 @@ function LessonPlayerContent() {
                           item.is_completed
                       ).length;
 
+                    const moduleProgress =
+                      module.lessons.length
+                        ? Math.round(
+                            (moduleCompleted /
+                              module.lessons.length) *
+                              100
+                          )
+                        : 0;
+
                     return (
                       <div
                         key={
                           module.moduleId
                         }
-                        className="mb-5 last:mb-0"
+                        className="mb-6 last:mb-0"
                       >
-
                         {/* Module heading */}
                         <div className="mb-2 px-2">
-                          <div className="flex items-center justify-between gap-2">
-
+                          <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                              <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
                                 Module{' '}
                                 {
                                   module.moduleOrder
                                 }
                               </p>
 
-                              <p className="mt-0.5 truncate text-xs font-semibold">
+                              <p className="mt-1 truncate text-xs font-bold">
                                 {
                                   module.moduleTitle
                                 }
                               </p>
                             </div>
 
-                            <span className="shrink-0 text-[10px] text-muted-foreground">
-                              {
-                                moduleCompleted
-                              }
-                              /
-                              {
-                                module.lessons
-                                  .length
-                              }
-                            </span>
+                            <div className="shrink-0 text-right">
+                              <p className="text-[10px] font-semibold">
+                                {
+                                  moduleCompleted
+                                }
+                                /
+                                {
+                                  module.lessons
+                                    .length
+                                }
+                              </p>
+
+                              <div className="mt-1 h-1 w-8 overflow-hidden rounded-full bg-muted">
+                                <div
+                                  className="h-full rounded-full bg-primary transition-all"
+                                  style={{
+                                    width: `${moduleProgress}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
                           </div>
                         </div>
 
                         {/* Lessons */}
                         <div className="space-y-1">
-
                           {module.lessons.map(
                             (
                               item
@@ -2019,9 +1981,9 @@ function LessonPlayerContent() {
                                     }
                                   }}
                                   className={cn(
-                                    'group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all',
+                                    'group relative flex w-full items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-left transition-all duration-200',
                                     isActive &&
-                                      'bg-primary/10 ring-1 ring-primary/20',
+                                      'bg-primary/[0.08] ring-1 ring-primary/20',
                                     !isActive &&
                                       !isLocked &&
                                       'hover:bg-muted/50',
@@ -2029,10 +1991,15 @@ function LessonPlayerContent() {
                                       'cursor-not-allowed opacity-40'
                                   )}
                                 >
-                                  {/* Lesson icon */}
+                                  {/* Active indicator */}
+                                  {isActive && (
+                                    <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" />
+                                  )}
+
+                                  {/* Icon */}
                                   <div
                                     className={cn(
-                                      'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+                                      'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors',
                                       item.is_completed &&
                                         'bg-emerald-500/10',
                                       isActive &&
@@ -2050,7 +2017,7 @@ function LessonPlayerContent() {
                                     ) : isActive ? (
                                       <Play className="h-3.5 w-3.5 fill-current text-primary" />
                                     ) : (
-                                      <span className="text-[10px] font-semibold text-muted-foreground">
+                                      <span className="text-[10px] font-bold text-muted-foreground">
                                         {
                                           item.order_number
                                         }
@@ -2058,13 +2025,15 @@ function LessonPlayerContent() {
                                     )}
                                   </div>
 
-                                  {/* Lesson title */}
+                                  {/* Title */}
                                   <span
                                     className={cn(
-                                      'min-w-0 flex-1 truncate text-xs',
+                                      'min-w-0 flex-1 truncate text-xs leading-5',
                                       isActive
-                                        ? 'font-semibold text-primary'
-                                        : 'text-foreground/80'
+                                        ? 'font-bold text-primary'
+                                        : item.is_completed
+                                          ? 'font-medium text-foreground/70'
+                                          : 'font-medium text-foreground/80'
                                     )}
                                   >
                                     {
@@ -2072,9 +2041,9 @@ function LessonPlayerContent() {
                                     }
                                   </span>
 
-                                  {/* Current indicator */}
+                                  {/* Active dot */}
                                   {isActive && (
-                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary shadow-[0_0_0_3px_hsl(var(--primary)/0.1)]" />
                                   )}
                                 </button>
                               );
@@ -2088,16 +2057,18 @@ function LessonPlayerContent() {
 
                 {navigation.length ===
                   0 && (
-                  <div className="py-10 text-center">
-                    <BookOpen className="mx-auto h-8 w-8 text-muted-foreground/40" />
+                  <div className="rounded-2xl border border-dashed border-border/50 bg-muted/10 px-5 py-12 text-center">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-muted/50">
+                      <BookOpen className="h-5 w-5 text-muted-foreground/50" />
+                    </div>
 
-                    <p className="mt-3 text-sm font-medium">
+                    <p className="mt-4 text-sm font-semibold">
                       No lessons found
                     </p>
 
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Course content is
-                      currently unavailable.
+                    <p className="mx-auto mt-1.5 max-w-[220px] text-xs leading-5 text-muted-foreground">
+                      Course content is currently
+                      unavailable.
                     </p>
                   </div>
                 )}
@@ -2117,126 +2088,131 @@ function LessonPlayerContent() {
           setShowCompleteDialog
         }
       >
-        <DialogContent className="rounded-3xl border-border/40 bg-card/95 backdrop-blur-2xl sm:max-w-md">
+        <DialogContent className="overflow-hidden rounded-[1.75rem] border-border/40 bg-card/95 p-0 shadow-2xl backdrop-blur-2xl sm:max-w-md">
+          <div className="p-6 sm:p-7">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-3 text-xl font-bold tracking-tight">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                </div>
 
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
+                {isCompleted
+                  ? 'Lesson Completed'
+                  : 'Complete Lesson'}
+              </DialogTitle>
 
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10">
-                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+              <DialogDescription className="pt-1 leading-6">
+                {isCompleted
+                  ? 'Great work! This lesson has been added to your course progress.'
+                  : 'You are ready to mark this lesson as complete and continue your learning journey.'}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 py-5">
+              {/* Lesson */}
+              <div className="rounded-2xl border border-border/40 bg-muted/20 p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-background">
+                    <BookOpen className="h-4 w-4 text-muted-foreground" />
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="font-semibold leading-5">
+                      {lesson.title}
+                    </p>
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {moduleInfo?.title}
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              {isCompleted
-                ? 'Lesson Completed'
-                : 'Complete Lesson'}
-            </DialogTitle>
+              {!isCompleted && (
+                <div className="rounded-2xl border border-primary/20 bg-primary/[0.05] p-4">
+                  <div className="flex items-start gap-3">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
 
-            <DialogDescription>
-              {isCompleted
-                ? 'Great work! This lesson has been added to your course progress.'
-                : 'You are ready to mark this lesson as complete and continue your learning journey.'}
-            </DialogDescription>
-          </DialogHeader>
+                    <p className="text-sm leading-6 text-muted-foreground">
+                      Marking this lesson complete
+                      will update your overall course
+                      progress.
+                    </p>
+                  </div>
+                </div>
+              )}
 
-          <div className="space-y-4 py-4">
+              {isCompleted &&
+                next && (
+                  <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.05] p-4">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      Up next
+                    </p>
 
-            {/* Lesson card */}
-            <div className="rounded-2xl border border-border/40 bg-muted/20 p-4">
-              <p className="font-medium">
-                {lesson.title}
-              </p>
-
-              <p className="mt-1 text-xs text-muted-foreground">
-                {moduleInfo?.title}
-              </p>
+                    <p className="mt-1.5 text-sm font-semibold">
+                      {next.title}
+                    </p>
+                  </div>
+                )}
             </div>
 
-            {!isCompleted && (
-              <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
-                <div className="flex items-start gap-3">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-
-                  <p className="text-sm text-muted-foreground">
-                    Marking this lesson
-                    complete will update
-                    your overall course
-                    progress.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {isCompleted &&
-              next && (
-                <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400">
-                    Up next
-                  </p>
-
-                  <p className="mt-1 text-sm font-medium">
-                    {next.title}
-                  </p>
-                </div>
-              )}
-          </div>
-
-          <DialogFooter className="gap-2">
-
-            <Button
-              variant="outline"
-              onClick={() =>
-                setShowCompleteDialog(
-                  false
-                )
-              }
-              className="rounded-xl"
-            >
-              Close
-            </Button>
-
-            {!isCompleted && (
+            <DialogFooter className="gap-2 sm:justify-end">
               <Button
-                onClick={
-                  handleCompleteLesson
+                variant="outline"
+                onClick={() =>
+                  setShowCompleteDialog(
+                    false
+                  )
                 }
-                disabled={
-                  isSubmitting
-                }
-                className="gap-2 rounded-xl bg-emerald-600 text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-700"
+                className="rounded-xl"
               >
-                {isSubmitting ? (
-                  <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-4 w-4" />
-                    Complete Lesson
-                  </>
-                )}
+                Close
               </Button>
-            )}
 
-            {isCompleted &&
-              next && (
+              {!isCompleted && (
                 <Button
-                  onClick={() => {
-                    setShowCompleteDialog(
-                      false
-                    );
-
-                    navigateToLesson(
-                      next.id
-                    );
-                  }}
-                  className="gap-2 rounded-xl"
+                  onClick={
+                    handleCompleteLesson
+                  }
+                  disabled={
+                    isSubmitting
+                  }
+                  className="gap-2 rounded-xl bg-emerald-600 text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-700"
                 >
-                  Next Lesson
-                  <ChevronRight className="h-4 w-4" />
+                  {isSubmitting ? (
+                    <>
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-4 w-4" />
+                      Complete Lesson
+                    </>
+                  )}
                 </Button>
               )}
-          </DialogFooter>
+
+              {isCompleted &&
+                next && (
+                  <Button
+                    onClick={() => {
+                      setShowCompleteDialog(
+                        false
+                      );
+
+                      navigateToLesson(
+                        next.id
+                      );
+                    }}
+                    className="gap-2 rounded-xl"
+                  >
+                    Next Lesson
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                )}
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
@@ -2250,51 +2226,51 @@ function LessonPlayerContent() {
 function LessonPlayerSkeleton() {
   return (
     <div className="min-h-screen bg-background">
-
       {/* Header */}
-      <header className="border-b border-border/40">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-4 lg:px-6">
-          <Skeleton className="h-9 w-9 rounded-xl" />
+      <header className="border-b border-border/40 bg-background/80">
+        <div className="mx-auto flex h-[68px] max-w-[1680px] items-center gap-3 px-4 lg:px-7">
+          <Skeleton className="h-10 w-10 rounded-xl" />
 
           <Separator
             orientation="vertical"
-            className="h-7"
+            className="hidden h-7 sm:block"
           />
 
           <div className="flex-1">
-            <Skeleton className="h-4 w-48" />
-            <Skeleton className="mt-1 h-3 w-32" />
+            <Skeleton className="h-4 w-48 rounded-md" />
+            <Skeleton className="mt-1.5 h-3 w-32 rounded-md" />
           </div>
 
-          <Skeleton className="hidden h-8 w-36 rounded-lg md:block" />
+          <Skeleton className="hidden h-9 w-44 rounded-xl lg:block" />
 
-          <Skeleton className="h-9 w-24 rounded-xl" />
+          <Skeleton className="hidden h-9 w-16 rounded-xl sm:block" />
+
+          <Skeleton className="h-10 w-24 rounded-xl" />
         </div>
       </header>
 
       {/* Main */}
-      <main className="mx-auto max-w-[1600px] px-4 py-5 lg:px-6">
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-
+      <main className="mx-auto max-w-[1680px] px-4 pb-10 pt-5 lg:px-7 lg:pt-7">
+        <div className="grid grid-cols-1 gap-7 xl:grid-cols-[minmax(0,1fr)_390px]">
           {/* Left */}
-          <div className="space-y-5">
-            <Skeleton className="aspect-video w-full rounded-2xl" />
+          <div className="space-y-6">
+            <Skeleton className="aspect-video w-full rounded-[1.5rem]" />
 
-            <Skeleton className="h-40 w-full rounded-2xl" />
+            <Skeleton className="h-48 w-full rounded-[1.5rem]" />
 
-            <Skeleton className="h-[400px] w-full rounded-2xl" />
+            <Skeleton className="h-[430px] w-full rounded-[1.5rem]" />
 
-            <Skeleton className="h-28 w-full rounded-2xl" />
+            <Skeleton className="h-24 w-full rounded-[1.5rem]" />
 
-            <div className="grid grid-cols-2 gap-3">
-              <Skeleton className="h-20 rounded-2xl" />
-              <Skeleton className="h-20 rounded-2xl" />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Skeleton className="h-24 rounded-[1.25rem]" />
+              <Skeleton className="h-24 rounded-[1.25rem]" />
             </div>
           </div>
 
           {/* Sidebar */}
           <div>
-            <Skeleton className="h-[650px] w-full rounded-2xl" />
+            <Skeleton className="h-[700px] w-full rounded-[1.5rem]" />
           </div>
         </div>
       </main>
