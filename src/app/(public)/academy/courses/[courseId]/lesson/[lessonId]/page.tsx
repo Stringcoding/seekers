@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ArrowLeft,
   BookOpen,
@@ -89,6 +90,7 @@ interface Lesson {
   title: string;
   slug: string;
   content: string | null;
+  image_url: string | null;
   video_url: string | null;
   duration: number;
   order_number: number;
@@ -225,1005 +227,495 @@ function LessonPlayerContent() {
   const [showSettings, setShowSettings] = useState(false);
 
   // =============================================
-// FETCH LESSON — DIAGNOSTIC VERSION
-// =============================================
+  // FETCH LESSON
+  // =============================================
 
-const fetchLesson = useCallback(async () => {
-  console.group(
-    '%c[LESSON PLAYER] Starting lesson fetch',
-    'color: #2563eb; font-weight: bold;'
-  );
-
-  const startedAt = performance.now();
-
-  try {
-    // =========================================
-    // 0. ROUTE / AUTH DIAGNOSTICS
-    // =========================================
-
-    console.log(
-      '%c[1] ROUTE PARAMETERS',
-      'color: #7c3aed; font-weight: bold;'
+  const fetchLesson = useCallback(async () => {
+    console.group(
+      '%c[LESSON PLAYER] Starting lesson fetch',
+      'color: #2563eb; font-weight: bold;'
     );
 
-    console.table({
-      courseId,
-      lessonId,
-      courseIdType: typeof courseId,
-      lessonIdType: typeof lessonId,
-      courseIdLength: courseId?.length,
-      lessonIdLength: lessonId?.length,
-    });
+    const startedAt = performance.now();
 
-    console.log(
-      '[LESSON PLAYER] Current URL:',
-      window.location.href
-    );
-
-    console.log(
-      '[LESSON PLAYER] User:',
-      user
-        ? {
-            id: user.id,
-            email: user.email,
+    try {
+      if (!courseId || !lessonId) {
+        console.error(
+          '[LESSON PLAYER] ❌ Missing route parameters',
+          {
+            courseId,
+            lessonId,
+            params,
           }
-        : null
-    );
+        );
 
-    if (!courseId || !lessonId) {
-      console.error(
-        '[LESSON PLAYER] ❌ Missing route parameters',
-        {
-          courseId,
-          lessonId,
-          params,
-        }
-      );
+        addError(
+          'Invalid lesson URL. Course or lesson ID is missing.'
+        );
 
-      addError(
-        'Invalid lesson URL. Course or lesson ID is missing.'
-      );
-
-      return;
-    }
-
-    setIsLoading(true);
-
-    // =========================================
-    // 1. SUPABASE CLIENT
-    // =========================================
-
-    console.log(
-      '%c[2] SUPABASE CLIENT',
-      'color: #7c3aed; font-weight: bold;'
-    );
-
-    console.log(
-      '[LESSON PLAYER] Supabase client:',
-      supabase
-    );
-
-    // =========================================
-    // 2. FETCH COURSE
-    // =========================================
-
-    console.log(
-      '%c[3] FETCHING COURSE',
-      'color: #0891b2; font-weight: bold;'
-    );
-
-    console.log(
-      '[LESSON PLAYER] Query:',
-      {
-        table: 'academy_courses',
-        select:
-          'id, title, slug, difficulty, is_free',
-        slug: courseId,
-        status: 'published',
+        return;
       }
-    );
 
-    const courseStartedAt =
-      performance.now();
+      setIsLoading(true);
 
-    const {
-      data: courseData,
-      error: courseError,
-    } = await supabase
-      .from('academy_courses')
-      .select(
-        'id, title, slug, difficulty, is_free'
-      )
-      .eq('slug', courseId)
-      .eq('status', 'published')
-      .maybeSingle();
+      // =========================================
+      // 2. FETCH COURSE
+      // =========================================
 
-    console.log(
-      '[LESSON PLAYER] Course query completed in',
-      `${Math.round(
-        performance.now() -
-          courseStartedAt
-      )}ms`
-    );
-
-    console.log(
-      '[LESSON PLAYER] Course data:',
-      courseData
-    );
-
-    console.log(
-      '[LESSON PLAYER] Course error:',
-      courseError
-    );
-
-    if (courseError) {
-      console.error(
-        '%c[LESSON PLAYER] ❌ COURSE QUERY ERROR',
-        'color: #dc2626; font-weight: bold;',
-        {
-          code: courseError.code,
-          message: courseError.message,
-          details: courseError.details,
-          hint: courseError.hint,
-          raw: courseError,
-        }
-      );
-
-      addError(
-        `Course database error: ${courseError.message}`
-      );
-
-      return;
-    }
-
-    if (!courseData) {
-      console.error(
-        '%c[LESSON PLAYER] ❌ COURSE NOT FOUND',
-        'color: #dc2626; font-weight: bold;'
-      );
-
-      console.error(
-        '[LESSON PLAYER] No course matched:',
-        {
-          slug: courseId,
-          status: 'published',
-        }
-      );
-
-      // DEBUG: Check whether slug exists
       const {
-        data: courseSlugCheck,
-        error: courseSlugCheckError,
+        data: courseData,
+        error: courseError,
       } = await supabase
         .from('academy_courses')
         .select(
-          'id, title, slug, status, is_free'
+          'id, title, slug, difficulty, is_free'
         )
-        .eq('slug', courseId);
-
-      console.log(
-        '[LESSON PLAYER] Course slug diagnostic:',
-        {
-          data: courseSlugCheck,
-          error: courseSlugCheckError,
-        }
-      );
-
-      addError(
-        `Course not found for slug: ${courseId}`
-      );
-
-      return;
-    }
-
-    console.log(
-      '%c[LESSON PLAYER] ✅ COURSE FOUND',
-      'color: #16a34a; font-weight: bold;',
-      courseData
-    );
-
-    setCourse(courseData);
-
-    // =========================================
-    // 3. FETCH LESSON
-    // =========================================
-
-    console.log(
-      '%c[4] FETCHING LESSON',
-      'color: #0891b2; font-weight: bold;'
-    );
-
-    console.log(
-      '[LESSON PLAYER] Lesson query:',
-      {
-        table: 'academy_lessons',
-        lessonId,
-        status: 'published',
-      }
-    );
-
-    const lessonStartedAt =
-      performance.now();
-
-    const {
-      data: lessonData,
-      error: lessonError,
-    } = await supabase
-      .from('academy_lessons')
-      .select(`
-        *,
-        academy_modules (
-          id,
-          title,
-          order_number
-        )
-      `)
-      .eq('id', lessonId)
-      .eq('status', 'published')
-      .maybeSingle();
-
-    console.log(
-      '[LESSON PLAYER] Lesson query completed in',
-      `${Math.round(
-        performance.now() -
-          lessonStartedAt
-      )}ms`
-    );
-
-    console.log(
-      '[LESSON PLAYER] Raw lesson data:',
-      lessonData
-    );
-
-    console.log(
-      '[LESSON PLAYER] Raw lesson error:',
-      lessonError
-    );
-
-    // =========================================
-    // LESSON ERROR DETAILS
-    // =========================================
-
-    if (lessonError) {
-      console.error(
-        '%c[LESSON PLAYER] ❌ LESSON QUERY ERROR',
-        'color: #dc2626; font-weight: bold; font-size: 14px;',
-        lessonError
-      );
-
-      console.error(
-        '[LESSON PLAYER] Supabase error details:',
-        {
-          code: lessonError.code,
-          message: lessonError.message,
-          details: lessonError.details,
-          hint: lessonError.hint,
-        }
-      );
-
-      // -----------------------------------------
-      // Try lesson WITHOUT relationship
-      // -----------------------------------------
-
-      console.warn(
-        '%c[LESSON PLAYER] Running fallback lesson query WITHOUT academy_modules relationship...',
-        'color: #f59e0b; font-weight: bold;'
-      );
-
-      const {
-        data: rawLesson,
-        error: rawLessonError,
-      } = await supabase
-        .from('academy_lessons')
-        .select('*')
-        .eq('id', lessonId)
+        .eq('slug', courseId)
+        .eq('status', 'published')
         .maybeSingle();
 
-      console.log(
-        '[LESSON PLAYER] Raw lesson fallback:',
-        {
-          data: rawLesson,
-          error: rawLessonError,
-        }
-      );
-
-      if (rawLessonError) {
+      if (courseError) {
         console.error(
-          '%c[LESSON PLAYER] ❌ EVEN BASIC LESSON QUERY FAILED',
+          '%c[LESSON PLAYER] ❌ COURSE QUERY ERROR',
           'color: #dc2626; font-weight: bold;',
-          {
-            code: rawLessonError.code,
-            message:
-              rawLessonError.message,
-            details:
-              rawLessonError.details,
-            hint: rawLessonError.hint,
-          }
-        );
-      } else if (rawLesson) {
-        console.warn(
-          '%c[LESSON PLAYER] ⚠️ LESSON EXISTS — RELATIONSHIP QUERY IS THE PROBLEM',
-          'color: #f59e0b; font-weight: bold;'
+          courseError
         );
 
-        console.warn(
-          '[LESSON PLAYER] The lesson exists but academy_modules relationship may be missing/misconfigured.'
+        addError(
+          `Course database error: ${courseError.message}`
         );
+
+        return;
       }
 
-      addError(
-        `Lesson query failed: ${lessonError.message}`
-      );
+      if (!courseData) {
+        console.error(
+          '%c[LESSON PLAYER] ❌ COURSE NOT FOUND',
+          'color: #dc2626; font-weight: bold;'
+        );
 
-      return;
-    }
+        addError(
+          `Course not found for slug: ${courseId}`
+        );
 
-    // =========================================
-    // LESSON DOES NOT EXIST
-    // =========================================
-
-    if (!lessonData) {
-      console.error(
-        '%c[LESSON PLAYER] ❌ LESSON DOES NOT EXIST',
-        'color: #dc2626; font-weight: bold;'
-      );
-
-      console.error(
-        '[LESSON PLAYER] No lesson matched:',
-        {
-          lessonId,
-          status: 'published',
-        }
-      );
-
-      // -----------------------------------------
-      // Diagnostic query without status filter
-      // -----------------------------------------
-
-      const {
-        data: lessonAnyStatus,
-        error: lessonAnyStatusError,
-      } = await supabase
-        .from('academy_lessons')
-        .select(
-          'id, title, slug, module_id, status'
-        )
-        .eq('id', lessonId)
-        .maybeSingle();
+        return;
+      }
 
       console.log(
-        '[LESSON PLAYER] Lesson regardless of status:',
-        {
-          data: lessonAnyStatus,
-          error: lessonAnyStatusError,
-        }
+        '%c[LESSON PLAYER] ✅ COURSE FOUND',
+        'color: #16a34a; font-weight: bold;',
+        courseData
       );
 
-      if (lessonAnyStatus) {
-        console.warn(
-          '%c[LESSON PLAYER] ⚠️ LESSON EXISTS BUT IS NOT PUBLISHED',
-          'color: #f59e0b; font-weight: bold;',
-          {
-            lessonId: lessonAnyStatus.id,
-            status: lessonAnyStatus.status,
-          }
+      setCourse(courseData);
+
+      // =========================================
+      // 3. FETCH LESSON
+      // =========================================
+
+      const {
+        data: lessonData,
+        error: lessonError,
+      } = await supabase
+        .from('academy_lessons')
+        .select(`
+          *,
+          academy_modules (
+            id,
+            title,
+            order_number
+          )
+        `)
+        .eq('id', lessonId)
+        .eq('status', 'published')
+        .maybeSingle();
+
+      if (lessonError) {
+        console.error(
+          '%c[LESSON PLAYER] ❌ LESSON QUERY ERROR',
+          'color: #dc2626; font-weight: bold;',
+          lessonError
         );
+
+        addError(
+          `Lesson query failed: ${lessonError.message}`
+        );
+
+        return;
       }
 
-      addError(
-        `Lesson not found: ${lessonId}`
+      if (!lessonData) {
+        console.error(
+          '%c[LESSON PLAYER] ❌ LESSON DOES NOT EXIST',
+          'color: #dc2626; font-weight: bold;'
+        );
+
+        addError(
+          `Lesson not found: ${lessonId}`
+        );
+
+        return;
+      }
+
+      console.log(
+        '%c[LESSON PLAYER] ✅ LESSON FOUND',
+        'color: #16a34a; font-weight: bold;',
+        lessonData
       );
 
-      return;
-    }
+      // =========================================
+      // 4. MODULE RELATIONSHIP
+      // =========================================
 
-    console.log(
-      '%c[LESSON PLAYER] ✅ LESSON FOUND',
-      'color: #16a34a; font-weight: bold;',
-      lessonData
-    );
+      if (!lessonData.academy_modules) {
+        console.error(
+          '%c[LESSON PLAYER] ❌ MODULE RELATIONSHIP IS NULL',
+          'color: #dc2626; font-weight: bold;'
+        );
 
-    // =========================================
-    // 4. MODULE RELATIONSHIP
-    // =========================================
+        addError(
+          'Lesson module could not be loaded'
+        );
 
-    console.log(
-      '%c[5] CHECKING MODULE RELATIONSHIP',
-      'color: #0891b2; font-weight: bold;'
-    );
+        return;
+      }
 
-    console.log(
-      '[LESSON PLAYER] academy_modules:',
-      lessonData.academy_modules
-    );
+      const moduleData =
+        lessonData.academy_modules as Module;
 
-    console.log(
-      '[LESSON PLAYER] lesson.module_id:',
-      lessonData.module_id
-    );
+      const lessonWithModule: Lesson = {
+        ...lessonData,
+        module_id: moduleData.id,
+      };
 
-    if (!lessonData.academy_modules) {
-      console.error(
-        '%c[LESSON PLAYER] ❌ MODULE RELATIONSHIP IS NULL',
-        'color: #dc2626; font-weight: bold;'
-      );
+      setLesson(lessonWithModule);
+      setModuleInfo(moduleData);
 
-      console.error(
-        '[LESSON PLAYER] Possible causes:',
-        [
-          'module_id does not match an existing academy_modules.id',
-          'Foreign key relationship is missing',
-          'Supabase relationship is not detected',
-          'academy_modules row was deleted',
-          'RLS is preventing the related module from being returned',
-        ]
-      );
+      // =========================================
+      // 5. ENROLLMENT
+      // =========================================
 
-      // -----------------------------------------
-      // Direct module query
-      // -----------------------------------------
+      let userEnrollment:
+        | Enrollment
+        | null = null;
 
-      if (lessonData.module_id) {
+      if (user) {
         const {
-          data: directModule,
-          error: directModuleError,
+          data: enrollmentData,
+          error: enrollmentError,
         } = await supabase
-          .from('academy_modules')
-          .select(
-            'id, title, order_number'
+          .from(
+            'academy_course_enrollments'
           )
+          .select('*')
+          .eq('user_id', user.id)
           .eq(
-            'id',
-            lessonData.module_id
+            'course_id',
+            courseData.id
           )
           .maybeSingle();
 
-        console.log(
-          '[LESSON PLAYER] Direct module lookup:',
-          {
-            moduleId:
-              lessonData.module_id,
-            data: directModule,
-            error: directModuleError,
-          }
-        );
-
-        if (directModuleError) {
+        if (enrollmentError) {
           console.error(
-            '%c[LESSON PLAYER] ❌ DIRECT MODULE QUERY FAILED',
+            '%c[LESSON PLAYER] ❌ ENROLLMENT QUERY ERROR',
             'color: #dc2626; font-weight: bold;',
-            {
-              code:
-                directModuleError.code,
-              message:
-                directModuleError.message,
-              details:
-                directModuleError.details,
-              hint:
-                directModuleError.hint,
-            }
+            enrollmentError
           );
         }
 
-        if (!directModule) {
-          console.error(
-            '%c[LESSON PLAYER] ❌ MODULE ID DOES NOT EXIST',
-            'color: #dc2626; font-weight: bold;',
-            lessonData.module_id
+        if (enrollmentData) {
+          userEnrollment =
+            enrollmentData as Enrollment;
+
+          setEnrollment(
+            userEnrollment
+          );
+
+          console.log(
+            '%c[LESSON PLAYER] ✅ ENROLLMENT FOUND',
+            'color: #16a34a; font-weight: bold;',
+            userEnrollment
           );
         }
       }
 
-      addError(
-        'Lesson module could not be loaded'
-      );
+      // =========================================
+      // 6. ACCESS CONTROL
+      // =========================================
 
-      return;
-    }
+      const isFreePreview =
+        lessonData.is_free_preview ===
+        true;
 
-    console.log(
-      '%c[LESSON PLAYER] ✅ MODULE RELATIONSHIP WORKING',
-      'color: #16a34a; font-weight: bold;',
-      lessonData.academy_modules
-    );
+      const isEnrolled =
+        !!userEnrollment;
 
-    const moduleData =
-      lessonData.academy_modules as Module;
-
-    const lessonWithModule: Lesson = {
-      ...lessonData,
-      module_id: moduleData.id,
-    };
-
-    setLesson(lessonWithModule);
-    setModuleInfo(moduleData);
-
-    // =========================================
-    // 5. ENROLLMENT
-    // =========================================
-
-    console.log(
-      '%c[6] CHECKING ENROLLMENT',
-      'color: #0891b2; font-weight: bold;'
-    );
-
-    let userEnrollment:
-      | Enrollment
-      | null = null;
-
-    if (!user) {
-      console.warn(
-        '%c[LESSON PLAYER] ⚠️ NO AUTHENTICATED USER',
-        'color: #f59e0b; font-weight: bold;'
-      );
-    }
-
-    if (user) {
-      console.log(
-        '[LESSON PLAYER] Checking enrollment:',
-        {
-          userId: user.id,
-          courseId: courseData.id,
-        }
-      );
-
-      const {
-        data: enrollmentData,
-        error: enrollmentError,
-      } = await supabase
-        .from(
-          'academy_course_enrollments'
-        )
-        .select('*')
-        .eq('user_id', user.id)
-        .eq(
-          'course_id',
-          courseData.id
-        )
-        .maybeSingle();
-
-      console.log(
-        '[LESSON PLAYER] Enrollment result:',
-        {
-          data: enrollmentData,
-          error: enrollmentError,
-        }
-      );
-
-      if (enrollmentError) {
-        console.error(
-          '%c[LESSON PLAYER] ❌ ENROLLMENT QUERY ERROR',
-          'color: #dc2626; font-weight: bold;',
-          {
-            code:
-              enrollmentError.code,
-            message:
-              enrollmentError.message,
-            details:
-              enrollmentError.details,
-            hint:
-              enrollmentError.hint,
-          }
-        );
-      }
-
-      if (enrollmentData) {
-        userEnrollment =
-          enrollmentData as Enrollment;
-
-        setEnrollment(
-          userEnrollment
-        );
-
-        console.log(
-          '%c[LESSON PLAYER] ✅ ENROLLMENT FOUND',
-          'color: #16a34a; font-weight: bold;',
-          userEnrollment
-        );
-      } else {
+      if (
+        !isFreePreview &&
+        !isEnrolled &&
+        !courseData.is_free
+      ) {
         console.warn(
-          '[LESSON PLAYER] No enrollment found for this user/course.'
+          '%c[LESSON PLAYER] ⚠️ ACCESS DENIED',
+          'color: #f59e0b; font-weight: bold;'
         );
-      }
-    }
 
-    // =========================================
-    // 6. ACCESS CONTROL
-    // =========================================
-
-    const isFreePreview =
-      lessonData.is_free_preview ===
-      true;
-
-    const isEnrolled =
-      !!userEnrollment;
-
-    console.log(
-      '%c[7] ACCESS CONTROL',
-      'color: #7c3aed; font-weight: bold;'
-    );
-
-    console.table({
-      isFreePreview,
-      isEnrolled,
-      courseIsFree:
-        courseData.is_free,
-      lessonId,
-      courseId,
-    });
-
-    if (
-      !isFreePreview &&
-      !isEnrolled &&
-      !courseData.is_free
-    ) {
-      console.warn(
-        '%c[LESSON PLAYER] ⚠️ ACCESS DENIED',
-        'color: #f59e0b; font-weight: bold;'
-      );
-
-      addError(
-        'You need to enroll to access this lesson'
-      );
-
-      router.push(
-        `/academy/courses/${courseId}`
-      );
-
-      return;
-    }
-
-    // =========================================
-    // 7. LESSON PROGRESS
-    // =========================================
-
-    console.log(
-      '%c[8] FETCHING LESSON PROGRESS',
-      'color: #0891b2; font-weight: bold;'
-    );
-
-    if (user && isEnrolled) {
-      const {
-        data: progressData,
-        error: progressError,
-      } = await supabase
-        .from(
-          'academy_lesson_progress'
-        )
-        .select('*')
-        .eq('user_id', user.id)
-        .eq(
-          'lesson_id',
-          lessonId
-        )
-        .maybeSingle();
-
-      console.log(
-        '[LESSON PLAYER] Progress:',
-        {
-          data: progressData,
-          error: progressError,
-        }
-      );
-
-      if (progressError) {
-        console.error(
-          '%c[LESSON PLAYER] ❌ PROGRESS QUERY ERROR',
-          'color: #dc2626; font-weight: bold;',
-          {
-            code:
-              progressError.code,
-            message:
-              progressError.message,
-            details:
-              progressError.details,
-            hint:
-              progressError.hint,
-          }
+        addError(
+          'You need to enroll to access this lesson'
         );
+
+        router.push(
+          `/academy/courses/${courseId}`
+        );
+
+        return;
       }
 
-      if (progressData) {
-        setProgress(
-          progressData as LessonProgress
-        );
-
-        setIsCompleted(
-          progressData.is_completed ===
-            true
-        );
-
-        lastSavedPercentageRef.current =
-          progressData.progress_percentage ??
-          0;
-
-        console.log(
-          '%c[LESSON PLAYER] ✅ PROGRESS FOUND',
-          'color: #16a34a; font-weight: bold;',
-          progressData
-        );
-      } else {
-        console.log(
-          '[LESSON PLAYER] No progress record yet. This may be a new lesson.'
-        );
-      }
-    }
-
-    // =========================================
-    // 8. FETCH NAVIGATION
-    // =========================================
-
-    console.log(
-      '%c[9] FETCHING COURSE NAVIGATION',
-      'color: #0891b2; font-weight: bold;'
-    );
-
-    const {
-      data: allLessons,
-      error: navigationError,
-    } = await supabase
-      .from('academy_lessons')
-      .select(`
-        id,
-        title,
-        slug,
-        order_number,
-        module_id,
-        academy_modules (
-          id,
-          title,
-          order_number
-        )
-      `)
-      .eq('status', 'published');
-
-    console.log(
-      '[LESSON PLAYER] Navigation result:',
-      {
-        count:
-          allLessons?.length ?? 0,
-        data: allLessons,
-        error: navigationError,
-      }
-    );
-
-    if (navigationError) {
-      console.error(
-        '%c[LESSON PLAYER] ❌ NAVIGATION QUERY ERROR',
-        'color: #dc2626; font-weight: bold;',
-        {
-          code:
-            navigationError.code,
-          message:
-            navigationError.message,
-          details:
-            navigationError.details,
-          hint:
-            navigationError.hint,
-        }
-      );
-    }
-
-    if (
-      !navigationError &&
-      allLessons
-    ) {
-      let completedIds: string[] =
-        [];
+      // =========================================
+      // 7. LESSON PROGRESS
+      // =========================================
 
       if (user && isEnrolled) {
-        console.log(
-          '[LESSON PLAYER] Fetching completed lesson IDs...'
-        );
-
         const {
-          data: completedData,
-          error: completedError,
+          data: progressData,
+          error: progressError,
         } = await supabase
           .from(
             'academy_lesson_progress'
           )
-          .select('lesson_id')
+          .select('*')
+          .eq('user_id', user.id)
           .eq(
-            'user_id',
-            user.id
+            'lesson_id',
+            lessonId
           )
-          .eq(
-            'is_completed',
-            true
+          .maybeSingle();
+
+        if (progressError) {
+          console.error(
+            '%c[LESSON PLAYER] ❌ PROGRESS QUERY ERROR',
+            'color: #dc2626; font-weight: bold;',
+            progressError
+          );
+        }
+
+        if (progressData) {
+          setProgress(
+            progressData as LessonProgress
+          );
+
+          setIsCompleted(
+            progressData.is_completed ===
+              true
+          );
+
+          lastSavedPercentageRef.current =
+            progressData.progress_percentage ??
+            0;
+
+          console.log(
+            '%c[LESSON PLAYER] ✅ PROGRESS FOUND',
+            'color: #16a34a; font-weight: bold;',
+            progressData
+          );
+        }
+      }
+
+      // =========================================
+      // 8. FETCH NAVIGATION - FIXED
+      // =========================================
+
+      const {
+        data: allLessons,
+        error: navigationError,
+      } = await supabase
+        .from('academy_lessons')
+        .select(`
+          id,
+          title,
+          slug,
+          order_number,
+          module_id,
+          academy_modules!inner (
+            id,
+            title,
+            order_number,
+            course_id
+          )
+        `)
+        .eq('status', 'published')
+        .eq('academy_modules.course_id', courseData.id);
+
+      if (navigationError) {
+        console.error(
+          '%c[LESSON PLAYER] ❌ NAVIGATION QUERY ERROR',
+          'color: #dc2626; font-weight: bold;',
+          navigationError
+        );
+      }
+
+      if (
+        !navigationError &&
+        allLessons
+      ) {
+        let completedIds: string[] =
+          [];
+
+        if (user && isEnrolled) {
+          const {
+            data: completedData,
+            error: completedError,
+          } = await supabase
+            .from(
+              'academy_lesson_progress'
+            )
+            .select('lesson_id')
+            .eq(
+              'user_id',
+              user.id
+            )
+            .eq(
+              'is_completed',
+              true
+            );
+
+          if (completedError) {
+            console.error(
+              '%c[LESSON PLAYER] ❌ COMPLETED LESSON QUERY ERROR',
+              'color: #dc2626; font-weight: bold;',
+              completedError
+            );
+          }
+
+          completedIds =
+            completedData?.map(
+              (item) =>
+                item.lesson_id
+            ) || [];
+        }
+
+        const sortedLessons =
+          [...allLessons].sort(
+            (a: any, b: any) => {
+              const moduleA =
+                a.academy_modules
+                  ?.order_number ??
+                0;
+
+              const moduleB =
+                b.academy_modules
+                  ?.order_number ??
+                0;
+
+              if (
+                moduleA !==
+                moduleB
+              ) {
+                return (
+                  moduleA - moduleB
+                );
+              }
+
+              return (
+                (a.order_number ??
+                  0) -
+                (b.order_number ??
+                  0)
+              );
+            }
+          );
+
+        const navItems: NavigationItem[] =
+          sortedLessons.map(
+            (item: any) => ({
+              id: item.id,
+              title: item.title,
+              slug: item.slug,
+              order_number:
+                item.order_number,
+              module_id:
+                item.module_id,
+              is_completed:
+                completedIds.includes(
+                  item.id
+                ),
+              is_current:
+                item.id ===
+                lessonId,
+              is_locked: false,
+              module_title:
+                item
+                  .academy_modules
+                  ?.title ||
+                'Module',
+              module_order:
+                item
+                  .academy_modules
+                  ?.order_number ||
+                0,
+            })
           );
 
         console.log(
-          '[LESSON PLAYER] Completed lessons:',
+          '%c[LESSON PLAYER] ✅ NAVIGATION BUILT',
+          'color: #16a34a; font-weight: bold;',
           {
-            data: completedData,
-            error: completedError,
+            totalLessons:
+              navItems.length,
+            currentLesson:
+              lessonId,
+            currentIndex:
+              navItems.findIndex(
+                (item) =>
+                  item.id ===
+                  lessonId
+              ),
+            completedLessons:
+              completedIds.length,
+            navItems,
           }
         );
 
-        if (completedError) {
-          console.error(
-            '%c[LESSON PLAYER] ❌ COMPLETED LESSON QUERY ERROR',
-            'color: #dc2626; font-weight: bold;',
-            {
-              code:
-                completedError.code,
-              message:
-                completedError.message,
-              details:
-                completedError.details,
-              hint:
-                completedError.hint,
-            }
-          );
-        }
-
-        completedIds =
-          completedData?.map(
-            (item) =>
-              item.lesson_id
-          ) || [];
+        setNavigation(
+          navItems
+        );
       }
 
-      const sortedLessons =
-        [...allLessons].sort(
-          (a: any, b: any) => {
-            const moduleA =
-              a.academy_modules
-                ?.order_number ??
-              0;
-
-            const moduleB =
-              b.academy_modules
-                ?.order_number ??
-              0;
-
-            if (
-              moduleA !==
-              moduleB
-            ) {
-              return (
-                moduleA - moduleB
-              );
-            }
-
-            return (
-              (a.order_number ??
-                0) -
-              (b.order_number ??
-                0)
-            );
-          }
-        );
-
-      const navItems: NavigationItem[] =
-        sortedLessons.map(
-          (item: any) => ({
-            id: item.id,
-            title: item.title,
-            slug: item.slug,
-            order_number:
-              item.order_number,
-            module_id:
-              item.module_id,
-            is_completed:
-              completedIds.includes(
-                item.id
-              ),
-            is_current:
-              item.id ===
-              lessonId,
-            is_locked: false,
-            module_title:
-              item
-                .academy_modules
-                ?.title ||
-              'Module',
-            module_order:
-              item
-                .academy_modules
-                ?.order_number ||
-              0,
-          })
-        );
+      console.log(
+        '%c[LESSON PLAYER] ✅ ALL DATABASE CHECKS COMPLETED',
+        'color: #16a34a; font-weight: bold; font-size: 14px;'
+      );
 
       console.log(
-        '%c[LESSON PLAYER] ✅ NAVIGATION BUILT',
-        'color: #16a34a; font-weight: bold;',
-        {
-          totalLessons:
-            navItems.length,
-          currentLesson:
-            lessonId,
-          currentIndex:
-            navItems.findIndex(
-              (item) =>
-                item.id ===
-                lessonId
-            ),
-          completedLessons:
-            completedIds.length,
-          navItems,
-        }
+        '[LESSON PLAYER] Total fetch time:',
+        `${Math.round(
+          performance.now() -
+            startedAt
+        )}ms`
       );
-
-      setNavigation(
-        navItems
-      );
-    }
-
-    // =========================================
-    // SUCCESS
-    // =========================================
-
-    console.log(
-      '%c[LESSON PLAYER] ✅ ALL DATABASE CHECKS COMPLETED',
-      'color: #16a34a; font-weight: bold; font-size: 14px;'
-    );
-
-    console.log(
-      '[LESSON PLAYER] Total fetch time:',
-      `${Math.round(
-        performance.now() -
-          startedAt
-      )}ms`
-    );
-  } catch (error) {
-    // =========================================
-    // UNEXPECTED ERROR
-    // =========================================
-
-    console.error(
-      '%c[LESSON PLAYER] 💥 UNEXPECTED EXCEPTION',
-      'color: #dc2626; font-weight: bold; font-size: 16px;',
-      error
-    );
-
-    if (
-      error &&
-      typeof error === 'object'
-    ) {
+    } catch (error) {
       console.error(
-        '[LESSON PLAYER] Exception details:',
-        {
-          name:
-            'name' in error
-              ? error.name
-              : undefined,
-          message:
-            'message' in error
-              ? error.message
-              : undefined,
-          stack:
-            'stack' in error
-              ? error.stack
-              : undefined,
-        }
+        '%c[LESSON PLAYER] 💥 UNEXPECTED EXCEPTION',
+        'color: #dc2626; font-weight: bold; font-size: 16px;',
+        error
       );
+
+      addError(
+        'Failed to load lesson. Check the browser console for details.'
+      );
+    } finally {
+      console.groupEnd();
+      setIsLoading(false);
     }
-
-    addError(
-      'Failed to load lesson. Check the browser console for details.'
-    );
-  } finally {
-    console.log(
-      '%c[LESSON PLAYER] FETCH FINISHED',
-      'color: #64748b; font-weight: bold;'
-    );
-
-    console.groupEnd();
-
-    setIsLoading(false);
-  }
-}, [
-  courseId,
-  lessonId,
-  supabase,
-  addError,
-  router,
-  user,
-  params,
-]);
+  }, [
+    courseId,
+    lessonId,
+    supabase,
+    addError,
+    router,
+    user,
+    params,
+  ]);
 
   // =============================================
   // INITIAL FETCH
@@ -2315,6 +1807,26 @@ const fetchLesson = useCallback(async () => {
             </Card>
 
             {/* ================================= */}
+            {/* ✅ LESSON IMAGE - FIXED & ADDED    */}
+            {/* ================================= */}
+
+            {lesson.image_url && (
+              <Card className="overflow-hidden rounded-[1.5rem] border-border/40 bg-card/60 backdrop-blur-xl">
+                <div className="relative w-full overflow-hidden">
+                  <Image
+                    src={lesson.image_url}
+                    alt={lesson.title}
+                    width={800}
+                    height={450}
+                    className="w-full h-auto object-cover"
+                    priority
+                    unoptimized={lesson.image_url?.startsWith('http')}
+                  />
+                </div>
+              </Card>
+            )}
+
+            {/* ================================= */}
             {/* LESSON HERO INFO                  */}
             {/* ================================= */}
 
@@ -3018,6 +2530,8 @@ function LessonPlayerSkeleton() {
           {/* Left */}
           <div className="space-y-6">
             <Skeleton className="aspect-video w-full rounded-[1.5rem]" />
+
+            <Skeleton className="h-48 w-full rounded-[1.5rem]" />
 
             <Skeleton className="h-48 w-full rounded-[1.5rem]" />
 
