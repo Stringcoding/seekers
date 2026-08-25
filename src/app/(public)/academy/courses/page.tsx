@@ -71,7 +71,7 @@ import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
-// ✅ Import the reusable CourseCard component AND its Course type
+// â Import the reusable CourseCard component AND its Course type
 import { CourseCard, type Course } from '@/components/academy/course-card';
 
 const ChoicesSelect = dynamic(
@@ -91,7 +91,7 @@ const ChoicesSelect = dynamic(
    TYPES
 ========================================================= */
 
-// ✅ REMOVED local Course interface - using imported type from CourseCard
+// â REMOVED local Course interface - using imported type from CourseCard
 // The Course type is now imported from '@/components/academy/course-card'
 
 interface Enrollment {
@@ -131,28 +131,28 @@ interface Stats {
 const ITEMS_PER_PAGE = 12;
 
 const CATEGORIES = [
-  { value: 'all', label: 'All Courses', icon: '📚' },
-  { value: 'AI Training', label: 'AI Training', icon: '🤖' },
-  { value: 'Prompt Engineering', label: 'Prompt Engineering', icon: '💬' },
-  { value: 'Data Annotation', label: 'Data Annotation', icon: '📊' },
-  { value: 'Machine Learning', label: 'Machine Learning', icon: '🧠' },
-  { value: 'Languages', label: 'Languages', icon: '🌍' },
-  { value: 'AI Safety', label: 'AI Safety', icon: '🛡️' },
-  { value: 'Career', label: 'Career', icon: '💼' },
+  { value: 'all', label: 'All Courses', icon: 'ð' },
+  { value: 'AI Training', label: 'AI Training', icon: 'ð¤' },
+  { value: 'Prompt Engineering', label: 'Prompt Engineering', icon: 'ð¬' },
+  { value: 'Data Annotation', label: 'Data Annotation', icon: 'ð' },
+  { value: 'Machine Learning', label: 'Machine Learning', icon: 'ð§ ' },
+  { value: 'Languages', label: 'Languages', icon: 'ð' },
+  { value: 'AI Safety', label: 'AI Safety', icon: 'ð¡ï¸' },
+  { value: 'Career', label: 'Career', icon: 'ð¼' },
   {
     value: 'Software Engineering',
     label: 'Software Engineering',
-    icon: '💻',
+    icon: 'ð»',
   },
-  { value: 'Mathematics', label: 'Mathematics', icon: '📐' },
+  { value: 'Mathematics', label: 'Mathematics', icon: 'ð' },
 ];
 
 const DIFFICULTY_LEVELS = [
-  { value: 'all', label: 'All Levels', icon: '📚' },
-  { value: 'beginner', label: 'Beginner', icon: '🌱' },
-  { value: 'intermediate', label: 'Intermediate', icon: '🌿' },
-  { value: 'advanced', label: 'Advanced', icon: '🚀' },
-  { value: 'expert', label: 'Expert', icon: '🏆' },
+  { value: 'all', label: 'All Levels', icon: 'ð' },
+  { value: 'beginner', label: 'Beginner', icon: 'ð±' },
+  { value: 'intermediate', label: 'Intermediate', icon: 'ð¿' },
+  { value: 'advanced', label: 'Advanced', icon: 'ð' },
+  { value: 'expert', label: 'Expert', icon: 'ð' },
 ];
 
 const SORT_OPTIONS = [
@@ -204,29 +204,29 @@ function getDifficultyLabel(level: string): string {
 
 function getDifficultyEmoji(level: string): string {
   const emojis: Record<string, string> = {
-    beginner: '🌱',
-    intermediate: '🌿',
-    advanced: '🚀',
-    expert: '🏆',
+    beginner: 'ð±',
+    intermediate: 'ð¿',
+    advanced: 'ð',
+    expert: 'ð',
   };
 
-  return emojis[level] || '📚';
+  return emojis[level] || 'ð';
 }
 
 function getCategoryIcon(category: string | null): string {
   const icons: Record<string, string> = {
-    'AI Training': '🤖',
-    'Prompt Engineering': '💬',
-    'Data Annotation': '📊',
-    'Machine Learning': '🧠',
-    Languages: '🌍',
-    'AI Safety': '🛡️',
-    Career: '💼',
-    'Software Engineering': '💻',
-    Mathematics: '📐',
+    'AI Training': 'ð¤',
+    'Prompt Engineering': 'ð¬',
+    'Data Annotation': 'ð',
+    'Machine Learning': 'ð§ ',
+    Languages: 'ð',
+    'AI Safety': 'ð¡ï¸',
+    Career: 'ð¼',
+    'Software Engineering': 'ð»',
+    Mathematics: 'ð',
   };
 
-  return icons[category || ''] || '📚';
+  return icons[category || ''] || 'ð';
 }
 
 function getDifficultyColor(level: string): string {
@@ -483,7 +483,7 @@ const fetchData = useCallback(async () => {
 
     if (error) throw error;
 
-// ✅ FIXED: Explicitly type the return value
+// â FIXED: Explicitly type the return value
 const transformedCourses: Course[] =
   (data || []).map((course: any): Course => {
     const modules = course.academy_modules || [];
@@ -515,7 +515,7 @@ const transformedCourses: Course[] =
       students: course.enrolled_count || 0,
       rating: course.rating || 0,
       category: course.category || 'General',
-      icon: getCategoryIcon(course.category) || '📚',
+      icon: getCategoryIcon(course.category) || 'ð',
       image: course.cover_image_url || course.thumbnail_url || undefined,
       isPopular: false,
       isNew: false,
@@ -778,7 +778,7 @@ const transformedCourses: Course[] =
   ]);
 
   /* =======================================================
-     ENROLLMENT - ✅ FIXED: Use is_free instead of price > 0
+     ENROLLMENT - â FIXED: Use is_free instead of price > 0
   ======================================================= */
 
   const handleEnroll = async (
@@ -819,7 +819,7 @@ const transformedCourses: Course[] =
       return;
     }
 
-    // ✅ FIXED: Use is_free boolean instead of price > 0
+    // â FIXED: Use is_free boolean instead of price > 0
     if (!course.is_free) {
       setSelectedCourseId(courseId);
       setShowEnrollDialog(true);
@@ -1011,7 +1011,7 @@ const transformedCourses: Course[] =
                 <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
                   Build practical AI skills through
                   structured courses, practice,
-                  assessments, and certification —
+                  assessments, and certification â
                   then use those skills to discover
                   relevant AI opportunities.
                 </p>
@@ -1452,7 +1452,7 @@ const transformedCourses: Course[] =
               </div>
             </div>
 
-            {/* ✅ Using reusable CourseCard component */}
+            {/* â Using reusable CourseCard component */}
             <div
               className={cn(
                 viewMode === 'grid'
@@ -1460,7 +1460,7 @@ const transformedCourses: Course[] =
                   : 'space-y-4',
               )}
             >
-              {courses.map((course) => {
+             {courses.map((course) => {
   const enrollment = getEnrollment(course.id);
 
   return (
@@ -1468,7 +1468,7 @@ const transformedCourses: Course[] =
       key={course.id}
       course={course}
       userProgress={{
-        // ✅ FIXED: Map 'dropped' to 'not_enrolled'
+        // â FIXED: Map 'dropped' to 'not_enrolled' since CourseCard doesn't support 'dropped'
         status: (enrollment?.status === 'dropped' ? 'not_enrolled' : enrollment?.status) || 'not_enrolled',
         progress: enrollment?.progress || 0,
         current_lesson_id: enrollment?.current_lesson_id,
@@ -1988,7 +1988,7 @@ function EnrollDialog({
 }
 
 /* =========================================================
-   PRICE BADGE (for EnrollDialog) - ✅ FIXED
+   PRICE BADGE (for EnrollDialog) - â FIXED
 ========================================================= */
 
 function PriceBadge({
