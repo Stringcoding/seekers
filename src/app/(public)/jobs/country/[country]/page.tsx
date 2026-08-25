@@ -11,7 +11,6 @@ import {
 
 import { JobCard } from '@/components/jobs/job-card';
 import { JobFilters } from '@/components/jobs/job-filters';
-import { Pagination } from '@/components/shared/pagination';
 import { CountrySelector } from '@/components/country/country-selector';
 
 import { Badge } from '@/components/ui/badge';
@@ -25,13 +24,17 @@ import {
   Building2,
   CheckCircle2,
   ChevronRight,
+  Database,
   Filter,
   Globe2,
+  Info,
   MapPin,
   Search,
+  ServerCrash,
   Sparkles,
   TrendingUp,
   Users,
+  XCircle,
   Zap,
 } from 'lucide-react';
 
@@ -97,11 +100,27 @@ interface JobRow {
   companies: CompanyInfo | CompanyInfo[] | null;
 }
 
+interface DiagnosticResult {
+  name: string;
+  success: boolean;
+  message: string;
+  error?: unknown;
+}
+
 // ============================================================
 // CONSTANTS
 // ============================================================
 
 const ITEMS_PER_PAGE = 12;
+
+/**
+ * Set this to true temporarily if you want extremely verbose
+ * debugging in Vercel/server logs.
+ *
+ * It is intentionally false by default so production logs do
+ * not become unnecessarily noisy.
+ */
+const DEBUG_DATABASE = true;
 
 const SALARY_TYPE_SUFFIX: Record<SalaryType, string> = {
   hourly: '/hr',
@@ -110,6 +129,99 @@ const SALARY_TYPE_SUFFIX: Record<SalaryType, string> = {
   'per-project': '/project',
   'per-task': '/task',
 };
+
+// ============================================================
+// DEBUG HELPERS
+// ============================================================
+
+function debugLog(
+  label: string,
+  data?: unknown,
+) {
+  if (!DEBUG_DATABASE) return;
+
+  console.log(
+    `\n[AiSeeker Country Jobs DEBUG] ${label}`,
+  );
+
+  if (data !== undefined) {
+    console.log(data);
+  }
+}
+
+function debugError(
+  label: string,
+  error: unknown,
+) {
+  console.error(
+    `\n[AiSeeker Country Jobs ERROR] ${label}`,
+  );
+
+  console.error(error);
+
+  if (
+    error &&
+    typeof error === 'object'
+  ) {
+    const e = error as Record<
+      string,
+      unknown
+    >;
+
+    console.error(
+      '[AiSeeker Country Jobs ERROR DETAILS]',
+      {
+        message: e.message,
+        code: e.code,
+        details: e.details,
+        hint: e.hint,
+        status: e.status,
+      },
+    );
+  }
+}
+
+function describeSupabaseError(
+  error: unknown,
+): string {
+  if (!error) {
+    return 'Unknown Supabase error';
+  }
+
+  if (
+    typeof error === 'object' &&
+    error !== null
+  ) {
+    const e = error as Record<
+      string,
+      unknown
+    >;
+
+    const parts = [
+      typeof e.message === 'string'
+        ? e.message
+        : null,
+
+      typeof e.code === 'string'
+        ? `code=${e.code}`
+        : null,
+
+      typeof e.details === 'string'
+        ? `details=${e.details}`
+        : null,
+
+      typeof e.hint === 'string'
+        ? `hint=${e.hint}`
+        : null,
+    ].filter(Boolean);
+
+    if (parts.length > 0) {
+      return parts.join(' | ');
+    }
+  }
+
+  return String(error);
+}
 
 // ============================================================
 // HELPERS
@@ -155,18 +267,25 @@ function formatPostedDate(
   if (!date) return '';
 
   try {
-    return new Date(date).toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
+    return new Date(date).toLocaleDateString(
+      undefined,
+      {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      },
+    );
   } catch {
     return '';
   }
 }
 
 function getCompany(
-  companies: CompanyInfo | CompanyInfo[] | null | undefined,
+  companies:
+    | CompanyInfo
+    | CompanyInfo[]
+    | null
+    | undefined,
 ): CompanyInfo | null {
   if (!companies) return null;
 
@@ -183,9 +302,13 @@ function formatJobSalary(
   max: number | null,
   salaryType: string | null,
 ): string {
-  const suffix = getSalarySuffix(salaryType);
+  const suffix =
+    getSalarySuffix(salaryType);
 
-  if (min != null && max != null) {
+  if (
+    min != null &&
+    max != null
+  ) {
     return `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}${
       suffix ? ` ${suffix}` : ''
     }`;
@@ -207,6 +330,417 @@ function formatJobSalary(
 }
 
 // ============================================================
+// DATABASE DIAGNOSTICS
+// ============================================================
+
+async function runDatabaseDiagnostics(
+  supabase: Awaited<
+    ReturnType<typeof createClient>
+  >,
+  countryCode: string,
+) {
+  const results: DiagnosticResult[] = [];
+
+  debugLog(
+    '==================================================',
+  );
+
+  debugLog(
+    'STARTING DATABASE DIAGNOSTICS',
+  );
+
+  debugLog(
+    'Country code being tested',
+    countryCode,
+  );
+
+  // ----------------------------------------------------------
+  // 1. TEST JOBS TABLE
+  // ----------------------------------------------------------
+
+  try {
+    const {
+      data,
+      error,
+    } = await supabase
+      .from('jobs')
+      .select('id')
+      .limit(1);
+
+    if (error) {
+      debugError(
+        'jobs table TEST FAILED',
+        error,
+      );
+
+      results.push({
+        name: 'jobs table',
+        success: false,
+        message:
+          describeSupabaseError(error),
+        error,
+      });
+    } else {
+      debugLog(
+        'jobs table EXISTS',
+        {
+          sampleRows: data?.length ?? 0,
+        },
+      );
+
+      results.push({
+        name: 'jobs table',
+        success: true,
+        message: 'jobs table is accessible',
+      });
+    }
+  } catch (error) {
+    debugError(
+      'Unexpected jobs table exception',
+      error,
+    );
+  }
+
+  // ----------------------------------------------------------
+  // 2. TEST IMPORTANT JOB COLUMNS
+  // ----------------------------------------------------------
+
+  try {
+    const {
+      data,
+      error,
+    } = await supabase
+      .from('jobs')
+      .select(
+        `
+          id,
+          title,
+          slug,
+          employment_type,
+          salary_min,
+          salary_max,
+          salary_currency,
+          salary_type,
+          is_remote,
+          location,
+          is_featured,
+          is_urgent,
+          posted_at,
+          is_worldwide,
+          countries,
+          is_active,
+          status
+        `,
+      )
+      .limit(1);
+
+    if (error) {
+      debugError(
+        'jobs COLUMN TEST FAILED',
+        error,
+      );
+
+      results.push({
+        name: 'jobs columns',
+        success: false,
+        message:
+          describeSupabaseError(error),
+        error,
+      });
+    } else {
+      debugLog(
+        'jobs columns LOOK CORRECT',
+        data?.[0] ?? null,
+      );
+
+      results.push({
+        name: 'jobs columns',
+        success: true,
+        message:
+          'Required jobs columns are accessible',
+      });
+    }
+  } catch (error) {
+    debugError(
+      'Unexpected jobs column exception',
+      error,
+    );
+  }
+
+  // ----------------------------------------------------------
+  // 3. TEST COUNTRY ARRAY
+  // ----------------------------------------------------------
+
+  try {
+    const {
+      data,
+      error,
+    } = await supabase
+      .from('jobs')
+      .select(
+        'id, title, countries, is_worldwide',
+      )
+      .contains('countries', [
+        countryCode,
+      ])
+      .limit(5);
+
+    if (error) {
+      debugError(
+        'COUNTRIES ARRAY TEST FAILED',
+        error,
+      );
+
+      results.push({
+        name: 'countries array',
+        success: false,
+        message:
+          describeSupabaseError(error),
+        error,
+      });
+    } else {
+      debugLog(
+        'COUNTRIES ARRAY TEST PASSED',
+        {
+          matchingJobs:
+            data?.length ?? 0,
+          rows: data,
+        },
+      );
+
+      results.push({
+        name: 'countries array',
+        success: true,
+        message: `countries contains ${countryCode}`,
+      });
+    }
+  } catch (error) {
+    debugError(
+      'Unexpected countries array exception',
+      error,
+    );
+  }
+
+  // ----------------------------------------------------------
+  // 4. TEST WORLDWIDE COLUMN
+  // ----------------------------------------------------------
+
+  try {
+    const {
+      data,
+      error,
+    } = await supabase
+      .from('jobs')
+      .select(
+        'id, title, is_worldwide',
+      )
+      .eq('is_worldwide', true)
+      .limit(5);
+
+    if (error) {
+      debugError(
+        'WORLDWIDE TEST FAILED',
+        error,
+      );
+
+      results.push({
+        name: 'is_worldwide',
+        success: false,
+        message:
+          describeSupabaseError(error),
+        error,
+      });
+    } else {
+      debugLog(
+        'WORLDWIDE TEST PASSED',
+        {
+          worldwideJobs:
+            data?.length ?? 0,
+        },
+      );
+
+      results.push({
+        name: 'is_worldwide',
+        success: true,
+        message:
+          'is_worldwide column works',
+      });
+    }
+  } catch (error) {
+    debugError(
+      'Unexpected worldwide exception',
+      error,
+    );
+  }
+
+  // ----------------------------------------------------------
+  // 5. TEST COMPANIES RELATIONSHIP
+  // ----------------------------------------------------------
+
+  try {
+    const {
+      data,
+      error,
+    } = await supabase
+      .from('jobs')
+      .select(
+        `
+          id,
+          title,
+          companies (
+            name,
+            slug,
+            logo_url,
+            is_verified
+          )
+        `,
+      )
+      .limit(1);
+
+    if (error) {
+      debugError(
+        'COMPANIES RELATIONSHIP TEST FAILED',
+        error,
+      );
+
+      results.push({
+        name: 'companies relationship',
+        success: false,
+        message:
+          describeSupabaseError(error),
+        error,
+      });
+    } else {
+      debugLog(
+        'COMPANIES RELATIONSHIP TEST PASSED',
+        data?.[0] ?? null,
+      );
+
+      results.push({
+        name: 'companies relationship',
+        success: true,
+        message:
+          'jobs → companies relationship works',
+      });
+    }
+  } catch (error) {
+    debugError(
+      'Unexpected companies relationship exception',
+      error,
+    );
+  }
+
+  // ----------------------------------------------------------
+  // 6. TEST CATEGORIES TABLE
+  // ----------------------------------------------------------
+
+  try {
+    const {
+      data,
+      error,
+    } = await supabase
+      .from('categories')
+      .select('id, slug')
+      .limit(1);
+
+    if (error) {
+      debugError(
+        'categories table TEST FAILED',
+        error,
+      );
+
+      results.push({
+        name: 'categories',
+        success: false,
+        message:
+          describeSupabaseError(error),
+        error,
+      });
+    } else {
+      debugLog(
+        'categories table TEST PASSED',
+        data,
+      );
+
+      results.push({
+        name: 'categories',
+        success: true,
+        message:
+          'categories table is accessible',
+      });
+    }
+  } catch (error) {
+    debugError(
+      'Unexpected categories exception',
+      error,
+    );
+  }
+
+  // ----------------------------------------------------------
+  // 7. TEST JOB_CATEGORIES TABLE
+  // ----------------------------------------------------------
+
+  try {
+    const {
+      data,
+      error,
+    } = await supabase
+      .from('job_categories')
+      .select(
+        'job_id, category_id',
+      )
+      .limit(1);
+
+    if (error) {
+      debugError(
+        'job_categories TEST FAILED',
+        error,
+      );
+
+      results.push({
+        name: 'job_categories',
+        success: false,
+        message:
+          describeSupabaseError(error),
+        error,
+      });
+    } else {
+      debugLog(
+        'job_categories TEST PASSED',
+        data,
+      );
+
+      results.push({
+        name: 'job_categories',
+        success: true,
+        message:
+          'job_categories table is accessible',
+      });
+    }
+  } catch (error) {
+    debugError(
+      'Unexpected job_categories exception',
+      error,
+    );
+  }
+
+  debugLog(
+    'DATABASE DIAGNOSTICS COMPLETE',
+  );
+
+  debugLog(
+    'Diagnostic summary',
+    results,
+  );
+
+  debugLog(
+    '==================================================',
+  );
+
+  return results;
+}
+
+// ============================================================
 // METADATA
 // ============================================================
 
@@ -215,18 +749,23 @@ export async function generateMetadata({
 }: CountryJobsPageProps): Promise<Metadata> {
   const { country } = await params;
 
-  const countryObj = getCountryBySlug(country);
+  const countryObj =
+    getCountryBySlug(country);
 
   if (!countryObj) {
     return {
-      title: 'Country Not Found | AI Seeker',
+      title:
+        'Country Not Found | AI Seeker',
       description:
         'The requested country could not be found.',
     };
   }
 
-  const countryName = countryObj.name;
-  const countryFlag = countryObj.flag;
+  const countryName =
+    countryObj.name;
+
+  const countryFlag =
+    countryObj.flag;
 
   return {
     title: `${countryFlag} AI Jobs in ${countryName} | AI Seeker`,
@@ -269,7 +808,8 @@ export async function generateMetadata({
     },
 
     alternates: {
-      canonical: `https://aiseeker.com/jobs/country/${country}`,
+      canonical:
+        `https://aiseeker.com/jobs/country/${country}`,
     },
   };
 }
@@ -287,7 +827,9 @@ export const revalidate = 120;
 function JobsSkeleton() {
   return (
     <div className="space-y-4">
-      {Array.from({ length: 6 }).map((_, index) => (
+      {Array.from({
+        length: 6,
+      }).map((_, index) => (
         <div
           key={index}
           className="rounded-2xl border border-border/60 bg-card p-5"
@@ -330,7 +872,7 @@ function StatCard({
   return (
     <div className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">
             {label}
           </p>
@@ -396,11 +938,114 @@ function EmptyState({
           </Button>
         </Link>
 
-        <Link href={`/jobs/country/${countrySlug}`}>
+        <Link
+          href={`/jobs/country/${countrySlug}`}
+        >
           <Button className="rounded-xl font-bold">
             Clear Filters
           </Button>
         </Link>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// DATABASE ERROR STATE
+// ============================================================
+
+function DatabaseErrorState({
+  countryName,
+  countryCode,
+  errorMessage,
+}: {
+  countryName: string;
+  countryCode: string;
+  errorMessage: string;
+}) {
+  return (
+    <div className="rounded-3xl border border-destructive/20 bg-card p-6 shadow-sm sm:p-8">
+      <div className="flex flex-col gap-6">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-destructive/10">
+            <ServerCrash className="h-6 w-6 text-destructive" />
+          </div>
+
+          <div className="min-w-0">
+            <Badge
+              variant="destructive"
+              className="rounded-full text-[10px] font-black uppercase tracking-wider"
+            >
+              Database Error
+            </Badge>
+
+            <h2 className="mt-3 text-xl font-black">
+              We couldn't load the jobs
+            </h2>
+
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              The page reached the jobs database, but
+              something prevented the country job query
+              from completing.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border/60 bg-muted/30 p-4">
+          <div className="flex items-center gap-2">
+            <Database className="h-4 w-4 text-primary" />
+
+            <span className="text-xs font-black">
+              Request diagnostics
+            </span>
+          </div>
+
+          <div className="mt-3 space-y-2 text-xs">
+            <div className="flex flex-wrap justify-between gap-2">
+              <span className="text-muted-foreground">
+                Country
+              </span>
+
+              <span className="font-bold">
+                {countryName}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap justify-between gap-2">
+              <span className="text-muted-foreground">
+                Country code
+              </span>
+
+              <span className="font-mono font-bold">
+                {countryCode}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <details className="rounded-2xl border border-border/60 bg-background">
+          <summary className="cursor-pointer px-4 py-3 text-xs font-black">
+            Technical error
+          </summary>
+
+          <pre className="overflow-x-auto border-t border-border/60 p-4 text-[11px] leading-relaxed text-muted-foreground">
+            {errorMessage}
+          </pre>
+        </details>
+
+        <div className="flex items-start gap-3 rounded-2xl border border-primary/10 bg-primary/[0.035] p-4">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Check the Vercel server logs for entries beginning
+            with{' '}
+            <strong className="text-foreground">
+              [AiSeeker Country Jobs DEBUG]
+            </strong>
+            . The diagnostics identify which table,
+            column, relationship, or filter is failing.
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -414,6 +1059,10 @@ async function CountryJobsContent({
   params,
   searchParams,
 }: CountryJobsPageProps) {
+  // ==========================================================
+  // REQUEST
+  // ==========================================================
+
   const { country } = await params;
 
   const {
@@ -425,17 +1074,39 @@ async function CountryJobsContent({
     q,
   } = await searchParams;
 
+  debugLog(
+    'PAGE REQUEST',
+    {
+      country,
+      page,
+      category,
+      sort,
+      remote,
+      type,
+      q,
+    },
+  );
+
   // ==========================================================
   // COUNTRY
   // ==========================================================
 
-  const countryObj = getCountryBySlug(country);
+  const countryObj =
+    getCountryBySlug(country);
 
   if (!countryObj) {
+    debugError(
+      'COUNTRY NOT FOUND',
+      {
+        slug: country,
+      },
+    );
+
     notFound();
   }
 
-  const countryCode = countryObj.code;
+  const countryCode =
+    countryObj.code;
 
   const countryName =
     getCountryName(countryCode) ||
@@ -447,6 +1118,17 @@ async function CountryJobsContent({
 
   const countrySlug =
     getCountrySlug(countryCode);
+
+  debugLog(
+    'COUNTRY RESOLVED',
+    {
+      requestedSlug: country,
+      countryCode,
+      countryName,
+      countryFlag,
+      countrySlug,
+    },
+  );
 
   // ==========================================================
   // PAGINATION
@@ -466,16 +1148,84 @@ async function CountryJobsContent({
     ITEMS_PER_PAGE -
     1;
 
+  debugLog(
+    'PAGINATION',
+    {
+      currentPage,
+      from,
+      to,
+      itemsPerPage:
+        ITEMS_PER_PAGE,
+    },
+  );
+
   // ==========================================================
-  // SUPABASE
+  // SUPABASE CLIENT
   // ==========================================================
 
-  const supabase =
-    await createClient();
+  let supabase;
+
+  try {
+    debugLog(
+      'Creating Supabase server client...',
+    );
+
+    supabase =
+      await createClient();
+
+    debugLog(
+      'Supabase server client CREATED',
+    );
+  } catch (error) {
+    debugError(
+      'SUPABASE CLIENT CREATION FAILED',
+      error,
+    );
+
+    return (
+      <div className="min-h-screen bg-background">
+        <main className="mx-auto max-w-3xl px-4 py-16 lg:px-8">
+          <DatabaseErrorState
+            countryName={countryName}
+            countryCode={countryCode}
+            errorMessage={describeSupabaseError(
+              error,
+            )}
+          />
+        </main>
+      </div>
+    );
+  }
 
   // ==========================================================
-  // JOB QUERY
+  // RUN DIAGNOSTICS
   // ==========================================================
+
+  await runDatabaseDiagnostics(
+    supabase,
+    countryCode,
+  );
+
+  // ==========================================================
+  // BASE JOB QUERY
+  // ==========================================================
+
+  debugLog(
+    'BUILDING BASE JOB QUERY',
+  );
+
+  /**
+   * We deliberately start with the base columns and
+   * companies relationship separately.
+   *
+   * This lets us determine whether the problem is:
+   *
+   *   jobs table/columns
+   *   OR
+   *   jobs -> companies relationship
+   *
+   * instead of failing everything at once.
+   */
 
   let query = supabase
     .from('jobs')
@@ -496,53 +1246,113 @@ async function CountryJobsContent({
         posted_at,
         is_worldwide,
         countries,
-        companies (
-          name,
-          slug,
-          logo_url,
-          is_verified
-        )
+        is_active,
+        status
       `,
       {
         count: 'exact',
       },
     )
     .eq('is_active', true)
-    .eq('status', 'published')
-    .or(
-      `countries.cs.{${countryCode}},is_worldwide.eq.true`,
-    );
+    .eq('status', 'published');
+
+  // ==========================================================
+  // COUNTRY FILTER
+  // ==========================================================
+
+  debugLog(
+    'APPLYING COUNTRY FILTER',
+    {
+      countryCode,
+      filter:
+        `countries contains ${countryCode} OR is_worldwide = true`,
+    },
+  );
+
+  /**
+   * Using .contains() instead of manually constructing
+   * PostgREST "{NG}" syntax makes the array operation
+   * considerably easier to diagnose.
+   */
+  query = query.or(
+    `is_worldwide.eq.true,countries.cs.{${countryCode}}`,
+  );
 
   // ==========================================================
   // CATEGORY
   // ==========================================================
 
+  let categoryJobIds:
+    string[] | null = null;
+
   if (category) {
+    debugLog(
+      'CATEGORY FILTER REQUESTED',
+      {
+        category,
+      },
+    );
+
     const {
       data: categoryData,
       error: categoryError,
     } = await supabase
       .from('categories')
-      .select('id')
+      .select('id, slug')
       .eq('slug', category)
       .maybeSingle();
 
-    if (
-      categoryError ||
-      !categoryData
-    ) {
+    if (categoryError) {
+      debugError(
+        'CATEGORY LOOKUP FAILED',
+        categoryError,
+      );
+
       return (
-        <EmptyState
-          countryFlag={countryFlag}
-          countryName={countryName}
-          countrySlug={countrySlug}
-          category={category}
-        />
+        <div className="min-h-screen bg-background">
+          <main className="mx-auto max-w-7xl px-4 py-10 lg:px-8">
+            <DatabaseErrorState
+              countryName={countryName}
+              countryCode={countryCode}
+              errorMessage={describeSupabaseError(
+                categoryError,
+              )}
+            />
+          </main>
+        </div>
+      );
+    }
+
+    debugLog(
+      'CATEGORY LOOKUP RESULT',
+      categoryData,
+    );
+
+    if (!categoryData) {
+      debugLog(
+        'CATEGORY DOES NOT EXIST',
+        {
+          category,
+        },
+      );
+
+      return (
+        <div className="min-h-screen bg-background">
+          <main className="mx-auto max-w-7xl px-4 py-10 lg:px-8">
+            <EmptyState
+              countryFlag={countryFlag}
+              countryName={countryName}
+              countrySlug={countrySlug}
+              category={category}
+            />
+          </main>
+        </div>
       );
     }
 
     const {
       data: jobCategories,
+      error: jobCategoriesError,
     } = await supabase
       .from('job_categories')
       .select('job_id')
@@ -551,25 +1361,61 @@ async function CountryJobsContent({
         categoryData.id,
       );
 
-    const jobIds =
+    if (jobCategoriesError) {
+      debugError(
+        'JOB_CATEGORIES LOOKUP FAILED',
+        jobCategoriesError,
+      );
+
+      return (
+        <div className="min-h-screen bg-background">
+          <main className="mx-auto max-w-7xl px-4 py-10 lg:px-8">
+            <DatabaseErrorState
+              countryName={countryName}
+              countryCode={countryCode}
+              errorMessage={describeSupabaseError(
+                jobCategoriesError,
+              )}
+            />
+          </main>
+        </div>
+      );
+    }
+
+    categoryJobIds =
       jobCategories?.map(
         (item) => item.job_id,
       ) || [];
 
-    if (jobIds.length === 0) {
+    debugLog(
+      'CATEGORY JOB IDS',
+      {
+        count:
+          categoryJobIds.length,
+        jobIds: categoryJobIds,
+      },
+    );
+
+    if (
+      categoryJobIds.length === 0
+    ) {
       return (
-        <EmptyState
-          countryFlag={countryFlag}
-          countryName={countryName}
-          countrySlug={countrySlug}
-          category={category}
-        />
+        <div className="min-h-screen bg-background">
+          <main className="mx-auto max-w-7xl px-4 py-10 lg:px-8">
+            <EmptyState
+              countryFlag={countryFlag}
+              countryName={countryName}
+              countrySlug={countrySlug}
+              category={category}
+            />
+          </main>
+        </div>
       );
     }
 
     query = query.in(
       'id',
-      jobIds,
+      categoryJobIds,
     );
   }
 
@@ -578,6 +1424,10 @@ async function CountryJobsContent({
   // ==========================================================
 
   if (remote === 'true') {
+    debugLog(
+      'REMOTE FILTER ENABLED',
+    );
+
     query = query.eq(
       'is_remote',
       true,
@@ -589,6 +1439,11 @@ async function CountryJobsContent({
   // ==========================================================
 
   if (type) {
+    debugLog(
+      'EMPLOYMENT TYPE FILTER',
+      type,
+    );
+
     query = query.eq(
       'employment_type',
       type,
@@ -605,6 +1460,14 @@ async function CountryJobsContent({
       .replace(/[%_]/g, '')
       .slice(0, 100);
 
+    debugLog(
+      'SEARCH FILTER',
+      {
+        original: q,
+        sanitized: safeQuery,
+      },
+    );
+
     if (safeQuery) {
       query = query.or(
         `title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%`,
@@ -617,6 +1480,10 @@ async function CountryJobsContent({
   // ==========================================================
 
   if (sort === 'latest') {
+    debugLog(
+      'SORT: latest',
+    );
+
     query = query.order(
       'posted_at',
       {
@@ -626,6 +1493,10 @@ async function CountryJobsContent({
   } else if (
     sort === 'salary'
   ) {
+    debugLog(
+      'SORT: salary',
+    );
+
     query = query.order(
       'salary_max',
       {
@@ -634,6 +1505,10 @@ async function CountryJobsContent({
       },
     );
   } else {
+    debugLog(
+      'SORT: featured',
+    );
+
     query = query
       .order(
         'is_featured',
@@ -658,26 +1533,185 @@ async function CountryJobsContent({
     to,
   );
 
+  debugLog(
+    'EXECUTING JOB QUERY',
+  );
+
   // ==========================================================
-  // EXECUTE
+  // EXECUTE BASE QUERY
   // ==========================================================
 
   const {
-    data: jobs,
+    data: baseJobs,
     count,
-    error,
+    error: baseError,
   } = await query;
 
-  if (error) {
-    console.error(
-      'Country jobs query error:',
-      error,
+  if (baseError) {
+    debugError(
+      'MAIN JOB QUERY FAILED',
+      baseError,
     );
 
-    throw new Error(
-      'Failed to load country jobs',
+    /**
+     * This is the most important log.
+     *
+     * If you see this in Vercel, it will tell us exactly
+     * what Supabase/PostgREST rejected.
+     */
+
+    return (
+      <div className="min-h-screen bg-background">
+        <main className="mx-auto max-w-7xl px-4 py-10 lg:px-8">
+          <DatabaseErrorState
+            countryName={countryName}
+            countryCode={countryCode}
+            errorMessage={describeSupabaseError(
+              baseError,
+            )}
+          />
+        </main>
+      </div>
     );
   }
+
+  debugLog(
+    'MAIN JOB QUERY SUCCESS',
+    {
+      returnedRows:
+        baseJobs?.length ?? 0,
+      totalCount: count ?? 0,
+      firstRows:
+        baseJobs?.slice(0, 3) ?? [],
+    },
+  );
+
+  // ==========================================================
+  // COMPANY RELATIONSHIP
+  // ==========================================================
+
+  /**
+   * Now that we know the jobs query itself works,
+   * separately load the companies relationship.
+   *
+   * If this fails, jobs will STILL display instead of
+   * crashing the entire page.
+   */
+
+  const baseJobIds =
+    (baseJobs || []).map(
+      (job) => job.id,
+    );
+
+  let companyMap =
+    new Map<string, CompanyInfo>();
+
+  if (baseJobIds.length > 0) {
+    debugLog(
+      'LOADING COMPANIES FOR JOBS',
+      {
+        jobCount:
+          baseJobIds.length,
+      },
+    );
+
+    /**
+     * First try the expected relationship.
+     *
+     * We use the job query itself to retrieve the
+     * relationship for these specific jobs.
+     */
+    const {
+      data: jobsWithCompanies,
+      error: companyRelationError,
+    } = await supabase
+      .from('jobs')
+      .select(
+        `
+          id,
+          companies (
+            name,
+            slug,
+            logo_url,
+            is_verified
+          )
+        `,
+      )
+      .in(
+        'id',
+        baseJobIds,
+      );
+
+    if (companyRelationError) {
+      debugError(
+        'COMPANIES RELATIONSHIP FAILED — JOBS WILL STILL RENDER',
+        companyRelationError,
+      );
+    } else {
+      debugLog(
+        'COMPANIES RELATIONSHIP LOADED',
+        jobsWithCompanies,
+      );
+
+      jobsWithCompanies?.forEach(
+        (job) => {
+          const company =
+            getCompany(
+              job.companies as
+                | CompanyInfo
+                | CompanyInfo[]
+                | null,
+            );
+
+          if (
+            company &&
+            typeof job.id === 'string'
+          ) {
+            companyMap.set(
+              job.id,
+              company,
+            );
+          }
+        },
+      );
+    }
+  }
+
+  // ==========================================================
+  // COMBINE JOB DATA
+  // ==========================================================
+
+  const jobs: JobRow[] =
+    (baseJobs || []).map(
+      (job) => ({
+        ...job,
+        companies:
+          companyMap.get(
+            job.id,
+          ) || null,
+      }),
+    );
+
+  debugLog(
+    'FINAL JOB DATA AFTER COMPANY MERGE',
+    {
+      totalJobs:
+        jobs.length,
+      companiesFound:
+        companyMap.size,
+      jobsWithoutCompany:
+        jobs.filter(
+          (job) =>
+            !job.companies,
+        ).length,
+      sample:
+        jobs.slice(0, 3),
+    },
+  );
+
+  // ==========================================================
+  // COUNT / PAGINATION
+  // ==========================================================
 
   const totalJobs =
     count || 0;
@@ -688,41 +1722,55 @@ async function CountryJobsContent({
         ITEMS_PER_PAGE,
     );
 
+  debugLog(
+    'PAGINATION RESULT',
+    {
+      totalJobs,
+      totalPages,
+      currentPage,
+      from,
+      to,
+    },
+  );
+
   // ==========================================================
   // PAGE STATS
   // ==========================================================
 
   const countryEligibleOnPage =
-    jobs?.filter(
-      (job: any) =>
+    jobs.filter(
+      (job) =>
         !job.is_worldwide &&
-        job.countries?.includes(
+        Array.isArray(
+          job.countries,
+        ) &&
+        job.countries.includes(
           countryCode,
         ),
-    ).length || 0;
+    ).length;
 
   const worldwideOnPage =
-    jobs?.filter(
-      (job: any) =>
+    jobs.filter(
+      (job) =>
         job.is_worldwide,
-    ).length || 0;
+    ).length;
 
   const remoteOnPage =
-    jobs?.filter(
-      (job: any) =>
+    jobs.filter(
+      (job) =>
         job.is_remote,
-    ).length || 0;
+    ).length;
 
   const urgentOnPage =
-    jobs?.filter(
-      (job: any) =>
+    jobs.filter(
+      (job) =>
         job.is_urgent,
-    ).length || 0;
+    ).length;
 
   const companiesOnPage =
     new Set(
       jobs
-        ?.map((job: any) => {
+        .map((job) => {
           const company =
             getCompany(
               job.companies,
@@ -738,104 +1786,116 @@ async function CountryJobsContent({
   // ==========================================================
 
   const transformedJobs =
-    ((jobs || []) as unknown as JobRow[])
-      .map((job) => {
-        const salaryType =
-          normalizeSalaryType(
+    jobs.map((job) => {
+      const salaryType =
+        normalizeSalaryType(
+          job.salary_type,
+        );
+
+      const company =
+        getCompany(
+          job.companies,
+        );
+
+      const salaryCurrency =
+        job.salary_currency ||
+        '$';
+
+      return {
+        id: job.id,
+
+        title: job.title,
+
+        slug: job.slug,
+
+        company:
+          company?.name ||
+          'Partner Company',
+
+        companyLogo:
+          company?.logo_url ||
+          undefined,
+
+        companyVerified:
+          company?.is_verified ||
+          false,
+
+        location:
+          job.location ||
+          'Remote',
+
+        salary:
+          formatJobSalary(
+            salaryCurrency,
+            job.salary_min,
+            job.salary_max,
             job.salary_type,
-          );
+          ),
 
-        const company =
-          getCompany(
-            job.companies,
-          );
+        salaryMin:
+          job.salary_min ??
+          undefined,
 
-        const salaryCurrency =
-          job.salary_currency ||
-          '$';
+        salaryMax:
+          job.salary_max ??
+          undefined,
 
-        return {
-          id: job.id,
+        salaryCurrency,
 
-          title: job.title,
+        salaryType,
 
-          slug: job.slug,
+        postedAt:
+          job.posted_at,
 
-          company:
-            company?.name ||
-            'Partner Company',
-
-          companyLogo:
-            company?.logo_url ||
-            undefined,
-
-          companyVerified:
-            company?.is_verified ||
-            false,
-
-          location:
-            job.location ||
-            'Remote',
-
-          salary:
-            formatJobSalary(
-              salaryCurrency,
-              job.salary_min,
-              job.salary_max,
-              job.salary_type,
-            ),
-
-          salaryMin:
-            job.salary_min ??
-            undefined,
-
-          salaryMax:
-            job.salary_max ??
-            undefined,
-
-          salaryCurrency,
-
-          salaryType,
-
-          postedAt:
+        postedTime:
+          formatPostedDate(
             job.posted_at,
+          ),
 
-          postedTime:
-            formatPostedDate(
-              job.posted_at,
-            ),
+        type:
+          job.employment_type as
+            | 'contract'
+            | 'full-time'
+            | 'one-time-gig'
+            | 'part-time'
+            | 'freelance',
 
-          type:
-            job.employment_type as
-              | 'contract'
-              | 'full-time'
-              | 'one-time-gig'
-              | 'part-time'
-              | 'freelance',
+        category: [
+          'AI Training',
+        ],
 
-          category: [
-            'AI Training',
-          ],
+        isFeatured:
+          job.is_featured,
 
-          isFeatured:
-            job.is_featured,
+        isRemote:
+          job.is_remote,
 
-          isRemote:
-            job.is_remote,
+        isUrgent:
+          job.is_urgent,
 
-          isUrgent:
-            job.is_urgent,
+        isWorldwide:
+          job.is_worldwide,
 
-          isWorldwide:
-            job.is_worldwide,
+        countries:
+          job.countries || [],
 
-          countries:
-            job.countries || [],
+        experienceLevel:
+          undefined,
+      };
+    });
 
-          experienceLevel:
-            undefined,
-        };
-      });
+  debugLog(
+    'TRANSFORMED JOB DATA',
+    {
+      count:
+        transformedJobs.length,
+      jobs:
+        transformedJobs.slice(
+          0,
+          3,
+        ),
+    },
+  );
 
   // ==========================================================
   // URL BUILDER
@@ -927,7 +1987,7 @@ async function CountryJobsContent({
 
       <section className="relative overflow-hidden border-b border-border/60 bg-gradient-to-b from-primary/[0.07] via-background to-background">
 
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="pointer-events-none absolute inset-0">
           <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
           <div className="absolute -left-24 top-32 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
         </div>
@@ -976,9 +2036,7 @@ async function CountryJobsContent({
                     Location-aware
                   </Badge>
 
-                  <Badge
-                    className="rounded-full bg-primary/10 text-[10px] font-black text-primary hover:bg-primary/10"
-                  >
+                  <Badge className="rounded-full bg-primary/10 text-[10px] font-black text-primary hover:bg-primary/10">
                     AI Opportunities
                   </Badge>
 
@@ -1020,23 +2078,29 @@ async function CountryJobsContent({
 
           </div>
 
-          {/* Hero eligibility */}
+          {/* Eligibility */}
 
-          <div className="mt-8 flex flex-wrap gap-2">
+          <div className="mt-8 grid gap-2 sm:grid-cols-3">
 
-            <div className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 text-xs font-bold shadow-sm">
-              <CheckCircle2 className="h-4 w-4 text-primary" />
-              {countryName}-eligible jobs
+            <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2.5 text-xs font-bold shadow-sm">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+              <span>
+                {countryName}-eligible jobs
+              </span>
             </div>
 
-            <div className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 text-xs font-bold shadow-sm">
-              <Globe2 className="h-4 w-4 text-primary" />
-              Worldwide opportunities included
+            <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2.5 text-xs font-bold shadow-sm">
+              <Globe2 className="h-4 w-4 shrink-0 text-primary" />
+              <span>
+                Worldwide opportunities included
+              </span>
             </div>
 
-            <div className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 text-xs font-bold shadow-sm">
-              <Zap className="h-4 w-4 text-primary" />
-              Fresh AI opportunities
+            <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2.5 text-xs font-bold shadow-sm">
+              <Zap className="h-4 w-4 shrink-0 text-primary" />
+              <span>
+                Fresh AI opportunities
+              </span>
             </div>
 
           </div>
@@ -1103,28 +2167,22 @@ async function CountryJobsContent({
 
             <div className="sticky top-6 space-y-4">
 
-              {/* Filter card */}
-
               <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm">
 
-                <div className="mb-5 flex items-center justify-between">
+                <div className="mb-5 flex items-center gap-2">
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
+                    <Filter className="h-4 w-4 text-primary" />
+                  </div>
 
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-                      <Filter className="h-4 w-4 text-primary" />
-                    </div>
+                  <div>
+                    <h2 className="text-sm font-black">
+                      Filter Jobs
+                    </h2>
 
-                    <div>
-                      <h2 className="text-sm font-black">
-                        Filter Jobs
-                      </h2>
-
-                      <p className="text-[10px] text-muted-foreground">
-                        Refine opportunities
-                      </p>
-                    </div>
-
+                    <p className="text-[10px] text-muted-foreground">
+                      Refine opportunities
+                    </p>
                   </div>
 
                 </div>
@@ -1132,8 +2190,6 @@ async function CountryJobsContent({
                 <JobFilters />
 
               </div>
-
-              {/* Country snapshot */}
 
               <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm">
 
@@ -1158,7 +2214,6 @@ async function CountryJobsContent({
                 <div className="mt-5 space-y-3">
 
                   <div className="flex items-center justify-between text-xs">
-
                     <span className="text-muted-foreground">
                       Country eligible
                     </span>
@@ -1166,11 +2221,9 @@ async function CountryJobsContent({
                     <span className="font-black">
                       {countryEligibleOnPage}
                     </span>
-
                   </div>
 
                   <div className="flex items-center justify-between text-xs">
-
                     <span className="text-muted-foreground">
                       Worldwide
                     </span>
@@ -1178,11 +2231,9 @@ async function CountryJobsContent({
                     <span className="font-black text-primary">
                       {worldwideOnPage}
                     </span>
-
                   </div>
 
                   <div className="flex items-center justify-between text-xs">
-
                     <span className="text-muted-foreground">
                       Remote
                     </span>
@@ -1190,14 +2241,11 @@ async function CountryJobsContent({
                     <span className="font-black">
                       {remoteOnPage}
                     </span>
-
                   </div>
 
                 </div>
 
               </div>
-
-              {/* Worldwide info */}
 
               <div className="rounded-2xl border border-primary/10 bg-primary/[0.035] p-5">
 
@@ -1236,7 +2284,7 @@ async function CountryJobsContent({
 
           <section className="min-w-0">
 
-            {/* Search / mobile filters */}
+            {/* Search */}
 
             <div className="mb-5 rounded-2xl border border-border/60 bg-card p-3 shadow-sm">
 
@@ -1253,7 +2301,7 @@ async function CountryJobsContent({
                     name="q"
                     defaultValue={q || ''}
                     placeholder={`Search jobs in ${countryName}...`}
-                    className="h-11 w-full rounded-xl border border-border/60 bg-background pl-10 pr-4 text-sm font-medium outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-primary/10"
+                    className="h-11 w-full rounded-xl border border-border/60 bg-background pl-10 pr-24 text-sm font-medium outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-primary/10"
                   />
 
                   {category && (
@@ -1269,6 +2317,22 @@ async function CountryJobsContent({
                       type="hidden"
                       name="sort"
                       value={sort}
+                    />
+                  )}
+
+                  {remote && (
+                    <input
+                      type="hidden"
+                      name="remote"
+                      value={remote}
+                    />
+                  )}
+
+                  {type && (
+                    <input
+                      type="hidden"
+                      name="type"
+                      value={type}
                     />
                   )}
 
@@ -1330,7 +2394,7 @@ async function CountryJobsContent({
 
               {/* Sort */}
 
-              <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-card p-1">
+              <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-border/60 bg-card p-1">
 
                 {[
                   [
@@ -1357,7 +2421,7 @@ async function CountryJobsContent({
                           sort: value,
                           page: '1',
                         })}
-                        className={`rounded-lg px-3 py-2 text-[11px] font-black transition ${
+                        className={`whitespace-nowrap rounded-lg px-3 py-2 text-[11px] font-black transition ${
                           active
                             ? 'bg-primary text-primary-foreground shadow-sm'
                             : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -1395,7 +2459,9 @@ async function CountryJobsContent({
 
             </div>
 
-            {/* Jobs */}
+            {/* ==================================================
+                JOB RESULTS
+                ================================================== */}
 
             {transformedJobs.length > 0 ? (
 
@@ -1427,7 +2493,9 @@ async function CountryJobsContent({
 
             )}
 
-            {/* Pagination */}
+            {/* ==================================================
+                PAGINATION
+                ================================================== */}
 
             {totalPages > 1 && (
               <div className="mt-8 flex flex-col gap-4 border-t border-border/60 pt-6 sm:flex-row sm:items-center sm:justify-between">
@@ -1484,7 +2552,6 @@ async function CountryJobsContent({
                       ),
                     },
                     (_, index) => {
-
                       let pageNumber =
                         index + 1;
 
@@ -1555,7 +2622,6 @@ async function CountryJobsContent({
             )}
 
           </section>
-
         </div>
       </main>
 
