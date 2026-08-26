@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -182,7 +181,7 @@ export const MobileNav = ({ isOpen, onClose }: MobileNavProps) => {
           </Link>
 
           <div className="flex items-center gap-2">
-            <ThemeToggle />
+            {/* ❌ REMOVED: ThemeToggle */}
             <Button
               variant="ghost"
               size="icon"
