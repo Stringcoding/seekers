@@ -1029,16 +1029,15 @@ const transformedCourses: Course[] =
                   </Button>
                 </Link>
 
-                <Link href={`/academy/practice/${courses[0]?.slug || ''}`}>
-                  <Button
-                    variant="outline"
-                    className="gap-2 rounded-xl"
-                    disabled={courses.length === 0}
-                  >
-                    <Brain className="h-4 w-4" />
-                    Practice
-                  </Button>
-                </Link>
+                <Link href="/academy/practice">
+  <Button
+    variant="outline"
+    className="gap-2 rounded-xl"
+  >
+    <Brain className="h-4 w-4" />
+    Practice
+  </Button>
+</Link>
 
                 <Link href="/academy/assessments">
                   <Button className="gap-2 rounded-xl shadow-lg shadow-primary/20">
