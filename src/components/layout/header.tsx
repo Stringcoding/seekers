@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -106,7 +105,6 @@ export const Header = () => {
       description: 'Guides & prompt training courses',
       badge: 'Free'
     },
-    // 🔥 ADD SUBSCRIPTIONS - AFTER ACADEMY
     {
       href: '/academy/subscriptions',
       label: 'Subscriptions',
@@ -235,7 +233,7 @@ export const Header = () => {
                 <CountrySelector />
               </div>
 
-              <ThemeToggle />
+              {/* ❌ REMOVED: ThemeToggle */}
 
               <div className="hidden md:flex items-center gap-2.5 pl-3 border-l border-white/10 dark:border-white/5">
                 {loading ? (
