@@ -81,30 +81,7 @@ const ACADEMY_NAV_ITEMS: NavItem[] = [
     href: '/dashboard/academy',
     icon: <LayoutDashboard className="h-4 w-4" />,
   },
-  {
-    label: 'My Courses',
-    href: '/dashboard/academy/courses',
-    icon: <BookOpen className="h-4 w-4" />,
-    badge: 'Active',
-    badgeColor: 'primary',
-    children: [
-      {
-        label: 'All Courses',
-        href: '/dashboard/academy/courses',
-        icon: <BookOpen className="h-3.5 w-3.5" />,
-      },
-      {
-        label: 'In Progress',
-        href: '/dashboard/academy/courses?status=active',
-        icon: <Clock className="h-3.5 w-3.5" />,
-      },
-      {
-        label: 'Completed',
-        href: '/dashboard/academy/courses?status=completed',
-        icon: <CheckCircle2 className="h-3.5 w-3.5" />,
-      },
-    ],
-  },
+  
   {
     label: 'My Assessments',
     href: '/dashboard/academy/assessments',
