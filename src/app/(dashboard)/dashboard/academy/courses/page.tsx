@@ -90,8 +90,8 @@ interface Result {
       assessment_type: string;
       question_count: number;
       duration_minutes: number;
-    };
-  };
+    } | null;
+  } | null;
 
   academy_credentials?: {
     id: string;
@@ -272,7 +272,7 @@ function ResultsContent() {
   const fetchedRef = useRef(false);
 
   // ============================================================
-  // FETCH RESULT - FIXED
+  // FETCH RESULT - ✅ FIXED
   // ============================================================
 
   const fetchResult = useCallback(async () => {
@@ -281,8 +281,8 @@ function ResultsContent() {
     setIsLoading(true);
 
     try {
-      // ✅ FIXED: Correct relationship path for academy_exams
-      const { data, error } = await supabase
+      // ✅ STEP 1: Get result with attempt info
+      const { data: resultData, error: resultError } = await supabase
         .from('academy_assessment_results')
         .select(`
           *,
@@ -291,69 +291,93 @@ function ResultsContent() {
             attempt_number,
             started_at,
             submitted_at,
-            academy_exams!exam_id (
-              id,
-              title,
-              slug,
-              description,
-              passing_percentage,
-              assessment_type,
-              question_count,
-              duration_minutes
-            )
-          ),
-          academy_credentials (
-            id,
-            credential_number,
-            title,
-            issued_at,
-            status
+            exam_id
           )
         `)
         .eq('id', resultId)
         .eq('user_id', user.id)
         .single();
 
-      if (error || !data) {
+      if (resultError || !resultData) {
+        console.error('Result error:', resultError);
         addError('Result not found.');
         router.push('/dashboard/academy');
         return;
       }
 
-      setResult(data);
+      // ✅ STEP 2: Fetch exam data separately
+      const examId = resultData.exam_id;
+      const { data: examData, error: examError } = await supabase
+        .from('academy_exams')
+        .select(`
+          id,
+          title,
+          slug,
+          description,
+          passing_percentage,
+          assessment_type,
+          question_count,
+          duration_minutes
+        `)
+        .eq('id', examId)
+        .single();
 
-      if (
-        data.skill_scores &&
-        typeof data.skill_scores === 'object'
-      ) {
-        const parsedSkills = Object.entries(
-          data.skill_scores,
-        ).map(([name, value]) => {
-          const score =
-            typeof value === 'number' ? value : 0;
+      if (examError) {
+        console.error('Exam error:', examError);
+      }
 
+      // ✅ STEP 3: Fetch credentials separately
+      const { data: credentialData, error: credentialError } = await supabase
+        .from('academy_credentials')
+        .select(`
+          id,
+          credential_number,
+          title,
+          issued_at,
+          status
+        `)
+        .eq('user_id', user.id)
+        .eq('exam_id', examId)
+        .maybeSingle();
+
+      if (credentialError) {
+        console.error('Credential error:', credentialError);
+      }
+
+      // ✅ STEP 4: Combine data
+      const combinedData: Result = {
+        ...resultData,
+        academy_exam_attempts: resultData.academy_exam_attempts
+          ? {
+              ...resultData.academy_exam_attempts,
+              academy_exams: examData || null,
+            }
+          : null,
+        academy_credentials: credentialData ? [credentialData] : [],
+      };
+
+      setResult(combinedData);
+
+      // ✅ STEP 5: Parse skills
+      if (combinedData.skill_scores && typeof combinedData.skill_scores === 'object') {
+        const parsedSkills = Object.entries(combinedData.skill_scores).map(([name, value]) => {
+          const score = typeof value === 'number' ? value : 0;
           return {
             name,
             score,
             level: getSkillLevel(score),
           };
         });
-
         setSkills(parsedSkills);
       }
+
     } catch (error) {
       console.error('Error loading assessment result:', error);
       addError('Failed to load assessment result.');
     } finally {
       setIsLoading(false);
     }
-  }, [
-    resultId,
-    user,
-    supabase,
-    addError,
-    router,
-  ]);
+  }, [resultId, user, supabase, addError, router]);
 
   useEffect(() => {
     if (!user || fetchedRef.current) return;
