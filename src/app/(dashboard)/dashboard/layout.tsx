@@ -27,135 +27,6 @@ import {
   Gem,
   Diamond,
   ArrowUpRight,
-
-  Printer,
-  Send,
-  Archive,
-  Undo2,
-  Redo2,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  Minimize2,
-  GripVertical,
-  GripHorizontal,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  AlignJustify,
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  List as ListIcon,
-  ListOrdered,
-  Quote,
-  Code as CodeIcon,
-  Link as LinkIcon,
-  Image as ImageIcon,
-  Video,
-  Music,
-  File,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  FilePlus,
-  FileMinus,
-  FileCheck,
-  FileX,
-  FileSearch,
-  FileText as FileTextIcon,
-  FileSpreadsheet,
-  Image as ImageIcon2,
-  Video as VideoIcon,
-  Music as MusicIcon,
-  FileArchive,
-  FileKey,
-  FileLock,
-  Undo2 as UndoIcon,
-  Redo2 as RedoIcon,
-  GripVertical as GripVerticalIcon,
-  GripHorizontal as GripHorizontalIcon,
-  HelpCircle,
-  XCircle,
-  Circle,
-  FilterX,
-  DollarSign as DollarSignIcon,
-  Shield,
-  Zap,
-  Flame,
-  Rocket,
-  Sparkles as SparklesIcon,
-  Wand2 as Wand2Icon,
-  Crown as CrownIcon,
-  Trophy as TrophyIcon,
-  Medal as MedalIcon,
-  Gem as GemIcon,
-  Diamond as DiamondIcon,
-  ArrowUpRight as ArrowUpRightIcon,
-  ArrowDownRight as ArrowDownRightIcon,
-  Activity as ActivityIcon,
-  Timer as TimerIcon,
-  MessageCircle as MessageCircleIcon,
-  Heart as HeartIcon,
-  Plus as PlusIcon,
-  Minus,
-  ChevronDown as ChevronDownIcon,
-  ChevronUp,
-  LayoutGrid,
-  Sparkle,
-  Wand2 as Wand2Icon2,
-  Settings as SettingsIcon,
-  Bookmark as BookmarkIcon,
-  Tag as TagIcon,
-  SortAsc as SortAscIcon,
-  SortDesc as SortDescIcon,
-  Columns as ColumnsIcon,
-  FileSpreadsheet as FileSpreadsheetIcon,
-  Printer as PrinterIcon,
-  Send as SendIcon,
-  Archive as ArchiveIcon,
-  Undo2 as Undo2Icon,
-  Redo2 as Redo2Icon,
-  ZoomIn as ZoomInIcon,
-  ZoomOut as ZoomOutIcon,
-  Maximize2 as Maximize2Icon,
-  Minimize2 as Minimize2Icon,
-  GripVertical as GripVerticalIcon2,
-  GripHorizontal as GripHorizontalIcon2,
-  AlignLeft as AlignLeftIcon,
-  AlignCenter as AlignCenterIcon,
-  AlignRight as AlignRightIcon,
-  AlignJustify as AlignJustifyIcon,
-  Bold as BoldIcon,
-  Italic as ItalicIcon,
-  Underline as UnderlineIcon,
-  Strikethrough as StrikethroughIcon,
-  List as ListIcon2,
-  ListOrdered as ListOrderedIcon,
-  Quote as QuoteIcon,
-  Code as CodeIcon2,
-  Link as LinkIcon2,
-  Image as ImageIcon3,
-  Video as VideoIcon2,
-  Music as MusicIcon2,
-  File as FileIcon,
-  Folder as FolderIcon,
-  FolderOpen as FolderOpenIcon,
-  FolderPlus as FolderPlusIcon,
-  FilePlus as FilePlusIcon,
-  FileMinus as FileMinusIcon,
-  FileCheck as FileCheckIcon,
-  FileX as FileXIcon,
-  FileSearch as FileSearchIcon,
-  FileText as FileTextIcon2,
-  FileSpreadsheet as FileSpreadsheetIcon2,
-  Image as ImageIcon4,
-  Video as VideoIcon3,
-  Music as MusicIcon3,
-  FileArchive as FileArchiveIcon,
-  FileKey as FileKeyIcon,
-  FileLock as FileLockIcon,
   Menu,
   X
 } from 'lucide-react';
@@ -186,13 +57,13 @@ import { createClient } from '@/lib/supabase/client';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
-// SUPABASE CLIENT - Stable reference outside component
+// SUPABASE CLIENT
 // =============================================
 
 const supabase = createClient();
 
 // =============================================
-// NAVIGATION CONFIGURATION
+// NAVIGATION CONFIGURATION - REMOVED Progress & Settings
 // =============================================
 
 interface NavItem {
@@ -268,16 +139,7 @@ const ACADEMY_NAV_ITEMS: NavItem[] = [
     badge: 'Certified',
     badgeColor: 'success',
   },
-  {
-    label: 'Progress',
-    href: '/dashboard/academy/progress',
-    icon: <TrendingUp className="h-4 w-4" />,
-  },
-  {
-    label: 'Settings',
-    href: '/dashboard/academy/settings',
-    icon: <Settings className="h-4 w-4" />,
-  },
+  // ❌ REMOVED: Progress & Settings
 ];
 
 // =============================================
@@ -336,30 +198,30 @@ function AcademySidebar({
 
   const getBadgeVariant = (color: NavItem['badgeColor']) => {
     switch (color) {
-      case 'primary': return 'bg-primary/10 text-primary border-primary/20';
-      case 'success': return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
-      case 'warning': return 'bg-amber-500/10 text-amber-500 border-amber-500/20';
-      case 'destructive': return 'bg-red-500/10 text-red-500 border-red-500/20';
-      default: return 'bg-muted text-muted-foreground border-border/20';
+      case 'primary': return 'bg-primary/15 text-primary border-primary/30';
+      case 'success': return 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30';
+      case 'warning': return 'bg-amber-500/15 text-amber-500 border-amber-500/30';
+      case 'destructive': return 'bg-red-500/15 text-red-500 border-red-500/30';
+      default: return 'bg-muted/50 text-muted-foreground border-border/30';
     }
   };
 
   return (
     <aside
       className={cn(
-        "flex flex-col h-full bg-card/60 backdrop-blur-2xl border-r border-border/40 transition-all duration-300 shadow-2xl lg:shadow-none",
+        "flex flex-col h-full bg-background/95 backdrop-blur-xl border-r border-border/40 shadow-xl",
         isCollapsed ? "w-16" : "w-64"
       )}
     >
       {/* Logo Section */}
-      <div className="p-4 border-b border-border/40 flex items-center justify-between">
+      <div className="p-4 border-b border-border/40 flex items-center justify-between bg-background/80">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="shrink-0 h-9 w-9 rounded-xl bg-linear-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/20">
+          <div className="shrink-0 h-9 w-9 rounded-xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/30">
             <GraduationCap className="h-4 w-4 text-white" />
           </div>
           {!isCollapsed && (
             <div className="flex flex-col">
-              <span className="font-extrabold text-sm tracking-tight">My Academy</span>
+              <span className="font-extrabold text-sm tracking-tight text-foreground">My Academy</span>
               <span className="text-[10px] text-muted-foreground font-medium">Learning Dashboard</span>
             </div>
           )}
@@ -388,8 +250,8 @@ function AcademySidebar({
       </div>
 
       {/* Navigation */}
-      <ScrollArea className="flex-1 px-3 py-4">
-        <div className="space-y-1.5">
+      <ScrollArea className="flex-1 px-3 py-4 bg-background/50">
+        <div className="space-y-1">
           {ACADEMY_NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
             const hasChildren = item.children && item.children.length > 0;
@@ -405,7 +267,7 @@ function AcademySidebar({
                         "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all group font-medium",
                         active
                           ? "bg-primary/10 text-primary border border-primary/20"
-                          : "text-muted-foreground hover:bg-card hover:text-foreground border border-transparent",
+                          : "text-foreground/70 hover:bg-accent/50 hover:text-foreground border border-transparent",
                         isCollapsed && "justify-center px-2"
                       )}
                     >
@@ -439,7 +301,7 @@ function AcademySidebar({
                               "flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all font-medium",
                               isActive(child.href)
                                 ? "bg-primary/10 text-primary font-semibold border border-primary/20 shadow-sm"
-                                : "text-muted-foreground hover:bg-card hover:text-foreground"
+                                : "text-foreground/60 hover:bg-accent/50 hover:text-foreground"
                             )}
                           >
                             {child.icon}
@@ -457,7 +319,7 @@ function AcademySidebar({
                       "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all group font-medium",
                       active
                         ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25 font-semibold"
-                        : "text-muted-foreground hover:bg-card hover:text-foreground border border-transparent",
+                        : "text-foreground/70 hover:bg-accent/50 hover:text-foreground border border-transparent",
                       isCollapsed && "justify-center px-2"
                     )}
                   >
@@ -486,7 +348,7 @@ function AcademySidebar({
       </ScrollArea>
 
       {/* Bottom - Quick Stats */}
-      <div className="p-3 border-t border-border/40 bg-card/40 backdrop-blur-xl">
+      <div className="p-3 border-t border-border/40 bg-background/80 backdrop-blur-xl">
         <div className="space-y-2">
           {!isCollapsed && (
             <div className="px-2">
@@ -524,7 +386,7 @@ function StatBadge({ icon, label, count, isCollapsed }: any) {
       {icon}
       {!isCollapsed && (
         <>
-          <span className="text-xs font-medium">{count}</span>
+          <span className="text-xs font-medium text-foreground">{count}</span>
           <span className="text-[9px] text-muted-foreground">{label}</span>
         </>
       )}
@@ -550,9 +412,7 @@ export default function DashboardAcademyLayout({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [stats, setStats] = useState({ courses: 0, certificates: 0 });
   
-  // Ref to track if stats have been fetched
   const statsFetched = useRef(false);
-  // Ref to track previous pathname for detecting route changes
   const prevPathnameRef = useRef<string | null>(null);
 
   // Fetch stats for sidebar
@@ -563,13 +423,11 @@ export default function DashboardAcademyLayout({
 
     const fetchStats = async () => {
       try {
-        // Get enrolled courses count
         const { count: courses } = await supabase
           .from('academy_course_enrollments')
           .select('*', { count: 'exact', head: true })
           .eq('user_id', user.id);
 
-        // Get certificates count
         const { count: certificates } = await supabase
           .from('academy_credentials')
           .select('*', { count: 'exact', head: true })
@@ -606,13 +464,11 @@ export default function DashboardAcademyLayout({
     }
   }, [user, authLoading, router, addError]);
 
-  // Close mobile menu on route change - using a clean approach with useEffect
+  // Close mobile menu on route change
   useEffect(() => {
-    // Only close if the menu is open and the pathname changed
     if (isMobileMenuOpen && prevPathnameRef.current !== null && prevPathnameRef.current !== pathname) {
       setIsMobileMenuOpen(false);
     }
-    // Update the previous pathname ref
     prevPathnameRef.current = pathname;
   }, [pathname, isMobileMenuOpen]);
 
@@ -624,7 +480,7 @@ export default function DashboardAcademyLayout({
           <div className="h-16 w-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center animate-pulse shadow-lg shadow-primary/20">
             <GraduationCap className="h-8 w-8 text-primary" />
           </div>
-          <p className="text-sm font-semibold tracking-wide">Loading Academy...</p>
+          <p className="text-sm font-semibold tracking-wide text-foreground">Loading Academy...</p>
         </div>
       </div>
     );
@@ -674,7 +530,7 @@ export default function DashboardAcademyLayout({
         isCollapsed ? "lg:ml-16" : "lg:ml-64"
       )}>
         {/* Header */}
-        <header className="sticky top-0 z-30 border-b border-border/40 bg-background/80 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-border/40 bg-background/95 backdrop-blur-xl">
           <div className="flex h-16 items-center justify-between px-4 sm:px-6">
             <div className="flex items-center gap-3">
               {/* Mobile Menu Toggle */}
@@ -684,17 +540,17 @@ export default function DashboardAcademyLayout({
                 className="lg:hidden h-9 w-9 rounded-xl hover:bg-primary/10 hover:text-primary transition-colors"
                 onClick={() => setIsMobileMenuOpen(true)}
               >
-                <Menu className="h-5 w-5" />
+                <Menu className="h-5 w-5 text-foreground" />
               </Button>
 
-              {/* Breadcrumbs */}
-              <div className="hidden sm:flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <Link href="/dashboard/academy" className="hover:text-primary transition-colors">
+              {/* Breadcrumbs - Fixed readability */}
+              <div className="hidden sm:flex items-center gap-2 text-sm font-medium">
+                <Link href="/dashboard/academy" className="text-muted-foreground hover:text-primary transition-colors">
                   Academy
                 </Link>
                 {breadcrumbs.map((crumb, index) => (
                   <div key={crumb.href} className="flex items-center gap-2">
-                    <ChevronRight className="h-4 w-4 text-muted-foreground/60" />
+                    <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
                     {index === breadcrumbs.length - 1 ? (
                       <span className="text-foreground font-semibold">
                         {crumb.label}
@@ -702,7 +558,7 @@ export default function DashboardAcademyLayout({
                     ) : (
                       <Link
                         href={crumb.href}
-                        className="hover:text-primary transition-colors"
+                        className="text-muted-foreground hover:text-primary transition-colors"
                       >
                         {crumb.label}
                       </Link>
@@ -713,21 +569,21 @@ export default function DashboardAcademyLayout({
             </div>
 
             <div className="flex items-center gap-3">
-              {/* Quick Stats */}
+              {/* Quick Stats - Fixed readability */}
               <div className="hidden md:flex items-center gap-3 text-xs">
-                <Badge variant="outline" className="gap-1.5">
-                  <BookOpen className="h-3 w-3" />
+                <Badge variant="outline" className="gap-1.5 text-foreground border-border/40 bg-background/60">
+                  <BookOpen className="h-3 w-3 text-primary" />
                   {stats.courses} Courses
                 </Badge>
-                <Badge variant="outline" className="gap-1.5">
-                  <Award className="h-3 w-3" />
+                <Badge variant="outline" className="gap-1.5 text-foreground border-border/40 bg-background/60">
+                  <Award className="h-3 w-3 text-primary" />
                   {stats.certificates} Certificates
                 </Badge>
               </div>
 
               {/* Back to Dashboard */}
               <Link href="/dashboard">
-                <Button variant="ghost" size="sm" className="gap-1.5 rounded-xl text-xs">
+                <Button variant="ghost" size="sm" className="gap-1.5 rounded-xl text-xs text-foreground hover:text-primary hover:bg-primary/10">
                   <LayoutDashboard className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Main</span>
                 </Button>
@@ -737,7 +593,7 @@ export default function DashboardAcademyLayout({
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 bg-background/40">
+        <main className="flex-1 bg-background/60">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 w-full animate-in fade-in-50 duration-300">
             <ErrorBoundary
               variant="hero"
