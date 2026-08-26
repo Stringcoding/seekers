@@ -453,7 +453,7 @@ function MyCourseDetailContent() {
   }, []);
 
   // ============================================================
-  // FETCH
+  // FETCH - ✅ FIXED: Simplified with separate queries
   // ============================================================
 
   const fetchCourseDetail = useCallback(async () => {
@@ -465,7 +465,7 @@ function MyCourseDetailContent() {
 
     try {
       // --------------------------------------------------------
-      // COURSE
+      // 1. COURSE
       // --------------------------------------------------------
 
       const {
@@ -484,11 +484,10 @@ function MyCourseDetailContent() {
       }
 
       if (!isMounted.current) return;
-
       setCourse(courseData);
 
       // --------------------------------------------------------
-      // ENROLLMENT
+      // 2. ENROLLMENT
       // --------------------------------------------------------
 
       const {
@@ -499,23 +498,21 @@ function MyCourseDetailContent() {
         .select('*')
         .eq('user_id', user.id)
         .eq('course_id', courseId)
-        .single();
+        .maybeSingle();
 
       if (enrollmentError || !enrollmentData) {
         addError(
           'You are not enrolled in this course',
         );
-
         router.push('/dashboard/academy/courses');
         return;
       }
 
       if (!isMounted.current) return;
-
       setEnrollment(enrollmentData);
 
       // --------------------------------------------------------
-      // PURCHASE
+      // 3. PURCHASE
       // --------------------------------------------------------
 
       const {
@@ -527,7 +524,7 @@ function MyCourseDetailContent() {
         .eq('user_id', user.id)
         .eq('product_id', courseId)
         .eq('status', 'completed')
-        .single();
+        .maybeSingle();
 
       if (
         !purchaseError &&
@@ -538,7 +535,7 @@ function MyCourseDetailContent() {
       }
 
       // --------------------------------------------------------
-      // MODULES + LESSONS + PROGRESS
+      // 4. MODULES + LESSONS
       // --------------------------------------------------------
 
       const {
@@ -564,7 +561,7 @@ function MyCourseDetailContent() {
         });
 
       if (modulesError) {
-        throw modulesError;
+        console.error('Modules error:', modulesError);
       }
 
       const processedModules: Module[] =
@@ -609,11 +606,10 @@ function MyCourseDetailContent() {
         });
 
       if (!isMounted.current) return;
-
       setModules(processedModules);
 
       // --------------------------------------------------------
-      // AUTO EXPAND FIRST INCOMPLETE MODULE
+      // 5. AUTO EXPAND FIRST INCOMPLETE MODULE
       // --------------------------------------------------------
 
       const firstIncompleteModule =
@@ -634,7 +630,7 @@ function MyCourseDetailContent() {
       }
 
       // --------------------------------------------------------
-      // ASSESSMENTS
+      // 6. ASSESSMENTS - ✅ FIXED: Simplified
       // --------------------------------------------------------
 
       const {
@@ -642,77 +638,79 @@ function MyCourseDetailContent() {
         error: assessmentsError,
       } = await supabase
         .from('academy_exams')
-        .select(`
-          *,
-          academy_exam_attempts!left (
-            id,
-            status,
-            academy_assessment_results!left (
-              percentage,
-              passed
-            )
-          )
-        `)
+        .select('*')
         .eq('course_id', courseId)
         .eq('status', 'published')
         .order('created_at', {
           ascending: false,
         });
 
-      if (
-        !assessmentsError &&
-        assessmentsData &&
-        isMounted.current
-      ) {
-        const processedAssessments: Assessment[] =
-          assessmentsData.map((exam: any) => {
-            const attempts =
-              exam.academy_exam_attempts ?? [];
+      if (assessmentsError) {
+        console.error('Assessments error:', assessmentsError);
+      }
 
-            const passedAttempt = attempts.find(
+      // ✅ Process assessments with attempts separately
+      let processedAssessments: Assessment[] = [];
+
+      if (assessmentsData && isMounted.current) {
+        for (const exam of assessmentsData) {
+          const { data: attemptsData } = await supabase
+            .from('academy_exam_attempts')
+            .select(`
+              id,
+              status,
+              academy_assessment_results!left (
+                percentage,
+                passed
+              )
+            `)
+            .eq('exam_id', exam.id)
+            .eq('user_id', user.id);
+
+          const attempts = attemptsData ?? [];
+
+          const passedAttempt = attempts.find(
+            (attempt: any) =>
+              attempt.academy_assessment_results?.[0]
+                ?.passed === true,
+          );
+
+          const bestScore = attempts
+            .filter(
               (attempt: any) =>
-                attempt.academy_assessment_results?.[0]
-                  ?.passed === true,
+                attempt.academy_assessment_results?.[0],
+            )
+            .reduce(
+              (
+                best: number | null,
+                attempt: any,
+              ) => {
+                const score =
+                  attempt
+                    .academy_assessment_results?.[0]
+                    ?.percentage ?? 0;
+
+                return best === null ||
+                  score > best
+                  ? score
+                  : best;
+              },
+              null,
             );
 
-            const bestScore = attempts
-              .filter(
-                (attempt: any) =>
-                  attempt.academy_assessment_results?.[0],
-              )
-              .reduce(
-                (
-                  best: number | null,
-                  attempt: any,
-                ) => {
-                  const score =
-                    attempt
-                      .academy_assessment_results?.[0]
-                      ?.percentage ?? 0;
-
-                  return best === null ||
-                    score > best
-                    ? score
-                    : best;
-                },
-                null,
-              );
-
-            return {
-              ...exam,
-              attempt_count: attempts.length,
-              passed: Boolean(passedAttempt),
-              best_score: bestScore,
-            };
+          processedAssessments.push({
+            ...exam,
+            attempt_count: attempts.length,
+            passed: Boolean(passedAttempt),
+            best_score: bestScore,
           });
+        }
 
-        setAssessments(
-          processedAssessments,
-        );
+        setAssessments(processedAssessments);
       }
 
       // --------------------------------------------------------
-      // STATS
+      // 7. STATS
       // --------------------------------------------------------
 
       const totalLessons =
@@ -771,16 +769,11 @@ function MyCourseDetailContent() {
         );
 
       const assessmentsCount =
-        assessmentsData?.length ?? 0;
+        processedAssessments?.length ?? 0;
 
       const assessmentsPassed =
-        assessmentsData?.filter(
-          (exam: any) =>
-            exam.academy_exam_attempts?.some(
-              (attempt: any) =>
-                attempt.academy_assessment_results?.[0]
-                  ?.passed === true,
-            ),
+        processedAssessments?.filter(
+          (exam) => exam.passed,
         ).length ?? 0;
 
       if (isMounted.current) {
