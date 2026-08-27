@@ -356,210 +356,211 @@ function AssessmentDetailContent() {
   // FETCH ASSESSMENT - ✅ FIXED: Removed aggregate functions
   // ============================================================
 
-  const fetchAssessment = useCallback(async () => {
-    if (!slug) return;
+const fetchAssessment = useCallback(async () => {
+  if (!slug) return;
 
-    setIsLoading(true);
+  setIsLoading(true);
 
-    console.group('🔎 [ASSESSMENT DETAIL] FETCH');
-    console.log('Searching assessment with slug:', slug);
+  console.group('🔎 [ASSESSMENT DETAIL] FETCH');
+  console.log('Searching assessment with slug:', slug);
 
-    try {
-      // ✅ STEP 1: Fetch the assessment WITHOUT aggregates
-      const {
-        data: assessmentData,
+  try {
+    // ✅ STEP 1: Fetch the assessment WITHOUT aggregates
+    const {
+      data: assessmentData,
+      error: assessmentError,
+    } = await supabase
+      .from('academy_exams')
+      .select(`
+        *,
+        academy_courses!left (
+          id,
+          title,
+          slug
+        )
+      `)
+      .eq('slug', slug)
+      .eq('status', 'published')
+      .single();
+
+    console.log('📦 Assessment data:', assessmentData);
+    console.log('❌ Assessment error:', assessmentError);
+
+    if (assessmentError || !assessmentData) {
+      console.error('🚨 [ASSESSMENT DETAIL] SUPABASE ERROR', {
+        slug,
         error: assessmentError,
-      } = await supabase
-        .from('academy_exams')
-        .select(`
-          *,
-          academy_courses!left (
-            id,
-            title,
-            slug
-          )
-        `)
-        .eq('slug', slug)
-        .eq('status', 'published')
-        .single();
-
-      console.log('📦 Assessment data:', assessmentData);
-      console.log('❌ Assessment error:', assessmentError);
-
-      if (assessmentError || !assessmentData) {
-        console.error('🚨 [ASSESSMENT DETAIL] SUPABASE ERROR', {
-          slug,
-          error: assessmentError,
-          code: assessmentError?.code,
-          message: assessmentError?.message,
-          details: assessmentError?.details,
-          hint: assessmentError?.hint,
-        });
-        console.groupEnd();
-        addError('Assessment not found');
-        router.push('/academy/assessments');
-        return;
-      }
-
-      console.log('✅ Assessment found:', assessmentData.title);
-
-      // ✅ STEP 2: Get attempt count
-      const { count: attemptCount, error: attemptCountError } = await supabase
-        .from('academy_exam_attempts')
-        .select('*', { count: 'exact', head: true })
-        .eq('exam_id', assessmentData.id);
-
-      if (attemptCountError) {
-        console.error('Attempt count error:', attemptCountError);
-      }
-
-      // ✅ STEP 3: Get results count
-      const { count: resultCount, error: resultCountError } = await supabase
-        .from('academy_assessment_results')
-        .select('*', { count: 'exact', head: true })
-        .eq('exam_id', assessmentData.id);
-
-      if (resultCountError) {
-        console.error('Result count error:', resultCountError);
-      }
-
-      // ✅ STEP 4: Get passed results count
-      const { count: passedCount, error: passedCountError } = await supabase
-        .from('academy_assessment_results')
-        .select('*', { count: 'exact', head: true })
-        .eq('exam_id', assessmentData.id)
-        .eq('passed', true);
-
-      if (passedCountError) {
-        console.error('Passed count error:', passedCountError);
-      }
-
-      // ✅ STEP 5: Get average score
-      const { data: resultsData, error: resultsError } = await supabase
-        .from('academy_assessment_results')
-        .select('percentage')
-        .eq('exam_id', assessmentData.id);
-
-      let avgScore = 0;
-      if (!resultsError && resultsData && resultsData.length > 0) {
-        const total = resultsData.reduce((sum: number, r: any) => sum + (r.percentage || 0), 0);
-        avgScore = Math.round(total / resultsData.length);
-      }
-
-      const transformed: Assessment = {
-        ...assessmentData,
-
-        attempt_count: attemptCount || 0,
-
-        completed_count: resultCount || 0,
-
-        pass_count: passedCount || 0,
-
-        avg_score: avgScore,
-
-        course_id: assessmentData.academy_courses?.id || null,
-        course_title: assessmentData.academy_courses?.title || null,
-        course_slug: assessmentData.academy_courses?.slug || null,
-      };
-
-      setAssessment(transformed);
-
-      console.log('✅ Transformed assessment:', transformed);
+        code: assessmentError?.code,
+        message: assessmentError?.message,
+        details: assessmentError?.details,
+        hint: assessmentError?.hint,
+      });
       console.groupEnd();
+      addError('Assessment not found');
+      router.push('/academy/assessments');
+      return;
+    }
 
-      // ✅ STEP 6: Fetch Rules
+    console.log('✅ Assessment found:', assessmentData.title);
+
+    // ✅ STEP 2: Get attempt count
+    const { count: attemptCount, error: attemptCountError } = await supabase
+      .from('academy_exam_attempts')
+      .select('*', { count: 'exact', head: true })
+      .eq('exam_id', assessmentData.id);
+
+    if (attemptCountError) {
+      console.error('Attempt count error:', attemptCountError);
+    }
+
+    // ✅ STEP 3: Get results count
+    const { count: resultCount, error: resultCountError } = await supabase
+      .from('academy_assessment_results')
+      .select('*', { count: 'exact', head: true })
+      .eq('exam_id', assessmentData.id);
+
+    if (resultCountError) {
+      console.error('Result count error:', resultCountError);
+    }
+
+    // ✅ STEP 4: Get passed results count
+    const { count: passedCount, error: passedCountError } = await supabase
+      .from('academy_assessment_results')
+      .select('*', { count: 'exact', head: true })
+      .eq('exam_id', assessmentData.id)
+      .eq('passed', true);
+
+    if (passedCountError) {
+      console.error('Passed count error:', passedCountError);
+    }
+
+    // ✅ STEP 5: Get average score
+    const { data: resultsData, error: resultsError } = await supabase
+      .from('academy_assessment_results')
+      .select('percentage')
+      .eq('exam_id', assessmentData.id);
+
+    let avgScore = 0;
+    if (!resultsError && resultsData && resultsData.length > 0) {
+      const total = resultsData.reduce((sum: number, r: any) => sum + (r.percentage || 0), 0);
+      avgScore = Math.round(total / resultsData.length);
+    }
+
+    // ✅ STEP 6: Transform the data
+    const transformed: Assessment = {
+      ...assessmentData,
+
+      attempt_count: attemptCount || 0,
+
+      completed_count: resultCount || 0,
+
+      pass_count: passedCount || 0,
+
+      avg_score: avgScore,
+
+      course_id: assessmentData.academy_courses?.id || null,
+      course_title: assessmentData.academy_courses?.title || null,
+      course_slug: assessmentData.academy_courses?.slug || null,
+    };
+
+    setAssessment(transformed);
+
+    console.log('✅ Transformed assessment:', transformed);
+    console.groupEnd();
+
+    // ✅ STEP 7: Fetch Rules
+    const {
+      data: rulesData,
+      error: rulesError,
+    } = await supabase
+      .from('academy_assessment_rules')
+      .select(`
+        *,
+        academy_skills!left (
+          name
+        )
+      `)
+      .eq('exam_id', assessmentData.id);
+
+    if (!rulesError && rulesData) {
+      setRules(
+        rulesData.map((rule: any) => ({
+          ...rule,
+          skill_name: rule.academy_skills?.name || null,
+        }))
+      );
+    }
+
+    // ✅ STEP 8: Fetch User Attempts
+    if (user) {
       const {
-        data: rulesData,
-        error: rulesError,
+        data: attemptsData,
+        error: attemptsError,
       } = await supabase
-        .from('academy_assessment_rules')
+        .from('academy_exam_attempts')
         .select(`
           *,
-          academy_skills!left (
-            name
+          academy_assessment_results!left (
+            percentage,
+            passed,
+            total_questions,
+            correct_answers,
+            incorrect_answers,
+            skipped_answers,
+            earned_points,
+            total_points
           )
         `)
-        .eq('exam_id', assessmentData.id);
+        .eq('user_id', user.id)
+        .eq('exam_id', assessmentData.id)
+        .order('created_at', {
+          ascending: false,
+        });
 
-      if (!rulesError && rulesData) {
-        setRules(
-          rulesData.map((rule: any) => ({
-            ...rule,
-            skill_name: rule.academy_skills?.name || null,
-          }))
+      if (!attemptsError && attemptsData) {
+        const formattedAttempts = attemptsData.map((attempt: any) => ({
+          ...attempt,
+          result: Array.isArray(attempt.academy_assessment_results)
+            ? attempt.academy_assessment_results[0] || null
+            : attempt.academy_assessment_results || null,
+        }));
+
+        setUserAttempts(formattedAttempts);
+
+        const active = formattedAttempts.find(
+          (attempt) => attempt.status === 'in_progress'
         );
-      }
 
-      // ✅ STEP 7: Fetch User Attempts
-      if (user) {
-        const {
-          data: attemptsData,
-          error: attemptsError,
-        } = await supabase
-          .from('academy_exam_attempts')
-          .select(`
-            *,
-            academy_assessment_results!left (
-              percentage,
-              passed,
-              total_questions,
-              correct_answers,
-              incorrect_answers,
-              skipped_answers,
-              earned_points,
-              total_points
-            )
-          `)
-          .eq('user_id', user.id)
-          .eq('exam_id', assessmentData.id)
-          .order('created_at', {
-            ascending: false,
-          });
+        if (active) {
+          setHasActiveAttempt(true);
+          setActiveAttemptId(active.id);
+        }
 
-        if (!attemptsError && attemptsData) {
-          const formattedAttempts = attemptsData.map((attempt: any) => ({
-            ...attempt,
-            result: Array.isArray(attempt.academy_assessment_results)
-              ? attempt.academy_assessment_results[0] || null
-              : attempt.academy_assessment_results || null,
-          }));
+        const completed = formattedAttempts.filter(
+          (attempt) => attempt.result && attempt.status === 'graded'
+        );
 
-          setUserAttempts(formattedAttempts);
-
-          const active = formattedAttempts.find(
-            (attempt) => attempt.status === 'in_progress'
+        if (completed.length > 0) {
+          const best = completed.reduce(
+            (currentBest: any, current: any) => {
+              const bestScore = currentBest.result?.percentage || 0;
+              const currentScore = current.result?.percentage || 0;
+              return currentScore > bestScore ? current : currentBest;
+            },
+            completed[0]
           );
 
-          if (active) {
-            setHasActiveAttempt(true);
-            setActiveAttemptId(active.id);
-          }
-
-          const completed = formattedAttempts.filter(
-            (attempt) => attempt.result && attempt.status === 'graded'
-          );
-
-          if (completed.length > 0) {
-            const best = completed.reduce(
-              (currentBest: any, current: any) => {
-                const bestScore = currentBest.result?.percentage || 0;
-                const currentScore = current.result?.percentage || 0;
-                return currentScore > bestScore ? current : currentBest;
-              },
-              completed[0]
-            );
-
-            setBestResult(best.result);
-          }
+          setBestResult(best.result);
         }
       }
-    } catch (error) {
-      console.error('Error fetching assessment:', error);
-      addError('Failed to load assessment');
-    } finally {
-      setIsLoading(false);
     }
-  }, [slug, supabase, addError, router, user]);
+  } catch (error) {
+    console.error('Error fetching assessment:', error);
+    addError('Failed to load assessment');
+  } finally {
+    setIsLoading(false);
+  }
+}, [slug, supabase, addError, router, user]);
 
   useEffect(() => {
     if (fetchedRef.current) return;
