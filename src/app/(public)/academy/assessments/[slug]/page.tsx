@@ -560,74 +560,74 @@ function AssessmentDetailContent() {
   }, [fetchAssessment]);
 
   // ============================================================
-  // START ASSESSMENT
+  // START ASSESSMENT - ✅ FIXED ROUTE
   // ============================================================
 
   const handleStartAssessment = async () => {
-  if (!user) {
-    addError('Please sign in to start this assessment');
-    router.push(`/sign-in?redirect=/academy/assessments/${slug}`);
-    return;
-  }
-
-  if (!assessment) return;
-
-  // Check max attempts
-  const completedAttempts = userAttempts.filter(
-    (attempt) => attempt.status === 'graded' || attempt.status === 'submitted'
-  );
-
-  if (completedAttempts.length >= assessment.max_attempts) {
-    addError(`You've reached the maximum of ${assessment.max_attempts} attempts`);
-    return;
-  }
-
-  // ✅ If there's an active attempt, route to it
-  if (hasActiveAttempt) {
-    router.push(`/academy/assessments/${slug}/attempt/${activeAttemptId}`);
-    return;
-  }
-
-  // ✅ Handle paid assessments - redirect to checkout
-  if (assessment.is_paid && assessment.price > 0) {
-    addSuccess('Redirecting to checkout...');
-    // TODO: Implement checkout flow
-    return;
-  }
-
-  setShowStartDialog(false);
-  setIsStarting(true);
-
-  try {
-    // ✅ Create new attempt via API
-    const response = await fetch('/api/academy/start-assessment', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        exam_id: assessment.id,
-        user_id: user.id,
-      }),
-    });
-
-    const result = await response.json();
-
-    if (!result.success) {
-      throw new Error(result.error || 'Failed to start assessment');
+    if (!user) {
+      addError('Please sign in to start this assessment');
+      router.push(`/sign-in?redirect=/academy/assessments/${slug}`);
+      return;
     }
 
-    addSuccess('Assessment started! Good luck! 🎯');
+    if (!assessment) return;
 
-    // ✅ Route to the attempt page using the correct pattern
-    router.push(`/academy/assessments/${slug}/attempt/${result.attempt_id}`);
-  } catch (error: any) {
-    console.error('Error starting assessment:', error);
-    addError(error.message || 'Failed to start assessment');
-  } finally {
-    setIsStarting(false);
-  }
-};
+    // Check max attempts
+    const completedAttempts = userAttempts.filter(
+      (attempt) => attempt.status === 'graded' || attempt.status === 'submitted'
+    );
+
+    if (completedAttempts.length >= assessment.max_attempts) {
+      addError(`You've reached the maximum of ${assessment.max_attempts} attempts`);
+      return;
+    }
+
+    // ✅ If there's an active attempt, route to it
+    if (hasActiveAttempt) {
+      router.push(`/academy/assessments/${slug}/attempt/${activeAttemptId}`);
+      return;
+    }
+
+    // ✅ Handle paid assessments - redirect to checkout
+    if (assessment.is_paid && assessment.price > 0) {
+      addSuccess('Redirecting to checkout...');
+      // TODO: Implement checkout flow
+      return;
+    }
+
+    setShowStartDialog(false);
+    setIsStarting(true);
+
+    try {
+      // ✅ Create new attempt via API
+      const response = await fetch('/api/academy/start-assessment', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          exam_id: assessment.id,
+          user_id: user.id,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to start assessment');
+      }
+
+      addSuccess('Assessment started! Good luck! 🎯');
+
+      // ✅ Route to the attempt page using the correct pattern
+      router.push(`/academy/assessments/${slug}/attempt/${result.attempt_id}`);
+    } catch (error: any) {
+      console.error('Error starting assessment:', error);
+      addError(error.message || 'Failed to start assessment');
+    } finally {
+      setIsStarting(false);
+    }
+  };
 
   // ============================================================
   // HELPERS
@@ -1179,6 +1179,7 @@ function AssessmentDetailContent() {
 
                   </div>
 
+                  {/* ✅ UPDATED BUTTON WITH CORRECT HANDLER */}
                   <Button
                     onClick={() => {
                       if (!user) {
