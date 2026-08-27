@@ -487,6 +487,18 @@ function AssessmentsContent() {
 
       setAssessments(transformed);
 
+      // ✅ DEBUG: Log database results
+      console.group('📚 [ASSESSMENTS LIST] DATABASE RESULTS');
+      console.log('Total assessments:', transformed.length);
+      transformed.forEach((assessment, index) => {
+        console.log(`Assessment #${index + 1}`, {
+          id: assessment.id,
+          title: assessment.title,
+          slug: assessment.slug,
+        });
+      });
+      console.groupEnd();
+
       setTotalCount(count || 0);
 
       setTotalPages(
@@ -770,10 +782,30 @@ function AssessmentsContent() {
     ).length;
 
   /* =========================================================
-     ACTIONS - ✅ FIXED: startAssessment uses slug
+     ACTIONS - ✅ FIXED: startAssessment uses slug with debug
   ========================================================= */
 
-  const startAssessment = (slug: string) => {
+  const handleStartAssessment = (slug: string) => {
+    console.group('🚀 [ASSESSMENT FLOW] START ASSESSMENT');
+    console.log('📌 Received slug:', slug);
+    console.log('📌 Slug type:', typeof slug);
+    console.log('📌 Current pathname:', window.location.pathname);
+    console.log('📌 Target URL:', `/academy/assessments/${slug}`);
+    console.log('📌 Full target URL:', `${window.location.origin}/academy/assessments/${slug}`);
+    console.trace('📍 handleStartAssessment called from');
+    console.groupEnd();
+
+    // Warning before navigation
+    console.warn(
+      '🚨🚨🚨 NAVIGATION ABOUT TO HAPPEN 🚨🚨🚨',
+      {
+        slug,
+        destination: `/academy/assessments/${slug}`,
+        currentUrl: window.location.href,
+        timestamp: new Date().toISOString(),
+      }
+    );
+
     router.push(`/academy/assessments/${slug}`);
   };
 
@@ -1257,7 +1289,7 @@ function AssessmentsContent() {
         </div>
 
         {/* ===================================================
-            CARDS - ✅ FIXED: onStart passes slug
+            CARDS - ✅ FIXED: onStart passes slug with debug
         =================================================== */}
 
         {assessments.length > 0 ? (
@@ -1284,7 +1316,7 @@ function AssessmentsContent() {
                       assessment.id
                     )}
                     onStart={
-                      startAssessment
+                      handleStartAssessment
                     }
                     onCopyLink={copyLink}
                     copiedId={copiedId}
@@ -1547,7 +1579,7 @@ function AcademyStat({
 }
 
 /* =========================================================
-   ASSESSMENT CARD - ✅ FIXED: onStart receives slug
+   ASSESSMENT CARD - ✅ FIXED: onStart receives slug with debug
 ========================================================= */
 
 function AssessmentCard({
@@ -1676,9 +1708,20 @@ function AssessmentCard({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {/* ✅ FIXED: Pass slug instead of id */}
+            {/* ✅ FIXED: Pass slug instead of id with debug */}
             <Button
-              onClick={() => onStart(assessment.slug)}
+              onClick={() => {
+                console.group('🖱️ [ASSESSMENT BUTTON] CLICKED');
+                console.log('📋 Assessment object:', assessment);
+                console.log('🆔 Assessment ID:', assessment.id);
+                console.log('📝 Assessment title:', assessment.title);
+                console.log('🔗 Assessment slug:', assessment.slug);
+                console.log('🌐 Expected URL:', `/academy/assessments/${assessment.slug}`);
+                console.trace('📍 Button click stack');
+                console.groupEnd();
+
+                onStart(assessment.slug);
+              }}
               className="h-10 rounded-xl gap-2"
             >
               {userPassed
@@ -1882,11 +1925,22 @@ function AssessmentCard({
           </div>
         )}
 
-        {/* Actions - ✅ FIXED: Pass slug instead of id */}
+        {/* Actions - ✅ FIXED: Pass slug instead of id with debug */}
 
         <div className="mt-5 flex gap-2">
           <Button
-            onClick={() => onStart(assessment.slug)}
+            onClick={() => {
+              console.group('🖱️ [ASSESSMENT BUTTON] CLICKED');
+              console.log('📋 Assessment object:', assessment);
+              console.log('🆔 Assessment ID:', assessment.id);
+              console.log('📝 Assessment title:', assessment.title);
+              console.log('🔗 Assessment slug:', assessment.slug);
+              console.log('🌐 Expected URL:', `/academy/assessments/${assessment.slug}`);
+              console.trace('📍 Button click stack');
+              console.groupEnd();
+
+              onStart(assessment.slug);
+            }}
             className={cn(
               'h-10 flex-1 rounded-xl gap-2 font-semibold',
               userPassed &&

@@ -312,6 +312,15 @@ function AssessmentDetailContent() {
 
   const slug = params?.slug as string;
 
+  // ✅ DEBUG: Log the route param immediately
+  console.group('📄 [ASSESSMENT DETAIL PAGE] LOADED');
+  console.log('🌐 Current URL:', window.location.href);
+  console.log('📍 Current pathname:', window.location.pathname);
+  console.log('🔗 Received route slug:', slug);
+  console.log('🔗 Route slug type:', typeof slug);
+  console.trace('📍 Assessment detail page render');
+  console.groupEnd();
+
   const [assessment, setAssessment] =
     useState<Assessment | null>(null);
 
@@ -345,13 +354,16 @@ function AssessmentDetailContent() {
   const fetchedRef = useRef(false);
 
   // ============================================================
-  // FETCH ASSESSMENT
+  // FETCH ASSESSMENT - ✅ WITH DEBUG LOGGING
   // ============================================================
 
   const fetchAssessment = useCallback(async () => {
     if (!slug) return;
 
     setIsLoading(true);
+
+    console.group('🔎 [ASSESSMENT DETAIL] FETCH');
+    console.log('Searching assessment with slug:', slug);
 
     try {
       const {
@@ -377,11 +389,26 @@ function AssessmentDetailContent() {
         .eq('status', 'published')
         .single();
 
+      console.log('📦 Supabase result:', assessmentData);
+      console.log('❌ Supabase error:', assessmentError);
+
       if (assessmentError || !assessmentData) {
+        console.error('🚨 [ASSESSMENT DETAIL] SUPABASE ERROR', {
+          slug,
+          error: assessmentError,
+          code: assessmentError?.code,
+          message: assessmentError?.message,
+          details: assessmentError?.details,
+          hint: assessmentError?.hint,
+        });
+        console.groupEnd();
         addError('Assessment not found');
         router.push('/academy/assessments');
         return;
       }
+
+      console.log('✅ Assessment found:', assessmentData.title);
+      console.groupEnd();
 
       const results =
         assessmentData.academy_assessment_results || [];
@@ -530,11 +557,7 @@ function AssessmentDetailContent() {
         }
       }
     } catch (error) {
-      console.error(
-        'Error fetching assessment:',
-        error
-      );
-
+      console.error('Error fetching assessment:', error);
       addError('Failed to load assessment');
     } finally {
       setIsLoading(false);
