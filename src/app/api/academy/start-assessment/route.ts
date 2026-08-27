@@ -27,31 +27,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if user has an active entitlement for this exam
-    const { data: entitlement, error: entitlementError } = await supabaseAdmin
-      .from('academy_entitlements')
-      .select('*')
-      .eq('user_id', user.id)
-      .eq('resource_type', 'exam')
-      .eq('resource_id', exam_id)
-      .eq('is_active', true)
-      .maybeSingle();
-
-    if (entitlementError || !entitlement) {
-      return NextResponse.json(
-        { error: 'You do not have access to this assessment' },
-        { status: 403 }
-      );
-    }
-
-    // Check if user has used all attempts
-    if (entitlement.included_attempts > 0 && 
-        entitlement.used_attempts >= entitlement.included_attempts) {
-      return NextResponse.json(
-        { error: 'You have used all attempts for this assessment' },
-        { status: 403 }
-      );
-    }
+    // ✅ REMOVED: Entitlement check (will be re-added later)
 
     // Get exam details
     const { data: exam, error: examError } = await supabaseAdmin
@@ -75,6 +51,7 @@ export async function POST(request: NextRequest) {
       .eq('user_id', user.id)
       .eq('exam_id', exam_id);
 
+    // If there's an active attempt, return it
     const activeAttempt = existingAttempts?.find(a => a.status === 'in_progress');
     if (activeAttempt) {
       return NextResponse.json({
@@ -140,62 +117,12 @@ export async function POST(request: NextRequest) {
       // Don't fail, just log the error
     }
 
-    // Get question details with options
-    const { data: questionDetails, error: questionDetailsError } = await supabaseAdmin
-      .from('academy_exam_questions')
-      .select(`
-        id,
-        question_text,
-        question_type,
-        difficulty,
-        points,
-        explanation,
-        image_url,
-        video_url,
-        academy_question_options (
-          id,
-          option_key,
-          option_text,
-          display_order
-        )
-      `)
-      .in('id', questions.map(q => q.id))
-      .eq('status', 'published')
-      .order('id');
-
-    if (questionDetailsError) {
-      console.error('Error fetching question details:', questionDetailsError);
-    }
-
-    // Update entitlement usage
-    await supabaseAdmin
-      .from('academy_entitlements')
-      .update({
-        used_attempts: entitlement.used_attempts + 1,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', entitlement.id);
-
-    // Format questions for response
-    const formattedQuestions = questionDetails?.map((q: any) => ({
-      id: q.id,
-      question_text: q.question_text,
-      question_type: q.question_type,
-      difficulty: q.difficulty,
-      points: q.points,
-      explanation: q.explanation,
-      image_url: q.image_url,
-      video_url: q.video_url,
-      options: q.academy_question_options || [],
-    })) || [];
-
     return NextResponse.json({
       success: true,
       attempt_id: attempt.id,
       expires_at: expiresAt.toISOString(),
       duration_minutes: exam.duration_minutes,
       total_questions: questions.length,
-      questions: formattedQuestions,
       is_resume: false,
     });
 
