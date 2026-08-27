@@ -770,14 +770,20 @@ function AssessmentsContent() {
     ).length;
 
   /* =========================================================
-     ACTIONS - ✅ FIXED: startAssessment uses slug
+     ACTIONS
   ========================================================= */
 
-  const startAssessment = (slug: string) => {
-    router.push(`/academy/assessments/${slug}`);
+  const startAssessment = (
+    assessmentId: string
+  ) => {
+    router.push(
+      `/academy/assessments/${assessmentId}`
+    );
   };
 
-  const copyLink = async (slug: string) => {
+  const copyLink = async (
+    slug: string
+  ) => {
     try {
       const url =
         `${window.location.origin}` +
@@ -1257,7 +1263,7 @@ function AssessmentsContent() {
         </div>
 
         {/* ===================================================
-            CARDS - ✅ FIXED: Passing slug to onStart
+            CARDS
         =================================================== */}
 
         {assessments.length > 0 ? (
@@ -1547,7 +1553,7 @@ function AcademyStat({
 }
 
 /* =========================================================
-   ASSESSMENT CARD - ✅ FIXED: onStart now receives slug
+   ASSESSMENT CARD
 ========================================================= */
 
 function AssessmentCard({
@@ -1564,7 +1570,7 @@ function AssessmentCard({
   userScore: number | null;
   userPassed: boolean;
   userAttempts: number;
-  onStart: (slug: string) => void;
+  onStart: (id: string) => void;
   onCopyLink: (slug: string) => void;
   copiedId: string | null;
   viewMode: 'grid' | 'list';
@@ -1678,7 +1684,7 @@ function AssessmentCard({
           <div className="flex shrink-0 items-center gap-2">
             <Button
               onClick={() =>
-                onStart(assessment.slug)
+                onStart(assessment.id)
               }
               className="h-10 rounded-xl gap-2"
             >
@@ -1883,12 +1889,12 @@ function AssessmentCard({
           </div>
         )}
 
-        {/* Actions - ✅ FIXED: Passing slug to onStart */}
+        {/* Actions */}
 
         <div className="mt-5 flex gap-2">
           <Button
             onClick={() =>
-              onStart(assessment.slug)
+              onStart(assessment.id)
             }
             className={cn(
               'h-10 flex-1 rounded-xl gap-2 font-semibold',
