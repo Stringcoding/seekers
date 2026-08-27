@@ -312,7 +312,6 @@ function AssessmentDetailContent() {
 
   const slug = params?.slug as string;
 
-  // ✅ DEBUG: Log the route param immediately
   console.group('📄 [ASSESSMENT DETAIL PAGE] LOADED');
   console.log('🌐 Current URL:', window.location.href);
   console.log('📍 Current pathname:', window.location.pathname);
@@ -354,7 +353,7 @@ function AssessmentDetailContent() {
   const fetchedRef = useRef(false);
 
   // ============================================================
-  // FETCH ASSESSMENT - ✅ WITH DEBUG LOGGING
+  // FETCH ASSESSMENT - ✅ FIXED: Removed aggregate functions
   // ============================================================
 
   const fetchAssessment = useCallback(async () => {
@@ -366,6 +365,7 @@ function AssessmentDetailContent() {
     console.log('Searching assessment with slug:', slug);
 
     try {
+      // ✅ STEP 1: Fetch the assessment WITHOUT aggregates
       const {
         data: assessmentData,
         error: assessmentError,
@@ -377,20 +377,14 @@ function AssessmentDetailContent() {
             id,
             title,
             slug
-          ),
-          academy_exam_attempts(count),
-          academy_assessment_results(count),
-          academy_assessment_results!inner(
-            passed,
-            percentage
           )
         `)
         .eq('slug', slug)
         .eq('status', 'published')
         .single();
 
-      console.log('📦 Supabase result:', assessmentData);
-      console.log('❌ Supabase error:', assessmentError);
+      console.log('📦 Assessment data:', assessmentData);
+      console.log('❌ Assessment error:', assessmentError);
 
       if (assessmentError || !assessmentData) {
         console.error('🚨 [ASSESSMENT DETAIL] SUPABASE ERROR', {
@@ -408,52 +402,72 @@ function AssessmentDetailContent() {
       }
 
       console.log('✅ Assessment found:', assessmentData.title);
-      console.groupEnd();
 
-      const results =
-        assessmentData.academy_assessment_results || [];
+      // ✅ STEP 2: Get attempt count
+      const { count: attemptCount, error: attemptCountError } = await supabase
+        .from('academy_exam_attempts')
+        .select('*', { count: 'exact', head: true })
+        .eq('exam_id', assessmentData.id);
 
-      const totalResults = results.length;
+      if (attemptCountError) {
+        console.error('Attempt count error:', attemptCountError);
+      }
 
-      const passedResults = results.filter(
-        (result: any) => result.passed
-      ).length;
+      // ✅ STEP 3: Get results count
+      const { count: resultCount, error: resultCountError } = await supabase
+        .from('academy_assessment_results')
+        .select('*', { count: 'exact', head: true })
+        .eq('exam_id', assessmentData.id);
 
-      const avgScore =
-        results.length > 0
-          ? results.reduce(
-              (sum: number, result: any) =>
-                sum + (result.percentage || 0),
-              0
-            ) / results.length
-          : 0;
+      if (resultCountError) {
+        console.error('Result count error:', resultCountError);
+      }
+
+      // ✅ STEP 4: Get passed results count
+      const { count: passedCount, error: passedCountError } = await supabase
+        .from('academy_assessment_results')
+        .select('*', { count: 'exact', head: true })
+        .eq('exam_id', assessmentData.id)
+        .eq('passed', true);
+
+      if (passedCountError) {
+        console.error('Passed count error:', passedCountError);
+      }
+
+      // ✅ STEP 5: Get average score
+      const { data: resultsData, error: resultsError } = await supabase
+        .from('academy_assessment_results')
+        .select('percentage')
+        .eq('exam_id', assessmentData.id);
+
+      let avgScore = 0;
+      if (!resultsError && resultsData && resultsData.length > 0) {
+        const total = resultsData.reduce((sum: number, r: any) => sum + (r.percentage || 0), 0);
+        avgScore = Math.round(total / resultsData.length);
+      }
 
       const transformed: Assessment = {
         ...assessmentData,
 
-        attempt_count:
-          assessmentData.academy_exam_attempts?.[0]
-            ?.count || 0,
+        attempt_count: attemptCount || 0,
 
-        completed_count: totalResults,
+        completed_count: resultCount || 0,
 
-        pass_count: passedResults,
+        pass_count: passedCount || 0,
 
-        avg_score: Math.round(avgScore),
+        avg_score: avgScore,
 
-        course_id:
-          assessmentData.academy_courses?.id || null,
-
-        course_title:
-          assessmentData.academy_courses?.title || null,
-
-        course_slug:
-          assessmentData.academy_courses?.slug || null,
+        course_id: assessmentData.academy_courses?.id || null,
+        course_title: assessmentData.academy_courses?.title || null,
+        course_slug: assessmentData.academy_courses?.slug || null,
       };
 
       setAssessment(transformed);
 
-      // Rules
+      console.log('✅ Transformed assessment:', transformed);
+      console.groupEnd();
+
+      // ✅ STEP 6: Fetch Rules
       const {
         data: rulesData,
         error: rulesError,
@@ -471,13 +485,12 @@ function AssessmentDetailContent() {
         setRules(
           rulesData.map((rule: any) => ({
             ...rule,
-            skill_name:
-              rule.academy_skills?.name || null,
+            skill_name: rule.academy_skills?.name || null,
           }))
         );
       }
 
-      // User attempts
+      // ✅ STEP 7: Fetch User Attempts
       if (user) {
         const {
           data: attemptsData,
@@ -504,24 +517,17 @@ function AssessmentDetailContent() {
           });
 
         if (!attemptsError && attemptsData) {
-          const formattedAttempts =
-            attemptsData.map((attempt: any) => ({
-              ...attempt,
-              result:
-                Array.isArray(
-                  attempt.academy_assessment_results
-                )
-                  ? attempt.academy_assessment_results[0] ||
-                    null
-                  : attempt.academy_assessment_results ||
-                    null,
-            }));
+          const formattedAttempts = attemptsData.map((attempt: any) => ({
+            ...attempt,
+            result: Array.isArray(attempt.academy_assessment_results)
+              ? attempt.academy_assessment_results[0] || null
+              : attempt.academy_assessment_results || null,
+          }));
 
           setUserAttempts(formattedAttempts);
 
           const active = formattedAttempts.find(
-            (attempt) =>
-              attempt.status === 'in_progress'
+            (attempt) => attempt.status === 'in_progress'
           );
 
           if (active) {
@@ -529,25 +535,16 @@ function AssessmentDetailContent() {
             setActiveAttemptId(active.id);
           }
 
-          const completed =
-            formattedAttempts.filter(
-              (attempt) =>
-                attempt.result &&
-                attempt.status === 'graded'
-            );
+          const completed = formattedAttempts.filter(
+            (attempt) => attempt.result && attempt.status === 'graded'
+          );
 
           if (completed.length > 0) {
             const best = completed.reduce(
               (currentBest: any, current: any) => {
-                const bestScore =
-                  currentBest.result?.percentage || 0;
-
-                const currentScore =
-                  current.result?.percentage || 0;
-
-                return currentScore > bestScore
-                  ? current
-                  : currentBest;
+                const bestScore = currentBest.result?.percentage || 0;
+                const currentScore = current.result?.percentage || 0;
+                return currentScore > bestScore ? current : currentBest;
               },
               completed[0]
             );
@@ -562,13 +559,7 @@ function AssessmentDetailContent() {
     } finally {
       setIsLoading(false);
     }
-  }, [
-    slug,
-    supabase,
-    addError,
-    router,
-    user,
-  ]);
+  }, [slug, supabase, addError, router, user]);
 
   useEffect(() => {
     if (fetchedRef.current) return;
@@ -583,7 +574,7 @@ function AssessmentDetailContent() {
   }, [fetchAssessment]);
 
   // ============================================================
-  // START ASSESSMENT - ✅ FIXED ROUTE
+  // START ASSESSMENT
   // ============================================================
 
   const handleStartAssessment = async () => {
@@ -1202,7 +1193,6 @@ function AssessmentDetailContent() {
 
                   </div>
 
-                  {/* ✅ UPDATED BUTTON WITH CORRECT HANDLER */}
                   <Button
                     onClick={() => {
                       if (!user) {
