@@ -224,10 +224,6 @@ function AssessmentAttemptContent() {
     setIsLoading(true);
 
     try {
-      // ------------------------------------------------------
-      // ATTEMPT
-      // ------------------------------------------------------
-
       const { data: attemptData, error: attemptError } =
         await supabase
           .from('academy_exam_attempts')
@@ -268,10 +264,6 @@ function AssessmentAttemptContent() {
 
       setAttempt(attemptData);
 
-      // ------------------------------------------------------
-      // TIMER
-      // ------------------------------------------------------
-
       const expiresAt = new Date(attemptData.expires_at);
       const now = new Date();
 
@@ -287,10 +279,6 @@ function AssessmentAttemptContent() {
       if (remaining <= 0) {
         setIsExpired(true);
       }
-
-      // ------------------------------------------------------
-      // FROZEN QUESTIONS
-      // ------------------------------------------------------
 
       const {
         data: questionsData,
@@ -345,10 +333,6 @@ function AssessmentAttemptContent() {
         });
 
       setQuestions(formattedQuestions);
-
-      // ------------------------------------------------------
-      // EXISTING ANSWERS
-      // ------------------------------------------------------
 
       const {
         data: answersData,
@@ -872,11 +856,11 @@ function AssessmentAttemptContent() {
   ) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
-        <div className="relative w-full max-w-md text-center">
+        <div className="relative w-full max-w-md">
           <div className="absolute inset-0 -z-10 bg-primary/10 blur-3xl rounded-full" />
 
-          <Card className="p-8 rounded-3xl border-border/40 bg-card/60 backdrop-blur-xl">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20">
+          <Card className="rounded-3xl border-border/40 bg-card/70 p-8 text-center shadow-2xl backdrop-blur-xl">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10">
               <Target className="h-8 w-8 text-primary" />
             </div>
 
@@ -884,7 +868,7 @@ function AssessmentAttemptContent() {
               Assessment Unavailable
             </h2>
 
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
               This assessment attempt is no longer
               accessible.
             </p>
@@ -895,7 +879,7 @@ function AssessmentAttemptContent() {
                   `/academy/assessments/${slug}`
                 )
               }
-              className="mt-6 rounded-xl"
+              className="mt-6 w-full rounded-xl"
             >
               Back to Assessment
             </Button>
@@ -916,30 +900,35 @@ function AssessmentAttemptContent() {
       ===================================================== */}
 
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute left-1/2 top-[-180px] h-[420px] w-[700px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute right-[-180px] top-[35%] h-[350px] w-[350px] rounded-full bg-purple-500/5 blur-3xl" />
-        <div className="absolute left-[-180px] bottom-[5%] h-[350px] w-[350px] rounded-full bg-primary/5 blur-3xl" />
+        <div className="absolute left-1/2 top-[-220px] h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-primary/[0.07] blur-3xl" />
+
+        <div className="absolute right-[-180px] top-[40%] h-[400px] w-[400px] rounded-full bg-purple-500/[0.04] blur-3xl" />
+
+        <div className="absolute left-[-180px] bottom-[0] h-[400px] w-[400px] rounded-full bg-primary/[0.04] blur-3xl" />
       </div>
 
       {/* =====================================================
-          ACADEMY HEADER
+          TOP HEADER
       ===================================================== */}
 
-      <header className="sticky top-0 z-50 border-b border-border/40 bg-background/75 backdrop-blur-2xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
+      <header className="sticky top-0 z-50 border-b border-border/40 bg-background/85 backdrop-blur-2xl">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+          {/* LEFT */}
+
           <div className="flex min-w-0 items-center gap-3">
             <Link
               href={`/academy/assessments/${slug}`}
+              className="shrink-0"
             >
               <Button
                 variant="ghost"
                 size="sm"
-                className="rounded-xl gap-2 -ml-2"
+                className="-ml-2 rounded-xl gap-2"
               >
                 <ArrowLeft className="h-4 w-4" />
 
                 <span className="hidden sm:inline">
-                  Exit Assessment
+                  Exit
                 </span>
               </Button>
             </Link>
@@ -951,7 +940,7 @@ function AssessmentAttemptContent() {
 
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <div className="hidden sm:flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 border border-primary/20">
+                <div className="hidden sm:flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                   <Target className="h-3.5 w-3.5 text-primary" />
                 </div>
 
@@ -960,13 +949,25 @@ function AssessmentAttemptContent() {
                 </p>
               </div>
 
-              <p className="truncate text-xs text-muted-foreground">
-                AI Seeker Academy • Assessment
+              <p className="truncate text-[11px] text-muted-foreground">
+                AI Seeker Academy · Assessment
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          {/* RIGHT */}
+
+          <div className="flex shrink-0 items-center gap-2">
+            {/* PROGRESS */}
+
+            <div className="hidden md:flex items-center gap-2 rounded-xl border border-border/40 bg-card/50 px-3 py-2">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+
+              <span className="text-xs font-medium">
+                {answeredCount}/{totalQuestions}
+              </span>
+            </div>
+
             {/* TIMER */}
 
             <div
@@ -981,16 +982,6 @@ function AssessmentAttemptContent() {
 
               <span>
                 {formatTime(timeRemaining)}
-              </span>
-            </div>
-
-            {/* ANSWER COUNT */}
-
-            <div className="hidden sm:flex items-center gap-2 rounded-xl border border-border/40 bg-card/60 px-3 py-2 text-xs">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-
-              <span>
-                {answeredCount}/{totalQuestions}
               </span>
             </div>
 
@@ -1021,132 +1012,57 @@ function AssessmentAttemptContent() {
           MAIN
       ===================================================== */}
 
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
         {/* ===================================================
-            ACADEMY JOURNEY
+            COMPACT ASSESSMENT HEADER
         =================================================== */}
 
-        <div className="mb-6 hidden md:flex items-center justify-center">
-          <div className="flex items-center gap-2 rounded-2xl border border-border/40 bg-card/50 p-1.5 backdrop-blur-xl">
-            <div className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-muted-foreground">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px]">
-                1
-              </span>
-              Learn
-            </div>
+        <section className="mb-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <Badge
+                  variant="outline"
+                  className="rounded-lg border-primary/20 bg-primary/5 text-primary"
+                >
+                  <Target className="mr-1.5 h-3 w-3" />
+                  Assessment in progress
+                </Badge>
 
-            <ArrowRight className="h-3 w-3 text-muted-foreground/40" />
+                <Badge
+                  variant="outline"
+                  className="rounded-lg border-border/40"
+                >
+                  Attempt #{attempt.attempt_number}
+                </Badge>
 
-            <div className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-muted-foreground">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px]">
-                2
-              </span>
-              Practice
-            </div>
-
-            <ArrowRight className="h-3 w-3 text-muted-foreground/40" />
-
-            <div className="flex items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-xs font-semibold text-primary">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground">
-                3
-              </span>
-              Assess
-            </div>
-
-            <ArrowRight className="h-3 w-3 text-muted-foreground/40" />
-
-            <div className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-muted-foreground">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px]">
-                4
-              </span>
-              Certify
-            </div>
-          </div>
-        </div>
-
-        {/* ===================================================
-            ASSESSMENT HERO
-        =================================================== */}
-
-        <section className="relative mb-6 overflow-hidden rounded-3xl border border-border/40 bg-card/50 p-5 backdrop-blur-xl sm:p-7">
-          <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-
-          <div className="relative">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <Badge
-                    variant="outline"
-                    className="border-primary/20 bg-primary/5 text-primary"
-                  >
-                    <Target className="mr-1.5 h-3 w-3" />
-                    Assessment in progress
-                  </Badge>
-
-                  <Badge
-                    variant="outline"
-                    className="border-border/40"
-                  >
-                    Attempt #{attempt.attempt_number}
-                  </Badge>
-                </div>
-
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                  {attempt.academy_exams.title}
-                </h1>
-
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-                  Demonstrate what you&apos;ve learned and
-                  prove your skills through the AI Seeker
-                  Academy assessment.
-                </p>
+                <Badge
+                  variant="outline"
+                  className="rounded-lg border-border/40"
+                >
+                  {attempt.academy_exams.passing_percentage}% to pass
+                </Badge>
               </div>
 
-              <div className="hidden shrink-0 sm:flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10">
-                <Award className="h-8 w-8 text-primary" />
-              </div>
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                {attempt.academy_exams.title}
+              </h1>
+
+              <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">
+                Answer each question carefully. Your progress
+                is saved as you move through the assessment.
+              </p>
             </div>
 
-            {/* STATS */}
+            {/* PROGRESS SUMMARY */}
 
-            <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <AssessmentStat
-                label="Questions"
-                value={totalQuestions}
-              />
-
-              <AssessmentStat
-                label="Answered"
-                value={answeredCount}
-                valueClassName="text-emerald-500"
-              />
-
-              <AssessmentStat
-                label="Remaining"
-                value={unansweredCount}
-                valueClassName={
-                  unansweredCount > 0
-                    ? 'text-amber-500'
-                    : 'text-emerald-500'
-                }
-              />
-
-              <AssessmentStat
-                label="Pass mark"
-                value={`${attempt.academy_exams.passing_percentage}%`}
-                valueClassName="text-primary"
-              />
-            </div>
-
-            {/* PROGRESS */}
-
-            <div className="mt-6">
+            <div className="w-full max-w-sm lg:w-80">
               <div className="mb-2 flex items-center justify-between text-xs">
                 <span className="font-medium">
                   Assessment progress
                 </span>
 
-                <span className="text-muted-foreground">
+                <span className="font-semibold text-primary">
                   {progress}%
                 </span>
               </div>
@@ -1155,12 +1071,22 @@ function AssessmentAttemptContent() {
                 value={progress}
                 className="h-2 bg-muted/40"
               />
+
+              <div className="mt-2 flex justify-between text-[11px] text-muted-foreground">
+                <span>
+                  {answeredCount} answered
+                </span>
+
+                <span>
+                  {unansweredCount} remaining
+                </span>
+              </div>
             </div>
           </div>
         </section>
 
         {/* ===================================================
-            MOBILE QUESTION NAVIGATION
+            MOBILE QUESTION SELECTOR
         =================================================== */}
 
         <div className="mb-4 md:hidden">
@@ -1171,12 +1097,19 @@ function AssessmentAttemptContent() {
                 (previous) => !previous
               )
             }
-            className="w-full rounded-xl justify-between border-border/40 bg-card/50"
+            className="w-full justify-between rounded-xl border-border/40 bg-card/60"
           >
             <span className="flex items-center gap-2">
               <Menu className="h-4 w-4" />
-              Question {currentIndex + 1} of{' '}
-              {totalQuestions}
+
+              <span>
+                Question {currentIndex + 1} of{' '}
+                {totalQuestions}
+              </span>
+
+              {isAnswered && (
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+              )}
             </span>
 
             <ChevronDown
@@ -1200,26 +1133,30 @@ function AssessmentAttemptContent() {
         </div>
 
         {/* ===================================================
-            CONTENT GRID
+            MAIN WORKSPACE
         =================================================== */}
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           {/* =================================================
-              QUESTION
+              QUESTION COLUMN
           ================================================= */}
 
-          <section>
-            <Card className="overflow-hidden rounded-3xl border-border/40 bg-card/60 backdrop-blur-xl">
-              {/* QUESTION HEADER */}
+          <section className="min-w-0">
+            <Card className="overflow-hidden rounded-3xl border-border/40 bg-card/65 shadow-xl shadow-black/[0.02] backdrop-blur-xl">
+              {/* QUESTION TOP BAR */}
 
-              <div className="border-b border-border/40 px-5 py-5 sm:px-7">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="border-b border-border/40 bg-muted/[0.025] px-5 py-4 sm:px-7">
+                <div className="flex items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge
                       variant="outline"
-                      className="rounded-lg border-border/40"
+                      className="rounded-lg border-border/40 bg-background/50"
                     >
                       Question {currentIndex + 1}
+                      <span className="mx-1.5 text-muted-foreground">
+                        /
+                      </span>
+                      {totalQuestions}
                     </Badge>
 
                     <Badge
@@ -1242,9 +1179,9 @@ function AssessmentAttemptContent() {
                   </div>
 
                   {isAnswered && (
-                    <Badge className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
+                    <Badge className="shrink-0 rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
                       <CheckCircle2 className="mr-1.5 h-3 w-3" />
-                      Answered
+                      Saved
                     </Badge>
                   )}
                 </div>
@@ -1252,14 +1189,16 @@ function AssessmentAttemptContent() {
 
               {/* QUESTION BODY */}
 
-              <div className="px-5 py-7 sm:px-7 sm:py-8">
-                <div className="mb-7">
-                  <h2 className="text-xl font-semibold leading-8 tracking-tight sm:text-2xl">
+              <div className="px-5 py-7 sm:px-8 sm:py-9">
+                {/* QUESTION */}
+
+                <div className="mx-auto max-w-3xl">
+                  <h2 className="text-xl font-semibold leading-8 tracking-tight sm:text-2xl sm:leading-9">
                     {currentQuestion.question_text}
                   </h2>
 
                   {currentQuestion.image_url && (
-                    <div className="relative mt-6 h-56 overflow-hidden rounded-2xl border border-border/40 bg-muted/10 sm:h-72">
+                    <div className="relative mt-7 h-56 overflow-hidden rounded-2xl border border-border/40 bg-muted/10 sm:h-80">
                       <Image
                         src={
                           currentQuestion.image_url
@@ -1270,144 +1209,138 @@ function AssessmentAttemptContent() {
                       />
                     </div>
                   )}
-                </div>
 
-                {/* OPTIONS */}
+                  {/* OPTIONS */}
 
-                <div className="space-y-3">
-                  {currentQuestion.options.map(
-                    (option) => {
-                      const isSelected =
-                        selectedOption ===
-                        option.id;
+                  <div className="mt-8 space-y-3">
+                    {currentQuestion.options.map(
+                      (option) => {
+                        const isSelected =
+                          selectedOption ===
+                          option.id;
 
-                      const savedAnswer =
-                        currentAnswer;
+                        const savedAnswer =
+                          currentAnswer;
 
-                      const isPreviouslySelected =
-                        savedAnswer?.selected_option_id ===
-                        option.id;
+                        const isPreviouslySelected =
+                          savedAnswer?.selected_option_id ===
+                          option.id;
 
-                      /*
-                       * Important:
-                       * We do NOT mark an option as correct
-                       * merely because it was selected.
-                       *
-                       * Correctness is determined by the
-                       * grading endpoint after submission.
-                       */
-
-                      return (
-                        <button
-                          key={option.id}
-                          type="button"
-                          onClick={() =>
-                            handleSelectOption(
-                              option.id
-                            )
-                          }
-                          disabled={
-                            isAnswered ||
-                            isExpired ||
-                            attempt.status !==
-                              'in_progress'
-                          }
-                          className={cn(
-                            'group flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-all sm:p-5',
-
-                            !isAnswered &&
-                              isSelected &&
-                              'border-primary/50 bg-primary/10 ring-2 ring-primary/10',
-
-                            !isAnswered &&
-                              !isSelected &&
-                              'border-border/40 bg-background/30 hover:border-primary/30 hover:bg-primary/[0.03]',
-
-                            isAnswered &&
-                              isPreviouslySelected &&
-                              'border-primary/40 bg-primary/5',
-
-                            isAnswered &&
-                              !isPreviouslySelected &&
-                              'border-border/30 opacity-55',
-
-                            (isExpired ||
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() =>
+                              handleSelectOption(
+                                option.id
+                              )
+                            }
+                            disabled={
+                              isAnswered ||
+                              isExpired ||
                               attempt.status !==
-                                'in_progress') &&
-                              'cursor-not-allowed'
-                          )}
-                        >
-                          {/* OPTION KEY */}
-
-                          <span
+                                'in_progress'
+                            }
                             className={cn(
-                              'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-sm font-bold transition-all',
+                              'group flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-all sm:p-5',
 
-                              isSelected &&
-                                !isAnswered &&
-                                'border-primary bg-primary text-primary-foreground',
+                              !isAnswered &&
+                                isSelected &&
+                                'border-primary/50 bg-primary/10 ring-2 ring-primary/10',
+
+                              !isAnswered &&
+                                !isSelected &&
+                                'border-border/40 bg-background/30 hover:border-primary/30 hover:bg-primary/[0.03]',
 
                               isAnswered &&
                                 isPreviouslySelected &&
-                                'border-primary bg-primary/10 text-primary',
+                                'border-primary/40 bg-primary/5',
 
-                              !isSelected &&
-                                !isAnswered &&
-                                'border-border/40 bg-muted/20 text-muted-foreground'
+                              isAnswered &&
+                                !isPreviouslySelected &&
+                                'border-border/30 opacity-55',
+
+                              (isExpired ||
+                                attempt.status !==
+                                  'in_progress') &&
+                                'cursor-not-allowed'
                             )}
                           >
-                            {option.option_key}
-                          </span>
+                            {/* KEY */}
 
-                          {/* OPTION TEXT */}
+                            <span
+                              className={cn(
+                                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-sm font-bold transition-all',
 
-                          <span className="min-w-0 flex-1 text-sm leading-6 sm:text-base">
-                            {option.option_text}
-                          </span>
+                                isSelected &&
+                                  !isAnswered &&
+                                  'border-primary bg-primary text-primary-foreground',
 
-                          {/* SELECTED */}
+                                isAnswered &&
+                                  isPreviouslySelected &&
+                                  'border-primary bg-primary/10 text-primary',
 
-                          {isSelected &&
-                            !isAnswered && (
-                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary">
-                                <Check className="h-3 w-3 text-primary-foreground" />
-                              </span>
-                            )}
+                                !isSelected &&
+                                  !isAnswered &&
+                                  'border-border/40 bg-muted/20 text-muted-foreground'
+                              )}
+                            >
+                              {option.option_key}
+                            </span>
 
-                          {isAnswered &&
-                            isPreviouslySelected && (
-                              <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
-                            )}
-                        </button>
-                      );
-                    }
-                  )}
+                            {/* TEXT */}
+
+                            <span className="min-w-0 flex-1 text-sm leading-6 sm:text-base">
+                              {option.option_text}
+                            </span>
+
+                            {/* ACTIVE */}
+
+                            {isSelected &&
+                              !isAnswered && (
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary">
+                                  <Check className="h-3 w-3 text-primary-foreground" />
+                                </span>
+                              )}
+
+                            {/* SAVED */}
+
+                            {isAnswered &&
+                              isPreviouslySelected && (
+                                <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
+                              )}
+                          </button>
+                        );
+                      }
+                    )}
+                  </div>
+
+                  {/* SAVE */}
+
+                  {!isAnswered &&
+                    !isExpired && (
+                      <div className="mt-7 flex justify-end">
+                        <Button
+                          onClick={
+                            handleSubmitAnswer
+                          }
+                          disabled={
+                            !selectedOption
+                          }
+                          className="rounded-xl bg-gradient-to-r from-primary to-primary/80 px-6 shadow-lg shadow-primary/20"
+                        >
+                          Save Answer
+
+                          <Check className="ml-2 h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
                 </div>
-
-                {/* SAVE ANSWER */}
-
-                {!isAnswered &&
-                  !isExpired && (
-                    <div className="mt-6 flex justify-end">
-                      <Button
-                        onClick={
-                          handleSubmitAnswer
-                        }
-                        disabled={
-                          !selectedOption
-                        }
-                        className="rounded-xl bg-gradient-to-r from-primary to-primary/80 shadow-lg shadow-primary/20"
-                      >
-                        Save Answer
-                        <Check className="ml-2 h-4 w-4" />
-                      </Button>
-                    </div>
-                  )}
               </div>
 
-              {/* QUESTION NAVIGATION */}
+              {/* NAVIGATION */}
 
-              <div className="border-t border-border/40 bg-muted/[0.03] px-5 py-4 sm:px-7">
+              <div className="border-t border-border/40 bg-muted/[0.025] px-5 py-4 sm:px-7">
                 <div className="flex items-center justify-between gap-3">
                   <Button
                     variant="outline"
@@ -1426,10 +1359,16 @@ function AssessmentAttemptContent() {
                     </span>
                   </Button>
 
-                  <span className="text-xs text-muted-foreground">
-                    {currentIndex + 1} /{' '}
-                    {totalQuestions}
-                  </span>
+                  <div className="text-center">
+                    <p className="text-xs font-medium">
+                      {currentIndex + 1} /{' '}
+                      {totalQuestions}
+                    </p>
+
+                    <p className="hidden text-[10px] text-muted-foreground sm:block">
+                      Question
+                    </p>
+                  </div>
 
                   {currentIndex ===
                   totalQuestions - 1 ? (
@@ -1446,7 +1385,7 @@ function AssessmentAttemptContent() {
                       className="rounded-xl gap-2 bg-gradient-to-r from-primary to-primary/80"
                     >
                       <span className="hidden sm:inline">
-                        Finish Assessment
+                        Finish
                       </span>
 
                       <CheckCircle2 className="h-4 w-4" />
@@ -1471,22 +1410,22 @@ function AssessmentAttemptContent() {
           </section>
 
           {/* =================================================
-              DESKTOP SIDEBAR
+              SIDEBAR
           ================================================= */}
 
           <aside className="hidden lg:block">
             <div className="sticky top-24 space-y-4">
               {/* QUESTION NAVIGATOR */}
 
-              <Card className="rounded-2xl border-border/40 bg-card/50 p-4 backdrop-blur-xl">
-                <div className="mb-4 flex items-center justify-between">
+              <Card className="rounded-2xl border-border/40 bg-card/55 p-4 backdrop-blur-xl">
+                <div className="mb-4 flex items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold">
                       Questions
                     </p>
 
-                    <p className="text-xs text-muted-foreground">
-                      Navigate your assessment
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Track your progress
                     </p>
                   </div>
 
@@ -1526,51 +1465,116 @@ function AssessmentAttemptContent() {
                 </div>
               </Card>
 
-              {/* TIME CARD */}
+              {/* TIMER */}
 
               <Card
                 className={cn(
                   'rounded-2xl border-border/40 p-5 backdrop-blur-xl',
                   timerCritical
                     ? 'border-rose-500/20 bg-rose-500/[0.04]'
-                    : 'bg-card/50'
+                    : 'bg-card/55'
                 )}
               >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={cn(
-                      'flex h-10 w-10 items-center justify-center rounded-xl',
-                      timerCritical
-                        ? 'bg-rose-500/10 text-rose-500'
-                        : 'bg-primary/10 text-primary'
-                    )}
-                  >
-                    <Clock className="h-5 w-5" />
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={cn(
+                        'flex h-10 w-10 items-center justify-center rounded-xl',
+                        timerCritical
+                          ? 'bg-rose-500/10 text-rose-500'
+                          : 'bg-primary/10 text-primary'
+                      )}
+                    >
+                      <Clock className="h-5 w-5" />
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-muted-foreground">
+                        Time remaining
+                      </p>
+
+                      <p
+                        className={cn(
+                          'font-mono text-lg font-bold',
+                          timerCritical &&
+                            'text-rose-500'
+                        )}
+                      >
+                        {formatTime(
+                          timeRemaining
+                        )}
+                      </p>
+                    </div>
                   </div>
 
+                  {timerCritical && (
+                    <Badge
+                      variant="outline"
+                      className="border-rose-500/20 bg-rose-500/10 text-[10px] text-rose-500"
+                    >
+                      Hurry
+                    </Badge>
+                  )}
+                </div>
+              </Card>
+
+              {/* PROGRESS */}
+
+              <Card className="rounded-2xl border-border/40 bg-card/55 p-5 backdrop-blur-xl">
+                <div className="mb-3 flex items-center justify-between">
                   <div>
+                    <p className="text-sm font-semibold">
+                      Progress
+                    </p>
+
                     <p className="text-xs text-muted-foreground">
-                      Time remaining
+                      Keep going
+                    </p>
+                  </div>
+
+                  <span className="text-sm font-bold text-primary">
+                    {progress}%
+                  </span>
+                </div>
+
+                <Progress
+                  value={progress}
+                  className="h-2 bg-muted/40"
+                />
+
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="rounded-xl border border-border/30 bg-background/30 p-2.5">
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Answered
+                    </p>
+
+                    <p className="mt-1 text-sm font-bold text-emerald-500">
+                      {answeredCount}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-border/30 bg-background/30 p-2.5">
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Remaining
                     </p>
 
                     <p
                       className={cn(
-                        'font-mono text-lg font-bold',
-                        timerCritical &&
-                          'text-rose-500'
+                        'mt-1 text-sm font-bold',
+                        unansweredCount > 0
+                          ? 'text-amber-500'
+                          : 'text-emerald-500'
                       )}
                     >
-                      {formatTime(
-                        timeRemaining
-                      )}
+                      {unansweredCount}
                     </p>
                   </div>
                 </div>
               </Card>
 
-              {/* TIPS */}
+              {/* TIP */}
 
-              <Card className="rounded-2xl border-border/40 bg-card/50 p-5 backdrop-blur-xl">
+              <Card className="rounded-2xl border-border/40 bg-card/55 p-5 backdrop-blur-xl">
                 <div className="flex gap-3">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                     <Info className="h-4 w-4 text-primary" />
@@ -1582,10 +1586,10 @@ function AssessmentAttemptContent() {
                     </p>
 
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                      Take your time, review your
-                      answers, and make sure you
-                      save each response before
-                      moving on.
+                      Read each question carefully and
+                      save your answer before moving on.
+                      You can return to previous questions
+                      at any time.
                     </p>
                   </div>
                 </div>
@@ -1595,21 +1599,27 @@ function AssessmentAttemptContent() {
         </div>
 
         {/* ===================================================
-            MOBILE FOOTER STATUS
+            MOBILE STATUS
         =================================================== */}
 
-        <div className="mt-6 lg:hidden">
-          <Card className="rounded-2xl border-border/40 bg-card/40 p-4 backdrop-blur-xl">
+        <div className="mt-4 lg:hidden">
+          <Card className="rounded-2xl border-border/40 bg-card/45 p-4 backdrop-blur-xl">
             <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-xs text-muted-foreground">
-                  Assessment progress
-                </p>
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
+                  <Target className="h-4 w-4 text-primary" />
+                </div>
 
-                <p className="mt-1 text-sm font-semibold">
-                  {answeredCount} of{' '}
-                  {totalQuestions} answered
-                </p>
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    Progress
+                  </p>
+
+                  <p className="mt-0.5 text-sm font-semibold">
+                    {answeredCount} of{' '}
+                    {totalQuestions} answered
+                  </p>
+                </div>
               </div>
 
               <div className="text-right">
@@ -1619,7 +1629,7 @@ function AssessmentAttemptContent() {
 
                 <p
                   className={cn(
-                    'mt-1 text-sm font-semibold',
+                    'mt-0.5 text-sm font-semibold',
                     unansweredCount > 0
                       ? 'text-amber-500'
                       : 'text-emerald-500'
@@ -1629,6 +1639,11 @@ function AssessmentAttemptContent() {
                 </p>
               </div>
             </div>
+
+            <Progress
+              value={progress}
+              className="mt-4 h-1.5 bg-muted/40"
+            />
           </Card>
         </div>
       </main>
@@ -1924,7 +1939,7 @@ function AssessmentAttemptSkeleton() {
       <header className="sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <Skeleton className="h-9 w-28 rounded-xl" />
+            <Skeleton className="h-9 w-20 rounded-xl" />
 
             <Separator
               orientation="vertical"
@@ -1938,22 +1953,27 @@ function AssessmentAttemptSkeleton() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Skeleton className="hidden h-9 w-20 rounded-xl md:block" />
             <Skeleton className="h-9 w-24 rounded-xl" />
-            <Skeleton className="hidden h-9 w-16 rounded-xl sm:block" />
             <Skeleton className="h-9 w-20 rounded-xl" />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <Skeleton className="mb-6 h-48 w-full rounded-3xl" />
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        <div className="mb-5 space-y-3">
+          <Skeleton className="h-5 w-48 rounded-lg" />
+          <Skeleton className="h-9 w-72 rounded-lg" />
+          <Skeleton className="h-4 w-full max-w-xl rounded-lg" />
+        </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-          <Skeleton className="h-[650px] rounded-3xl" />
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <Skeleton className="h-[680px] rounded-3xl" />
 
           <div className="hidden space-y-4 lg:block">
             <Skeleton className="h-80 rounded-2xl" />
             <Skeleton className="h-24 rounded-2xl" />
+            <Skeleton className="h-40 rounded-2xl" />
             <Skeleton className="h-32 rounded-2xl" />
           </div>
         </div>
