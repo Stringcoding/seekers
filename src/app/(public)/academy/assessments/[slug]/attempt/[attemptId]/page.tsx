@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 
@@ -20,8 +20,6 @@ import {
   Menu,
   Target,
   Trophy,
-  X,
-  XCircle,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -42,8 +40,10 @@ import {
 
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
+
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
+
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // ============================================================
@@ -171,6 +171,10 @@ const getDifficultyConfig = (difficulty: string) => {
 // ============================================================
 
 function AssessmentAttemptContent() {
+  // ==========================================================
+  // ROUTER / CONTEXT
+  // ==========================================================
+
   const params = useParams();
   const router = useRouter();
 
@@ -182,9 +186,9 @@ function AssessmentAttemptContent() {
   const slug = params?.slug as string;
   const attemptId = params?.attemptId as string;
 
-  // ----------------------------------------------------------
+  // ==========================================================
   // STATE
-  // ----------------------------------------------------------
+  // ==========================================================
 
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -206,9 +210,9 @@ function AssessmentAttemptContent() {
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [isExpired, setIsExpired] = useState(false);
 
-  // ----------------------------------------------------------
+  // ==========================================================
   // REFS
-  // ----------------------------------------------------------
+  // ==========================================================
 
   const timerInterval = useRef<NodeJS.Timeout | null>(null);
   const isSubmittingRef = useRef(false);
@@ -804,7 +808,7 @@ function AssessmentAttemptContent() {
     };
 
   // ==========================================================
-  // HELPERS
+  // DERIVED STATE
   // ==========================================================
 
   const getAnsweredCount = () =>
@@ -911,6 +915,7 @@ function AssessmentAttemptContent() {
 
   return (
     <div className="min-h-screen bg-background overflow-x-hidden">
+
       {/* =====================================================
           AMBIENT BACKGROUND
       ===================================================== */}
@@ -927,6 +932,7 @@ function AssessmentAttemptContent() {
 
       <header className="sticky top-0 z-50 border-b border-border/40 bg-background/75 backdrop-blur-2xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
+
           <div className="flex min-w-0 items-center gap-3">
             <Link
               href={`/academy/assessments/${slug}`}
@@ -967,6 +973,7 @@ function AssessmentAttemptContent() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+
             {/* TIMER */}
 
             <div
@@ -1022,12 +1029,14 @@ function AssessmentAttemptContent() {
       ===================================================== */}
 
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+
         {/* ===================================================
             ACADEMY JOURNEY
         =================================================== */}
 
         <div className="mb-6 hidden md:flex items-center justify-center">
           <div className="flex items-center gap-2 rounded-2xl border border-border/40 bg-card/50 p-1.5 backdrop-blur-xl">
+
             <div className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-muted-foreground">
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px]">
                 1
@@ -1072,8 +1081,10 @@ function AssessmentAttemptContent() {
           <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
 
           <div className="relative">
+
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
+
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Badge
                     variant="outline"
@@ -1110,6 +1121,7 @@ function AssessmentAttemptContent() {
             {/* STATS */}
 
             <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+
               <AssessmentStat
                 label="Questions"
                 value={totalQuestions}
@@ -1164,6 +1176,7 @@ function AssessmentAttemptContent() {
         =================================================== */}
 
         <div className="mb-4 md:hidden">
+
           <Button
             variant="outline"
             onClick={() =>
@@ -1204,17 +1217,21 @@ function AssessmentAttemptContent() {
         =================================================== */}
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+
           {/* =================================================
               QUESTION
           ================================================= */}
 
           <section>
             <Card className="overflow-hidden rounded-3xl border-border/40 bg-card/60 backdrop-blur-xl">
+
               {/* QUESTION HEADER */}
 
               <div className="border-b border-border/40 px-5 py-5 sm:px-7">
                 <div className="flex flex-wrap items-center justify-between gap-3">
+
                   <div className="flex flex-wrap items-center gap-2">
+
                     <Badge
                       variant="outline"
                       className="rounded-lg border-border/40"
@@ -1253,7 +1270,9 @@ function AssessmentAttemptContent() {
               {/* QUESTION BODY */}
 
               <div className="px-5 py-7 sm:px-7 sm:py-8">
+
                 <div className="mb-7">
+
                   <h2 className="text-xl font-semibold leading-8 tracking-tight sm:text-2xl">
                     {currentQuestion.question_text}
                   </h2>
@@ -1275,6 +1294,7 @@ function AssessmentAttemptContent() {
                 {/* OPTIONS */}
 
                 <div className="space-y-3">
+
                   {currentQuestion.options.map(
                     (option) => {
                       const isSelected =
@@ -1337,6 +1357,7 @@ function AssessmentAttemptContent() {
                               'cursor-not-allowed'
                           )}
                         >
+
                           {/* OPTION KEY */}
 
                           <span
@@ -1409,6 +1430,7 @@ function AssessmentAttemptContent() {
 
               <div className="border-t border-border/40 bg-muted/[0.03] px-5 py-4 sm:px-7">
                 <div className="flex items-center justify-between gap-3">
+
                   <Button
                     variant="outline"
                     onClick={
@@ -1476,10 +1498,13 @@ function AssessmentAttemptContent() {
 
           <aside className="hidden lg:block">
             <div className="sticky top-24 space-y-4">
+
               {/* QUESTION NAVIGATOR */}
 
               <Card className="rounded-2xl border-border/40 bg-card/50 p-4 backdrop-blur-xl">
+
                 <div className="mb-4 flex items-center justify-between">
+
                   <div>
                     <p className="text-sm font-semibold">
                       Questions
@@ -1509,6 +1534,7 @@ function AssessmentAttemptContent() {
                 <Separator className="my-4" />
 
                 <div className="space-y-2 text-xs">
+
                   <LegendItem
                     className="bg-primary"
                     label="Current"
@@ -1537,6 +1563,7 @@ function AssessmentAttemptContent() {
                 )}
               >
                 <div className="flex items-center gap-3">
+
                   <div
                     className={cn(
                       'flex h-10 w-10 items-center justify-center rounded-xl',
@@ -1549,6 +1576,7 @@ function AssessmentAttemptContent() {
                   </div>
 
                   <div>
+
                     <p className="text-xs text-muted-foreground">
                       Time remaining
                     </p>
@@ -1572,11 +1600,13 @@ function AssessmentAttemptContent() {
 
               <Card className="rounded-2xl border-border/40 bg-card/50 p-5 backdrop-blur-xl">
                 <div className="flex gap-3">
+
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                     <Info className="h-4 w-4 text-primary" />
                   </div>
 
                   <div>
+
                     <p className="text-sm font-semibold">
                       Assessment tip
                     </p>
@@ -1600,7 +1630,9 @@ function AssessmentAttemptContent() {
 
         <div className="mt-6 lg:hidden">
           <Card className="rounded-2xl border-border/40 bg-card/40 p-4 backdrop-blur-xl">
+
             <div className="flex items-center justify-between gap-4">
+
               <div>
                 <p className="text-xs text-muted-foreground">
                   Assessment progress
@@ -1613,6 +1645,7 @@ function AssessmentAttemptContent() {
               </div>
 
               <div className="text-right">
+
                 <p className="text-xs text-muted-foreground">
                   Remaining
                 </p>
@@ -1644,7 +1677,9 @@ function AssessmentAttemptContent() {
         }
       >
         <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-3xl border-border/40 bg-card/95 p-6 backdrop-blur-2xl">
+
           <DialogHeader>
+
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10">
               <Trophy className="h-6 w-6 text-primary" />
             </div>
@@ -1658,12 +1693,15 @@ function AssessmentAttemptContent() {
               Your answers will be graded and your results
               will be generated.
             </DialogDescription>
+
           </DialogHeader>
 
           <div className="space-y-3 py-5">
+
             {/* SUMMARY */}
 
             <div className="grid grid-cols-3 gap-2">
+
               <SubmitStat
                 label="Answered"
                 value={answeredCount}
@@ -1691,9 +1729,11 @@ function AssessmentAttemptContent() {
 
             {unansweredCount > 0 && (
               <div className="flex items-start gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4">
+
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
 
                 <div>
+
                   <p className="text-sm font-semibold text-amber-500">
                     You still have unanswered questions
                   </p>
@@ -1702,6 +1742,7 @@ function AssessmentAttemptContent() {
                     You can submit now, but unanswered
                     questions may affect your final score.
                   </p>
+
                 </div>
               </div>
             )}
@@ -1709,6 +1750,7 @@ function AssessmentAttemptContent() {
             {/* INFO */}
 
             <div className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+
               <Award className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
 
               <p className="text-xs leading-5 text-muted-foreground">
@@ -1716,10 +1758,12 @@ function AssessmentAttemptContent() {
                 Your result will be available immediately after
                 submission.
               </p>
+
             </div>
           </div>
 
           <DialogFooter className="grid grid-cols-2 gap-2">
+
             <Button
               variant="outline"
               onClick={() =>
@@ -1749,6 +1793,7 @@ function AssessmentAttemptContent() {
                 </>
               )}
             </Button>
+
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1771,6 +1816,7 @@ function AssessmentStat({
 }) {
   return (
     <div className="rounded-2xl border border-border/30 bg-background/30 p-3">
+
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
@@ -1783,6 +1829,7 @@ function AssessmentStat({
       >
         {value}
       </p>
+
     </div>
   );
 }
@@ -1802,6 +1849,7 @@ function SubmitStat({
 }) {
   return (
     <div className="rounded-2xl border border-border/40 bg-muted/10 p-3 text-center">
+
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
@@ -1814,6 +1862,7 @@ function SubmitStat({
       >
         {value}
       </p>
+
     </div>
   );
 }
@@ -1843,6 +1892,7 @@ function QuestionGrid({
       )}
     >
       <div className="grid grid-cols-5 gap-2 sm:grid-cols-8 md:grid-cols-7">
+
         {questions.map(
           (question, index) => {
             const answered =
@@ -1884,6 +1934,7 @@ function QuestionGrid({
             );
           }
         )}
+
       </div>
     </div>
   );
@@ -1902,6 +1953,7 @@ function LegendItem({
 }) {
   return (
     <div className="flex items-center gap-2 text-muted-foreground">
+
       <span
         className={cn(
           'h-2.5 w-2.5 rounded-full',
@@ -1910,6 +1962,7 @@ function LegendItem({
       />
 
       <span>{label}</span>
+
     </div>
   );
 }
@@ -1921,9 +1974,15 @@ function LegendItem({
 function AssessmentAttemptSkeleton() {
   return (
     <div className="min-h-screen bg-background">
+
+      {/* HEADER */}
+
       <header className="sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-xl">
+
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
+
           <div className="flex items-center gap-3">
+
             <Skeleton className="h-9 w-28 rounded-xl" />
 
             <Separator
@@ -1935,27 +1994,42 @@ function AssessmentAttemptSkeleton() {
               <Skeleton className="h-4 w-40" />
               <Skeleton className="mt-1 h-3 w-28" />
             </div>
+
           </div>
 
           <div className="flex items-center gap-2">
+
             <Skeleton className="h-9 w-24 rounded-xl" />
+
             <Skeleton className="hidden h-9 w-16 rounded-xl sm:block" />
+
             <Skeleton className="h-9 w-20 rounded-xl" />
+
           </div>
+
         </div>
       </header>
 
+      {/* MAIN */}
+
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+
         <Skeleton className="mb-6 h-48 w-full rounded-3xl" />
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+
           <Skeleton className="h-[650px] rounded-3xl" />
 
           <div className="hidden space-y-4 lg:block">
+
             <Skeleton className="h-80 rounded-2xl" />
+
             <Skeleton className="h-24 rounded-2xl" />
+
             <Skeleton className="h-32 rounded-2xl" />
+
           </div>
+
         </div>
       </main>
     </div>
@@ -1963,7 +2037,7 @@ function AssessmentAttemptSkeleton() {
 }
 
 // ============================================================
-// ERROR BOUNDARY
+// ERROR BOUNDARY / PAGE EXPORT
 // ============================================================
 
 export default function AssessmentAttemptPage() {
