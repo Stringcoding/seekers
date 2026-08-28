@@ -1069,7 +1069,8 @@ function AdminAccessContent() {
                 </SelectTrigger>
                 <SelectContent>
                   {resources
-                    .filter(r => r.type === selectedResourceType || selectedResourceType === 'all')
+                  
+.filter(r => selectedResourceType === 'all' || r.type === selectedResourceType)
                     .map((resource) => (
                       <SelectItem key={resource.id} value={resource.id}>
                         <div className="flex items-center gap-2">
