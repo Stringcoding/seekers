@@ -101,6 +101,7 @@ const supabase = createClient();
 
 interface QuestionFormData {
   course_id: string;
+  exam_id: string;  // ✅ NEW: Link to assessment
   module_id: string;
   skill_id: string;
   question_text: string;
@@ -126,6 +127,12 @@ interface Option {
 interface Course {
   id: string;
   title: string;
+}
+
+interface Exam {
+  id: string;
+  title: string;
+  slug: string;
 }
 
 interface Module {
@@ -199,6 +206,7 @@ function AdminCreateQuestionContent() {
   // Form state
   const [formData, setFormData] = useState<QuestionFormData>({
     course_id: '',
+    exam_id: '',  // ✅ NEW
     module_id: '',
     skill_id: '',
     question_text: '',
@@ -222,6 +230,7 @@ function AdminCreateQuestionContent() {
 
   const [correctOption, setCorrectOption] = useState<string>('');
   const [courses, setCourses] = useState<Course[]>([]);
+  const [exams, setExams] = useState<Exam[]>([]);  // ✅ NEW
   const [modules, setModules] = useState<Module[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -244,6 +253,7 @@ function AdminCreateQuestionContent() {
     setIsLoading(true);
 
     try {
+      // Fetch courses
       const { data: coursesData, error: coursesError } = await supabase
         .from('academy_courses')
         .select('id, title')
@@ -253,6 +263,17 @@ function AdminCreateQuestionContent() {
       if (coursesError) throw coursesError;
       setCourses(coursesData || []);
 
+      // ✅ NEW: Fetch exams
+      const { data: examsData, error: examsError } = await supabase
+        .from('academy_exams')
+        .select('id, title, slug')
+        .eq('status', 'published')
+        .order('title', { ascending: true });
+
+      if (examsError) throw examsError;
+      setExams(examsData || []);
+
+      // Fetch skills
       const { data: skillsData, error: skillsError } = await supabase
         .from('academy_skills')
         .select('id, name')
@@ -261,6 +282,7 @@ function AdminCreateQuestionContent() {
       if (skillsError) throw skillsError;
       setSkills(skillsData || []);
 
+      // Set default course if available
       if (coursesData && coursesData.length > 0) {
         setFormData(prev => ({ ...prev, course_id: coursesData[0].id }));
         const { data: modulesData } = await supabase
@@ -326,13 +348,11 @@ function AdminCreateQuestionContent() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
     if (!file.type.startsWith('image/')) {
       addError('Please upload an image file');
       return;
     }
 
-    // Validate file size (max 5MB)
     if (file.size > 5 * 1024 * 1024) {
       addError('Image must be less than 5MB');
       return;
@@ -342,7 +362,6 @@ function AdminCreateQuestionContent() {
     setUploadProgress(0);
 
     try {
-      // Simulate progress
       const progressInterval = setInterval(() => {
         setUploadProgress(prev => Math.min(prev + 10, 90));
       }, 200);
@@ -368,13 +387,11 @@ function AdminCreateQuestionContent() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
     if (!file.type.startsWith('video/')) {
       addError('Please upload a video file');
       return;
     }
 
-    // Validate file size (max 50MB)
     if (file.size > 50 * 1024 * 1024) {
       addError('Video must be less than 50MB');
       return;
@@ -486,6 +503,10 @@ function AdminCreateQuestionContent() {
       errors.course_id = 'Please select a course';
     }
 
+    if (!formData.exam_id) {  // ✅ NEW: Validate exam_id
+      errors.exam_id = 'Please select an assessment';
+    }
+
     if (!formData.question_text.trim()) {
       errors.question_text = 'Question text is required';
     }
@@ -521,6 +542,7 @@ function AdminCreateQuestionContent() {
     try {
       const questionData = {
         course_id: formData.course_id || null,
+        exam_id: formData.exam_id || null,  // ✅ NEW: Link to assessment
         module_id: formData.module_id || null,
         skill_id: formData.skill_id || null,
         question_text: formData.question_text.trim(),
@@ -550,26 +572,14 @@ function AdminCreateQuestionContent() {
         option_key: opt.option_key,
         option_text: opt.option_text.trim(),
         display_order: opt.display_order,
+        is_correct: opt.option_key === correctOption,  // ✅ Set correct flag directly
       }));
 
-      const { data: insertedOptions, error: optionsError } = await supabase
+      const { error: optionsError } = await supabase
         .from('academy_question_options')
-        .insert(optionsData)
-        .select();
+        .insert(optionsData);
 
       if (optionsError) throw optionsError;
-
-      const correctOptionId = insertedOptions?.find(o => o.option_key === correctOption)?.id;
-      if (correctOptionId) {
-        const { error: answerError } = await supabase
-          .from('academy_question_answers')
-          .insert({
-            question_id: question.id,
-            correct_option_id: correctOptionId,
-          });
-
-        if (answerError) throw answerError;
-      }
 
       addSuccess('Question created successfully!');
       router.push(`/admin/academy/questions/${question.id}`);
@@ -683,7 +693,7 @@ function AdminCreateQuestionContent() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* ✅ FIXED: Native select for Course */}
+              {/* Course */}
               <div className="space-y-2">
                 <label className="text-sm font-medium">
                   Course <span className="text-rose-500">*</span>
@@ -711,7 +721,35 @@ function AdminCreateQuestionContent() {
                 )}
               </div>
 
-              {/* ✅ FIXED: Native select for Module */}
+              {/* ✅ NEW: Assessment */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Assessment <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={formData.exam_id}
+                  onChange={(e) => handleChange('exam_id', e.target.value)}
+                  className={cn(
+                    "w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all",
+                    validationErrors.exam_id && "border-rose-500/50 focus-visible:ring-rose-500/20"
+                  )}
+                >
+                  <option value="">Select an assessment...</option>
+                  {exams.map((exam) => (
+                    <option key={exam.id} value={exam.id}>
+                      {exam.title}
+                    </option>
+                  ))}
+                </select>
+                {validationErrors.exam_id && (
+                  <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {validationErrors.exam_id}
+                  </p>
+                )}
+              </div>
+
+              {/* Module */}
               <div className="space-y-2">
                 <label className="text-sm font-medium">
                   Module
@@ -725,6 +763,25 @@ function AdminCreateQuestionContent() {
                   {modules.map((module) => (
                     <option key={module.id} value={module.id}>
                       {module.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Skill */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Skill
+                </label>
+                <select
+                  value={formData.skill_id}
+                  onChange={(e) => handleChange('skill_id', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+                >
+                  <option value="">Select a skill (optional)...</option>
+                  {skills.map((skill) => (
+                    <option key={skill.id} value={skill.id}>
+                      {skill.name}
                     </option>
                   ))}
                 </select>
@@ -762,7 +819,7 @@ function AdminCreateQuestionContent() {
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* ✅ FIXED: Native select for Question Type */}
+              {/* Question Type */}
               <div className="space-y-2">
                 <label className="text-sm font-medium">
                   Question Type <span className="text-rose-500">*</span>
@@ -780,7 +837,7 @@ function AdminCreateQuestionContent() {
                 </select>
               </div>
 
-              {/* ✅ FIXED: Native select for Difficulty */}
+              {/* Difficulty */}
               <div className="space-y-2">
                 <label className="text-sm font-medium">
                   Difficulty
@@ -798,6 +855,7 @@ function AdminCreateQuestionContent() {
                 </select>
               </div>
 
+              {/* Points */}
               <div className="space-y-2">
                 <Label htmlFor="points" className="text-sm font-medium">
                   Points
@@ -813,6 +871,7 @@ function AdminCreateQuestionContent() {
                 />
               </div>
 
+              {/* Topic */}
               <div className="space-y-2">
                 <Label htmlFor="topic" className="text-sm font-medium">
                   Topic
@@ -826,26 +885,7 @@ function AdminCreateQuestionContent() {
                 />
               </div>
 
-              {/* ✅ FIXED: Native select for Skill */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Skill
-                </label>
-                <select
-                  value={formData.skill_id}
-                  onChange={(e) => handleChange('skill_id', e.target.value)}
-                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
-                >
-                  <option value="">Select a skill (optional)...</option>
-                  {skills.map((skill) => (
-                    <option key={skill.id} value={skill.id}>
-                      {skill.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* ✅ FIXED: Native select for Status */}
+              {/* Status */}
               <div className="space-y-2">
                 <label className="text-sm font-medium">
                   Status
@@ -865,7 +905,7 @@ function AdminCreateQuestionContent() {
             </div>
           </Card>
 
-          {/* Options - KEPT AS-IS */}
+          {/* Options */}
           <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold flex items-center gap-2">
@@ -969,9 +1009,7 @@ function AdminCreateQuestionContent() {
 
               {/* Image Upload */}
               <div className="space-y-2">
-                <Label className="text-sm font-medium">
-                  Image
-                </Label>
+                <Label className="text-sm font-medium">Image</Label>
                 <div className="flex flex-col gap-2">
                   {formData.image_url ? (
                     <div className="relative rounded-xl overflow-hidden border border-border/40 bg-muted/10">
@@ -1038,9 +1076,7 @@ function AdminCreateQuestionContent() {
 
               {/* Video Upload */}
               <div className="space-y-2">
-                <Label className="text-sm font-medium">
-                  Video
-                </Label>
+                <Label className="text-sm font-medium">Video</Label>
                 <div className="flex flex-col gap-2">
                   {formData.video_url ? (
                     <div className="relative rounded-xl overflow-hidden border border-border/40 bg-muted/10 p-4">
