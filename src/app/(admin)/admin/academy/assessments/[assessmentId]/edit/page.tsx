@@ -9,15 +9,8 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { Separator } from '@/components/ui/separator'; // ✅ ADDED
+import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -152,6 +145,7 @@ function AssessmentEditContent() {
                   value={formData.title || ''}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   placeholder="Assessment title"
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30"
                 />
               </div>
               <div className="space-y-2">
@@ -161,6 +155,7 @@ function AssessmentEditContent() {
                   value={formData.slug || ''}
                   onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
                   placeholder="assessment-slug"
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30"
                 />
               </div>
             </div>
@@ -173,42 +168,40 @@ function AssessmentEditContent() {
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Describe the assessment"
                 rows={3}
+                className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30"
               />
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
+              {/* ✅ Native HTML Select for Assessment Type */}
               <div className="space-y-2">
-                <Label htmlFor="type">Assessment Type</Label>
-                <Select
+                <Label htmlFor="assessment_type">Assessment Type</Label>
+                <select
+                  id="assessment_type"
                   value={formData.assessment_type}
-                  onValueChange={(value) => setFormData({ ...formData, assessment_type: value })}
+                  onChange={(e) => setFormData({ ...formData, assessment_type: e.target.value })}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                 >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="practice">Practice</SelectItem>
-                    <SelectItem value="course">Course Assessment</SelectItem>
-                    <SelectItem value="professional">Professional</SelectItem>
-                    <SelectItem value="certification">Certification</SelectItem>
-                  </SelectContent>
-                </Select>
+                  <option value="practice">Practice</option>
+                  <option value="course">Course Assessment</option>
+                  <option value="professional">Professional</option>
+                  <option value="certification">Certification</option>
+                </select>
               </div>
+
+              {/* ✅ Native HTML Select for Status */}
               <div className="space-y-2">
                 <Label htmlFor="status">Status</Label>
-                <Select
+                <select
+                  id="status"
                   value={formData.status}
-                  onValueChange={(value) => setFormData({ ...formData, status: value })}
+                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                 >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="published">Published</SelectItem>
-                    <SelectItem value="archived">Archived</SelectItem>
-                  </SelectContent>
-                </Select>
+                  <option value="draft">Draft</option>
+                  <option value="published">Published</option>
+                  <option value="archived">Archived</option>
+                </select>
               </div>
             </div>
 
@@ -223,6 +216,7 @@ function AssessmentEditContent() {
                   type="number"
                   value={formData.question_count}
                   onChange={(e) => setFormData({ ...formData, question_count: parseInt(e.target.value) || 0 })}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30"
                 />
               </div>
               <div className="space-y-2">
@@ -232,6 +226,7 @@ function AssessmentEditContent() {
                   type="number"
                   value={formData.duration_minutes}
                   onChange={(e) => setFormData({ ...formData, duration_minutes: parseInt(e.target.value) || 0 })}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30"
                 />
               </div>
               <div className="space-y-2">
@@ -241,6 +236,7 @@ function AssessmentEditContent() {
                   type="number"
                   value={formData.passing_percentage}
                   onChange={(e) => setFormData({ ...formData, passing_percentage: parseInt(e.target.value) || 0 })}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30"
                 />
               </div>
             </div>
@@ -253,6 +249,7 @@ function AssessmentEditContent() {
                   type="number"
                   value={formData.max_attempts}
                   onChange={(e) => setFormData({ ...formData, max_attempts: parseInt(e.target.value) || 0 })}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30"
                 />
               </div>
               <div className="space-y-2">
@@ -262,6 +259,7 @@ function AssessmentEditContent() {
                   type="number"
                   value={formData.retake_delay_hours}
                   onChange={(e) => setFormData({ ...formData, retake_delay_hours: parseInt(e.target.value) || 0 })}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30"
                 />
               </div>
             </div>
@@ -333,26 +331,29 @@ function AssessmentEditContent() {
                     <Input
                       id="price"
                       type="number"
+                      step="0.01"
                       value={formData.price}
                       onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
+                      className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30"
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="currency">Currency</Label>
-                    <Select
+                    <select
+                      id="currency"
                       value={formData.currency}
-                      onValueChange={(value) => setFormData({ ...formData, currency: value })}
+                      onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
+                      className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                     >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="USD">USD</SelectItem>
-                        <SelectItem value="EUR">EUR</SelectItem>
-                        <SelectItem value="GBP">GBP</SelectItem>
-                        <SelectItem value="NGN">NGN</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      <option value="USD">USD</option>
+                      <option value="EUR">EUR</option>
+                      <option value="GBP">GBP</option>
+                      <option value="NGN">NGN</option>
+                      <option value="AUD">AUD</option>
+                      <option value="CAD">CAD</option>
+                      <option value="JPY">JPY</option>
+                      <option value="CNY">CNY</option>
+                    </select>
                   </div>
                 </>
               )}
