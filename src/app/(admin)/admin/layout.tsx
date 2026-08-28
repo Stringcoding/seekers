@@ -341,7 +341,7 @@ const ACADEMY_NAV_ITEMS: NavItem[] = [
   },
 {
     label: 'See Attempts',
-    href: '/admin/academy/attemps',
+    href: '/admin/academy/attempts',
     icon: <ShieldCog className="h-4 w-4" />,
   },
 {
