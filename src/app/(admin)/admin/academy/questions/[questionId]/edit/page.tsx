@@ -55,7 +55,11 @@ import {
   ListOrdered,
   Quote,
   Code as CodeIcon,
-  AlertTriangle
+  AlertTriangle,
+  Upload,
+  Trash,
+  FileImage,
+  FileVideo,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -65,13 +69,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {
   Tooltip,
   TooltipContent,
@@ -94,18 +91,19 @@ import { useAuth } from '@/providers/auth-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
-// SUPABASE CLIENT (Stable - outside component)
+// SUPABASE CLIENT
 // =============================================
 
 const supabase = createClient();
 
 // =============================================
-// TYPES - Aligned with V2 Schema
+// TYPES
 // =============================================
 
 interface Question {
   id: string;
   course_id: string | null;
+  exam_id: string | null;  // ✅ ADDED
   module_id: string | null;
   skill_id: string | null;
   question_text: string;
@@ -137,6 +135,12 @@ interface Course {
   title: string;
 }
 
+interface Exam {
+  id: string;
+  title: string;
+  slug: string;
+}
+
 interface Module {
   id: string;
   title: string;
@@ -150,6 +154,7 @@ interface Skill {
 
 interface QuestionFormData {
   course_id: string;
+  exam_id: string;  // ✅ ADDED
   module_id: string;
   skill_id: string;
   question_text: string;
@@ -205,14 +210,11 @@ const formatDate = (dateString: string) => {
   });
 };
 
-const getInitials = (name: string): string => {
-  if (!name) return '?';
-  return name
-    .split(' ')
-    .map(word => word[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
+const generateSlug = (text: string): string => {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 };
 
 // =============================================
@@ -230,6 +232,7 @@ function AdminEditQuestionContent() {
   const [question, setQuestion] = useState<Question | null>(null);
   const [formData, setFormData] = useState<QuestionFormData>({
     course_id: '',
+    exam_id: '',  // ✅ ADDED
     module_id: '',
     skill_id: '',
     question_text: '',
@@ -248,6 +251,7 @@ function AdminEditQuestionContent() {
   const [correctOption, setCorrectOption] = useState<string>('');
   const [originalCorrectOption, setOriginalCorrectOption] = useState<string>('');
   const [courses, setCourses] = useState<Course[]>([]);
+  const [exams, setExams] = useState<Exam[]>([]);  // ✅ ADDED
   const [modules, setModules] = useState<Module[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -257,8 +261,124 @@ function AdminEditQuestionContent() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
+  // Upload states
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+
   // ============================================
-  // FETCH DATA (Defined with useCallback)
+  // UPLOAD FUNCTIONS
+  // ============================================
+
+  const uploadFile = async (file: File, folder: 'images' | 'videos'): Promise<string> => {
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${Date.now()}-${generateSlug(file.name)}.${fileExt}`;
+    const filePath = `${folder}/${fileName}`;
+
+    const { data, error } = await supabase.storage
+      .from('question-assets')
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: false,
+      });
+
+    if (error) throw error;
+
+    const { data: { publicUrl } } = supabase.storage
+      .from('question-assets')
+      .getPublicUrl(filePath);
+
+    return publicUrl;
+  };
+
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      addError('Please upload an image file');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      addError('Image must be less than 5MB');
+      return;
+    }
+
+    setIsUploadingImage(true);
+    setUploadProgress(0);
+
+    try {
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => Math.min(prev + 10, 90));
+      }, 200);
+
+      const publicUrl = await uploadFile(file, 'images');
+
+      clearInterval(progressInterval);
+      setUploadProgress(100);
+
+      setFormData(prev => ({ ...prev, image_url: publicUrl }));
+      addSuccess('Image uploaded successfully!');
+
+    } catch (error: any) {
+      console.error('Upload error:', error);
+      addError(error.message || 'Failed to upload image');
+    } finally {
+      setIsUploadingImage(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleVideoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('video/')) {
+      addError('Please upload a video file');
+      return;
+    }
+
+    if (file.size > 50 * 1024 * 1024) {
+      addError('Video must be less than 50MB');
+      return;
+    }
+
+    setIsUploadingVideo(true);
+    setUploadProgress(0);
+
+    try {
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => Math.min(prev + 10, 90));
+      }, 200);
+
+      const publicUrl = await uploadFile(file, 'videos');
+
+      clearInterval(progressInterval);
+      setUploadProgress(100);
+
+      setFormData(prev => ({ ...prev, video_url: publicUrl }));
+      addSuccess('Video uploaded successfully!');
+
+    } catch (error: any) {
+      console.error('Upload error:', error);
+      addError(error.message || 'Failed to upload video');
+    } finally {
+      setIsUploadingVideo(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const removeImage = () => {
+    setFormData(prev => ({ ...prev, image_url: '' }));
+  };
+
+  const removeVideo = () => {
+    setFormData(prev => ({ ...prev, video_url: '' }));
+  };
+
+  // ============================================
+  // FETCH DATA
   // ============================================
 
   const fetchQuestionData = useCallback(async () => {
@@ -290,6 +410,7 @@ function AdminEditQuestionContent() {
 
       setFormData({
         course_id: questionData.course_id || '',
+        exam_id: questionData.exam_id || '',  // ✅ ADDED
         module_id: questionData.module_id || '',
         skill_id: questionData.skill_id || '',
         question_text: questionData.question_text || '',
@@ -335,6 +456,16 @@ function AdminEditQuestionContent() {
 
       if (coursesError) throw coursesError;
       setCourses(coursesData || []);
+
+      // ✅ FETCH EXAMS
+      const { data: examsData, error: examsError } = await supabase
+        .from('academy_exams')
+        .select('id, title, slug')
+        .eq('status', 'published')
+        .order('title', { ascending: true });
+
+      if (examsError) throw examsError;
+      setExams(examsData || []);
 
       if (questionData.course_id) {
         const { data: modulesData } = await supabase
@@ -456,6 +587,10 @@ function AdminEditQuestionContent() {
       errors.course_id = 'Please select a course';
     }
 
+    if (!formData.exam_id) {  // ✅ ADDED
+      errors.exam_id = 'Please select an assessment';
+    }
+
     if (!formData.question_text.trim()) {
       errors.question_text = 'Question text is required';
     }
@@ -491,6 +626,7 @@ function AdminEditQuestionContent() {
     try {
       const updateData = {
         course_id: formData.course_id || null,
+        exam_id: formData.exam_id || null,  // ✅ ADDED
         module_id: formData.module_id || null,
         skill_id: formData.skill_id || null,
         question_text: formData.question_text.trim(),
@@ -513,6 +649,7 @@ function AdminEditQuestionContent() {
 
       if (questionError) throw questionError;
 
+      // Update options
       for (const option of options) {
         if (!option.id || option.id.startsWith('temp_')) {
           const { error: insertError } = await supabase
@@ -539,6 +676,7 @@ function AdminEditQuestionContent() {
         }
       }
 
+      // Update correct answer
       if (correctOption !== originalCorrectOption) {
         const correctOpt = options.find(o => o.option_key === correctOption);
         if (correctOpt) {
@@ -733,28 +871,27 @@ function AdminEditQuestionContent() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* ✅ Native HTML Select for Course */}
               <div className="space-y-2">
                 <Label htmlFor="course_id" className="text-sm font-medium">
                   Course <span className="text-rose-500">*</span>
                 </Label>
-                <Select
+                <select
+                  id="course_id"
                   value={formData.course_id}
-                  onValueChange={(value) => handleChange('course_id', value)}
-                >
-                  <SelectTrigger className={cn(
-                    "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                  onChange={(e) => handleChange('course_id', e.target.value)}
+                  className={cn(
+                    "w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all",
                     validationErrors.course_id && "border-rose-500/50 focus-visible:ring-rose-500/20"
-                  )}>
-                    <SelectValue placeholder="Select a course" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {courses.map((course) => (
-                      <SelectItem key={course.id} value={course.id}>
-                        {course.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  )}
+                >
+                  <option value="">Select a course...</option>
+                  {courses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.title}
+                    </option>
+                  ))}
+                </select>
                 {validationErrors.course_id && (
                   <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
                     <AlertCircle className="h-3 w-3" />
@@ -763,26 +900,73 @@ function AdminEditQuestionContent() {
                 )}
               </div>
 
+              {/* ✅ Native HTML Select for Assessment (exam_id) */}
+              <div className="space-y-2">
+                <Label htmlFor="exam_id" className="text-sm font-medium">
+                  Assessment <span className="text-rose-500">*</span>
+                </Label>
+                <select
+                  id="exam_id"
+                  value={formData.exam_id}
+                  onChange={(e) => handleChange('exam_id', e.target.value)}
+                  className={cn(
+                    "w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all",
+                    validationErrors.exam_id && "border-rose-500/50 focus-visible:ring-rose-500/20"
+                  )}
+                >
+                  <option value="">Select an assessment...</option>
+                  {exams.map((exam) => (
+                    <option key={exam.id} value={exam.id}>
+                      {exam.title}
+                    </option>
+                  ))}
+                </select>
+                {validationErrors.exam_id && (
+                  <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {validationErrors.exam_id}
+                  </p>
+                )}
+              </div>
+
+              {/* ✅ Native HTML Select for Module */}
               <div className="space-y-2">
                 <Label htmlFor="module_id" className="text-sm font-medium">
                   Module
                 </Label>
-                <Select
+                <select
+                  id="module_id"
                   value={formData.module_id}
-                  onValueChange={(value) => handleChange('module_id', value)}
+                  onChange={(e) => handleChange('module_id', e.target.value)}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select a module (optional)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">None</SelectItem>
-                    {modules.map((module) => (
-                      <SelectItem key={module.id} value={module.id}>
-                        {module.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <option value="">Select a module (optional)...</option>
+                  {modules.map((module) => (
+                    <option key={module.id} value={module.id}>
+                      {module.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* ✅ Native HTML Select for Skill */}
+              <div className="space-y-2">
+                <Label htmlFor="skill_id" className="text-sm font-medium">
+                  Skill
+                </Label>
+                <select
+                  id="skill_id"
+                  value={formData.skill_id}
+                  onChange={(e) => handleChange('skill_id', e.target.value)}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
+                >
+                  <option value="">Select a skill (optional)...</option>
+                  {skills.map((skill) => (
+                    <option key={skill.id} value={skill.id}>
+                      {skill.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -817,46 +1001,42 @@ function AdminEditQuestionContent() {
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* ✅ Native HTML Select for Question Type */}
               <div className="space-y-2">
                 <Label htmlFor="question_type" className="text-sm font-medium">
                   Question Type <span className="text-rose-500">*</span>
                 </Label>
-                <Select
+                <select
+                  id="question_type"
                   value={formData.question_type}
-                  onValueChange={(value: any) => handleChange('question_type', value)}
+                  onChange={(e) => handleChange('question_type', e.target.value as any)}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {QUESTION_TYPES.map((type) => (
-                      <SelectItem key={type.value} value={type.value}>
-                        {type.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {QUESTION_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
+              {/* ✅ Native HTML Select for Difficulty */}
               <div className="space-y-2">
                 <Label htmlFor="difficulty" className="text-sm font-medium">
                   Difficulty
                 </Label>
-                <Select
+                <select
+                  id="difficulty"
                   value={formData.difficulty}
-                  onValueChange={(value: any) => handleChange('difficulty', value)}
+                  onChange={(e) => handleChange('difficulty', e.target.value as any)}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select difficulty" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DIFFICULTY_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {DIFFICULTY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="space-y-2">
@@ -887,47 +1067,23 @@ function AdminEditQuestionContent() {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="skill_id" className="text-sm font-medium">
-                  Skill
-                </Label>
-                <Select
-                  value={formData.skill_id}
-                  onValueChange={(value) => handleChange('skill_id', value)}
-                >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select a skill (optional)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">None</SelectItem>
-                    {skills.map((skill) => (
-                      <SelectItem key={skill.id} value={skill.id}>
-                        {skill.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
+              {/* ✅ Native HTML Select for Status */}
               <div className="space-y-2">
                 <Label htmlFor="status" className="text-sm font-medium">
                   Status
                 </Label>
-                <Select
+                <select
+                  id="status"
                   value={formData.status}
-                  onValueChange={(value: any) => handleChange('status', value)}
+                  onChange={(e) => handleChange('status', e.target.value as any)}
+                  className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                 >
-                  <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STATUS_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           </Card>
@@ -1013,7 +1169,7 @@ function AdminEditQuestionContent() {
             </p>
           </Card>
 
-          {/* Advanced Options */}
+          {/* Advanced Options with Upload */}
           <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
               <Settings className="h-5 w-5 text-primary" />
@@ -1034,33 +1190,149 @@ function AdminEditQuestionContent() {
                 />
               </div>
 
+              {/* ✅ Image Upload - with file upload, not just URL */}
               <div className="space-y-2">
-                <Label htmlFor="image_url" className="text-sm font-medium">
-                  Image URL
+                <Label className="text-sm font-medium">
+                  Image
                 </Label>
-                <Input
-                  id="image_url"
-                  placeholder="https://example.com/image.jpg"
-                  value={formData.image_url}
-                  onChange={(e) => handleChange('image_url', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                />
+                <div className="flex flex-col gap-2">
+                  {formData.image_url ? (
+                    <div className="relative rounded-xl overflow-hidden border border-border/40 bg-muted/10">
+                      <Image
+                        src={formData.image_url}
+                        alt="Uploaded image"
+                        width={200}
+                        height={150}
+                        className="object-contain w-full h-32"
+                      />
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={removeImage}
+                        className="absolute top-2 right-2 rounded-xl"
+                      >
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => document.getElementById('image-upload-edit')?.click()}
+                        disabled={isUploadingImage}
+                        className="flex-1 rounded-xl gap-2"
+                      >
+                        {isUploadingImage ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Uploading... {uploadProgress}%
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="h-4 w-4" />
+                            Upload Image
+                          </>
+                        )}
+                      </Button>
+                      <Input
+                        id="image-upload-edit"
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </div>
+                  )}
+                  {formData.image_url && (
+                    <Input
+                      value={formData.image_url}
+                      onChange={(e) => handleChange('image_url', e.target.value)}
+                      placeholder="Or enter image URL"
+                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                    />
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Max 5MB. Supported: JPG, PNG, GIF, WebP
+                  </p>
+                </div>
               </div>
 
+              {/* ✅ Video Upload - with file upload, not just URL */}
               <div className="space-y-2">
-                <Label htmlFor="video_url" className="text-sm font-medium">
-                  Video URL
+                <Label className="text-sm font-medium">
+                  Video
                 </Label>
-                <Input
-                  id="video_url"
-                  placeholder="https://example.com/video.mp4"
-                  value={formData.video_url}
-                  onChange={(e) => handleChange('video_url', e.target.value)}
-                  className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                />
+                <div className="flex flex-col gap-2">
+                  {formData.video_url ? (
+                    <div className="relative rounded-xl overflow-hidden border border-border/40 bg-muted/10 p-4">
+                      <div className="flex items-center gap-3">
+                        <FileVideo className="h-8 w-8 text-primary" />
+                        <span className="text-sm text-muted-foreground truncate flex-1">
+                          {formData.video_url.split('/').pop() || 'Video uploaded'}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={removeVideo}
+                          className="rounded-xl"
+                        >
+                          <Trash className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <video
+                        src={formData.video_url}
+                        controls
+                        className="mt-2 w-full rounded-xl max-h-48"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => document.getElementById('video-upload-edit')?.click()}
+                        disabled={isUploadingVideo}
+                        className="flex-1 rounded-xl gap-2"
+                      >
+                        {isUploadingVideo ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Uploading... {uploadProgress}%
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="h-4 w-4" />
+                            Upload Video
+                          </>
+                        )}
+                      </Button>
+                      <Input
+                        id="video-upload-edit"
+                        type="file"
+                        accept="video/*"
+                        onChange={handleVideoUpload}
+                        className="hidden"
+                      />
+                    </div>
+                  )}
+                  {formData.video_url && (
+                    <Input
+                      value={formData.video_url}
+                      onChange={(e) => handleChange('video_url', e.target.value)}
+                      placeholder="Or enter video URL"
+                      className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                    />
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Max 50MB. Supported: MP4, WebM, MOV, AVI
+                  </p>
+                </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="reference_url" className="text-sm font-medium">
                   Reference URL
                 </Label>
