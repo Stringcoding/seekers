@@ -88,7 +88,10 @@ import {
   HelpCircle,
   AlertTriangle,
   Copy,
-  CheckCircle2
+  CheckCircle2,
+  FileVideo,
+  FileImage,
+  Trash,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -98,13 +101,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {
   Tooltip,
   TooltipContent,
@@ -155,7 +151,6 @@ interface CourseFormData {
   instructor: string;
   instructor_avatar: string;
   instructor_bio: string;
-  // Payment fields
   lemon_squeezy_variant_id: string;
   lemon_squeezy_product_id: string;
   enable_payment: boolean;
@@ -273,13 +268,169 @@ function AdminEditCourseContent() {
   const [activeTab, setActiveTab] = useState('basic');
   const [testMode, setTestMode] = useState(false);
 
+  // Upload states
+  const [isUploadingThumbnail, setIsUploadingThumbnail] = useState(false);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+
   // ============================================
-  // FETCH DATA - Single effect with proper loading
+  // UPLOAD FUNCTIONS
   // ============================================
-  //
-  // IMPORTANT:
-  // The component already starts with isLoading = true
-  // so we don't need to set it again in the effect.
+
+  const uploadFile = async (file: File, folder: 'course-images' | 'avatars'): Promise<string> => {
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${Date.now()}-${generateSlug(file.name)}.${fileExt}`;
+    const filePath = `${folder}/${fileName}`;
+
+    const { data, error } = await supabase.storage
+      .from('course-assets')
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: false,
+      });
+
+    if (error) throw error;
+
+    const { data: { publicUrl } } = supabase.storage
+      .from('course-assets')
+      .getPublicUrl(filePath);
+
+    return publicUrl;
+  };
+
+  const handleThumbnailUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      addError('Please upload an image file');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      addError('Image must be less than 5MB');
+      return;
+    }
+
+    setIsUploadingThumbnail(true);
+    setUploadProgress(0);
+
+    try {
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => Math.min(prev + 10, 90));
+      }, 200);
+
+      const publicUrl = await uploadFile(file, 'course-images');
+
+      clearInterval(progressInterval);
+      setUploadProgress(100);
+
+      setFormData(prev => ({ ...prev, thumbnail_url: publicUrl }));
+      addSuccess('Thumbnail uploaded successfully!');
+
+    } catch (error: any) {
+      console.error('Upload error:', error);
+      addError(error.message || 'Failed to upload thumbnail');
+    } finally {
+      setIsUploadingThumbnail(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleCoverUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      addError('Please upload an image file');
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      addError('Image must be less than 10MB');
+      return;
+    }
+
+    setIsUploadingCover(true);
+    setUploadProgress(0);
+
+    try {
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => Math.min(prev + 10, 90));
+      }, 200);
+
+      const publicUrl = await uploadFile(file, 'course-images');
+
+      clearInterval(progressInterval);
+      setUploadProgress(100);
+
+      setFormData(prev => ({ ...prev, cover_image_url: publicUrl }));
+      addSuccess('Cover image uploaded successfully!');
+
+    } catch (error: any) {
+      console.error('Upload error:', error);
+      addError(error.message || 'Failed to upload cover image');
+    } finally {
+      setIsUploadingCover(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      addError('Please upload an image file');
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      addError('Image must be less than 2MB');
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+    setUploadProgress(0);
+
+    try {
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => Math.min(prev + 10, 90));
+      }, 200);
+
+      const publicUrl = await uploadFile(file, 'avatars');
+
+      clearInterval(progressInterval);
+      setUploadProgress(100);
+
+      setFormData(prev => ({ ...prev, instructor_avatar: publicUrl }));
+      addSuccess('Avatar uploaded successfully!');
+
+    } catch (error: any) {
+      console.error('Upload error:', error);
+      addError(error.message || 'Failed to upload avatar');
+    } finally {
+      setIsUploadingAvatar(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const removeThumbnail = () => {
+    setFormData(prev => ({ ...prev, thumbnail_url: '' }));
+  };
+
+  const removeCover = () => {
+    setFormData(prev => ({ ...prev, cover_image_url: '' }));
+  };
+
+  const removeAvatar = () => {
+    setFormData(prev => ({ ...prev, instructor_avatar: '' }));
+  };
+
+  // ============================================
+  // FETCH DATA
+  // ============================================
 
   useEffect(() => {
     if (!courseId || !isAdmin) return;
@@ -358,17 +509,14 @@ function AdminEditCourseContent() {
     setFormData((prev) => {
       const newData = { ...prev, [field]: value };
 
-      // Auto-generate slug when title changes (only if not manually edited)
       if (field === 'title' && isSlugAutoGenerated) {
         newData.slug = generateSlug(value as string);
       }
 
-      // Auto-enable payment when price is set
       if (field === 'price' && typeof value === 'number' && value > 0 && !prev.is_free) {
         newData.enable_payment = true;
       }
 
-      // Disable payment when free
       if (field === 'is_free' && value === true) {
         newData.enable_payment = false;
         newData.price = 0;
@@ -393,7 +541,6 @@ function AdminEditCourseContent() {
       return;
     }
 
-    // Validation
     if (!formData.title.trim()) {
       addError('Course title is required');
       return;
@@ -409,7 +556,6 @@ function AdminEditCourseContent() {
       return;
     }
 
-    // Validate payment fields if paid course
     if (!formData.is_free && formData.price > 0) {
       if (formData.enable_payment && !formData.lemon_squeezy_variant_id) {
         addError('Lemon Squeezy Variant ID is required for paid courses');
@@ -421,7 +567,6 @@ function AdminEditCourseContent() {
       }
     }
 
-    // Check if slug is unique (only if changed)
     if (formData.slug !== originalSlug) {
       const { data: existing } = await supabase
         .from('academy_courses')
@@ -457,7 +602,6 @@ function AdminEditCourseContent() {
         instructor: formData.instructor || null,
         instructor_avatar: formData.instructor_avatar || null,
         instructor_bio: formData.instructor_bio || null,
-        // Payment fields
         lemon_squeezy_variant_id: formData.enable_payment && !formData.is_free ? formData.lemon_squeezy_variant_id : null,
         lemon_squeezy_product_id: formData.enable_payment && !formData.is_free ? formData.lemon_squeezy_product_id : null,
         updated_by: user?.id,
@@ -472,10 +616,7 @@ function AdminEditCourseContent() {
       if (error) throw error;
 
       addSuccess(`Course "${formData.title}" updated successfully!`);
-      
-      // Refresh data
       setIsLoading(true);
-      // The effect will re-run
 
     } catch (error: any) {
       console.error('Error updating course:', error);
@@ -490,7 +631,6 @@ function AdminEditCourseContent() {
     setIsDeleting(true);
 
     try {
-      // Check for enrollments
       const { count } = await supabase
         .from('academy_course_enrollments')
         .select('*', { count: 'exact', head: true })
@@ -520,23 +660,6 @@ function AdminEditCourseContent() {
     } finally {
       setIsDeleting(false);
     }
-  };
-
-  // ============================================
-  // RENDER HELPERS
-  // ============================================
-
-  const renderDifficultyBadge = (difficulty: string) => {
-    const config = DIFFICULTY_OPTIONS.find(o => o.value === difficulty);
-    return config ? config.label : difficulty;
-  };
-
-  const isPaymentConfigured = () => {
-    return formData.enable_payment && 
-           !formData.is_free && 
-           formData.price > 0 &&
-           formData.lemon_squeezy_variant_id &&
-           formData.lemon_squeezy_product_id;
   };
 
   // ============================================
@@ -572,7 +695,13 @@ function AdminEditCourseContent() {
   // MAIN RENDER
   // ============================================
 
-  const isPaymentConfiguredValue = isPaymentConfigured();
+  const isPaymentConfiguredValue = () => {
+    return formData.enable_payment && 
+           !formData.is_free && 
+           formData.price > 0 &&
+           formData.lemon_squeezy_variant_id &&
+           formData.lemon_squeezy_product_id;
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -666,12 +795,12 @@ function AdminEditCourseContent() {
                 >
                   <CreditCard className="h-4 w-4 mr-2" />
                   Payment
-                  {isPaymentConfiguredValue && (
+                  {isPaymentConfiguredValue() && (
                     <Badge className="ml-2 bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[9px] px-1.5">
                       Configured
                     </Badge>
                   )}
-                  {!formData.is_free && formData.price > 0 && !isPaymentConfiguredValue && (
+                  {!formData.is_free && formData.price > 0 && !isPaymentConfiguredValue() && (
                     <Badge className="ml-2 bg-amber-500/10 text-amber-500 border-amber-500/20 text-[9px] px-1.5">
                       Incomplete
                     </Badge>
@@ -779,123 +908,193 @@ function AdminEditCourseContent() {
                   </div>
                 </Card>
 
-                {/* Course Images */}
+                {/* Course Images - ✅ WITH UPLOAD */}
                 <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
                   <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
                     <ImageIcon className="h-5 w-5 text-primary" />
                     Course Images
                   </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Thumbnail Upload */}
                     <div className="space-y-2">
-                      <Label htmlFor="thumbnail_url" className="text-sm font-medium">
-                        Thumbnail URL
+                      <Label className="text-sm font-medium">
+                        Thumbnail
                       </Label>
-                      <Input
-                        id="thumbnail_url"
-                        placeholder="https://example.com/thumbnail.jpg"
-                        value={formData.thumbnail_url}
-                        onChange={(e) => handleChange('thumbnail_url', e.target.value)}
-                        className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                      />
-                      <p className="text-xs text-muted-foreground">Small image for course cards (recommended: 400x225)</p>
+                      <div className="flex flex-col gap-2">
+                        {formData.thumbnail_url ? (
+                          <div className="relative rounded-xl overflow-hidden border border-border/40 bg-muted/10">
+                            <Image
+                              src={formData.thumbnail_url}
+                              alt="Thumbnail"
+                              width={400}
+                              height={225}
+                              className="object-cover w-full h-32"
+                            />
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              onClick={removeThumbnail}
+                              className="absolute top-2 right-2 rounded-xl"
+                            >
+                              <Trash className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => document.getElementById('thumbnail-upload')?.click()}
+                              disabled={isUploadingThumbnail}
+                              className="flex-1 rounded-xl gap-2"
+                            >
+                              {isUploadingThumbnail ? (
+                                <>
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                  Uploading... {uploadProgress}%
+                                </>
+                              ) : (
+                                <>
+                                  <Upload className="h-4 w-4" />
+                                  Upload Thumbnail
+                                </>
+                              )}
+                            </Button>
+                            <Input
+                              id="thumbnail-upload"
+                              type="file"
+                              accept="image/*"
+                              onChange={handleThumbnailUpload}
+                              className="hidden"
+                            />
+                          </div>
+                        )}
+                        {formData.thumbnail_url && (
+                          <Input
+                            value={formData.thumbnail_url}
+                            onChange={(e) => handleChange('thumbnail_url', e.target.value)}
+                            placeholder="Or enter URL"
+                            className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                          />
+                        )}
+                        <p className="text-xs text-muted-foreground">Max 5MB. Recommended: 400x225</p>
+                      </div>
                     </div>
 
+                    {/* Cover Upload */}
                     <div className="space-y-2">
-                      <Label htmlFor="cover_image_url" className="text-sm font-medium">
-                        Cover Image URL
+                      <Label className="text-sm font-medium">
+                        Cover Image
                       </Label>
-                      <Input
-                        id="cover_image_url"
-                        placeholder="https://example.com/cover.jpg"
-                        value={formData.cover_image_url}
-                        onChange={(e) => handleChange('cover_image_url', e.target.value)}
-                        className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                      />
-                      <p className="text-xs text-muted-foreground">Hero image for course page (recommended: 1200x630)</p>
+                      <div className="flex flex-col gap-2">
+                        {formData.cover_image_url ? (
+                          <div className="relative rounded-xl overflow-hidden border border-border/40 bg-muted/10">
+                            <Image
+                              src={formData.cover_image_url}
+                              alt="Cover"
+                              width={400}
+                              height={225}
+                              className="object-cover w-full h-32"
+                            />
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              onClick={removeCover}
+                              className="absolute top-2 right-2 rounded-xl"
+                            >
+                              <Trash className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => document.getElementById('cover-upload')?.click()}
+                              disabled={isUploadingCover}
+                              className="flex-1 rounded-xl gap-2"
+                            >
+                              {isUploadingCover ? (
+                                <>
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                  Uploading... {uploadProgress}%
+                                </>
+                              ) : (
+                                <>
+                                  <Upload className="h-4 w-4" />
+                                  Upload Cover
+                                </>
+                              )}
+                            </Button>
+                            <Input
+                              id="cover-upload"
+                              type="file"
+                              accept="image/*"
+                              onChange={handleCoverUpload}
+                              className="hidden"
+                            />
+                          </div>
+                        )}
+                        {formData.cover_image_url && (
+                          <Input
+                            value={formData.cover_image_url}
+                            onChange={(e) => handleChange('cover_image_url', e.target.value)}
+                            placeholder="Or enter URL"
+                            className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                          />
+                        )}
+                        <p className="text-xs text-muted-foreground">Max 10MB. Recommended: 1200x630</p>
+                      </div>
                     </div>
                   </div>
-
-                  {(formData.thumbnail_url || formData.cover_image_url) && (
-                    <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {formData.thumbnail_url && (
-                        <div className="relative aspect-video rounded-xl overflow-hidden border border-border/40 bg-muted/10">
-                          <Image
-                            src={formData.thumbnail_url}
-                            alt="Thumbnail preview"
-                            fill
-                            className="object-cover"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).src = '';
-                            }}
-                          />
-                          <p className="absolute bottom-2 left-2 text-xs bg-black/50 text-white px-2 py-1 rounded">Thumbnail</p>
-                        </div>
-                      )}
-                      {formData.cover_image_url && (
-                        <div className="relative aspect-video rounded-xl overflow-hidden border border-border/40 bg-muted/10">
-                          <Image
-                            src={formData.cover_image_url}
-                            alt="Cover preview"
-                            fill
-                            className="object-cover"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).src = '';
-                            }}
-                          />
-                          <p className="absolute bottom-2 left-2 text-xs bg-black/50 text-white px-2 py-1 rounded">Cover</p>
-                        </div>
-                      )}
-                    </div>
-                  )}
                 </Card>
 
-                {/* Course Details */}
+                {/* Course Details - ✅ NATIVE HTML SELECTS */}
                 <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
                   <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
                     <Settings className="h-5 w-5 text-primary" />
                     Course Details
                   </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Category - Native Select */}
                     <div className="space-y-2">
                       <Label htmlFor="category" className="text-sm font-medium">
                         Category <span className="text-rose-500">*</span>
                       </Label>
-                      <Select
+                      <select
+                        id="category"
                         value={formData.category}
-                        onValueChange={(value) => handleChange('category', value)}
+                        onChange={(e) => handleChange('category', e.target.value)}
+                        className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                       >
-                        <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                          <SelectValue placeholder="Select a category" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {CATEGORY_OPTIONS.map((category) => (
-                            <SelectItem key={category} value={category}>
-                              {category}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        <option value="">Select a category...</option>
+                        {CATEGORY_OPTIONS.map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
+                    {/* Difficulty - Native Select */}
                     <div className="space-y-2">
                       <Label htmlFor="difficulty" className="text-sm font-medium">
                         Difficulty Level
                       </Label>
-                      <Select
+                      <select
+                        id="difficulty"
                         value={formData.difficulty}
-                        onValueChange={(value: any) => handleChange('difficulty', value)}
+                        onChange={(e) => handleChange('difficulty', e.target.value as any)}
+                        className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                       >
-                        <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                          <SelectValue placeholder="Select difficulty" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {DIFFICULTY_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                              {option.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        {DIFFICULTY_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     <div className="space-y-2">
@@ -971,42 +1170,36 @@ function AdminEditCourseContent() {
                           <Label htmlFor="currency" className="text-sm font-medium">
                             Currency
                           </Label>
-                          <Select
+                          <select
+                            id="currency"
                             value={formData.currency}
-                            onValueChange={(value) => handleChange('currency', value)}
+                            onChange={(e) => handleChange('currency', e.target.value)}
+                            className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                           >
-                            <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                              <SelectValue placeholder="Select currency" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {CURRENCY_OPTIONS.map((option) => (
-                                <SelectItem key={option.value} value={option.value}>
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            {CURRENCY_OPTIONS.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
                         </div>
                       </>
                     )}
 
+                    {/* Status - Native Select */}
                     <div className="space-y-2">
                       <Label className="text-sm font-medium">Status</Label>
-                      <Select
+                      <select
                         value={formData.status}
-                        onValueChange={(value: any) => handleChange('status', value)}
+                        onChange={(e) => handleChange('status', e.target.value as any)}
+                        className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                       >
-                        <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                          <SelectValue placeholder="Select status" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {STATUS_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                              {option.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        {STATUS_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     <div className="space-y-2">
@@ -1039,7 +1232,6 @@ function AdminEditCourseContent() {
                   </h2>
                   
                   <div className="space-y-6">
-                    {/* Course Type */}
                     <div className="space-y-2">
                       <Label className="text-sm font-medium">Course Type</Label>
                       <div className="flex gap-6 pt-1">
@@ -1070,7 +1262,6 @@ function AdminEditCourseContent() {
                       </div>
                     </div>
 
-                    {/* Price Configuration */}
                     {!formData.is_free && (
                       <>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1100,27 +1291,23 @@ function AdminEditCourseContent() {
                             <Label htmlFor="currency" className="text-sm font-medium">
                               Currency
                             </Label>
-                            <Select
+                            <select
+                              id="currency"
                               value={formData.currency}
-                              onValueChange={(value) => handleChange('currency', value)}
+                              onChange={(e) => handleChange('currency', e.target.value)}
+                              className="w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
                             >
-                              <SelectTrigger className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30">
-                                <SelectValue placeholder="Select currency" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {CURRENCY_OPTIONS.map((option) => (
-                                  <SelectItem key={option.value} value={option.value}>
-                                    {option.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              {CURRENCY_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
                           </div>
                         </div>
 
                         <Separator className="border-border/40" />
 
-                        {/* Lemon Squeezy Configuration */}
                         <div className="space-y-4">
                           <div className="flex items-center gap-2">
                             <h3 className="text-sm font-medium">Lemon Squeezy Integration</h3>
@@ -1181,7 +1368,6 @@ function AdminEditCourseContent() {
                           </div>
                         </div>
 
-                        {/* Payment Summary */}
                         <div className="bg-primary/5 p-4 rounded-xl border border-primary/20">
                           <h4 className="text-sm font-medium mb-2">Payment Summary</h4>
                           <div className="grid grid-cols-2 gap-2 text-sm">
@@ -1201,11 +1387,11 @@ function AdminEditCourseContent() {
                             <div className="text-right">
                               <Badge className={cn(
                                 "text-[10px]",
-                                isPaymentConfiguredValue
+                                isPaymentConfiguredValue()
                                   ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
                                   : "bg-amber-500/10 text-amber-500 border-amber-500/20"
                               )}>
-                                {isPaymentConfiguredValue
+                                {isPaymentConfiguredValue()
                                   ? '✅ Ready'
                                   : '⚠️ Incomplete'
                                 }
@@ -1231,7 +1417,7 @@ function AdminEditCourseContent() {
                 </Card>
               </TabsContent>
 
-              {/* Instructor Tab */}
+              {/* Instructor Tab - ✅ WITH AVATAR UPLOAD */}
               <TabsContent value="instructor" className="mt-6">
                 <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
                   <div className="flex items-center justify-between mb-4">
@@ -1265,17 +1451,71 @@ function AdminEditCourseContent() {
                         />
                       </div>
 
+                      {/* Avatar Upload */}
                       <div className="space-y-2">
-                        <Label htmlFor="instructor_avatar" className="text-sm font-medium">
-                          Instructor Avatar URL
+                        <Label className="text-sm font-medium">
+                          Avatar
                         </Label>
-                        <Input
-                          id="instructor_avatar"
-                          placeholder="https://example.com/avatar.jpg"
-                          value={formData.instructor_avatar}
-                          onChange={(e) => handleChange('instructor_avatar', e.target.value)}
-                          className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
-                        />
+                        <div className="flex flex-col gap-2">
+                          {formData.instructor_avatar ? (
+                            <div className="relative rounded-xl overflow-hidden border border-border/40 bg-muted/10 w-20 h-20">
+                              <Image
+                                src={formData.instructor_avatar}
+                                alt="Instructor avatar"
+                                width={80}
+                                height={80}
+                                className="object-cover w-full h-full"
+                              />
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                onClick={removeAvatar}
+                                className="absolute top-1 right-1 rounded-xl h-6 w-6 p-0"
+                              >
+                                <Trash className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => document.getElementById('avatar-upload')?.click()}
+                                disabled={isUploadingAvatar}
+                                className="flex-1 rounded-xl gap-2"
+                              >
+                                {isUploadingAvatar ? (
+                                  <>
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    Uploading... {uploadProgress}%
+                                  </>
+                                ) : (
+                                  <>
+                                    <Upload className="h-4 w-4" />
+                                    Upload Avatar
+                                  </>
+                                )}
+                              </Button>
+                              <Input
+                                id="avatar-upload"
+                                type="file"
+                                accept="image/*"
+                                onChange={handleAvatarUpload}
+                                className="hidden"
+                              />
+                            </div>
+                          )}
+                          {formData.instructor_avatar && (
+                            <Input
+                              value={formData.instructor_avatar}
+                              onChange={(e) => handleChange('instructor_avatar', e.target.value)}
+                              placeholder="Or enter URL"
+                              className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30"
+                            />
+                          )}
+                          <p className="text-xs text-muted-foreground">Max 2MB. Square image recommended</p>
+                        </div>
                       </div>
 
                       <div className="md:col-span-2 space-y-2">
