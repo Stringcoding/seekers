@@ -58,7 +58,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Progress } from '@/components/ui/progress';
-import { Label } from '@/components/ui/label';  // ✅ ADD THIS
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -602,7 +602,7 @@ function AdminAccessContent() {
             <Lock className="h-10 w-10 text-muted-foreground/40" />
           </div>
           <h2 className="text-2xl font-bold">Access Denied</h2>
-          <p className="text-muted-foreground">You don&apo;t have permission to manage access.</p>
+          <p className="text-muted-foreground">You don't have permission to manage access.</p>
           <Button onClick={() => router.push('/admin/academy')} className="rounded-xl">
             Back to Dashboard
           </Button>
@@ -1069,8 +1069,7 @@ function AdminAccessContent() {
                 </SelectTrigger>
                 <SelectContent>
                   {resources
-                  
-.filter(r => selectedResourceType === 'all' || r.type === selectedResourceType)
+                    .filter(r => selectedResourceType === 'all' || r.type === selectedResourceType)
                     .map((resource) => (
                       <SelectItem key={resource.id} value={resource.id}>
                         <div className="flex items-center gap-2">
