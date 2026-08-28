@@ -4,6 +4,9 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
+CreditCard,
+ScanFace,
+ShieldCog,
   GraduationCap,
   BookOpen,
   Target,
@@ -335,6 +338,21 @@ const ACADEMY_NAV_ITEMS: NavItem[] = [
     label: 'Revenue',
     href: '/admin/academy/revenue',
     icon: <DollarSign className="h-4 w-4" />,
+  },
+{
+    label: 'See Attempts',
+    href: '/admin/academy/attemps',
+    icon: <ShieldCog className="h-4 w-4" />,
+  },
+{
+    label: 'Access Users',
+    href: '/admin/academy/access',
+    icon: <ScanFace className="h-4 w-4" />,
+  },
+{
+    label: 'Payment Methods',
+    href: '/admin/academy/payment-mothods',
+    icon: <CreditCard className="h-4 w-4" />,
   },
 ];
 
