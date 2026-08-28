@@ -12,7 +12,6 @@ import {
   Loader2,
   Lock,
   Plus,
-  Progress as _Progress,
   RefreshCw,
   Save,
   Search,
