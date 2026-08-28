@@ -40,13 +40,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -146,10 +139,6 @@ function AdminEditModuleContent() {
   // ============================================
   // FETCH DATA - Single effect with proper loading
   // ============================================
-  //
-  // IMPORTANT:
-  // The component already starts with isLoading = true
-  // so we don't need to set it again in the effect.
 
   useEffect(() => {
     if (!moduleId || !isAdmin) return;
@@ -229,7 +218,6 @@ function AdminEditModuleContent() {
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     
-    // Clear validation error for this field
     if (validationErrors[field]) {
       setValidationErrors(prev => {
         const newErrors = { ...prev };
@@ -242,7 +230,6 @@ function AdminEditModuleContent() {
   const handleCourseChange = async (courseId: string) => {
     setFormData(prev => ({ ...prev, course_id: courseId }));
 
-    // If changing course, check if we need to update order number
     if (courseId !== module?.course_id) {
       const { data: modules } = await supabase
         .from('academy_modules')
@@ -307,10 +294,7 @@ function AdminEditModuleContent() {
       if (error) throw error;
 
       addSuccess(`Module "${formData.title}" updated successfully!`);
-      
-      // Refresh data
       setIsLoading(true);
-      // The effect will re-run
 
     } catch (error: any) {
       console.error('Error updating module:', error);
@@ -325,7 +309,6 @@ function AdminEditModuleContent() {
     setIsDeleting(true);
 
     try {
-      // Check if module has lessons
       if (module.lessons_count && module.lessons_count > 0) {
         addError(`Cannot delete module with ${module.lessons_count} lesson(s). Delete or reassign lessons first.`);
         setDeleteDialogOpen(false);
@@ -472,7 +455,7 @@ function AdminEditModuleContent() {
 
       <div className="container mx-auto px-4 py-8 max-w-3xl">
         <form onSubmit={handleSubmit} className="space-y-8">
-          {/* Course Selection */}
+          {/* Course Selection - ✅ Native HTML Select */}
           <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
               <BookOpen className="h-5 w-5 text-primary" />
@@ -483,29 +466,22 @@ function AdminEditModuleContent() {
               <Label htmlFor="course_id" className="text-sm font-medium">
                 Course <span className="text-rose-500">*</span>
               </Label>
-              <Select
+              <select
+                id="course_id"
                 value={formData.course_id}
-                onValueChange={handleCourseChange}
-              >
-                <SelectTrigger className={cn(
-                  "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                onChange={(e) => handleCourseChange(e.target.value)}
+                className={cn(
+                  "w-full rounded-xl border-border/50 bg-background/50 px-4 py-2.5 text-sm focus-visible:ring-2 focus-visible:ring-primary/30 transition-all",
                   validationErrors.course_id && "border-rose-500/50 focus-visible:ring-rose-500/20"
-                )}>
-                  <SelectValue placeholder="Select a course" />
-                </SelectTrigger>
-                <SelectContent>
-                  {courses.map((course) => (
-                    <SelectItem key={course.id} value={course.id}>
-                      <div className="flex items-center gap-2">
-                        <span>{course.title}</span>
-                        <Badge variant="outline" className="text-[10px]">
-                          {course.status}
-                        </Badge>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                )}
+              >
+                <option value="">Select a course...</option>
+                {courses.map((course) => (
+                  <option key={course.id} value={course.id}>
+                    {course.title} ({course.status})
+                  </option>
+                ))}
+              </select>
               {validationErrors.course_id && (
                 <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
                   <AlertCircle className="h-3 w-3" />
