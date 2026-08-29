@@ -27,6 +27,9 @@ import { getWorldwideJobs } from '@/lib/actions/jobs/get-worldwide-jobs';
 import { getCountryStats } from '@/lib/actions/stats/get-country-stats';
 import { getCountryCategoryStats } from '@/lib/actions/stats/get-country-category-stats';
 
+// ✅ ADDED: CountrySelector import
+import { CountrySelector } from '@/components/country/country-selector';
+
 import {
   ArrowRight,
   BadgeCheck,
@@ -2129,33 +2132,14 @@ try {
 
         <div className="mx-auto max-w-7xl px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-16 lg:pt-20">
           <div className="mx-auto max-w-4xl text-center">
-            {/* Country indicator */}
+            {/* ✅ FIXED: Country indicator with dropdown selector */}
 
-            <Link
-              href={
-                userCountryCode ===
-                'WW'
-                  ? '/jobs/worldwide'
-                  : `/jobs/${userCountrySlug}`
-              }
-              className="mb-5 inline-flex items-center gap-2 rounded-full border border-border/70 bg-card px-3 py-1.5 shadow-sm transition hover:border-primary/30"
-            >
-              <span className="text-base">
-                {
-                  userCountryFlag
-                }
+            <div className="mb-5 inline-flex items-center gap-2">
+              <CountrySelector variant="default" />
+              <span className="text-[10px] text-muted-foreground">
+                opportunities matched to you
               </span>
-
-              <span className="text-xs font-bold text-foreground">
-                Opportunities
-                matched to{' '}
-                {
-                  userCountryName
-                }
-              </span>
-
-              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-            </Link>
+            </div>
 
             <p className="text-[11px] font-black uppercase tracking-[0.24em] text-primary">
               AI WORK MARKETPLACE
@@ -2986,10 +2970,10 @@ try {
 
                   <div className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">
                     {value.toLocaleString()}
-                  </div>
+ <                  </div>
 
-                  <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    {
+                  <p classNamep="mt-1 text-[10px] font-bold className uppercase tracking-wider text-muted-foreground">
+                   =" {
                       label
                     }
                   </p>
@@ -3177,7 +3161,7 @@ try {
               <Mail className="h-5 w-5" />
             </div>
 
-            <p className="mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-primary">
+           mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-primary">
               AI INTELLIGENCE
               DISPATCH
             </p>
