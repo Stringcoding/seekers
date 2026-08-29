@@ -2897,92 +2897,49 @@ try {
         </div>
       </section>
 
-      {/* ======================================================
-          MARKETPLACE STATS
-      ====================================================== */}
+{/* ======================================================
+    MARKETPLACE STATS
+====================================================== */}
 
-      <section className="border-t border-border/50">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-primary">
-              MARKETPLACE SNAPSHOT
-            </p>
+<section className="border-t border-border/50">
+  <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+    <div className="mx-auto max-w-2xl text-center">
+      <p className="text-[11px] font-black uppercase tracking-[0.2em] text-primary">
+        MARKETPLACE SNAPSHOT
+      </p>
 
-            <h2 className="mt-2 text-2xl font-black tracking-[-0.04em] sm:text-3xl">
-              AI work is
-              happening now.
-            </h2>
+      <h2 className="mt-2 text-2xl font-black tracking-[-0.04em] sm:text-3xl">
+        AI work is happening now.
+      </h2>
 
-            <p className="mt-2 text-sm text-muted-foreground">
-              A growing
-              marketplace
-              connecting AI
-              talent with
-              opportunities
-              around the world.
-            </p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        A growing marketplace connecting AI talent with opportunities around the world.
+      </p>
+    </div>
+
+    <div className="mt-8 grid grid-cols-2 overflow-hidden rounded-2xl border border-border/60 bg-card sm:grid-cols-4">
+      {[
+        { icon: BriefcaseBusiness, value: stats.total_jobs, label: 'Active jobs' },
+        { icon: Building2, value: stats.active_companies, label: 'Platforms' },
+        { icon: Globe2, value: stats.remote_jobs, label: 'Remote roles' },
+        { icon: Zap, value: stats.one_time_gigs, label: 'One-time gigs' },
+      ].map(({ icon: Icon, value, label }) => (
+        <div
+          key={label}
+          className="border-r border-b border-border/50 px-5 py-7 text-center last:border-r-0 sm:border-b-0"
+        >
+          <Icon className="mx-auto h-5 w-5 text-primary" />
+          <div className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">
+            {value.toLocaleString()}
           </div>
-
-          <div className="mt-8 grid grid-cols-2 overflow-hidden rounded-2xl border border-border/60 bg-card sm:grid-cols-4">
-            {[
-              {
-                icon:
-                  BriefcaseBusiness,
-                value:
-                  stats.total_jobs,
-                label:
-                  'Active jobs',
-              },
-              {
-                icon: Building2,
-                value:
-                  stats.active_companies,
-                label:
-                  'Platforms',
-              },
-              {
-                icon: Globe2,
-                value:
-                  stats.remote_jobs,
-                label:
-                  'Remote roles',
-              },
-              {
-                icon: Zap,
-                value:
-                  stats.one_time_gigs,
-                label:
-                  'One-time gigs',
-              },
-            ].map(
-              ({
-                icon: Icon,
-                value,
-                label,
-              }) => (
-                <div
-                  key={
-                    label
-                  }
-                  className="border-r border-b border-border/50 px-5 py-7 text-center last:border-r-0 sm:border-b-0"
-                >
-                  <Icon className="mx-auto h-5 w-5 text-primary" />
-
-                  <div className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">
-                    {value.toLocaleString()}
- <                  </div>
-
-                  <p classNamep="mt-1 text-[10px] font-bold className uppercase tracking-wider text-muted-foreground">
-                   =" {
-                      label
-                    }
-                  </p>
-                </div>
-              ),
-            )}
-          </div>
+          <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            {label}
+          </p>
         </div>
-      </section>
+      ))}
+    </div>
+  </div>
+</section>
 
       {/* ======================================================
           WHY AI SEEKER
