@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
 import { useCountry } from '@/providers/country-provider';
-
 interface CountryDetectionResult {
   detectedCountry: string;
   detectedCountryName: string;
@@ -8,30 +6,25 @@ interface CountryDetectionResult {
   isLoading: boolean;
   error: Error | null;
 }
-
+/**
+ * Provides the currently detected country information.
+ *
+ * Country detection itself is handled by CountryProvider.
+ * This hook intentionally contains no duplicate detection logic
+ * or local loading/error state.
+ */
 export function useCountryDetection(): CountryDetectionResult {
-  const { detectedCountry, detectedCountryName, detectedCountryFlag } = useCountry();
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    const detectCountry = async () => {
-      try {
-        // IP detection handled by provider
-        setIsLoading(false);
-      } catch (err) {
-        setError(err instanceof Error ? err : new Error('Country detection failed'));
-        setIsLoading(false);
-      }
-    };
-
-    detectCountry();
-  }, []);
-
+  const {
+    detectedCountry,
+    detectedCountryName,
+    detectedCountryFlag,
+    isLoading,
+    error,
+  } = useCountry();
   return {
-    detectedCountry: detectedCountry || 'US',
-    detectedCountryName: detectedCountryName || 'United States',
-    detectedCountryFlag: detectedCountryFlag || '🇺🇸',
+    detectedCountry,
+    detectedCountryName,
+    detectedCountryFlag,
     isLoading,
     error,
   };
