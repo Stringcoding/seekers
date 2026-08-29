@@ -3107,57 +3107,49 @@ try {
         </div>
       </section>
 
-      {/* ======================================================
-          NEWSLETTER
-      ====================================================== */}
+{/* ======================================================
+    NEWSLETTER
+====================================================== */}
 
-      <section className="border-t border-border/50">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-          <div className="mx-auto max-w-3xl rounded-3xl border border-border/60 bg-card p-7 text-center shadow-sm sm:p-10">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Mail className="h-5 w-5" />
-            </div>
+<section className="border-t border-border/50">
+  <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+    <div className="mx-auto max-w-3xl rounded-3xl border border-border/60 bg-card p-7 text-center shadow-sm sm:p-10">
+      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <Mail className="h-5 w-5" />
+      </div>
 
-           mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-primary">
-              AI INTELLIGENCE
-              DISPATCH
-            </p>
+      <p className="mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-primary">
+        AI INTELLIGENCE DISPATCH
+      </p>
 
-            <h2 className="mt-2 text-2xl font-black tracking-[-0.04em] sm:text-3xl">
-              Don&apos;t miss the
-              next opportunity.
-            </h2>
+      <h2 className="mt-2 text-2xl font-black tracking-[-0.04em] sm:text-3xl">
+        Don&apos;t miss the next opportunity.
+      </h2>
 
-            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-              Get new AI jobs,
-              useful resources and
-              marketplace updates
-              delivered directly to
-              your inbox.
-            </p>
+      <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+        Get new AI jobs, useful resources and marketplace updates delivered directly to your inbox.
+      </p>
 
-            <div className="mx-auto mt-6 flex max-w-lg flex-col gap-2 sm:flex-row">
-              <input
-                type="email"
-                placeholder="you@example.com"
-                aria-label="Email address"
-                className="h-11 min-w-0 flex-1 rounded-xl border border-border/70 bg-background px-4 text-sm font-medium outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
-              />
+      <div className="mx-auto mt-6 flex max-w-lg flex-col gap-2 sm:flex-row">
+        <input
+          type="email"
+          placeholder="you@example.com"
+          aria-label="Email address"
+          className="h-11 min-w-0 flex-1 rounded-xl border border-border/70 bg-background px-4 text-sm font-medium outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+        />
 
-              <Button className="h-11 rounded-xl px-5 text-xs font-black">
-                Subscribe
-                <Rocket className="ml-2 h-3.5 w-3.5" />
-              </Button>
-            </div>
+        <Button className="h-11 rounded-xl px-5 text-xs font-black">
+          Subscribe
+          <Rocket className="ml-2 h-3.5 w-3.5" />
+        </Button>
+      </div>
 
-            <p className="mt-3 text-[10px] text-muted-foreground">
-              No spam. Only
-              useful AI
-              opportunities.
-            </p>
-          </div>
-        </div>
-      </section>
+      <p className="mt-3 text-[10px] text-muted-foreground">
+        No spam. Only useful AI opportunities.
+      </p>
+    </div>
+  </div>
+</section>
     </main>
   );
 }
