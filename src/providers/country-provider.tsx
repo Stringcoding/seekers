@@ -2,15 +2,15 @@
 
 import React, {
   createContext,
-  useContext,
-  useState,
-  useEffect,
-  ReactNode,
   useCallback,
+  useContext,
+  useEffect,
   useRef,
+  useState,
+  type ReactNode,
 } from 'react';
+
 import { getDetectedCountry } from '@/lib/actions/country/get-detected-country';
-// ✅ FIXED: Import from the correct file
 import { getCountryPreference } from '@/lib/actions/country/get-country-preference';
 import { setCountryPreference } from '@/lib/actions/country/set-country-preference';
 import { getCountryName, getCountryFlag } from '@/lib/utils/country';
@@ -20,20 +20,27 @@ import { COUNTRIES } from '@/lib/constants/countries';
 // TYPES
 // ============================================================
 
+type ResolutionSource =
+  | 'ip'
+  | 'cookie'
+  | 'profile'
+  | 'manual'
+  | 'fallback';
+
 interface CountryContextType {
-  // Detected (IP-based)
+  // Detected country (IP-based)
   detectedCountry: string;
   detectedCountryName: string;
   detectedCountryFlag: string;
 
-  // Selected (User preference)
+  // Selected country (user preference)
   selectedCountry: string;
   selectedCountryName: string;
   selectedCountryFlag: string;
   isWorldwide: boolean;
 
-  // Resolution info
-  resolutionSource: 'ip' | 'cookie' | 'profile' | 'manual' | 'fallback';
+  // Resolution information
+  resolutionSource: ResolutionSource;
 
   // Actions
   setCountry: (countryCode: string) => Promise<void>;
@@ -58,190 +65,412 @@ const CountryContext = createContext<CountryContextType | undefined>(
 // PROVIDER
 // ============================================================
 
-export function CountryProvider({ children }: { children: ReactNode }) {
+export function CountryProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
   // ============================================================
-  // State
+  // DETECTED COUNTRY
   // ============================================================
 
-  // Detected country (from IP)
-  const [detectedCountry, setDetectedCountry] = useState('US');
-  const [detectedCountryName, setDetectedCountryName] =
-    useState('United States');
-  const [detectedCountryFlag, setDetectedCountryFlag] = useState('🇺🇸');
+  const [detectedCountry, setDetectedCountry] = useState('');
+  const [detectedCountryName, setDetectedCountryName] = useState('');
+  const [detectedCountryFlag, setDetectedCountryFlag] = useState('');
 
-  // Selected country (user preference)
-  const [selectedCountry, setSelectedCountry] = useState('US');
-  const [selectedCountryName, setSelectedCountryName] =
-    useState('United States');
-  const [selectedCountryFlag, setSelectedCountryFlag] = useState('🇺🇸');
+  // ============================================================
+  // SELECTED COUNTRY
+  // ============================================================
+
+  const [selectedCountry, setSelectedCountry] = useState('');
+  const [selectedCountryName, setSelectedCountryName] = useState('');
+  const [selectedCountryFlag, setSelectedCountryFlag] = useState('');
   const [isWorldwide, setIsWorldwide] = useState(false);
 
-  // Resolution tracking
-  const [resolutionSource, setResolutionSource] = useState<
-    'ip' | 'cookie' | 'profile' | 'manual' | 'fallback'
-  >('fallback');
+  // ============================================================
+  // RESOLUTION
+  // ============================================================
 
-  // State
+  const [resolutionSource, setResolutionSource] =
+    useState<ResolutionSource>('fallback');
+
+  // ============================================================
+  // STATE
+  // ============================================================
+
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
-  // Refs to prevent race conditions
-  const isInitialized = useRef(false);
+  // ============================================================
+  // REFS
+  // ============================================================
+
+  /**
+   * Prevents the initial effect from starting initialization twice.
+   *
+   * React Strict Mode can execute effects more than once during
+   * development. This keeps initialization idempotent.
+   */
+  const hasInitialized = useRef(false);
+
+  /**
+   * Prevents multiple country mutations from running simultaneously.
+   */
   const isSettingCountry = useRef(false);
-  const fetchedRef = useRef(false); // ✅ Added to prevent double init
+
+  /**
+   * Used to invalidate stale initialization requests.
+   *
+   * Example:
+   * Request A starts
+   * Request B starts
+   * Request A finishes after Request B
+   *
+   * Request A must not overwrite Request B's state.
+   */
+  const initializationId = useRef(0);
 
   // ============================================================
-  // Internal Helpers
+  // INTERNAL HELPERS
   // ============================================================
 
   const applyCountrySelection = useCallback(
     (
       code: string,
-      source: 'ip' | 'cookie' | 'profile' | 'manual' | 'fallback'
+      source: ResolutionSource
     ) => {
-      const name = getCountryName(code) || code;
-      const flag = getCountryFlag(code) || '🌍';
+      const normalizedCode = code.toUpperCase();
 
-      setSelectedCountry(code);
+      const worldwide = normalizedCode === 'WW';
+
+      const name = worldwide
+        ? 'Worldwide'
+        : getCountryName(normalizedCode) || normalizedCode;
+
+      const flag = worldwide
+        ? '🌍'
+        : getCountryFlag(normalizedCode) || '🌍';
+
+      setSelectedCountry(normalizedCode);
       setSelectedCountryName(name);
       setSelectedCountryFlag(flag);
-      setIsWorldwide(code === 'WW');
+      setIsWorldwide(worldwide);
       setResolutionSource(source);
     },
     []
   );
 
   const applyDetectedCountry = useCallback(
-    (code: string, name: string, flag: string) => {
-      setDetectedCountry(code);
-      setDetectedCountryName(name);
-      setDetectedCountryFlag(flag);
+    (
+      code: string,
+      name: string,
+      flag: string
+    ) => {
+      const normalizedCode = code.toUpperCase();
+
+      setDetectedCountry(normalizedCode);
+      setDetectedCountryName(
+        name || getCountryName(normalizedCode) || normalizedCode
+      );
+      setDetectedCountryFlag(
+        flag || getCountryFlag(normalizedCode) || '🌍'
+      );
     },
     []
   );
 
   // ============================================================
-  // Initialize Country - Priority Order
+  // INITIALIZE COUNTRY
   // ============================================================
 
   const initializeCountry = useCallback(async () => {
-    if (isInitialized.current) return;
+    const currentInitializationId = ++initializationId.current;
 
     try {
       setIsLoading(true);
       setError(null);
 
-      // ============================================================
-      // STEP 1: Get detected country from IP
-      // ============================================================
-      let detected;
+      // ========================================================
+      // STEP 1: DETECT COUNTRY FROM IP
+      // ========================================================
+
+      let detected: {
+        code: string;
+        name: string;
+        flag: string;
+      };
+
       try {
         detected = await getDetectedCountry();
-        applyDetectedCountry(detected.code, detected.name, detected.flag);
-      } catch (detectError) {
-        console.warn('⚠️ IP detection failed, using fallback:', detectError);
-        detected = { code: 'US', name: 'United States', flag: '🇺🇸' };
-        applyDetectedCountry('US', 'United States', '🇺🇸');
-      }
 
-      // ============================================================
-      // STEP 2: Get saved preference (cookie or profile)
-      // ============================================================
-      let preference;
-      try {
-        preference = await getCountryPreference();
-      } catch (prefError) {
-        console.warn('⚠️ Failed to get preference:', prefError);
-        preference = null;
-      }
-
-      // ============================================================
-      // STEP 3: Apply priority hierarchy
-      // ============================================================
-      // Priority 1: Manual selection (saved in profile/cookie)
-      // Priority 2: Detected country (IP)
-      // Priority 3: Fallback to US
-
-      if (preference) {
-        // User has a saved preference
-        if (preference.isWorldwide || preference.countryCode === 'WW') {
-          // Priority 1a: Worldwide preference
-          applyCountrySelection('WW', 'profile');
-        } else if (preference.countryCode) {
-          // Priority 1b: Specific country preference
-          applyCountrySelection(preference.countryCode, 'profile');
-        } else {
-          // Priority 2: Use detected country
-          applyCountrySelection(detected.code, 'ip');
-        }
-      } else {
-        // No preference found
-        // Priority 2: Use detected country
-        applyCountrySelection(detected.code, 'ip');
-      }
-
-      isInitialized.current = true;
-    } catch (err) {
-      console.error('❌ Country initialization error:', err);
-      setError(err instanceof Error ? err : new Error('Failed to initialize country'));
-
-      // Emergency fallback
-      applyCountrySelection('US', 'fallback');
-      applyDetectedCountry('US', 'United States', '🇺🇸');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [applyCountrySelection, applyDetectedCountry]);
-
-  // ============================================================
-  // Effects - ✅ FIXED with setTimeout to break sync chain
-  // ============================================================
-
-  useEffect(() => {
-    if (!fetchedRef.current) {
-      fetchedRef.current = true;
-      
-      // ✅ Use setTimeout to break synchronous state update chain
-      const timer = setTimeout(() => {
-        initializeCountry();
-      }, 0);
-      
-      return () => clearTimeout(timer);
-    }
-  }, [initializeCountry]);
-
-  // ============================================================
-  // Public Actions
-  // ============================================================
-
-  /**
-   * Set country manually (user selection)
-   */
-  const setCountry = useCallback(
-    async (countryCode: string) => {
-      // Prevent race conditions
-      if (isSettingCountry.current) return;
-      isSettingCountry.current = true;
-
-      try {
-        // Validate country code
-        const countryExists = COUNTRIES.some((c) => c.code === countryCode);
-        if (!countryExists && countryCode !== 'WW') {
-          console.warn(`⚠️ Country code "${countryCode}" not found, using fallback`);
-          const fallbackCode = 'US';
-          applyCountrySelection(fallbackCode, 'manual');
-          await setCountryPreference(fallbackCode);
+        // Ignore stale request
+        if (
+          currentInitializationId !== initializationId.current
+        ) {
           return;
         }
 
-        // Apply selection
-        applyCountrySelection(countryCode, 'manual');
+        if (!detected?.code) {
+          throw new Error('Country detection returned no country code');
+        }
 
-        // Save preference (async, don't block UI)
-        await setCountryPreference(countryCode);
+        applyDetectedCountry(
+          detected.code,
+          detected.name,
+          detected.flag
+        );
+      } catch (detectError) {
+        console.warn(
+          'Country IP detection failed:',
+          detectError
+        );
+
+        /**
+         * Do NOT pretend the user is in the US.
+         *
+         * Empty country means "unknown".
+         * The application can then decide whether to show
+         * worldwide results or ask the user to select a country.
+         */
+        detected = {
+          code: '',
+          name: '',
+          flag: '🌍',
+        };
+
+        if (
+          currentInitializationId !== initializationId.current
+        ) {
+          return;
+        }
+
+        applyDetectedCountry('', '', '🌍');
+      }
+
+      // ========================================================
+      // STEP 2: GET SAVED COUNTRY PREFERENCE
+      // ========================================================
+
+      let preference: Awaited<
+        ReturnType<typeof getCountryPreference>
+      > = null;
+
+      try {
+        preference = await getCountryPreference();
+      } catch (preferenceError) {
+        console.warn(
+          'Failed to retrieve country preference:',
+          preferenceError
+        );
+
+        preference = null;
+      }
+
+      // Ignore stale request
+      if (
+        currentInitializationId !== initializationId.current
+      ) {
+        return;
+      }
+
+      // ========================================================
+      // STEP 3: RESOLVE FINAL COUNTRY
+      // ========================================================
+
+      /**
+       * Priority:
+       *
+       * 1. Saved user preference
+       * 2. Detected IP country
+       * 3. Worldwide fallback
+       *
+       * We intentionally do NOT default to the US.
+       */
+
+      if (preference?.isWorldwide || preference?.countryCode === 'WW') {
+        applyCountrySelection('WW', 'profile');
+      } else if (preference?.countryCode) {
+        const preferenceCode =
+          preference.countryCode.toUpperCase();
+
+        const countryExists = COUNTRIES.some(
+          (country) => country.code === preferenceCode
+        );
+
+        if (countryExists) {
+          applyCountrySelection(
+            preferenceCode,
+            'profile'
+          );
+        } else {
+          console.warn(
+            `Saved country code "${preferenceCode}" is invalid.`
+          );
+
+          if (detected.code) {
+            applyCountrySelection(
+              detected.code,
+              'ip'
+            );
+          } else {
+            applyCountrySelection(
+              'WW',
+              'fallback'
+            );
+          }
+        }
+      } else if (detected.code) {
+        applyCountrySelection(
+          detected.code,
+          'ip'
+        );
+      } else {
+        /**
+         * If both IP detection and saved preference fail,
+         * Worldwide is safer than assuming a country.
+         */
+        applyCountrySelection(
+          'WW',
+          'fallback'
+        );
+      }
+
+      hasInitialized.current = true;
+    } catch (err) {
+      if (
+        currentInitializationId !== initializationId.current
+      ) {
+        return;
+      }
+
+      const normalizedError =
+        err instanceof Error
+          ? err
+          : new Error('Failed to initialize country');
+
+      console.error(
+        'Country initialization error:',
+        normalizedError
+      );
+
+      setError(normalizedError);
+
+      /**
+       * Emergency fallback.
+       *
+       * Worldwide is intentionally used instead of US because
+       * country detection has failed.
+       */
+      applyCountrySelection(
+        'WW',
+        'fallback'
+      );
+    } finally {
+      if (
+        currentInitializationId === initializationId.current
+      ) {
+        setIsLoading(false);
+      }
+    }
+  }, [
+    applyCountrySelection,
+    applyDetectedCountry,
+  ]);
+
+  // ============================================================
+  // INITIALIZATION EFFECT
+  // ============================================================
+
+  useEffect(() => {
+    if (hasInitialized.current) {
+      return;
+    }
+
+    hasInitialized.current = true;
+
+    void initializeCountry();
+  }, [initializeCountry]);
+
+  // ============================================================
+  // SET COUNTRY MANUALLY
+  // ============================================================
+
+  const setCountry = useCallback(
+    async (countryCode: string) => {
+      if (isSettingCountry.current) {
+        return;
+      }
+
+      const normalizedCode =
+        countryCode.trim().toUpperCase();
+
+      // ========================================================
+      // VALIDATE
+      // ========================================================
+
+      const countryExists = COUNTRIES.some(
+        (country) => country.code === normalizedCode
+      );
+
+      if (
+        !countryExists &&
+        normalizedCode !== 'WW'
+      ) {
+        const validationError = new Error(
+          `Invalid country code: ${normalizedCode}`
+        );
+
+        console.warn(
+          validationError.message
+        );
+
+        setError(validationError);
+
+        return;
+      }
+
+      isSettingCountry.current = true;
+
+      try {
+        // Clear previous action error
+        setError(null);
+
+        // ======================================================
+        // APPLY IMMEDIATELY
+        // ======================================================
+
+        applyCountrySelection(
+          normalizedCode,
+          'manual'
+        );
+
+        // ======================================================
+        // PERSIST
+        // ======================================================
+
+        await setCountryPreference(
+          normalizedCode
+        );
       } catch (err) {
-        console.error('❌ Error setting country:', err);
-        setError(err instanceof Error ? err : new Error('Failed to set country'));
+        const normalizedError =
+          err instanceof Error
+            ? err
+            : new Error(
+                'Failed to set country'
+              );
+
+        console.error(
+          'Error setting country:',
+          normalizedError
+        );
+
+        setError(normalizedError);
+
+        /**
+         * The UI has already been updated optimistically.
+         * The persisted preference may fail, but we don't
+         * unexpectedly revert the user's selection.
+         */
       } finally {
         isSettingCountry.current = false;
       }
@@ -249,58 +478,138 @@ export function CountryProvider({ children }: { children: ReactNode }) {
     [applyCountrySelection]
   );
 
-  /**
-   * Set to Worldwide mode
-   */
-  const setWorldwide = useCallback(async () => {
-    if (isSettingCountry.current) return;
-    isSettingCountry.current = true;
+  // ============================================================
+  // SET WORLDWIDE
+  // ============================================================
 
-    try {
-      applyCountrySelection('WW', 'manual');
-      await setCountryPreference('WW');
-    } catch (err) {
-      console.error('❌ Error setting worldwide:', err);
-      setError(err instanceof Error ? err : new Error('Failed to set worldwide'));
-    } finally {
-      isSettingCountry.current = false;
-    }
-  }, [applyCountrySelection]);
+  const setWorldwide = useCallback(
+    async () => {
+      if (isSettingCountry.current) {
+        return;
+      }
 
-  /**
-   * Reset to detected country (IP-based)
-   */
-  const resetToDetected = useCallback(async () => {
-    if (isSettingCountry.current) return;
-    isSettingCountry.current = true;
+      isSettingCountry.current = true;
 
-    try {
-      // Get fresh detection
-      const detected = await getDetectedCountry();
-      applyDetectedCountry(detected.code, detected.name, detected.flag);
-      applyCountrySelection(detected.code, 'ip');
+      try {
+        setError(null);
 
-      // Save preference
-      await setCountryPreference(detected.code);
-    } catch (err) {
-      console.error('❌ Error resetting to detected country:', err);
-      setError(err instanceof Error ? err : new Error('Failed to reset country'));
-    } finally {
-      isSettingCountry.current = false;
-    }
-  }, [applyCountrySelection, applyDetectedCountry]);
+        // Apply immediately
+        applyCountrySelection(
+          'WW',
+          'manual'
+        );
 
-  /**
-   * Refresh country (re-fetch detection and preference)
-   */
-  const refreshCountry = useCallback(async () => {
-    isInitialized.current = false;
-    fetchedRef.current = false; // ✅ Reset both refs
-    await initializeCountry();
-  }, [initializeCountry]);
+        // Persist preference
+        await setCountryPreference('WW');
+      } catch (err) {
+        const normalizedError =
+          err instanceof Error
+            ? err
+            : new Error(
+                'Failed to set worldwide'
+              );
+
+        console.error(
+          'Error setting worldwide:',
+          normalizedError
+        );
+
+        setError(normalizedError);
+      } finally {
+        isSettingCountry.current = false;
+      }
+    },
+    [applyCountrySelection]
+  );
 
   // ============================================================
-  // Context Value
+  // RESET TO DETECTED COUNTRY
+  // ============================================================
+
+  const resetToDetected = useCallback(
+    async () => {
+      if (isSettingCountry.current) {
+        return;
+      }
+
+      isSettingCountry.current = true;
+
+      try {
+        setError(null);
+
+        const detected =
+          await getDetectedCountry();
+
+        if (!detected?.code) {
+          throw new Error(
+            'Unable to detect your country'
+          );
+        }
+
+        const normalizedCode =
+          detected.code.toUpperCase();
+
+        // Update detected country
+        applyDetectedCountry(
+          normalizedCode,
+          detected.name,
+          detected.flag
+        );
+
+        // Update selected country
+        applyCountrySelection(
+          normalizedCode,
+          'ip'
+        );
+
+        // Persist detected country as the user's
+        // new preference
+        await setCountryPreference(
+          normalizedCode
+        );
+      } catch (err) {
+        const normalizedError =
+          err instanceof Error
+            ? err
+            : new Error(
+                'Failed to reset country'
+              );
+
+        console.error(
+          'Error resetting country:',
+          normalizedError
+        );
+
+        setError(normalizedError);
+      } finally {
+        isSettingCountry.current = false;
+      }
+    },
+    [
+      applyCountrySelection,
+      applyDetectedCountry,
+    ]
+  );
+
+  // ============================================================
+  // REFRESH COUNTRY
+  // ============================================================
+
+  const refreshCountry = useCallback(
+    async () => {
+      /**
+       * Incrementing initializationId invalidates any
+       * currently running initialization request.
+       */
+      hasInitialized.current = false;
+
+      await initializeCountry();
+    },
+    [initializeCountry]
+  );
+
+  // ============================================================
+  // CONTEXT VALUE
   // ============================================================
 
   const value: CountryContextType = {
@@ -315,7 +624,7 @@ export function CountryProvider({ children }: { children: ReactNode }) {
     selectedCountryFlag,
     isWorldwide,
 
-    // Resolution info
+    // Resolution
     resolutionSource,
 
     // Actions
@@ -340,21 +649,25 @@ export function CountryProvider({ children }: { children: ReactNode }) {
 // HOOK
 // ============================================================
 
-export function useCountry() {
+export function useCountry(): CountryContextType {
   const context = useContext(CountryContext);
 
   if (context === undefined) {
-    throw new Error('useCountry must be used within a CountryProvider');
+    throw new Error(
+      'useCountry must be used within a CountryProvider'
+    );
   }
 
   return context;
 }
 
 // ============================================================
-// OPTIONAL: useCountrySafe (returns null instead of throwing)
+// SAFE HOOK
 // ============================================================
 
-export function useCountrySafe() {
+export function useCountrySafe():
+  | CountryContextType
+  | undefined {
   return useContext(CountryContext);
 }
 
