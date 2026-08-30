@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/select';
 import { Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useDebounce } from '@/lib/hooks/use-debounce';
+import { useDebounce } from '@/lib/hooks/use-debounce'; // ✅ Fixed: changed from @/hooks to @/lib/hooks
 import { useState, useEffect } from 'react';
 
 interface CountryFiltersProps {
