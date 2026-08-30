@@ -4,37 +4,86 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
+import { countrySchema, type CountryFormData } from '@/lib/validations/country';
 
-export async function addCountry(data: {
-  code: string;
-  name: string;
-  flag: string;
-  region: string;
-  is_active: boolean;
-  is_popular: boolean;
-  is_supported: boolean;
-}) {
-  const supabase = await createClient();
-
-  const { error } = await supabase
-    .from('countries')
-    .insert({
-      code: data.code.toUpperCase(),
-      name: data.name,
-      flag: data.flag || '🌍',
-      region: data.region,
-      is_active: data.is_active,
-      is_popular: data.is_popular,
-      is_supported: data.is_supported,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    });
-
-  if (error) {
-    throw new Error(`Failed to add country: ${error.message}`);
+export async function addCountry(data: CountryFormData) {
+  // Validate data
+  const validated = countrySchema.safeParse(data);
+  
+  if (!validated.success) {
+    return {
+      success: false,
+      error: validated.error.errors[0].message,
+    };
   }
 
-  revalidatePath('/admin/countries');
-  revalidatePath('/');
-  revalidatePath('/jobs');
+  const supabase = await createClient();
+
+  try {
+    // Check if country already exists
+    const { data: existing, error: checkError } = await supabase
+      .from('countries')
+      .select('code')
+      .eq('code', validated.data.code)
+      .maybeSingle();
+
+    if (checkError) {
+      console.error('Error checking existing country:', checkError);
+      return {
+        success: false,
+        error: 'Failed to check if country exists',
+      };
+    }
+
+    if (existing) {
+      return {
+        success: false,
+        error: `Country with code ${validated.data.code} already exists`,
+      };
+    }
+
+    // Insert new country
+    const { data: inserted, error } = await supabase
+      .from('countries')
+      .insert({
+        code: validated.data.code,
+        name: validated.data.name,
+        flag: validated.data.flag || '🌍',
+        region: validated.data.region,
+        is_active: validated.data.is_active,
+        is_popular: validated.data.is_popular,
+        is_supported: validated.data.is_supported,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Error adding country:', error);
+      return {
+        success: false,
+        error: error.message,
+      };
+    }
+
+    // Revalidate relevant paths
+    revalidatePath('/admin/countries');
+    revalidatePath('/');
+    revalidatePath('/jobs');
+    revalidatePath('/api/countries');
+
+    return {
+      success: true,
+      data: inserted,
+      error: null,
+    };
+
+  } catch (error) {
+    console.error('Unexpected error adding country:', error);
+    return {
+      success: false,
+      error: 'Failed to add country',
+    };
+  }
 }
