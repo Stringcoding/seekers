@@ -81,7 +81,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://aiseeker.com',
+    url: 'https://seekers-theta.vercel.app',
     siteName: 'AI Seeker',
     title: 'AI Seeker - Find Premium Remote AI Training Jobs',
     description:
@@ -107,7 +107,7 @@ export const metadata: Metadata = {
   },
 
   alternates: {
-    canonical: 'https://aiseeker.com',
+    canonical: 'https://seekers-theta.vercel.app/',
   },
 
   category: 'technology',
@@ -139,7 +139,7 @@ const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
   name: 'AI Seeker',
-  url: 'https://aiseeker.com',
+  url: 'https://seekers-theta.vercel.app',
   description:
     'Find premium remote AI training, data annotation, and machine learning jobs from top global platforms.',
   potentialAction: {
@@ -147,7 +147,7 @@ const jsonLd = {
     target: {
       '@type': 'EntryPoint',
       urlTemplate:
-        'https://aiseeker.com/jobs?search={search_term_string}',
+        'https://seekers-theta.vercel.app//jobs?search={search_term_string}',
     },
     'query-input': 'required name=search_term_string',
   },
