@@ -29,14 +29,27 @@ import { Plus, AlertCircle } from 'lucide-react';
 import { useToast } from '@/lib/hooks/use-toast';
 import { addCountry } from '@/lib/actions/admin/countries/add-country';
 import { updateCountry } from '@/lib/actions/admin/countries/update-country';
-import type { CountryFormData } from '@/lib/validations/country';
+
+// Define the region type
+type Region = 'Africa' | 'North America' | 'South America' | 'Europe' | 'Asia' | 'Oceania' | 'Global';
+
+// Form data type
+interface CountryFormData {
+  code: string;
+  name: string;
+  flag: string;
+  region: Region;
+  is_active: boolean;
+  is_popular: boolean;
+  is_supported: boolean;
+}
 
 interface Country {
   id: string;
   code: string;
   name: string;
   flag: string;
-  region: string;
+  region: string; // This comes from DB as string
   is_active: boolean;
   is_popular: boolean;
   is_supported: boolean;
@@ -49,7 +62,7 @@ interface CountryFormProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-const REGIONS = [
+const REGIONS: Region[] = [
   'Africa',
   'North America',
   'South America',
@@ -59,9 +72,14 @@ const REGIONS = [
   'Global',
 ];
 
+// Helper to validate region
+const isValidRegion = (value: string): value is Region => {
+  return REGIONS.includes(value as Region);
+};
+
 export function CountryForm({ mode, country, open, onOpenChange }: CountryFormProps) {
   const router = useRouter();
-  const { addToast } = useToast(); // ✅ FIXED: use addToast instead of toast
+  const { addToast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,11 +98,16 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
 
   useEffect(() => {
     if (mode === 'edit' && country) {
+      // ✅ FIX: Validate region before assigning
+      const validRegion = isValidRegion(country.region) 
+        ? country.region 
+        : 'Africa';
+      
       setFormData({
         code: country.code,
         name: country.name,
         flag: country.flag || '🌍',
-        region: country.region || 'Africa',
+        region: validRegion,
         is_active: country.is_active,
         is_popular: country.is_popular || false,
         is_supported: country.is_supported || true,
@@ -213,7 +236,7 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
             <Label htmlFor="region">Region *</Label>
             <Select
               value={formData.region}
-              onValueChange={(value) => setFormData({ ...formData, region: value })}
+              onValueChange={(value) => setFormData({ ...formData, region: value as Region })}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select region" />
