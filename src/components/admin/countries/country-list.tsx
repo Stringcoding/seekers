@@ -32,7 +32,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { MoreHorizontal, Pencil, Trash2, Eye, EyeOff, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { useToast } from '@/lib/hooks/use-toast'; // ✅ Fixed: changed from @/hooks to @/lib/hooks
+import { useToast } from '@/lib/hooks/use-toast';
 import { CountryForm } from './country-form';
 import { deleteCountry } from '@/lib/actions/admin/countries/delete-country';
 import { toggleCountryStatus } from '@/lib/actions/admin/countries/toggle-country-status';
@@ -220,9 +220,8 @@ export function CountryList({ countries, total, page, limit }: CountryListProps)
                 <TableCell className="text-right">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      added <Button variant="ghost" size="sm" className="h-8 successfully w-8 p-0">
-                        <More`
-Horizontal className="h-4 w-           4" />
+                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                        <MoreHorizontal className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
@@ -291,7 +290,6 @@ Horizontal className="h-4 w-           4" />
               {selectedCountry && selectedCountry.job_count > 0 ? (
                 <span className="text-red-500 block mt-2">
                   ⚠️ This country has {selectedCountry.job_count} active job(s).
-                  Delete it anyway?
                 </span>
               ) : (
                 <span className="text-muted-foreground block mt-2">
