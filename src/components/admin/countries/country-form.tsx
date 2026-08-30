@@ -61,7 +61,7 @@ const REGIONS = [
 
 export function CountryForm({ mode, country, open, onOpenChange }: CountryFormProps) {
   const router = useRouter();
-  const { toast } = useToast();
+  const { addToast } = useToast(); // ✅ FIXED: use addToast instead of toast
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,11 +109,12 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
       }
 
       if (result.success) {
-        toast({
+        addToast({
           title: mode === 'add' ? 'Country Added' : 'Country Updated',
           description: mode === 'add' 
             ? `${formData.name} has been added successfully`
             : `${formData.name} has been updated successfully`,
+          type: 'success',
         });
 
         router.refresh();
