@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Plus, AlertCircle } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@/lib/hooks/use-toast'; // ✅ Fixed: changed from @/hooks to @/lib/hooks
 import { addCountry } from '@/lib/actions/admin/countries/add-country';
 import { updateCountry } from '@/lib/actions/admin/countries/update-country';
 import type { CountryFormData } from '@/lib/validations/country';
@@ -112,8 +112,7 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
         toast({
           title: mode === 'add' ? 'Country Added' : 'Country Updated',
           description: mode === 'add' 
-            ? `${formData.name} has been added successfully`
-            : `${formData.name} has been updated successfully`,
+            ? `${formData.name} has been : `${formData.name} has been updated successfully`,
         });
 
         router.refresh();
