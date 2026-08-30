@@ -2412,159 +2412,123 @@ try {
       </section>
 
       {/* ======================================================
-          FEATURED
-      ====================================================== */}
+    FEATURED
+====================================================== */}
 
-      {featuredJobs.length >
-        0 && (
-        <section className="border-b border-border/50 bg-muted/[0.18]">
-          <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-            <div className="mb-6 flex items-end justify-between">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-bold text-primary">
-                  <Star className="h-3.5 w-3.5 fill-current" />
-                  EDITOR&apos;S PICKS
+{featuredJobs.length > 0 && (
+  <section className="border-b border-border/50 bg-muted/[0.18]">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <div className="mb-6 flex items-end justify-between">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-bold text-primary">
+            <Star className="h-3.5 w-3.5 fill-current" />
+            EDITOR&apos;S PICKS
+          </div>
+
+          <h2 className="mt-2 text-2xl font-black tracking-[-0.035em] sm:text-3xl">
+            Featured opportunities
+          </h2>
+
+          <p className="mt-1 text-sm text-muted-foreground">
+            Hand-picked opportunities worth a closer look.
+          </p>
+        </div>
+
+        <Link
+          href="/jobs?featured=true"
+          className="hidden items-center gap-1 text-xs font-bold text-primary sm:flex"
+        >
+          View all
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {featuredJobs.slice(0, 6).map((job: any) => (
+          <Link
+            key={job.id}
+            href={`/jobs/${job.slug}`}
+            className="group"
+          >
+            <article className="h-full rounded-2xl border border-border/60 bg-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[0_18px_50px_rgba(0,0,0,0.07)]">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted text-sm font-black">
+                    {job.companyLogo ? (
+                      <Image
+                        src={job.companyLogo}
+                        alt={job.company || 'Company'}
+                        width={44}
+                        height={44}
+                        className="h-full w-full object-cover"
+                        unoptimized
+                      />
+                    ) : (
+                      job.company?.charAt(0)?.toUpperCase() || 'C'
+                    )}
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-muted-foreground">
+                      {job.company}
+                    </p>
+
+                    <h3 className="mt-0.5 line-clamp-2 text-sm font-black leading-tight group-hover:text-primary">
+                      {job.title}
+                    </h3>
+                  </div>
                 </div>
 
-                <h2 className="mt-2 text-2xl font-black tracking-[-0.035em] sm:text-3xl">
-                  Featured opportunities
-                </h2>
-
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Hand-picked
-                  opportunities
-                  worth a closer
-                  look.
-                </p>
+                <span className="rounded-full bg-primary/10 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-primary">
+                  Featured
+                </span>
               </div>
 
-              <Link
-                href="/jobs?featured=true"
-                className="hidden items-center gap-1 text-xs font-bold text-primary sm:flex"
-              >
-                View all
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
+              <div className="mt-5 flex flex-wrap gap-1.5">
+                <span className="rounded-md bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">
+                  {job.isRemote ? 'Remote' : job.location || 'On-site'}
+                </span>
 
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {featuredJobs
-                .slice(0, 6)
-                .map(
-                  (job: any) => (
-                    <Link
-                      key={
-                        job.id
-                      }
-                      href={`/jobs/${job.slug}`}
-                      className="group"
-                    >
-                      <article className="h-full rounded-2xl border border-border/60 bg-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[0_18px_50px_rgba(0,0,0,0.07)]">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted text-sm font-black">
-                              {job.companyLogo ? (
-                                <Image
-                                  src={
-                                    job.companyLogo
-                                  }
-                                  alt={
-                                    job.company ||
-                                    'Company'
-                                  }
-                                  width={
-                                    44
-                                  }
-                                  height={
-                                    44
-                                  }
-                                  className="h-full w-full object-cover"
-                                  unoptimized
-                                />
-                              ) : (
-                                job.company
-                                  ?.charAt(
-                                    0,
-                                  )
-                                  ?.toUpperCase() ||
-                                'C'
-                              )}
-                            </div>
+                <span className="rounded-md bg-muted px-2 py-1 text-[10px] font-bold capitalize text-muted-foreground">
+                  {job.type?.replace(/-/g, ' ') || 'Contract'}
+                </span>
 
-                            <div className="min-w-0">
-                              <p className="truncate text-xs font-bold text-muted-foreground">
-                                {
-                                  job.company
-                                }
-                              </p>
-
-                              <h3 className="mt-0.5 line-clamp-2 text-sm font-black leading-tight group-hover:text-primary">
-                                {
-                                  job.title
-                                }
-                              </h3>
-                            </div>
-                          </div>
-
-                          <span className="rounded-full bg-primary/10 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-primary">
-                            Featured
-                          </span>
-                        </div>
-
-                        <div className="mt-5 flex flex-wrap gap-1.5">
-                          <span className="rounded-md bg-muted px-2 py-1 text-[10px] font-bold text-muted-foreground">
-                            {job.isRemote
-                              ? 'Remote'
-                              : job.location ||
-                                'On-site'}
-                          </span>
-
-                          <span className="rounded-md bg-muted px-2 py-1 text-[10px] font-bold capitalize text-muted-foreground">
-                            {job.type
-                              ?.replace(
-                                /-/g,
-                                ' ',
-                              ) ||
-                              'Contract'}
-                          </span>
-
-                          {job.isWorldwide && (
-                            <span className="rounded-md bg-blue-500/10 px-2 py-1 text-[10px] font-bold text-blue-600">
-                              Worldwide
-                            </span>
-                          )}
-
-                          {job.isUrgent && (
-                            <span className="rounded-md bg-red-500/10 px-2 py-1 text-[10px] font-bold text-red-600">
-                              Urgent
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="mt-5 flex items-center justify-between border-t border-border/50 pt-4">
-                          <span className="text-sm font-black text-primary">
-                            {formatSalary(
-                              job.salaryCurrency,
-                              job.salaryMin,
-                              job.salaryMax,
-                              job.salaryType,
-                            )}
-                          </span>
-
-                          <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground group-hover:text-foreground">
-                            View
-                            <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                          </span>
-                        </div>
-                      </article>
-                    </Link>
-                  ),
+                {job.isWorldwide && (
+                  <span className="rounded-md bg-blue-500/10 px-2 py-1 text-[10px] font-bold text-blue-600">
+                    Worldwide
+                  </span>
                 )}
-            </div>
-          </div>
-        </section>
-      )}
 
+                {job.isUrgent && (
+                  <span className="rounded-md bg-red-500/10 px-2 py-1 text-[10px] font-bold text-red-600">
+                    Urgent
+                  </span>
+                )}
+              </div>
+
+              {/* ✅ FIXED: Compensation - Changed text-primary to text-foreground */}
+              <div className="mt-5 flex items-center justify-between border-t border-border/50 pt-4">
+                <span className="text-sm font-black text-foreground">
+                  {formatSalary(
+                    job.salaryCurrency,
+                    job.salaryMin,
+                    job.salaryMax,
+                    job.salaryType,
+                  )}
+                </span>
+
+                <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground group-hover:text-foreground">
+                  View
+                  <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                </span>
+              </div>
+            </article>
+          </Link>
+        ))}
+      </div>
+    </div>
+  </section>
+)}
     
 {/* ======================================================
     WORLDWIDE
