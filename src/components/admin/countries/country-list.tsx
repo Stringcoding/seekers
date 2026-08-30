@@ -70,9 +70,9 @@ const REGION_COLORS: Record<string, string> = {
 
 export function CountryList({ countries, total, page, limit }: CountryListProps) {
   const router = useRouter();
-  const { addToast } = useToast(); // ✅ FIXED: use addToast instead of toast
+  const { addToast } = useToast();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
+  const [selectedCountry, setSelectedCountry] = useState<Country);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -84,25 +84,14 @@ export function CountryList({ countries, total, page, limit }: CountryListProps)
       const result = await toggleCountryStatus(country.id, !country.is_active);
       
       if (result.success) {
-        addToast({
-          title: 'Status Updated',
-          description: `${country.name} is now ${!country.is_active ? 'active' : 'inactive'}`,
-          type: 'success',
-        });
+        // ✅ FIX: Use addToast with string message
+        addToast(`${country.name} is now ${!country.is_active ? 'active' : 'inactive'}`);
         router.refresh();
       } else {
-        addToast({
-          title: 'Error',
-          description: result.error || 'Failed to update status',
-          type: 'error',
-        });
+        addToast(result.error || 'Failed to update status');
       }
     } catch (error) {
-      addToast({
-        title: 'Error',
-        description: 'Failed to update status',
-        type: 'error',
-      });
+      addToast('Failed to update status');
     } finally {
       setIsLoading(false);
     }
@@ -116,27 +105,15 @@ export function CountryList({ countries, total, page, limit }: CountryListProps)
       const result = await deleteCountry(selectedCountry.id);
       
       if (result.success) {
-        addToast({
-          title: 'Country Deleted',
-          description: `${selectedCountry.name} has been removed`,
-          type: 'success',
-        });
+        addToast(`${selectedCountry.name} has been removed`);
         router.refresh();
         setDeleteDialogOpen(false);
         setSelectedCountry(null);
       } else {
-        addToast({
-          title: 'Error',
-          description: result.error || 'Failed to delete country',
-          type: 'error',
-        });
+        addToast(result.error || 'Failed to delete country');
       }
     } catch (error) {
-      addToast({
-        title: 'Error',
-        description: 'Failed to delete country',
-        type: 'error',
-      });
+      addToast('Failed to delete country');
     } finally {
       setIsLoading(false);
     }
@@ -146,7 +123,6 @@ export function CountryList({ countries, total, page, limit }: CountryListProps)
     return REGION_COLORS[region] || 'bg-gray-500/10 text-gray-600 border-gray-200';
   };
 
-  // If no countries, show empty state
   if (countries.length === 0) {
     return (
       <div className="rounded-xl border border-border/60 bg-card p-12 text-center">
@@ -271,7 +247,6 @@ export function CountryList({ countries, total, page, limit }: CountryListProps)
         </Table>
       </div>
 
-      {/* Edit Dialog */}
       {selectedCountry && (
         <CountryForm
           mode="edit"
@@ -281,7 +256,6 @@ export function CountryList({ countries, total, page, limit }: CountryListProps)
         />
       )}
 
-      {/* Delete Confirmation */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
