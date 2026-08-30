@@ -11,9 +11,10 @@ export async function addCountry(data: CountryFormData) {
   const validated = countrySchema.safeParse(data);
   
   if (!validated.success) {
+    // ✅ FIX: Use validated.error.issues[0].message instead of errors
     return {
       success: false,
-      error: validated.error.errors[0].message,
+      error: validated.error.issues[0]?.message || 'Validation failed',
     };
   }
 
