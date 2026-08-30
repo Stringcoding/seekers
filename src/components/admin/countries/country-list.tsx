@@ -30,10 +30,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Pagination } from '@/components/shared/pagination';
 import { MoreHorizontal, Pencil, Trash2, Eye, EyeOff, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@/lib/hooks/use-toast'; // ✅ Fixed: changed from @/hooks to @/lib/hooks
 import { CountryForm } from './country-form';
 import { deleteCountry } from '@/lib/actions/admin/countries/delete-country';
 import { toggleCountryStatus } from '@/lib/actions/admin/countries/toggle-country-status';
@@ -145,140 +144,131 @@ export function CountryList({ countries, total, page, limit }: CountryListProps)
     return REGION_COLORS[region] || 'bg-gray-500/10 text-gray-600 border-gray-200';
   };
 
+  // If no countries, show empty state
+  if (countries.length === 0) {
+    return (
+      <div className="rounded-xl border border-border/60 bg-card p-12 text-center">
+        <Globe className="mx-auto h-12 w-12 text-muted-foreground/20" />
+        <h3 className="mt-4 text-lg font-black">No countries found</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Add your first country to get started.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-xl border border-border/60 bg-card">
-      {countries.length === 0 ? (
-        <div className="p-12 text-center">
-          <Globe className="mx-auto h-12 w-12 text-muted-foreground/20" />
-          <h3 className="mt-4 text-lg font-black">No countries found</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Add your first country to get started.
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12">#</TableHead>
-                  <TableHead>Country</TableHead>
-                  <TableHead>Code</TableHead>
-                  <TableHead>Region</TableHead>
-                  <TableHead className="text-center">Jobs</TableHead>
-                  <TableHead className="text-center">Status</TableHead>
-                  <TableHead className="text-center">Popular</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {countries.map((country, index) => (
-                  <TableRow key={country.id}>
-                    <TableCell>{(page - 1) * limit + index + 1}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xl">{country.flag || '🌍'}</span>
-                        <span className="font-medium">{country.name}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="font-mono">
-                        {country.code}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={getRegionColor(country.region)}>
-                        {country.region}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center font-bold">
-                      {country.job_count || 0}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          country.is_active 
-                            ? 'bg-emerald-500/10 text-emerald-600 border-emerald-200 dark:border-emerald-800' 
-                            : 'bg-gray-500/10 text-gray-600 border-gray-200 dark:border-gray-700'
-                        )}
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12">#</TableHead>
+              <TableHead>Country</TableHead>
+              <TableHead>Code</TableHead>
+              <TableHead>Region</TableHead>
+              <TableHead className="text-center">Jobs</TableHead>
+              <TableHead className="text-center">Status</TableHead>
+              <TableHead className="text-center">Popular</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {countries.map((country, index) => (
+              <TableRow key={country.id}>
+                <TableCell>{(page - 1) * limit + index + 1}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl">{country.flag || '🌍'}</span>
+                    <span className="font-medium">{country.name}</span>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge variant="outline" className="font-mono">
+                    {country.code}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <Badge variant="outline" className={getRegionColor(country.region)}>
+                    {country.region}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-center font-bold">
+                  {country.job_count || 0}
+                </TableCell>
+                <TableCell className="text-center">
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      country.is_active 
+                        ? 'bg-emerald-500/10 text-emerald-600 border-emerald-200 dark:border-emerald-800' 
+                        : 'bg-gray-500/10 text-gray-600 border-gray-200 dark:border-gray-700'
+                    )}
+                  >
+                    {country.is_active ? 'Active' : 'Inactive'}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-center">
+                  {country.is_popular ? (
+                    <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-800">
+                      ★ Popular
+                    </Badge>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-right">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      added <Button variant="ghost" size="sm" className="h-8 successfully w-8 p-0">
+                        <More`
+Horizontal className="h-4 w-           4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setSelectedCountry(country);
+                          setEditDialogOpen(true);
+                        }}
                       >
-                        {country.is_active ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-center">
-                      {country.is_popular ? (
-                        <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-800">
-                          ★ Popular
-                        </Badge>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setSelectedCountry(country);
-                              setEditDialogOpen(true);
-                            }}
-                          >
-                            <Pencil className="mr-2 h-4 w-4" />
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => handleToggleStatus(country)}
-                            disabled={isLoading}
-                          >
-                            {country.is_active ? (
-                              <>
-                                <EyeOff className="mr-2 h-4 w-4" />
-                                Deactivate
-                              </>
-                            ) : (
-                              <>
-                                <Eye className="mr-2 h-4 w-4" />
-                                Activate
-                              </>
-                            )}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setSelectedCountry(country);
-                              setDeleteDialogOpen(true);
-                            }}
-                            className="text-red-600 focus:text-red-600"
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          {totalPages > 1 && (
-            <div className="border-t border-border/50 px-4 py-3">
-              <Pagination
-                currentPage={page}
-                totalPages={totalPages}
-                totalItems={total}
-                itemsPerPage={limit}
-              />
-            </div>
-          )}
-        </>
-      )}
+                        <Pencil className="mr-2 h-4 w-4" />
+                        Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleToggleStatus(country)}
+                        disabled={isLoading}
+                      >
+                        {country.is_active ? (
+                          <>
+                            <EyeOff className="mr-2 h-4 w-4" />
+                            Deactivate
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="mr-2 h-4 w-4" />
+                            Activate
+                          </>
+                        )}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setSelectedCountry(country);
+                          setDeleteDialogOpen(true);
+                        }}
+                        className="text-red-600 focus:text-red-600"
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
 
       {/* Edit Dialog */}
       {selectedCountry && (
