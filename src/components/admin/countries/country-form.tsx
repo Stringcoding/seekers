@@ -26,21 +26,16 @@ import {
 } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Plus, AlertCircle } from 'lucide-react';
-import { useToast } from '@/providers/toast-provider'; // ✅ Fixed: use providers, not hooks
+import { useToast } from '@/providers/toast-provider';
 import { addCountry } from '@/lib/actions/admin/countries/add-country';
 import { updateCountry } from '@/lib/actions/admin/countries/update-country';
+import type { CountryFormData } from '@/lib/validations/country';
+
+// ============================================================
+// TYPES
+// ============================================================
 
 type Region = 'Africa' | 'North America' | 'South America' | 'Europe' | 'Asia' | 'Oceania' | 'Global';
-
-interface CountryFormData {
-  code: string;
-  name: string;
-  flag: string;
-  region: Region;
-  is_active: boolean;
-  is_popular: boolean;
-  is_supported: boolean;
-}
 
 interface Country {
   id: string;
@@ -60,6 +55,10 @@ interface CountryFormProps {
   onOpenChange?: (open: boolean) => void;
 }
 
+// ============================================================
+// CONSTANTS
+// ============================================================
+
 const REGIONS: Region[] = [
   'Africa',
   'North America',
@@ -70,13 +69,19 @@ const REGIONS: Region[] = [
   'Global',
 ];
 
+// Helper to validate region from database
 const isValidRegion = (value: string): value is Region => {
   return REGIONS.includes(value as Region);
 };
 
+// ============================================================
+// COMPONENT
+// ============================================================
+
 export function CountryForm({ mode, country, open, onOpenChange }: CountryFormProps) {
   const router = useRouter();
-  const { addSuccess, addError } = useToast(); // ✅ Fixed: use addSuccess and addError
+  const { addSuccess, addError } = useToast();
+  
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,8 +98,14 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
   const controlledOpen = open !== undefined ? open : isOpen;
   const controlledOnOpenChange = onOpenChange || setIsOpen;
 
+  // ============================================================
+  // EFFECTS
+  // ============================================================
+
+  // Populate form when editing
   useEffect(() => {
     if (mode === 'edit' && country) {
+      // ✅ FIX: Validate region before assigning
       const validRegion = isValidRegion(country.region) 
         ? country.region 
         : 'Africa';
@@ -110,6 +121,26 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
       });
     }
   }, [mode, country]);
+
+  // Reset form when dialog closes
+  useEffect(() => {
+    if (!controlledOpen && mode === 'add') {
+      setFormData({
+        code: '',
+        name: '',
+        flag: '🌍',
+        region: 'Africa',
+        is_active: true,
+        is_popular: false,
+        is_supported: true,
+      });
+      setError(null);
+    }
+  }, [controlledOpen, mode]);
+
+  // ============================================================
+  // HANDLERS
+  // ============================================================
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,7 +159,7 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
       }
 
       if (result.success) {
-        // ✅ Fixed: Use addSuccess with string message
+        // ✅ FIX: Use addSuccess with string message
         const message = mode === 'add' 
           ? `${formData.name} has been added successfully`
           : `${formData.name} has been updated successfully`;
@@ -137,29 +168,22 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
 
         router.refresh();
         controlledOnOpenChange(false);
-        
-        if (mode === 'add') {
-          setFormData({
-            code: '',
-            name: '',
-            flag: '🌍',
-            region: 'Africa',
-            is_active: true,
-            is_popular: false,
-            is_supported: true,
-          });
-        }
       } else {
         setError(result.error || 'Failed to save country');
+        addError(result.error || 'Failed to save country');
       }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to save country';
       setError(errorMessage);
-      addError(errorMessage); // ✅ Fixed: Use addError for errors
+      addError(errorMessage);
     } finally {
       setIsLoading(false);
     }
   };
+
+  // ============================================================
+  // RENDER
+  // ============================================================
 
   return (
     <Dialog open={controlledOpen} onOpenChange={controlledOnOpenChange}>
@@ -184,6 +208,7 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Error Display */}
           {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
@@ -191,6 +216,7 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
             </Alert>
           )}
 
+          {/* Country Code */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="code">Country Code *</Label>
@@ -206,6 +232,8 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
               />
               <p className="text-[10px] text-muted-foreground">2-letter ISO country code</p>
             </div>
+            
+            {/* Flag */}
             <div className="space-y-2">
               <Label htmlFor="flag">Flag Emoji</Label>
               <Input
@@ -218,6 +246,7 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
             </div>
           </div>
 
+          {/* Country Name */}
           <div className="space-y-2">
             <Label htmlFor="name">Country Name *</Label>
             <Input
@@ -229,6 +258,7 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
             />
           </div>
 
+          {/* Region */}
           <div className="space-y-2">
             <Label htmlFor="region">Region *</Label>
             <Select
@@ -248,6 +278,7 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
             </Select>
           </div>
 
+          {/* Status Toggles */}
           <div className="grid grid-cols-3 gap-4 pt-2">
             <div className="flex items-center space-x-2">
               <Switch
@@ -261,6 +292,7 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
                 Active
               </Label>
             </div>
+            
             <div className="flex items-center space-x-2">
               <Switch
                 id="is_popular"
@@ -273,6 +305,7 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
                 Popular
               </Label>
             </div>
+            
             <div className="flex items-center space-x-2">
               <Switch
                 id="is_supported"
@@ -287,6 +320,7 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
             </div>
           </div>
 
+          {/* Footer */}
           <DialogFooter>
             <Button
               type="button"
