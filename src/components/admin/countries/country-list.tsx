@@ -70,7 +70,7 @@ const REGION_COLORS: Record<string, string> = {
 
 export function CountryList({ countries, total, page, limit }: CountryListProps) {
   const router = useRouter();
-  const { toast } = useToast();
+  const { addToast } = useToast(); // ✅ FIXED: use addToast instead of toast
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -84,23 +84,24 @@ export function CountryList({ countries, total, page, limit }: CountryListProps)
       const result = await toggleCountryStatus(country.id, !country.is_active);
       
       if (result.success) {
-        toast({
+        addToast({
           title: 'Status Updated',
           description: `${country.name} is now ${!country.is_active ? 'active' : 'inactive'}`,
+          type: 'success',
         });
         router.refresh();
       } else {
-        toast({
+        addToast({
           title: 'Error',
           description: result.error || 'Failed to update status',
-          variant: 'destructive',
+          type: 'error',
         });
       }
     } catch (error) {
-      toast({
+      addToast({
         title: 'Error',
         description: 'Failed to update status',
-        variant: 'destructive',
+        type: 'error',
       });
     } finally {
       setIsLoading(false);
@@ -115,25 +116,26 @@ export function CountryList({ countries, total, page, limit }: CountryListProps)
       const result = await deleteCountry(selectedCountry.id);
       
       if (result.success) {
-        toast({
+        addToast({
           title: 'Country Deleted',
           description: `${selectedCountry.name} has been removed`,
+          type: 'success',
         });
         router.refresh();
         setDeleteDialogOpen(false);
         setSelectedCountry(null);
       } else {
-        toast({
+        addToast({
           title: 'Error',
           description: result.error || 'Failed to delete country',
-          variant: 'destructive',
+          type: 'error',
         });
       }
     } catch (error) {
-      toast({
+      addToast({
         title: 'Error',
         description: 'Failed to delete country',
-        variant: 'destructive',
+        type: 'error',
       });
     } finally {
       setIsLoading(false);
