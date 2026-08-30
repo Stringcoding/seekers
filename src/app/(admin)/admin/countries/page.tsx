@@ -15,8 +15,8 @@ interface PageProps {
     limit?: string;
     search?: string;
     region?: string;
-    status?: string;
-    sort?: string;
+    status?: 'active' | 'inactive' | 'all';
+    sort?: 'name' | 'code' | 'region' | 'job_count' | 'created_at';
     order?: 'asc' | 'desc';
   }>;
 }
@@ -28,11 +28,11 @@ export default async function AdminCountriesPage({ searchParams }: PageProps) {
   const limit = Number(params.limit) || 10;
   const search = params.search || '';
   const region = params.region || '';
-  const status = params.status || '';
+  const status = params.status || 'all';
   const sort = params.sort || 'name';
   const order = params.order || 'asc';
 
-  const { countries, total } = await getCountries({
+  const { countries, total, error } = await getCountries({
     page,
     limit,
     search,
@@ -54,29 +54,34 @@ export default async function AdminCountriesPage({ searchParams }: PageProps) {
         <CountryForm mode="add" />
       </div>
 
-      {/* Stats */}
-      <Suspense fallback={<div className="h-24 animate-pulse bg-muted rounded-xl" />}>
-        <CountryStats />
-      </Suspense>
+      {error ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800 dark:border-red-800 dark:bg-red-950/20 dark:text-red-400">
+          Error loading countries: {error}
+        </div>
+      ) : (
+        <>
+          <Suspense fallback={<div className="h-24 animate-pulse bg-muted rounded-xl" />}>
+            <CountryStats />
+          </Suspense>
 
-      {/* Filters */}
-      <CountryFilters 
-        search={search}
-        region={region}
-        status={status}
-        sort={sort}
-        order={order}
-      />
+          <CountryFilters 
+            search={search}
+            region={region}
+            status={status}
+            sort={sort}
+            order={order}
+          />
 
-      {/* List */}
-      <Suspense fallback={<div className="h-96 animate-pulse bg-muted rounded-xl" />}>
-        <CountryList 
-          countries={countries}
-          total={total}
-          page={page}
-          limit={limit}
-        />
-      </Suspense>
+          <Suspense fallback={<div className="h-96 animate-pulse bg-muted rounded-xl" />}>
+            <CountryList 
+              countries={countries}
+              total={total}
+              page={page}
+              limit={limit}
+            />
+          </Suspense>
+        </>
+      )}
     </div>
   );
 }
