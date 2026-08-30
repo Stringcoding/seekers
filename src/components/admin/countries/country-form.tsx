@@ -17,13 +17,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Plus,
@@ -32,11 +25,13 @@ import {
   MapPinned,
   Settings2,
   CheckCircle2,
+  ChevronDown,
 } from 'lucide-react';
 import { useToast } from '@/providers/toast-provider';
 import { addCountry } from '@/lib/actions/admin/countries/add-country';
 import { updateCountry } from '@/lib/actions/admin/countries/update-country';
 import type { CountryFormData } from '@/lib/validations/country';
+import { cn } from '@/lib/utils/cn';
 
 // ============================================================
 // TYPES
@@ -397,7 +392,7 @@ export function CountryForm({
             </section>
 
             {/* ==================================================
-                REGION
+                REGION - ✅ NATIVE SELECT
             ================================================== */}
             <section className="space-y-4">
               <div className="flex items-center gap-2">
@@ -423,31 +418,44 @@ export function CountryForm({
                   Region <span className="text-red-500">*</span>
                 </Label>
 
-                <Select
-                  value={formData.region}
-                  onValueChange={(value) =>
-                    setFormData({
-                      ...formData,
-                      region: value as Region,
-                    })
-                  }
-                >
-                  <SelectTrigger className="h-11 rounded-xl">
-                    <SelectValue placeholder="Select region" />
-                  </SelectTrigger>
-
-                  <SelectContent className="rounded-xl">
+                {/* ✅ NATIVE HTML SELECT */}
+                <div className="relative">
+                  <select
+                    id="region"
+                    value={formData.region}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        region: e.target.value as Region,
+                      })
+                    }
+                    className={cn(
+                      'h-11 w-full rounded-xl border border-border/60 bg-background px-4 pr-10 text-sm font-medium',
+                      'focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30',
+                      'disabled:cursor-not-allowed disabled:opacity-50',
+                      'appearance-none'
+                    )}
+                    required
+                  >
+                    <option value="" disabled>
+                      Select a region
+                    </option>
                     {REGIONS.map((region) => (
-                      <SelectItem
-                        key={region}
-                        value={region}
-                        className="rounded-lg"
-                      >
+                      <option key={region} value={region}>
                         {region}
-                      </SelectItem>
+                      </option>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </select>
+
+                  {/* Custom arrow */}
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                    <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                </div>
+
+                <p className="text-[11px] leading-4 text-muted-foreground">
+                  Choose the geographic region for this country
+                </p>
               </div>
             </section>
 
