@@ -17,7 +17,8 @@ import {
   LogOut,
   Menu,
   X,
-  ChevronRight
+  ChevronRight,
+  Globe, // ✅ Added Globe icon for Countries
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
@@ -43,12 +44,14 @@ export const AdminHeader = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // ✅ Updated navItems with Countries
   const navItems = [
     { href: '/admin', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
     { href: '/admin/users', label: 'Users', icon: <Users className="h-4 w-4" /> },
     { href: '/admin/jobs', label: 'Jobs', icon: <Briefcase className="h-4 w-4" /> },
     { href: '/admin/companies', label: 'Companies', icon: <Building2 className="h-4 w-4" /> },
     { href: '/admin/categories', label: 'Categories', icon: <Layers className="h-4 w-4" /> },
+    { href: '/admin/countries', label: 'Countries', icon: <Globe className="h-4 w-4" /> }, // ✅ NEW
     { href: '/admin/referrals', label: 'Referrals', icon: <TrendingUp className="h-4 w-4" /> },
     { href: '/admin/analytics', label: 'Analytics', icon: <TrendingUp className="h-4 w-4" /> },
     { href: '/admin/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
