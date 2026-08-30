@@ -32,7 +32,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { MoreHorizontal, Pencil, Trash2, Eye, EyeOff, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { useToast } from '@/lib/hooks/use-toast';
+import { useToast } from '@/providers/toast-provider'; // ✅ Fixed: use providers
 import { CountryForm } from './country-form';
 import { deleteCountry } from '@/lib/actions/admin/countries/delete-country';
 import { toggleCountryStatus } from '@/lib/actions/admin/countries/toggle-country-status';
@@ -70,9 +70,9 @@ const REGION_COLORS: Record<string, string> = {
 
 export function CountryList({ countries, total, page, limit }: CountryListProps) {
   const router = useRouter();
-  const { addToast } = useToast();
+  const { addSuccess, addError } = useToast(); // ✅ Fixed: use addSuccess and addError
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [selectedCountry, setSelectedCountry] = useState<Country);
+  const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -84,14 +84,13 @@ export function CountryList({ countries, total, page, limit }: CountryListProps)
       const result = await toggleCountryStatus(country.id, !country.is_active);
       
       if (result.success) {
-        // ✅ FIX: Use addToast with string message
-        addToast(`${country.name} is now ${!country.is_active ? 'active' : 'inactive'}`);
+        addSuccess(`${country.name} is now ${!country.is_active ? 'active' : 'inactive'}`);
         router.refresh();
       } else {
-        addToast(result.error || 'Failed to update status');
+        addError(result.error || 'Failed to update status');
       }
     } catch (error) {
-      addToast('Failed to update status');
+      addError('Failed to update status');
     } finally {
       setIsLoading(false);
     }
@@ -105,15 +104,15 @@ export function CountryList({ countries, total, page, limit }: CountryListProps)
       const result = await deleteCountry(selectedCountry.id);
       
       if (result.success) {
-        addToast(`${selectedCountry.name} has been removed`);
+        addSuccess(`${selectedCountry.name} has been removed`);
         router.refresh();
         setDeleteDialogOpen(false);
         setSelectedCountry(null);
       } else {
-        addToast(result.error || 'Failed to delete country');
+        addError(result.error || 'Failed to delete country');
       }
     } catch (error) {
-      addToast('Failed to delete country');
+      addError('Failed to delete country');
     } finally {
       setIsLoading(false);
     }
