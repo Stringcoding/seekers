@@ -807,13 +807,13 @@ export const JobCard = ({
           </div>
         )}
 
-        {/* SALARY */}
+        {/* SALARY - ✅ CHANGED: text-primary to text-foreground (black/normal text) */}
         <div
           className="
             mt-4
             rounded-xl
-            border border-primary/10
-            bg-primary/[0.035]
+            border border-border/60
+            bg-muted/20
             px-3 py-2.5
           "
         >
@@ -823,7 +823,7 @@ export const JobCard = ({
                 Compensation
               </p>
 
-              <p className="mt-0.5 truncate text-sm font-black tracking-tight text-primary">
+              <p className="mt-0.5 truncate text-sm font-black tracking-tight text-foreground">
                 {formatSalaryDisplay(job)}
                 {job.salaryType && (
                   <span className="ml-1 text-[10px] font-bold text-muted-foreground">
@@ -835,7 +835,7 @@ export const JobCard = ({
               </p>
             </div>
 
-            <DollarSign className="h-4 w-4 shrink-0 text-primary/50" />
+            <DollarSign className="h-4 w-4 shrink-0 text-muted-foreground/50" />
           </div>
         </div>
 
@@ -1136,11 +1136,11 @@ export const JobCard = ({
                 ))}
             </div>
 
-            {/* Mobile salary */}
+            {/* Mobile salary - ✅ CHANGED: text-primary to text-foreground */}
             <div className="mt-3 flex items-center gap-2 sm:hidden">
-              <DollarSign className="h-3.5 w-3.5 text-primary" />
+              <DollarSign className="h-3.5 w-3.5 text-muted-foreground/50" />
 
-              <span className="text-sm font-black text-primary">
+              <span className="text-sm font-black text-foreground">
                 {formatSalaryDisplay(job)}
               </span>
 
@@ -1154,14 +1154,14 @@ export const JobCard = ({
             </div>
           </div>
 
-          {/* Salary panel */}
+          {/* Salary panel - ✅ CHANGED: border-primary/10 to border-border/60, bg-primary/[0.035] to bg-muted/20, text-primary to text-foreground */}
           <div
             className="
               hidden
               min-w-[205px]
               rounded-xl
-              border border-primary/10
-              bg-primary/[0.035]
+              border border-border/60
+              bg-muted/20
               px-4 py-3
               text-right
               sm:block
@@ -1171,7 +1171,7 @@ export const JobCard = ({
               Compensation
             </p>
 
-            <p className="mt-1 text-sm font-black tracking-tight text-primary">
+            <p className="mt-1 text-sm font-black tracking-tight text-foreground">
               {formatSalaryDisplay(job)}
 
               {job.salaryType && (
