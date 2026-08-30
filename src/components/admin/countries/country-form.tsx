@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Plus, AlertCircle } from 'lucide-react';
-import { useToast } from '@/lib/hooks/use-toast';
+import { useToast } from '@/providers/toast-provider'; // ✅ Fixed: use providers, not hooks
 import { addCountry } from '@/lib/actions/admin/countries/add-country';
 import { updateCountry } from '@/lib/actions/admin/countries/update-country';
 
@@ -76,7 +76,7 @@ const isValidRegion = (value: string): value is Region => {
 
 export function CountryForm({ mode, country, open, onOpenChange }: CountryFormProps) {
   const router = useRouter();
-  const { addToast } = useToast();
+  const { addSuccess, addError } = useToast(); // ✅ Fixed: use addSuccess and addError
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,12 +128,12 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
       }
 
       if (result.success) {
-        // ✅ FIX: Use addToast with string message
+        // ✅ Fixed: Use addSuccess with string message
         const message = mode === 'add' 
           ? `${formData.name} has been added successfully`
           : `${formData.name} has been updated successfully`;
         
-        addToast(message);
+        addSuccess(message);
 
         router.refresh();
         controlledOnOpenChange(false);
@@ -153,7 +153,9 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
         setError(result.error || 'Failed to save country');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save country');
+      const errorMessage = err instanceof Error ? err.message : 'Failed to save country';
+      setError(errorMessage);
+      addError(errorMessage); // ✅ Fixed: Use addError for errors
     } finally {
       setIsLoading(false);
     }
@@ -301,9 +303,9 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
                   ? 'Add Country' 
                   : 'Save Changes'}
             </Button>
-          </Dialog |Footer>
+          </DialogFooter>
         </form>
       </DialogContent>
-    null </Dialog>
+    </Dialog>
   );
 }
