@@ -30,10 +30,8 @@ import { useToast } from '@/lib/hooks/use-toast';
 import { addCountry } from '@/lib/actions/admin/countries/add-country';
 import { updateCountry } from '@/lib/actions/admin/countries/update-country';
 
-// Define the region type
 type Region = 'Africa' | 'North America' | 'South America' | 'Europe' | 'Asia' | 'Oceania' | 'Global';
 
-// Form data type
 interface CountryFormData {
   code: string;
   name: string;
@@ -49,7 +47,7 @@ interface Country {
   code: string;
   name: string;
   flag: string;
-  region: string; // This comes from DB as string
+  region: string;
   is_active: boolean;
   is_popular: boolean;
   is_supported: boolean;
@@ -72,7 +70,6 @@ const REGIONS: Region[] = [
   'Global',
 ];
 
-// Helper to validate region
 const isValidRegion = (value: string): value is Region => {
   return REGIONS.includes(value as Region);
 };
@@ -98,7 +95,6 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
 
   useEffect(() => {
     if (mode === 'edit' && country) {
-      // ✅ FIX: Validate region before assigning
       const validRegion = isValidRegion(country.region) 
         ? country.region 
         : 'Africa';
@@ -132,13 +128,12 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
       }
 
       if (result.success) {
-        addToast({
-          title: mode === 'add' ? 'Country Added' : 'Country Updated',
-          description: mode === 'add' 
-            ? `${formData.name} has been added successfully`
-            : `${formData.name} has been updated successfully`,
-          type: 'success',
-        });
+        // ✅ FIX: Use addToast with string message
+        const message = mode === 'add' 
+          ? `${formData.name} has been added successfully`
+          : `${formData.name} has been updated successfully`;
+        
+        addToast(message);
 
         router.refresh();
         controlledOnOpenChange(false);
@@ -306,9 +301,9 @@ export function CountryForm({ mode, country, open, onOpenChange }: CountryFormPr
                   ? 'Add Country' 
                   : 'Save Changes'}
             </Button>
-          </DialogFooter>
+          </Dialog |Footer>
         </form>
       </DialogContent>
-    </Dialog>
+    null </Dialog>
   );
 }
