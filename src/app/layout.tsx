@@ -11,64 +11,110 @@ import { ToastProvider } from '@/providers/toast-provider';
 import { LayoutContent } from '@/components/layout/layout-content';
 import { cn } from '@/lib/utils/cn';
 
-// Primary font
+// ============================================================
+// SITE CONFIGURATION
+// ============================================================
+
+const SITE_URL = 'https://seekers-theta.vercel.app';
+const SITE_NAME = 'AI Seeker';
+
+const SITE_TITLE =
+  'AI Seeker - Find Premium Remote AI Training & Data Annotation Jobs';
+
+const SITE_DESCRIPTION =
+  'Discover high-paying remote AI training, data annotation, and machine learning jobs from top global platforms. Join 10,000+ AI professionals building the future.';
+
+const OG_IMAGE = `${SITE_URL}/og-image.JPG`;
+
+// ============================================================
+// FONTS
+// ============================================================
+
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
   display: 'swap',
 });
 
-// Secondary font
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
   variable: '--font-plus-jakarta',
   display: 'swap',
 });
 
+// ============================================================
+// METADATA
+// ============================================================
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL || 'https://aiseeker.com'
-  ),
+  metadataBase: new URL(SITE_URL),
 
   title: {
-    default:
-      'AI Seeker - Find Premium Remote AI Training & Data Annotation Jobs',
+    default: SITE_TITLE,
     template: '%s | AI Seeker',
   },
 
-  description:
-    'Discover high-paying remote AI training, data annotation, and machine learning jobs from top global platforms. Join 10,000+ AI professionals building the future.',
+  description: SITE_DESCRIPTION,
 
   keywords: [
     'AI jobs',
+    'remote AI jobs',
     'remote AI training',
     'data annotation jobs',
+    'data labeling jobs',
     'machine learning jobs',
-    'AI trainer',
-    'prompt engineering',
+    'AI trainer jobs',
+    'AI training jobs',
+    'prompt engineering jobs',
     'LLM training',
     'AI data labeling',
     'remote work',
     'AI career',
+    'artificial intelligence jobs',
   ],
 
-  authors: [{ name: 'AI Seeker Team' }],
-  creator: 'AI Seeker',
-  publisher: 'AI Seeker',
+  authors: [
+    {
+      name: 'AI Seeker Team',
+    },
+  ],
+
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+
+  // ============================================================
+  // ICONS
+  // ============================================================
 
   icons: {
     icon: [
-      { url: '/favicon.ico', sizes: 'any' },
-      { url: '/Logoicon.svg', type: 'image/svg+xml' },
+      {
+        url: '/favicon.ico',
+        sizes: 'any',
+      },
+      {
+        url: '/Logoicon.svg',
+        type: 'image/svg+xml',
+      },
     ],
-    apple: '/apple-touch-icon.png',
+
+    apple: {
+      url: '/apple-touch-icon.png',
+      sizes: '180x180',
+      type: 'image/png',
+    },
   },
 
   manifest: '/manifest.json',
 
+  // ============================================================
+  // ROBOTS
+  // ============================================================
+
   robots: {
     index: true,
     follow: true,
+
     googleBot: {
       index: true,
       follow: true,
@@ -78,45 +124,89 @@ export const metadata: Metadata = {
     },
   },
 
+  // ============================================================
+  // OPEN GRAPH
+  // ============================================================
+
   openGraph: {
     type: 'website',
+
     locale: 'en_US',
-    url: 'https://seekers-theta.vercel.app',
-    siteName: 'AI Seeker',
+
+    url: SITE_URL,
+
+    siteName: SITE_NAME,
+
     title: 'AI Seeker - Find Premium Remote AI Training Jobs',
+
     description:
       'Discover high-paying remote AI training, data annotation, and machine learning jobs from top global platforms.',
+
     images: [
       {
-        url: '/og-image.JPG',
-        
+        url: OG_IMAGE,
+        width: 1200,
+        height: 630,
         alt: 'AI Seeker - Premium AI Training Job Board',
+        type: 'image/jpeg',
       },
     ],
-     
   },
+
+  // ============================================================
+  // TWITTER / X
+  // ============================================================
 
   twitter: {
     card: 'summary_large_image',
+
     title: 'AI Seeker - Find Premium Remote AI Training Jobs',
+
     description:
       'Discover high-paying remote AI training, data annotation, and machine learning jobs from top global platforms.',
-    images: ['/og-image.JPG'],
+
+    images: [
+      {
+        url: OG_IMAGE,
+        width: 1200,
+        height: 630,
+        alt: 'AI Seeker - Premium AI Training Job Board',
+      },
+    ],
+
     creator: '@aiseeker',
     site: '@aiseeker',
   },
 
+  // ============================================================
+  // CANONICAL
+  // ============================================================
+
   alternates: {
-    canonical: 'https://seekers-theta.vercel.app/',
+    canonical: SITE_URL,
   },
+
+  // ============================================================
+  // CATEGORY
+  // ============================================================
 
   category: 'technology',
 
+  // ============================================================
+  // VERIFICATION
+  // ============================================================
+
   verification: {
+    // Replace these with your real verification codes
+    // when you have them.
     google: 'google-site-verification-code',
     yandex: 'yandex-verification-code',
   },
 };
+
+// ============================================================
+// VIEWPORT
+// ============================================================
 
 export const viewport: Viewport = {
   themeColor: [
@@ -129,28 +219,41 @@ export const viewport: Viewport = {
       color: '#0a0a0a',
     },
   ],
+
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
 };
 
+// ============================================================
+// JSON-LD STRUCTURED DATA
+// ============================================================
+
 const jsonLd = {
   '@context': 'https://schema.org',
+
   '@type': 'WebSite',
-  name: 'AI Seeker',
-  url: 'https://seekers-theta.vercel.app',
+
+  name: SITE_NAME,
+
+  url: SITE_URL,
+
   description:
     'Find premium remote AI training, data annotation, and machine learning jobs from top global platforms.',
+
   potentialAction: {
     '@type': 'SearchAction',
+
     target: {
       '@type': 'EntryPoint',
-      urlTemplate:
-        'https://seekers-theta.vercel.app//jobs?search={search_term_string}',
+
+      urlTemplate: `${SITE_URL}/jobs?search={search_term_string}`,
     },
+
     'query-input': 'required name=search_term_string',
   },
+
   sameAs: [
     'https://twitter.com/aiseeker',
     'https://linkedin.com/company/aiseeker',
@@ -158,11 +261,15 @@ const jsonLd = {
   ],
 };
 
+// ============================================================
+// ROOT LAYOUT
+// ============================================================
+
 export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
+}>) {
   return (
     <html
       lang="en"
