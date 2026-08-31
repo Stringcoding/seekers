@@ -22,6 +22,14 @@ import {
   Trophy,
   X,
   XCircle,
+  Play,
+  Pause,
+  Volume2,
+  VolumeX,
+  Maximize2,
+  Minimize2,
+  Image as ImageIcon,
+  Video,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -75,22 +83,24 @@ interface Attempt {
   };
 }
 
+interface QuestionOption {
+  id: string;
+  option_key: string;
+  option_text: string;
+  display_order: number;
+}
+
 interface Question {
   id: string;
   question_text: string;
-  question_type: 'multiple_choice' | 'true_false' | 'image_based';
+  question_type: 'multiple_choice' | 'true_false' | 'image_based' | 'video_based';
   difficulty: 'easy' | 'medium' | 'hard' | 'expert';
   points: number;
   explanation: string | null;
   image_url: string | null;
+  video_url: string | null;
   display_order: number;
-
-  options: {
-    id: string;
-    option_key: string;
-    option_text: string;
-    display_order: number;
-  }[];
+  options: QuestionOption[];
 }
 
 interface Answer {
@@ -158,6 +168,17 @@ const formatTime = (seconds: number) => {
   )}`;
 };
 
+const formatVideoTime = (seconds: number) => {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return '00:00';
+  }
+
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+};
+
 const getDifficultyConfig = (difficulty: string) => {
   return (
     DIFFICULTY_CONFIG[
@@ -181,6 +202,18 @@ function AssessmentAttemptContent() {
 
   const slug = params?.slug as string;
   const attemptId = params?.attemptId as string;
+
+  // ----------------------------------------------------------
+  // VIDEO STATE
+  // ----------------------------------------------------------
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [isVideoMuted, setIsVideoMuted] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [currentVideoTime, setCurrentVideoTime] = useState(0);
+  const [isVideoFullscreen, setIsVideoFullscreen] = useState(false);
 
   // ----------------------------------------------------------
   // STATE
@@ -297,6 +330,7 @@ function AssessmentAttemptContent() {
             points,
             explanation,
             image_url,
+            video_url,
             academy_question_options (
               id,
               option_key,
@@ -326,6 +360,7 @@ function AssessmentAttemptContent() {
             points: item.points ?? question.points,
             explanation: question.explanation,
             image_url: question.image_url,
+            video_url: question.video_url,
             display_order: item.display_order,
             options:
               question.academy_question_options || [],
@@ -568,6 +603,74 @@ function AssessmentAttemptContent() {
       setIsAnswered(false);
     }
   }, [currentIndex, questions, answers]);
+
+  // ==========================================================
+  // VIDEO CONTROLS
+  // ==========================================================
+
+  const toggleVideoPlay = () => {
+    if (!videoRef.current) return;
+
+    if (videoRef.current.paused) {
+      videoRef.current.play();
+      setIsVideoPlaying(true);
+    } else {
+      videoRef.current.pause();
+      setIsVideoPlaying(false);
+    }
+  };
+
+  const toggleVideoMute = () => {
+    if (!videoRef.current) return;
+
+    videoRef.current.muted = !videoRef.current.muted;
+    setIsVideoMuted(!isVideoMuted);
+  };
+
+  const handleVideoTimeUpdate = () => {
+    if (!videoRef.current) return;
+
+    const current = videoRef.current.currentTime;
+    const duration = videoRef.current.duration;
+
+    setCurrentVideoTime(current);
+    setVideoDuration(duration);
+
+    if (duration > 0) {
+      setVideoProgress((current / duration) * 100);
+    }
+  };
+
+  const handleVideoSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!videoRef.current) return;
+
+    const time = parseFloat(e.target.value);
+    videoRef.current.currentTime = time;
+    setCurrentVideoTime(time);
+  };
+
+  const toggleVideoFullscreen = () => {
+    if (!videoRef.current) return;
+
+    if (!document.fullscreenElement) {
+      videoRef.current.requestFullscreen();
+      setIsVideoFullscreen(true);
+    } else {
+      document.exitFullscreen();
+      setIsVideoFullscreen(false);
+    }
+  };
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsVideoFullscreen(!!document.fullscreenElement);
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, []);
 
   // ==========================================================
   // ANSWER HANDLING
@@ -835,6 +938,10 @@ function AssessmentAttemptContent() {
 
   const timerCritical =
     timeRemaining <= 300;
+
+  // Check if question has video
+  const hasVideo = currentQuestion?.video_url || currentQuestion?.question_type === 'video_based';
+  const hasImage = currentQuestion?.image_url || currentQuestion?.question_type === 'image_based';
 
   // ==========================================================
   // LOADING
@@ -1190,23 +1297,116 @@ function AssessmentAttemptContent() {
               {/* QUESTION BODY */}
 
               <div className="px-5 py-7 sm:px-8 sm:py-9">
-                {/* QUESTION */}
+                {/* =================================================
+                    QUESTION
+                ================================================= */}
 
                 <div className="mx-auto max-w-3xl">
                   <h2 className="text-xl font-semibold leading-8 tracking-tight sm:text-2xl sm:leading-9">
                     {currentQuestion.question_text}
                   </h2>
 
-                  {currentQuestion.image_url && (
+                  {/* =================================================
+                      ✅ FIXED: IMAGE SUPPORT
+                  ================================================= */}
+
+                  {hasImage && currentQuestion.image_url && (
                     <div className="relative mt-7 h-56 overflow-hidden rounded-2xl border border-border/40 bg-muted/10 sm:h-80">
-                      <Image
-                        src={
-                          currentQuestion.image_url
-                        }
+                      <img
+                        src={currentQuestion.image_url}
                         alt="Assessment question"
-                        fill
-                        className="object-contain"
+                        className="h-full w-full object-contain p-3"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = 'none';
+                        }}
                       />
+                      <div className="absolute bottom-3 right-3 rounded-lg bg-black/60 px-2.5 py-1 text-[10px] text-white/80 backdrop-blur-sm">
+                        <ImageIcon className="mr-1.5 inline h-3 w-3" />
+                        Image
+                      </div>
+                    </div>
+                  )}
+
+                  {/* =================================================
+                      ✅ ADDED: VIDEO SUPPORT
+                  ================================================= */}
+
+                  {hasVideo && currentQuestion.video_url && (
+                    <div className="relative mt-7 overflow-hidden rounded-2xl border border-border/40 bg-black/5">
+                      <video
+                        ref={videoRef}
+                        src={currentQuestion.video_url}
+                        className="w-full aspect-video object-contain"
+                        playsInline
+                        onTimeUpdate={handleVideoTimeUpdate}
+                        onPlay={() => setIsVideoPlaying(true)}
+                        onPause={() => setIsVideoPlaying(false)}
+                        onEnded={() => setIsVideoPlaying(false)}
+                        onLoadedMetadata={() => {
+                          if (videoRef.current) {
+                            setVideoDuration(videoRef.current.duration);
+                          }
+                        }}
+                      />
+                      
+                      {/* Video Controls Overlay */}
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 pt-12">
+                        {/* Progress Bar */}
+                        <input
+                          type="range"
+                          min={0}
+                          max={videoDuration || 100}
+                          value={currentVideoTime}
+                          onChange={handleVideoSeek}
+                          className="mb-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/20 accent-primary"
+                        />
+                        
+                        <div className="flex items-center gap-3">
+                          {/* Play/Pause */}
+                          <button
+                            type="button"
+                            onClick={toggleVideoPlay}
+                            className="rounded-full p-1.5 text-white hover:bg-white/10"
+                          >
+                            {isVideoPlaying ? (
+                              <Pause className="h-5 w-5" />
+                            ) : (
+                              <Play className="h-5 w-5 fill-current" />
+                            )}
+                          </button>
+
+                          {/* Time */}
+                          <span className="font-mono text-xs text-white/80">
+                            {formatVideoTime(currentVideoTime)} / {formatVideoTime(videoDuration)}
+                          </span>
+
+                          {/* Mute */}
+                          <button
+                            type="button"
+                            onClick={toggleVideoMute}
+                            className="ml-auto rounded-full p-1.5 text-white hover:bg-white/10"
+                          >
+                            {isVideoMuted ? (
+                              <VolumeX className="h-4 w-4" />
+                            ) : (
+                              <Volume2 className="h-4 w-4" />
+                            )}
+                          </button>
+
+                          {/* Fullscreen */}
+                          <button
+                            type="button"
+                            onClick={toggleVideoFullscreen}
+                            className="rounded-full p-1.5 text-white hover:bg-white/10"
+                          >
+                            {isVideoFullscreen ? (
+                              <Minimize2 className="h-4 w-4" />
+                            ) : (
+                              <Maximize2 className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   )}
 
@@ -1309,17 +1509,18 @@ function AssessmentAttemptContent() {
                               isPreviouslySelected && (
                                 <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
                               )}
-                          </button>
+                          < </button>
                         );
                       }
-                    )}
+                   Dialog )}
+
                   </div>
 
                   {/* SAVE */}
 
-                  {!isAnswered &&
+                  {!is       Answered &&
                     !isExpired && (
-                      <div className="mt-7 flex justify-end">
+                      <div className=" openmt-7 flex justify-end">
                         <Button
                           onClick={
                             handleSubmitAnswer
@@ -1652,8 +1853,7 @@ function AssessmentAttemptContent() {
           SUBMIT DIALOG
       ===================================================== */}
 
-      <Dialog
-        open={showSubmitDialog}
+     ={showSubmitDialog}
         onOpenChange={
           setShowSubmitDialog
         }
