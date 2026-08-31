@@ -16,28 +16,21 @@ import {
   X,
   Loader2,
   Sparkles,
-  TrendingUp,
   ArrowLeft,
   Grid3x3,
   List,
   RefreshCw,
-  Filter,
-  SlidersHorizontal,
   BookOpen,
   MessageSquare,
-  Heart,
   Share2,
   Copy,
   Check,
-  AlertCircle,
-  Zap,
-  Flame,
   Star,
   ArrowRight,
   ExternalLink,
   CheckCircle2,
 } from 'lucide-react';
-import { FaTwitter, FaLinkedin, FaFacebook } from 'react-icons/fa';
+import { FaTwitter, FaLinkedin } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -50,7 +43,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -79,7 +71,6 @@ interface BlogPost {
   post_type: 'blog' | 'guide' | 'case_study' | 'news';
   meta_description: string | null;
   featured_image_alt: string | null;
-  // Joined fields
   author_name?: string;
   author_avatar?: string;
   author_role?: string;
@@ -159,6 +150,7 @@ function BlogContent() {
         e.preventDefault();
         searchInputRef.current?.focus();
       }
+
       if (e.key === 'Escape' && searchQuery) {
         setSearchQuery('');
         searchInputRef.current?.blur();
@@ -166,7 +158,10 @@ function BlogContent() {
     };
 
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [searchQuery]);
 
   // ============================================
@@ -184,7 +179,7 @@ function BlogContent() {
 
       if (error) throw error;
 
-      const savedSet = new Set(data?.map(item => item.post_id) || []);
+      const savedSet = new Set(data?.map((item) => item.post_id) || []);
       setSavedPosts(savedSet);
     } catch (error) {
       console.error('Error fetching saved posts:', error);
@@ -192,15 +187,25 @@ function BlogContent() {
   }, [user, supabase]);
 
   // ============================================
-  // GET TIME AGO - ✅ FIXED with useMemo
+  // GET TIME AGO
   // ============================================
 
   const getTimeAgo = useCallback((dateString: string) => {
     const now = Date.now();
-    const diff = Math.floor((now - new Date(dateString).getTime()) / (1000 * 60));
+    const diff = Math.floor(
+      (now - new Date(dateString).getTime()) / (1000 * 60),
+    );
+
     if (diff < 60) return `${diff}m ago`;
-    if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
-    if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
+
+    if (diff < 1440) {
+      return `${Math.floor(diff / 60)}h ago`;
+    }
+
+    if (diff < 10080) {
+      return `${Math.floor(diff / 1440)}d ago`;
+    }
+
     return new Date(dateString).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
@@ -209,7 +214,7 @@ function BlogContent() {
   }, []);
 
   // ============================================
-  // FETCH BLOG POSTS - ✅ FIXED with ref
+  // FETCH BLOG POSTS
   // ============================================
 
   const fetchBlogPosts = useCallback(async () => {
@@ -231,68 +236,77 @@ function BlogContent() {
         .eq('post_type', 'blog')
         .order('published_at', { ascending: false });
 
-      // Apply search
       if (searchQuery) {
         const searchTerm = searchQuery.trim();
+
         query = query.or(
           `title.ilike.%${searchTerm}%,` +
-          `excerpt.ilike.%${searchTerm}%,` +
-          `content.ilike.%${searchTerm}%,` +
-          `tags.cs.{${searchTerm}}`
+            `excerpt.ilike.%${searchTerm}%,` +
+            `content.ilike.%${searchTerm}%,` +
+            `tags.cs.{${searchTerm}}`,
         );
       }
 
-      // Apply category filter
       if (selectedCategory !== 'All') {
         query = query.eq('category', selectedCategory);
       }
 
-      // Apply sorting
       switch (selectedSort) {
         case 'newest':
           query = query.order('published_at', { ascending: false });
           break;
+
         case 'oldest':
           query = query.order('published_at', { ascending: true });
           break;
+
         case 'popular':
           query = query.order('views', { ascending: false });
           break;
+
         case 'trending':
-          query = query.order('views', { ascending: false }).order('published_at', { ascending: false });
+          query = query
+            .order('views', { ascending: false })
+            .order('published_at', { ascending: false });
           break;
+
         default:
           query = query.order('published_at', { ascending: false });
       }
 
-      // Pagination
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
       const to = from + ITEMS_PER_PAGE - 1;
+
       query = query.range(from, to);
 
       const { data: postsData, error: postsError } = await query;
 
       if (postsError) throw postsError;
 
-      const transformedPosts: BlogPost[] = (postsData || []).map((post: any) => {
-        const profile = post.profiles || {};
-        const isAdminAuthor = profile.role === 'admin' || 
-                              profile.role === 'Admin' || 
-                              profile.is_admin === true;
-        return {
-          ...post,
-          author_name: profile.full_name || 'Anonymous',
-          author_avatar: profile.avatar_url || undefined,
-          author_role: profile.role || 'Contributor',
-          comment_count: post.comment_count || 0,
-          like_count: post.like_count || 0,
-          is_admin_author: isAdminAuthor,
-        };
-      });
+      const transformedPosts: BlogPost[] = (postsData || []).map(
+        (post: any) => {
+          const profile = post.profiles || {};
+
+          const isAdminAuthor =
+            profile.role === 'admin' ||
+            profile.role === 'Admin' ||
+            profile.is_admin === true;
+
+          return {
+            ...post,
+            author_name: profile.full_name || 'Anonymous',
+            author_avatar: profile.avatar_url || undefined,
+            author_role: profile.role || 'Contributor',
+            comment_count: post.comment_count || 0,
+            like_count: post.like_count || 0,
+            is_admin_author: isAdminAuthor,
+          };
+        },
+      );
 
       setPosts(transformedPosts);
 
-      // Get featured post (most viewed)
+      // Get featured post
       const { data: featuredData, error: featuredError } = await supabase
         .from('blog_posts')
         .select('*')
@@ -301,17 +315,23 @@ function BlogContent() {
         .order('views', { ascending: false })
         .limit(1);
 
-      if (!featuredError && featuredData && featuredData.length > 0) {
+      if (
+        !featuredError &&
+        featuredData &&
+        featuredData.length > 0
+      ) {
         const featured = featuredData[0];
+
         const { data: authorData } = await supabase
           .from('profiles')
           .select('full_name, avatar_url, role, is_admin')
           .eq('id', featured.author_id)
           .single();
 
-        const isAdminAuthor = authorData?.role === 'admin' || 
-                              authorData?.role === 'Admin' || 
-                              authorData?.is_admin === true;
+        const isAdminAuthor =
+          authorData?.role === 'admin' ||
+          authorData?.role === 'Admin' ||
+          authorData?.is_admin === true;
 
         setFeaturedPost({
           ...featured,
@@ -326,23 +346,31 @@ function BlogContent() {
         setFeaturedPost(null);
       }
 
-      // Fetch categories with counts
-      const { data: categoriesData, error: categoriesError } = await supabase
-        .from('blog_posts')
-        .select('category')
-        .eq('is_published', true)
-        .eq('post_type', 'blog');
+      // Fetch categories
+      const { data: categoriesData, error: categoriesError } =
+        await supabase
+          .from('blog_posts')
+          .select('category')
+          .eq('is_published', true)
+          .eq('post_type', 'blog');
 
       if (!categoriesError && categoriesData) {
         const categoryCounts: Record<string, number> = {};
+
         categoriesData.forEach((post: any) => {
           if (post.category) {
-            categoryCounts[post.category] = (categoryCounts[post.category] || 0) + 1;
+            categoryCounts[post.category] =
+              (categoryCounts[post.category] || 0) + 1;
           }
         });
 
         const categoryList: Category[] = [
-          { id: 'all', name: 'All', slug: 'all', count: categoriesData.length },
+          {
+            id: 'all',
+            name: 'All',
+            slug: 'all',
+            count: categoriesData.length,
+          },
           ...Object.entries(categoryCounts)
             .map(([name, count]) => ({
               id: name.toLowerCase().replace(/\s+/g, '-'),
@@ -350,14 +378,14 @@ function BlogContent() {
               slug: name.toLowerCase().replace(/\s+/g, '-'),
               count,
             }))
-            .sort((a, b) => b.count - a.count)
+            .sort((a, b) => b.count - a.count),
         ];
 
         setCategories(categoryList);
       }
 
       // Calculate stats
-      const { count: totalCount, error: countError } = await supabase
+      const { count: totalCount } = await supabase
         .from('blog_posts')
         .select('*', { count: 'exact', head: true })
         .eq('is_published', true)
@@ -369,7 +397,11 @@ function BlogContent() {
         .eq('is_published', true)
         .eq('post_type', 'blog');
 
-      const totalViews = viewData?.reduce((sum: number, p: any) => sum + (p.views || 0), 0) || 0;
+      const totalViews =
+        viewData?.reduce(
+          (sum: number, p: any) => sum + (p.views || 0),
+          0,
+        ) || 0;
 
       setStats({
         total: totalCount || 0,
@@ -378,7 +410,6 @@ function BlogContent() {
         total_views: totalViews,
         categories: categories.length,
       });
-
     } catch (error: any) {
       console.error('Error fetching blog posts:', error);
       addError('Failed to load blog posts');
@@ -386,30 +417,44 @@ function BlogContent() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [supabase, addError, searchQuery, selectedCategory, selectedSort, currentPage, categories.length]);
+  }, [
+    supabase,
+    addError,
+    searchQuery,
+    selectedCategory,
+    selectedSort,
+    currentPage,
+    categories.length,
+  ]);
 
-  // ✅ FIXED: Use setTimeout to break synchronous state updates
+  // ============================================
+  // INITIAL FETCH
+  // ============================================
+
   useEffect(() => {
     if (!fetchedRef.current) {
       fetchedRef.current = true;
-      
+
       const timer = setTimeout(() => {
         fetchBlogPosts();
       }, 0);
-      
+
       return () => clearTimeout(timer);
     }
   }, [fetchBlogPosts]);
 
-  // ✅ FIXED: Use setTimeout to break synchronous state updates
+  // ============================================
+  // INITIAL SAVED POSTS FETCH
+  // ============================================
+
   useEffect(() => {
     if (!savedFetchedRef.current) {
       savedFetchedRef.current = true;
-      
+
       const timer = setTimeout(() => {
         fetchSavedPosts();
       }, 0);
-      
+
       return () => clearTimeout(timer);
     }
   }, [fetchSavedPosts]);
@@ -425,14 +470,18 @@ function BlogContent() {
 
   const handleCopyLink = async () => {
     if (!selectedPost) return;
+
     const url = `${window.location.origin}/blog/${selectedPost.slug}`;
+
     await navigator.clipboard.writeText(url);
+
     setIsCopied(true);
+
     setTimeout(() => setIsCopied(false), 2000);
   };
 
   // ============================================
-  // HANDLE SAVE POST
+  // HANDLE SAVE
   // ============================================
 
   const toggleSavePost = async (postId: string) => {
@@ -453,11 +502,12 @@ function BlogContent() {
 
         if (error) throw error;
 
-        setSavedPosts(prev => {
+        setSavedPosts((prev) => {
           const next = new Set(prev);
           next.delete(postId);
           return next;
         });
+
         addSuccess('Post removed from saved list');
       } else {
         const { error } = await supabase
@@ -469,11 +519,12 @@ function BlogContent() {
 
         if (error) throw error;
 
-        setSavedPosts(prev => {
+        setSavedPosts((prev) => {
           const next = new Set(prev);
           next.add(postId);
           return next;
         });
+
         addSuccess('Post saved successfully');
       }
     } catch (error: any) {
@@ -493,7 +544,9 @@ function BlogContent() {
     setCurrentPage(1);
   };
 
-  const totalFilters = (selectedCategory !== 'All' ? 1 : 0) + (searchQuery ? 1 : 0);
+  const totalFilters =
+    (selectedCategory !== 'All' ? 1 : 0) +
+    (searchQuery ? 1 : 0);
 
   // ============================================
   // LOADING STATE
@@ -502,23 +555,44 @@ function BlogContent() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
-        <section className="relative overflow-hidden border-b bg-gradient-to-b from-primary/5 via-background to-background pt-8 pb-12">
-          <div className="container mx-auto px-4 max-w-6xl">
-            <div className="max-w-3xl space-y-4">
-              <Skeleton className="h-6 w-32" />
-              <Skeleton className="h-10 w-64" />
-              <Skeleton className="h-4 w-96" />
+        <section className="border-b bg-gradient-to-b from-primary/[0.06] via-background to-background">
+          <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+            <div className="max-w-2xl space-y-4">
+              <Skeleton className="h-7 w-32 rounded-full" />
+              <Skeleton className="h-10 w-72 max-w-full" />
+              <Skeleton className="h-5 w-full max-w-xl" />
+              <Skeleton className="h-5 w-4/5 max-w-lg" />
+
+              <div className="flex flex-wrap gap-5 pt-2">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-4 w-24" />
+              </div>
             </div>
           </div>
         </section>
-        <section className="container mx-auto px-4 py-8 max-w-6xl">
-          <div className="flex gap-4 mb-6">
-            <Skeleton className="h-10 flex-1" />
-            <Skeleton className="h-10 w-32" />
+
+        <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mb-6 flex gap-3">
+            <Skeleton className="h-11 flex-1 rounded-xl" />
+            <Skeleton className="h-11 w-24 rounded-xl" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-72 rounded-xl" />
+              <div
+                key={i}
+                className="overflow-hidden rounded-2xl border bg-background"
+              >
+                <Skeleton className="h-48 w-full rounded-none" />
+                <div className="space-y-3 p-5">
+                  <Skeleton className="h-5 w-24" />
+                  <Skeleton className="h-6 w-full" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-4/5" />
+                  <Skeleton className="h-8 w-full" />
+                </div>
+              </div>
             ))}
           </div>
         </section>
@@ -532,40 +606,65 @@ function BlogContent() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* Hero Header */}
-      <section className="relative overflow-hidden border-b bg-gradient-to-b from-primary/5 via-background to-background pt-8 pb-12">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="max-w-3xl space-y-4">
-            <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 gap-1.5">
+      {/* =====================================================
+          HERO
+      ====================================================== */}
+      <section className="relative overflow-hidden border-b bg-gradient-to-b from-primary/[0.07] via-background to-background">
+        <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/[0.06] blur-3xl" />
+        <div className="absolute -left-24 bottom-0 h-56 w-56 rounded-full bg-primary/[0.04] blur-3xl" />
+
+        <div className="relative mx-auto max-w-6xl px-4 py-9 sm:px-6 sm:py-12 lg:px-8">
+          <div className="max-w-3xl">
+            <Badge
+              variant="outline"
+              className="mb-4 gap-1.5 rounded-full border-primary/20 bg-primary/[0.07] px-3 py-1 text-primary"
+            >
               <Sparkles className="h-3.5 w-3.5" />
               AI Seeker Blog
             </Badge>
 
-            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              Insights & Guides for <br />
-              <span className="bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
+              Insights & Guides for{' '}
+              <span className="block bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
                 AI Training Careers
               </span>
             </h1>
 
-            <p className="text-muted-foreground text-sm md:text-base max-w-2xl">
-              Expert advice, industry trends, and practical tips to help you succeed in the world of AI training and evaluation.
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+              Expert advice, industry trends, and practical tips to help
+              you succeed in the world of AI training and evaluation.
             </p>
 
-            {/* Stats */}
             {stats && (
-              <div className="flex flex-wrap gap-6 pt-2 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1.5">
-                  <BookOpen className="h-4 w-4 text-primary" />
-                  {stats.published} articles
+              <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-xs text-muted-foreground sm:text-sm">
+                <span className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10">
+                    <BookOpen className="h-3.5 w-3.5 text-primary" />
+                  </span>
+                  <strong className="text-foreground">
+                    {stats.published}
+                  </strong>
+                  articles
                 </span>
-                <span className="flex items-center gap-1.5">
-                  <Eye className="h-4 w-4 text-primary" />
-                  {stats.total_views.toLocaleString()} total views
+
+                <span className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10">
+                    <Eye className="h-3.5 w-3.5 text-primary" />
+                  </span>
+                  <strong className="text-foreground">
+                    {stats.total_views.toLocaleString()}
+                  </strong>
+                  views
                 </span>
-                <span className="flex items-center gap-1.5">
-                  <Tag className="h-4 w-4 text-primary" />
-                  {stats.categories} categories
+
+                <span className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10">
+                    <Tag className="h-3.5 w-3.5 text-primary" />
+                  </span>
+                  <strong className="text-foreground">
+                    {stats.categories}
+                  </strong>
+                  categories
                 </span>
               </div>
             )}
@@ -573,159 +672,217 @@ function BlogContent() {
         </div>
       </section>
 
-      {/* Featured Post */}
+      {/* =====================================================
+          FEATURED ARTICLE
+      ====================================================== */}
       {featuredPost && (
-        <section className="container mx-auto px-4 py-8 max-w-6xl">
-          <Link href={`/blog/${featuredPost.slug}`}>
-            <div className="relative rounded-2xl overflow-hidden border bg-gradient-to-br from-primary/5 via-background to-background hover:border-primary/40 transition-all group">
-              <div className="grid md:grid-cols-2 gap-6 p-6 md:p-8">
-                <div className="space-y-4">
-                  <Badge variant="secondary" className="text-[10px] bg-amber-500/10 text-amber-500 border-amber-500/20">
-                    <Star className="h-3 w-3 mr-1 fill-amber-500" />
-                    Featured Article
+        <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                Editor's pick
+              </p>
+              <h2 className="mt-1 text-lg font-bold sm:text-xl">
+                Featured article
+              </h2>
+            </div>
+          </div>
+
+          <Link
+            href={`/blog/${featuredPost.slug}`}
+            className="group block"
+          >
+            <article className="overflow-hidden rounded-2xl border bg-card shadow-sm transition-all duration-300 hover:border-primary/30 hover:shadow-xl">
+              <div className="grid md:grid-cols-2">
+                {/* Featured Image */}
+                <div className="relative order-first aspect-[16/10] min-h-[220px] overflow-hidden bg-muted md:order-last md:aspect-auto md:min-h-[360px]">
+                  {featuredPost.cover_image ? (
+                    <Image
+                      src={featuredPost.cover_image}
+                      alt={
+                        featuredPost.featured_image_alt ||
+                        featuredPost.title
+                      }
+                      fill
+                      priority
+                      className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                      sizes="(max-width: 768px) 100vw, 50vw"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/10 via-primary/5 to-background">
+                      <BookOpen className="h-16 w-16 text-primary/25" />
+                    </div>
+                  )}
+
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
+
+                  <Badge className="absolute left-4 top-4 gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-[10px] text-white backdrop-blur-md">
+                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                    Featured
                   </Badge>
-                  <h2 className="text-xl md:text-2xl font-bold group-hover:text-primary transition-colors line-clamp-2">
+                </div>
+
+                {/* Featured Content */}
+                <div className="flex flex-col justify-center p-5 sm:p-7 lg:p-9">
+                  <Badge
+                    variant="outline"
+                    className="mb-4 w-fit rounded-full border-primary/20 bg-primary/[0.05] text-[10px] text-primary"
+                  >
+                    {featuredPost.category || 'AI Careers'}
+                  </Badge>
+
+                  <h2 className="line-clamp-3 text-xl font-bold leading-tight transition-colors group-hover:text-primary sm:text-2xl lg:text-3xl">
                     {featuredPost.title}
                   </h2>
-                  <p className="text-sm text-muted-foreground line-clamp-3">
-                    {featuredPost.excerpt?.replace(/<img[^>]*>/g, '') || 'No excerpt available'}
+
+                  <p className="mt-4 line-clamp-3 text-sm leading-6 text-muted-foreground">
+                    {featuredPost.excerpt?.replace(
+                      /<img[^>]*>/g,
+                      '',
+                    ) || 'No excerpt available'}
                   </p>
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+
+                  <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1.5">
                       <User className="h-3.5 w-3.5" />
                       {featuredPost.author_name}
                       {featuredPost.is_admin_author && (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-500 fill-emerald-500/20" />
+                        <CheckCircle2 className="h-3.5 w-3.5 fill-emerald-500/20 text-emerald-500" />
                       )}
                     </span>
+
                     <span className="flex items-center gap-1.5">
                       <Calendar className="h-3.5 w-3.5" />
-                      {featuredPost.published_at && getTimeAgo(featuredPost.published_at)}
+                      {featuredPost.published_at &&
+                        getTimeAgo(featuredPost.published_at)}
                     </span>
+
                     <span className="flex items-center gap-1.5">
                       <Clock className="h-3.5 w-3.5" />
-                      {featuredPost.read_time || 5} min read
+                      {featuredPost.read_time || 5} min
                     </span>
+
                     <span className="flex items-center gap-1.5">
                       <Eye className="h-3.5 w-3.5" />
-                      {featuredPost.views} views
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <MessageSquare className="h-3.5 w-3.5" />
-                      {featuredPost.comment_count || 0} comments
+                      {featuredPost.views}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {featuredPost.tags?.slice(0, 3).map((tag) => (
-                      <Badge key={tag} variant="outline" className="text-[10px]">
-                        {tag}
-                      </Badge>
-                    ))}
+
+                  <div className="mt-6 flex items-center gap-2 text-sm font-semibold text-primary">
+                    Read full article
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </div>
-                  <div className="flex items-center gap-2 pt-2">
-                    <span className="text-xs font-medium text-primary flex items-center gap-1">
-                      Read Full Article
-                      <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
-                    </span>
-                  </div>
-                </div>
-                <div className="relative aspect-video md:aspect-auto rounded-xl overflow-hidden bg-muted/20">
-                  {featuredPost.cover_image ? (
-                    <Image
-                      src={featuredPost.cover_image}
-                      alt={featuredPost.featured_image_alt || featuredPost.title}
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-500"
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-primary/5">
-                      <BookOpen className="h-16 w-16 text-primary/30" />
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
               </div>
-            </div>
+            </article>
           </Link>
         </section>
       )}
 
-      {/* Search & Filters */}
-      <section className="sticky top-16 z-30 bg-background/80 backdrop-blur-xl border-b">
-        <div className="container mx-auto px-4 py-3 max-w-6xl">
-          <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
+      {/* =====================================================
+          SEARCH / FILTER BAR
+      ====================================================== */}
+      <section className="sticky top-0 z-30 border-y bg-background/90 backdrop-blur-xl">
+        <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
             {/* Search */}
-            <div className="relative flex-1 w-full">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
               <Input
                 ref={searchInputRef}
-                placeholder="Search articles... (Ctrl+K)"
+                placeholder="Search articles..."
                 value={searchQuery}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="pl-9 h-10 bg-background/50 border-border/60 rounded-xl"
+                className="h-11 rounded-xl border-border/60 bg-background pl-10 pr-16 text-sm shadow-sm focus-visible:ring-primary/30"
               />
+
+              {!searchQuery && (
+                <span className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground sm:block">
+                  ⌘ K
+                </span>
+              )}
+
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => {
                     setSearchQuery('');
                     searchInputRef.current?.focus();
                   }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  aria-label="Clear search"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
 
-            {/* Actions */}
-            <div className="flex items-center gap-2 w-full md:w-auto justify-end">
-              {/* Native HTML Select: Category */}
-              <select
-                value={selectedCategory}
-                onChange={(e) => {
-                  setSelectedCategory(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="h-10 px-3 rounded-xl bg-background/50 border border-border/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer min-w-[140px]"
-              >
-                {categories.slice(0, 10).map((category) => (
-                  <option key={category.id} value={category.name}>
-                    {category.name} ({category.count})
-                  </option>
-                ))}
-              </select>
+            {/* Desktop Filters */}
+            <div className="hidden items-center gap-2 lg:flex">
+              {/* Category */}
+              <div className="relative">
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => {
+                    setSelectedCategory(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="h-11 min-w-[155px] appearance-none rounded-xl border border-border/60 bg-background px-3 pr-9 text-sm outline-none transition-all hover:border-primary/30 focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
+                  aria-label="Filter by category"
+                >
+                  {categories.slice(0, 10).map((category) => (
+                    <option
+                      key={category.id}
+                      value={category.name}
+                    >
+                      {category.name} ({category.count})
+                    </option>
+                  ))}
+                </select>
 
-              {/* Native HTML Select: Sort */}
-              <select
-                value={selectedSort}
-                onChange={(e) => {
-                  setSelectedSort(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="h-10 px-3 rounded-xl bg-background/50 border border-border/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer min-w-[130px]"
-              >
-                {SORT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
+
+              {/* Sort */}
+              <div className="relative">
+                <select
+                  value={selectedSort}
+                  onChange={(e) => {
+                    setSelectedSort(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="h-11 min-w-[145px] appearance-none rounded-xl border border-border/60 bg-background px-3 pr-9 text-sm outline-none transition-all hover:border-primary/30 focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
+                  aria-label="Sort articles"
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option
+                      key={option.value}
+                      value={option.value}
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
 
               {/* Refresh */}
               <Button
                 variant="outline"
-                size="sm"
+                size="icon"
                 onClick={async () => {
                   setIsRefreshing(true);
                   await fetchBlogPosts();
                   addSuccess('Posts refreshed');
                 }}
                 disabled={isRefreshing}
-                className="h-10 rounded-xl border-border/60 gap-1"
+                className="h-11 w-11 rounded-xl border-border/60"
+                aria-label="Refresh posts"
               >
                 {isRefreshing ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -735,22 +892,104 @@ function BlogContent() {
               </Button>
 
               {/* View Toggle */}
-              <div className="flex border border-border/60 rounded-xl overflow-hidden">
+              <div className="flex h-11 overflow-hidden rounded-xl border border-border/60">
                 <button
+                  type="button"
                   onClick={() => setViewMode('grid')}
                   className={cn(
-                    'p-2 transition-all',
-                    viewMode === 'grid' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted text-muted-foreground'
+                    'flex w-11 items-center justify-center transition-colors',
+                    viewMode === 'grid'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted',
+                  )}
+                  aria-label="Grid view"
+                  aria-pressed={viewMode === 'grid'}
+                >
+                  <Grid3x3 className="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  className={cn(
+                    'flex w-11 items-center justify-center transition-colors',
+                    viewMode === 'list'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted',
+                  )}
+                  aria-label="List view"
+                  aria-pressed={viewMode === 'list'}
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile Actions */}
+            <div className="flex items-center gap-2 lg:hidden">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  setIsMobileFilterOpen(!isMobileFilterOpen)
+                }
+                className="h-10 flex-1 rounded-xl border-border/60 gap-2"
+              >
+                <ChevronDown
+                  className={cn(
+                    'h-4 w-4 transition-transform',
+                    isMobileFilterOpen && 'rotate-180',
+                  )}
+                />
+                Filters
+                {totalFilters > 0 && (
+                  <Badge className="h-5 min-w-5 rounded-full px-1.5 text-[10px]">
+                    {totalFilters}
+                  </Badge>
+                )}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={async () => {
+                  setIsRefreshing(true);
+                  await fetchBlogPosts();
+                  addSuccess('Posts refreshed');
+                }}
+                disabled={isRefreshing}
+                className="h-10 w-10 rounded-xl border-border/60"
+                aria-label="Refresh posts"
+              >
+                {isRefreshing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4" />
+                )}
+              </Button>
+
+              <div className="flex h-10 overflow-hidden rounded-xl border border-border/60">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className={cn(
+                    'flex w-10 items-center justify-center',
+                    viewMode === 'grid'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted',
                   )}
                   aria-label="Grid view"
                 >
                   <Grid3x3 className="h-4 w-4" />
                 </button>
+
                 <button
+                  type="button"
                   onClick={() => setViewMode('list')}
                   className={cn(
-                    'p-2 transition-all',
-                    viewMode === 'list' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted text-muted-foreground'
+                    'flex w-10 items-center justify-center',
+                    viewMode === 'list'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted',
                   )}
                   aria-label="List view"
                 >
@@ -758,29 +997,112 @@ function BlogContent() {
                 </button>
               </div>
             </div>
+
+            {/* Mobile Filters */}
+            {isMobileFilterOpen && (
+              <div className="grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-2 lg:hidden">
+                <div className="relative">
+                  <select
+                    value={selectedCategory}
+                    onChange={(e) => {
+                      setSelectedCategory(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="h-11 w-full appearance-none rounded-xl border border-border/60 bg-background px-3 pr-9 text-sm outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
+                    aria-label="Filter by category"
+                  >
+                    {categories.slice(0, 10).map((category) => (
+                      <option
+                        key={category.id}
+                        value={category.name}
+                      >
+                        {category.name} ({category.count})
+                      </option>
+                    ))}
+                  </select>
+
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                </div>
+
+                <div className="relative">
+                  <select
+                    value={selectedSort}
+                    onChange={(e) => {
+                      setSelectedSort(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="h-11 w-full appearance-none rounded-xl border border-border/60 bg-background px-3 pr-9 text-sm outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
+                    aria-label="Sort articles"
+                  >
+                    {SORT_OPTIONS.map((option) => (
+                      <option
+                        key={option.value}
+                        value={option.value}
+                      >
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Active Filters */}
           {totalFilters > 0 && (
-            <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t">
-              <span className="text-xs text-muted-foreground">Active filters:</span>
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+              <span className="text-xs font-medium text-muted-foreground">
+                Filters:
+              </span>
+
               {selectedCategory !== 'All' && (
-                <Badge variant="secondary" className="gap-1 text-xs">
+                <Badge
+                  variant="secondary"
+                  className="gap-1 rounded-full px-2.5 py-1 text-xs"
+                >
                   {selectedCategory}
-                  <button onClick={() => { setSelectedCategory('All'); setCurrentPage(1); }}>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory('All');
+                      setCurrentPage(1);
+                    }}
+                    className="ml-0.5 rounded-full hover:text-destructive"
+                    aria-label="Remove category filter"
+                  >
                     <X className="h-3 w-3" />
                   </button>
                 </Badge>
               )}
+
               {searchQuery && (
-                <Badge variant="secondary" className="gap-1 text-xs">
-                  &quot;{searchQuery}&quot;
-                  <button onClick={() => setSearchQuery('')}>
+                <Badge
+                  variant="secondary"
+                  className="max-w-full gap-1 rounded-full px-2.5 py-1 text-xs"
+                >
+                  <span className="max-w-[180px] truncate">
+                    "{searchQuery}"
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="rounded-full hover:text-destructive"
+                    aria-label="Remove search filter"
+                  >
                     <X className="h-3 w-3" />
                   </button>
                 </Badge>
               )}
-              <button onClick={clearFilters} className="text-xs text-primary hover:underline ml-2">
+
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="ml-1 text-xs font-medium text-primary hover:underline"
+              >
                 Clear all
               </button>
             </div>
@@ -788,71 +1110,99 @@ function BlogContent() {
         </div>
       </section>
 
-      {/* Blog Posts Grid */}
-      <section className="container mx-auto px-4 py-8 max-w-6xl">
+      {/* =====================================================
+          POSTS
+      ====================================================== */}
+      <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
         {posts.length > 0 ? (
-          <div className={cn(
-            'grid gap-6',
-            viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'
-          )}>
+          <div
+            className={cn(
+              'grid gap-5',
+              viewMode === 'grid'
+                ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                : 'grid-cols-1',
+            )}
+          >
             {posts.map((post) => (
-              <div
+              <article
                 key={post.id}
                 className={cn(
-                  'group bg-background rounded-xl border hover:border-primary/40 hover:shadow-lg transition-all duration-300 overflow-hidden',
-                  viewMode === 'list' && 'flex flex-col md:flex-row'
+                  'group overflow-hidden rounded-2xl border bg-card shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg',
+                  viewMode === 'list' &&
+                    'flex flex-col md:flex-row md:items-stretch',
                 )}
               >
-                {/* Cover Image */}
-                <Link href={`/blog/${post.slug}`} className={cn(
-                  'relative overflow-hidden',
-                  viewMode === 'list' ? 'md:w-48 md:h-auto h-48 flex-shrink-0' : 'h-48'
-                )}>
+                {/* =================================================
+                    POST IMAGE
+                ================================================== */}
+                <Link
+                  href={`/blog/${post.slug}`}
+                  className={cn(
+                    'relative block overflow-hidden bg-muted',
+                    viewMode === 'list'
+                      ? 'h-52 w-full shrink-0 md:h-auto md:min-h-[230px] md:w-64'
+                      : 'aspect-[16/10] w-full',
+                  )}
+                >
                   {post.cover_image ? (
                     <Image
                       src={post.cover_image}
-                      alt={post.featured_image_alt || post.title}
+                      alt={
+                        post.featured_image_alt || post.title
+                      }
                       fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-500"
-                      sizes={viewMode === 'list' ? '192px' : '(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw'}
+                      className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                      sizes={
+                        viewMode === 'list'
+                          ? '(max-width: 768px) 100vw, 256px'
+                          : '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw'
+                      }
                     />
                   ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
-                      <BookOpen className="h-12 w-12 text-primary/30" />
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/10 via-primary/5 to-background">
+                      <BookOpen className="h-12 w-12 text-primary/25" />
                     </div>
                   )}
-                  {/* Click indicator overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-                    <div className="bg-white/90 dark:bg-black/80 rounded-full p-2.5 shadow-lg transform scale-90 group-hover:scale-100 transition-transform duration-300">
-                      <ExternalLink className="h-5 w-5 text-primary" />
-                    </div>
-                  </div>
-                  {/* Read more indicator */}
-                  <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm text-white text-[10px] font-medium px-2.5 py-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center gap-1">
-                    Read More
-                    <ArrowRight className="h-3 w-3" />
-                  </div>
-                </Link>
 
-                {/* Content */}
-                <div className="p-5 flex flex-col flex-1">
-                  {/* Category Badge */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-70" />
+
+                  {/* Category */}
                   {post.category && (
-                    <Badge variant="outline" className="text-[10px] mb-2 self-start border-primary/30 text-primary">
+                    <Badge className="absolute left-3 top-3 rounded-full border-white/20 bg-black/55 px-2.5 py-1 text-[10px] text-white backdrop-blur-md">
                       {post.category}
                     </Badge>
                   )}
 
+                  {/* Hover indicator */}
+                  <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-primary shadow-xl dark:bg-black/90">
+                      <ExternalLink className="h-4 w-4" />
+                    </div>
+                  </div>
+                </Link>
+
+                {/* =================================================
+                    CONTENT
+                ================================================== */}
+                <div className="flex min-w-0 flex-1 flex-col p-4.5 sm:p-5">
                   {/* Tags */}
                   {post.tags && post.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mb-2">
+                    <div className="mb-2.5 flex flex-wrap gap-1.5">
                       {post.tags.slice(0, 2).map((tag) => (
-                        <Badge key={tag} variant="secondary" className="text-[9px]">
+                        <Badge
+                          key={tag}
+                          variant="secondary"
+                          className="rounded-md px-2 py-0.5 text-[9px] font-medium"
+                        >
                           {tag}
                         </Badge>
                       ))}
+
                       {post.tags.length > 2 && (
-                        <Badge variant="secondary" className="text-[9px]">
+                        <Badge
+                          variant="secondary"
+                          className="rounded-md px-2 py-0.5 text-[9px]"
+                        >
                           +{post.tags.length - 2}
                         </Badge>
                       )}
@@ -861,154 +1211,241 @@ function BlogContent() {
 
                   {/* Title */}
                   <Link href={`/blog/${post.slug}`}>
-                    <h3 className="text-lg font-bold group-hover:text-primary transition-colors line-clamp-2 mb-2">
+                    <h3 className="line-clamp-2 text-lg font-bold leading-snug transition-colors group-hover:text-primary">
                       {post.title}
                     </h3>
                   </Link>
 
                   {/* Excerpt */}
-                  <p className="text-sm text-muted-foreground line-clamp-2 mb-3 flex-1">
-                    {post.excerpt?.replace(/<img[^>]*>/g, '') || 'No excerpt available'}
+                  <p className="mt-2.5 line-clamp-3 flex-1 text-sm leading-5.5 text-muted-foreground">
+                    {post.excerpt?.replace(
+                      /<img[^>]*>/g,
+                      '',
+                    ) || 'No excerpt available'}
                   </p>
 
-                  {/* Meta with Admin Verified Badge */}
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-3 border-t">
-                    <span className="flex items-center gap-1.5">
-                      <User className="h-3 w-3" />
-                      {post.author_name}
-                      {post.is_admin_author && (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 fill-emerald-500/20" />
+                  {/* Author / Meta */}
+                  <div className="mt-4 border-t pt-3.5">
+                    <div className="flex items-center gap-2.5">
+                      {post.author_avatar ? (
+                        <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-border">
+                          <Image
+                            src={post.author_avatar}
+                            alt={post.author_name || 'Author'}
+                            fill
+                            className="object-cover"
+                            sizes="32px"
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                          <User className="h-3.5 w-3.5" />
+                        </div>
                       )}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <Calendar className="h-3 w-3" />
-                      {post.published_at && getTimeAgo(post.published_at)}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <Clock className="h-3 w-3" />
-                      {post.read_time || 5}m
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <MessageSquare className="h-3 w-3" />
-                      {post.comment_count || 0}
-                    </span>
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1">
+                          <span className="max-w-[150px] truncate text-xs font-semibold text-foreground">
+                            {post.author_name}
+                          </span>
+
+                          {post.is_admin_author && (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 fill-emerald-500/20 text-emerald-500" />
+                          )}
+                        </div>
+
+                        <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Calendar className="h-3 w-3" />
+                            {post.published_at &&
+                              getTimeAgo(post.published_at)}
+                          </span>
+
+                          <span>•</span>
+
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {post.read_time || 5} min
+                          </span>
+
+                          <span>•</span>
+
+                          <span className="flex items-center gap-1">
+                            <MessageSquare className="h-3 w-3" />
+                            {post.comment_count || 0}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
                   {/* Actions */}
-                  <div className="flex items-center justify-between mt-3 pt-3 border-t">
+                  <div className="mt-3.5 flex items-center justify-between border-t pt-3">
                     <Link href={`/blog/${post.slug}`}>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="text-xs gap-1 h-8 hover:text-primary group-hover:gap-2 transition-all"
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 gap-1 px-2 text-xs font-semibold text-primary hover:bg-primary/5 hover:text-primary"
                       >
-                        Read More
-                        <ChevronRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
+                        Read article
+                        <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                       </Button>
                     </Link>
 
                     <div className="flex items-center gap-1">
                       <button
+                        type="button"
                         onClick={() => handleShare(post)}
-                        className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                        aria-label="Share"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        aria-label={`Share ${post.title}`}
                       >
                         <Share2 className="h-4 w-4" />
                       </button>
+
                       <button
+                        type="button"
                         onClick={() => toggleSavePost(post.id)}
-                        className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                        aria-label={savedPosts.has(post.id) ? 'Unsave' : 'Save'}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        aria-label={
+                          savedPosts.has(post.id)
+                            ? 'Unsave article'
+                            : 'Save article'
+                        }
                       >
-                        {savedPosts.has(post.id) ? (
-                          <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
-                        ) : (
-                          <Star className="h-4 w-4" />
-                        )}
+                        <Star
+                          className={cn(
+                            'h-4 w-4',
+                            savedPosts.has(post.id) &&
+                              'fill-amber-500 text-amber-500',
+                          )}
+                        />
                       </button>
                     </div>
                   </div>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         ) : (
-          <div className="text-center py-16 border rounded-xl bg-muted/10">
-            <BookOpen className="h-12 w-12 mx-auto text-muted-foreground/60 mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No articles found</h3>
-            <p className="text-sm text-muted-foreground max-w-md mx-auto mb-6">
+          /* =================================================
+             EMPTY STATE
+          ================================================== */
+          <div className="mx-auto max-w-xl rounded-2xl border bg-card px-5 py-14 text-center shadow-sm sm:px-8">
+            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
+              <BookOpen className="h-7 w-7 text-primary" />
+            </div>
+
+            <h3 className="text-lg font-bold">
+              No articles found
+            </h3>
+
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
               {searchQuery || selectedCategory !== 'All'
-                ? "We couldn't find any articles matching your criteria. Try adjusting your filters."
-                : "Check back soon for new articles and insights."}
+                ? "We couldn't find any articles matching your criteria. Try adjusting your search or filters."
+                : 'Check back soon for new articles and insights.'}
             </p>
+
             {(searchQuery || selectedCategory !== 'All') && (
-              <Button variant="outline" onClick={clearFilters} className="gap-2">
+              <Button
+                variant="outline"
+                onClick={clearFilters}
+                className="mt-6 gap-2 rounded-xl"
+              >
                 <X className="h-4 w-4" />
-                Clear Filters
+                Clear filters
               </Button>
             )}
           </div>
         )}
       </section>
 
-      {/* Share Dialog */}
-      <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
-        <DialogContent>
+      {/* =====================================================
+          SHARE DIALOG
+      ====================================================== */}
+      <Dialog
+        open={isShareDialogOpen}
+        onOpenChange={setIsShareDialogOpen}
+      >
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl p-5 sm:p-6">
           <DialogHeader>
-            <DialogTitle>Share this article</DialogTitle>
-            <DialogDescription>
-              Share &quot;{selectedPost?.title}&quot; with your network
+            <DialogTitle className="text-lg">
+              Share article
+            </DialogTitle>
+
+            <DialogDescription className="line-clamp-2 text-sm">
+              Share "{selectedPost?.title}" with your network.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+
+          <div className="mt-2 space-y-4">
+            {/* URL */}
             <div className="flex gap-2">
               <Input
-                value={`${window.location.origin}/blog/${selectedPost?.slug}`}
+                value={
+                  selectedPost
+                    ? `${window.location.origin}/blog/${selectedPost.slug}`
+                    : ''
+                }
                 readOnly
-                className="flex-1"
+                className="h-10 min-w-0 rounded-xl bg-muted/30 text-xs"
               />
-              <Button variant="outline" onClick={handleCopyLink}>
-                {isCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              </Button>
-            </div>
-            <div className="flex gap-2">
+
               <Button
                 variant="outline"
-                className="flex-1 gap-2"
+                size="icon"
+                onClick={handleCopyLink}
+                className="h-10 w-10 shrink-0 rounded-xl"
+                aria-label="Copy article link"
+              >
+                {isCopied ? (
+                  <Check className="h-4 w-4 text-emerald-500" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+
+            {/* Social Actions */}
+            <div className="grid grid-cols-3 gap-2">
+              <Button
+                variant="outline"
+                className="h-10 gap-1.5 rounded-xl text-xs"
                 onClick={() => {
                   window.open(
                     `https://twitter.com/intent/tweet?text=${selectedPost?.title}&url=${window.location.origin}/blog/${selectedPost?.slug}`,
-                    '_blank'
+                    '_blank',
                   );
                 }}
               >
-                <FaTwitter className="h-4 w-4" />
+                <FaTwitter className="h-3.5 w-3.5" />
                 Twitter
               </Button>
+
               <Button
                 variant="outline"
-                className="flex-1 gap-2"
+                className="h-10 gap-1.5 rounded-xl text-xs"
                 onClick={() => {
                   window.open(
                     `https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/blog/${selectedPost?.slug}`,
-                    '_blank'
+                    '_blank',
                   );
                 }}
               >
-                <FaLinkedin className="h-4 w-4" />
+                <FaLinkedin className="h-3.5 w-3.5" />
                 LinkedIn
               </Button>
+
               <Button
                 variant="outline"
-                className="flex-1 gap-2"
+                className="h-10 gap-1.5 rounded-xl text-xs"
                 onClick={() => {
                   window.open(
                     `mailto:?subject=${selectedPost?.title}&body=Check out this article: ${window.location.origin}/blog/${selectedPost?.slug}`,
-                    '_blank'
+                    '_blank',
                   );
                 }}
               >
-                <Mail className="h-4 w-4" />
+                <Mail className="h-3.5 w-3.5" />
                 Email
               </Button>
             </div>
@@ -1020,7 +1457,7 @@ function BlogContent() {
 }
 
 // =============================================
-// ✅ EXPORT WITH ERROR BOUNDARY
+// ERROR BOUNDARY
 // =============================================
 
 export default function BlogPage() {
@@ -1030,7 +1467,11 @@ export default function BlogPage() {
       showReport={true}
       onError={(error, errorInfo) => {
         console.error('Blog page error:', error);
-        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+
+        if (
+          typeof window !== 'undefined' &&
+          process.env.NODE_ENV === 'production'
+        ) {
           // Send to Sentry or other error tracking in production
         }
       }}
