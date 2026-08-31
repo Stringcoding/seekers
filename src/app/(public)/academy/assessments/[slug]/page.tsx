@@ -353,7 +353,7 @@ function AssessmentDetailContent() {
   const fetchedRef = useRef(false);
 
   // ============================================================
-  // FETCH ASSESSMENT - ✅ FIXED
+  // FETCH ASSESSMENT
   // ============================================================
 
   const fetchAssessment = useCallback(async () => {
@@ -365,7 +365,6 @@ function AssessmentDetailContent() {
     console.log('Searching assessment with slug:', slug);
 
     try {
-      // ✅ STEP 1: Fetch the assessment WITHOUT aggregates
       const {
         data: assessmentData,
         error: assessmentError,
@@ -403,7 +402,6 @@ function AssessmentDetailContent() {
 
       console.log('✅ Assessment found:', assessmentData.title);
 
-      // ✅ STEP 2: Get attempt count
       const { count: attemptCount, error: attemptCountError } = await supabase
         .from('academy_exam_attempts')
         .select('*', { count: 'exact', head: true })
@@ -413,7 +411,6 @@ function AssessmentDetailContent() {
         console.error('Attempt count error:', attemptCountError);
       }
 
-      // ✅ STEP 3: Get results count
       const { count: resultCount, error: resultCountError } = await supabase
         .from('academy_assessment_results')
         .select('*', { count: 'exact', head: true })
@@ -423,7 +420,6 @@ function AssessmentDetailContent() {
         console.error('Result count error:', resultCountError);
       }
 
-      // ✅ STEP 4: Get passed results count
       const { count: passedCount, error: passedCountError } = await supabase
         .from('academy_assessment_results')
         .select('*', { count: 'exact', head: true })
@@ -434,7 +430,6 @@ function AssessmentDetailContent() {
         console.error('Passed count error:', passedCountError);
       }
 
-      // ✅ STEP 5: Get average score
       const { data: resultsData, error: resultsError } = await supabase
         .from('academy_assessment_results')
         .select('percentage')
@@ -446,7 +441,6 @@ function AssessmentDetailContent() {
         avgScore = Math.round(total / resultsData.length);
       }
 
-      // ✅ STEP 6: Transform the data
       const transformed: Assessment = {
         ...assessmentData,
 
@@ -468,7 +462,6 @@ function AssessmentDetailContent() {
       console.log('✅ Transformed assessment:', transformed);
       console.groupEnd();
 
-      // ✅ STEP 7: Fetch Rules
       const {
         data: rulesData,
         error: rulesError,
@@ -491,7 +484,6 @@ function AssessmentDetailContent() {
         );
       }
 
-      // ✅ STEP 8: Fetch User Attempts
       if (user) {
         const {
           data: attemptsData,
@@ -575,7 +567,7 @@ function AssessmentDetailContent() {
   }, [fetchAssessment]);
 
   // ============================================================
-  // START ASSESSMENT - ✅ Navigates to attempt page
+  // START ASSESSMENT - ✅ FIXED: Free assessments work properly
   // ============================================================
 
   const handleStartAssessment = async () => {
@@ -598,18 +590,19 @@ function AssessmentDetailContent() {
     }
 
     // ✅ If there's an active attempt, route to it
-    if (hasActiveAttempt) {
+    if (hasActiveAttempt && activeAttemptId) {
       router.push(`/academy/assessments/${slug}/attempt/${activeAttemptId}`);
       return;
     }
 
-    // ✅ Handle paid assessments - redirect to checkout
+    // ✅ Check if assessment is paid
     if (assessment.is_paid && assessment.price > 0) {
-      addSuccess('Redirecting to checkout...');
-      // TODO: Implement checkout flow
+      // ✅ Paid assessment - show dialog first
+      setShowStartDialog(true);
       return;
     }
 
+    // ✅ FREE ASSESSMENT - Start directly
     setShowStartDialog(false);
     setIsStarting(true);
 
@@ -634,7 +627,7 @@ function AssessmentDetailContent() {
 
       addSuccess('Assessment started! Good luck! 🎯');
 
-      // ✅ Route to the attempt page using the correct pattern
+      // ✅ Route to the attempt page
       router.push(`/academy/assessments/${slug}/attempt/${result.attempt_id}`);
     } catch (error: any) {
       console.error('Error starting assessment:', error);
@@ -1032,22 +1025,26 @@ function AssessmentDetailContent() {
                     <MiniStat value={attemptsRemaining} label="Attempts" />
                   </div>
 
-                  {/* ✅ THE START BUTTON - Navigates to attempt page */}
+                  {/* ✅ THE START BUTTON - Works for both free and paid */}
                   <Button
                     onClick={() => {
+                      // If not logged in, redirect
                       if (!user) {
                         handleStartAssessment();
                         return;
                       }
+                      // If there's an active attempt, continue it
                       if (hasActiveAttempt) {
                         handleStartAssessment();
                         return;
                       }
+                      // Check if paid - show dialog first
                       if (assessment.is_paid && assessment.price > 0) {
-                        handleStartAssessment();
+                        setShowStartDialog(true);
                         return;
                       }
-                      setShowStartDialog(true);
+                      // FREE: Start directly
+                      handleStartAssessment();
                     }}
                     disabled={isButtonDisabled() || isStarting}
                     className={cn(
@@ -1104,7 +1101,8 @@ function AssessmentDetailContent() {
                           <FaTwitter className="mr-2 h-4 w-4 text-sky-500" /> Twitter / X
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => shareOnPlatform('linkedin', slug, assessment.title)}>
-                          <FaLinkedin className="mr-2 h-4 w-4 text-blue-600" /> LinkedIn                        </DropdownMenuItem>
+                          <FaLinkedin className="mr-2 h-4 w-4 text-blue-600" /> LinkedIn
+                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => shareOnPlatform('email', slug, assessment.title)}>
                           <Mail className="mr-2 h-4 w-4" /> Email
                         </DropdownMenuItem>
@@ -1259,23 +1257,32 @@ function AssessmentDetailContent() {
         </div>
       </main>
 
-      {/* Start Dialog */}
+      {/* ✅ Start Dialog - Only for PAID assessments */}
       <Dialog open={showStartDialog} onOpenChange={setShowStartDialog}>
         <DialogContent className="rounded-3xl border-border/40 bg-card/95 shadow-2xl backdrop-blur-2xl sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-3 text-xl font-bold">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Target className="h-5 w-5" />
+                <Lock className="h-5 w-5" />
               </div>
-              Ready to begin?
+              Premium Assessment
             </DialogTitle>
             <DialogDescription className="leading-6">
-              Make sure you have enough uninterrupted time before starting this assessment.
+              This is a premium assessment. Please complete payment to start.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="rounded-2xl border border-border/40 bg-muted/20 p-4">
               <p className="font-semibold">{assessment.title}</p>
+              <div className="mt-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-4 w-4 text-amber-500" />
+                  <span className="text-sm font-medium">Price</span>
+                </div>
+                <span className="text-2xl font-black">
+                  {formatCurrency(assessment.price, assessment.currency)}
+                </span>
+              </div>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <DialogStat icon={FileText} value={assessment.question_count} label="Questions" />
                 <DialogStat icon={Clock} value={`${assessment.duration_minutes}m`} label="Duration" />
@@ -1285,7 +1292,7 @@ function AssessmentDetailContent() {
             <div className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/[0.05] p-4">
               <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
               <p className="text-sm leading-6 text-muted-foreground">
-                Once started, the timer will begin. Make sure you're ready before continuing.
+                You'll be redirected to complete payment. After successful payment, you can start the assessment.
               </p>
             </div>
           </div>
@@ -1293,18 +1300,16 @@ function AssessmentDetailContent() {
             <Button variant="outline" onClick={() => setShowStartDialog(false)} className="rounded-xl">
               Cancel
             </Button>
-            <Button onClick={handleStartAssessment} disabled={isStarting} className="rounded-xl bg-gradient-to-r from-primary to-primary/80 shadow-lg shadow-primary/20">
-              {isStarting ? (
-                <>
-                  <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-background border-t-transparent" />
-                  Starting...
-                </>
-              ) : (
-                <>
-                  <Play className="mr-2 h-4 w-4 fill-current" />
-                  Start Assessment
-                </>
-              )}
+            <Button
+              onClick={() => {
+                setShowStartDialog(false);
+                addSuccess('Redirecting to checkout...');
+                // TODO: Implement checkout flow
+              }}
+              className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 shadow-lg shadow-amber-500/20"
+            >
+              <Lock className="mr-2 h-4 w-4" />
+              Proceed to Checkout
             </Button>
           </DialogFooter>
         </DialogContent>
