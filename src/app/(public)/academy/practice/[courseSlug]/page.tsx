@@ -38,6 +38,7 @@ import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -66,6 +67,15 @@ type QuestionType =
   | 'image_based'
   | 'video_based';
 
+interface QuestionMedia {
+  id: string;
+  question_id: string;
+  media_type: 'image' | 'video';
+  media_url: string;
+  caption: string | null;
+  display_order: number;
+}
+
 interface Course {
   id: string;
   title: string;
@@ -82,15 +92,6 @@ interface QuestionOption {
   display_order: number;
 }
 
-interface QuestionMedia {
-  id: string;
-  question_id: string;
-  media_type: 'image' | 'video';
-  media_url: string;
-  caption: string | null;
-  display_order: number;
-}
-
 interface Question {
   id: string;
   question_text: string;
@@ -101,7 +102,7 @@ interface Question {
   image_url: string | null;
   video_url: string | null;
   options: QuestionOption[];
-  media?: QuestionMedia[];
+  media: QuestionMedia[];
 }
 
 interface PracticeSession {
@@ -558,6 +559,7 @@ function PracticeContent() {
           throw questionError;
         }
 
+        // ✅ FIXED: Properly map media with question_id
         const normalizedQuestions: Question[] =
           (questionData ?? []).map(
             (question) => ({
@@ -593,20 +595,23 @@ function PracticeContent() {
                     a.display_order -
                     b.display_order,
                 ),
+              // ✅ FIXED: Add question_id to media mapping
               media: (
-  question.academy_question_media ??
-  []
-).map((media) => ({
-  id: media.id,
-  media_type: media.media_type || 'image',
-  media_url: media.media_url,
-  caption: media.caption || null,
-  display_order: media.display_order || 0,
-}))
+                question.academy_question_media ??
+                []
+              )
+                .map((media) => ({
+                  id: media.id,
+                  question_id: question.id, // ✅ Added question_id
+                  media_type: media.media_type || 'image',
+                  media_url: media.media_url,
+                  caption: media.caption || null,
+                  display_order: media.display_order || 0,
+                }))
                 .sort(
                   (a, b) =>
-                    a.display_order -
-                    b.display_order,
+                    (a.display_order || 0) -
+                    (b.display_order || 0),
                 ),
             }),
           );
@@ -1419,12 +1424,10 @@ function PracticeContent() {
   const getMediaUrl = (question: Question | null): string | null => {
     if (!question) return null;
     
-    // Check for media array first
     if (question.media && question.media.length > 0) {
       return question.media[0].media_url;
     }
     
-    // Fallback to direct fields
     if (question.image_url) return question.image_url;
     if (question.video_url) return question.video_url;
     
@@ -1520,7 +1523,6 @@ function PracticeContent() {
           <div className="absolute bottom-0 right-0 size-96 rounded-full bg-purple-500/5 blur-3xl" />
         </div>
 
-        {/* Results header */}
         <header className="border-b border-border/40 bg-background/80 backdrop-blur-xl">
           <div className="mx-auto flex h-16 max-w-4xl items-center px-4">
             <Button
@@ -1549,7 +1551,6 @@ function PracticeContent() {
         <main className="mx-auto max-w-4xl px-4 py-8 sm:py-12">
           <Card className="overflow-hidden rounded-[2rem] border-border/40 bg-card/80 shadow-2xl backdrop-blur-xl">
             <div className="p-6 sm:p-10">
-              {/* Result hero */}
               <div className="text-center">
                 <div
                   className={cn(
@@ -1586,7 +1587,6 @@ function PracticeContent() {
                 </p>
               </div>
 
-              {/* Score */}
               <div className="mx-auto mt-8 flex size-44 items-center justify-center rounded-full border-[10px] border-primary/10 bg-primary/5">
                 <div className="text-center">
                   <p className="text-5xl font-black tracking-tight">
@@ -1599,7 +1599,6 @@ function PracticeContent() {
                 </div>
               </div>
 
-              {/* Stats */}
               <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <ResultStat
                   label="Questions"
@@ -1633,7 +1632,6 @@ function PracticeContent() {
                 />
               </div>
 
-              {/* Time */}
               <div className="mt-4 flex items-center justify-between rounded-2xl border border-border/40 bg-muted/20 px-4 py-4">
                 <div className="flex items-center gap-3">
                   <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10">
@@ -1658,7 +1656,6 @@ function PracticeContent() {
                 </p>
               </div>
 
-              {/* Actions */}
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
                 <Button
                   onClick={
@@ -1725,23 +1722,14 @@ function PracticeContent() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* ===================================================
-          AMBIENT BACKGROUND
-      =================================================== */}
-
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute left-1/2 top-20 size-[32rem] -translate-x-1/2 rounded-full bg-primary/5 blur-3xl" />
         <div className="absolute -left-20 top-1/2 size-72 rounded-full bg-purple-500/5 blur-3xl" />
         <div className="absolute -right-20 bottom-20 size-80 rounded-full bg-sky-500/5 blur-3xl" />
       </div>
 
-      {/* ===================================================
-          HEADER
-      =================================================== */}
-
       <header className="sticky top-0 z-50 border-b border-border/40 bg-background/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4">
-          {/* Left */}
           <div className="flex min-w-0 items-center gap-3">
             <Link
               href={`/academy/courses/${courseSlug}`}
@@ -1776,7 +1764,6 @@ function PracticeContent() {
             </div>
           </div>
 
-          {/* Right */}
           <div className="flex shrink-0 items-center gap-2">
             <div className="hidden items-center gap-2 rounded-full border border-border/40 bg-muted/20 px-3 py-1.5 sm:flex">
               <Clock3 className="size-3.5 text-muted-foreground" />
@@ -1799,15 +1786,7 @@ function PracticeContent() {
         </div>
       </header>
 
-      {/* ===================================================
-          MAIN
-      =================================================== */}
-
       <main className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
-        {/* =================================================
-            TOP PROGRESS
-        ================================================= */}
-
         <section className="mb-6">
           <div className="mb-3 flex items-end justify-between gap-4">
             <div>
@@ -1833,13 +1812,8 @@ function PracticeContent() {
           />
         </section>
 
-        {/* =================================================
-            QUESTION CARD
-        ================================================= */}
-
         <Card className="overflow-hidden rounded-[2rem] border-border/40 bg-card/80 shadow-xl backdrop-blur-xl">
           <div className="p-5 sm:p-8">
-            {/* Question metadata */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge
@@ -1883,7 +1857,6 @@ function PracticeContent() {
               </div>
             </div>
 
-            {/* Question title */}
             <div className="mt-7">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary">
                 Your Question
@@ -1895,10 +1868,6 @@ function PracticeContent() {
                 }
               </h1>
             </div>
-
-            {/* =================================================
-                ✅ FIXED: Question Media (Image or Video)
-            ================================================= */}
 
             {mediaUrl && mediaType === 'image' && (
               <div className="relative mt-7 min-h-56 overflow-hidden rounded-2xl border border-border/40 bg-muted/20 sm:min-h-72">
@@ -1935,9 +1904,7 @@ function PracticeContent() {
                   }}
                 />
                 
-                {/* Video Controls Overlay */}
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 pt-12">
-                  {/* Progress Bar */}
                   <input
                     type="range"
                     min={0}
@@ -1948,7 +1915,6 @@ function PracticeContent() {
                   />
                   
                   <div className="flex items-center gap-3">
-                    {/* Play/Pause */}
                     <button
                       type="button"
                       onClick={toggleVideoPlay}
@@ -1961,12 +1927,10 @@ function PracticeContent() {
                       )}
                     </button>
 
-                    {/* Time */}
                     <span className="font-mono text-xs text-white/80">
                       {formatTime(currentVideoTime)} / {formatTime(videoDuration)}
                     </span>
 
-                    {/* Mute */}
                     <button
                       type="button"
                       onClick={toggleVideoMute}
@@ -1979,7 +1943,6 @@ function PracticeContent() {
                       )}
                     </button>
 
-                    {/* Fullscreen */}
                     <button
                       type="button"
                       onClick={toggleVideoFullscreen}
@@ -1996,7 +1959,6 @@ function PracticeContent() {
               </div>
             )}
 
-            {/* Options */}
             <div className="mt-7 space-y-3">
               {currentQuestion.options.map(
                 (option) => {
@@ -2047,7 +2009,6 @@ function PracticeContent() {
                           'opacity-50',
                       )}
                     >
-                      {/* Option letter */}
                       <span
                         className={cn(
                           'flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold transition-all',
@@ -2072,14 +2033,12 @@ function PracticeContent() {
                         )}
                       </span>
 
-                      {/* Text */}
                       <span className="min-w-0 flex-1 text-sm font-medium leading-6">
                         {
                           option.option_text
                         }
                       </span>
 
-                      {/* Status */}
                       {isCorrect && (
                         <CheckCircle2 className="size-5 shrink-0 text-emerald-500" />
                       )}
@@ -2093,7 +2052,6 @@ function PracticeContent() {
               )}
             </div>
 
-            {/* Selected answer hint */}
             {!isAnswered &&
               selectedOptionData && (
                 <div className="mt-4 rounded-xl bg-primary/[0.04] px-3 py-2 text-xs text-muted-foreground">
@@ -2106,10 +2064,6 @@ function PracticeContent() {
                 </div>
               )}
           </div>
-
-          {/* =================================================
-              ANSWER STATE
-          ================================================= */}
 
           {isAnswered && (
             <div
@@ -2159,10 +2113,6 @@ function PracticeContent() {
           )}
         </Card>
 
-        {/* =================================================
-            EXPLANATION
-        ================================================= */}
-
         {showExplanation &&
           currentQuestion.explanation && (
             <Card className="mt-4 rounded-2xl border-primary/20 bg-primary/[0.04] p-5">
@@ -2186,13 +2136,8 @@ function PracticeContent() {
             </Card>
           )}
 
-        {/* =================================================
-            NAVIGATION
-        ================================================= */}
-
         <div className="mt-5 rounded-2xl border border-border/40 bg-card/60 p-3 shadow-sm backdrop-blur-xl sm:p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            {/* Previous */}
             <Button
               variant="outline"
               onClick={() => {
@@ -2208,7 +2153,6 @@ function PracticeContent() {
               Previous
             </Button>
 
-            {/* Right controls */}
             <div className="flex w-full gap-2 sm:w-auto">
               {!isAnswered && (
                 <Button
@@ -2291,7 +2235,6 @@ function PracticeContent() {
           </div>
         </div>
 
-        {/* Bottom progress indicator */}
         <div className="mt-5 flex items-center justify-center gap-1.5">
           {questions.map(
             (question, index) => {
@@ -2442,7 +2385,6 @@ function PracticeSkeleton() {
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-8">
-        {/* Progress */}
         <div className="mb-6 space-y-3">
           <div className="flex justify-between">
             <div className="space-y-1">
@@ -2456,7 +2398,6 @@ function PracticeSkeleton() {
           <Skeleton className="h-2 w-full rounded-full" />
         </div>
 
-        {/* Card */}
         <Card className="rounded-[2rem] border-border/40 p-5 sm:p-8">
           <div className="flex justify-between gap-3">
             <div className="flex gap-2">
