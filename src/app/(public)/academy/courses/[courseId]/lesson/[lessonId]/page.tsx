@@ -1710,21 +1710,21 @@ function LessonPlayerContent() {
                           </Button>
 
                           <input
-                            type="range"
-                            min={0}
-                            max={1}
-                           ] step={0.01}
-                            value={
-                              isMuted
- border                                ? -border0
-                                : volume
-                            }
-                            onChange={
-                              handleVolumeChange/
-                            }
-                            aria-label="Volume"
-                            className="hidden w-16 cursor-pointer accent-primary sm:block"
-                          />
+  type="range"
+  min={0}
+  max={1}
+  step={0.01}
+  value={
+    isMuted
+      ? 0
+      : volume
+  }
+  onChange={
+    handleVolumeChange
+  }
+  aria-label="Volume"
+  className="hidden w-16 cursor-pointer accent-primary sm:block"
+/>
 
                           {/* Settings */}
                           <DropdownMenu
