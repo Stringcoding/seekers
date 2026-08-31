@@ -1307,7 +1307,7 @@ function AssessmentAttemptContent() {
                   </h2>
 
                   {/* =================================================
-                      ✅ FIXED: IMAGE SUPPORT
+                      IMAGE SUPPORT
                   ================================================= */}
 
                   {hasImage && currentQuestion.image_url && (
@@ -1328,7 +1328,7 @@ function AssessmentAttemptContent() {
                   )}
 
                   {/* =================================================
-                      ✅ ADDED: VIDEO SUPPORT
+                      VIDEO SUPPORT
                   ================================================= */}
 
                   {hasVideo && currentQuestion.video_url && (
@@ -1362,7 +1362,6 @@ function AssessmentAttemptContent() {
                         />
                         
                         <div className="flex items-center gap-3">
-                          {/* Play/Pause */}
                           <button
                             type="button"
                             onClick={toggleVideoPlay}
@@ -1375,12 +1374,10 @@ function AssessmentAttemptContent() {
                             )}
                           </button>
 
-                          {/* Time */}
                           <span className="font-mono text-xs text-white/80">
                             {formatVideoTime(currentVideoTime)} / {formatVideoTime(videoDuration)}
                           </span>
 
-                          {/* Mute */}
                           <button
                             type="button"
                             onClick={toggleVideoMute}
@@ -1393,7 +1390,6 @@ function AssessmentAttemptContent() {
                             )}
                           </button>
 
-                          {/* Fullscreen */}
                           <button
                             type="button"
                             onClick={toggleVideoFullscreen}
@@ -1509,18 +1505,17 @@ function AssessmentAttemptContent() {
                               isPreviouslySelected && (
                                 <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
                               )}
-                          < </button>
+                          </button>
                         );
                       }
-                   Dialog )}
-
+                    )}
                   </div>
 
                   {/* SAVE */}
 
-                  {!is       Answered &&
+                  {!isAnswered &&
                     !isExpired && (
-                      <div className=" openmt-7 flex justify-end">
+                      <div className="mt-7 flex justify-end">
                         <Button
                           onClick={
                             handleSubmitAnswer
@@ -1853,7 +1848,8 @@ function AssessmentAttemptContent() {
           SUBMIT DIALOG
       ===================================================== */}
 
-     ={showSubmitDialog}
+      <Dialog
+        open={showSubmitDialog}
         onOpenChange={
           setShowSubmitDialog
         }
