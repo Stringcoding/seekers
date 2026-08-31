@@ -13,21 +13,24 @@ import {
   Gem,
   Diamond,
   ArrowUpRight,
-  List as ListIcon,
-  Code as CodeIcon,
-  Link as LinkIcon,
-  Image as ImageIcon,
   AlertCircle,
   X,
-  ChevronRight as ChevronRightIcon,
   CreditCard,
-  TrendingDown as TrendingDownIcon,
+  PauseCircle,
+  Sparkles,
+  Zap,
+  GraduationCap,
+  Infinity,
+  BadgeCheck,
+  ChevronRight,
 } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+
 import {
   Dialog,
   DialogContent,
@@ -36,6 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -73,13 +77,16 @@ interface UserSubscription {
 }
 
 // =============================================
-// UTILITY FUNCTIONS
+// UTILITIES
 // =============================================
 
-const formatCurrency = (amount: number, currency: string = 'USD'): string => {
+const formatCurrency = (
+  amount: number,
+  currency: string = 'USD'
+): string => {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: currency,
+    currency,
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(amount);
@@ -94,7 +101,7 @@ const formatDate = (dateString: string) => {
 };
 
 // =============================================
-// MAIN COMPONENT
+// MAIN CONTENT
 // =============================================
 
 function SubscriptionsContent() {
@@ -103,53 +110,64 @@ function SubscriptionsContent() {
   const { user } = useAuth();
   const supabase = createClient();
 
-  // State
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
-  const [userSubscription, setUserSubscription] = useState<UserSubscription | null>(null);
+  const [userSubscription, setUserSubscription] =
+    useState<UserSubscription | null>(null);
+
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null);
+
+  const [selectedPlan, setSelectedPlan] =
+    useState<SubscriptionPlan | null>(null);
+
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
 
-  // ============================================
-  // FETCH DATA - ✅ FIXED
-  // ============================================
+  // =============================================
+  // FETCH DATA
+  // =============================================
 
   const fetchData = useCallback(async () => {
     if (!user) {
       setIsLoading(false);
       return;
     }
-    
+
     setIsLoading(true);
 
     try {
-      // 1. Fetch subscription plans (without price join to avoid errors)
       const { data: plansData, error: plansError } = await supabase
         .from('academy_subscription_plans')
         .select('*')
         .eq('is_active', true)
-        .order('max_assessments_per_month', { ascending: true });
+        .order('max_assessments_per_month', {
+          ascending: true,
+        });
 
       if (plansError) {
         console.error('Plans error:', plansError);
         throw plansError;
       }
 
-      // Transform plans with default price data
-      const formattedPlans: SubscriptionPlan[] = (plansData || []).map((plan: any) => ({
+      const formattedPlans: SubscriptionPlan[] = (
+        plansData || []
+      ).map((plan: any) => ({
         ...plan,
-        price: 29, // Default price
+        price: 29,
         currency: 'USD',
         interval: 'monthly',
         trial_days: 0,
-        features: plan.features || ['Unlimited course access', 'Premium support'],
+        features: plan.features || [
+          'Unlimited course access',
+          'Premium support',
+        ],
       }));
 
       setPlans(formattedPlans);
 
-      // 2. Fetch user's subscription
-      const { data: subscriptionData, error: subscriptionError } = await supabase
+      const {
+        data: subscriptionData,
+        error: subscriptionError,
+      } = await supabase
         .from('academy_subscriptions')
         .select(`
           *,
@@ -164,26 +182,37 @@ function SubscriptionsContent() {
         .maybeSingle();
 
       if (subscriptionError) {
-        console.error('Subscription error:', subscriptionError);
+        console.error(
+          'Subscription error:',
+          subscriptionError
+        );
       }
 
       if (subscriptionData) {
         setUserSubscription({
           id: subscriptionData.id,
-          subscription_plan_id: subscriptionData.subscription_plan_id,
+          subscription_plan_id:
+            subscriptionData.subscription_plan_id,
           status: subscriptionData.status,
           started_at: subscriptionData.started_at,
           expires_at: subscriptionData.expires_at,
-          assessments_used_this_month: subscriptionData.assessments_used_this_month || 0,
-          assessments_limit: subscriptionData.assessments_limit || 10,
-          plan_name: subscriptionData.academy_subscription_plans?.name || 'Premium Plan',
+          assessments_used_this_month:
+            subscriptionData.assessments_used_this_month || 0,
+          assessments_limit:
+            subscriptionData.assessments_limit || 10,
+          plan_name:
+            subscriptionData.academy_subscription_plans?.name ||
+            'Premium Plan',
         });
       } else {
         setUserSubscription(null);
       }
-
     } catch (error: any) {
-      console.error('Error fetching subscriptions:', error);
+      console.error(
+        'Error fetching subscriptions:',
+        error
+      );
+
       addError('Failed to load subscription data');
     } finally {
       setIsLoading(false);
@@ -191,26 +220,16 @@ function SubscriptionsContent() {
   }, [user, supabase, addError]);
 
   useEffect(() => {
-    let isMounted = true;
-    
-    const loadData = async () => {
-      if (isMounted) {
-        await fetchData();
-      }
-    };
-    
-    loadData();
-    
-    return () => {
-      isMounted = false;
-    };
+    fetchData();
   }, [fetchData]);
 
-  // ============================================
+  // =============================================
   // HANDLERS
-  // ============================================
+  // =============================================
 
-  const handleSubscribe = async (plan: SubscriptionPlan) => {
+  const handleSubscribe = async (
+    plan: SubscriptionPlan
+  ) => {
     if (!user) {
       addError('Please sign in to subscribe');
       router.push('/sign-in');
@@ -228,32 +247,47 @@ function SubscriptionsContent() {
     setShowConfirmDialog(false);
 
     try {
-      const response = await fetch('/api/academy/subscriptions/checkout', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          planId: selectedPlan.id,
-          productId: selectedPlan.product_id,
-        }),
-      });
+      const response = await fetch(
+        '/api/academy/subscriptions/checkout',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            planId: selectedPlan.id,
+            productId: selectedPlan.product_id,
+          }),
+        }
+      );
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to create subscription checkout');
+        throw new Error(
+          data.error ||
+            'Failed to create subscription checkout'
+        );
       }
 
       if (data.checkoutUrl) {
         window.location.href = data.checkoutUrl;
       } else {
-        throw new Error('No checkout URL returned');
+        throw new Error(
+          'No checkout URL returned'
+        );
       }
-
     } catch (error: any) {
-      console.error('Subscription error:', error);
-      addError(error.message || 'Failed to start subscription');
+      console.error(
+        'Subscription error:',
+        error
+      );
+
+      addError(
+        error.message ||
+          'Failed to start subscription'
+      );
+
       setShowConfirmDialog(true);
     } finally {
       setIsProcessing(false);
@@ -264,149 +298,424 @@ function SubscriptionsContent() {
     if (!userSubscription) return;
 
     try {
-      const response = await fetch('/api/academy/subscriptions/cancel', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          subscriptionId: userSubscription.id,
-        }),
-      });
+      const response = await fetch(
+        '/api/academy/subscriptions/cancel',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            subscriptionId:
+              userSubscription.id,
+          }),
+        }
+      );
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to cancel subscription');
+        throw new Error(
+          data.error ||
+            'Failed to cancel subscription'
+        );
       }
 
-      addSuccess('Subscription cancelled successfully');
-      await fetchData();
+      addSuccess(
+        'Subscription cancelled successfully'
+      );
 
+      await fetchData();
     } catch (error: any) {
-      console.error('Error cancelling subscription:', error);
-      addError(error.message || 'Failed to cancel subscription');
+      console.error(
+        'Error cancelling subscription:',
+        error
+      );
+
+      addError(
+        error.message ||
+          'Failed to cancel subscription'
+      );
     }
   };
 
-  // ============================================
-  // RENDER HELPERS
-  // ============================================
+  // =============================================
+  // STATUS BADGE
+  // =============================================
 
   const getStatusBadge = () => {
     if (!userSubscription) return null;
 
-    const config: Record<string, { label: string; icon: any; color: string }> = {
-      active: { label: 'Active', icon: CheckCircle2, color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
-      cancelled: { label: 'Cancelled', icon: X, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
-      expired: { label: 'Expired', icon: Clock, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
-      past_due: { label: 'Past Due', icon: AlertCircle, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
-      paused: { label: 'Paused', icon: PauseCircle, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
+    const config = {
+      active: {
+        label: 'Active',
+        icon: CheckCircle2,
+        className:
+          'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
+      },
+      cancelled: {
+        label: 'Cancelled',
+        icon: X,
+        className:
+          'bg-amber-500/10 text-amber-600 border-amber-500/20',
+      },
+      expired: {
+        label: 'Expired',
+        icon: Clock,
+        className:
+          'bg-rose-500/10 text-rose-600 border-rose-500/20',
+      },
+      past_due: {
+        label: 'Past Due',
+        icon: AlertCircle,
+        className:
+          'bg-rose-500/10 text-rose-600 border-rose-500/20',
+      },
+      paused: {
+        label: 'Paused',
+        icon: PauseCircle,
+        className:
+          'bg-blue-500/10 text-blue-600 border-blue-500/20',
+      },
     };
 
-    const status = config[userSubscription.status as keyof typeof config] || config.active;
-    const IconComponent = status.icon;
+    const status =
+      config[userSubscription.status] ||
+      config.active;
+
+    const Icon = status.icon;
+
     return (
-      <Badge className={status.color}>
-        <IconComponent className="h-3 w-3 mr-1" />
+      <Badge
+        variant="outline"
+        className={cn(
+          'rounded-full px-3 py-1 gap-1.5 font-semibold',
+          status.className
+        )}
+      >
+        <Icon className="h-3.5 w-3.5" />
         {status.label}
       </Badge>
     );
   };
 
-  // ============================================
-  // LOADING STATE
-  // ============================================
+  // =============================================
+  // LOADING
+  // =============================================
 
   if (isLoading) {
     return <SubscriptionsSkeleton />;
   }
 
-  // ============================================
-  // MAIN RENDER
-  // ============================================
+  // =============================================
+  // RENDER
+  // =============================================
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Ambient Background */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
+    <main className="relative min-h-screen overflow-hidden bg-background">
+
+      {/* =========================================
+          PREMIUM BACKGROUND
+      ========================================= */}
+
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute left-1/2 top-[-180px] h-[600px] w-[900px] -translate-x-1/2 rounded-full bg-primary/[0.07] blur-[140px]" />
+
+        <div className="absolute right-[-150px] top-[35%] h-[450px] w-[450px] rounded-full bg-violet-500/[0.045] blur-[120px]" />
+
+        <div className="absolute bottom-[-180px] left-[-100px] h-[450px] w-[450px] rounded-full bg-sky-500/[0.04] blur-[120px]" />
       </div>
 
-      {/* Header */}
-      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl">
-        <div className="container mx-auto px-4 py-8 max-w-7xl">
-          <div className="text-center max-w-3xl mx-auto">
-            <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 gap-2 px-5 py-2 rounded-full text-sm font-medium">
-              <Crown className="h-4 w-4" />
-              Subscription Plans
+      {/* =========================================
+          HERO
+      ========================================= */}
+
+      <section className="relative border-b border-border/40">
+        <div className="mx-auto max-w-7xl px-4 pb-14 pt-14 sm:px-6 lg:px-8 lg:pb-20 lg:pt-20">
+
+          <div className="mx-auto max-w-3xl text-center">
+
+            <Badge
+              variant="outline"
+              className="
+                mb-5
+                rounded-full
+                border-primary/20
+                bg-primary/[0.07]
+                px-4
+                py-2
+                text-primary
+                shadow-sm
+              "
+            >
+              <Sparkles className="mr-2 h-4 w-4" />
+              AI Seeker Academy
             </Badge>
-            <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight mt-4">
-              Choose Your{' '}
-              <span className="bg-gradient-to-r from-primary via-primary/80 to-purple-600 bg-clip-text text-transparent">
-                Learning Path
+
+            <h1 className="
+              text-4xl
+              font-black
+              tracking-tight
+              sm:text-5xl
+              lg:text-6xl
+            ">
+              Invest in your
+              <span className="
+                ml-2
+                bg-gradient-to-r
+                from-primary
+                via-primary/80
+                to-violet-600
+                bg-clip-text
+                text-transparent
+              ">
+                next level
               </span>
             </h1>
-            <p className="text-muted-foreground text-base md:text-lg mt-4 max-w-2xl mx-auto">
-              Get unlimited access to premium courses, assessments, and certifications
+
+            <p className="
+              mx-auto
+              mt-5
+              max-w-2xl
+              text-base
+              leading-7
+              text-muted-foreground
+              sm:text-lg
+            ">
+              Unlock premium courses, assessments,
+              certifications, and career opportunities
+              designed to help you build skills that matter.
             </p>
+
+            {/* Value props */}
+
+            <div className="
+              mt-8
+              flex
+              flex-wrap
+              items-center
+              justify-center
+              gap-x-6
+              gap-y-3
+              text-sm
+              text-muted-foreground
+            ">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                Flexible learning
+              </div>
+
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                Career-focused
+              </div>
+
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                Cancel anytime
+              </div>
+            </div>
+
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Current Subscription Status */}
+      {/* =========================================
+          CURRENT SUBSCRIPTION
+      ========================================= */}
+
       {userSubscription && (
-        <div className="container mx-auto px-4 py-6 max-w-7xl">
-          <Card className="p-6 bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20 rounded-2xl">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Crown className="h-6 w-6 text-primary" />
+        <section className="relative mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
+
+          <Card className="
+            relative
+            overflow-hidden
+            rounded-3xl
+            border-primary/20
+            bg-gradient-to-br
+            from-primary/[0.08]
+            via-card
+            to-violet-500/[0.05]
+            p-5
+            shadow-xl
+            shadow-primary/5
+            sm:p-7
+          ">
+
+            <div className="
+              pointer-events-none
+              absolute
+              right-[-80px]
+              top-[-100px]
+              h-[260px]
+              w-[260px]
+              rounded-full
+              bg-primary/[0.08]
+              blur-[70px]
+            />
+
+            <div className="
+              relative
+              flex
+              flex-col
+              gap-6
+              lg:flex-row
+              lg:items-center
+              lg:justify-between
+            ">
+
+              <div className="flex items-start gap-4">
+
+                <div className="
+                  flex
+                  h-14
+                  w-14
+                  shrink-0
+                  items-center
+                  justify-center
+                  rounded-2xl
+                  border
+                  border-primary/20
+                  bg-primary/10
+                  shadow-inner
+                ">
+                  <Crown className="h-7 w-7 text-primary" />
                 </div>
+
                 <div>
-                  <div className="flex items-center gap-3">
-                    <h3 className="font-bold text-lg">
-                      {userSubscription.plan_name || 'Premium Subscription'}
-                    </h3>
+
+                  <div className="
+                    mb-1.5
+                    flex
+                    flex-wrap
+                    items-center
+                    gap-2.5
+                  ">
+                    <h2 className="text-lg font-bold sm:text-xl">
+                      {userSubscription.plan_name ||
+                        'Premium Subscription'}
+                    </h2>
+
                     {getStatusBadge()}
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    {userSubscription.assessments_used_this_month} / {userSubscription.assessments_limit} assessments used this month
+
+                  <p className="
+                    text-sm
+                    text-muted-foreground
+                  ">
+                    {userSubscription.assessments_used_this_month}{' '}
+                    of{' '}
+                    {userSubscription.assessments_limit}{' '}
+                    assessments used this month
                   </p>
+
                   {userSubscription.expires_at && (
-                    <p className="text-xs text-muted-foreground">
-                      Renews: {formatDate(userSubscription.expires_at)}
+                    <p className="
+                      mt-1
+                      text-xs
+                      text-muted-foreground
+                    ">
+                      Renews on{' '}
+                      <span className="font-medium text-foreground/80">
+                        {formatDate(
+                          userSubscription.expires_at
+                        )}
+                      </span>
                     </p>
                   )}
+
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+
                 <Link href="/dashboard/academy">
-                  <Button variant="outline" className="rounded-xl">
-                    Dashboard
+                  <Button
+                    variant="outline"
+                    className="
+                      w-full
+                      rounded-xl
+                      border-border/60
+                      sm:w-auto
+                    "
+                  >
+                    Academy Dashboard
+                    <ArrowUpRight className="ml-2 h-4 w-4" />
                   </Button>
                 </Link>
+
                 <Button
                   variant="destructive"
                   onClick={handleCancelSubscription}
-                  className="rounded-xl"
+                  className="
+                    rounded-xl
+                    shadow-sm
+                  "
                 >
-                  Cancel
+                  Cancel Subscription
                 </Button>
+
               </div>
             </div>
           </Card>
-        </div>
+
+        </section>
       )}
 
-      {/* Plans Grid */}
-      <div className="container mx-auto px-4 py-8 max-w-7xl">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      {/* =========================================
+          PLANS
+      ========================================= */}
+
+      <section className="
+        relative
+        mx-auto
+        max-w-7xl
+        px-4
+        py-12
+        sm:px-6
+        lg:px-8
+        lg:py-16
+      ">
+
+        <div className="mb-9 text-center">
+
+          <h2 className="
+            text-2xl
+            font-bold
+            tracking-tight
+            sm:text-3xl
+          ">
+            Choose the plan that fits your goals
+          </h2>
+
+          <p className="
+            mx-auto
+            mt-2
+            max-w-xl
+            text-sm
+            text-muted-foreground
+            sm:text-base
+          ">
+            Start where you are. Upgrade when you're ready.
+          </p>
+
+        </div>
+
+        <div className="
+          grid
+          grid-cols-1
+          gap-6
+          md:grid-cols-3
+          lg:gap-7
+        ">
           {plans.map((plan) => {
-            const isPopular = plan.max_assessments_per_month === 10;
-            const isCurrentPlan = userSubscription?.subscription_plan_id === plan.id;
+
+            const isPopular =
+              plan.max_assessments_per_month === 10;
+
+            const isCurrentPlan =
+              userSubscription?.subscription_plan_id ===
+              plan.id;
 
             return (
               <PlanCard
@@ -414,228 +723,839 @@ function SubscriptionsContent() {
                 plan={plan}
                 isPopular={isPopular}
                 isCurrentPlan={isCurrentPlan}
-                onSubscribe={() => handleSubscribe(plan)}
+                onSubscribe={() =>
+                  handleSubscribe(plan)
+                }
               />
             );
           })}
         </div>
 
-        {/* Free Tier */}
-        <div className="mt-8">
-          <Card className="p-8 text-center bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-            <div className="flex flex-col items-center gap-3 max-w-2xl mx-auto">
-              <div className="h-12 w-12 rounded-full bg-muted/20 flex items-center justify-center text-2xl">
-                🎯
-              </div>
-              <h3 className="text-xl font-bold">Start Free</h3>
-              <p className="text-muted-foreground">
-                Access free courses and practice assessments. No credit card required.
-              </p>
-              <Link href="/academy/courses">
-                <Button variant="outline" className="rounded-xl gap-2">
-                  Browse Free Courses
-                  <ArrowUpRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-          </Card>
-        </div>
-      </div>
+        {/* =========================================
+            FREE TIER
+        ========================================= */}
 
-      {/* Confirmation Dialog */}
-      <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
-        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
-              <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
-                <Crown className="h-5 w-5 text-primary" />
-              </div>
-              Confirm Subscription
-            </DialogTitle>
-            <DialogDescription>
-              You&apos;re about to subscribe to a premium plan.
-            </DialogDescription>
-          </DialogHeader>
+        <Card className="
+          mt-8
+          overflow-hidden
+          rounded-3xl
+          border-border/50
+          bg-card/60
+          p-6
+          backdrop-blur-xl
+          sm:p-8
+        ">
 
-          {selectedPlan && (
-            <div className="space-y-4 py-4">
-              <div className="p-4 bg-muted/20 rounded-xl border border-border/40">
-                <p className="font-bold text-lg">{selectedPlan.name}</p>
-                <div className="flex items-end gap-1 mt-1">
-                  <span className="text-3xl font-bold">
-                    {formatCurrency(selectedPlan.price, selectedPlan.currency)}
-                  </span>
-                  <span className="text-muted-foreground text-sm">
-                    / {selectedPlan.interval === 'monthly' ? 'month' : 'year'}
-                  </span>
-                </div>
-                {selectedPlan.trial_days > 0 && (
-                  <Badge className="mt-2 bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                    {selectedPlan.trial_days} day free trial
-                  </Badge>
-                )}
-                <p className="text-sm text-muted-foreground mt-2">
-                  {selectedPlan.description}
+          <div className="
+            flex
+            flex-col
+            gap-6
+            sm:flex-row
+            sm:items-center
+            sm:justify-between
+          ">
+
+            <div className="flex items-start gap-4">
+
+              <div className="
+                flex
+                h-12
+                w-12
+                shrink-0
+                items-center
+                justify-center
+                rounded-2xl
+                bg-muted
+              ">
+                <GraduationCap className="h-6 w-6" />
+              </div>
+
+              <div>
+                <h3 className="font-bold">
+                  Not ready to subscribe?
+                </h3>
+
+                <p className="
+                  mt-1
+                  max-w-xl
+                  text-sm
+                  leading-6
+                  text-muted-foreground
+                ">
+                  Start learning for free. Explore
+                  available courses and practice
+                  assessments without a credit card.
                 </p>
               </div>
 
-              <div className="space-y-1 text-sm">
-                {selectedPlan.features.map((feature, i) => (
-                  <div key={i} className="flex items-center gap-2 text-muted-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                    <span>{feature}</span>
+            </div>
+
+            <Link href="/academy/courses">
+              <Button
+                variant="outline"
+                className="
+                  w-full
+                  rounded-xl
+                  sm:w-auto
+                "
+              >
+                Browse Free Courses
+                <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            </Link>
+
+          </div>
+        </Card>
+
+        {/* =========================================
+            TRUST
+        ========================================= */}
+
+        <div className="
+          mt-10
+          flex
+          flex-wrap
+          items-center
+          justify-center
+          gap-x-8
+          gap-y-4
+          text-xs
+          text-muted-foreground
+        ">
+
+          <div className="flex items-center gap-2">
+            <Shield className="h-4 w-4" />
+            Secure payments
+          </div>
+
+          <div className="flex items-center gap-2">
+            <BadgeCheck className="h-4 w-4" />
+            Premium learning
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Zap className="h-4 w-4" />
+            Instant access
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Infinity className="h-4 w-4" />
+            Learn at your pace
+          </div>
+
+        </div>
+
+      </section>
+
+      {/* =========================================
+          CHECKOUT DIALOG
+      ========================================= */}
+
+      <Dialog
+        open={showConfirmDialog}
+        onOpenChange={setShowConfirmDialog}
+      >
+        <DialogContent className="
+          max-w-md
+          overflow-hidden
+          rounded-3xl
+          border-border/50
+          bg-card/95
+          p-0
+          shadow-2xl
+          backdrop-blur-2xl
+        ">
+
+          <div className="
+            border-b
+            border-border/40
+            bg-gradient-to-br
+            from-primary/[0.08]
+            to-transparent
+            p-6
+          ">
+
+            <DialogHeader>
+
+              <DialogTitle className="
+                flex
+                items-center
+                gap-3
+                text-xl
+                font-bold
+              ">
+
+                <div className="
+                  flex
+                  h-10
+                  w-10
+                  items-center
+                  justify-center
+                  rounded-xl
+                  bg-primary/10
+                ">
+                  <Crown className="h-5 w-5 text-primary" />
+                </div>
+
+                Confirm your plan
+
+              </DialogTitle>
+
+              <DialogDescription className="mt-2">
+                Review your subscription before
+                continuing to secure checkout.
+              </DialogDescription>
+
+            </DialogHeader>
+
+          </div>
+
+          {selectedPlan && (
+            <div className="space-y-6 p-6">
+
+              {/* Selected plan */}
+
+              <div className="
+                rounded-2xl
+                border
+                border-primary/20
+                bg-primary/[0.04]
+                p-5
+              ">
+
+                <div className="
+                  flex
+                  items-start
+                  justify-between
+                  gap-4
+                ">
+
+                  <div>
+                    <p className="
+                      text-xs
+                      font-semibold
+                      uppercase
+                      tracking-wider
+                      text-primary
+                    ">
+                      Selected plan
+                    </p>
+
+                    <h3 className="
+                      mt-1
+                      text-lg
+                      font-bold
+                    ">
+                      {selectedPlan.name}
+                    </h3>
                   </div>
-                ))}
+
+                  <Badge
+                    variant="outline"
+                    className="
+                      rounded-full
+                      border-primary/20
+                      bg-primary/5
+                      text-primary
+                    "
+                  >
+                    Monthly
+                  </Badge>
+
+                </div>
+
+                <div className="
+                  mt-5
+                  flex
+                  items-end
+                  gap-1
+                ">
+
+                  <span className="
+                    text-4xl
+                    font-black
+                    tracking-tight
+                  ">
+                    {formatCurrency(
+                      selectedPlan.price,
+                      selectedPlan.currency
+                    )}
+                  </span>
+
+                  <span className="
+                    pb-1
+                    text-sm
+                    text-muted-foreground
+                  ">
+                    / month
+                  </span>
+
+                </div>
+
+                {selectedPlan.description && (
+                  <p className="
+                    mt-2
+                    text-sm
+                    leading-6
+                    text-muted-foreground
+                  ">
+                    {selectedPlan.description}
+                  </p>
+                )}
+
               </div>
 
-              <div className="bg-primary/5 p-4 rounded-xl border border-primary/20 text-xs text-muted-foreground flex items-start gap-2.5">
-                <Shield className="h-4 w-4 shrink-0 mt-0.5 text-primary" />
-                <span className="leading-relaxed">
-                  You&apos;ll be redirected to <strong>Lemon Squeezy</strong> to complete your subscription securely.
-                  You can cancel anytime.
-                </span>
+              {/* Features */}
+
+              <div>
+                <p className="
+                  mb-3
+                  text-sm
+                  font-semibold
+                ">
+                  What&apos;s included
+                </p>
+
+                <div className="space-y-2.5">
+
+                  {selectedPlan.features.map(
+                    (feature, index) => (
+                      <div
+                        key={index}
+                        className="
+                          flex
+                          items-start
+                          gap-2.5
+                          text-sm
+                        "
+                      >
+                        <CheckCircle2 className="
+                          mt-0.5
+                          h-4
+                          w-4
+                          shrink-0
+                          text-emerald-500
+                        " />
+
+                        <span className="
+                          text-muted-foreground
+                        ">
+                          {feature}
+                        </span>
+                      </div>
+                    )
+                  )}
+
+                </div>
               </div>
+
+              {/* Security */}
+
+              <div className="
+                flex
+                items-start
+                gap-3
+                rounded-2xl
+                border
+                border-border/50
+                bg-muted/30
+                p-4
+              ">
+
+                <Shield className="
+                  mt-0.5
+                  h-4
+                  w-4
+                  shrink-0
+                  text-primary
+                " />
+
+                <p className="
+                  text-xs
+                  leading-5
+                  text-muted-foreground
+                ">
+                  You&apos;ll be redirected to{' '}
+                  <strong className="text-foreground">
+                    Lemon Squeezy
+                  </strong>{' '}
+                  for secure payment processing.
+                  You can cancel your subscription
+                  at any time.
+                </p>
+
+              </div>
+
             </div>
           )}
 
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setShowConfirmDialog(false)} className="rounded-xl">
+          <DialogFooter className="
+            border-t
+            border-border/40
+            bg-muted/[0.15]
+            p-6
+          ">
+
+            <Button
+              variant="outline"
+              onClick={() =>
+                setShowConfirmDialog(false)
+              }
+              className="rounded-xl"
+            >
               Cancel
             </Button>
+
             <Button
               onClick={handleConfirmSubscription}
               disabled={isProcessing}
-              className="rounded-xl gap-2 bg-gradient-to-r from-primary to-primary/80 shadow-lg shadow-primary/30"
+              className="
+                rounded-xl
+                bg-gradient-to-r
+                from-primary
+                to-primary/80
+                px-6
+                shadow-lg
+                shadow-primary/20
+              "
             >
               {isProcessing ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="
+                    mr-2
+                    h-4
+                    w-4
+                    animate-spin
+                  " />
                   Processing...
                 </>
               ) : (
                 <>
-                  <CreditCard className="h-4 w-4" />
-                  Subscribe Now
+                  <CreditCard className="
+                    mr-2
+                    h-4
+                    w-4
+                  " />
+                  Continue to Checkout
                 </>
               )}
             </Button>
+
           </DialogFooter>
+
         </DialogContent>
       </Dialog>
-    </div>
+
+    </main>
   );
 }
 
 // =============================================
-// PLAN CARD COMPONENT
+// PLAN CARD
 // =============================================
 
-function PlanCard({ plan, isPopular, isCurrentPlan, onSubscribe }: any) {
+interface PlanCardProps {
+  plan: SubscriptionPlan;
+  isPopular: boolean;
+  isCurrentPlan: boolean;
+  onSubscribe: () => void;
+}
+
+function PlanCard({
+  plan,
+  isPopular,
+  isCurrentPlan,
+  onSubscribe,
+}: PlanCardProps) {
+
+  const isPremium =
+    plan.max_assessments_per_month >= 10;
+
+  const isStandard =
+    plan.max_assessments_per_month >= 5;
+
+  const Icon = isPremium
+    ? Diamond
+    : isStandard
+      ? Gem
+      : Star;
+
   return (
     <Card
       className={cn(
-        "relative overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl transition-all duration-300",
-        "hover:border-primary/30 hover:shadow-2xl hover:shadow-primary/5",
-        isPopular && "border-primary/30 shadow-lg shadow-primary/10",
-        isCurrentPlan && "border-emerald-500/30 shadow-lg shadow-emerald-500/10"
+        `
+          group
+          relative
+          flex
+          flex-col
+          overflow-hidden
+          rounded-3xl
+          border-border/50
+          bg-card/70
+          backdrop-blur-xl
+          transition-all
+          duration-300
+          hover:-translate-y-1
+          hover:border-primary/30
+          hover:shadow-2xl
+          hover:shadow-primary/[0.07]
+        `,
+        isPopular &&
+          `
+            border-primary/40
+            shadow-xl
+            shadow-primary/[0.08]
+            md:-translate-y-2
+            md:hover:-translate-y-3
+          `,
+        isCurrentPlan &&
+          `
+            border-emerald-500/30
+            shadow-xl
+            shadow-emerald-500/[0.06]
+          `
       )}
     >
-      {/* Popular Badge */}
+
+      {/* =======================================
+          TOP ACCENT
+      ======================================= */}
+
+      <div
+        className={cn(
+          'absolute inset-x-0 top-0 h-1',
+          isPopular
+            ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-amber-400'
+            : isCurrentPlan
+              ? 'bg-gradient-to-r from-emerald-400 to-emerald-600'
+              : 'bg-gradient-to-r from-primary/40 to-primary/10'
+        )}
+      />
+
+      {/* Popular */}
+
       {isPopular && (
-        <div className="absolute top-0 right-0">
-          <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-bold px-4 py-1.5 rounded-bl-xl rounded-tr-xl">
+        <div className="
+          absolute
+          right-4
+          top-4
+          z-10
+        ">
+          <Badge
+            className="
+              rounded-full
+              border-0
+              bg-gradient-to-r
+              from-amber-500
+              to-orange-500
+              px-3
+              py-1.5
+              text-[11px]
+              font-bold
+              text-white
+              shadow-lg
+              shadow-orange-500/20
+            "
+          >
+            <Sparkles className="mr-1 h-3 w-3" />
             Most Popular
-          </div>
+          </Badge>
         </div>
       )}
 
-      {/* Current Plan Badge */}
+      {/* Current */}
+
       {isCurrentPlan && (
-        <div className="absolute top-0 left-0">
-          <div className="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-xs font-bold px-4 py-1.5 rounded-br-xl rounded-tl-xl">
+        <div className="
+          absolute
+          left-4
+          top-4
+          z-10
+        ">
+          <Badge
+            className="
+              rounded-full
+              border
+              border-emerald-500/20
+              bg-emerald-500/10
+              px-3
+              py-1.5
+              text-[11px]
+              font-bold
+              text-emerald-600
+            "
+          >
+            <CheckCircle2 className="mr-1 h-3 w-3" />
             Current Plan
-          </div>
+          </Badge>
         </div>
       )}
 
-      <div className="p-6 space-y-4">
-        {/* Plan Name & Icon */}
-        <div className="flex items-center gap-3">
-          <div className={cn(
-            "h-10 w-10 rounded-lg flex items-center justify-center",
-            plan.max_assessments_per_month >= 10 ? "bg-purple-500/10" :
-            plan.max_assessments_per_month >= 5 ? "bg-amber-500/10" :
-            "bg-blue-500/10"
-          )}>
-            {plan.max_assessments_per_month >= 10 ? (
-              <Diamond className="h-5 w-5 text-purple-500" />
-            ) : plan.max_assessments_per_month >= 5 ? (
-              <Gem className="h-5 w-5 text-amber-500" />
-            ) : (
-              <Star className="h-5 w-5 text-blue-500" />
-            )}
+      <div className="
+        flex
+        flex-1
+        flex-col
+        p-6
+        sm:p-7
+      ">
+
+        {/* =====================================
+            ICON / NAME
+        ===================================== */}
+
+        <div className="
+          flex
+          items-start
+          justify-between
+          gap-4
+        ">
+
+          <div className="
+            flex
+            h-12
+            w-12
+            items-center
+            justify-center
+            rounded-2xl
+            border
+            border-border/50
+            bg-muted/40
+            transition-transform
+            duration-300
+            group-hover:scale-105
+          ">
+            <Icon
+              className={cn(
+                'h-6 w-6',
+                isPremium
+                  ? 'text-violet-500'
+                  : isStandard
+                    ? 'text-amber-500'
+                    : 'text-blue-500'
+              )}
+            />
           </div>
-          <div>
-            <h3 className="font-bold text-lg">{plan.name}</h3>
-            {plan.description && (
-              <p className="text-xs text-muted-foreground">{plan.description}</p>
-            )}
-          </div>
+
+          {isPopular && (
+            <span className="
+              mt-1
+              text-xs
+              font-medium
+              text-muted-foreground
+            ">
+              Best value
+            </span>
+          )}
+
         </div>
 
-        {/* Price */}
-        <div>
-          <div className="flex items-end gap-1">
-            <span className="text-4xl font-bold">
-              {formatCurrency(plan.price, plan.currency)}
+        <div className="mt-5">
+
+          <h3 className="
+            text-xl
+            font-bold
+            tracking-tight
+          ">
+            {plan.name}
+          </h3>
+
+          {plan.description && (
+            <p className="
+              mt-1.5
+              min-h-[40px]
+              text-sm
+              leading-5
+              text-muted-foreground
+            ">
+              {plan.description}
+            </p>
+          )}
+
+        </div>
+
+        {/* =====================================
+            PRICE
+        ===================================== */}
+
+        <div className="mt-7">
+
+          <div className="
+            flex
+            items-baseline
+            gap-1
+          ">
+
+            <span className="
+              text-4xl
+              font-black
+              tracking-tight
+              sm:text-5xl
+            ">
+              {formatCurrency(
+                plan.price,
+                plan.currency
+              )}
             </span>
-            <span className="text-muted-foreground text-sm">
-              / {plan.interval === 'monthly' ? 'month' : 'year'}
+
+            <span className="
+              text-sm
+              text-muted-foreground
+            ">
+              / month
             </span>
+
           </div>
+
           {plan.trial_days > 0 && (
-            <Badge className="mt-1 bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+            <Badge
+              variant="outline"
+              className="
+                mt-3
+                rounded-full
+                border-emerald-500/20
+                bg-emerald-500/10
+                text-emerald-600
+              "
+            >
+              <CheckCircle2 className="mr-1 h-3 w-3" />
               {plan.trial_days} day free trial
             </Badge>
           )}
+
         </div>
 
-        <Separator className="border-border/30" />
+        <Separator className="my-7 opacity-60" />
 
-        {/* Features */}
-        <div className="space-y-2">
-          {plan.features.map((feature: string, i: number) => (
-            <div key={i} className="flex items-start gap-2 text-sm">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-              <span className="text-muted-foreground">{feature}</span>
-            </div>
-          ))}
-        </div>
+        {/* =====================================
+            FEATURES
+        ===================================== */}
 
-        {/* Action Button */}
-        {isCurrentPlan ? (
-          <Button
-            variant="outline"
-            className="w-full rounded-xl gap-2 border-emerald-500/30 text-emerald-500"
-            disabled
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            Current Plan
-          </Button>
-        ) : (
-          <Button
-            onClick={onSubscribe}
-            className={cn(
-              "w-full rounded-xl gap-2 shadow-lg transition-all",
-              isPopular
-                ? "bg-gradient-to-r from-amber-500 to-orange-500 shadow-amber-500/30 hover:shadow-amber-500/50"
-                : "bg-gradient-to-r from-primary to-primary/80 shadow-primary/30 hover:shadow-primary/50"
+        <div className="flex-1">
+
+          <p className="
+            mb-4
+            text-xs
+            font-bold
+            uppercase
+            tracking-wider
+            text-muted-foreground
+          ">
+            Everything included
+          </p>
+
+          <div className="space-y-3">
+
+            {plan.features.map(
+              (feature, index) => (
+                <div
+                  key={index}
+                  className="
+                    flex
+                    items-start
+                    gap-3
+                    text-sm
+                  "
+                >
+                  <div className="
+                    mt-0.5
+                    flex
+                    h-5
+                    w-5
+                    shrink-0
+                    items-center
+                    justify-center
+                    rounded-full
+                    bg-emerald-500/10
+                  ">
+                    <CheckCircle2 className="
+                      h-3.5
+                      w-3.5
+                      text-emerald-500
+                    " />
+                  </div>
+
+                  <span className="
+                    leading-5
+                    text-muted-foreground
+                  ">
+                    {feature}
+                  </span>
+                </div>
+              )
             )}
-          >
-            <Crown className="h-4 w-4" />
-            Subscribe Now
-          </Button>
-        )}
+
+          </div>
+
+        </div>
+
+        {/* =====================================
+            CTA
+        ===================================== */}
+
+        <div className="mt-8">
+
+          {isCurrentPlan ? (
+            <Button
+              variant="outline"
+              disabled
+              className="
+                h-12
+                w-full
+                rounded-xl
+                border-emerald-500/30
+                bg-emerald-500/[0.04]
+                font-semibold
+                text-emerald-600
+              "
+            >
+              <CheckCircle2 className="mr-2 h-4 w-4" />
+              You&apos;re on this plan
+            </Button>
+          ) : (
+            <Button
+              onClick={onSubscribe}
+              className={cn(
+                `
+                  h-12
+                  w-full
+                  rounded-xl
+                  font-semibold
+                  shadow-lg
+                  transition-all
+                  duration-300
+                `,
+                isPopular
+                  ? `
+                    bg-gradient-to-r
+                    from-amber-500
+                    to-orange-500
+                    shadow-orange-500/20
+                    hover:shadow-orange-500/30
+                  `
+                  : `
+                    bg-gradient-to-r
+                    from-primary
+                    to-primary/80
+                    shadow-primary/20
+                    hover:shadow-primary/30
+                  `
+              )}
+            >
+              <Crown className="mr-2 h-4 w-4" />
+              Get Started
+              <ArrowUpRight className="
+                ml-1
+                h-4
+                w-4
+                transition-transform
+                group-hover:translate-x-0.5
+                group-hover:-translate-y-0.5
+              " />
+            </Button>
+          )}
+
+        </div>
+
       </div>
     </Card>
   );
@@ -648,32 +1568,83 @@ function PlanCard({ plan, isPopular, isCurrentPlan, onSubscribe }: any) {
 function SubscriptionsSkeleton() {
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8 max-w-7xl">
-        <div className="text-center space-y-4">
-          <Skeleton className="h-8 w-48 mx-auto rounded-xl" />
-          <Skeleton className="h-4 w-96 mx-auto rounded-lg" />
+
+      <div className="
+        mx-auto
+        max-w-7xl
+        px-4
+        py-14
+        sm:px-6
+        lg:px-8
+      ">
+
+        <div className="
+          mx-auto
+          max-w-2xl
+          space-y-4
+          text-center
+        ">
+          <Skeleton className="
+            mx-auto
+            h-8
+            w-40
+            rounded-full
+          " />
+
+          <Skeleton className="
+            mx-auto
+            h-14
+            w-full
+            max-w-lg
+            rounded-xl
+          " />
+
+          <Skeleton className="
+            mx-auto
+            h-5
+            w-full
+            max-w-xl
+            rounded-lg
+          " />
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
-          {[...Array(3)].map((_, i) => (
-            <Skeleton key={i} className="h-[400px] rounded-2xl" />
+
+        <div className="
+          mt-14
+          grid
+          grid-cols-1
+          gap-6
+          md:grid-cols-3
+        ">
+          {[0, 1, 2].map((index) => (
+            <Skeleton
+              key={index}
+              className="
+                h-[600px]
+                rounded-3xl
+              "
+            />
           ))}
         </div>
+
       </div>
     </div>
   );
 }
 
 // =============================================
-// EXPORT WITH ERROR BOUNDARY
+// ERROR BOUNDARY
 // =============================================
 
 export default function SubscriptionsPage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
       showReport={true}
       onError={(error) => {
-        console.error('Subscriptions page error:', error);
+        console.error(
+          'Subscriptions page error:',
+          error
+        );
       }}
       onReset={() => {
         window.location.reload();
@@ -683,24 +1654,3 @@ export default function SubscriptionsPage() {
     </ErrorBoundary>
   );
 }
-
-// PauseCircle component
-const PauseCircle = ({ className, ...props }: any) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <circle cx="12" cy="12" r="10" />
-    <line x1="10" y1="15" x2="10" y2="9" />
-    <line x1="14" y1="15" x2="14" y2="9" />
-  </svg>
-);
