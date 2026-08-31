@@ -594,22 +594,15 @@ function PracticeContent() {
                     b.display_order,
                 ),
               media: (
-                question.academy_question_media ??
-                []
-              )
-                .map((media) => ({
-                  id: media.id,
-                  question_id:
-                    media.question_id,
-                  media_type:
-                    media.media_type,
-                  media_url:
-                    media.media_url,
-                  caption:
-                    media.caption,
-                  display_order:
-                    media.display_order,
-                }))
+  question.academy_question_media ??
+  []
+).map((media) => ({
+  id: media.id,
+  media_type: media.media_type || 'image',
+  media_url: media.media_url,
+  caption: media.caption || null,
+  display_order: media.display_order || 0,
+}))
                 .sort(
                   (a, b) =>
                     a.display_order -
