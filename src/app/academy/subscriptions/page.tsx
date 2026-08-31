@@ -1,3 +1,5 @@
+// app/academy/subscriptions/page.tsx
+
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -23,6 +25,9 @@ import {
   Infinity,
   BadgeCheck,
   ChevronRight,
+  Percent,
+  Calendar,
+  Timer,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -50,6 +55,8 @@ import { ErrorBoundary } from '@/components/shared/error-boundary';
 // TYPES
 // =============================================
 
+type IntervalType = 'monthly' | 'quarterly' | 'biannual' | 'yearly' | 'one_time';
+
 interface SubscriptionPlan {
   id: string;
   product_id: string;
@@ -61,7 +68,7 @@ interface SubscriptionPlan {
   is_active: boolean;
   price: number;
   currency: string;
-  interval: 'monthly' | 'yearly' | 'one_time';
+  interval: IntervalType;
   trial_days: number;
 }
 
@@ -75,6 +82,72 @@ interface UserSubscription {
   assessments_limit: number;
   plan_name?: string;
 }
+
+// =============================================
+// CONSTANTS
+// =============================================
+
+const INTERVAL_OPTIONS: {
+  value: IntervalType;
+  label: string;
+  duration: string;
+  badge: string;
+  savings: number;
+  months: number;
+  icon: string;
+  color: string;
+}[] = [
+  {
+    value: 'monthly',
+    label: 'Monthly',
+    duration: '1 month',
+    badge: '',
+    savings: 0,
+    months: 1,
+    icon: '📅',
+    color: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+  },
+  {
+    value: 'quarterly',
+    label: 'Quarterly',
+    duration: '3 months',
+    badge: 'Save 10%',
+    savings: 10,
+    months: 3,
+    icon: '📆',
+    color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+  },
+  {
+    value: 'biannual',
+    label: 'Biannual',
+    duration: '6 months',
+    badge: 'Save 15%',
+    savings: 15,
+    months: 6,
+    icon: '📊',
+    color: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+  },
+  {
+    value: 'yearly',
+    label: 'Yearly',
+    duration: '12 months',
+    badge: 'Save 20%',
+    savings: 20,
+    months: 12,
+    icon: '📈',
+    color: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
+  },
+  {
+    value: 'one_time',
+    label: 'One-Time',
+    duration: 'Lifetime',
+    badge: 'Best Value',
+    savings: 30,
+    months: 99,
+    icon: '💎',
+    color: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
+  },
+];
 
 // =============================================
 // UTILITIES
@@ -98,6 +171,31 @@ const formatDate = (dateString: string) => {
     month: 'long',
     day: 'numeric',
   });
+};
+
+const getIntervalLabel = (interval: IntervalType): string => {
+  const found = INTERVAL_OPTIONS.find((i) => i.value === interval);
+  return found?.label || interval;
+};
+
+const getIntervalDuration = (interval: IntervalType): string => {
+  const found = INTERVAL_OPTIONS.find((i) => i.value === interval);
+  return found?.duration || '';
+};
+
+const getIntervalBadge = (interval: IntervalType): string => {
+  const found = INTERVAL_OPTIONS.find((i) => i.value === interval);
+  return found?.badge || '';
+};
+
+const getIntervalIcon = (interval: IntervalType): string => {
+  const found = INTERVAL_OPTIONS.find((i) => i.value === interval);
+  return found?.icon || '📅';
+};
+
+const getIntervalColor = (interval: IntervalType): string => {
+  const found = INTERVAL_OPTIONS.find((i) => i.value === interval);
+  return found?.color || 'bg-muted/20 text-muted-foreground border-border/40';
 };
 
 // =============================================
@@ -135,6 +233,7 @@ function SubscriptionsContent() {
     setIsLoading(true);
 
     try {
+      // Fetch plans with their actual price data
       const { data: plansData, error: plansError } = await supabase
         .from('academy_subscription_plans')
         .select('*')
@@ -148,22 +247,33 @@ function SubscriptionsContent() {
         throw plansError;
       }
 
-      const formattedPlans: SubscriptionPlan[] = (
-        plansData || []
-      ).map((plan: any) => ({
-        ...plan,
-        price: 29,
-        currency: 'USD',
-        interval: 'monthly',
-        trial_days: 0,
-        features: plan.features || [
-          'Unlimited course access',
-          'Premium support',
-        ],
-      }));
+      // Get prices for each plan
+      const plansWithPrices = await Promise.all(
+        (plansData || []).map(async (plan: any) => {
+          const { data: priceData } = await supabase
+            .from('academy_product_prices')
+            .select('price, currency, interval, trial_days')
+            .eq('product_id', plan.product_id)
+            .eq('is_active', true)
+            .maybeSingle();
 
-      setPlans(formattedPlans);
+          return {
+            ...plan,
+            price: priceData?.price || 29,
+            currency: priceData?.currency || 'USD',
+            interval: (priceData?.interval || 'monthly') as IntervalType,
+            trial_days: priceData?.trial_days || 0,
+            features: plan.features || [
+              'Unlimited course access',
+              'Premium support',
+            ],
+          };
+        })
+      );
 
+      setPlans(plansWithPrices);
+
+      // Fetch user's subscription
       const {
         data: subscriptionData,
         error: subscriptionError,
@@ -952,14 +1062,12 @@ function SubscriptionsContent() {
 
                   <Badge
                     variant="outline"
-                    className="
-                      rounded-full
-                      border-primary/20
-                      bg-primary/5
-                      text-primary
-                    "
+                    className={cn(
+                      'rounded-full border-primary/20 bg-primary/5 text-primary',
+                      selectedPlan.interval !== 'monthly' && 'border-emerald-500/20 bg-emerald-500/5 text-emerald-500'
+                    )}
                   >
-                    Monthly
+                    {getIntervalLabel(selectedPlan.interval)}
                   </Badge>
 
                 </div>
@@ -987,14 +1095,26 @@ function SubscriptionsContent() {
                     text-sm
                     text-muted-foreground
                   ">
-                    / month
+                    / {getIntervalDuration(selectedPlan.interval)}
                   </span>
 
                 </div>
 
+                {getIntervalBadge(selectedPlan.interval) && (
+                  <Badge className={cn(
+                    'mt-2 text-[10px] font-bold px-2.5 py-0.5',
+                    selectedPlan.interval === 'yearly' ? 'bg-purple-500/10 text-purple-500 border-purple-500/20' :
+                    selectedPlan.interval === 'biannual' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
+                    selectedPlan.interval === 'quarterly' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
+                    'bg-rose-500/10 text-rose-500 border-rose-500/20'
+                  )}>
+                    {getIntervalBadge(selectedPlan.interval)}
+                  </Badge>
+                )}
+
                 {selectedPlan.description && (
                   <p className="
-                    mt-2
+                    mt-3
                     text-sm
                     leading-6
                     text-muted-foreground
@@ -1180,6 +1300,11 @@ function PlanCard({
       ? Gem
       : Star;
 
+  const intervalBadge = getIntervalBadge(plan.interval);
+  const intervalLabel = getIntervalLabel(plan.interval);
+  const intervalDuration = getIntervalDuration(plan.interval);
+  const intervalIcon = getIntervalIcon(plan.interval);
+
   return (
     <Card
       className={cn(
@@ -1336,16 +1461,28 @@ function PlanCard({
             />
           </div>
 
-          {isPopular && (
-            <span className="
-              mt-1
-              text-xs
-              font-medium
-              text-muted-foreground
-            ">
-              Best value
-            </span>
-          )}
+          <div className="flex flex-col items-end gap-1">
+            {isPopular && (
+              <span className="
+                text-xs
+                font-medium
+                text-muted-foreground
+              ">
+                Best value
+              </span>
+            )}
+            {intervalBadge && (
+              <Badge className={cn(
+                'text-[9px] font-bold px-1.5 py-0',
+                plan.interval === 'yearly' ? 'bg-purple-500/10 text-purple-500 border-purple-500/20' :
+                plan.interval === 'biannual' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
+                plan.interval === 'quarterly' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
+                'bg-rose-500/10 text-rose-500 border-rose-500/20'
+              )}>
+                {intervalBadge}
+              </Badge>
+            )}
+          </div>
 
         </div>
 
@@ -1401,9 +1538,13 @@ function PlanCard({
               text-sm
               text-muted-foreground
             ">
-              / month
+              / {intervalDuration}
             </span>
 
+          </div>
+
+          <div className="mt-1 text-xs text-muted-foreground">
+            {intervalIcon} {intervalLabel} plan
           </div>
 
           {plan.trial_days > 0 && (
