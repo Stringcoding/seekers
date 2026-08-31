@@ -552,7 +552,7 @@ function SubscriptionsContent() {
               rounded-full
               bg-primary/[0.08]
               blur-[70px]
-            />
+            "/>
 
             <div className="
               relative
