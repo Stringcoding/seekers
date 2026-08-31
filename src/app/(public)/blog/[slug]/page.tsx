@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   ArrowLeft,
   Calendar,
@@ -748,18 +747,18 @@ function BlogDetailContent() {
           </header>
 
           {/* ==========================================
-              COVER IMAGE
+              COVER IMAGE - ✅ FIXED: Using img tag
           ========================================== */}
 
           {post.cover_image && (
             <div className="relative mx-auto mt-8 aspect-[16/9] w-full max-w-5xl overflow-hidden rounded-2xl border bg-muted shadow-sm sm:mt-10 sm:rounded-3xl">
-              <Image
+              <img
                 src={post.cover_image}
                 alt={post.featured_image_alt || post.title}
-                fill
-                priority
-                className="object-cover object-center"
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 90vw, 1024px"
+                className="h-full w-full object-cover object-center"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
               />
 
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent" />
@@ -774,14 +773,16 @@ function BlogDetailContent() {
 
             {/* Author */}
             <div className="mt-8 flex items-start gap-3 rounded-2xl border bg-muted/20 p-4 sm:items-center sm:p-5">
+              {/* ✅ FIXED: Author Avatar - Using img tag */}
               <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border bg-primary/10 sm:h-12 sm:w-12">
                 {post.author_avatar ? (
-                  <Image
+                  <img
                     src={post.author_avatar}
                     alt={post.author_name || 'Author'}
-                    fill
-                    className="object-cover"
-                    sizes="48px"
+                    className="h-full w-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none';
+                    }}
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-sm font-bold text-primary">
@@ -992,14 +993,16 @@ function BlogDetailContent() {
                     >
                       <div className="flex items-start gap-3">
 
+                        {/* ✅ FIXED: Comment Author Avatar - Using img tag */}
                         <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-primary/10 sm:h-10 sm:w-10">
                           {comment.user_avatar ? (
-                            <Image
+                            <img
                               src={comment.user_avatar}
                               alt={comment.user_name}
-                              fill
-                              className="object-cover"
-                              sizes="40px"
+                              className="h-full w-full object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display = 'none';
+                              }}
                             />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center text-xs font-bold text-primary">
@@ -1045,7 +1048,7 @@ function BlogDetailContent() {
             </section>
 
             {/* ==========================================
-                RELATED ARTICLES
+                RELATED ARTICLES - ✅ FIXED: Using img tag
             ========================================== */}
 
             {relatedPosts.length > 0 && (
@@ -1072,15 +1075,16 @@ function BlogDetailContent() {
                       href={`/blog/${related.slug}`}
                       className="group overflow-hidden rounded-2xl border bg-background transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
                     >
-                      {/* Image */}
+                      {/* ✅ FIXED: Related Image - Using img tag */}
                       <div className="relative aspect-[16/9] overflow-hidden bg-muted">
                         {related.cover_image ? (
-                          <Image
+                          <img
                             src={related.cover_image}
                             alt={related.title}
-                            fill
-                            className="object-cover transition-transform duration-500 group-hover:scale-105"
-                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display = 'none';
+                            }}
                           />
                         ) : (
                           <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary/10 to-primary/5">
