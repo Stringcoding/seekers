@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 import { FaTwitter, FaLinkedin } from 'react-icons/fa';
 import {
   GraduationCap,
@@ -32,6 +31,7 @@ import {
   BarChart3,
   Trophy,
   Briefcase,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -318,7 +318,7 @@ function CourseDetailContent() {
   const fetchedRef = useRef(false);
 
   // ============================================================
-  // FETCH COURSE - FIXED
+  // FETCH COURSE
   // ============================================================
 
   const fetchCourse = useCallback(async () => {
@@ -327,7 +327,6 @@ function CourseDetailContent() {
     setIsLoading(true);
 
     try {
-      // ✅ FIXED: Query through academy_modules for lesson count
       const {
         data: courseData,
         error: courseError,
@@ -352,7 +351,6 @@ function CourseDetailContent() {
         return;
       }
 
-      // ✅ FIXED: Calculate lessons_count through modules
       const modulesData = courseData.academy_modules || [];
       const lessonsCount = modulesData.reduce(
         (total: number, module: any) => {
@@ -554,7 +552,6 @@ function CourseDetailContent() {
     if (!course) return;
 
     if (enrollment) {
-      // ✅ FIXED: Redirect to first lesson or course page if no current lesson
       if (enrollment.current_lesson_id) {
         router.push(
           `/academy/courses/${slug}/lesson/${enrollment.current_lesson_id}`
@@ -608,7 +605,6 @@ function CourseDetailContent() {
 
       await fetchCourse();
 
-      // ✅ FIXED: Redirect to first lesson
       if (modules.length > 0 && modules[0].lessons.length > 0) {
         const firstLesson = modules[0].lessons[0];
         router.push(
@@ -1006,16 +1002,16 @@ function CourseDetailContent() {
 
               {course.instructor && (
                 <div className="mt-7 flex items-center gap-3">
-                  <div className="relative h-11 w-11 overflow-hidden rounded-full border border-primary/20 bg-primary/5">
+                  {/* ✅ FIXED: Instructor Avatar - Using img tag */}
+                  <div className="relative h-11 w-11 overflow-hidden rounded-full border border-primary/20 bg-primary/5 flex-shrink-0">
                     {course.instructor_avatar ? (
-                      <Image
-                        src={
-                          course.instructor_avatar
-                        }
+                      <img
+                        src={course.instructor_avatar}
                         alt={course.instructor}
-                        fill
-                        className="object-cover"
-                        sizes="44px"
+                        className="h-full w-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = 'none';
+                        }}
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-sm font-bold text-primary">
@@ -1260,18 +1256,16 @@ function CourseDetailContent() {
                     />
 
                     <div className="mt-6 flex flex-col gap-4 sm:flex-row">
-                      <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-primary/20 bg-primary/5">
+                      {/* ✅ FIXED: Instructor Avatar - Using img tag */}
+                      <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-primary/20 bg-primary/5 flex-shrink-0">
                         {course.instructor_avatar ? (
-                          <Image
-                            src={
-                              course.instructor_avatar
-                            }
-                            alt={
-                              course.instructor
-                            }
-                            fill
-                            className="object-cover"
-                            sizes="64px"
+                          <img
+                            src={course.instructor_avatar}
+                            alt={course.instructor}
+                            className="h-full w-full object-cover"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display = 'none';
+                            }}
                           />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-lg font-bold text-primary">
@@ -1652,21 +1646,21 @@ function EnrollmentCard({
 }) {
   return (
     <Card className="overflow-hidden rounded-3xl border-border/50 bg-card/90 shadow-2xl shadow-black/10 backdrop-blur-xl">
-      {/* IMAGE */}
-
+      {/* IMAGE - ✅ FIXED: Using img tag */}
       <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-primary/10 via-background to-primary/5">
         {course.cover_image_url ||
         course.thumbnail_url ? (
-          <Image
+          <img
             src={
               course.cover_image_url ||
               course.thumbnail_url ||
               ''
             }
             alt={course.title}
-            fill
-            className="object-cover"
-            sizes="390px"
+            className="h-full w-full object-cover"
+            onError={(e) => {
+              (e.target as HTMLImageElement).style.display = 'none';
+            }}
           />
         ) : (
           <div className="flex h-full items-center justify-center">
@@ -2126,7 +2120,6 @@ function LessonItem({
   const canAccess =
     isEnrolled || lesson.is_free_preview;
 
-  // ✅ FIXED: Correct lesson URL path
   const lessonHref =
     canAccess
       ? `/academy/courses/${courseSlug}/lesson/${lesson.id}`
@@ -2319,17 +2312,16 @@ function ReviewCard({
   return (
     <Card className="rounded-3xl border-border/40 bg-card/60 p-5 sm:p-6">
       <div className="flex gap-4">
-        <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-primary/20 bg-primary/5">
+        {/* ✅ FIXED: User Avatar - Using img tag */}
+        <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-primary/20 bg-primary/5 flex-shrink-0">
           {review.user?.avatar_url ? (
-            <Image
+            <img
               src={review.user.avatar_url}
-              alt={
-                review.user.full_name ||
-                'User'
-              }
-              fill
-              className="object-cover"
-              sizes="40px"
+              alt={review.user.full_name || 'User'}
+              className="h-full w-full object-cover"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+              }}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-sm font-bold text-primary">
