@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
+Crown,
   Shield,
   LayoutDashboard,
   Users,
@@ -53,6 +54,8 @@ export const AdminHeader = () => {
     { href: '/admin/categories', label: 'Categories', icon: <Layers className="h-4 w-4" /> },
     { href: '/admin/countries', label: 'Countries', icon: <Globe className="h-4 w-4" /> }, // ✅ NEW
     { href: '/admin/referrals', label: 'Referrals', icon: <TrendingUp className="h-4 w-4" /> },
+
+{ href: '/admin/subscriptions', label: 'Subscriptions', icon: <Crown className="h-4 w-4" /> },
     { href: '/admin/analytics', label: 'Analytics', icon: <TrendingUp className="h-4 w-4" /> },
     { href: '/admin/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
   ];
