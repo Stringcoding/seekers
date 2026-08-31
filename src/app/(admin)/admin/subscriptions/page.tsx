@@ -1,0 +1,1310 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  Crown,
+  Plus,
+  Search,
+  Edit,
+  Trash2,
+  Eye,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Loader2,
+  RefreshCw,
+  MoreVertical,
+  Users,
+  DollarSign,
+  Calendar,
+  Filter,
+  ChevronDown,
+  ChevronUp,
+  AlertCircle,
+  Check,
+  X,
+  Shield,
+  Gem,
+  Diamond,
+  Star,
+  CreditCard,
+  TrendingUp,
+  TrendingDown,
+} from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Separator } from '@/components/ui/separator';
+import { Progress } from '@/components/ui/progress';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+
+import { cn } from '@/lib/utils/cn';
+import { useAuth } from '@/providers/auth-provider';
+import { useToast } from '@/providers/toast-provider';
+import { createClient } from '@/lib/supabase/client';
+import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// ============================================
+// SUPABASE CLIENT
+// ============================================
+
+const supabase = createClient();
+
+// ============================================
+// TYPES
+// ============================================
+
+interface SubscriptionPlan {
+  id: string;
+  product_id: string;
+  name: string;
+  description: string | null;
+  features: string[];
+  max_assessments_per_month: number;
+  max_courses_per_month: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  price?: number;
+  currency?: string;
+  interval?: string;
+  trial_days?: number;
+}
+
+interface Subscription {
+  id: string;
+  user_id: string;
+  subscription_plan_id: string;
+  status: 'active' | 'cancelled' | 'expired' | 'past_due' | 'paused';
+  started_at: string;
+  expires_at: string | null;
+  assessments_used_this_month: number;
+  assessments_limit: number;
+  created_at: string;
+  updated_at: string;
+  user?: {
+    id: string;
+    full_name: string;
+    email: string;
+  };
+  plan?: {
+    id: string;
+    name: string;
+    max_assessments_per_month: number;
+  };
+}
+
+interface PlanStats {
+  total_plans: number;
+  active_plans: number;
+  total_subscribers: number;
+  active_subscribers: number;
+  revenue: number;
+  monthly_revenue: number;
+}
+
+// ============================================
+// UTILITY FUNCTIONS
+// ============================================
+
+const formatCurrency = (amount: number, currency: string = 'USD'): string => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
+const formatDate = (dateString: string): string => {
+  return new Date(dateString).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+};
+
+const formatDateTime = (dateString: string): string => {
+  return new Date(dateString).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const getStatusBadge = (status: string) => {
+  const config: Record<string, { label: string; icon: any; color: string }> = {
+    active: { label: 'Active', icon: CheckCircle2, color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
+    cancelled: { label: 'Cancelled', icon: X, color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
+    expired: { label: 'Expired', icon: Clock, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
+    past_due: { label: 'Past Due', icon: AlertCircle, color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
+    paused: { label: 'Paused', icon: Clock, color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
+  };
+
+  const statusConfig = config[status] || config.active;
+  const IconComponent = statusConfig.icon;
+  return (
+    <Badge className={statusConfig.color}>
+      <IconComponent className="h-3 w-3 mr-1" />
+      {statusConfig.label}
+    </Badge>
+  );
+};
+
+const getPlanIcon = (maxAssessments: number) => {
+  if (maxAssessments >= 20) return <Diamond className="h-5 w-5 text-purple-500" />;
+  if (maxAssessments >= 10) return <Gem className="h-5 w-5 text-amber-500" />;
+  return <Star className="h-5 w-5 text-blue-500" />;
+};
+
+// ============================================
+// MAIN COMPONENT
+// ============================================
+
+function AdminSubscriptionsContent() {
+  const router = useRouter();
+  const { user, loading: authLoading, isAdmin } = useAuth();
+  const { addError, addSuccess } = useToast();
+
+  // State
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
+  const [stats, setStats] = useState<PlanStats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [activeTab, setActiveTab] = useState('plans');
+  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  // Edit/Create form state
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    features: [] as string[],
+    max_assessments_per_month: 10,
+    max_courses_per_month: 999,
+    price: 29,
+    currency: 'USD',
+    interval: 'monthly',
+    trial_days: 7,
+    is_active: true,
+  });
+
+  // ============================================
+  // CHECK ADMIN ACCESS
+  // ============================================
+
+  useEffect(() => {
+    if (!authLoading && !isAdmin) {
+      router.push('/');
+      addError('Access denied. Admin privileges required.');
+    }
+  }, [authLoading, isAdmin, router, addError]);
+
+  // ============================================
+  // FETCH DATA
+  // ============================================
+
+  const fetchData = useCallback(async () => {
+    if (!isAdmin) return;
+
+    setIsLoading(true);
+
+    try {
+      // 1. Fetch plans with prices
+      const { data: plansData, error: plansError } = await supabase
+        .from('academy_subscription_plans')
+        .select(`
+          *,
+          academy_product_prices (
+            price,
+            currency,
+            interval,
+            trial_days
+          )
+        `)
+        .order('max_assessments_per_month', { ascending: true });
+
+      if (plansError) throw plansError;
+
+      const formattedPlans: SubscriptionPlan[] = (plansData || []).map((plan: any) => {
+        const price = plan.academy_product_prices?.[0] || {};
+        return {
+          ...plan,
+          price: price.price || 29,
+          currency: price.currency || 'USD',
+          interval: price.interval || 'monthly',
+          trial_days: price.trial_days || 0,
+          features: plan.features || ['Unlimited course access', 'Premium support'],
+        };
+      });
+
+      setPlans(formattedPlans);
+
+      // 2. Fetch subscriptions with user and plan info
+      let subscriptionsQuery = supabase
+        .from('academy_subscriptions')
+        .select(`
+          *,
+          user:profiles!user_id (
+            id,
+            full_name,
+            email
+          ),
+          plan:academy_subscription_plans!subscription_plan_id (
+            id,
+            name,
+            max_assessments_per_month
+          )
+        `)
+        .order('created_at', { ascending: false });
+
+      if (statusFilter !== 'all') {
+        subscriptionsQuery = subscriptionsQuery.eq('status', statusFilter);
+      }
+
+      const { data: subscriptionsData, error: subscriptionsError } = await subscriptionsQuery;
+
+      if (subscriptionsError) throw subscriptionsError;
+
+      const formattedSubscriptions: Subscription[] = (subscriptionsData || []).map((sub: any) => ({
+        ...sub,
+        user: sub.user || undefined,
+        plan: sub.plan || undefined,
+      }));
+
+      setSubscriptions(formattedSubscriptions);
+
+      // 3. Calculate stats
+      const totalPlans = formattedPlans.length;
+      const activePlans = formattedPlans.filter(p => p.is_active).length;
+      const totalSubscribers = formattedSubscriptions.length;
+      const activeSubscribers = formattedSubscriptions.filter(s => s.status === 'active').length;
+      const monthlyRevenue = activeSubscribers * 29; // Assuming $29/month per subscriber
+
+      setStats({
+        total_plans: totalPlans,
+        active_plans: activePlans,
+        total_subscribers: totalSubscribers,
+        active_subscribers: activeSubscribers,
+        revenue: monthlyRevenue,
+        monthly_revenue: monthlyRevenue,
+      });
+
+    } catch (error: any) {
+      console.error('Error fetching subscription data:', error);
+      addError('Failed to load subscription data');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isAdmin, statusFilter, addError]);
+
+  useEffect(() => {
+    // Use a flag to prevent double-fetching
+    let isMounted = true;
+    
+    const loadData = async () => {
+      if (isMounted && isAdmin) {
+        await fetchData();
+      }
+    };
+    
+    loadData();
+    
+    return () => {
+      isMounted = false;
+    };
+  }, [isAdmin, fetchData]);
+
+  // ============================================
+  // HANDLERS
+  // ============================================
+
+  const handleCreatePlan = async () => {
+    setIsProcessing(true);
+
+    try {
+      // 1. Create product
+      const { data: product, error: productError } = await supabase
+        .from('academy_products')
+        .insert({
+          name: formData.name,
+          slug: formData.name.toLowerCase().replace(/\s+/g, '-'),
+          description: formData.description,
+          product_type: 'subscription',
+          resource_type: 'subscription_plan',
+          is_active: true,
+        })
+        .select()
+        .single();
+
+      if (productError) throw productError;
+
+      // 2. Create subscription plan
+      const { data: plan, error: planError } = await supabase
+        .from('academy_subscription_plans')
+        .insert({
+          product_id: product.id,
+          name: formData.name,
+          description: formData.description,
+          features: formData.features,
+          max_assessments_per_month: formData.max_assessments_per_month,
+          max_courses_per_month: formData.max_courses_per_month,
+          is_active: formData.is_active,
+        })
+        .select()
+        .single();
+
+      if (planError) throw planError;
+
+      // 3. Create price
+      const { error: priceError } = await supabase
+        .from('academy_product_prices')
+        .insert({
+          product_id: product.id,
+          price: formData.price,
+          currency: formData.currency,
+          interval: formData.interval,
+          trial_days: formData.trial_days,
+          is_active: true,
+        });
+
+      if (priceError) throw priceError;
+
+      addSuccess('Subscription plan created successfully!');
+      setIsCreateDialogOpen(false);
+      resetForm();
+      await fetchData();
+
+    } catch (error: any) {
+      console.error('Error creating plan:', error);
+      addError(error.message || 'Failed to create plan');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleUpdatePlan = async () => {
+    if (!selectedPlan) return;
+
+    setIsProcessing(true);
+
+    try {
+      const { error } = await supabase
+        .from('academy_subscription_plans')
+        .update({
+          name: formData.name,
+          description: formData.description,
+          features: formData.features,
+          max_assessments_per_month: formData.max_assessments_per_month,
+          max_courses_per_month: formData.max_courses_per_month,
+          is_active: formData.is_active,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', selectedPlan.id);
+
+      if (error) throw error;
+
+      // Update price if exists
+      const { error: priceError } = await supabase
+        .from('academy_product_prices')
+        .update({
+          price: formData.price,
+          currency: formData.currency,
+          interval: formData.interval,
+          trial_days: formData.trial_days,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('product_id', selectedPlan.product_id);
+
+      if (priceError) {
+        console.warn('Could not update price:', priceError);
+      }
+
+      addSuccess('Plan updated successfully!');
+      setIsEditDialogOpen(false);
+      setSelectedPlan(null);
+      resetForm();
+      await fetchData();
+
+    } catch (error: any) {
+      console.error('Error updating plan:', error);
+      addError(error.message || 'Failed to update plan');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleDeletePlan = async () => {
+    if (!selectedPlan) return;
+
+    setIsProcessing(true);
+
+    try {
+      // Check if plan has active subscriptions
+      const { count, error: countError } = await supabase
+        .from('academy_subscriptions')
+        .select('id', { count: 'exact', head: true })
+        .eq('subscription_plan_id', selectedPlan.id)
+        .eq('status', 'active');
+
+      if (countError) throw countError;
+
+      if (count && count > 0) {
+        addError(`Cannot delete plan with ${count} active subscribers`);
+        setIsDeleteDialogOpen(false);
+        setSelectedPlan(null);
+        return;
+      }
+
+      // Deactivate the plan instead of deleting
+      const { error } = await supabase
+        .from('academy_subscription_plans')
+        .update({
+          is_active: false,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', selectedPlan.id);
+
+      if (error) throw error;
+
+      addSuccess('Plan deactivated successfully');
+      setIsDeleteDialogOpen(false);
+      setSelectedPlan(null);
+      await fetchData();
+
+    } catch (error: any) {
+      console.error('Error deactivating plan:', error);
+      addError(error.message || 'Failed to deactivate plan');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleEditClick = (plan: SubscriptionPlan) => {
+    setSelectedPlan(plan);
+    setFormData({
+      name: plan.name,
+      description: plan.description || '',
+      features: plan.features || [],
+      max_assessments_per_month: plan.max_assessments_per_month,
+      max_courses_per_month: plan.max_courses_per_month,
+      price: plan.price || 29,
+      currency: plan.currency || 'USD',
+      interval: plan.interval || 'monthly',
+      trial_days: plan.trial_days || 0,
+      is_active: plan.is_active,
+    });
+    setIsEditDialogOpen(true);
+  };
+
+  const resetForm = () => {
+    setFormData({
+      name: '',
+      description: '',
+      features: [],
+      max_assessments_per_month: 10,
+      max_courses_per_month: 999,
+      price: 29,
+      currency: 'USD',
+      interval: 'monthly',
+      trial_days: 7,
+      is_active: true,
+    });
+  };
+
+  const handleFeatureAdd = (feature: string) => {
+    if (feature.trim()) {
+      setFormData({
+        ...formData,
+        features: [...formData.features, feature.trim()],
+      });
+    }
+  };
+
+  const handleFeatureRemove = (index: number) => {
+    setFormData({
+      ...formData,
+      features: formData.features.filter((_, i) => i !== index),
+    });
+  };
+
+  // ============================================
+  // LOADING STATE
+  // ============================================
+
+  if (isLoading || authLoading) {
+    return <AdminSubscriptionsSkeleton />;
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Card className="p-8 text-center max-w-md">
+          <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+          <h2 className="text-2xl font-bold">Access Denied</h2>
+          <p className="text-muted-foreground mt-2">
+            You don't have permission to view this page.
+          </p>
+          <Button onClick={() => router.push('/admin')} className="mt-4">
+            Back to Dashboard
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
+  // ============================================
+  // MAIN RENDER
+  // ============================================
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto max-w-7xl px-4 py-6 space-y-6">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Crown className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
+                  Subscription Management
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  Manage subscription plans and subscribers
+                </p>
+              </div>
+            </div>
+          </div>
+          <Button
+            onClick={() => {
+              resetForm();
+              setIsCreateDialogOpen(true);
+            }}
+            className="gap-2 rounded-xl"
+          >
+            <Plus className="h-4 w-4" />
+            Create Plan
+          </Button>
+        </div>
+
+        {/* Stats */}
+        {stats && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Total Plans</p>
+                  <p className="text-2xl font-bold mt-1">{stats.total_plans}</p>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                  <Crown className="h-5 w-5 text-primary" />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                {stats.active_plans} active
+              </p>
+            </Card>
+            <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Total Subscribers</p>
+                  <p className="text-2xl font-bold mt-1">{stats.total_subscribers}</p>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+                  <Users className="h-5 w-5 text-emerald-500" />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                {stats.active_subscribers} active
+              </p>
+            </Card>
+            <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Monthly Revenue</p>
+                  <p className="text-2xl font-bold mt-1">{formatCurrency(stats.monthly_revenue)}</p>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-amber-500/10 flex items-center justify-center">
+                  <DollarSign className="h-5 w-5 text-amber-500" />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                From active subscribers
+              </p>
+            </Card>
+            <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Churn Rate</p>
+                  <p className="text-2xl font-bold mt-1">
+                    {stats.total_subscribers > 0
+                      ? `${Math.round(((stats.total_subscribers - stats.active_subscribers) / stats.total_subscribers) * 100)}%`
+                      : '0%'}
+                  </p>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-rose-500/10 flex items-center justify-center">
+                  <TrendingDown className="h-5 w-5 text-rose-500" />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                {stats.total_subscribers - stats.active_subscribers} inactive
+              </p>
+            </Card>
+          </div>
+        )}
+
+        {/* Tabs */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-2 rounded-2xl p-1 bg-muted/20">
+            <TabsTrigger value="plans" className="rounded-xl gap-2">
+              <Crown className="h-4 w-4" />
+              Plans
+            </TabsTrigger>
+            <TabsTrigger value="subscribers" className="rounded-xl gap-2">
+              <Users className="h-4 w-4" />
+              Subscribers
+            </TabsTrigger>
+          </TabsList>
+
+          {/* PLANS TAB */}
+          <TabsContent value="plans" className="mt-6">
+            <Card className="rounded-2xl border-border/40 bg-card/60 backdrop-blur-xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Plan</TableHead>
+                      <TableHead>Assessments</TableHead>
+                      <TableHead>Price</TableHead>
+                      <TableHead>Subscribers</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Created</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {plans.length > 0 ? (
+                      plans.map((plan) => {
+                        const subscriberCount = subscriptions.filter(
+                          s => s.subscription_plan_id === plan.id && s.status === 'active'
+                        ).length;
+
+                        return (
+                          <TableRow key={plan.id}>
+                            <TableCell>
+                              <div className="flex items-center gap-3">
+                                <div className="h-9 w-9 rounded-lg bg-muted/30 flex items-center justify-center">
+                                  {getPlanIcon(plan.max_assessments_per_month)}
+                                </div>
+                                <div>
+                                  <p className="font-bold">{plan.name}</p>
+                                  <p className="text-xs text-muted-foreground line-clamp-1">
+                                    {plan.description || 'No description'}
+                                  </p>
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <span className="font-medium">{plan.max_assessments_per_month} / mo</span>
+                            </TableCell>
+                            <TableCell>
+                              <span className="font-bold">
+                                {formatCurrency(plan.price || 29, plan.currency)}
+                              </span>
+                              <span className="text-xs text-muted-foreground ml-1">
+                                / {plan.interval || 'month'}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              <span className="font-medium">{subscriberCount}</span>
+                            </TableCell>
+                            <TableCell>
+                              {plan.is_active ? (
+                                <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+                                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                                  Active
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-rose-500/10 text-rose-500 border-rose-500/20">
+                                  <XCircle className="h-3 w-3 mr-1" />
+                                  Inactive
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground text-sm">
+                              {formatDate(plan.created_at)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                                    <MoreVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="rounded-xl">
+                                  <DropdownMenuItem
+                                    onClick={() => handleEditClick(plan)}
+                                    className="cursor-pointer gap-2"
+                                  >
+                                    <Edit className="h-4 w-4" />
+                                    Edit
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setSelectedPlan(plan);
+                                      setIsDeleteDialogOpen(true);
+                                    }}
+                                    className="cursor-pointer gap-2 text-rose-500 focus:text-rose-500"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                    Deactivate
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-12">
+                          <div className="flex flex-col items-center gap-2">
+                            <Crown className="h-10 w-10 text-muted-foreground/40" />
+                            <p className="font-bold">No subscription plans</p>
+                            <p className="text-sm text-muted-foreground">
+                              Create your first plan to get started
+                            </p>
+                            <Button
+                              variant="outline"
+                              onClick={() => {
+                                resetForm();
+                                setIsCreateDialogOpen(true);
+                              }}
+                              className="mt-2 gap-2"
+                            >
+                              <Plus className="h-4 w-4" />
+                              Create Plan
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          </TabsContent>
+
+          {/* SUBSCRIBERS TAB */}
+          <TabsContent value="subscribers" className="mt-6">
+            <div className="space-y-4">
+              {/* Filters */}
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search subscribers..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10 h-11 bg-background/50 border-border/60 rounded-xl"
+                  />
+                </div>
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="h-11 w-[180px] rounded-xl border-border/60 bg-background/50">
+                    <SelectValue placeholder="Filter by status" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="cancelled">Cancelled</SelectItem>
+                    <SelectItem value="expired">Expired</SelectItem>
+                    <SelectItem value="past_due">Past Due</SelectItem>
+                    <SelectItem value="paused">Paused</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant="outline"
+                  onClick={fetchData}
+                  className="h-11 px-4 rounded-xl border-border/60 gap-2"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Refresh
+                </Button>
+              </div>
+
+              {/* Subscribers Table */}
+              <Card className="rounded-2xl border-border/40 bg-card/60 backdrop-blur-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>User</TableHead>
+                        <TableHead>Plan</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Assessments Used</TableHead>
+                        <TableHead>Started</TableHead>
+                        <TableHead>Expires</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {subscriptions.length > 0 ? (
+                        subscriptions
+                          .filter((sub) => {
+                            if (!searchQuery) return true;
+                            const search = searchQuery.toLowerCase();
+                            return (
+                              sub.user?.full_name?.toLowerCase().includes(search) ||
+                              sub.user?.email?.toLowerCase().includes(search) ||
+                              sub.plan?.name?.toLowerCase().includes(search)
+                            );
+                          })
+                          .map((sub) => (
+                            <TableRow key={sub.id}>
+                              <TableCell>
+                                <div>
+                                  <p className="font-medium">{sub.user?.full_name || 'Unknown'}</p>
+                                  <p className="text-xs text-muted-foreground">{sub.user?.email || 'No email'}</p>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <span className="font-medium">{sub.plan?.name || 'Unknown'}</span>
+                              </TableCell>
+                              <TableCell>{getStatusBadge(sub.status)}</TableCell>
+                              <TableCell>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium">
+                                    {sub.assessments_used_this_month} / {sub.assessments_limit}
+                                  </span>
+                                  <Progress
+                                    value={(sub.assessments_used_this_month / sub.assessments_limit) * 100}
+                                    className="h-1.5 w-16"
+                                  />
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-sm text-muted-foreground">
+                                {formatDate(sub.started_at)}
+                              </TableCell>
+                              <TableCell className="text-sm">
+                                {sub.expires_at ? (
+                                  <span className={new Date(sub.expires_at) < new Date() ? 'text-rose-500' : ''}>
+                                    {formatDate(sub.expires_at)}
+                                  </span>
+                                ) : (
+                                  'Never'
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center py-12">
+                            <div className="flex flex-col items-center gap-2">
+                              <Users className="h-10 w-10 text-muted-foreground/40" />
+                              <p className="font-bold">No subscribers</p>
+                              <p className="text-sm text-muted-foreground">
+                                No users have subscribed yet
+                              </p>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </Card>
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        {/* Create Plan Dialog */}
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+          <DialogContent className="max-w-lg rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
+                  <Plus className="h-5 w-5 text-primary" />
+                </div>
+                Create Subscription Plan
+              </DialogTitle>
+              <DialogDescription>
+                Create a new subscription plan for your users.
+              </DialogDescription>
+            </DialogHeader>
+
+            <PlanForm
+              formData={formData}
+              setFormData={setFormData}
+              onFeatureAdd={handleFeatureAdd}
+              onFeatureRemove={handleFeatureRemove}
+            />
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleCreatePlan}
+                disabled={isProcessing || !formData.name.trim()}
+                className="gap-2"
+              >
+                {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                Create Plan
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit Plan Dialog */}
+        <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+          <DialogContent className="max-w-lg rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
+                  <Edit className="h-5 w-5 text-primary" />
+                </div>
+                Edit Plan: {selectedPlan?.name}
+              </DialogTitle>
+              <DialogDescription>
+                Update the plan details and pricing.
+              </DialogDescription>
+            </DialogHeader>
+
+            <PlanForm
+              formData={formData}
+              setFormData={setFormData}
+              onFeatureAdd={handleFeatureAdd}
+              onFeatureRemove={handleFeatureRemove}
+            />
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleUpdatePlan}
+                disabled={isProcessing || !formData.name.trim()}
+                className="gap-2"
+              >
+                {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                Save Changes
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete/Deactivate Dialog */}
+        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+          <AlertDialogContent className="rounded-3xl">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2 text-rose-500">
+                <Trash2 className="h-5 w-5" />
+                Deactivate Plan?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to deactivate <strong>{selectedPlan?.name}</strong>?
+                {selectedPlan && subscriptions.filter(s => s.subscription_plan_id === selectedPlan.id && s.status === 'active').length > 0 && (
+                  <span className="block mt-2 text-amber-500">
+                    ⚠️ This plan has active subscribers. Deactivating it will prevent new signups.
+                  </span>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDeletePlan}
+                className="bg-rose-500 hover:bg-rose-600"
+                disabled={isProcessing}
+              >
+                {isProcessing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                Deactivate
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// PLAN FORM COMPONENT
+// ============================================
+
+interface PlanFormProps {
+  formData: any;
+  setFormData: (data: any) => void;
+  onFeatureAdd: (feature: string) => void;
+  onFeatureRemove: (index: number) => void;
+}
+
+function PlanForm({ formData, setFormData, onFeatureAdd, onFeatureRemove }: PlanFormProps) {
+  const [featureInput, setFeatureInput] = useState('');
+
+  return (
+    <div className="space-y-4 py-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Plan Name *</label>
+          <Input
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            placeholder="e.g. Premium Monthly"
+            className="rounded-xl"
+          />
+        </div>
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Assessments / Month *</label>
+          <Input
+            type="number"
+            value={formData.max_assessments_per_month}
+            onChange={(e) => setFormData({ ...formData, max_assessments_per_month: parseInt(e.target.value) || 0 })}
+            placeholder="10"
+            className="rounded-xl"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-sm font-medium">Description</label>
+        <Input
+          value={formData.description}
+          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+          placeholder="Brief description of the plan"
+          className="rounded-xl"
+        />
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Price *</label>
+          <Input
+            type="number"
+            value={formData.price}
+            onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
+            placeholder="29"
+            className="rounded-xl"
+          />
+        </div>
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Currency</label>
+          <Select
+            value={formData.currency}
+            onValueChange={(value) => setFormData({ ...formData, currency: value })}
+          >
+            <SelectTrigger className="rounded-xl">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="USD">USD</SelectItem>
+              <SelectItem value="EUR">EUR</SelectItem>
+              <SelectItem value="GBP">GBP</SelectItem>
+              <SelectItem value="NGN">NGN</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Interval</label>
+          <Select
+            value={formData.interval}
+            onValueChange={(value) => setFormData({ ...formData, interval: value })}
+          >
+            <SelectTrigger className="rounded-xl">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="monthly">Monthly</SelectItem>
+              <SelectItem value="yearly">Yearly</SelectItem>
+              <SelectItem value="one_time">One-Time</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-sm font-medium">Trial Days</label>
+        <Input
+          type="number"
+          value={formData.trial_days}
+          onChange={(e) => setFormData({ ...formData, trial_days: parseInt(e.target.value) || 0 })}
+          placeholder="7"
+          className="rounded-xl"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-sm font-medium">Features</label>
+        <div className="flex gap-2">
+          <Input
+            value={featureInput}
+            onChange={(e) => setFeatureInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                onFeatureAdd(featureInput);
+                setFeatureInput('');
+              }
+            }}
+            placeholder="Add a feature..."
+            className="flex-1 rounded-xl"
+          />
+          <Button
+            variant="outline"
+            onClick={() => {
+              onFeatureAdd(featureInput);
+              setFeatureInput('');
+            }}
+            className="rounded-xl"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-2 mt-2">
+          {formData.features.map((feature: string, index: number) => (
+            <Badge key={index} variant="secondary" className="gap-1 px-3 py-1.5">
+              {feature}
+              <button
+                type="button"
+                onClick={() => onFeatureRemove(index)}
+                className="hover:text-rose-500"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/20 border border-border/40">
+        <label className="text-sm font-medium">Active</label>
+        <button
+          type="button"
+          onClick={() => setFormData({ ...formData, is_active: !formData.is_active })}
+          className={cn(
+            'relative h-6 w-11 rounded-full transition-colors',
+            formData.is_active ? 'bg-emerald-500' : 'bg-muted'
+          )}
+        >
+          <span
+            className={cn(
+              'absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
+              formData.is_active && 'translate-x-5'
+            )}
+          />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// SKELETON
+// ============================================
+
+function AdminSubscriptionsSkeleton() {
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto max-w-7xl px-4 py-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-64" />
+            <Skeleton className="h-4 w-48" />
+          </div>
+          <Skeleton className="h-10 w-32 rounded-xl" />
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-24 rounded-2xl" />
+          ))}
+        </div>
+        <Skeleton className="h-12 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-2xl" />
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// EXPORT WITH ERROR BOUNDARY
+// ============================================
+
+export default function AdminSubscriptionsPage() {
+  return (
+    <ErrorBoundary
+      variant="hero"
+      showReport={true}
+      onError={(error) => {
+        console.error('Admin subscriptions page error:', error);
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <AdminSubscriptionsContent />
+    </ErrorBoundary>
+  );
+}
