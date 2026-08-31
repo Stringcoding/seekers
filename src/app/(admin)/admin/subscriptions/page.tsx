@@ -208,6 +208,187 @@ const getPlanIcon = (maxAssessments: number) => {
 };
 
 // ============================================
+// PLAN FORM COMPONENT (Reusable)
+// ============================================
+
+interface PlanFormProps {
+  formData: {
+    name: string;
+    description: string;
+    features: string[];
+    max_assessments_per_month: number;
+    max_courses_per_month: number;
+    price: number;
+    currency: string;
+    interval: IntervalType;
+    trial_days: number;
+    is_active: boolean;
+  };
+  setFormData: (data: any) => void;
+  featureInput: string;
+  setFeatureInput: (value: string) => void;
+  onFeatureAdd: () => void;
+  onFeatureRemove: (index: number) => void;
+}
+
+function PlanForm({
+  formData,
+  setFormData,
+  featureInput,
+  setFeatureInput,
+  onFeatureAdd,
+  onFeatureRemove,
+}: PlanFormProps) {
+  return (
+    <div className="space-y-4 py-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Plan Name *</label>
+          <Input
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            placeholder="e.g. Premium Monthly"
+            className="rounded-xl"
+          />
+        </div>
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Assessments / Month *</label>
+          <Input
+            type="number"
+            value={formData.max_assessments_per_month}
+            onChange={(e) => setFormData({ ...formData, max_assessments_per_month: parseInt(e.target.value) || 0 })}
+            placeholder="10"
+            className="rounded-xl"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-sm font-medium">Description</label>
+        <Textarea
+          value={formData.description}
+          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+          placeholder="Brief description of the plan"
+          className="rounded-xl resize-none"
+          rows={2}
+        />
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Price *</label>
+          <Input
+            type="number"
+            value={formData.price}
+            onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
+            placeholder="29"
+            className="rounded-xl"
+          />
+        </div>
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Currency</label>
+          <Select
+            value={formData.currency}
+            onValueChange={(value) => setFormData({ ...formData, currency: value })}
+          >
+            <SelectTrigger className="rounded-xl">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="USD">USD</SelectItem>
+              <SelectItem value="EUR">EUR</SelectItem>
+              <SelectItem value="GBP">GBP</SelectItem>
+              <SelectItem value="NGN">NGN</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Interval</label>
+          <Select
+            value={formData.interval}
+            onValueChange={(value) => setFormData({ ...formData, interval: value as IntervalType })}
+          >
+            <SelectTrigger className="rounded-xl">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="monthly">Monthly</SelectItem>
+              <SelectItem value="yearly">Yearly</SelectItem>
+              <SelectItem value="one_time">One-Time</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-sm font-medium">Trial Days</label>
+        <Input
+          type="number"
+          value={formData.trial_days}
+          onChange={(e) => setFormData({ ...formData, trial_days: parseInt(e.target.value) || 0 })}
+          placeholder="7"
+          className="rounded-xl"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-sm font-medium">Features</label>
+        <div className="flex gap-2">
+          <Input
+            value={featureInput}
+            onChange={(e) => setFeatureInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                onFeatureAdd();
+              }
+            }}
+            placeholder="Add a feature..."
+            className="flex-1 rounded-xl"
+          />
+          <Button variant="outline" onClick={onFeatureAdd} className="rounded-xl">
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-2 mt-2">
+          {formData.features.map((feature: string, index: number) => (
+            <Badge key={index} variant="secondary" className="gap-1 px-3 py-1.5">
+              {feature}
+              <button
+                type="button"
+                onClick={() => onFeatureRemove(index)}
+                className="hover:text-rose-500"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/20 border border-border/40">
+        <label className="text-sm font-medium">Active</label>
+        <button
+          type="button"
+          onClick={() => setFormData({ ...formData, is_active: !formData.is_active })}
+          className={cn(
+            'relative h-6 w-11 rounded-full transition-colors',
+            formData.is_active ? 'bg-emerald-500' : 'bg-muted'
+          )}
+        >
+          <span
+            className={cn(
+              'absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
+              formData.is_active && 'translate-x-5'
+            )}
+          />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
 // MAIN COMPONENT
 // ============================================
 
@@ -226,13 +407,13 @@ function AdminSubscriptionsContent() {
   const [activeTab, setActiveTab] = useState('plans');
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [selectedSubscription, setSelectedSubscription] = useState<Subscription | null>(null);
 
-  // Edit/Create form state
+  // Form state
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -245,7 +426,6 @@ function AdminSubscriptionsContent() {
     trial_days: 7,
     is_active: true,
   });
-
   const [featureInput, setFeatureInput] = useState('');
 
   // ============================================
@@ -373,7 +553,6 @@ function AdminSubscriptionsContent() {
         ? ((totalSubscribers - activeSubscribers) / totalSubscribers) * 100 
         : 0;
       
-      // Calculate total assessments
       const totalAssessmentsUsed = transformedSubscriptions.reduce(
         (sum, s) => sum + (s.assessments_used_this_month || 0), 0
       );
@@ -381,7 +560,6 @@ function AdminSubscriptionsContent() {
         (sum, s) => sum + (s.assessments_limit || 0), 0
       );
 
-      // Calculate monthly revenue from active subscriptions
       const monthlyRevenue = activeSubscribers * 29;
 
       setStats({
@@ -422,6 +600,22 @@ function AdminSubscriptionsContent() {
   // ============================================
   // CRUD HANDLERS
   // ============================================
+
+  const resetForm = () => {
+    setFormData({
+      name: '',
+      description: '',
+      features: [],
+      max_assessments_per_month: 10,
+      max_courses_per_month: 999,
+      price: 29,
+      currency: 'USD',
+      interval: 'monthly',
+      trial_days: 7,
+      is_active: true,
+    });
+    setFeatureInput('');
+  };
 
   const handleCreatePlan = async () => {
     if (!formData.name.trim()) {
@@ -627,23 +821,13 @@ function AdminSubscriptionsContent() {
       trial_days: plan.trial_days || 0,
       is_active: plan.is_active,
     });
+    setFeatureInput('');
     setIsEditDialogOpen(true);
   };
 
-  const resetForm = () => {
-    setFormData({
-      name: '',
-      description: '',
-      features: [],
-      max_assessments_per_month: 10,
-      max_courses_per_month: 999,
-      price: 29,
-      currency: 'USD',
-      interval: 'monthly',
-      trial_days: 7,
-      is_active: true,
-    });
-    setFeatureInput('');
+  const handleCreateClick = () => {
+    resetForm();
+    setIsCreateDialogOpen(true);
   };
 
   const handleFeatureAdd = () => {
@@ -717,13 +901,7 @@ function AdminSubscriptionsContent() {
               </div>
             </div>
           </div>
-          <Button
-            onClick={() => {
-              resetForm();
-              setIsCreateDialogOpen(true);
-            }}
-            className="gap-2 rounded-xl"
-          >
+          <Button onClick={handleCreateClick} className="gap-2 rounded-xl">
             <Plus className="h-4 w-4" />
             Create Plan
           </Button>
@@ -913,14 +1091,7 @@ function AdminSubscriptionsContent() {
                             <p className="text-sm text-muted-foreground">
                               Create your first plan to get started
                             </p>
-                            <Button
-                              variant="outline"
-                              onClick={() => {
-                                resetForm();
-                                setIsCreateDialogOpen(true);
-                              }}
-                              className="mt-2 gap-2"
-                            >
+                            <Button variant="outline" onClick={handleCreateClick} className="mt-2 gap-2">
                               <Plus className="h-4 w-4" />
                               Create Plan
                             </Button>
@@ -1150,197 +1321,81 @@ function AdminSubscriptionsContent() {
           </DialogContent>
         </Dialog>
 
-        {/* Create/Edit Plan Dialog */}
-        <Dialog open={isCreateDialogOpen || isEditDialogOpen} onOpenChange={(open) => {
-          if (!open) {
-            setIsCreateDialogOpen(false);
-            setIsEditDialogOpen(false);
-            resetForm();
-          }
-        }}>
+        {/* ✅ CREATE DIALOG - Separate */}
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
           <DialogContent className="max-w-lg rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-3">
                 <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
-                  {isCreateDialogOpen ? <Plus className="h-5 w-5 text-primary" /> : <Edit className="h-5 w-5 text-primary" />}
+                  <Plus className="h-5 w-5 text-primary" />
                 </div>
-                {isCreateDialogOpen ? 'Create Subscription Plan' : `Edit ${selectedPlan?.name}`}
+                Create Subscription Plan
               </DialogTitle>
               <DialogDescription>
-                {isCreateDialogOpen 
-                  ? 'Create a new subscription plan for your users.'
-                  : 'Update the plan details and pricing.'}
+                Create a new subscription plan for your users.
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-4 py-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Plan Name *</label>
-                  <Input
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g. Premium Monthly"
-                    className="rounded-xl"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Assessments / Month *</label>
-                  <Input
-                    type="number"
-                    value={formData.max_assessments_per_month}
-                    onChange={(e) => setFormData({ ...formData, max_assessments_per_month: parseInt(e.target.value) || 0 })}
-                    placeholder="10"
-                    className="rounded-xl"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Description</label>
-                <Textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Brief description of the plan"
-                  className="rounded-xl resize-none"
-                  rows={2}
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Price *</label>
-                  <Input
-                    type="number"
-                    value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
-                    placeholder="29"
-                    className="rounded-xl"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Currency</label>
-                  <Select
-                    value={formData.currency}
-                    onValueChange={(value) => setFormData({ ...formData, currency: value })}
-                  >
-                    <SelectTrigger className="rounded-xl">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="USD">USD</SelectItem>
-                      <SelectItem value="EUR">EUR</SelectItem>
-                      <SelectItem value="GBP">GBP</SelectItem>
-                      <SelectItem value="NGN">NGN</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Interval</label>
-                  <Select
-                    value={formData.interval}
-                    onValueChange={(value) => setFormData({ ...formData, interval: value as IntervalType })}
-                  >
-                    <SelectTrigger className="rounded-xl">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="monthly">Monthly</SelectItem>
-                      <SelectItem value="yearly">Yearly</SelectItem>
-                      <SelectItem value="one_time">One-Time</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Trial Days</label>
-                <Input
-                  type="number"
-                  value={formData.trial_days}
-                  onChange={(e) => setFormData({ ...formData, trial_days: parseInt(e.target.value) || 0 })}
-                  placeholder="7"
-                  className="rounded-xl"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Features</label>
-                <div className="flex gap-2">
-                  <Input
-                    value={featureInput}
-                    onChange={(e) => setFeatureInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleFeatureAdd();
-                      }
-                    }}
-                    placeholder="Add a feature..."
-                    className="flex-1 rounded-xl"
-                  />
-                  <Button
-                    variant="outline"
-                    onClick={handleFeatureAdd}
-                    className="rounded-xl"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {formData.features.map((feature: string, index: number) => (
-                    <Badge key={index} variant="secondary" className="gap-1 px-3 py-1.5">
-                      {feature}
-                      <button
-                        type="button"
-                        onClick={() => handleFeatureRemove(index)}
-                        className="hover:text-rose-500"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/20 border border-border/40">
-                <label className="text-sm font-medium">Active</label>
-                <button
-                  type="button"
-                  onClick={() => setFormData({ ...formData, is_active: !formData.is_active })}
-                  className={cn(
-                    'relative h-6 w-11 rounded-full transition-colors',
-                    formData.is_active ? 'bg-emerald-500' : 'bg-muted'
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
-                      formData.is_active && 'translate-x-5'
-                    )}
-                  />
-                </button>
-              </div>
-            </div>
+            <PlanForm
+              formData={formData}
+              setFormData={setFormData}
+              featureInput={featureInput}
+              setFeatureInput={setFeatureInput}
+              onFeatureAdd={handleFeatureAdd}
+              onFeatureRemove={handleFeatureRemove}
+            />
 
             <DialogFooter>
-              <Button 
-                variant="outline" 
-                onClick={() => {
-                  setIsCreateDialogOpen(false);
-                  setIsEditDialogOpen(false);
-                  resetForm();
-                }}
-              >
+              <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
                 Cancel
               </Button>
               <Button
-                onClick={isCreateDialogOpen ? handleCreatePlan : handleUpdatePlan}
+                onClick={handleCreatePlan}
+                disabled={isProcessing || !formData.name.trim()}
+                className="gap-2"
+              >
+                {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                Create Plan
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* ✅ EDIT DIALOG - Separate */}
+        <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+          <DialogContent className="max-w-lg rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-primary/10 border border-primary/20">
+                  <Edit className="h-5 w-5 text-primary" />
+                </div>
+                Edit Plan: {selectedPlan?.name}
+              </DialogTitle>
+              <DialogDescription>
+                Update the plan details and pricing.
+              </DialogDescription>
+            </DialogHeader>
+
+            <PlanForm
+              formData={formData}
+              setFormData={setFormData}
+              featureInput={featureInput}
+              setFeatureInput={setFeatureInput}
+              onFeatureAdd={handleFeatureAdd}
+              onFeatureRemove={handleFeatureRemove}
+            />
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleUpdatePlan}
                 disabled={isProcessing || !formData.name.trim()}
                 className="gap-2"
               >
                 {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                {isCreateDialogOpen ? 'Create Plan' : 'Save Changes'}
+                Save Changes
               </Button>
             </DialogFooter>
           </DialogContent>
