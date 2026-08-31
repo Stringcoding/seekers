@@ -1922,229 +1922,155 @@ function AdminSubscriptionsContent() {
               PLANS TAB
           ======================================== */}
 
-          <TabsContent
-            value="plans"
-            className="mt-5 sm:mt-6"
-          >
-            <Card className="overflow-hidden rounded-2xl border-border/40 bg-card/60 backdrop-blur-xl">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>
-                        Plan
-                      </TableHead>
+        
+<TabsContent
+  value="plans"
+  className="mt-5 sm:mt-6"
+>
+  <Card className="overflow-hidden rounded-2xl border-border/40 bg-card/60 backdrop-blur-xl">
+    <div className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Plan</TableHead>
+            <TableHead>Assessments</TableHead>
+            <TableHead>Price</TableHead>
+            <TableHead className="text-center">Subscribers</TableHead>
+            <TableHead className="text-center">Status</TableHead>
+            <TableHead>Created</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
 
-                      <TableHead>
-                        Assessments
-                      </TableHead>
+        <TableBody>
+          {plans.length > 0 ? (
+            plans.map((plan) => (
+              <TableRow key={plan.id}>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/30">
+                      {getPlanIcon(plan.max_assessments_per_month)}
+                    </div>
 
-                      <TableHead>
-                        Price
-                      </TableHead>
+                    <div className="min-w-0">
+                      <p className="font-bold">{plan.name}</p>
+                      <p className="line-clamp-1 text-xs text-muted-foreground">
+                        {plan.description || 'No description'}
+                      </p>
+                    </div>
+                  </div>
+                </TableCell>
 
-                      <TableHead className="text-center">
-                        Subscribers
-                      </TableHead>
+                <TableCell>
+                  <span className="font-medium">
+                    {plan.max_assessments_per_month} / mo
+                  </span>
+                </TableCell>
 
-                      <TableHead className="text-center">
-                        Status
-                      </TableHead>
+                <TableCell>
+                  <span className="font-bold">
+                    {formatCurrency(plan.price, plan.currency)}
+                  </span>
+                  <span className="ml-1 text-xs text-muted-foreground">
+                    / {plan.interval}
+                  </span>
 
-                      <TableHead>
-                        Created
-                      </TableHead>
+                  {/* Interval Badge */}
+                  {getIntervalBadge(plan.interval) && (
+                    <Badge className={cn(
+                      'ml-1.5 text-[9px] px-1.5 py-0 font-bold',
+                      plan.interval === 'yearly' ? 'bg-purple-500/10 text-purple-500 border-purple-500/20' :
+                      plan.interval === 'biannual' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
+                      plan.interval === 'quarterly' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
+                      'bg-rose-500/10 text-rose-500 border-rose-500/20'
+                    )}>
+                      {getIntervalBadge(plan.interval)}
+                    </Badge>
+                  )}
+                </TableCell>
 
-                      <TableHead className="text-right">
-                        Actions
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
+                <TableCell className="text-center">
+                  <Badge variant="outline" className="font-medium">
+                    {plan.subscriber_count}
+                  </Badge>
+                </TableCell>
 
-                  <TableBody>
-                    {plans.length > 0 ? (
-                      plans.map((plan) => (
-                        <TableRow
-                          key={plan.id}
-                        >
-                          <TableCell>
-                            <div className="flex items-center gap-3">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/30">
-                                {getPlanIcon(
-                                  plan.max_assessments_per_month
-                                )}
-                              </div>
+                <TableCell className="text-center">
+                  {plan.is_active ? (
+                    <Badge className="border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
+                      <CheckCircle2 className="mr-1 h-3 w-3" />
+                      Active
+                    </Badge>
+                  ) : (
+                    <Badge className="border-rose-500/20 bg-rose-500/10 text-rose-500">
+                      <XCircle className="mr-1 h-3 w-3" />
+                      Inactive
+                    </Badge>
+                  )}
+                </TableCell>
 
-                              <div className="min-w-0">
-                                <p className="font-bold">
-                                  {plan.name}
-                                </p>
+                <TableCell className="text-sm text-muted-foreground">
+                  {formatDate(plan.created_at)}
+                </TableCell>
 
-                                <p className="line-clamp-1 text-xs text-muted-foreground">
-                                  {plan.description ||
-                                    'No description'}
-                                </p>
-                              </div>
-                            </div>
-                          </TableCell>
+                {/* ✅ FIXED: Native Action Buttons instead of Dropdown */}
+                <TableCell className="text-right">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleEditClick(plan)}
+                      className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium hover:bg-primary/10 hover:text-primary"
+                    >
+                      <Edit className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
 
-                          <TableCell>
-                            <span className="font-medium">
-                              {
-                                plan.max_assessments_per_month
-                              }{' '}
-                              / mo
-                            </span>
-                          </TableCell>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedPlan(plan);
+                        setIsDeleteDialogOpen(true);
+                      }}
+                      className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Deactivate
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))
+          ) : (
+            <TableRow>
+              <TableCell colSpan={7} className="py-12 text-center">
+                <div className="flex flex-col items-center gap-2">
+                  <Crown className="h-10 w-10 text-muted-foreground/40" />
 
-                          <TableCell>
-                            <span className="font-bold">
-                              {formatCurrency(
-                                plan.price,
-                                plan.currency
-                              )}
-                            </span>
+                  <p className="font-bold">No subscription plans</p>
 
-                            <span className="ml-1 text-xs text-muted-foreground">
-                              /{' '}
-                              {
-                                plan.interval
-                              }
-                            </span>
+                  <p className="text-sm text-muted-foreground">
+                    Create your first plan to get started
+                  </p>
 
-                            {/* Interval Badge */}
-                            {getIntervalBadge(plan.interval) && (
-                              <Badge className={cn(
-                                'ml-1.5 text-[9px] px-1.5 py-0 font-bold',
-                                plan.interval === 'yearly' ? 'bg-purple-500/10 text-purple-500 border-purple-500/20' :
-                                plan.interval === 'biannual' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
-                                plan.interval === 'quarterly' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
-                                'bg-rose-500/10 text-rose-500 border-rose-500/20'
-                              )}>
-                                {getIntervalBadge(plan.interval)}
-                              </Badge>
-                            )}
-                          </TableCell>
-
-                          <TableCell className="text-center">
-                            <Badge
-                              variant="outline"
-                              className="font-medium"
-                            >
-                              {
-                                plan.subscriber_count
-                              }
-                            </Badge>
-                          </TableCell>
-
-                          <TableCell className="text-center">
-                            {plan.is_active ? (
-                              <Badge className="border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
-                                <CheckCircle2 className="mr-1 h-3 w-3" />
-                                Active
-                              </Badge>
-                            ) : (
-                              <Badge className="border-rose-500/20 bg-rose-500/10 text-rose-500">
-                                <XCircle className="mr-1 h-3 w-3" />
-                                Inactive
-                              </Badge>
-                            )}
-                          </TableCell>
-
-                          <TableCell className="text-sm text-muted-foreground">
-                            {formatDate(
-                              plan.created_at
-                            )}
-                          </TableCell>
-
-                          <TableCell className="text-right">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger
-                                asChild
-                              >
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                >
-                                  <MoreVertical className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-
-                              <DropdownMenuContent
-                                align="end"
-                                className="rounded-xl"
-                              >
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    handleEditClick(
-                                      plan
-                                    )
-                                  }
-                                  className="cursor-pointer gap-2"
-                                >
-                                  <Edit className="h-4 w-4" />
-                                  Edit
-                                </DropdownMenuItem>
-
-                                <DropdownMenuSeparator />
-
-                                <DropdownMenuItem
-                                  onClick={() => {
-                                    setSelectedPlan(
-                                      plan
-                                    );
-                                    setIsDeleteDialogOpen(
-                                      true
-                                    );
-                                  }}
-                                  className="cursor-pointer gap-2 text-rose-500 focus:text-rose-500"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                  Deactivate
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell
-                          colSpan={7}
-                          className="py-12 text-center"
-                        >
-                          <div className="flex flex-col items-center gap-2">
-                            <Crown className="h-10 w-10 text-muted-foreground/40" />
-
-                            <p className="font-bold">
-                              No subscription plans
-                            </p>
-
-                            <p className="text-sm text-muted-foreground">
-                              Create your first plan
-                              to get started
-                            </p>
-
-                            <Button
-                              variant="outline"
-                              onClick={
-                                handleCreateClick
-                              }
-                              className="mt-2 gap-2 rounded-xl"
-                            >
-                              <Plus className="h-4 w-4" />
-                              Create Plan
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </Card>
-          </TabsContent>
+                  <Button
+                    variant="outline"
+                    onClick={handleCreateClick}
+                    className="mt-2 gap-2 rounded-xl"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Create Plan
+                  </Button>
+                </div>
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  </Card>
+</TabsContent>
 
           {/* ========================================
               SUBSCRIBERS TAB
