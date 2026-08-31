@@ -1,3 +1,4 @@
+
 // src/app/api/academy/start-assessment/route.ts
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -13,6 +14,7 @@ function shuffle<T>(items: T[]): T[] {
 
   for (let i = array.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
+
     [array[i], array[j]] = [array[j], array[i]];
   }
 
@@ -38,8 +40,12 @@ export async function POST(request: NextRequest) {
 
     if (sessionError) {
       console.error('Start assessment session error:', sessionError);
+
       return NextResponse.json(
-        { success: false, error: 'Unable to verify your session.' },
+        {
+          success: false,
+          error: 'Unable to verify your session.',
+        },
         { status: 401 }
       );
     }
@@ -48,7 +54,10 @@ export async function POST(request: NextRequest) {
 
     if (!user) {
       return NextResponse.json(
-        { success: false, error: 'Unauthorized' },
+        {
+          success: false,
+          error: 'Unauthorized',
+        },
         { status: 401 }
       );
     }
@@ -57,13 +66,18 @@ export async function POST(request: NextRequest) {
     // REQUEST BODY
     // ========================================================
 
-    let body: { exam_id?: string };
+    let body: {
+      exam_id?: string;
+    };
 
     try {
       body = await request.json();
     } catch {
       return NextResponse.json(
-        { success: false, error: 'Invalid request body.' },
+        {
+          success: false,
+          error: 'Invalid request body.',
+        },
         { status: 400 }
       );
     }
@@ -72,7 +86,10 @@ export async function POST(request: NextRequest) {
 
     if (!examId) {
       return NextResponse.json(
-        { success: false, error: 'Missing exam_id.' },
+        {
+          success: false,
+          error: 'Missing exam_id.',
+        },
         { status: 400 }
       );
     }
@@ -95,7 +112,9 @@ export async function POST(request: NextRequest) {
         randomize_questions,
         randomize_options,
         assessment_type,
-        status
+        status,
+        is_paid,
+        price
       `)
       .eq('id', examId)
       .eq('status', 'published')
@@ -103,89 +122,172 @@ export async function POST(request: NextRequest) {
 
     if (examError) {
       console.error('Error fetching exam:', examError);
+
       return NextResponse.json(
-        { success: false, error: 'Failed to load assessment.' },
+        {
+          success: false,
+          error: 'Failed to load assessment.',
+        },
         { status: 500 }
       );
     }
 
     if (!exam) {
       return NextResponse.json(
-        { success: false, error: 'Exam not found or not published.' },
+        {
+          success: false,
+          error: 'Exam not found or not published.',
+        },
         { status: 404 }
       );
     }
 
     // ========================================================
+    // DETERMINE WHETHER ASSESSMENT IS FREE
+    // ========================================================
+
+    const price = Number(exam.price ?? 0);
+
+    const isFreeAssessment =
+      exam.is_paid !== true || price <= 0;
+
+    const isPaidAssessment = !isFreeAssessment;
+
+    console.log('[START ASSESSMENT]', {
+      examId,
+      userId: user.id,
+      title: exam.title,
+      isPaid: exam.is_paid,
+      price,
+      isFreeAssessment,
+      isPaidAssessment,
+    });
+
+    // ========================================================
     // CHECK ENTITLEMENT
+    //
+    // IMPORTANT:
+    // FREE assessments DO NOT require an entitlement.
+    // PAID assessments MUST have an active entitlement.
     // ========================================================
 
-    const { data: entitlement, error: entitlementError } = await supabaseAdmin
-      .from('academy_entitlements')
-      .select(`
-        id,
-        user_id,
-        resource_type,
-        resource_id,
-        is_active,
-        included_attempts,
-        used_attempts,
-        expires_at
-      `)
-      .eq('user_id', user.id)
-      .eq('resource_type', 'exam')
-      .eq('resource_id', examId)
-      .eq('is_active', true)
-      .maybeSingle();
+    let entitlement: {
+      id: string;
+      user_id: string;
+      resource_type: string;
+      resource_id: string;
+      is_active: boolean;
+      included_attempts: number | null;
+      used_attempts: number | null;
+      expires_at: string | null;
+    } | null = null;
 
-    if (entitlementError) {
-      console.error('Error fetching entitlement:', entitlementError);
-      return NextResponse.json(
-        { success: false, error: 'Unable to verify assessment access.' },
-        { status: 500 }
+    if (isPaidAssessment) {
+      const {
+        data: paidEntitlement,
+        error: entitlementError,
+      } = await supabaseAdmin
+        .from('academy_entitlements')
+        .select(`
+          id,
+          user_id,
+          resource_type,
+          resource_id,
+          is_active,
+          included_attempts,
+          used_attempts,
+          expires_at
+        `)
+        .eq('user_id', user.id)
+        .eq('resource_type', 'exam')
+        .eq('resource_id', examId)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (entitlementError) {
+        console.error(
+          'Error fetching entitlement:',
+          entitlementError
+        );
+
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Unable to verify assessment access.',
+          },
+          { status: 500 }
+        );
+      }
+
+      entitlement = paidEntitlement;
+
+      // ------------------------------------------------------
+      // PAID ASSESSMENT REQUIRES ENTITLEMENT
+      // ------------------------------------------------------
+
+      if (!entitlement) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'You do not have access to this assessment.',
+          },
+          { status: 403 }
+        );
+      }
+
+      // ------------------------------------------------------
+      // ENTITLEMENT EXPIRATION
+      // ------------------------------------------------------
+
+      if (
+        entitlement.expires_at &&
+        new Date(entitlement.expires_at).getTime() <= Date.now()
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              'Your access to this assessment has expired.',
+          },
+          { status: 403 }
+        );
+      }
+
+      // ------------------------------------------------------
+      // ENTITLEMENT ATTEMPT LIMIT
+      // ------------------------------------------------------
+
+      const includedAttempts = Number(
+        entitlement.included_attempts ?? 0
       );
-    }
 
-    if (!entitlement) {
-      return NextResponse.json(
-        { success: false, error: 'You do not have access to this assessment.' },
-        { status: 403 }
+      const usedAttempts = Number(
+        entitlement.used_attempts ?? 0
       );
-    }
 
-    // ========================================================
-    // ENTITLEMENT EXPIRATION
-    // ========================================================
-
-    if (
-      entitlement.expires_at &&
-      new Date(entitlement.expires_at).getTime() <= Date.now()
-    ) {
-      return NextResponse.json(
-        { success: false, error: 'Your access to this assessment has expired.' },
-        { status: 403 }
-      );
-    }
-
-    // ========================================================
-    // CHECK MAX ATTEMPTS
-    // ========================================================
-
-    const includedAttempts = Number(entitlement.included_attempts ?? 0);
-    const usedAttempts = Number(entitlement.used_attempts ?? 0);
-
-    if (includedAttempts > 0 && usedAttempts >= includedAttempts) {
-      return NextResponse.json(
-        { success: false, error: 'You have used all attempts for this assessment.' },
-        { status: 403 }
-      );
+      if (
+        includedAttempts > 0 &&
+        usedAttempts >= includedAttempts
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              'You have used all attempts for this assessment.',
+          },
+          { status: 403 }
+        );
+      }
     }
 
     // ========================================================
     // GET EXISTING ATTEMPTS
     // ========================================================
 
-    const { data: existingAttempts, error: attemptsError } = await supabaseAdmin
+    const {
+      data: existingAttempts,
+      error: attemptsError,
+    } = await supabaseAdmin
       .from('academy_exam_attempts')
       .select(`
         id,
@@ -197,12 +299,22 @@ export async function POST(request: NextRequest) {
       `)
       .eq('user_id', user.id)
       .eq('exam_id', examId)
-      .order('attempt_number', { ascending: false });
+      .order('attempt_number', {
+        ascending: false,
+      });
 
     if (attemptsError) {
-      console.error('Error fetching existing attempts:', attemptsError);
+      console.error(
+        'Error fetching existing attempts:',
+        attemptsError
+      );
+
       return NextResponse.json(
-        { success: false, error: 'Unable to check your existing attempts.' },
+        {
+          success: false,
+          error:
+            'Unable to check your existing attempts.',
+        },
         { status: 500 }
       );
     }
@@ -216,9 +328,14 @@ export async function POST(request: NextRequest) {
     );
 
     if (activeAttempt) {
-      const expiresAt = new Date(activeAttempt.expires_at);
+      const expiresAt = new Date(
+        activeAttempt.expires_at
+      );
 
-      // Active and still valid → RESUME
+      // ------------------------------------------------------
+      // ACTIVE AND STILL VALID → RESUME
+      // ------------------------------------------------------
+
       if (expiresAt.getTime() > Date.now()) {
         return NextResponse.json({
           success: true,
@@ -230,10 +347,15 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      // Active but expired → mark expired
+      // ------------------------------------------------------
+      // ACTIVE BUT EXPIRED → MARK EXPIRED
+      // ------------------------------------------------------
+
       await supabaseAdmin
         .from('academy_exam_attempts')
-        .update({ status: 'expired' })
+        .update({
+          status: 'expired',
+        })
         .eq('id', activeAttempt.id)
         .eq('status', 'in_progress');
     }
@@ -242,27 +364,40 @@ export async function POST(request: NextRequest) {
     // CHECK EXAM MAX ATTEMPTS
     // ========================================================
 
-    const completedAttemptCount = (existingAttempts || []).filter(
+    const completedAttemptCount = (
+      existingAttempts || []
+    ).filter(
       (attempt) =>
         attempt.status === 'submitted' ||
         attempt.status === 'graded' ||
         attempt.status === 'expired'
     ).length;
 
-    if (exam.max_attempts > 0 && completedAttemptCount >= exam.max_attempts) {
+    if (
+      exam.max_attempts > 0 &&
+      completedAttemptCount >= exam.max_attempts
+    ) {
       return NextResponse.json(
-        { success: false, error: 'You have reached the maximum number of attempts for this assessment.' },
+        {
+          success: false,
+          error:
+            'You have reached the maximum number of attempts for this assessment.',
+        },
         { status: 403 }
       );
     }
 
     // ========================================================
-    // ✅ GET QUESTIONS FOR THIS EXAM (UPDATED)
+    // GET QUESTIONS FOR THIS EXAM
     // ========================================================
 
-    const requestedQuestionCount = Number(exam.question_count) || 10;
+    const requestedQuestionCount =
+      Number(exam.question_count) || 10;
 
-    const { data: questionBank, error: questionsError } = await supabaseAdmin
+    const {
+      data: questionBank,
+      error: questionsError,
+    } = await supabaseAdmin
       .from('academy_exam_questions')
       .select(`
         id,
@@ -280,20 +415,35 @@ export async function POST(request: NextRequest) {
           display_order
         )
       `)
-      .eq('exam_id', examId)  // ✅ Uses exam_id (correct)
+      .eq('exam_id', examId)
       .eq('status', 'published');
 
     if (questionsError) {
-      console.error('Error fetching exam questions:', questionsError);
+      console.error(
+        'Error fetching exam questions:',
+        questionsError
+      );
+
       return NextResponse.json(
-        { success: false, error: 'Failed to load assessment questions.' },
+        {
+          success: false,
+          error:
+            'Failed to load assessment questions.',
+        },
         { status: 500 }
       );
     }
 
-    if (!questionBank || questionBank.length === 0) {
+    if (
+      !questionBank ||
+      questionBank.length === 0
+    ) {
       return NextResponse.json(
-        { success: false, error: 'No published questions are available for this assessment.' },
+        {
+          success: false,
+          error:
+            'No published questions are available for this assessment.',
+        },
         { status: 404 }
       );
     }
@@ -305,17 +455,26 @@ export async function POST(request: NextRequest) {
     let selectedQuestions = [...questionBank];
 
     if (exam.randomize_questions) {
-      selectedQuestions = shuffle(selectedQuestions);
+      selectedQuestions = shuffle(
+        selectedQuestions
+      );
     }
 
     selectedQuestions = selectedQuestions.slice(
       0,
-      Math.min(requestedQuestionCount, selectedQuestions.length)
+      Math.min(
+        requestedQuestionCount,
+        selectedQuestions.length
+      )
     );
 
     if (selectedQuestions.length === 0) {
       return NextResponse.json(
-        { success: false, error: 'Unable to select questions for this assessment.' },
+        {
+          success: false,
+          error:
+            'Unable to select questions for this assessment.',
+        },
         { status: 404 }
       );
     }
@@ -324,39 +483,58 @@ export async function POST(request: NextRequest) {
     // RANDOMIZE OPTIONS
     // ========================================================
 
-    const questionsForAttempt = selectedQuestions.map((question: any) => {
-      let options = [...(question.academy_question_options || [])];
+    const questionsForAttempt =
+      selectedQuestions.map((question: any) => {
+        let options = [
+          ...(question.academy_question_options || []),
+        ];
 
-      if (exam.randomize_options) {
-        options = shuffle(options);
-      }
+        if (exam.randomize_options) {
+          options = shuffle(options);
+        }
 
-      return {
-        ...question,
-        academy_question_options: options,
-      };
-    });
+        return {
+          ...question,
+          academy_question_options: options,
+        };
+      });
 
     // ========================================================
     // DETERMINE ATTEMPT NUMBER
     // ========================================================
 
-    const highestAttemptNumber = (existingAttempts || []).reduce(
-      (highest, attempt) => Math.max(highest, Number(attempt.attempt_number || 0)),
+    const highestAttemptNumber = (
+      existingAttempts || []
+    ).reduce(
+      (highest, attempt) =>
+        Math.max(
+          highest,
+          Number(attempt.attempt_number || 0)
+        ),
       0
     );
 
-    const attemptNumber = highestAttemptNumber + 1;
+    const attemptNumber =
+      highestAttemptNumber + 1;
 
     // ========================================================
     // CREATE ATTEMPT
     // ========================================================
 
-    const durationMinutes = Number(exam.duration_minutes) || 60;
-    const startedAt = new Date();
-    const expiresAt = new Date(startedAt.getTime() + durationMinutes * 60 * 1000);
+    const durationMinutes =
+      Number(exam.duration_minutes) || 60;
 
-    const { data: attempt, error: attemptError } = await supabaseAdmin
+    const startedAt = new Date();
+
+    const expiresAt = new Date(
+      startedAt.getTime() +
+        durationMinutes * 60 * 1000
+    );
+
+    const {
+      data: attempt,
+      error: attemptError,
+    } = await supabaseAdmin
       .from('academy_exam_attempts')
       .insert({
         user_id: user.id,
@@ -379,9 +557,17 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (attemptError || !attempt) {
-      console.error('Error creating attempt:', attemptError);
+      console.error(
+        'Error creating attempt:',
+        attemptError
+      );
+
       return NextResponse.json(
-        { success: false, error: 'Failed to create assessment attempt.' },
+        {
+          success: false,
+          error:
+            'Failed to create assessment attempt.',
+        },
         { status: 500 }
       );
     }
@@ -390,52 +576,78 @@ export async function POST(request: NextRequest) {
     // SAVE ATTEMPT QUESTIONS
     // ========================================================
 
-    const attemptQuestions = questionsForAttempt.map((question: any, index: number) => ({
-      attempt_id: attempt.id,
-      question_id: question.id,
-      display_order: index + 1,
-      points: question.points ?? 1,
-    }));
+    const attemptQuestions =
+      questionsForAttempt.map(
+        (question: any, index: number) => ({
+          attempt_id: attempt.id,
+          question_id: question.id,
+          display_order: index + 1,
+          points: question.points ?? 1,
+        })
+      );
 
-    const { error: insertQuestionsError } = await supabaseAdmin
+    const {
+      error: insertQuestionsError,
+    } = await supabaseAdmin
       .from('academy_attempt_questions')
       .insert(attemptQuestions);
 
     if (insertQuestionsError) {
-      console.error('Error saving attempt questions:', insertQuestionsError);
+      console.error(
+        'Error saving attempt questions:',
+        insertQuestionsError
+      );
 
-      // Cleanup the orphaned attempt.
+      // Cleanup orphaned attempt.
       await supabaseAdmin
         .from('academy_exam_attempts')
         .delete()
         .eq('id', attempt.id);
 
       return NextResponse.json(
-        { success: false, error: 'Failed to prepare assessment questions.' },
+        {
+          success: false,
+          error:
+            'Failed to prepare assessment questions.',
+        },
         { status: 500 }
       );
     }
 
     // ========================================================
     // UPDATE ENTITLEMENT USAGE
+    //
+    // IMPORTANT:
+    // FREE ASSESSMENTS HAVE NO ENTITLEMENT.
+    // Therefore we only update entitlement usage
+    // for PAID assessments.
     // ========================================================
 
-    const { data: latestEntitlement, error: latestEntitlementError } = await supabaseAdmin
-      .from('academy_entitlements')
-      .select('id, used_attempts, included_attempts')
-      .eq('id', entitlement.id)
-      .maybeSingle();
+    if (
+      isPaidAssessment &&
+      entitlement
+    ) {
+      const {
+        data: latestEntitlement,
+        error: latestEntitlementError,
+      } = await supabaseAdmin
+        .from('academy_entitlements')
+        .select(
+          'id, used_attempts, included_attempts'
+        )
+        .eq('id', entitlement.id)
+        .maybeSingle();
 
-    if (latestEntitlementError) {
-      console.error('Error refreshing entitlement:', latestEntitlementError);
-    }
+      if (latestEntitlementError) {
+        console.error(
+          'Error refreshing entitlement:',
+          latestEntitlementError
+        );
+      }
 
-    if (latestEntitlement) {
-      const latestUsedAttempts = Number(latestEntitlement.used_attempts ?? 0);
-      const latestIncludedAttempts = Number(latestEntitlement.included_attempts ?? 0);
-
-      if (latestIncludedAttempts > 0 && latestUsedAttempts >= latestIncludedAttempts) {
-        // Access was consumed concurrently. Roll back this attempt.
+      if (!latestEntitlement) {
+        // Entitlement disappeared between the
+        // initial access check and attempt creation.
         await supabaseAdmin
           .from('academy_attempt_questions')
           .delete()
@@ -447,24 +659,34 @@ export async function POST(request: NextRequest) {
           .eq('id', attempt.id);
 
         return NextResponse.json(
-          { success: false, error: 'You have used all attempts for this assessment.' },
+          {
+            success: false,
+            error:
+              'Your assessment access could not be verified.',
+          },
           { status: 403 }
         );
       }
 
-      const { error: updateEntitlementError } = await supabaseAdmin
-        .from('academy_entitlements')
-        .update({
-          used_attempts: latestUsedAttempts + 1,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', entitlement.id)
-        .eq('used_attempts', latestUsedAttempts);
+      const latestUsedAttempts =
+        Number(
+          latestEntitlement.used_attempts ?? 0
+        );
 
-      if (updateEntitlementError) {
-        console.error('Error updating entitlement usage:', updateEntitlementError);
+      const latestIncludedAttempts =
+        Number(
+          latestEntitlement.included_attempts ?? 0
+        );
 
-        // Roll back if entitlement usage cannot be recorded.
+      // ------------------------------------------------------
+      // CONCURRENT ATTEMPT PROTECTION
+      // ------------------------------------------------------
+
+      if (
+        latestIncludedAttempts > 0 &&
+        latestUsedAttempts >=
+          latestIncludedAttempts
+      ) {
         await supabaseAdmin
           .from('academy_attempt_questions')
           .delete()
@@ -476,7 +698,65 @@ export async function POST(request: NextRequest) {
           .eq('id', attempt.id);
 
         return NextResponse.json(
-          { success: false, error: 'Failed to reserve your assessment attempt.' },
+          {
+            success: false,
+            error:
+              'You have used all attempts for this assessment.',
+          },
+          { status: 403 }
+        );
+      }
+
+      // ------------------------------------------------------
+      // RESERVE ENTITLEMENT ATTEMPT
+      // ------------------------------------------------------
+
+      const {
+        data: updatedEntitlement,
+        error:
+          updateEntitlementError,
+      } = await supabaseAdmin
+        .from('academy_entitlements')
+        .update({
+          used_attempts:
+            latestUsedAttempts + 1,
+          updated_at:
+            new Date().toISOString(),
+        })
+        .eq('id', entitlement.id)
+        .eq(
+          'used_attempts',
+          latestUsedAttempts
+        )
+        .select('id')
+        .maybeSingle();
+
+      if (
+        updateEntitlementError ||
+        !updatedEntitlement
+      ) {
+        console.error(
+          'Error updating entitlement usage:',
+          updateEntitlementError
+        );
+
+        // Roll back the attempt.
+        await supabaseAdmin
+          .from('academy_attempt_questions')
+          .delete()
+          .eq('attempt_id', attempt.id);
+
+        await supabaseAdmin
+          .from('academy_exam_attempts')
+          .delete()
+          .eq('id', attempt.id);
+
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              'Failed to reserve your assessment attempt. Please try again.',
+          },
           { status: 500 }
         );
       }
@@ -486,17 +766,28 @@ export async function POST(request: NextRequest) {
     // FORMAT RESPONSE
     // ========================================================
 
-    const formattedQuestions = questionsForAttempt.map((question: any) => ({
-      id: question.id,
-      question_text: question.question_text,
-      question_type: question.question_type,
-      difficulty: question.difficulty,
-      points: question.points,
-      explanation: question.explanation,
-      image_url: question.image_url,
-      video_url: question.video_url,
-      options: question.academy_question_options || [],
-    }));
+    const formattedQuestions =
+      questionsForAttempt.map(
+        (question: any) => ({
+          id: question.id,
+          question_text:
+            question.question_text,
+          question_type:
+            question.question_type,
+          difficulty:
+            question.difficulty,
+          points: question.points,
+          explanation:
+            question.explanation,
+          image_url:
+            question.image_url,
+          video_url:
+            question.video_url,
+          options:
+            question.academy_question_options ||
+            [],
+        })
+      );
 
     // ========================================================
     // RESPONSE
@@ -508,19 +799,30 @@ export async function POST(request: NextRequest) {
       expires_at: attempt.expires_at,
       started_at: attempt.started_at,
       duration_minutes: durationMinutes,
-      total_questions: formattedQuestions.length,
+      total_questions:
+        formattedQuestions.length,
       questions: formattedQuestions,
       is_resume: false,
+      is_free: isFreeAssessment,
     });
-
   } catch (error: unknown) {
-    console.error('Start assessment error:', error);
+    console.error(
+      'Start assessment error:',
+      error
+    );
 
-    const message = error instanceof Error ? error.message : 'Failed to start assessment.';
+    const message =
+      error instanceof Error
+        ? error.message
+        : 'Failed to start assessment.';
 
     return NextResponse.json(
-      { success: false, error: message },
+      {
+        success: false,
+        error: message,
+      },
       { status: 500 }
     );
   }
 }
+
