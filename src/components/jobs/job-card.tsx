@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Bookmark,
   BookmarkCheck,
@@ -21,6 +22,7 @@ import {
   Sparkles,
   Zap,
   Clock3,
+  Loader2,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -28,11 +30,20 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
 
 import { useCountry } from '@/providers/country-provider';
+import { useAuth } from '@/providers/auth-provider';
+import { useToast } from '@/providers/toast-provider';
+import { createClient } from '@/lib/supabase/client';
 
 import {
   isJobEligibleForCountry,
   getJobEligibilityBadges,
 } from '@/lib/utils/country';
+
+// ============================================================
+// SUPABASE CLIENT
+// ============================================================
+
+const supabase = createClient();
 
 // ============================================================
 // TYPES
@@ -501,16 +512,21 @@ export const JobCard = ({
   showSave = true,
   showEligibility = true,
 }: JobCardProps) => {
+  const router = useRouter();
   const {
     selectedCountry,
     isWorldwide: userIsWorldwide,
   } = useCountry();
+
+  const { user } = useAuth();
+  const { addSuccess, addError } = useToast();
 
   const [isSaved, setIsSaved] = useState(
     job.saved || false,
   );
 
   const [isSharing, setIsSharing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // ============================================================
   // SYNC SAVED STATE
@@ -546,21 +562,78 @@ export const JobCard = ({
   );
 
   // ============================================================
-  // SAVE
+  // SAVE - ✅ FIXED: Now persists to database
   // ============================================================
 
-  const handleSave = (
+  const handleSave = useCallback(async (
     event: React.MouseEvent,
   ) => {
     event.preventDefault();
     event.stopPropagation();
 
+    // Require user to be logged in
+    if (!user) {
+      addError('Please sign in to save jobs');
+      router.push('/sign-in');
+      return;
+    }
+
+    if (isSaving) return;
+
     const nextState = !isSaved;
+    setIsSaving(true);
 
-    setIsSaved(nextState);
+    try {
+      if (nextState) {
+        // ✅ Save job
+        const { error } = await supabase
+          .from('saved_jobs')
+          .insert({
+            user_id: user.id,
+            job_id: job.id,
+            created_at: new Date().toISOString(),
+          });
 
-    onSave?.(nextState);
-  };
+        if (error) {
+          // If duplicate, it's already saved
+          if (error.code === '23505') {
+            addSuccess('Job already saved');
+            setIsSaved(true);
+          } else {
+            throw error;
+          }
+        } else {
+          addSuccess('Job saved successfully');
+          setIsSaved(true);
+        }
+      } else {
+        // ✅ Remove saved job
+        const { error } = await supabase
+          .from('saved_jobs')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('job_id', job.id);
+
+        if (error) {
+          throw error;
+        }
+
+        addSuccess('Job removed from saved');
+        setIsSaved(false);
+      }
+
+      // Callback for parent component
+      onSave?.(nextState);
+
+    } catch (error: any) {
+      console.error('Error saving job:', error);
+      addError(error.message || 'Failed to save job');
+      // Revert state on error
+      setIsSaved(!nextState);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [user, job.id, isSaved, isSaving, addSuccess, addError, router, onSave]);
 
   // ============================================================
   // SHARE
@@ -590,9 +663,13 @@ export const JobCard = ({
         });
       } else {
         await navigator.clipboard.writeText(url);
+        addSuccess('Job link copied to clipboard');
       }
-    } catch (error) {
-      console.error('Share error:', error);
+    } catch (error: any) {
+      if (error.name !== 'AbortError') {
+        console.error('Share error:', error);
+        addError('Failed to share job');
+      }
     } finally {
       setIsSharing(false);
     }
@@ -742,6 +819,7 @@ export const JobCard = ({
             <button
               type="button"
               onClick={handleSave}
+              disabled={isSaving}
               className={cn(
                 `
                 flex h-8 w-8 shrink-0
@@ -753,6 +831,7 @@ export const JobCard = ({
                 isSaved
                   ? 'border-primary/20 bg-primary/10 text-primary'
                   : 'border-border/60 bg-background text-muted-foreground hover:border-primary/20 hover:bg-primary/5 hover:text-primary',
+                isSaving && 'opacity-50 cursor-wait'
               )}
               aria-label={
                 isSaved
@@ -760,7 +839,9 @@ export const JobCard = ({
                   : 'Save job'
               }
             >
-              {isSaved ? (
+              {isSaving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : isSaved ? (
                 <BookmarkCheck className="h-4 w-4 fill-current" />
               ) : (
                 <Bookmark className="h-4 w-4" />
@@ -807,7 +888,7 @@ export const JobCard = ({
           </div>
         )}
 
-        {/* SALARY - ✅ CHANGED: text-primary to text-foreground (black/normal text) */}
+        {/* SALARY */}
         <div
           className="
             mt-4
@@ -1055,6 +1136,7 @@ export const JobCard = ({
               <button
                 type="button"
                 onClick={handleSave}
+                disabled={isSaving}
                 className={cn(
                   `
                   flex h-9 w-9
@@ -1066,6 +1148,7 @@ export const JobCard = ({
                   isSaved
                     ? 'border-primary/20 bg-primary/10 text-primary'
                     : 'border-border/60 bg-background text-muted-foreground hover:border-primary/20 hover:bg-primary/5 hover:text-primary',
+                  isSaving && 'opacity-50 cursor-wait'
                 )}
                 aria-label={
                   isSaved
@@ -1073,7 +1156,9 @@ export const JobCard = ({
                     : 'Save job'
                 }
               >
-                {isSaved ? (
+                {isSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : isSaved ? (
                   <BookmarkCheck className="h-4 w-4 fill-current" />
                 ) : (
                   <Bookmark className="h-4 w-4" />
@@ -1136,7 +1221,7 @@ export const JobCard = ({
                 ))}
             </div>
 
-            {/* Mobile salary - ✅ CHANGED: text-primary to text-foreground */}
+            {/* Mobile salary */}
             <div className="mt-3 flex items-center gap-2 sm:hidden">
               <DollarSign className="h-3.5 w-3.5 text-muted-foreground/50" />
 
@@ -1154,7 +1239,7 @@ export const JobCard = ({
             </div>
           </div>
 
-          {/* Salary panel - ✅ CHANGED: border-primary/10 to border-border/60, bg-primary/[0.035] to bg-muted/20, text-primary to text-foreground */}
+          {/* Salary panel */}
           <div
             className="
               hidden
@@ -1255,6 +1340,7 @@ export const JobCard = ({
               <button
                 type="button"
                 onClick={handleSave}
+                disabled={isSaving}
                 className={cn(
                   `
                   flex h-8 w-8
@@ -1266,6 +1352,7 @@ export const JobCard = ({
                   isSaved
                     ? 'bg-primary/10 text-primary'
                     : 'text-muted-foreground hover:bg-primary/10 hover:text-primary',
+                  isSaving && 'opacity-50 cursor-wait'
                 )}
                 aria-label={
                   isSaved
@@ -1273,7 +1360,9 @@ export const JobCard = ({
                     : 'Save job'
                 }
               >
-                {isSaved ? (
+                {isSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : isSaved ? (
                   <BookmarkCheck className="h-4 w-4 fill-current" />
                 ) : (
                   <Bookmark className="h-4 w-4" />
