@@ -9,7 +9,6 @@ import {
 } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   ArrowLeft,
   BookOpen,
@@ -23,6 +22,14 @@ import {
   SkipForward,
   Trophy,
   XCircle,
+  Image as ImageIcon,
+  Video,
+  Play,
+  Pause,
+  Volume2,
+  VolumeX,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -56,9 +63,8 @@ type QuestionDifficulty =
 type QuestionType =
   | 'multiple_choice'
   | 'true_false'
-  | 'image_based';
-
-type SelectedType = 'all' | QuestionType;
+  | 'image_based'
+  | 'video_based';
 
 interface Course {
   id: string;
@@ -76,6 +82,15 @@ interface QuestionOption {
   display_order: number;
 }
 
+interface QuestionMedia {
+  id: string;
+  question_id: string;
+  media_type: 'image' | 'video';
+  media_url: string;
+  caption: string | null;
+  display_order: number;
+}
+
 interface Question {
   id: string;
   question_text: string;
@@ -84,7 +99,9 @@ interface Question {
   points: number;
   explanation: string | null;
   image_url: string | null;
+  video_url: string | null;
   options: QuestionOption[];
+  media?: QuestionMedia[];
 }
 
 interface PracticeSession {
@@ -111,8 +128,6 @@ interface PracticeAnswer {
 /* =========================================================
    CONSTANTS
 ========================================================= */
-
-const QUESTION_COUNTS = [5, 10, 15, 20, 25, 30] as const;
 
 const DIFFICULTY_CONFIG: Record<
   QuestionDifficulty,
@@ -167,6 +182,10 @@ const QUESTION_TYPE_CONFIG: Record<
     label: 'Image Based',
     emoji: '🖼️',
   },
+  video_based: {
+    label: 'Video Based',
+    emoji: '🎬',
+  },
 };
 
 /* =========================================================
@@ -209,6 +228,17 @@ function formatMinutes(minutes: number): string {
   return `${hours}h ${remainingMinutes}m`;
 }
 
+function formatTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return '00:00';
+  }
+
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 /* =========================================================
    PRACTICE CONTENT
 ========================================================= */
@@ -229,6 +259,18 @@ function PracticeContent() {
     typeof params?.courseSlug === 'string'
       ? params.courseSlug
       : '';
+
+  /* -------------------------------------------------------
+     VIDEO STATE
+  ------------------------------------------------------- */
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [isVideoMuted, setIsVideoMuted] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [currentVideoTime, setCurrentVideoTime] = useState(0);
+  const [isVideoFullscreen, setIsVideoFullscreen] = useState(false);
 
   /* -------------------------------------------------------
      COURSE / QUESTIONS
@@ -477,10 +519,18 @@ function PracticeContent() {
               points,
               explanation,
               image_url,
+              video_url,
               academy_question_options (
                 id,
                 option_key,
                 option_text,
+                display_order
+              ),
+              academy_question_media (
+                id,
+                media_type,
+                media_url,
+                caption,
                 display_order
               )
             `,
@@ -523,6 +573,8 @@ function PracticeContent() {
                 question.explanation,
               image_url:
                 question.image_url,
+              video_url:
+                question.video_url,
               options: (
                 question.academy_question_options ??
                 []
@@ -535,6 +587,28 @@ function PracticeContent() {
                     option.option_text,
                   display_order:
                     option.display_order,
+                }))
+                .sort(
+                  (a, b) =>
+                    a.display_order -
+                    b.display_order,
+                ),
+              media: (
+                question.academy_question_media ??
+                []
+              )
+                .map((media) => ({
+                  id: media.id,
+                  question_id:
+                    media.question_id,
+                  media_type:
+                    media.media_type,
+                  media_url:
+                    media.media_url,
+                  caption:
+                    media.caption,
+                  display_order:
+                    media.display_order,
                 }))
                 .sort(
                   (a, b) =>
@@ -731,6 +805,74 @@ function PracticeContent() {
       },
       [supabase],
     );
+
+  /* =======================================================
+     VIDEO CONTROLS
+  ======================================================= */
+
+  const toggleVideoPlay = () => {
+    if (!videoRef.current) return;
+
+    if (videoRef.current.paused) {
+      videoRef.current.play();
+      setIsVideoPlaying(true);
+    } else {
+      videoRef.current.pause();
+      setIsVideoPlaying(false);
+    }
+  };
+
+  const toggleVideoMute = () => {
+    if (!videoRef.current) return;
+
+    videoRef.current.muted = !videoRef.current.muted;
+    setIsVideoMuted(!isVideoMuted);
+  };
+
+  const handleVideoTimeUpdate = () => {
+    if (!videoRef.current) return;
+
+    const current = videoRef.current.currentTime;
+    const duration = videoRef.current.duration;
+
+    setCurrentVideoTime(current);
+    setVideoDuration(duration);
+
+    if (duration > 0) {
+      setVideoProgress((current / duration) * 100);
+    }
+  };
+
+  const handleVideoSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!videoRef.current) return;
+
+    const time = parseFloat(e.target.value);
+    videoRef.current.currentTime = time;
+    setCurrentVideoTime(time);
+  };
+
+  const toggleVideoFullscreen = () => {
+    if (!videoRef.current) return;
+
+    if (!document.fullscreenElement) {
+      videoRef.current.requestFullscreen();
+      setIsVideoFullscreen(true);
+    } else {
+      document.exitFullscreen();
+      setIsVideoFullscreen(false);
+    }
+  };
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsVideoFullscreen(!!document.fullscreenElement);
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, []);
 
   /* =======================================================
      SUBMIT ANSWER
@@ -1268,6 +1410,48 @@ function PracticeContent() {
     ]);
 
   /* =======================================================
+     CHECK FOR MEDIA
+  ======================================================= */
+
+  const hasImage = (question: Question | null): boolean => {
+    if (!question) return false;
+    return !!(question.image_url || question.media?.some(m => m.media_type === 'image'));
+  };
+
+  const hasVideo = (question: Question | null): boolean => {
+    if (!question) return false;
+    return !!(question.video_url || question.media?.some(m => m.media_type === 'video'));
+  };
+
+  const getMediaUrl = (question: Question | null): string | null => {
+    if (!question) return null;
+    
+    // Check for media array first
+    if (question.media && question.media.length > 0) {
+      return question.media[0].media_url;
+    }
+    
+    // Fallback to direct fields
+    if (question.image_url) return question.image_url;
+    if (question.video_url) return question.video_url;
+    
+    return null;
+  };
+
+  const getMediaType = (question: Question | null): 'image' | 'video' | null => {
+    if (!question) return null;
+    
+    if (question.media && question.media.length > 0) {
+      return question.media[0].media_type;
+    }
+    
+    if (question.video_url) return 'video';
+    if (question.image_url) return 'image';
+    
+    return null;
+  };
+
+  /* =======================================================
      LOADING
   ======================================================= */
 
@@ -1539,6 +1723,9 @@ function PracticeContent() {
         selectedOption,
     );
 
+  const mediaType = getMediaType(currentQuestion);
+  const mediaUrl = getMediaUrl(currentQuestion);
+
   /* =======================================================
      MAIN PRACTICE UI
   ======================================================= */
@@ -1716,18 +1903,103 @@ function PracticeContent() {
               </h1>
             </div>
 
-            {/* Question image */}
-            {currentQuestion.image_url && (
+            {/* =================================================
+                ✅ FIXED: Question Media (Image or Video)
+            ================================================= */}
+
+            {mediaUrl && mediaType === 'image' && (
               <div className="relative mt-7 min-h-56 overflow-hidden rounded-2xl border border-border/40 bg-muted/20 sm:min-h-72">
-                <Image
-                  src={
-                    currentQuestion.image_url
-                  }
+                <img
+                  src={mediaUrl}
                   alt="Question illustration"
-                  fill
-                  sizes="(max-width: 768px) 100vw, 768px"
-                  className="object-contain p-3"
+                  className="h-full w-full object-contain p-3"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = 'none';
+                  }}
                 />
+                <div className="absolute bottom-3 right-3 rounded-lg bg-black/60 px-2.5 py-1 text-[10px] text-white/80 backdrop-blur-sm">
+                  <ImageIcon className="mr-1.5 inline h-3 w-3" />
+                  Image
+                </div>
+              </div>
+            )}
+
+            {mediaUrl && mediaType === 'video' && (
+              <div className="relative mt-7 overflow-hidden rounded-2xl border border-border/40 bg-black/5">
+                <video
+                  ref={videoRef}
+                  src={mediaUrl}
+                  className="w-full aspect-video object-contain"
+                  playsInline
+                  onTimeUpdate={handleVideoTimeUpdate}
+                  onPlay={() => setIsVideoPlaying(true)}
+                  onPause={() => setIsVideoPlaying(false)}
+                  onEnded={() => setIsVideoPlaying(false)}
+                  onLoadedMetadata={() => {
+                    if (videoRef.current) {
+                      setVideoDuration(videoRef.current.duration);
+                    }
+                  }}
+                />
+                
+                {/* Video Controls Overlay */}
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 pt-12">
+                  {/* Progress Bar */}
+                  <input
+                    type="range"
+                    min={0}
+                    max={videoDuration || 100}
+                    value={currentVideoTime}
+                    onChange={handleVideoSeek}
+                    className="mb-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/20 accent-primary"
+                  />
+                  
+                  <div className="flex items-center gap-3">
+                    {/* Play/Pause */}
+                    <button
+                      type="button"
+                      onClick={toggleVideoPlay}
+                      className="rounded-full p-1.5 text-white hover:bg-white/10"
+                    >
+                      {isVideoPlaying ? (
+                        <Pause className="h-5 w-5" />
+                      ) : (
+                        <Play className="h-5 w-5 fill-current" />
+                      )}
+                    </button>
+
+                    {/* Time */}
+                    <span className="font-mono text-xs text-white/80">
+                      {formatTime(currentVideoTime)} / {formatTime(videoDuration)}
+                    </span>
+
+                    {/* Mute */}
+                    <button
+                      type="button"
+                      onClick={toggleVideoMute}
+                      className="ml-auto rounded-full p-1.5 text-white hover:bg-white/10"
+                    >
+                      {isVideoMuted ? (
+                        <VolumeX className="h-4 w-4" />
+                      ) : (
+                        <Volume2 className="h-4 w-4" />
+                      )}
+                    </button>
+
+                    {/* Fullscreen */}
+                    <button
+                      type="button"
+                      onClick={toggleVideoFullscreen}
+                      className="rounded-full p-1.5 text-white hover:bg-white/10"
+                    >
+                      {isVideoFullscreen ? (
+                        <Minimize2 className="h-4 w-4" />
+                      ) : (
+                        <Maximize2 className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
 
