@@ -68,7 +68,8 @@ import {
   Filter,
   RefreshCw,
   Edit,
-  ExternalLink
+  ExternalLink,
+  Copy,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -263,8 +264,8 @@ const DURATION_OPTIONS = [
 const EDUCATION_LEVELS = [
   { value: 'high-school', label: 'High School' },
   { value: 'associate', label: 'Associate Degree' },
-  { value: 'bachelor', label: 'Bachelor&apos;s Degree' },
-  { value: 'master', label: 'Master&apos;s Degree' },
+  { value: 'bachelor', label: "Bachelor's Degree" },
+  { value: 'master', label: "Master's Degree" },
   { value: 'phd', label: 'PhD' },
   { value: 'none', label: 'No Formal Education Required' },
 ];
@@ -317,7 +318,6 @@ const generateSlug = (title: string): string => {
     .replace(/^-+|-+$/g, '');
 };
 
-// Get country display name
 const getCountryDisplayName = (code: string): string => {
   const country = SUPPORTED_COUNTRIES.find(c => c.code === code);
   return country?.name || code;
@@ -392,7 +392,7 @@ function EditJobPageContent() {
   });
 
   // ============================================
-  // DERIVED VALUES (useMemo instead of state in effect)
+  // DERIVED VALUES
   // ============================================
 
   const formProgress = useMemo(() => {
@@ -413,13 +413,11 @@ function EditJobPageContent() {
   }, [formData, originalJob]);
 
   // ============================================
-  // FETCH DATA - ✅ FIXED: Removed redundant setIsLoading(true)
+  // FETCH DATA
   // ============================================
 
   const fetchData = useCallback(async () => {
-    // ✅ REMOVED: setIsLoading(true); - isLoading already starts as true
     try {
-      // Fetch job data
       const { data: jobData, error: jobError } = await supabase
         .from('jobs')
         .select(`
@@ -437,7 +435,6 @@ function EditJobPageContent() {
 
       if (jobError) throw jobError;
 
-      // Fetch job categories
       const { data: jobCategories, error: catError } = await supabase
         .from('job_categories')
         .select('category_id')
@@ -447,7 +444,6 @@ function EditJobPageContent() {
 
       const categoryIds = jobCategories?.map((item: any) => item.category_id) || [];
 
-      // Fetch companies
       const { data: companiesData, error: companiesError } = await supabase
         .from('companies')
         .select('id, name, slug, logo_url, is_verified')
@@ -456,7 +452,6 @@ function EditJobPageContent() {
       if (companiesError) throw companiesError;
       setCompanies(companiesData || []);
 
-      // Fetch categories
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('categories')
         .select('id, name, slug, icon, parent_id, is_featured, sort_order')
@@ -467,7 +462,6 @@ function EditJobPageContent() {
       if (categoriesError) throw categoriesError;
       setCategories(categoriesData || []);
 
-      // Populate form data with country fields
       const populatedData: JobFormData = {
         title: jobData.title || '',
         slug: jobData.slug || '',
@@ -526,7 +520,6 @@ function EditJobPageContent() {
   // EFFECTS
   // ============================================
 
-  // Check admin access
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
@@ -534,7 +527,6 @@ function EditJobPageContent() {
     }
   }, [user, authLoading, isAdmin, router, addError]);
 
-  // ✅ FIXED: Use a ref to track initial load
   const hasLoadedRef = useRef(false);
 
   useEffect(() => {
@@ -558,6 +550,20 @@ function EditJobPageContent() {
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isDirty]);
+
+  // ============================================
+  // COPY TO CLIPBOARD
+  // ============================================
+
+  const copyToClipboard = useCallback(async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      addSuccess('Link copied to clipboard!');
+    } catch (error) {
+      console.error('Failed to copy:', error);
+      addError('Failed to copy link');
+    }
+  }, [addSuccess, addError]);
 
   // ============================================
   // FORM HANDLING
@@ -706,7 +712,6 @@ function EditJobPageContent() {
     setIsSubmitting(true);
 
     try {
-      // Check if slug exists (excluding current job)
       const { data: existingJob } = await supabase
         .from('jobs')
         .select('id, slug')
@@ -770,13 +775,11 @@ function EditJobPageContent() {
 
       if (error) throw error;
 
-      // Delete existing category links
       await supabase
         .from('job_categories')
         .delete()
         .eq('job_id', jobId);
 
-      // Insert new category links
       if (formData.category_ids.length > 0) {
         const categoryLinks = formData.category_ids.map(categoryId => ({
           job_id: jobId,
@@ -857,9 +860,9 @@ function EditJobPageContent() {
     return labels[status] || status;
   };
 
-  // Separate featured and non-featured categories
   const featuredCategories = categories.filter(c => c.is_featured);
   const otherCategories = categories.filter(c => !c.is_featured);
+  const countryOptions = SUPPORTED_COUNTRIES.map(c => c.code);
 
   // ============================================
   // LOADING STATE
@@ -916,9 +919,6 @@ function EditJobPageContent() {
       </div>
     );
   }
-
-  // Get country options
-  const countryOptions = SUPPORTED_COUNTRIES.map(c => c.code);
 
   // ============================================
   // RENDER
@@ -1097,6 +1097,28 @@ function EditJobPageContent() {
                       {formData.required_skills.map(skill => (
                         <Badge key={skill} variant="secondary">{skill}</Badge>
                       ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* ✅ REFERRAL LINK PREVIEW */}
+                {formData.referral_url && (
+                  <div className="pt-3 border-t border-border/30">
+                    <p className="text-sm text-muted-foreground">🔗 Referral Link</p>
+                    <div className="mt-1 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-2">
+                      <Link2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                      <code className="text-xs text-muted-foreground truncate flex-1">
+                        {formData.referral_url}
+                      </code>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => copyToClipboard(formData.referral_url)}
+                        className="h-7 px-2 rounded-lg text-xs"
+                      >
+                        <Copy className="h-3 w-3" />
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -1311,7 +1333,7 @@ function EditJobPageContent() {
                             value={formData.requirements}
                             onChange={(e) => handleFormChange('requirements', e.target.value)}
                             className="mt-1.5 rounded-xl bg-background/50 border-white/10 min-h-25"
-                            placeholder="• Bachelor&apos;s degree in Computer Science..."
+                            placeholder="• Bachelor's degree in Computer Science..."
                           />
                         </div>
 
@@ -1342,7 +1364,6 @@ function EditJobPageContent() {
                     </div>
 
                     <div className="space-y-6">
-                      {/* Status & Visibility Card */}
                       <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-4">
                         <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                           <Clock className="h-5 w-5 text-primary" />
@@ -1498,7 +1519,7 @@ function EditJobPageContent() {
                   </div>
                 </TabsContent>
 
-                {/* DETAILS TAB - WITH COUNTRY ELIGIBILITY */}
+                {/* DETAILS TAB */}
                 <TabsContent value="details" className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="lg:col-span-2 space-y-6">
@@ -1591,7 +1612,6 @@ function EditJobPageContent() {
                             </p>
                           )}
 
-                          {/* Featured Categories */}
                           {featuredCategories.length > 0 && (
                             <div className="mb-3">
                               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
@@ -1623,7 +1643,6 @@ function EditJobPageContent() {
                             </div>
                           )}
 
-                          {/* All Other Categories */}
                           {otherCategories.length > 0 && (
                             <div>
                               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">All Categories</p>
@@ -1661,7 +1680,6 @@ function EditJobPageContent() {
                         </div>
                       </Card>
 
-                      {/* Country Eligibility Card */}
                       <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
                         <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                           <Globe className="h-5 w-5 text-primary" />
@@ -1669,7 +1687,6 @@ function EditJobPageContent() {
                         </div>
 
                         <div className="space-y-4">
-                          {/* Worldwide Toggle */}
                           <label className="flex items-center gap-3 cursor-pointer p-4 rounded-2xl bg-background/60 border border-white/10 hover:border-primary/40 transition-all">
                             <input
                               type="checkbox"
@@ -1688,7 +1705,6 @@ function EditJobPageContent() {
                             </span>
                           </label>
 
-                          {/* Eligibility Unknown Toggle */}
                           <label className="flex items-center gap-3 cursor-pointer p-4 rounded-2xl bg-background/60 border border-white/10 hover:border-primary/40 transition-all">
                             <input
                               type="checkbox"
@@ -1698,11 +1714,10 @@ function EditJobPageContent() {
                             />
                             <span className="text-sm font-semibold flex items-center gap-2">
                               <AlertCircle className="h-4 w-4 text-amber-500" />
-                              Eligibility Unknown - We don&apos;t have country data for this job
+                              Eligibility Unknown
                             </span>
                           </label>
 
-                          {/* Specific Countries */}
                           {!formData.is_worldwide && (
                             <div className="space-y-3">
                               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -2022,18 +2037,82 @@ function EditJobPageContent() {
                   </div>
                 </TabsContent>
 
-                {/* ADVANCED TAB */}
+                {/* ADVANCED TAB - ✅ UPDATED WITH REFERRAL SECTION */}
                 <TabsContent value="advanced" className="space-y-6">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* Referral & Application Links Card */}
                     <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
                       <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                         <Link2 className="h-5 w-5 text-primary" />
-                        <h3 className="font-semibold">Application Links</h3>
+                        <h3 className="font-semibold">🔗 Referral & Application Links</h3>
                       </div>
 
+                      {/* Referral URL - ✅ Enhanced */}
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                          Referral URL
+                          <Badge variant="outline" className="text-[9px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+                            💰 Revenue
+                          </Badge>
+                          <button
+                            type="button"
+                            onClick={() => toggleHelp('referral_url')}
+                            className="text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            <HelpCircle className="h-3.5 w-3.5" />
+                          </button>
+                        </label>
+
+                        {showHelp.referral_url && (
+                          <p className="text-[10px] text-muted-foreground mt-0.5 p-2 rounded-lg bg-primary/5 border border-primary/10">
+                            Add your referral or affiliate link here. When users click &quot;Apply&quot; on the job card,
+                            they&apos;ll be directed to this URL. If left empty, the default application URL will be used.
+                            This helps track applications and supports the platform.
+                          </p>
+                        )}
+
+                        <div className="relative mt-1.5">
+                          <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            value={formData.referral_url}
+                            onChange={(e) => handleFormChange('referral_url', e.target.value)}
+                            className="pl-9 rounded-xl bg-background/50 border-white/10"
+                            placeholder="https://company.com/jobs/apply?ref=ai-seeker"
+                            type="url"
+                          />
+                        </div>
+
+                        {formData.referral_url && (
+                          <div className="mt-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-2">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                            <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                              ✅ Referral link will be used when users apply
+                            </p>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => copyToClipboard(formData.referral_url)}
+                              className="h-7 px-2 rounded-lg text-xs ml-auto"
+                            >
+                              <Copy className="h-3 w-3 mr-1" />
+                              Copy
+                            </Button>
+                          </div>
+                        )}
+
+                        {!formData.referral_url && (
+                          <p className="text-[10px] text-muted-foreground mt-1">
+                            ℹ️ Leave empty to use the default application URL below
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Application URL (Fallback) */}
                       <div>
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                          Application URL
+                          Application URL (Fallback)
+                          <span className="text-muted-foreground/60 font-normal ml-1">(Optional)</span>
                         </label>
                         <Input
                           value={formData.application_url}
@@ -2042,29 +2121,16 @@ function EditJobPageContent() {
                           placeholder="https://company.com/jobs/apply"
                           type="url"
                         />
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                          Referral URL
-                          <Badge variant="outline" className="text-[9px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20">💰 Revenue</Badge>
-                        </label>
-                        <Input
-                          value={formData.referral_url}
-                          onChange={(e) => handleFormChange('referral_url', e.target.value)}
-                          className="mt-1.5 rounded-xl bg-background/50 border-white/10"
-                          placeholder="https://company.com/jobs/apply?ref=ai-seeker"
-                          type="url"
-                        />
-                        <p className="text-[10px] text-emerald-500 mt-1 flex items-center gap-1">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Using this link helps support our platform at no cost to users
+                        <p className="text-[10px] text-muted-foreground mt-1">
+                          Used when no referral link is provided
                         </p>
                       </div>
 
+                      {/* Reference ID */}
                       <div>
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           Reference ID
+                          <span className="text-muted-foreground/60 font-normal ml-1">(Optional)</span>
                         </label>
                         <Input
                           value={formData.reference_id}
@@ -2075,15 +2141,17 @@ function EditJobPageContent() {
                       </div>
                     </Card>
 
+                    {/* Interview & Job Details Card */}
                     <Card className="p-6 rounded-2xl bg-card/40 backdrop-blur-xl border border-white/10 shadow-xl space-y-5">
                       <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                         <FileText className="h-5 w-5 text-primary" />
-                        <h3 className="font-semibold">Interview Process</h3>
+                        <h3 className="font-semibold">Interview & Job Details</h3>
                       </div>
 
                       <div>
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           Interview Process
+                          <span className="text-muted-foreground/60 font-normal ml-1">(Optional)</span>
                         </label>
                         <Textarea
                           value={formData.interview_process}
@@ -2099,6 +2167,7 @@ function EditJobPageContent() {
                       <div>
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           Job Type
+                          <span className="text-muted-foreground/60 font-normal ml-1">(Optional)</span>
                         </label>
                         <Input
                           value={formData.job_type}
