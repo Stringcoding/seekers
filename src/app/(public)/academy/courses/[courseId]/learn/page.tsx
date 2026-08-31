@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   BookOpen,
   ChevronLeft,
@@ -29,6 +28,7 @@ import {
   ChevronUp,
   Loader2,
   AlertCircle,
+  User as UserIcon,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -732,18 +732,16 @@ function LearnPageContent() {
           </Card>
         )}
 
-        {/* ✅ FIXED: Instructor Info with Image Fallback */}
+        {/* ✅ FIXED: Instructor Info with Image Properly Displaying */}
         {course.instructor && (
           <div className="mt-6 p-4 rounded-2xl border border-border/40 bg-card/40">
             <div className="flex items-center gap-3">
               <div className="relative h-10 w-10 overflow-hidden rounded-full border border-primary/20 bg-primary/5 flex-shrink-0">
                 {course.instructor_avatar ? (
-                  <Image
+                  <img
                     src={course.instructor_avatar}
                     alt={course.instructor}
-                    fill
-                    className="object-cover"
-                    sizes="40px"
+                    className="h-full w-full object-cover"
                     onError={(e) => {
                       (e.target as HTMLImageElement).style.display = 'none';
                       const parent = (e.target as HTMLImageElement).parentElement;
@@ -754,7 +752,10 @@ function LearnPageContent() {
                     }}
                   />
                 ) : null}
-                <div className="flex h-full w-full items-center justify-center text-sm font-bold text-primary fallback-initials" style={{ display: course.instructor_avatar ? 'none' : 'flex' }}>
+                <div 
+                  className="fallback-initials flex h-full w-full items-center justify-center text-sm font-bold text-primary" 
+                  style={{ display: course.instructor_avatar ? 'none' : 'flex' }}
+                >
                   {getInitials(course.instructor)}
                 </div>
               </div>
