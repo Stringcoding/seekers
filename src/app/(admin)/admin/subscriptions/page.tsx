@@ -242,8 +242,9 @@ const getPlanIcon = (maxAssessments: number) => {
   return <Star className="h-5 w-5 text-blue-500" />;
 };
 
+
 // ============================================
-// PLAN FORM
+// PLAN FORM COMPONENT (Reusable)
 // ============================================
 
 interface PlanFormProps {
@@ -275,289 +276,591 @@ function PlanForm({
   onFeatureRemove,
 }: PlanFormProps) {
   return (
-    <div className="space-y-5 py-2 sm:py-4">
-      {/* Plan Name / Assessments */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label className="text-sm font-medium">
-            Plan Name *
-          </label>
+    <div className="space-y-6 py-2">
 
-          <Input
-            value={formData.name}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                name: e.target.value,
-              })
-            }
-            placeholder="e.g. Premium Monthly"
-            className="h-11 rounded-xl"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label className="text-sm font-medium">
-            Assessments / Month *
-          </label>
-
-          <Input
-            type="number"
-            min={0}
-            value={formData.max_assessments_per_month}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                max_assessments_per_month:
-                  parseInt(e.target.value) || 0,
-              })
-            }
-            placeholder="10"
-            className="h-11 rounded-xl"
-          />
-        </div>
-      </div>
-
-      {/* Description */}
-      <div className="space-y-2">
-        <label className="text-sm font-medium">
-          Description
-        </label>
-
-        <Textarea
-          value={formData.description}
-          onChange={(e) =>
-            setFormData({
-              ...formData,
-              description: e.target.value,
-            })
-          }
-          placeholder="Brief description of the plan"
-          className="min-h-[90px] resize-none rounded-xl"
-          rows={3}
-        />
-      </div>
-
-      {/* Pricing */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="space-y-2">
-          <label className="text-sm font-medium">
-            Price *
-          </label>
-
-          <Input
-            type="number"
-            min={0}
-            value={formData.price}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                price:
-                  parseFloat(e.target.value) || 0,
-              })
-            }
-            placeholder="29"
-            className="h-11 rounded-xl"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label className="text-sm font-medium">
-            Currency
-          </label>
-
-          <Select
-            value={formData.currency}
-            onValueChange={(value) =>
-              setFormData({
-                ...formData,
-                currency: value,
-              })
-            }
-          >
-            <SelectTrigger className="h-11 rounded-xl">
-              <SelectValue />
-            </SelectTrigger>
-
-            <SelectContent>
-              <SelectItem value="USD">
-                USD
-              </SelectItem>
-              <SelectItem value="EUR">
-                EUR
-              </SelectItem>
-              <SelectItem value="GBP">
-                GBP
-              </SelectItem>
-              <SelectItem value="NGN">
-                NGN
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-2">
-          <label className="text-sm font-medium">
-            Interval
-          </label>
-
-          <Select
-            value={formData.interval}
-            onValueChange={(value) =>
-              setFormData({
-                ...formData,
-                interval:
-                  value as IntervalType,
-              })
-            }
-          >
-            <SelectTrigger className="h-11 rounded-xl">
-              <SelectValue />
-            </SelectTrigger>
-
-            <SelectContent>
-              <SelectItem value="monthly">
-                Monthly
-              </SelectItem>
-              <SelectItem value="yearly">
-                Yearly
-              </SelectItem>
-              <SelectItem value="one_time">
-                One-Time
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      {/* Trial */}
-      <div className="space-y-2">
-        <label className="text-sm font-medium">
-          Trial Days
-        </label>
-
-        <Input
-          type="number"
-          min={0}
-          value={formData.trial_days}
-          onChange={(e) =>
-            setFormData({
-              ...formData,
-              trial_days:
-                parseInt(e.target.value) || 0,
-            })
-          }
-          placeholder="7"
-          className="h-11 rounded-xl"
-        />
-      </div>
-
-      {/* Features */}
-      <div className="space-y-2">
-        <label className="text-sm font-medium">
-          Features
-        </label>
-
-        <div className="flex gap-2">
-          <Input
-            value={featureInput}
-            onChange={(e) =>
-              setFeatureInput(e.target.value)
-            }
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                onFeatureAdd();
-              }
-            }}
-            placeholder="Add a feature..."
-            className="h-11 min-w-0 flex-1 rounded-xl"
-          />
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onFeatureAdd}
-            className="h-11 w-11 shrink-0 rounded-xl p-0"
-            aria-label="Add feature"
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
-
-        {formData.features.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {formData.features.map(
-              (feature: string, index: number) => (
-                <Badge
-                  key={`${feature}-${index}`}
-                  variant="secondary"
-                  className="max-w-full gap-1 px-3 py-1.5 text-xs"
-                >
-                  <span className="max-w-[220px] truncate">
-                    {feature}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onFeatureRemove(index)
-                    }
-                    className="ml-1 shrink-0 rounded-full p-0.5 hover:bg-foreground/10 hover:text-rose-500"
-                    aria-label={`Remove ${feature}`}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              )
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Active */}
-      <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/40 bg-muted/20 p-4">
+      {/* ============================================
+          BASIC INFORMATION
+      ============================================ */}
+      <section className="space-y-4">
         <div>
-          <p className="text-sm font-semibold">
-            Plan Status
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {formData.is_active
-              ? 'Users can currently subscribe to this plan.'
-              : 'This plan is hidden from new subscribers.'}
+          <h3 className="text-sm font-semibold">Basic Information</h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            Give your subscription plan a clear name and description.
           </p>
         </div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={formData.is_active}
-          onClick={() =>
-            setFormData({
-              ...formData,
-              is_active: !formData.is_active,
-            })
-          }
+        <div className="space-y-4 rounded-2xl border border-border/50 bg-muted/10 p-4">
+          {/* Plan Name */}
+          <div className="space-y-2">
+            <label
+              htmlFor="subscription-plan-name"
+              className="text-sm font-medium"
+            >
+              Plan Name
+              <span className="text-rose-500 ml-1">*</span>
+            </label>
+
+            <Input
+              id="subscription-plan-name"
+              value={formData.name}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  name: e.target.value,
+                })
+              }
+              placeholder="e.g. Premium Monthly"
+              className="h-11 rounded-xl bg-background"
+            />
+
+            <p className="text-[11px] text-muted-foreground">
+              Use a short, recognizable name users will understand.
+            </p>
+          </div>
+
+          {/* Description */}
+          <div className="space-y-2">
+            <label
+              htmlFor="subscription-plan-description"
+              className="text-sm font-medium"
+            >
+              Description
+            </label>
+
+            <Textarea
+              id="subscription-plan-description"
+              value={formData.description}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  description: e.target.value,
+                })
+              }
+              placeholder="Briefly describe what this plan offers..."
+              className="min-h-[90px] rounded-xl resize-none bg-background"
+              rows={3}
+            />
+
+            <p className="text-[11px] text-muted-foreground">
+              Optional. Keep it short and focused on the main value of the plan.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================
+          PLAN LIMITS
+      ============================================ */}
+      <section className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold">Plan Limits</h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            Define how much access subscribers receive each month.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Assessments */}
+          <div className="space-y-2 rounded-2xl border border-border/50 bg-muted/10 p-4">
+            <label
+              htmlFor="max-assessments"
+              className="text-sm font-medium"
+            >
+              Assessments / Month
+              <span className="text-rose-500 ml-1">*</span>
+            </label>
+
+            <Input
+              id="max-assessments"
+              type="number"
+              min={0}
+              step={1}
+              inputMode="numeric"
+              value={formData.max_assessments_per_month}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  max_assessments_per_month:
+                    parseInt(e.target.value) || 0,
+                })
+              }
+              placeholder="10"
+              className="h-11 rounded-xl bg-background"
+            />
+
+            <p className="text-[11px] text-muted-foreground">
+              Maximum assessments a subscriber can use monthly.
+            </p>
+          </div>
+
+          {/* Courses */}
+          <div className="space-y-2 rounded-2xl border border-border/50 bg-muted/10 p-4">
+            <label
+              htmlFor="max-courses"
+              className="text-sm font-medium"
+            >
+              Courses / Month
+            </label>
+
+            <Input
+              id="max-courses"
+              type="number"
+              min={0}
+              step={1}
+              inputMode="numeric"
+              value={formData.max_courses_per_month}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  max_courses_per_month:
+                    parseInt(e.target.value) || 0,
+                })
+              }
+              placeholder="999"
+              className="h-11 rounded-xl bg-background"
+            />
+
+            <p className="text-[11px] text-muted-foreground">
+              Maximum courses available within the monthly period.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================
+          PRICING
+      ============================================ */}
+      <section className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold">Pricing & Billing</h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            Configure the amount, currency, and billing cycle.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border/50 bg-muted/10 p-4 space-y-4">
+
+          {/* Price */}
+          <div className="space-y-2">
+            <label
+              htmlFor="subscription-price"
+              className="text-sm font-medium"
+            >
+              Price
+              <span className="text-rose-500 ml-1">*</span>
+            </label>
+
+            <div className="relative">
+              <DollarSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+              <Input
+                id="subscription-price"
+                type="number"
+                min={0}
+                step="0.01"
+                inputMode="decimal"
+                value={formData.price}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    price: parseFloat(e.target.value) || 0,
+                  })
+                }
+                placeholder="29"
+                className="h-11 rounded-xl bg-background pl-9"
+              />
+            </div>
+          </div>
+
+          {/* Currency + Interval */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+            {/* Currency */}
+            <div className="space-y-2">
+              <label
+                htmlFor="subscription-currency"
+                className="text-sm font-medium"
+              >
+                Currency
+              </label>
+
+              <div className="relative">
+                <select
+                  id="subscription-currency"
+                  value={formData.currency}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      currency: e.target.value,
+                    })
+                  }
+                  className={cn(
+                    "h-11 w-full appearance-none rounded-xl border",
+                    "border-border/60 bg-background px-3 pr-10",
+                    "text-sm outline-none transition",
+                    "focus:border-primary focus:ring-2 focus:ring-primary/20",
+                    "cursor-pointer"
+                  )}
+                >
+                  <option value="USD">USD — US Dollar</option>
+                  <option value="EUR">EUR — Euro</option>
+                  <option value="GBP">GBP — British Pound</option>
+                  <option value="NGN">NGN — Nigerian Naira</option>
+                </select>
+
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
+            </div>
+
+            {/* Interval */}
+            <div className="space-y-2">
+              <label
+                htmlFor="subscription-interval"
+                className="text-sm font-medium"
+              >
+                Billing Interval
+              </label>
+
+              <div className="relative">
+                <select
+                  id="subscription-interval"
+                  value={formData.interval}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      interval: e.target.value as IntervalType,
+                    })
+                  }
+                  className={cn(
+                    "h-11 w-full appearance-none rounded-xl border",
+                    "border-border/60 bg-background px-3 pr-10",
+                    "text-sm outline-none transition",
+                    "focus:border-primary focus:ring-2 focus:ring-primary/20",
+                    "cursor-pointer"
+                  )}
+                >
+                  <option value="monthly">Monthly</option>
+                  <option value="yearly">Yearly</option>
+                  <option value="one_time">One-Time</option>
+                </select>
+
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
+            </div>
+          </div>
+
+          {/* Pricing Preview */}
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/10 bg-primary/5 px-3 py-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                <CreditCard className="h-4 w-4 text-primary" />
+              </div>
+
+              <div className="min-w-0">
+                <p className="text-xs font-medium">
+                  Billing Preview
+                </p>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  Customer will be charged based on this interval.
+                </p>
+              </div>
+            </div>
+
+            <div className="shrink-0 text-right">
+              <p className="text-sm font-bold">
+                {formData.currency} {formData.price || 0}
+              </p>
+              <p className="text-[10px] text-muted-foreground capitalize">
+                {formData.interval.replace('_', '-')}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================
+          TRIAL
+      ============================================ */}
+      <section className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold">Free Trial</h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            Give new subscribers temporary access before billing begins.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border/50 bg-muted/10 p-4">
+          <div className="space-y-2">
+            <label
+              htmlFor="trial-days"
+              className="text-sm font-medium"
+            >
+              Trial Period
+            </label>
+
+            <div className="relative">
+              <Input
+                id="trial-days"
+                type="number"
+                min={0}
+                step={1}
+                inputMode="numeric"
+                value={formData.trial_days}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    trial_days: parseInt(e.target.value) || 0,
+                  })
+                }
+                placeholder="7"
+                className="h-11 rounded-xl bg-background pr-16"
+              />
+
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                days
+              </span>
+            </div>
+
+            <p className="text-[11px] text-muted-foreground">
+              Set to <strong>0</strong> to disable the free trial.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================
+          FEATURES
+      ============================================ */}
+      <section className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold">Plan Features</h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            Add the benefits and capabilities included with this plan.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border/50 bg-muted/10 p-4 space-y-4">
+
+          {/* Feature Input */}
+          <div className="space-y-2">
+            <label
+              htmlFor="subscription-feature"
+              className="text-sm font-medium"
+            >
+              Add Feature
+            </label>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Input
+                id="subscription-feature"
+                value={featureInput}
+                onChange={(e) => setFeatureInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    onFeatureAdd();
+                  }
+                }}
+                placeholder="e.g. Unlimited course access"
+                className="h-11 flex-1 rounded-xl bg-background"
+              />
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onFeatureAdd}
+                disabled={!featureInput.trim()}
+                className="h-11 rounded-xl gap-2 sm:px-4"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add</span>
+              </Button>
+            </div>
+          </div>
+
+          {/* Feature List */}
+          {formData.features.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                Included Features ({formData.features.length})
+              </p>
+
+              <div className="space-y-2">
+                {formData.features.map(
+                  (feature: string, index: number) => (
+                    <div
+                      key={`${feature}-${index}`}
+                      className="group flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-background px-3 py-2.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/10">
+                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                        </div>
+
+                        <span className="text-sm break-words">
+                          {feature}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onFeatureRemove(index)}
+                        aria-label={`Remove ${feature}`}
+                        className={cn(
+                          "flex h-8 w-8 shrink-0 items-center justify-center",
+                          "rounded-lg text-muted-foreground",
+                          "transition-colors",
+                          "hover:bg-rose-500/10 hover:text-rose-500",
+                          "focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                        )}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-border/60 bg-background/50 px-4 py-6 text-center">
+              <Sparkles className="mx-auto h-7 w-7 text-muted-foreground/50" />
+
+              <p className="mt-2 text-sm font-medium">
+                No features added yet
+              </p>
+
+              <p className="mt-1 text-xs text-muted-foreground">
+                Add the benefits users will receive with this plan.
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ============================================
+          PLAN STATUS
+      ============================================ */}
+      <section className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold">Plan Status</h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            Control whether this plan is currently available for signup.
+          </p>
+        </div>
+
+        <div
           className={cn(
-            'relative h-7 w-12 shrink-0 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30',
+            "flex flex-col sm:flex-row sm:items-center",
+            "justify-between gap-4 rounded-2xl border p-4",
             formData.is_active
-              ? 'bg-emerald-500'
-              : 'bg-muted'
+              ? "border-emerald-500/20 bg-emerald-500/5"
+              : "border-border/50 bg-muted/10"
           )}
         >
-          <span
+          <div className="flex items-start gap-3">
+            <div
+              className={cn(
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                formData.is_active
+                  ? "bg-emerald-500/10"
+                  : "bg-muted"
+              )}
+            >
+              {formData.is_active ? (
+                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+              ) : (
+                <XCircle className="h-5 w-5 text-muted-foreground" />
+              )}
+            </div>
+
+            <div>
+              <p className="text-sm font-semibold">
+                {formData.is_active
+                  ? 'Plan is active'
+                  : 'Plan is inactive'}
+              </p>
+
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {formData.is_active
+                  ? 'Users can currently subscribe to this plan.'
+                  : 'This plan will not be available for new subscriptions.'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={formData.is_active}
+            aria-label="Toggle plan status"
+            onClick={() =>
+              setFormData({
+                ...formData,
+                is_active: !formData.is_active,
+              })
+            }
             className={cn(
-              'absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
-              formData.is_active &&
-                'translate-x-5'
+              "relative h-7 w-12 shrink-0 rounded-full",
+              "transition-colors duration-200",
+              "focus:outline-none focus:ring-2 focus:ring-primary/30",
+              formData.is_active
+                ? "bg-emerald-500"
+                : "bg-muted-foreground/30"
             )}
-          />
-        </button>
+          >
+            <span
+              className={cn(
+                "absolute top-1 h-5 w-5 rounded-full",
+                "bg-white shadow-md",
+                "transition-transform duration-200",
+                formData.is_active
+                  ? "left-6"
+                  : "left-1"
+              )}
+            />
+          </button>
+        </div>
+      </section>
+
+      {/* ============================================
+          MOBILE FORM SUMMARY
+      ============================================ */}
+      <div className="rounded-2xl border border-primary/10 bg-primary/5 p-4">
+        <div className="flex items-start gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+            <Crown className="h-4 w-4 text-primary" />
+          </div>
+
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">
+              {formData.name || 'New Subscription Plan'}
+            </p>
+
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Badge variant="secondary" className="rounded-lg">
+                {formData.currency} {formData.price || 0}
+              </Badge>
+
+              <Badge variant="secondary" className="rounded-lg capitalize">
+                {formData.interval.replace('_', '-')}
+              </Badge>
+
+              <Badge variant="secondary" className="rounded-lg">
+                {formData.max_assessments_per_month} assessments
+              </Badge>
+
+              {formData.trial_days > 0 && (
+                <Badge variant="secondary" className="rounded-lg">
+                  {formData.trial_days}-day trial
+                </Badge>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
-
 // ============================================
 // MAIN COMPONENT
 // ============================================
