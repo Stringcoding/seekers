@@ -2295,38 +2295,30 @@ function AdminSubscriptionsContent() {
                                 )}
                               </TableCell>
 
-                              <TableCell className="text-right">
-                                <div className="flex items-center justify-end gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8"
-                                    onClick={() =>
-                                      handleViewSubscription(
-                                        sub
-                                      )
-                                    }
-                                  >
-                                    <Eye className="h-4 w-4" />
-                                  </Button>
+                              {/* Subscribers Table Action Buttons - Replace with native */}
+<TableCell className="text-right">
+  <div className="flex items-center justify-end gap-1.5">
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => handleViewSubscription(sub)}
+      className="h-8 w-8 rounded-lg p-0 hover:bg-primary/10 hover:text-primary"
+    >
+      <Eye className="h-4 w-4" />
+    </Button>
 
-                                  {sub.status ===
-                                    'active' && (
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-rose-500 hover:text-rose-500"
-                                      onClick={() =>
-                                        handleCancelSubscription(
-                                          sub.id
-                                        )
-                                      }
-                                    >
-                                      <X className="h-4 w-4" />
-                                    </Button>
-                                  )}
-                                </div>
-                              </TableCell>
+    {sub.status === 'active' && (
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => handleCancelSubscription(sub.id)}
+        className="h-8 w-8 rounded-lg p-0 text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
+      >
+        <X className="h-4 w-4" />
+      </Button>
+    )}
+  </div>
+</TableCell>
                             </TableRow>
                           ))
                       ) : (
