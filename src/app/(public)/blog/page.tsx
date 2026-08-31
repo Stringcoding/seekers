@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   Search,
   Calendar,
@@ -673,7 +672,7 @@ function BlogContent() {
       </section>
 
       {/* =====================================================
-          FEATURED ARTICLE
+          FEATURED ARTICLE - ✅ FIXED IMAGE
       ====================================================== */}
       {featuredPost && (
         <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
@@ -694,32 +693,29 @@ function BlogContent() {
           >
             <article className="overflow-hidden rounded-2xl border bg-card shadow-sm transition-all duration-300 hover:border-primary/30 hover:shadow-xl">
               <div className="grid md:grid-cols-2">
-                {/* Featured Image */}
+                {/* ✅ FIXED: Featured Image - Using img tag */}
                 <div className="relative order-first aspect-[16/10] min-h-[220px] overflow-hidden bg-muted md:order-last md:aspect-auto md:min-h-[360px]">
                   {featuredPost.cover_image ? (
-                    <Image
-                      src={featuredPost.cover_image}
-                      alt={
-                        featuredPost.featured_image_alt ||
-                        featuredPost.title
-                      }
-                      fill
-                      priority
-                      className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                    />
+                    <>
+                      <img
+                        src={featuredPost.cover_image}
+                        alt={featuredPost.featured_image_alt || featuredPost.title}
+                        className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
+                      <Badge className="absolute left-4 top-4 gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-[10px] text-white backdrop-blur-md">
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                        Featured
+                      </Badge>
+                    </>
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/10 via-primary/5 to-background">
                       <BookOpen className="h-16 w-16 text-primary/25" />
                     </div>
                   )}
-
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
-
-                  <Badge className="absolute left-4 top-4 gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-[10px] text-white backdrop-blur-md">
-                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                    Featured
-                  </Badge>
                 </div>
 
                 {/* Featured Content */}
@@ -1111,7 +1107,7 @@ function BlogContent() {
       </section>
 
       {/* =====================================================
-          POSTS
+          POSTS - ✅ FIXED IMAGES
       ====================================================== */}
       <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
         {posts.length > 0 ? (
@@ -1133,7 +1129,7 @@ function BlogContent() {
                 )}
               >
                 {/* =================================================
-                    POST IMAGE
+                    POST IMAGE - ✅ FIXED: Using img tag
                 ================================================== */}
                 <Link
                   href={`/blog/${post.slug}`}
@@ -1145,26 +1141,22 @@ function BlogContent() {
                   )}
                 >
                   {post.cover_image ? (
-                    <Image
-                      src={post.cover_image}
-                      alt={
-                        post.featured_image_alt || post.title
-                      }
-                      fill
-                      className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                      sizes={
-                        viewMode === 'list'
-                          ? '(max-width: 768px) 100vw, 256px'
-                          : '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw'
-                      }
-                    />
+                    <>
+                      <img
+                        src={post.cover_image}
+                        alt={post.featured_image_alt || post.title}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-70" />
+                    </>
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/10 via-primary/5 to-background">
                       <BookOpen className="h-12 w-12 text-primary/25" />
                     </div>
                   )}
-
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-70" />
 
                   {/* Category */}
                   {post.category && (
@@ -1227,14 +1219,16 @@ function BlogContent() {
                   {/* Author / Meta */}
                   <div className="mt-4 border-t pt-3.5">
                     <div className="flex items-center gap-2.5">
+                      {/* ✅ FIXED: Author Avatar - Using img tag */}
                       {post.author_avatar ? (
                         <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-border">
-                          <Image
+                          <img
                             src={post.author_avatar}
                             alt={post.author_name || 'Author'}
-                            fill
-                            className="object-cover"
-                            sizes="32px"
+                            className="h-full w-full object-cover"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display = 'none';
+                            }}
                           />
                         </div>
                       ) : (
