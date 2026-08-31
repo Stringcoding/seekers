@@ -113,6 +113,8 @@ const supabase = createClient();
 // TYPES
 // ============================================
 
+type IntervalType = 'monthly' | 'yearly' | 'one_time';
+
 interface SubscriptionPlan {
   id: string;
   product_id: string;
@@ -126,7 +128,7 @@ interface SubscriptionPlan {
   updated_at: string;
   price: number;
   currency: string;
-  interval: 'monthly' | 'yearly' | 'one_time';
+  interval: IntervalType;
   trial_days: number;
   subscriber_count: number;
 }
@@ -239,7 +241,7 @@ function AdminSubscriptionsContent() {
     max_courses_per_month: 999,
     price: 29,
     currency: 'USD',
-    interval: 'monthly' as 'monthly' | 'yearly' | 'one_time',
+    interval: 'monthly' as IntervalType,
     trial_days: 7,
     is_active: true,
   });
@@ -258,7 +260,7 @@ function AdminSubscriptionsContent() {
   }, [authLoading, isAdmin, router, addError]);
 
   // ============================================
-  // FETCH DATA - ✅ PRODUCTION READY
+  // FETCH DATA
   // ============================================
 
   const fetchData = useCallback(async () => {
@@ -297,7 +299,7 @@ function AdminSubscriptionsContent() {
             ...plan,
             price: priceData?.price || 29,
             currency: priceData?.currency || 'USD',
-            interval: priceData?.interval || 'monthly',
+            interval: (priceData?.interval || 'monthly') as IntervalType,
             trial_days: priceData?.trial_days || 0,
             features: plan.features || ['Unlimited course access', 'Premium support'],
             subscriber_count: subscriberCount || 0,
@@ -380,7 +382,7 @@ function AdminSubscriptionsContent() {
       );
 
       // Calculate monthly revenue from active subscriptions
-      const monthlyRevenue = activeSubscribers * 29; // Base price per month
+      const monthlyRevenue = activeSubscribers * 29;
 
       setStats({
         total_plans: totalPlans,
@@ -777,7 +779,9 @@ function AdminSubscriptionsContent() {
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">Assessments Used</p>
                   <p className="text-2xl font-bold mt-1">
-                    {Math.round((stats.total_assessments_used / stats.total_assessments_available) * 100)}%
+                    {stats.total_assessments_available > 0
+                      ? `${Math.round((stats.total_assessments_used / stats.total_assessments_available) * 100)}%`
+                      : '0%'}
                   </p>
                 </div>
                 <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
@@ -1235,7 +1239,7 @@ function AdminSubscriptionsContent() {
                   <label className="text-sm font-medium">Interval</label>
                   <Select
                     value={formData.interval}
-                    onValueChange={(value) => setFormData({ ...formData, interval: value })}
+                    onValueChange={(value) => setFormData({ ...formData, interval: value as IntervalType })}
                   >
                     <SelectTrigger className="rounded-xl">
                       <SelectValue />
