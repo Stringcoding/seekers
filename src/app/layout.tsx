@@ -3,7 +3,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
-
 import { ThemeProvider } from '@/providers/theme-provider';
 import { AuthProvider } from '@/providers/auth-provider';
 import { CountryProvider } from '@/providers/country-provider';
@@ -17,13 +16,10 @@ import { cn } from '@/lib/utils/cn';
 
 const SITE_URL = 'https://seekers-theta.vercel.app';
 const SITE_NAME = 'AI Seeker';
-
 const SITE_TITLE =
   'AI Seeker - Find Premium Remote AI Training & Data Annotation Jobs';
-
 const SITE_DESCRIPTION =
   'Discover high-paying remote AI training, data annotation, and machine learning jobs from top global platforms. Join 10,000+ AI professionals building the future.';
-
 const OG_IMAGE = `${SITE_URL}/og-image.JPG`;
 
 // ============================================================
@@ -97,7 +93,6 @@ export const metadata: Metadata = {
         type: 'image/svg+xml',
       },
     ],
-
     apple: {
       url: '/apple-touch-icon.png',
       sizes: '180x180',
@@ -114,7 +109,6 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
-
     googleBot: {
       index: true,
       follow: true,
@@ -130,18 +124,12 @@ export const metadata: Metadata = {
 
   openGraph: {
     type: 'website',
-
     locale: 'en_US',
-
     url: SITE_URL,
-
     siteName: SITE_NAME,
-
     title: 'AI Seeker - Find Premium Remote AI Training Jobs',
-
     description:
       'Discover high-paying remote AI training, data annotation, and machine learning jobs from top global platforms.',
-
     images: [
       {
         url: OG_IMAGE,
@@ -159,12 +147,9 @@ export const metadata: Metadata = {
 
   twitter: {
     card: 'summary_large_image',
-
     title: 'AI Seeker - Find Premium Remote AI Training Jobs',
-
     description:
       'Discover high-paying remote AI training, data annotation, and machine learning jobs from top global platforms.',
-
     images: [
       {
         url: OG_IMAGE,
@@ -173,7 +158,6 @@ export const metadata: Metadata = {
         alt: 'AI Seeker - Premium AI Training Job Board',
       },
     ],
-
     creator: '@aiseeker',
     site: '@aiseeker',
   },
@@ -193,14 +177,14 @@ export const metadata: Metadata = {
   category: 'technology',
 
   // ============================================================
-  // VERIFICATION
+  // VERIFICATION - ✅ UPDATED
   // ============================================================
 
   verification: {
-    // Replace these with your real verification codes
-    // when you have them.
-    google: 'google-site-verification-code',
-    yandex: 'yandex-verification-code',
+    google: 'your-google-site-verification-code-here', // ← Replace with your actual code
+    yandex: 'your-yandex-verification-code-here', // ← Replace when you have it
+    'msvalidate.01': 'your-bing-verification-code-here', // ← Replace when you have it
+    'facebook-domain-verification': 'your-facebook-code-here', // ← Replace when you have it
   },
 };
 
@@ -219,7 +203,6 @@ export const viewport: Viewport = {
       color: '#0a0a0a',
     },
   ],
-
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
@@ -227,38 +210,69 @@ export const viewport: Viewport = {
 };
 
 // ============================================================
-// JSON-LD STRUCTURED DATA
+// JSON-LD STRUCTURED DATA - ✅ IMPROVED
 // ============================================================
 
 const jsonLd = {
   '@context': 'https://schema.org',
-
   '@type': 'WebSite',
-
   name: SITE_NAME,
-
   url: SITE_URL,
+  description: SITE_DESCRIPTION,
 
-  description:
-    'Find premium remote AI training, data annotation, and machine learning jobs from top global platforms.',
-
+  // Main search action
   potentialAction: {
     '@type': 'SearchAction',
-
     target: {
       '@type': 'EntryPoint',
-
       urlTemplate: `${SITE_URL}/jobs?search={search_term_string}`,
     },
-
     'query-input': 'required name=search_term_string',
   },
 
+  // Social profiles
   sameAs: [
     'https://twitter.com/aiseeker',
     'https://linkedin.com/company/aiseeker',
     'https://github.com/aiseeker',
   ],
+
+  // ✅ ADDED: Organization info
+  publisher: {
+    '@type': 'Organization',
+    name: SITE_NAME,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${SITE_URL}/Logoicon.svg`,
+    },
+    url: SITE_URL,
+    description: SITE_DESCRIPTION,
+  },
+
+  // ✅ ADDED: Breadcrumb
+  breadcrumb: {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Home',
+        item: `${SITE_URL}/`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Jobs',
+        item: `${SITE_URL}/jobs`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: 'AI Training',
+        item: `${SITE_URL}/jobs?category=ai-training`,
+      },
+    ],
+  },
 };
 
 // ============================================================
@@ -281,10 +295,56 @@ export default function RootLayout({
       )}
     >
       <head>
+        {/* Main JSON-LD */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify(jsonLd),
+          }}
+        />
+
+        {/* ✅ ADDED: Organization JSON-LD */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'Organization',
+              name: SITE_NAME,
+              url: SITE_URL,
+              logo: `${SITE_URL}/Logoicon.svg`,
+              description: SITE_DESCRIPTION,
+              contactPoint: {
+                '@type': 'ContactPoint',
+                contactType: 'Customer Support',
+                email: 'support@aiseeker.com',
+                availableLanguage: ['English'],
+              },
+              sameAs: [
+                'https://twitter.com/aiseeker',
+                'https://linkedin.com/company/aiseeker',
+                'https://github.com/aiseeker',
+              ],
+            }),
+          }}
+        />
+
+        {/* ✅ ADDED: Job Posting Schema (Base) - This helps with rich results */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'WebPage',
+              name: SITE_TITLE,
+              description: SITE_DESCRIPTION,
+              url: SITE_URL,
+              inLanguage: 'en-US',
+              about: {
+                '@type': 'Thing',
+                name: 'AI Jobs & Training',
+              },
+            }),
           }}
         />
       </head>
