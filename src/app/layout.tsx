@@ -177,14 +177,15 @@ export const metadata: Metadata = {
   category: 'technology',
 
   // ============================================================
-  // VERIFICATION - ✅ UPDATED
+  // VERIFICATION - ✅ FIXED: Only standard keys
   // ============================================================
 
   verification: {
-    google: 'your-google-site-verification-code-here', // ← Replace with your actual code
-    yandex: 'your-yandex-verification-code-here', // ← Replace when you have it
-    'msvalidate.01': 'your-bing-verification-code-here', // ← Replace when you have it
-    'facebook-domain-verification': 'your-facebook-code-here', // ← Replace when you have it
+    google: 'your-google-site-verification-code-here',
+    yandex: 'your-yandex-verification-code-here',
+    // ✅ 'msvalidate.01' - Not supported in Next.js Metadata type
+    // ✅ 'facebook-domain-verification' - Not supported in Next.js Metadata type
+    // ✅ Use alternative method below for Bing and Facebook
   },
 };
 
@@ -210,7 +211,7 @@ export const viewport: Viewport = {
 };
 
 // ============================================================
-// JSON-LD STRUCTURED DATA - ✅ IMPROVED
+// JSON-LD STRUCTURED DATA
 // ============================================================
 
 const jsonLd = {
@@ -220,7 +221,6 @@ const jsonLd = {
   url: SITE_URL,
   description: SITE_DESCRIPTION,
 
-  // Main search action
   potentialAction: {
     '@type': 'SearchAction',
     target: {
@@ -230,14 +230,12 @@ const jsonLd = {
     'query-input': 'required name=search_term_string',
   },
 
-  // Social profiles
   sameAs: [
     'https://twitter.com/aiseeker',
     'https://linkedin.com/company/aiseeker',
     'https://github.com/aiseeker',
   ],
 
-  // ✅ ADDED: Organization info
   publisher: {
     '@type': 'Organization',
     name: SITE_NAME,
@@ -249,7 +247,6 @@ const jsonLd = {
     description: SITE_DESCRIPTION,
   },
 
-  // ✅ ADDED: Breadcrumb
   breadcrumb: {
     '@type': 'BreadcrumbList',
     itemListElement: [
@@ -303,7 +300,7 @@ export default function RootLayout({
           }}
         />
 
-        {/* ✅ ADDED: Organization JSON-LD */}
+        {/* Organization JSON-LD */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -329,7 +326,7 @@ export default function RootLayout({
           }}
         />
 
-        {/* ✅ ADDED: Job Posting Schema (Base) - This helps with rich results */}
+        {/* WebPage Schema */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -347,6 +344,12 @@ export default function RootLayout({
             }),
           }}
         />
+
+        {/* ✅ ALTERNATIVE: Bing Verification via meta tag */}
+        <meta name="msvalidate.01" content="your-bing-verification-code-here" />
+
+        {/* ✅ ALTERNATIVE: Facebook Domain Verification via meta tag */}
+        <meta name="facebook-domain-verification" content="your-facebook-code-here" />
       </head>
 
       <body className="min-h-screen bg-background font-sans antialiased">
