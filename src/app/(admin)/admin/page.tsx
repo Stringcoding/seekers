@@ -1038,102 +1038,105 @@ function AdminJobsContent() {
         </div>
       )}
 
-      {/* Job Preview Modal */}
-      <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-        <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 p-6 shadow-2xl">
-          {previewJob && (
-            <>
-              <DialogHeader>
-                <div className="flex items-center gap-3 mb-2">
-                  <CompanyLogo 
-                    logoUrl={previewJob.company_logo} 
-                    companyName={previewJob.company_name} 
-                    size="lg"
-                  />
-                  <div>
-                    <DialogTitle className="text-lg font-bold">{previewJob.title}</DialogTitle>
-                    <DialogDescription className="text-xs text-muted-foreground font-medium flex items-center gap-1.5 mt-0.5">
-                      <Building2 className="h-3.5 w-3.5" />
-                      {previewJob.company_name}
-                    </DialogDescription>
-                  </div>
-                </div>
-              </DialogHeader>
+{/* Job Preview Modal */}
+<Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+  <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 p-6 shadow-2xl">
+    {previewJob && (
+      <>
+        <DialogHeader>
+          <div className="flex items-center gap-3 mb-2">
+            <CompanyLogo 
+              logoUrl={previewJob.company_logo} 
+              companyName={previewJob.company_name} 
+              size="lg"
+            />
+            <div>
+              <DialogTitle className="text-lg font-bold">{previewJob.title}</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground font-medium flex items-center gap-1.5 mt-0.5">
+                <Building2 className="h-3.5 w-3.5" />
+                {previewJob.company_name}
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
 
-              <div className="space-y-4 pt-2">
-                <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-background/50 border border-border/40 text-xs font-medium">
-                  <div>
-                    <p className="text-muted-foreground">Location</p>
-                    <p classNamespan="font-semibold text-foreground mt-0>
-.5">{previewJob.is_remote ?                  'Remote' : previewJob.location || 'N/A'}</p </>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Employment Type</p>
-                    <p className="font-semibold text-foreground mt-0.5">{getEmploymentTypeLabel(previewJob.employment_type)}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Salary Range</p>
-                    <p className="font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{formatSalary(previewJob.salary_min, previewJob.salary_max, previewJob.salary_currency)}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Status</p>
-                    <div className="mt-0.5">{getStatusBadge(previewJob.status)}</div>
-                  </div>
-                </div>
+        <div className="space-y-4 pt-2">
+          <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-background/50 border border-border/40 text-xs font-medium">
+            {/* Location - ✅ FIXED */}
+            <div>
+              <p className="text-muted-foreground">Location</p>
+              <p className="font-bold text-foreground mt-0.5">
+                {previewJob.is_remote ? '🌍 Remote' : previewJob.location || 'N/A'}
+              </p>
+            </div>
+            
+            <div>
+              <p className="text-muted-foreground">Employment Type</p>
+              <p className="font-bold text-foreground mt-0.5">{getEmploymentTypeLabel(previewJob.employment_type)}</p>
+            </div>
+            
+            <div>
+              <p className="text-muted-foreground">Salary Range</p>
+              <p className="font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                {formatSalary(previewJob.salary_min, previewJob.salary_max, previewJob.salary_currency)}
+              </p>
+            </div>
+            
+            <div>
+              <p className="text-muted-foreground">Status</p>
+              <div className="mt-0.5">{getStatusBadge(previewJob.status)}</div>
+            </div>
+          </div>
 
-                {previewJob.countries.length > 0 && (
-                  <div>
-                    <p className="text-xs font-semibold text-muted-foreground mb-1.5">Target Countries</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {previewJob.countries.map(country => (
-                        <Badge key={country} variant="outline" className="rounded-lg text-[10px] font-semibold">{country}</Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {previewJob.required_skills.length > 0 && (
-                  <div>
-                    <p className="text-xs font-semibold text-muted-foreground mb-1.5">Required Skills</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {previewJob.required_skills.map(skill => (
-                        <Badge key={skill} className="rounded-lg text-[10px] font-semibold bg-primary/10 text-primary border-primary/20">{skill}</Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2 pt-4 border-t border-border/40">
-                  {previewJob.referral_url && (
-                    <Button asChild size="sm" className="flex-1 rounded-xl text-xs font-semibold">
-                      <Link href={previewJob.referral_url} target="_blank">
-                        Apply (Referral)
-                      </Link>
-                    </Button>
-                  )}
-                  {previewJob.application_url && (
-                    <Button asChild size="sm" variant="outline" className="flex-1 rounded-xl text-xs font-semibold border-border/60">
-                      <Link href={previewJob.application_url} target="_blank">
-                        Apply Direct
-                      </Link>
-                    </Button>
-                  )}
-                  <Button asChild size="sm" variant="outline" className="rounded-xl text-xs font-semibold border-border/60">
-                    <Link href={`/admin/jobs/${previewJob.id}/edit`}>
-                      <Edit className="h-3.5 w-3.5 mr-1.5" />
-                      Edit
-                    </Link>
-                  </Button>
-                </div>
+          {previewJob.countries.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground mb-1.5">Target Countries</p>
+              <div className="flex flex-wrap gap-1.5">
+                {previewJob.countries.map(country => (
+                  <Badge key={country} variant="outline" className="rounded-lg text-[10px] font-semibold">{country}</Badge>
+                ))}
               </div>
-            </>
+            </div>
           )}
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
 
+          {previewJob.required_skills.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground mb-1.5">Required Skills</p>
+              <div className="flex flex-wrap gap-1.5">
+                {previewJob.required_skills.map(skill => (
+                  <Badge key={skill} className="rounded-lg text-[10px] font-semibold bg-primary/10 text-primary border-primary/20">{skill}</Badge>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2 pt-4 border-t border-border/40">
+            {previewJob.referral_url && (
+              <Button asChild size="sm" className="flex-1 rounded-xl text-xs font-semibold">
+                <Link href={previewJob.referral_url} target="_blank">
+                  Apply (Referral)
+                </Link>
+              </Button>
+            )}
+            {previewJob.application_url && (
+              <Button asChild size="sm" variant="outline" className="flex-1 rounded-xl text-xs font-semibold border-border/60">
+                <Link href={previewJob.application_url} target="_blank">
+                  Apply Direct
+                </Link>
+              </Button>
+            )}
+            <Button asChild size="sm" variant="outline" className="rounded-xl text-xs font-semibold border-border/60">
+              <Link href={`/admin/jobs/${previewJob.id}/edit`}>
+                <Edit className="h-3.5 w-3.5 mr-1.5" />
+                Edit
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </>
+    )}
+  </DialogContent>
+</Dialog>
 // ============================================
 // TABLE & GRID SUB-COMPONENTS
 // ============================================
