@@ -36,6 +36,8 @@ import {
   ArrowUpRight,
   Minus,
   BookOpen,
+  Percent,
+  Timer,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -106,7 +108,7 @@ const supabase = createClient();
 // TYPES
 // ============================================
 
-type IntervalType = 'monthly' | 'yearly' | 'one_time';
+type IntervalType = 'monthly' | 'quarterly' | 'biannual' | 'yearly' | 'one_time';
 
 interface SubscriptionPlan {
   id: string;
@@ -153,6 +155,72 @@ interface PlanStats {
   total_assessments_used: number;
   total_assessments_available: number;
 }
+
+// ============================================
+// CONSTANTS
+// ============================================
+
+const INTERVAL_OPTIONS: {
+  value: IntervalType;
+  label: string;
+  duration: string;
+  badge: string;
+  savings: number;
+  months: number;
+  icon: string;
+  color: string;
+}[] = [
+  {
+    value: 'monthly',
+    label: 'Monthly',
+    duration: '1 month',
+    badge: '',
+    savings: 0,
+    months: 1,
+    icon: '📅',
+    color: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+  },
+  {
+    value: 'quarterly',
+    label: 'Quarterly',
+    duration: '3 months',
+    badge: 'Save 10%',
+    savings: 10,
+    months: 3,
+    icon: '📆',
+    color: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+  },
+  {
+    value: 'biannual',
+    label: 'Biannual',
+    duration: '6 months',
+    badge: 'Save 15%',
+    savings: 15,
+    months: 6,
+    icon: '📊',
+    color: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+  },
+  {
+    value: 'yearly',
+    label: 'Yearly',
+    duration: '12 months',
+    badge: 'Save 20%',
+    savings: 20,
+    months: 12,
+    icon: '📈',
+    color: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
+  },
+  {
+    value: 'one_time',
+    label: 'One-Time',
+    duration: 'Lifetime',
+    badge: 'Best Value',
+    savings: 30,
+    months: 99,
+    icon: '💎',
+    color: 'bg-rose-500/10 text-rose-500 border-rose-500/20',
+  },
+];
 
 // ============================================
 // UTILITY FUNCTIONS
@@ -240,6 +308,31 @@ const getPlanIcon = (maxAssessments: number) => {
   }
 
   return <Star className="h-5 w-5 text-blue-500" />;
+};
+
+const getIntervalLabel = (interval: IntervalType): string => {
+  const found = INTERVAL_OPTIONS.find((i) => i.value === interval);
+  return found?.label || interval;
+};
+
+const getIntervalDuration = (interval: IntervalType): string => {
+  const found = INTERVAL_OPTIONS.find((i) => i.value === interval);
+  return found?.duration || '';
+};
+
+const getIntervalBadge = (interval: IntervalType): string => {
+  const found = INTERVAL_OPTIONS.find((i) => i.value === interval);
+  return found?.badge || '';
+};
+
+const getIntervalIcon = (interval: IntervalType): string => {
+  const found = INTERVAL_OPTIONS.find((i) => i.value === interval);
+  return found?.icon || '📅';
+};
+
+const getIntervalColor = (interval: IntervalType): string => {
+  const found = INTERVAL_OPTIONS.find((i) => i.value === interval);
+  return found?.color || 'bg-muted/20 text-muted-foreground border-border/40';
 };
 
 // ============================================
@@ -439,7 +532,7 @@ function PlanForm({
       </section>
 
       {/* ========================================
-          PRICING
+          PRICING & INTERVAL
       ======================================== */}
 
       <section className="overflow-hidden rounded-2xl border border-border/50 bg-muted/[0.14]">
@@ -517,6 +610,7 @@ function PlanForm({
 
           <FormField
             label="Billing Interval"
+            required
             description="How frequently the plan renews."
           >
             <NativeSelect
@@ -528,18 +622,53 @@ function PlanForm({
                 })
               }
             >
-              <option value="monthly">
-                Monthly
-              </option>
-              <option value="yearly">
-                Yearly
-              </option>
-              <option value="one_time">
-                One-Time
-              </option>
+              {INTERVAL_OPTIONS.map((interval) => (
+                <option key={interval.value} value={interval.value}>
+                  {interval.icon} {interval.label} — {interval.duration}
+                  {interval.badge && ` (${interval.badge})`}
+                </option>
+              ))}
             </NativeSelect>
           </FormField>
         </div>
+
+        {/* Interval Preview Badge */}
+        {formData.interval && (
+          <div className="px-4 pb-4 sm:px-5">
+            <div className="flex items-center gap-2 rounded-xl bg-muted/20 p-3 border border-border/40">
+              <span className="text-lg">{getIntervalIcon(formData.interval)}</span>
+              <div className="flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold">
+                    {getIntervalLabel(formData.interval)}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    ({getIntervalDuration(formData.interval)})
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-sm font-bold">
+                    {formatCurrency(formData.price, formData.currency)}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    / {formData.interval}
+                  </span>
+                  {getIntervalBadge(formData.interval) && (
+                    <Badge className={cn(
+                      'text-[10px] font-bold px-2 py-0.5',
+                      formData.interval === 'yearly' ? 'bg-purple-500/10 text-purple-500 border-purple-500/20' :
+                      formData.interval === 'biannual' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
+                      formData.interval === 'quarterly' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
+                      'bg-rose-500/10 text-rose-500 border-rose-500/20'
+                    )}>
+                      {getIntervalBadge(formData.interval)}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* ========================================
@@ -1882,6 +2011,19 @@ function AdminSubscriptionsContent() {
                                 plan.interval
                               }
                             </span>
+
+                            {/* Interval Badge */}
+                            {getIntervalBadge(plan.interval) && (
+                              <Badge className={cn(
+                                'ml-1.5 text-[9px] px-1.5 py-0 font-bold',
+                                plan.interval === 'yearly' ? 'bg-purple-500/10 text-purple-500 border-purple-500/20' :
+                                plan.interval === 'biannual' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
+                                plan.interval === 'quarterly' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
+                                'bg-rose-500/10 text-rose-500 border-rose-500/20'
+                              )}>
+                                {getIntervalBadge(plan.interval)}
+                              </Badge>
+                            )}
                           </TableCell>
 
                           <TableCell className="text-center">
