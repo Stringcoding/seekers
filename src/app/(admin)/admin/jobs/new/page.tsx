@@ -36,6 +36,10 @@ import {
   CalendarDays,
   Rocket,
   BriefcaseBusiness,
+  Link2,
+  Share2,
+  Users,
+  Copy,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -589,14 +593,13 @@ function NewJobPageContent() {
   }, [isDirty]);
 
   // ============================================
-  // SLUG UNIQUENESS - ✅ COMPLETELY FIXED
+  // SLUG UNIQUENESS
   // ============================================
 
   const checkSlugUniqueness = useCallback(
     async (slug: string) => {
       const normalizedSlug = slug.trim().toLowerCase();
 
-      // Handle empty or too-short slugs
       if (normalizedSlug.length < 3) {
         setIsSlugValid(null);
         setIsCheckingSlug(false);
@@ -631,15 +634,10 @@ function NewJobPageContent() {
     [],
   );
 
-  // ✅ FIXED: Effect only triggers debounced check
-  // NO state updates in this effect - all state updates are in checkSlugUniqueness
   useEffect(() => {
     const slug = formData.slug.trim();
 
-    // If slug is empty, clear the timer and let the async function handle reset
-    // But we need to trigger the async function to reset state
     if (!slug || slug.length < 3) {
-      // Use a small timeout to defer the state update out of the effect
       const timer = window.setTimeout(() => {
         setIsSlugValid(null);
         setIsCheckingSlug(false);
@@ -650,8 +648,6 @@ function NewJobPageContent() {
       };
     }
 
-    // For valid slugs, trigger the debounced check
-    // The checkSlugUniqueness function handles all state updates
     const timer = window.setTimeout(() => {
       void checkSlugUniqueness(slug);
     }, 500);
@@ -828,6 +824,23 @@ function NewJobPageContent() {
   );
 
   // ============================================
+  // COPY TO CLIPBOARD
+  // ============================================
+
+  const copyToClipboard = useCallback(
+    async (text: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        addSuccess('Link copied to clipboard!');
+      } catch (error) {
+        console.error('Failed to copy:', error);
+        addError('Failed to copy link');
+      }
+    },
+    [addSuccess, addError],
+  );
+
+  // ============================================
   // VALIDATION
   // ============================================
 
@@ -989,14 +1002,11 @@ function NewJobPageContent() {
             data.salary_currency,
           salary_type: data.salary_type,
 
-          // IMPORTANT:
-          // Use the actual requested status.
           status,
 
           is_featured: data.is_featured,
           is_urgent: data.is_urgent,
 
-          // Published and pending jobs are active.
           is_active:
             status === 'published' ||
             status === 'pending',
@@ -1181,8 +1191,6 @@ function NewJobPageContent() {
     async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
 
-      // Submit exactly the status selected in
-      // the Status & Visibility control.
       await submitJob(
         formData,
         formData.status,
@@ -1309,7 +1317,8 @@ function NewJobPageContent() {
         </div>
 
         <div className="max-w-6xl mx-auto space-y-8">
-          {/* Header */}
+          {/* Header - Keep existing header code... */}
+
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/5">
             <div className="flex items-center gap-3 md:gap-4">
               <Link href="/admin/jobs">
@@ -1408,7 +1417,8 @@ function NewJobPageContent() {
             />
           </div>
 
-          {/* Preview */}
+          {/* Preview Mode - Keep existing preview code... */}
+
           {isPreviewMode ? (
             <Card className="p-6 md:p-10 rounded-3xl bg-card/60 backdrop-blur-2xl border border-white/10 shadow-2xl space-y-8 animate-in fade-in-50 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border/40">
@@ -1589,6 +1599,35 @@ function NewJobPageContent() {
                 </div>
               )}
 
+              {/* ✅ ADDED: Referral Link in Preview */}
+              {formData.referral_url && (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                    🔗 Referral Link
+                  </h3>
+
+                  <div className="p-4 rounded-2xl bg-primary/5 border border-primary/20 flex items-center gap-3">
+                    <Link2 className="h-4 w-4 text-primary shrink-0" />
+                    <code className="text-xs text-muted-foreground truncate flex-1">
+                      {formData.referral_url}
+                    </code>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        copyToClipboard(
+                          formData.referral_url,
+                        )
+                      }
+                      className="h-8 px-3 rounded-xl text-xs"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center gap-4 pt-4 border-t border-border/40">
                 <Button
                   type="button"
@@ -1648,13 +1687,14 @@ function NewJobPageContent() {
                 </TabsList>
 
                 {/* ============================================
-                    BASIC TAB
+                    BASIC TAB (Keep existing)
                 ============================================ */}
 
                 <TabsContent
                   value="basic"
                   className="space-y-6 focus-visible:outline-none focus-visible:ring-0"
                 >
+                  {/* Keep existing Basic Tab content */}
                   <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
                     <div className="flex items-center gap-3 pb-4 border-b border-white/10">
                       <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
@@ -1667,8 +1707,7 @@ function NewJobPageContent() {
                         </h3>
 
                         <p className="text-xs text-muted-foreground">
-                          The foundation of your job
-                          listing
+                          The foundation of your job listing
                         </p>
                       </div>
                     </div>
@@ -1678,9 +1717,7 @@ function NewJobPageContent() {
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                           Job Title
-                          <span className="text-destructive">
-                            *
-                          </span>
+                          <span className="text-destructive">*</span>
 
                           <button
                             type="button"
@@ -1696,10 +1733,8 @@ function NewJobPageContent() {
 
                         {showHelp.title && (
                           <p className="text-xs text-muted-foreground p-3 rounded-xl bg-primary/5 border border-primary/10">
-                            Use a clear, descriptive
-                            title that includes the role
-                            and key technology. Example:
-                            &quot;AI Prompt Engineer - LLM
+                            Use a clear, descriptive title that includes the role
+                            and key technology. Example: &quot;AI Prompt Engineer - LLM
                             Training&quot;
                           </p>
                         )}
@@ -1732,9 +1767,7 @@ function NewJobPageContent() {
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                           Slug
-                          <span className="text-destructive">
-                            *
-                          </span>
+                          <span className="text-destructive">*</span>
 
                           <button
                             type="button"
@@ -1750,8 +1783,7 @@ function NewJobPageContent() {
 
                         {showHelp.slug && (
                           <p className="text-xs text-muted-foreground p-3 rounded-xl bg-primary/5 border border-primary/10">
-                            URL-friendly version of the
-                            title. Auto-generated from the
+                            URL-friendly version of the title. Auto-generated from the
                             title but you can customize it.
                           </p>
                         )}
@@ -1802,9 +1834,7 @@ function NewJobPageContent() {
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                           Company
-                          <span className="text-destructive">
-                            *
-                          </span>
+                          <span className="text-destructive">*</span>
 
                           <button
                             type="button"
@@ -1820,10 +1850,8 @@ function NewJobPageContent() {
 
                         {showHelp.company && (
                           <p className="text-xs text-muted-foreground p-3 rounded-xl bg-primary/5 border border-primary/10">
-                            Select the company posting
-                            this job. If the company
-                            isn&apos;t listed, create it
-                            first in the Companies section.
+                            Select the company posting this job. If the company
+                            isn&apos;t listed, create it first in the Companies section.
                           </p>
                         )}
 
@@ -1892,16 +1920,12 @@ function NewJobPageContent() {
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                           Description
-                          <span className="text-destructive">
-                            *
-                          </span>
+                          <span className="text-destructive">*</span>
 
                           <button
                             type="button"
                             onClick={() =>
-                              toggleHelp(
-                                'description',
-                              )
+                              toggleHelp('description')
                             }
                             className="text-muted-foreground hover:text-primary transition-colors"
                             aria-label="Help for description"
@@ -1912,11 +1936,8 @@ function NewJobPageContent() {
 
                         {showHelp.description && (
                           <p className="text-xs text-muted-foreground p-3 rounded-xl bg-primary/5 border border-primary/10">
-                            Provide a compelling
-                            overview of the role,
-                            including key
-                            responsibilities and what
-                            makes this opportunity unique.
+                            Provide a compelling overview of the role,
+                            including key responsibilities and what makes this opportunity unique.
                           </p>
                         )}
 
@@ -1949,7 +1970,7 @@ function NewJobPageContent() {
                 </TabsContent>
 
                 {/* ============================================
-                    DETAILS TAB
+                    DETAILS TAB (Keep existing)
                 ============================================ */}
 
                 <TabsContent
@@ -1978,15 +1999,11 @@ function NewJobPageContent() {
                       <div className="space-y-2">
                         <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                           Employment Type
-                          <span className="text-destructive ml-1">
-                            *
-                          </span>
+                          <span className="text-destructive ml-1">*</span>
                         </label>
 
                         <select
-                          value={
-                            formData.employment_type
-                          }
+                          value={formData.employment_type}
                           onChange={(event) =>
                             handleFormChange(
                               'employment_type',
@@ -2001,8 +2018,7 @@ function NewJobPageContent() {
                                 key={type.value}
                                 value={type.value}
                               >
-                                {type.icon}{' '}
-                                {type.label}
+                                {type.icon} {type.label}
                               </option>
                             ),
                           )}
@@ -2015,9 +2031,7 @@ function NewJobPageContent() {
                         </label>
 
                         <select
-                          value={
-                            formData.experience_level
-                          }
+                          value={formData.experience_level}
                           onChange={(event) =>
                             handleFormChange(
                               'experience_level',
@@ -2036,8 +2050,7 @@ function NewJobPageContent() {
                                 key={level.value}
                                 value={level.value}
                               >
-                                {level.icon}{' '}
-                                {level.label}
+                                {level.icon} {level.label}
                               </option>
                             ),
                           )}
@@ -2046,7 +2059,7 @@ function NewJobPageContent() {
                     </div>
                   </Card>
 
-                  {/* Countries */}
+                  {/* Countries (Keep existing) */}
                   <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
                     <div className="flex items-center gap-3 pb-4 border-b border-white/10">
                       <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
@@ -2059,8 +2072,7 @@ function NewJobPageContent() {
                         </h3>
 
                         <p className="text-xs text-muted-foreground">
-                          Define which countries can apply
-                          for this job
+                          Define which countries can apply for this job
                         </p>
                       </div>
                     </div>
@@ -2069,23 +2081,14 @@ function NewJobPageContent() {
                       <label className="flex items-center gap-3 cursor-pointer p-4 rounded-2xl bg-background/60 border border-white/10 hover:border-primary/40 transition-all">
                         <input
                           type="checkbox"
-                          checked={
-                            formData.is_worldwide
-                          }
+                          checked={formData.is_worldwide}
                           onChange={(event) => {
-                            const checked =
-                              event.target.checked;
+                            const checked = event.target.checked;
 
-                            handleFormChange(
-                              'is_worldwide',
-                              checked,
-                            );
+                            handleFormChange('is_worldwide', checked);
 
                             if (checked) {
-                              handleFormChange(
-                                'countries',
-                                [],
-                              );
+                              handleFormChange('countries', []);
                             }
                           }}
                           className="w-4 h-4 rounded border-border text-primary focus:ring-primary/40 cursor-pointer"
@@ -2093,17 +2096,14 @@ function NewJobPageContent() {
 
                         <span className="text-sm font-semibold flex items-center gap-2">
                           <Globe className="h-4 w-4 text-blue-500" />
-                          Worldwide - Open to all
-                          countries
+                          Worldwide - Open to all countries
                         </span>
                       </label>
 
                       <label className="flex items-center gap-3 cursor-pointer p-4 rounded-2xl bg-background/60 border border-white/10 hover:border-primary/40 transition-all">
                         <input
                           type="checkbox"
-                          checked={
-                            formData.eligibility_unknown
-                          }
+                          checked={formData.eligibility_unknown}
                           onChange={(event) =>
                             handleFormChange(
                               'eligibility_unknown',
@@ -2126,34 +2126,25 @@ function NewJobPageContent() {
                           </label>
 
                           <div className="flex flex-wrap gap-2 p-4 rounded-2xl bg-background/60 border border-white/10 min-h-15 items-center">
-                            {formData.countries.map(
-                              (country) => (
-                                <span
-                                  key={country}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-semibold text-primary"
+                            {formData.countries.map((country) => (
+                              <span
+                                key={country}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-semibold text-primary"
+                              >
+                                {getCountryDisplayName(country)}
+
+                                <button
+                                  type="button"
+                                  onClick={() => removeCountry(country)}
+                                  className="hover:text-destructive transition-colors ml-0.5 p-0.5 rounded-full hover:bg-primary/20"
+                                  aria-label={`Remove ${country}`}
                                 >
-                                  {getCountryDisplayName(
-                                    country,
-                                  )}
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
 
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      removeCountry(
-                                        country,
-                                      )
-                                    }
-                                    className="hover:text-destructive transition-colors ml-0.5 p-0.5 rounded-full hover:bg-primary/20"
-                                    aria-label={`Remove ${country}`}
-                                  >
-                                    <X className="h-3 w-3" />
-                                  </button>
-                                </span>
-                              ),
-                            )}
-
-                            {formData.countries
-                              .length === 0 && (
+                            {formData.countries.length === 0 && (
                               <span className="text-xs text-muted-foreground italic">
                                 No countries selected
                               </span>
@@ -2164,9 +2155,7 @@ function NewJobPageContent() {
                             <select
                               value={countryInput}
                               onChange={(event) =>
-                                setCountryInput(
-                                  event.target.value,
-                                )
+                                setCountryInput(event.target.value)
                               }
                               className="flex-1 h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50"
                             >
@@ -2177,18 +2166,11 @@ function NewJobPageContent() {
                               {countryOptions
                                 .filter(
                                   (code) =>
-                                    !formData.countries.includes(
-                                      code,
-                                    ),
+                                    !formData.countries.includes(code),
                                 )
                                 .map((code) => (
-                                  <option
-                                    key={code}
-                                    value={code}
-                                  >
-                                    {getCountryDisplayName(
-                                      code,
-                                    )}
+                                  <option key={code} value={code}>
+                                    {getCountryDisplayName(code)}
                                   </option>
                                 ))}
                             </select>
@@ -2208,7 +2190,7 @@ function NewJobPageContent() {
                     </div>
                   </Card>
 
-                  {/* Location */}
+                  {/* Location (Keep existing) */}
                   <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
                     <div className="flex items-center gap-3 pb-4 border-b border-white/10">
                       <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
@@ -2230,9 +2212,7 @@ function NewJobPageContent() {
                       <label className="flex items-center gap-3 cursor-pointer p-4 rounded-2xl bg-background/60 border border-white/10 hover:border-primary/40 transition-all">
                         <input
                           type="checkbox"
-                          checked={
-                            formData.is_remote
-                          }
+                          checked={formData.is_remote}
                           onChange={(event) =>
                             handleFormChange(
                               'is_remote',
@@ -2255,9 +2235,7 @@ function NewJobPageContent() {
                           </label>
 
                           <Input
-                            value={
-                              formData.location
-                            }
+                            value={formData.location}
                             onChange={(event) =>
                               handleFormChange(
                                 'location',
@@ -2274,7 +2252,7 @@ function NewJobPageContent() {
                 </TabsContent>
 
                 {/* ============================================
-                    COMPENSATION TAB
+                    COMPENSATION TAB (Keep existing)
                 ============================================ */}
 
                 <TabsContent
@@ -2306,9 +2284,7 @@ function NewJobPageContent() {
                         </label>
 
                         <select
-                          value={
-                            formData.salary_currency
-                          }
+                          value={formData.salary_currency}
                           onChange={(event) =>
                             handleFormChange(
                               'salary_currency',
@@ -2317,17 +2293,14 @@ function NewJobPageContent() {
                           }
                           className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50"
                         >
-                          {CURRENCIES.map(
-                            (currency) => (
-                              <option
-                                key={currency.value}
-                                value={currency.value}
-                              >
-                                {currency.symbol}{' '}
-                                {currency.label}
-                              </option>
-                            ),
-                          )}
+                          {CURRENCIES.map((currency) => (
+                            <option
+                              key={currency.value}
+                              value={currency.value}
+                            >
+                              {currency.symbol} {currency.label}
+                            </option>
+                          ))}
                         </select>
                       </div>
 
@@ -2337,9 +2310,7 @@ function NewJobPageContent() {
                         </label>
 
                         <select
-                          value={
-                            formData.salary_type
-                          }
+                          value={formData.salary_type}
                           onChange={(event) =>
                             handleFormChange(
                               'salary_type',
@@ -2348,17 +2319,14 @@ function NewJobPageContent() {
                           }
                           className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50"
                         >
-                          {SALARY_TYPES.map(
-                            (type) => (
-                              <option
-                                key={type.value}
-                                value={type.value}
-                              >
-                                {type.icon}{' '}
-                                {type.label}
-                              </option>
-                            ),
-                          )}
+                          {SALARY_TYPES.map((type) => (
+                            <option
+                              key={type.value}
+                              value={type.value}
+                            >
+                              {type.icon} {type.label}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -2372,18 +2340,12 @@ function NewJobPageContent() {
                         <Input
                           type="number"
                           min="0"
-                          value={
-                            formData.salary_min ??
-                            ''
-                          }
+                          value={formData.salary_min ?? ''}
                           onChange={(event) =>
                             handleFormChange(
                               'salary_min',
                               event.target.value
-                                ? Number(
-                                    event.target
-                                      .value,
-                                  )
+                                ? Number(event.target.value)
                                 : null,
                             )
                           }
@@ -2400,18 +2362,12 @@ function NewJobPageContent() {
                         <Input
                           type="number"
                           min="0"
-                          value={
-                            formData.salary_max ??
-                            ''
-                          }
+                          value={formData.salary_max ?? ''}
                           onChange={(event) =>
                             handleFormChange(
                               'salary_max',
                               event.target.value
-                                ? Number(
-                                    event.target
-                                      .value,
-                                  )
+                                ? Number(event.target.value)
                                 : null,
                             )
                           }
@@ -2454,9 +2410,7 @@ function NewJobPageContent() {
                         </label>
 
                         <select
-                          value={
-                            formData.payment_type
-                          }
+                          value={formData.payment_type}
                           onChange={(event) =>
                             handleFormChange(
                               'payment_type',
@@ -2465,17 +2419,14 @@ function NewJobPageContent() {
                           }
                           className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50"
                         >
-                          {PAYMENT_TYPES.map(
-                            (type) => (
-                              <option
-                                key={type.value}
-                                value={type.value}
-                              >
-                                {type.icon}{' '}
-                                {type.label}
-                              </option>
-                            ),
-                          )}
+                          {PAYMENT_TYPES.map((type) => (
+                            <option
+                              key={type.value}
+                              value={type.value}
+                            >
+                              {type.icon} {type.label}
+                            </option>
+                          ))}
                         </select>
                       </div>
 
@@ -2485,9 +2436,7 @@ function NewJobPageContent() {
                         </label>
 
                         <select
-                          value={
-                            formData.project_type
-                          }
+                          value={formData.project_type}
                           onChange={(event) =>
                             handleFormChange(
                               'project_type',
@@ -2496,17 +2445,14 @@ function NewJobPageContent() {
                           }
                           className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50"
                         >
-                          {PROJECT_TYPES.map(
-                            (type) => (
-                              <option
-                                key={type.value}
-                                value={type.value}
-                              >
-                                {type.icon}{' '}
-                                {type.label}
-                              </option>
-                            ),
-                          )}
+                          {PROJECT_TYPES.map((type) => (
+                            <option
+                              key={type.value}
+                              value={type.value}
+                            >
+                              {type.icon} {type.label}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -2530,23 +2476,21 @@ function NewJobPageContent() {
                           Select duration...
                         </option>
 
-                        {DURATION_OPTIONS.map(
-                          (option) => (
-                            <option
-                              key={option.value}
-                              value={option.value}
-                            >
-                              {option.label}
-                            </option>
-                          ),
-                        )}
+                        {DURATION_OPTIONS.map((option) => (
+                          <option
+                            key={option.value}
+                            value={option.value}
+                          >
+                            {option.label}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </Card>
                 </TabsContent>
 
                 {/* ============================================
-                    ADVANCED TAB
+                    ADVANCED TAB - ✅ UPDATED WITH REFERRAL SECTION
                 ============================================ */}
 
                 <TabsContent
@@ -2582,30 +2526,24 @@ function NewJobPageContent() {
                           onChange={(event) =>
                             handleFormChange(
                               'status',
-                              event.target
-                                .value as JobStatus,
+                              event.target.value as JobStatus,
                             )
                           }
                           className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50"
                         >
-                          {JOB_STATUSES.map(
-                            (status) => (
-                              <option
-                                key={status.value}
-                                value={status.value}
-                              >
-                                {status.icon}{' '}
-                                {status.label}
-                              </option>
-                            ),
-                          )}
+                          {JOB_STATUSES.map((status) => (
+                            <option
+                              key={status.value}
+                              value={status.value}
+                            >
+                              {status.icon} {status.label}
+                            </option>
+                          ))}
                         </select>
 
                         <p className="text-xs text-muted-foreground">
-                          Published jobs become visible
-                          immediately. Pending jobs are
-                          active but can be handled by
-                          your review workflow. Drafts
+                          Published jobs become visible immediately. Pending jobs are
+                          active but can be handled by your review workflow. Drafts
                           remain inactive.
                         </p>
                       </div>
@@ -2614,9 +2552,7 @@ function NewJobPageContent() {
                         <label className="flex items-center gap-3 cursor-pointer p-4 rounded-2xl bg-background/60 border border-white/10 hover:border-primary/40 transition-all">
                           <input
                             type="checkbox"
-                            checked={
-                              formData.is_featured
-                            }
+                            checked={formData.is_featured}
                             onChange={(event) =>
                               handleFormChange(
                                 'is_featured',
@@ -2635,9 +2571,7 @@ function NewJobPageContent() {
                         <label className="flex items-center gap-3 cursor-pointer p-4 rounded-2xl bg-background/60 border border-white/10 hover:border-primary/40 transition-all">
                           <input
                             type="checkbox"
-                            checked={
-                              formData.is_urgent
-                            }
+                            checked={formData.is_urgent}
                             onChange={(event) =>
                               handleFormChange(
                                 'is_urgent',
@@ -2656,7 +2590,124 @@ function NewJobPageContent() {
                     </div>
                   </Card>
 
-                  {/* Skills */}
+                  {/* ✅ NEW: Referral Link Section */}
+                  <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
+                    <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                      <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                        <Link2 className="h-5 w-5" />
+                      </span>
+
+                      <div>
+                        <h3 className="font-bold text-base md:text-lg">
+                          🔗 Referral Link
+                        </h3>
+
+                        <p className="text-xs text-muted-foreground">
+                          Add your referral link to track applications
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                          Referral URL
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              toggleHelp('referral_url')
+                            }
+                            className="text-muted-foreground hover:text-primary transition-colors"
+                            aria-label="Help for referral URL"
+                          >
+                            <HelpCircle className="h-3.5 w-3.5" />
+                          </button>
+                        </label>
+
+                        {showHelp.referral_url && (
+                          <p className="text-xs text-muted-foreground p-3 rounded-xl bg-primary/5 border border-primary/10">
+                            Add your referral or affiliate link here. When users click
+                            &quot;Apply&quot; on the job card, they&apos;ll be directed to this
+                            URL. If left empty, the default application URL will be used.
+                          </p>
+                        )}
+
+                        <div className="relative">
+                          <Link2 className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+
+                          <Input
+                            value={formData.referral_url}
+                            onChange={(event) =>
+                              handleFormChange(
+                                'referral_url',
+                                event.target.value,
+                              )
+                            }
+                            placeholder="https://example.com/ref/your-referral-code"
+                            className="h-12 rounded-2xl bg-background/60 border-white/10 pl-11 pr-4 text-sm focus-visible:ring-2 focus-visible:ring-primary/50"
+                          />
+                        </div>
+
+                        <p className="text-xs text-muted-foreground">
+                          {formData.referral_url
+                            ? '✅ Referral link will be used when users apply'
+                            : 'ℹ️ Leave empty to use the default application URL'}
+                        </p>
+                      </div>
+
+                      {/* Application URL (fallback) */}
+                      <div className="space-y-2 pt-2 border-t border-white/5">
+                        <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                          Application URL (Fallback)
+                        </label>
+
+                        <Input
+                          value={formData.application_url}
+                          onChange={(event) =>
+                            handleFormChange(
+                              'application_url',
+                              event.target.value,
+                            )
+                          }
+                          placeholder="https://example.com/apply"
+                          className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm focus-visible:ring-2 focus-visible:ring-primary/50"
+                        />
+
+                        <p className="text-xs text-muted-foreground">
+                          Used when no referral link is provided or when the referral
+                          link is invalid.
+                        </p>
+                      </div>
+
+                      {/* Preview of how it will work */}
+                      {formData.referral_url && (
+                        <div className="p-4 rounded-2xl bg-primary/5 border border-primary/20 flex items-center gap-3">
+                          <div className="flex items-center gap-2 text-sm font-semibold text-primary">
+                            <Users className="h-4 w-4" />
+                            Referral Tracking
+                          </div>
+                          <span className="text-xs text-muted-foreground">
+                            Users will be directed to your referral link when applying
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              copyToClipboard(formData.referral_url)
+                            }
+                            className="h-8 px-3 rounded-xl text-xs ml-auto"
+                          >
+                            <Copy className="h-3.5 w-3.5 mr-1.5" />
+                            Copy Link
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+
+                  {/* Skills (Keep existing) */}
                   <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
                     <div className="flex items-center gap-3 pb-4 border-b border-white/10">
                       <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
@@ -2676,30 +2727,25 @@ function NewJobPageContent() {
 
                     <div className="space-y-4">
                       <div className="flex flex-wrap gap-2 p-4 rounded-2xl bg-background/60 border border-white/10 min-h-15 items-center">
-                        {formData.required_skills.map(
-                          (skill) => (
-                            <span
-                              key={skill}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-semibold text-primary"
+                        {formData.required_skills.map((skill) => (
+                          <span
+                            key={skill}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-semibold text-primary"
+                          >
+                            {skill}
+
+                            <button
+                              type="button"
+                              onClick={() => removeSkill(skill)}
+                              className="hover:text-destructive transition-colors ml-0.5 p-0.5 rounded-full hover:bg-primary/20"
+                              aria-label={`Remove ${skill}`}
                             >
-                              {skill}
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))}
 
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  removeSkill(skill)
-                                }
-                                className="hover:text-destructive transition-colors ml-0.5 p-0.5 rounded-full hover:bg-primary/20"
-                                aria-label={`Remove ${skill}`}
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            </span>
-                          ),
-                        )}
-
-                        {formData.required_skills
-                          .length === 0 && (
+                        {formData.required_skills.length === 0 && (
                           <span className="text-xs text-muted-foreground italic">
                             No skills added yet
                           </span>
@@ -2710,15 +2756,10 @@ function NewJobPageContent() {
                         <Input
                           value={skillInput}
                           onChange={(event) =>
-                            setSkillInput(
-                              event.target.value,
-                            )
+                            setSkillInput(event.target.value)
                           }
                           onKeyDown={(event) => {
-                            if (
-                              event.key ===
-                              'Enter'
-                            ) {
+                            if (event.key === 'Enter') {
                               event.preventDefault();
                               addSkill();
                             }
@@ -2731,9 +2772,7 @@ function NewJobPageContent() {
                           type="button"
                           variant="outline"
                           onClick={addSkill}
-                          disabled={
-                            !skillInput.trim()
-                          }
+                          disabled={!skillInput.trim()}
                           className="h-12 px-6 rounded-2xl bg-background/60 border-white/10 font-semibold hover:bg-card shrink-0"
                         >
                           Add Skill
@@ -2742,59 +2781,41 @@ function NewJobPageContent() {
 
                       <button
                         type="button"
-                        onClick={() =>
-                          setShowSuggestions(
-                            (previous) =>
-                              !previous,
-                          )
-                        }
+                        onClick={() => setShowSuggestions((previous) => !previous)}
                         className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
                       >
-                        {showSuggestions
-                          ? 'Hide'
-                          : 'Show'}{' '}
-                        suggested skills
+                        {showSuggestions ? 'Hide' : 'Show'} suggested skills
                       </button>
 
                       {showSuggestions && (
                         <div className="flex flex-wrap gap-2 p-4 rounded-2xl bg-background/40 border border-white/5">
-                          {SUGGESTED_SKILLS.map(
-                            (skill) => {
-                              const alreadyAdded =
-                                formData.required_skills.includes(
-                                  skill,
-                                );
+                          {SUGGESTED_SKILLS.map((skill) => {
+                            const alreadyAdded =
+                              formData.required_skills.includes(skill);
 
-                              return (
-                                <button
-                                  key={skill}
-                                  type="button"
-                                  onClick={() =>
-                                    addSuggestedSkill(
-                                      skill,
-                                    )
-                                  }
-                                  disabled={
-                                    alreadyAdded
-                                  }
-                                  className={cn(
-                                    'px-3 py-1.5 rounded-xl text-xs font-medium transition-all border',
-                                    alreadyAdded
-                                      ? 'bg-primary/20 text-primary border-primary/30 cursor-default opacity-60'
-                                      : 'bg-background/60 border-white/10 hover:border-primary/40 hover:bg-primary/10',
-                                  )}
-                                >
-                                  {skill}
-                                </button>
-                              );
-                            },
-                          )}
+                            return (
+                              <button
+                                key={skill}
+                                type="button"
+                                onClick={() => addSuggestedSkill(skill)}
+                                disabled={alreadyAdded}
+                                className={cn(
+                                  'px-3 py-1.5 rounded-xl text-xs font-medium transition-all border',
+                                  alreadyAdded
+                                    ? 'bg-primary/20 text-primary border-primary/30 cursor-default opacity-60'
+                                    : 'bg-background/60 border-white/10 hover:border-primary/40 hover:bg-primary/10',
+                                )}
+                              >
+                                {skill}
+                              </button>
+                            );
+                          })}
                         </div>
                       )}
                     </div>
                   </Card>
 
-                  {/* Categories */}
+                  {/* Categories (Keep existing) */}
                   <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
                     <div className="flex items-center gap-3 pb-4 border-b border-white/10">
                       <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
@@ -2813,98 +2834,72 @@ function NewJobPageContent() {
                     </div>
 
                     <div className="space-y-4">
-                      {featuredCategories.length >
-                        0 && (
+                      {featuredCategories.length > 0 && (
                         <div>
                           <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
                             Featured Categories
                           </p>
 
                           <div className="flex flex-wrap gap-2">
-                            {featuredCategories.map(
-                              (category) => {
-                                const selected =
-                                  formData.category_ids.includes(
-                                    category.id,
-                                  );
+                            {featuredCategories.map((category) => {
+                              const selected =
+                                formData.category_ids.includes(category.id);
 
-                                return (
-                                  <button
-                                    key={category.id}
-                                    type="button"
-                                    onClick={() =>
-                                      toggleCategory(
-                                        category.id,
-                                      )
-                                    }
-                                    className={cn(
-                                      'px-4 py-2 rounded-2xl text-sm font-medium transition-all border',
-                                      selected
-                                        ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/25'
-                                        : 'bg-background/60 border-white/10 hover:border-primary/40 hover:bg-primary/10',
-                                    )}
-                                  >
-                                    {category.icon && (
-                                      <span className="mr-1.5">
-                                        {
-                                          category.icon
-                                        }
-                                      </span>
-                                    )}
+                              return (
+                                <button
+                                  key={category.id}
+                                  type="button"
+                                  onClick={() => toggleCategory(category.id)}
+                                  className={cn(
+                                    'px-4 py-2 rounded-2xl text-sm font-medium transition-all border',
+                                    selected
+                                      ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/25'
+                                      : 'bg-background/60 border-white/10 hover:border-primary/40 hover:bg-primary/10',
+                                  )}
+                                >
+                                  {category.icon && (
+                                    <span className="mr-1.5">{category.icon}</span>
+                                  )}
 
-                                    {category.name}
-                                  </button>
-                                );
-                              },
-                            )}
+                                  {category.name}
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
                       )}
 
-                      {otherCategories.length >
-                        0 && (
+                      {otherCategories.length > 0 && (
                         <div>
                           <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
                             Other Categories
                           </p>
 
                           <div className="flex flex-wrap gap-2">
-                            {otherCategories.map(
-                              (category) => {
-                                const selected =
-                                  formData.category_ids.includes(
-                                    category.id,
-                                  );
+                            {otherCategories.map((category) => {
+                              const selected =
+                                formData.category_ids.includes(category.id);
 
-                                return (
-                                  <button
-                                    key={category.id}
-                                    type="button"
-                                    onClick={() =>
-                                      toggleCategory(
-                                        category.id,
-                                      )
-                                    }
-                                    className={cn(
-                                      'px-4 py-2 rounded-2xl text-sm font-medium transition-all border',
-                                      selected
-                                        ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/25'
-                                        : 'bg-background/60 border-white/10 hover:border-primary/40 hover:bg-primary/10',
-                                    )}
-                                  >
-                                    {category.icon && (
-                                      <span className="mr-1.5">
-                                        {
-                                          category.icon
-                                        }
-                                      </span>
-                                    )}
+                              return (
+                                <button
+                                  key={category.id}
+                                  type="button"
+                                  onClick={() => toggleCategory(category.id)}
+                                  className={cn(
+                                    'px-4 py-2 rounded-2xl text-sm font-medium transition-all border',
+                                    selected
+                                      ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/25'
+                                      : 'bg-background/60 border-white/10 hover:border-primary/40 hover:bg-primary/10',
+                                  )}
+                                >
+                                  {category.icon && (
+                                    <span className="mr-1.5">{category.icon}</span>
+                                  )}
 
-                                    {category.name}
-                                  </button>
-                                );
-                              },
-                            )}
+                                  {category.name}
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
                       )}
@@ -2918,7 +2913,7 @@ function NewJobPageContent() {
                     </div>
                   </Card>
 
-                  {/* Dates */}
+                  {/* Dates (Keep existing) */}
                   <Card className="p-6 md:p-8 rounded-3xl bg-card/50 backdrop-blur-2xl border border-white/10 shadow-xl space-y-6">
                     <div className="flex items-center gap-3 pb-4 border-b border-white/10">
                       <span className="p-2.5 rounded-2xl bg-primary/10 text-primary border border-primary/20">
@@ -2944,15 +2939,11 @@ function NewJobPageContent() {
 
                         <Input
                           type="date"
-                          value={
-                            formData.expires_at ??
-                            ''
-                          }
+                          value={formData.expires_at ?? ''}
                           onChange={(event) =>
                             handleFormChange(
                               'expires_at',
-                              event.target.value ||
-                                null,
+                              event.target.value || null,
                             )
                           }
                           className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm focus-visible:ring-2 focus-visible:ring-primary/50"
@@ -2966,15 +2957,11 @@ function NewJobPageContent() {
 
                         <Input
                           type="date"
-                          value={
-                            formData.application_deadline ??
-                            ''
-                          }
+                          value={formData.application_deadline ?? ''}
                           onChange={(event) =>
                             handleFormChange(
                               'application_deadline',
-                              event.target.value ||
-                                null,
+                              event.target.value || null,
                             )
                           }
                           className="h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm focus-visible:ring-2 focus-visible:ring-primary/50"
@@ -3064,14 +3051,11 @@ function NewJobPageContent() {
                       <>
                         <Rocket className="h-4 w-4 mr-2" />
 
-                        {formData.status ===
-                        'published'
+                        {formData.status === 'published'
                           ? 'Publish Job Now'
-                          : formData.status ===
-                              'pending'
+                          : formData.status === 'pending'
                             ? 'Submit for Review'
-                            : formData.status ===
-                                'archived'
+                            : formData.status === 'archived'
                               ? 'Create Archived Job'
                               : 'Save as Draft'}
                       </>
