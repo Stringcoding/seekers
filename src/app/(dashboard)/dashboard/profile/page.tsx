@@ -1018,25 +1018,6 @@ function ProfileContent() {
 
   /* =======================================================
      FETCH EFFECT
-     =======================================================
-     
-     IMPORTANT: The ESLint rule react-hooks/set-state-in-effect
-     is triggered by setState calls inside useEffect.
-     
-     FIX: We removed the redundant setIsLoading(false) call
-     because the effect already guards against:
-     - authLoading: authentication is still loading
-     - !user?.id: no authenticated user
-     
-     The redirect effect already handles unauthenticated users
-     by redirecting to /sign-in. So we don't need to set
-     isLoading to false here.
-     
-     The loading state is controlled by:
-     1. authLoading - from useAuth()
-     2. isLoading - set in fetchProfileData()
-     
-     This is the clean React 19 approach.
   ======================================================= */
 
   useEffect(() => {
@@ -1396,7 +1377,7 @@ function ProfileContent() {
     };
 
   /* =======================================================
-     AVATAR UPLOAD
+     AVATAR UPLOAD - ✅ FIXED: Better error handling and refresh
   ======================================================= */
 
   const handleAvatarUpload =
@@ -1475,6 +1456,7 @@ function ProfileContent() {
           throw uploadError;
         }
 
+        // ✅ FIX: Get public URL with proper timestamp to bust cache
         const {
           data: publicUrlData,
         } = supabase.storage
@@ -1483,8 +1465,10 @@ function ProfileContent() {
             filePath
           );
 
+        // ✅ FIX: Add cache-busting timestamp to URL
         const avatarUrl =
-          publicUrlData.publicUrl;
+          publicUrlData.publicUrl +
+          `?t=${Date.now()}`;
 
         const {
           data: updatedProfile,
@@ -1508,6 +1492,7 @@ function ProfileContent() {
         const normalizedProfile =
           updatedProfile as Profile;
 
+        // ✅ FIX: Update both profile and formData with the new avatar URL
         setProfile(
           normalizedProfile
         );
@@ -1519,9 +1504,16 @@ function ProfileContent() {
           )
         );
 
+        // ✅ FIX: Force a re-render by updating a state that triggers UI refresh
+        setIsSaving(false);
+        
         addSuccessRef.current(
           'Profile photo updated successfully! 🎉'
         );
+
+        // ✅ FIX: Refresh the page data to ensure everything is in sync
+        await fetchProfileData();
+
       } catch (error) {
         console.error(
           'Error uploading avatar:',
@@ -1686,22 +1678,35 @@ function ProfileContent() {
 
                 <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-left">
 
-                  {/* AVATAR */}
+                  {/* AVATAR - ✅ FIXED: Better image handling */}
 
                   <div className="group relative shrink-0">
                     <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-3xl border-4 border-background bg-linear-to-br from-primary to-primary/70 text-3xl font-bold text-primary-foreground shadow-2xl sm:h-32 sm:w-32 sm:text-4xl">
                       {profile?.avatar_url ? (
-                        <Image
-                          src={
-                            profile.avatar_url
-                          }
+                        <img
+                          src={profile.avatar_url}
                           alt={
                             profile.full_name ||
                             'Profile avatar'
                           }
-                          width={128}
-                          height={128}
                           className="h-full w-full object-cover"
+                          onError={(e) => {
+                            // ✅ FIX: Fallback to initials if image fails to load
+                            const target = e.currentTarget;
+                            target.style.display = 'none';
+                            // Show the fallback text
+                            const parent = target.parentElement;
+                            if (parent) {
+                              const fallback = document.createElement('span');
+                              fallback.className = 'text-3xl font-bold';
+                              fallback.textContent = getInitials(
+                                profile?.full_name ||
+                                user.email ||
+                                'U'
+                              );
+                              parent.appendChild(fallback);
+                            }
+                          }}
                         />
                       ) : (
                         getInitials(
@@ -1899,7 +1904,7 @@ function ProfileContent() {
                           {isSaving
                             ? 'Saving...'
                             : 'Save Changes'}
-                        </span>
+                      </span>
                       </Button>
                     </>
                   )}
