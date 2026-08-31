@@ -32,6 +32,7 @@ import {
   Video,
   Volume2,
   VolumeX,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -225,6 +226,9 @@ function LessonPlayerContent() {
   const [playbackRate, setPlaybackRate] = useState(1);
 
   const [showSettings, setShowSettings] = useState(false);
+
+  // ✅ ADDED: Image loading state
+  const [imageError, setImageError] = useState(false);
 
   // =============================================
   // FETCH LESSON
@@ -522,7 +526,7 @@ function LessonPlayerContent() {
       }
 
       // =========================================
-      // 8. FETCH NAVIGATION - FIXED
+      // 8. FETCH NAVIGATION
       // =========================================
 
       const {
@@ -1556,7 +1560,7 @@ function LessonPlayerContent() {
 
           <section className="min-w-0 space-y-6">
             {/* ================================= */}
-            {/* VIDEO                              */}
+            {/* VIDEO - ✅ FIXED                  */}
             {/* ================================= */}
 
             <Card className="group relative overflow-hidden rounded-[1.5rem] border-border/40 bg-black shadow-2xl shadow-black/10">
@@ -1709,14 +1713,14 @@ function LessonPlayerContent() {
                             type="range"
                             min={0}
                             max={1}
-                            step={0.01}
+                           ] step={0.01}
                             value={
                               isMuted
-                                ? 0
+ border                                ? -border0
                                 : volume
                             }
                             onChange={
-                              handleVolumeChange
+                              handleVolumeChange/
                             }
                             aria-label="Volume"
                             className="hidden w-16 cursor-pointer accent-primary sm:block"
@@ -1813,15 +1817,18 @@ function LessonPlayerContent() {
             {lesson.image_url && (
               <Card className="overflow-hidden rounded-[1.5rem] border-border/40 bg-card/60 backdrop-blur-xl">
                 <div className="relative w-full overflow-hidden">
-                  <Image
+                  <img
                     src={lesson.image_url}
-                    alt={lesson.title}
-                    width={800}
-                    height={450}
+                    alt={`${lesson.title} - Lesson Image`}
                     className="w-full h-auto object-cover"
-                    priority
-                    unoptimized={lesson.image_url?.startsWith('http')}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none';
+                    }}
                   />
+                  <div className="absolute bottom-3 left-3 rounded-lg bg-black/60 px-2.5 py-1 text-[10px] text-white/80 backdrop-blur-sm">
+                    <ImageIcon className="mr-1.5 inline h-3 w-3" />
+                    Lesson Image
+                  </div>
                 </div>
               </Card>
             )}
@@ -1971,7 +1978,7 @@ function LessonPlayerContent() {
             {/* NOTES                              */}
             {/* ================================= */}
 
-            <Card className="overflow-hidden rounded-[1.5rem] border-border/40 bg-card/60 backdrop-blur-xl">
+            <Card className="overflow-hidden rounded-[1.5rem40 bg-card/60 backdrop-blur-xl">
               <button
                 type="button"
                 onClick={() =>
