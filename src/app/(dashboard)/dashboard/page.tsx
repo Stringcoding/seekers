@@ -380,6 +380,62 @@ function SectionHeader({
 }
 
 // ============================================
+// ✅ FIXED: Avatar Component with proper error handling
+// ============================================
+
+interface AvatarProps {
+  src: string | null | undefined;
+  name: string;
+  size?: 'sm' | 'md' | 'lg';
+  className?: string;
+}
+
+function Avatar({ src, name, size = 'md', className }: AvatarProps) {
+  const [imageError, setImageError] = useState(false);
+
+  const sizeClasses = {
+    sm: 'h-10 w-10 text-xs',
+    md: 'h-14 w-14 text-base sm:h-16 sm:w-16',
+    lg: 'h-20 w-20 text-xl sm:h-24 sm:w-24',
+  };
+
+  const initials = getInitials(name || 'U');
+
+  // If image exists and hasn't errored, show image
+  if (src && !imageError) {
+    return (
+      <div
+        className={cn(
+          'relative shrink-0 overflow-hidden rounded-2xl border border-primary/30 bg-linear-to-br from-primary/20 to-purple-500/20',
+          sizeClasses[size],
+          className
+        )}
+      >
+        <img
+          src={src}
+          alt={name || 'Avatar'}
+          className="h-full w-full object-cover"
+          onError={() => setImageError(true)}
+        />
+      </div>
+    );
+  }
+
+  // Fallback to initials
+  return (
+    <div
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-linear-to-br from-primary/20 to-purple-500/20 font-bold text-primary shadow-inner',
+        sizeClasses[size],
+        className
+      )}
+    >
+      {initials}
+    </div>
+  );
+}
+
+// ============================================
 // DASHBOARD CONTENT
 // ============================================
 
@@ -1485,7 +1541,7 @@ function DashboardContent() {
                                 </Badge>
                               </div>
 
-                              {/* ✅ Country Eligibility Badge */}
+                              {/* Country Eligibility Badge */}
                               <div className="mt-2 flex flex-wrap items-center gap-2">
                                 {job.is_worldwide ? (
                                   <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[10px] font-bold">
@@ -1596,12 +1652,13 @@ function DashboardContent() {
                             <div className="flex gap-3">
                               <div className="hidden h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-background sm:flex">
                                 {company?.logo_url ? (
-                                  <Image
+                                  <img
                                     src={company.logo_url}
                                     alt={company.name || 'Company'}
-                                    width={44}
-                                    height={44}
                                     className="h-full w-full object-cover"
+                                    onError={(e) => {
+                                      (e.target as HTMLImageElement).style.display = 'none';
+                                    }}
                                   />
                                 ) : (
                                   <Briefcase className="h-5 w-5 text-muted-foreground" />
@@ -1633,7 +1690,7 @@ function DashboardContent() {
                                   </Button>
                                 </div>
 
-                                {/* ✅ Country Eligibility */}
+                                {/* Country Eligibility */}
                                 {job && (job.is_worldwide || (job.countries && job.countries.length > 0)) && (
                                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                     {job.is_worldwide ? (
@@ -1744,7 +1801,7 @@ function DashboardContent() {
                                   {job?.is_remote ? 'Remote' : job?.location || 'On-site'}
                                 </p>
 
-                                {/* ✅ Country Eligibility */}
+                                {/* Country Eligibility */}
                                 {job && (job.is_worldwide || (job.countries && job.countries.length > 0)) && (
                                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                     {job.is_worldwide ? (
@@ -1819,33 +1876,18 @@ function DashboardContent() {
           {/* SIDEBAR */}
           <aside className="min-w-0 space-y-6">
 
-            {/* Profile */}
+            {/* Profile - ✅ FIXED: Using Avatar component */}
             <Card className="relative overflow-hidden rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
               <div className="pointer-events-none absolute right-0 top-0 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
 
               <div className="relative z-10">
                 <div className="flex items-center gap-4">
-                  <div className="relative shrink-0">
-                    <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-primary/30 bg-linear-to-br from-primary/20 to-purple-500/20 text-xl font-bold text-primary shadow-inner sm:h-20 sm:w-20">
-                      {profile?.avatar_url ? (
-                        <Image
-                          src={profile.avatar_url}
-                          alt={profile.full_name || 'Avatar'}
-                          width={80}
-                          height={80}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        getInitials(profile?.full_name || 'U')
-                      )}
-                    </div>
-
-                    {profile?.is_verified && (
-                      <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-emerald-500">
-                        <Check className="h-2.5 w-2.5 text-white" />
-                      </div>
-                    )}
-                  </div>
+                  {/* ✅ FIXED: Use Avatar component with proper error handling */}
+                  <Avatar
+                    src={profile?.avatar_url}
+                    name={profile?.full_name || 'U'}
+                    size="lg"
+                  />
 
                   <div className="min-w-0">
                     <h3 className="truncate text-base font-bold">
