@@ -324,7 +324,7 @@ export function CountryForm({
                     }
                     required
                     disabled={mode === 'edit'}
-                    className="h-11 rounded-xl uppercase font-mono tracking-widest"
+                    className="h-11 rounded-xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all uppercase font-mono tracking-widest"
                   />
 
                   <p className="text-[11px] leading-4 text-muted-foreground">
@@ -352,7 +352,7 @@ export function CountryForm({
                           flag: e.target.value,
                         })
                       }
-                      className="h-11 rounded-xl pr-12 text-xl"
+                      className="h-11 rounded-xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all pr-12 text-xl"
                     />
 
                     <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xl">
@@ -386,13 +386,13 @@ export function CountryForm({
                     })
                   }
                   required
-                  className="h-11 rounded-xl"
+                  className="h-11 rounded-xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 />
               </div>
             </section>
 
             {/* ==================================================
-                REGION - ✅ NATIVE SELECT
+                REGION
             ================================================== */}
             <section className="space-y-4">
               <div className="flex items-center gap-2">
@@ -418,7 +418,7 @@ export function CountryForm({
                   Region <span className="text-red-500">*</span>
                 </Label>
 
-                {/* ✅ NATIVE HTML SELECT */}
+                {/* Native HTML Select */}
                 <div className="relative">
                   <select
                     id="region"
@@ -430,10 +430,8 @@ export function CountryForm({
                       })
                     }
                     className={cn(
-                      'h-11 w-full rounded-xl border border-border/60 bg-background px-4 pr-10 text-sm font-medium',
-                      'focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30',
-                      'disabled:cursor-not-allowed disabled:opacity-50',
-                      'appearance-none'
+                      'h-11 w-full rounded-xl border border-white/10 bg-background/60 px-4 pr-10 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all appearance-none focus:outline-none',
+                      'disabled:cursor-not-allowed disabled:opacity-50'
                     )}
                     required
                   >
@@ -480,7 +478,7 @@ export function CountryForm({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 {/* Active */}
-                <div className="flex min-h-[72px] items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-3">
+                <div className="flex min-h-[72px] items-center justify-between gap-3 rounded-xl border border-border/50 bg-muted/20 px-3.5 py-3">
                   <div className="min-w-0">
                     <Label
                       htmlFor="is_active"
@@ -507,7 +505,7 @@ export function CountryForm({
                 </div>
 
                 {/* Popular */}
-                <div className="flex min-h-[72px] items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-3">
+                <div className="flex min-h-[72px] items-center justify-between gap-3 rounded-xl border border-border/50 bg-muted/20 px-3.5 py-3">
                   <div className="min-w-0">
                     <Label
                       htmlFor="is_popular"
@@ -534,7 +532,7 @@ export function CountryForm({
                 </div>
 
                 {/* Supported */}
-                <div className="flex min-h-[72px] items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-3">
+                <div className="flex min-h-[72px] items-center justify-between gap-3 rounded-xl border border-border/50 bg-muted/20 px-3.5 py-3">
                   <div className="min-w-0">
                     <Label
                       htmlFor="is_supported"
