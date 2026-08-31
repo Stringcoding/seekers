@@ -119,30 +119,51 @@ interface FilterState {
 }
 
 // ============================================
-// ✅ MOVED OUTSIDE: CompanyLogo Component
+// ✅ FIXED: CompanyLogo Component - Better handling
 // ============================================
 
 interface CompanyLogoProps {
   logoUrl: string | null;
   companyName: string;
   className?: string;
+  size?: 'sm' | 'md' | 'lg';
 }
 
-function CompanyLogo({ logoUrl, companyName, className }: CompanyLogoProps) {
+function CompanyLogo({ logoUrl, companyName, className, size = 'md' }: CompanyLogoProps) {
+  const sizeClasses = {
+    sm: 'h-7 w-7 rounded-lg text-xs',
+    md: 'h-9 w-9 rounded-xl text-sm',
+    lg: 'h-11 w-11 rounded-xl text-base',
+  };
+
   if (logoUrl) {
     return (
-      <div className={cn("relative w-full h-full", className)}>
-        <Image
+      <div className={cn(
+        "relative shrink-0 overflow-hidden bg-muted/50 border border-border/40",
+        sizeClasses[size],
+        className
+      )}>
+        <img
           src={logoUrl}
-          alt={companyName}
-          fill
-          className="object-cover"
-          sizes="(max-width: 32px) 32px, 32px"
+          alt={`${companyName} logo`}
+          className="h-full w-full object-cover"
+          onError={(e) => {
+            (e.target as HTMLImageElement).style.display = 'none';
+          }}
         />
       </div>
     );
   }
-  return <span className="text-xs font-bold">{companyName.charAt(0)}</span>;
+
+  return (
+    <div className={cn(
+      "flex shrink-0 items-center justify-center bg-primary/10 border border-primary/20 font-bold text-primary",
+      sizeClasses[size],
+      className
+    )}>
+      {companyName.charAt(0).toUpperCase()}
+    </div>
+  );
 }
 
 // ============================================
@@ -1024,16 +1045,11 @@ function AdminJobsContent() {
             <>
               <DialogHeader>
                 <div className="flex items-center gap-3 mb-2">
-                  <div className="relative w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center font-bold overflow-hidden flex-shrink-0">
-                    {previewJob.company_logo ? (
-                      <CompanyLogo 
-                        logoUrl={previewJob.company_logo} 
-                        companyName={previewJob.company_name} 
-                      />
-                    ) : (
-                      previewJob.company_name.charAt(0)
-                    )}
-                  </div>
+                  <CompanyLogo 
+                    logoUrl={previewJob.company_logo} 
+                    companyName={previewJob.company_name} 
+                    size="lg"
+                  />
                   <div>
                     <DialogTitle className="text-lg font-bold">{previewJob.title}</DialogTitle>
                     <DialogDescription className="text-xs text-muted-foreground font-medium flex items-center gap-1.5 mt-0.5">
@@ -1048,7 +1064,8 @@ function AdminJobsContent() {
                 <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-background/50 border border-border/40 text-xs font-medium">
                   <div>
                     <p className="text-muted-foreground">Location</p>
-                    <p className="font-semibold text-foreground mt-0.5">{previewJob.is_remote ? 'Remote' : previewJob.location || 'N/A'}</p>
+                    <p classNamespan="font-semibold text-foreground mt-0>
+.5">{previewJob.is_remote ?                  'Remote' : previewJob.location || 'N/A'}</p </>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Employment Type</p>
@@ -1214,16 +1231,11 @@ function JobTableView({
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-2">
-                      <div className="relative w-7 h-7 rounded-xl bg-muted/50 border border-border/40 flex items-center justify-center text-xs font-bold overflow-hidden flex-shrink-0">
-                        {job.company_logo ? (
-                          <CompanyLogo 
-                            logoUrl={job.company_logo} 
-                            companyName={job.company_name} 
-                          />
-                        ) : (
-                          job.company_name.charAt(0)
-                        )}
-                      </div>
+                      <CompanyLogo 
+                        logoUrl={job.company_logo} 
+                        companyName={job.company_name} 
+                        size="sm"
+                      />
                       <span className="font-medium text-xs sm:text-sm truncate max-w-[120px]">{job.company_name}</span>
                     </div>
                   </td>
@@ -1239,8 +1251,7 @@ function JobTableView({
                     {getStatusBadge(job.status)}
                   </td>
                   <td className="px-4 py-3.5">
-                    <span className="text-[11px] text-muted-foreground font-medium">{getTimeAgo(job.posted_at)}</span>
-                  </td>
+                    <span className="text-[11px] text-muted-foreground font-medium">{getTimeAgo(job.posted_at)}</td>
                   <td className="px-4 py-3.5 text-center">
                     <span className="text-xs font-bold">{job.applications_count}</span>
                   </td>
@@ -1335,16 +1346,11 @@ function JobGridView({
                     onChange={() => onSelect(job.id)}
                     className="rounded border-border text-primary focus:ring-primary/40 h-4 w-4 mt-0.5"
                   />
-                  <div className="relative w-10 h-10 rounded-xl bg-muted/50 border border-border/40 flex items-center justify-center text-sm font-bold overflow-hidden flex-shrink-0">
-                    {job.company_logo ? (
-                      <CompanyLogo 
-                        logoUrl={job.company_logo} 
-                        companyName={job.company_name} 
-                      />
-                    ) : (
-                      job.company_name.charAt(0)
-                    )}
-                  </div>
+                  <CompanyLogo 
+                    logoUrl={job.company_logo} 
+                    companyName={job.company_name} 
+                    size="md"
+                  />
                   <div>
                     <button
                       onClick={() => { onPreview(job); onPreviewOpen(true); }}
