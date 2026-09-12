@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
 import {
   Search,
   Calendar,
@@ -107,6 +108,14 @@ const SORT_OPTIONS = [
 
 const ITEMS_PER_PAGE = 9;
 
+
+export default function BlogPage() {
+  return (
+    <ComingSoonWrapper pageKey="blog">
+      <BlogPageContent />
+    </ComingSoonWrapper>
+  );
+}
 // =============================================
 // BLOG CONTENT COMPONENT
 // =============================================
