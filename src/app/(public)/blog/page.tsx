@@ -109,13 +109,7 @@ const SORT_OPTIONS = [
 const ITEMS_PER_PAGE = 9;
 
 
-export default function BlogPage() {
-  return (
-    <ComingSoonWrapper pageKey="blog">
-      <BlogPageContent />
-    </ComingSoonWrapper>
-  );
-}
+
 // =============================================
 // BLOG CONTENT COMPONENT
 // =============================================
@@ -1463,6 +1457,10 @@ function BlogContent() {
 // ERROR BOUNDARY
 // =============================================
 
+// =============================================
+// PUBLIC BLOG PAGE (with ComingSoon wrapper)
+// =============================================
+
 export default function BlogPage() {
   return (
     <ErrorBoundary
@@ -1482,7 +1480,9 @@ export default function BlogPage() {
         window.location.reload();
       }}
     >
-      <BlogContent />
+      <ComingSoonWrapper pageKey="blog">
+        <BlogContent />
+      </ComingSoonWrapper>
     </ErrorBoundary>
   );
 }
