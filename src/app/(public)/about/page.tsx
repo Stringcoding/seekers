@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
+
 import {
   Sparkles,
   Rocket,
@@ -1206,7 +1208,9 @@ export default function AboutPage() {
         window.location.reload();
       }}
     >
-      <AboutContent />
+      <ComingSoonWrapper pageKey="blog">
+        <AboutContent />
+      </ComingSoonWrapper>
     </ErrorBoundary>
   );
 }
