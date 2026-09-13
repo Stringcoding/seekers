@@ -19,6 +19,10 @@ import {
   Zap,
   Target,
   Trophy,
+  Globe2,
+  Bot,
+  CheckCircle2,
+  ArrowUpRight,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -83,145 +87,339 @@ export function ComingSoon({
   const IconComponent = ICON_MAP[icon] || Rocket;
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-background">
-      {/* Ambient Background */}
+    <div className="relative min-h-screen overflow-hidden bg-background selection:bg-primary/20">
+      {/* ====================================================== */}
+      {/* PREMIUM AMBIENT BACKGROUND */}
+      {/* ====================================================== */}
+
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute left-1/2 top-0 h-[600px] w-[900px] -translate-x-1/2 rounded-full bg-primary/[0.08] blur-[150px]" />
-        <div className="absolute right-[-180px] top-[35%] h-[450px] w-[450px] rounded-full bg-violet-500/[0.05] blur-[130px]" />
-        <div className="absolute bottom-[-180px] left-[-100px] h-[450px] w-[450px] rounded-full bg-sky-500/[0.05] blur-[130px]" />
+        {/* Main glow */}
+        <div className="absolute left-1/2 top-[-12rem] h-[34rem] w-[48rem] -translate-x-1/2 rounded-full bg-primary/[0.09] blur-[120px] sm:h-[42rem] sm:w-[60rem]" />
+
+        {/* Secondary glows */}
+        <div className="absolute -right-[12rem] top-[30%] h-[28rem] w-[28rem] rounded-full bg-violet-500/[0.06] blur-[120px]" />
+        <div className="absolute -left-[12rem] bottom-[5%] h-[28rem] w-[28rem] rounded-full bg-sky-500/[0.05] blur-[120px]" />
+
+        {/* Grid */}
+        <div
+          className="absolute inset-0 opacity-[0.035]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)',
+            backgroundSize: '42px 42px',
+          }}
+        />
+
+        {/* Radial fade */}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,hsl(var(--background))_82%)]" />
       </div>
 
-      {/* Floating Orbs */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute left-[15%] top-[20%] h-2 w-2 animate-pulse rounded-full bg-primary/40" />
-        <div className="absolute left-[80%] top-[30%] h-3 w-3 animate-pulse rounded-full bg-violet-500/30 [animation-delay:1s]" />
-        <div className="absolute left-[25%] top-[70%] h-2 w-2 animate-pulse rounded-full bg-sky-500/40 [animation-delay:2s]" />
-        <div className="absolute left-[70%] top-[80%] h-2 w-2 animate-pulse rounded-full bg-primary/30 [animation-delay:3s]" />
+      {/* ====================================================== */}
+      {/* FLOATING AI / MARKETPLACE DETAILS */}
+      {/* ====================================================== */}
+
+      <div className="pointer-events-none absolute inset-0 hidden overflow-hidden sm:block">
+        <FloatingBadge
+          className="left-[7%] top-[23%]"
+          icon={Globe2}
+          text="Global Opportunities"
+        />
+
+        <FloatingBadge
+          className="right-[7%] top-[30%]"
+          icon={Bot}
+          text="AI-Powered"
+        />
+
+        <FloatingBadge
+          className="bottom-[20%] left-[10%]"
+          icon={Briefcase}
+          text="Remote Jobs"
+        />
+
+        <FloatingBadge
+          className="bottom-[18%] right-[10%]"
+          icon={Sparkles}
+          text="Built for Talent"
+        />
       </div>
 
-      {/* Main Content */}
-      <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-        <div className="mx-auto w-full max-w-3xl">
-          {/* Back Button */}
-          <Link href={backUrl}>
-            <Button
-              variant="ghost"
-              className="mb-8 gap-2 rounded-xl text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </Button>
-          </Link>
+      {/* ====================================================== */}
+      {/* MAIN CONTENT */}
+      {/* ====================================================== */}
 
-          {/* Main Card */}
-          <Card className="relative overflow-hidden rounded-[2rem] border-border/40 bg-card/70 p-8 shadow-2xl backdrop-blur-2xl sm:p-12 lg:p-16">
-            {/* Top Gradient Line */}
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-violet-500 to-sky-500" />
+      <div className="relative z-10 flex min-h-screen items-center justify-center px-3 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-14">
+        <div className="mx-auto w-full max-w-5xl">
+          {/* ================================================== */}
+          {/* TOP NAV / BACK */}
+          {/* ================================================== */}
 
-            {/* Content */}
-            <div className="relative flex flex-col items-center text-center">
-              {/* Animated Icon Container */}
-              <div className="relative mb-8">
-                {/* Pulsing Rings */}
-                <div className="absolute inset-0 animate-ping rounded-[2rem] bg-primary/20 [animation-duration:2s]" />
-                <div className="absolute inset-0 animate-ping rounded-[2rem] bg-primary/10 [animation-duration:2s] [animation-delay:0.5s]" />
-
-                {/* Icon Box */}
-                <div className="relative flex h-24 w-24 items-center justify-center rounded-[2rem] border border-primary/20 bg-gradient-to-br from-primary/20 via-primary/10 to-transparent shadow-xl sm:h-32 sm:w-32">
-                  <IconComponent className="h-12 w-12 text-primary sm:h-16 sm:w-16" />
-                </div>
-
-                {/* Sparkle Badges */}
-                <div className="absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full border border-amber-500/20 bg-amber-500/10">
-                  <Sparkles className="h-4 w-4 text-amber-500" />
-                </div>
-                <div className="absolute -bottom-2 -left-2 flex h-8 w-8 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10">
-                  <Bell className="h-4 w-4 text-emerald-500" />
-                </div>
-              </div>
-
-              {/* Badge */}
-              <Badge
-                variant="outline"
-                className="mb-5 rounded-full border-primary/20 bg-primary/[0.07] px-4 py-1.5 text-xs font-bold uppercase tracking-[0.15em] text-primary"
+          <div className="mb-5 flex items-center justify-between sm:mb-7">
+            <Link href={backUrl}>
+              <Button
+                variant="ghost"
+                className="group h-10 gap-2 rounded-xl px-3 text-muted-foreground transition-all hover:bg-muted/60 hover:text-foreground"
               >
-                <Clock3 className="mr-2 h-3.5 w-3.5" />
-                Coming Soon
-              </Badge>
+                <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
+                <span>Back</span>
+              </Button>
+            </Link>
 
-              {/* Title */}
-              <h1 className="text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
-                {title}
-              </h1>
-
-              {/* Message */}
-              <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-muted-foreground sm:text-base">
-                {message}
-              </p>
-
-              {/* Page Name */}
-              {pageName && pageName !== 'This feature' && (
-                <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {pageName}
-                </p>
-              )}
-
-              {/* Features Preview */}
-              <div className="mt-10 grid w-full gap-3 sm:grid-cols-3">
-                <FeaturePreviewCard
-                  icon={Sparkles}
-                  title="Better Experience"
-                  description="Polished and refined"
-                />
-                <FeaturePreviewCard
-                  icon={Rocket}
-                  title="New Features"
-                  description="Fresh capabilities"
-                />
-                <FeaturePreviewCard
-                  icon={Zap}
-                  title="Faster Speed"
-                  description="Optimized performance"
-                />
+            {/* AI Seeker identity */}
+            <div className="hidden items-center gap-2 sm:flex">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
+                <Sparkles className="h-4 w-4 text-primary" />
               </div>
 
-              {/* Notify Me */}
-              <div className="mt-10 w-full rounded-2xl border border-border/40 bg-muted/20 p-5">
-                <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
-                  <div className="flex items-center gap-3 text-left">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                      <Bell className="h-5 w-5 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold">
-                        Want to be notified?
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Get updates when we launch
-                      </p>
-                    </div>
+              <span className="text-sm font-bold tracking-tight">
+                AI Seeker
+              </span>
+            </div>
+          </div>
+
+          {/* ================================================== */}
+          {/* MAIN CARD */}
+          {/* ================================================== */}
+
+          <Card
+            className={cn(
+              'relative overflow-hidden rounded-[1.75rem] border-border/40',
+              'bg-card/65 backdrop-blur-2xl',
+              'shadow-[0_25px_100px_-30px_hsl(var(--primary)/0.25)]',
+              'sm:rounded-[2.5rem]',
+            )}
+          >
+            {/* Gradient border glow */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent" />
+
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-primary/[0.06] to-transparent" />
+
+            <div className="relative px-5 py-10 sm:px-10 sm:py-14 lg:px-16 lg:py-16">
+              {/* ================================================= */}
+              {/* HERO */}
+              {/* ================================================= */}
+
+              <div className="mx-auto max-w-3xl text-center">
+                {/* Status */}
+                <Badge
+                  variant="outline"
+                  className="mb-6 rounded-full border-primary/20 bg-primary/[0.07] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-primary shadow-sm sm:mb-7 sm:px-4 sm:text-xs"
+                >
+                  <span className="relative mr-2 flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+                  </span>
+
+                  Coming Soon
+                </Badge>
+
+                {/* ================================================= */}
+                {/* ICON */}
+                {/* ================================================= */}
+
+                <div className="relative mx-auto mb-7 h-24 w-24 sm:mb-8 sm:h-32 sm:w-32">
+                  {/* Outer glow */}
+                  <div className="absolute -inset-5 rounded-[2.5rem] bg-primary/[0.07] blur-2xl" />
+
+                  {/* Ring */}
+                  <div className="absolute -inset-2 rounded-[2rem] border border-primary/10" />
+
+                  {/* Animated ring */}
+                  <div className="absolute -inset-1 animate-pulse rounded-[2rem] border border-primary/15 [animation-duration:3s]" />
+
+                  {/* Icon */}
+                  <div
+                    className={cn(
+                      'relative flex h-full w-full items-center justify-center',
+                      'rounded-[2rem] border border-primary/20',
+                      'bg-gradient-to-br from-primary/20 via-primary/10 to-background/30',
+                      'shadow-xl shadow-primary/10',
+                    )}
+                  >
+                    <IconComponent className="h-11 w-11 text-primary sm:h-14 sm:w-14" />
                   </div>
 
-                  <div className="flex w-full gap-2 sm:w-auto">
+                  {/* Top accent */}
+                  <div className="absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full border border-border/50 bg-background/90 shadow-lg backdrop-blur-xl sm:h-9 sm:w-9">
+                    <Sparkles className="h-4 w-4 text-amber-500" />
+                  </div>
+
+                  {/* Bottom accent */}
+                  <div className="absolute -bottom-2 -left-2 flex h-8 w-8 items-center justify-center rounded-full border border-border/50 bg-background/90 shadow-lg backdrop-blur-xl sm:h-9 sm:w-9">
+                    <Bot className="h-4 w-4 text-primary" />
+                  </div>
+                </div>
+
+                {/* ================================================= */}
+                {/* TITLE */}
+                {/* ================================================= */}
+
+                <h1 className="mx-auto max-w-3xl text-3xl font-black tracking-[-0.035em] sm:text-5xl lg:text-6xl">
+                  {title}
+                </h1>
+
+                {/* Page name */}
+                {pageName && pageName !== 'This feature' && (
+                  <div className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary/80">
+                    <span className="h-px w-5 bg-primary/30" />
+                    {pageName}
+                    <span className="h-px w-5 bg-primary/30" />
+                  </div>
+                )}
+
+                {/* Message */}
+                <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-muted-foreground sm:mt-6 sm:text-base sm:leading-8">
+                  {message}
+                </p>
+
+                {/* ================================================= */}
+                {/* AI SEEKER TAGLINE */}
+                {/* ================================================= */}
+
+                <div className="mx-auto mt-7 flex w-fit items-center gap-2 rounded-full border border-border/40 bg-muted/30 px-3 py-1.5 text-[10px] font-medium text-muted-foreground backdrop-blur-sm sm:text-xs">
+                  <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  <span>
+                    Expanding the future of{' '}
+                    <span className="font-semibold text-foreground">
+                      AI-powered work
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              {/* ================================================= */}
+              {/* FEATURES */}
+              {/* ================================================= */}
+
+              <div className="mx-auto mt-10 grid max-w-4xl gap-3 sm:mt-12 sm:grid-cols-3 sm:gap-4">
+                <FeaturePreviewCard
+                  icon={Sparkles}
+                  title="Smarter Experience"
+                  description="AI-powered tools designed around your workflow."
+                />
+
+                <FeaturePreviewCard
+                  icon={Briefcase}
+                  title="More Opportunities"
+                  description="Discover better remote work and AI opportunities."
+                />
+
+                <FeaturePreviewCard
+                  icon={Zap}
+                  title="Built for Speed"
+                  description="A faster, cleaner experience for modern talent."
+                />
+              </div>
+
+              {/* ================================================= */}
+              {/* LAUNCH / NOTIFICATION CARD */}
+              {/* ================================================= */}
+
+              <div className="mx-auto mt-5 max-w-4xl sm:mt-6">
+                <div className="relative overflow-hidden rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/[0.07] via-background/30 to-violet-500/[0.05] p-4 backdrop-blur-xl sm:rounded-3xl sm:p-5">
+                  {/* Card glow */}
+                  <div className="pointer-events-none absolute -right-20 -top-20 h-40 w-40 rounded-full bg-primary/[0.08] blur-3xl" />
+
+                  <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-start gap-3.5">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/10 bg-primary/10 sm:h-12 sm:w-12">
+                        <Bell className="h-5 w-5 text-primary" />
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold sm:text-base">
+                          Be first to know
+                        </p>
+
+                        <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground sm:text-sm">
+                          Stay connected with AI Seeker and hear about new
+                          opportunities, features, and launches.
+                        </p>
+                      </div>
+                    </div>
+
                     <Button
                       asChild
-                      className="h-10 flex-1 rounded-xl gap-2 sm:flex-none"
+                      className="group h-11 w-full shrink-0 rounded-xl px-5 shadow-lg shadow-primary/10 sm:w-auto"
                     >
                       <Link href="/contact">
-                        <Mail className="h-4 w-4" />
+                        <Mail className="mr-2 h-4 w-4" />
                         Contact Us
+                        <ArrowUpRight className="ml-1 h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                       </Link>
                     </Button>
                   </div>
                 </div>
               </div>
 
-              {/* Bottom Hint */}
-              <p className="mt-6 text-[11px] text-muted-foreground">
-                🚀 Launching soon · We appreciate your patience
-              </p>
+              {/* ================================================= */}
+              {/* TRUST / MARKETPLACE STRIP */}
+              {/* ================================================= */}
+
+              <div className="mx-auto mt-7 max-w-4xl">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <MiniStat
+                    icon={Globe2}
+                    label="Global"
+                    value="Opportunities"
+                  />
+
+                  <MiniStat
+                    icon={Briefcase}
+                    label="Remote"
+                    value="Work"
+                  />
+
+                  <MiniStat
+                    icon={Bot}
+                    label="AI"
+                    value="Powered"
+                  />
+
+                  <MiniStat
+                    icon={Users}
+                    label="Talent"
+                    value="First"
+                  />
+                </div>
+              </div>
+
+              {/* ================================================= */}
+              {/* FOOTER */}
+              {/* ================================================= */}
+
+              <div className="mt-8 flex flex-col items-center justify-center gap-2 text-center sm:mt-10 sm:flex-row">
+                <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground sm:text-[11px]">
+                  <Rocket className="h-3.5 w-3.5 text-primary" />
+                  Building the next generation of work
+                </div>
+
+                <span className="hidden text-muted-foreground/30 sm:block">
+                  •
+                </span>
+
+                <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground sm:text-[11px]">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                  Worth the wait
+                </div>
+              </div>
             </div>
           </Card>
+
+          {/* ================================================== */}
+          {/* BRAND FOOTER */}
+          {/* ================================================== */}
+
+          <div className="mt-5 flex items-center justify-center gap-2 text-[10px] text-muted-foreground sm:mt-6 sm:text-xs">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10">
+              <Sparkles className="h-3 w-3 text-primary" />
+            </div>
+
+            <span>
+              Powered by{' '}
+              <span className="font-semibold text-foreground">AI Seeker</span>
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -242,15 +440,89 @@ function FeaturePreviewCard({
   description: string;
 }) {
   return (
-    <div className="rounded-2xl border border-border/40 bg-muted/[0.08] p-4 text-center transition-all duration-300 hover:border-primary/20 hover:bg-muted/[0.15]">
-      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-        <Icon className="h-5 w-5 text-primary" />
-      </div>
+    <div
+      className={cn(
+        'group relative overflow-hidden rounded-2xl',
+        'border border-border/40 bg-muted/[0.07]',
+        'p-4 text-center transition-all duration-300',
+        'hover:-translate-y-0.5 hover:border-primary/20',
+        'hover:bg-primary/[0.035] hover:shadow-lg hover:shadow-primary/[0.04]',
+        'sm:p-5',
+      )}
+    >
+      {/* Hover glow */}
+      <div className="pointer-events-none absolute -right-8 -top-8 h-20 w-20 rounded-full bg-primary/[0.05] opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-100" />
 
-      <p className="mt-3 text-sm font-bold">{title}</p>
-      <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
-        {description}
-      </p>
+      <div className="relative">
+        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-primary/10 bg-primary/10 transition-transform duration-300 group-hover:scale-105">
+          <Icon className="h-5 w-5 text-primary" />
+        </div>
+
+        <p className="mt-3 text-sm font-bold">{title}</p>
+
+        <p className="mx-auto mt-1.5 max-w-[18rem] text-[11px] leading-5 text-muted-foreground">
+          {description}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// FLOATING BADGE
+// ============================================================
+
+function FloatingBadge({
+  icon: Icon,
+  text,
+  className,
+}: {
+  icon: LucideIcon;
+  text: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        'absolute flex items-center gap-2 rounded-full',
+        'border border-border/30 bg-card/40 px-3 py-2',
+        'text-[10px] font-medium text-muted-foreground',
+        'shadow-xl backdrop-blur-xl',
+        className,
+      )}
+    >
+      <Icon className="h-3.5 w-3.5 text-primary" />
+      {text}
+    </div>
+  );
+}
+
+// ============================================================
+// MINI STAT
+// ============================================================
+
+function MiniStat({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex min-w-0 items-center justify-center gap-2 rounded-xl border border-border/30 bg-muted/[0.05] px-2.5 py-2.5">
+      <Icon className="h-3.5 w-3.5 shrink-0 text-primary/80" />
+
+      <div className="min-w-0 text-left">
+        <p className="truncate text-[9px] uppercase tracking-wider text-muted-foreground">
+          {label}
+        </p>
+
+        <p className="truncate text-[10px] font-bold text-foreground">
+          {value}
+        </p>
+      </div>
     </div>
   );
 }
@@ -266,7 +538,9 @@ export function ComingSoonWrapper({
   children: React.ReactNode;
   pageKey: string;
 }) {
-  const [visibility, setVisibility] = useState<PageVisibilityData | null>(null);
+  const [visibility, setVisibility] = useState<PageVisibilityData | null>(
+    null,
+  );
 
   useEffect(() => {
     fetchPageVisibility(pageKey).then(setVisibility);
@@ -276,7 +550,13 @@ export function ComingSoonWrapper({
   if (visibility === null) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <div className="relative">
+          <div className="absolute -inset-4 rounded-full bg-primary/10 blur-xl" />
+
+          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-primary/20 bg-card/80 shadow-lg">
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -301,7 +581,7 @@ export function ComingSoonWrapper({
 // ============================================================
 
 async function fetchPageVisibility(
-  pageKey: string
+  pageKey: string,
 ): Promise<PageVisibilityData> {
   try {
     const response = await fetch(`/api/pages/visibility?key=${pageKey}`);
