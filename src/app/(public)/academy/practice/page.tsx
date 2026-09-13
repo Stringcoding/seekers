@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { createClient } from '@/lib/supabase/client';
 import { Brain, BookOpen } from 'lucide-react';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
 
-export default function PracticeSelectionPage() {
+
+async function PracticeSelectionPage() {
   const router = useRouter();
   const supabase = createClient();
   const [courses, setCourses] = useState<any[]>([]);
@@ -88,5 +90,13 @@ export default function PracticeSelectionPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ResultPage() {
+  return (
+    <ComingSoonWrapper pageKey="result">
+      <ResultPageContent />
+    </ComingSoonWrapper>
   );
 }
