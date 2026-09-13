@@ -470,34 +470,70 @@ function PageVisibilityContent() {
   };
 
   // ============================================================
-  // DELETE PAGE
+  // ✅ FIXED: OPEN DELETE DIALOG
   // ============================================================
 
   const handleOpenDelete = (page: PageVisibility) => {
+    console.log('🗑️ Opening delete dialog for:', page.page_key);
     setDeletingPage(page);
     setShowDeleteDialog(true);
   };
 
+  // ============================================================
+  // ✅ FIXED: CONFIRM DELETE (with verification)
+  // ============================================================
+
   const handleConfirmDelete = async () => {
-    if (!deletingPage) return;
+    if (!deletingPage) {
+      console.warn('❌ No page selected for deletion');
+      addError('No page selected');
+      return;
+    }
+
+    console.log('🗑️ Attempting to delete page:', {
+      id: deletingPage.id,
+      key: deletingPage.page_key,
+      name: deletingPage.page_name,
+    });
 
     setIsDeletingPage(true);
 
     try {
-      const { error } = await supabase
+      // ✅ Use .select() to verify the delete actually happened
+      const { data: deletedRows, error: deleteError } = await supabase
         .from('page_visibility')
         .delete()
-        .eq('id', deletingPage.id);
+        .eq('id', deletingPage.id)
+        .select();
 
-      if (error) throw error;
+      if (deleteError) {
+        console.error('❌ Delete error:', deleteError);
+        throw new Error(
+          deleteError.message || 'Failed to delete from database',
+        );
+      }
+
+      // ✅ Verify a row was actually deleted (RLS can silently block)
+      if (!deletedRows || deletedRows.length === 0) {
+        console.error('❌ Delete returned empty — RLS likely blocked it');
+        throw new Error(
+          'Delete was blocked. Check RLS policies allow admin DELETE on page_visibility.',
+        );
+      }
+
+      console.log('✅ Successfully deleted:', deletedRows);
 
       addSuccess(`Page "${deletingPage.page_name}" deleted successfully`);
+
+      // Reset state
       setShowDeleteDialog(false);
       setDeletingPage(null);
+
+      // Refresh list
       await fetchPages();
     } catch (error: any) {
-      console.error('Error deleting page:', error);
-      addError('Failed to delete page');
+      console.error('❌ Delete failed:', error);
+      addError(error.message || 'Failed to delete page');
     } finally {
       setIsDeletingPage(false);
     }
@@ -902,7 +938,7 @@ function PageVisibilityContent() {
                       onClick={() => handleOpenDelete(page)}
                       className="h-9 w-9 shrink-0 rounded-xl text-destructive hover:text-destructive"
                       title="Delete page"
-                      aria-label="Delete page"
+                      aria-label={`Delete ${page.page_name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -926,7 +962,9 @@ function PageVisibilityContent() {
                       <span
                         className={cn(
                           'absolute top-1 h-6 w-6 rounded-full bg-white shadow-md transition-all duration-300',
-                          page.is_enabled ? 'left-[calc(100%-1.75rem)] sm:left-7' : 'left-1',
+                          page.is_enabled
+                            ? 'left-[calc(100%-1.75rem)] sm:left-7'
+                            : 'left-1',
                           savingKey === page.page_key && 'animate-pulse',
                         )}
                       />
@@ -1190,8 +1228,8 @@ function PageVisibilityContent() {
             {/* Page Name */}
             <div className="space-y-2">
               <label className="text-sm font-semibold">
-                Page Name <span className="text-destructive">*</span>
-              </label>
+ this                Page Name <span className="text-destructive">*</span>
+ in              </label>
 
               <Input
                 value={pageForm.page_name}
