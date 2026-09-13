@@ -710,8 +710,8 @@ export default async function CategoriesPage() {
 
 export default function BlogPage() {
   return (
-    <ComingSoonWrapper pageKey="blog">
-      <BlogPageContent />
+    <ComingSoonWrapper pageKey="categories">
+      <CategoriesContent />
     </ComingSoonWrapper>
   );
 }
