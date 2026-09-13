@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
+
 import {
   Award,
   BookOpen,
@@ -1461,7 +1463,10 @@ export default function MyResultsPage() {
         window.location.reload();
       }}
     >
-      <MyResultsContent />
+      
+<ComingSoonWrapper pageKey="result_dashboard">
+        <MyResultsContent />
+      </ComingSoonWrapper>
     </ErrorBoundary>
   );
 }
