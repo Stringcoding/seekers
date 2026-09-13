@@ -5,6 +5,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
+
 import {
   Crown,
   CheckCircle2,
@@ -1791,7 +1793,10 @@ export default function SubscriptionsPage() {
         window.location.reload();
       }}
     >
-      <SubscriptionsContent />
+     
+<ComingSoonWrapper pageKey="subscriptions">
+        <SubscriptionsContent />
+      </ComingSoonWrapper>
     </ErrorBoundary>
   );
 }
