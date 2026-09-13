@@ -11,6 +11,8 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
+
 
 import {
   ArrowRight,
@@ -2173,7 +2175,10 @@ export default function AssessmentsPage() {
           window.location.reload();
         }}
       >
+        
+<ComingSoonWrapper pageKey="assessments">
         <AssessmentsContent />
+      </ComingSoonWrapper>
       </ErrorBoundary>
     </Suspense>
   );
