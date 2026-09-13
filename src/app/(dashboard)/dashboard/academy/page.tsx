@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
+
 import {
   ArrowRight,
   ArrowUpRight,
@@ -2035,6 +2037,9 @@ export default function AcademyDashboardPage() {
       }}
     >
       <AcademyDashboardContent />
+<ComingSoonWrapper pageKey="academy_dashboard">
+        <AcademyDashboardContent />
+      </ComingSoonWrapper>
     </ErrorBoundary>
   );
 }
