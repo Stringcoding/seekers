@@ -1787,7 +1787,7 @@ export default function CompaniesPage() {
   <ComingSoonWrapper pageKey="companies">
         <CompaniesContent />
       </ComingSoonWrapper>
-    </ErrorBoundary>
+    
     </ErrorBoundary>
   );
 }
