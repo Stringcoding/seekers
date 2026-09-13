@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
+
 import {
     Brain,
     PenTool,
@@ -704,4 +706,12 @@ export default async function CategoriesPage() {
             </section>
         </div>
     );
+}
+
+export default function BlogPage() {
+  return (
+    <ComingSoonWrapper pageKey="blog">
+      <BlogPageContent />
+    </ComingSoonWrapper>
+  );
 }
