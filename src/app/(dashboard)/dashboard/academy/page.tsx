@@ -2036,7 +2036,7 @@ export default function AcademyDashboardPage() {
         window.location.reload();
       }}
     >
-      <AcademyDashboardContent />
+     
 <ComingSoonWrapper pageKey="academy_dashboard">
         <AcademyDashboardContent />
       </ComingSoonWrapper>
