@@ -93,10 +93,10 @@ async function PracticeSelectionPage() {
   );
 }
 
-export default function ResultPage() {
+export default function PracticesPage() {
   return (
-    <ComingSoonWrapper pageKey="result">
-      <ResultPageContent />
+    <ComingSoonWrapper pageKey="practices">
+      <PracticesPageContent />
     </ComingSoonWrapper>
   );
 }
