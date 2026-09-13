@@ -95,7 +95,7 @@ async function PracticeSelectionPage() {
 
 export default function PracticesPage() {
   return (
-    <ComingSoonWrapper pageKey="practices">
+    <ComingSoonWrapper pageKey="practice">
       <PracticesPageContent />
     </ComingSoonWrapper>
   );
