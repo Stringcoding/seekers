@@ -299,9 +299,8 @@ function CategorySection({
 // MAIN COMPONENT
 // ============================================================
 
-export default async function CategoriesPage() {
-    const supabase = await createClient();
-
+async function CategoriesContent() {
+  const supabase = await createClient();
     // ============================================================
     // GET USER COUNTRY PREFERENCE
     // ============================================================
@@ -708,10 +707,16 @@ export default async function CategoriesPage() {
     );
 }
 
-export default function BlogPage() {
+// ============================================================
+// DEFAULT EXPORT (with ComingSoon wrapper)
+// ============================================================
+
+export default async function CategoriesPage() {
   return (
     <ComingSoonWrapper pageKey="categories">
       <CategoriesContent />
     </ComingSoonWrapper>
   );
 }
+
+
