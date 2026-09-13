@@ -728,8 +728,8 @@ export const JobCard = ({
               : 'h-9 px-4 text-xs',
 
             canApply
-              ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 hover:shadow-md hover:shadow-primary/25'
-              : 'cursor-not-allowed bg-muted text-muted-foreground shadow-none',
+  ? 'bg-black text-white shadow-sm shadow-black/20 hover:bg-black/90 hover:shadow-md hover:shadow-black/25'
+  : 'cursor-not-allowed bg-muted text-muted-foreground shadow-none',
           )}
         >
           {canApply ? 'View & Apply' : 'Not Eligible'}
