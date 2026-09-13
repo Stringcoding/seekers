@@ -7,6 +7,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
+
 import Link from 'next/link';
 import {
   Award,
@@ -2182,7 +2184,10 @@ export default function MyAssessmentsPage() {
         window.location.reload();
       }}
     >
-      <MyAssessmentsContent />
+      
+<ComingSoonWrapper pageKey="Assessment_dashboard">
+        <MyAssessmentsContent />
+      </ComingSoonWrapper>
     </ErrorBoundary>
   );
 }
