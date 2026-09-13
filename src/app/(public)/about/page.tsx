@@ -1208,7 +1208,7 @@ export default function AboutPage() {
         window.location.reload();
       }}
     >
-      <ComingSoonWrapper pageKey="blog">
+      <ComingSoonWrapper pageKey="about">
         <AboutContent />
       </ComingSoonWrapper>
     </ErrorBoundary>
