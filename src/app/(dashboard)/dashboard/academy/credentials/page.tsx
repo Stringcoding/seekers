@@ -7,6 +7,8 @@ import {
   useState,
 } from 'react';
 import Link from 'next/link';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
+
 import {
   Award,
   BookOpen,
@@ -2586,7 +2588,10 @@ export default function MyCredentialsPage() {
         window.location.reload();
       }}
     >
-      <MyCredentialsContent />
+      
+<ComingSoonWrapper pageKey="credential_dashboard">
+        <MyCredentialsContent />
+      </ComingSoonWrapper>
     </ErrorBoundary>
   );
 }
