@@ -13,6 +13,8 @@ import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
+
 
 import {
   Activity,
@@ -2235,7 +2237,10 @@ export default function AcademyPage() {
         window.location.reload();
       }}
     >
-      <AcademyContent />
+      
+ <ComingSoonWrapper pageKey="academy">
+        <AcademyContent />
+      </ComingSoonWrapper>
     </ErrorBoundary>
   );
 }
