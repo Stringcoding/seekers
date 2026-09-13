@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -1874,16 +1875,14 @@ export default function CoursesPage() {
     <ErrorBoundary
       variant="hero"
       showReport
-      onError={(error) => {
-        console.error('Courses page error:', error);
-      }}
-      onReset={() => {
-        window.location.reload();
-      }}
+      onError={(error) => console.error('Courses error:', error)}
+      onReset={() => window.location.reload()}
     >
-      <Suspense fallback={<CoursesSkeleton />}>
-        <CoursesContent />
-      </Suspense>
+      <ComingSoonWrapper pageKey="courses">
+        <Suspense fallback={<CoursesSkeleton />}>
+          <CoursesContent />
+        </Suspense>
+      </ComingSoonWrapper>
     </ErrorBoundary>
   );
 }
