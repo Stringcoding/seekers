@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
 import { FaTwitter, FaLinkedin } from 'react-icons/fa';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
 
 import {
   Award,
@@ -1429,7 +1430,10 @@ export default function ResultsPage() {
         window.location.reload();
       }}
     >
-      <ResultsContent />
+      
+<ComingSoonWrapper pageKey="result">
+        <ResultsContent />
+      </ComingSoonWrapper>
     </ErrorBoundary>
   );
 }
