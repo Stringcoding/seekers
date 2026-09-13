@@ -233,16 +233,13 @@ function CompanyLogo({ company, className, logoErrors, onError }: CompanyLogoPro
 
   if (company.logo_url && !hasError) {
     return (
-      <div className="relative w-full h-full">
-        <Image
-          src={company.logo_url}
-          alt={company.name}
-          fill
-          className={className || "object-cover"}
-          sizes="(max-width: 48px) 48px, 48px"
-          onError={() => onError(company.id)}
-        />
-      </div>
+      <img
+        src={company.logo_url}
+        alt={company.name}
+        className={className || "object-cover w-full h-full"}
+        onError={() => onError(company.id)}
+        loading="lazy"
+      />
     );
   }
 
