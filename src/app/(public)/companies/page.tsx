@@ -5,6 +5,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { ComingSoonWrapper } from '@/components/shared/coming-soon';
+
 import {
   Building2,
   RotateCcw,
@@ -1781,7 +1783,11 @@ export default function CompaniesPage() {
         window.location.reload();
       }}
     >
-      <CompaniesContent />
+      
+  <ComingSoonWrapper pageKey="companies">
+        <CompaniesContent />
+      </ComingSoonWrapper>
+    </ErrorBoundary>
     </ErrorBoundary>
   );
 }
