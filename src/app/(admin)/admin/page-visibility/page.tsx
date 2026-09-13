@@ -104,7 +104,6 @@ const ICON_OPTIONS = [
 // HELPERS
 // ============================================================
 
-// Auto-generate a page key from a name
 function generatePageKey(name: string): string {
   return name
     .toLowerCase()
@@ -115,12 +114,10 @@ function generatePageKey(name: string): string {
     .replace(/^_|_$/g, '');
 }
 
-// Validate page key format
 function isValidPageKey(key: string): boolean {
   return /^[a-z0-9_]+$/.test(key);
 }
 
-// Validate page path format
 function isValidPagePath(path: string): boolean {
   return path.startsWith('/');
 }
@@ -141,7 +138,6 @@ function PageVisibilityContent() {
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Customize dialog state
   const [showCustomizeDialog, setShowCustomizeDialog] = useState(false);
   const [selectedPage, setSelectedPage] = useState<PageVisibility | null>(null);
   const [customizeData, setCustomizeData] = useState({
@@ -151,7 +147,6 @@ function PageVisibilityContent() {
   });
   const [isSavingCustomize, setIsSavingCustomize] = useState(false);
 
-  // ✅ NEW: Add/Edit page dialog state
   const [showPageDialog, setShowPageDialog] = useState(false);
   const [pageDialogMode, setPageDialogMode] = useState<'create' | 'edit'>(
     'create',
@@ -172,12 +167,10 @@ function PageVisibilityContent() {
   >({});
   const [isSavingPage, setIsSavingPage] = useState(false);
 
-  // ✅ NEW: Delete dialog state
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deletingPage, setDeletingPage] = useState<PageVisibility | null>(null);
   const [isDeletingPage, setIsDeletingPage] = useState(false);
 
-  // ✅ NEW: Copy state for key
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // ============================================================
@@ -345,7 +338,7 @@ function PageVisibilityContent() {
   };
 
   // ============================================================
-  // ✅ NEW: OPEN CREATE PAGE DIALOG
+  // OPEN CREATE PAGE
   // ============================================================
 
   const handleOpenCreatePage = () => {
@@ -366,7 +359,7 @@ function PageVisibilityContent() {
   };
 
   // ============================================================
-  // ✅ NEW: OPEN EDIT PAGE DIALOG
+  // OPEN EDIT PAGE
   // ============================================================
 
   const handleOpenEditPage = (page: PageVisibility) => {
@@ -387,36 +380,33 @@ function PageVisibilityContent() {
   };
 
   // ============================================================
-  // ✅ NEW: VALIDATE PAGE FORM
+  // VALIDATE PAGE FORM
   // ============================================================
 
   const validatePageForm = (): boolean => {
     const errors: Record<string, string> = {};
 
-    // Page key validation
     if (!pageForm.page_key.trim()) {
       errors.page_key = 'Page key is required';
     } else if (!isValidPageKey(pageForm.page_key)) {
       errors.page_key =
         'Only lowercase letters, numbers, and underscores allowed (e.g., my_page)';
     } else {
-      // Check for duplicate (only when creating OR when key changed during edit)
       const isDuplicate = pages.some(
         (p) =>
           p.page_key === pageForm.page_key &&
           (!editingPage || p.id !== editingPage.id),
       );
+
       if (isDuplicate) {
         errors.page_key = 'A page with this key already exists';
       }
     }
 
-    // Page name validation
     if (!pageForm.page_name.trim()) {
       errors.page_name = 'Page name is required';
     }
 
-    // Page path validation
     if (!pageForm.page_path.trim()) {
       errors.page_path = 'Page path is required';
     } else if (!isValidPagePath(pageForm.page_path)) {
@@ -428,7 +418,7 @@ function PageVisibilityContent() {
   };
 
   // ============================================================
-  // ✅ NEW: SAVE PAGE (CREATE OR UPDATE)
+  // SAVE PAGE
   // ============================================================
 
   const handleSavePage = async () => {
@@ -480,7 +470,7 @@ function PageVisibilityContent() {
   };
 
   // ============================================================
-  // ✅ NEW: DELETE PAGE
+  // DELETE PAGE
   // ============================================================
 
   const handleOpenDelete = (page: PageVisibility) => {
@@ -514,7 +504,7 @@ function PageVisibilityContent() {
   };
 
   // ============================================================
-  // ✅ NEW: COPY PAGE KEY
+  // COPY PAGE KEY
   // ============================================================
 
   const handleCopyKey = async (key: string) => {
@@ -591,145 +581,183 @@ function PageVisibilityContent() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
-              <Layout className="h-6 w-6 text-primary" />
+      <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-5 sm:py-6 lg:px-8 lg:py-8">
+        {/* ====================================================== */}
+        {/* HEADER */}
+        {/* ====================================================== */}
+
+        <div className="mb-6 rounded-2xl border border-border/40 bg-card/40 p-4 shadow-sm backdrop-blur-sm sm:mb-7 sm:p-5 lg:mb-8 lg:p-6">
+          <div className="flex flex-col gap-5">
+            {/* Title */}
+            <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 sm:h-12 sm:w-12">
+                <Layout className="h-5 w-5 text-primary sm:h-6 sm:w-6" />
+              </div>
+
+              <div className="min-w-0">
+                <h1 className="text-xl font-black tracking-tight sm:text-2xl lg:text-3xl">
+                  Page Visibility
+                </h1>
+
+                <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm">
+                  Control which pages are live or show &quot;Coming Soon&quot;
+                </p>
+              </div>
             </div>
 
-            <div>
-              <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
-                Page Visibility
-              </h1>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                Control which pages are live or show "Coming Soon"
-              </p>
+            {/* Header Actions */}
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <Button
+                onClick={handleOpenCreatePage}
+                className="h-10 gap-2 rounded-xl px-3 sm:h-9"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add Page</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleEnableAll}
+                disabled={isRefreshing}
+                className="h-10 gap-2 rounded-xl px-3 sm:h-9"
+              >
+                <Eye className="h-4 w-4" />
+                <span>Enable All</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDisableAll}
+                disabled={isRefreshing}
+                className="h-10 gap-2 rounded-xl px-3 sm:h-9"
+              >
+                <EyeOff className="h-4 w-4" />
+                <span>Disable All</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => {
+                  setIsRefreshing(true);
+                  fetchPages();
+                }}
+                disabled={isRefreshing}
+                className="h-10 w-full rounded-xl sm:h-9 sm:w-9"
+                aria-label="Refresh pages"
+              >
+                <RefreshCw
+                  className={cn(
+                    'h-4 w-4',
+                    isRefreshing && 'animate-spin',
+                  )}
+                />
+              </Button>
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* ✅ NEW: Add Page Button */}
-            <Button
-              onClick={handleOpenCreatePage}
-              className="gap-2 rounded-xl"
-            >
-              <Plus className="h-4 w-4" />
-              Add Page
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleEnableAll}
-              disabled={isRefreshing}
-              className="gap-2 rounded-xl"
-            >
-              <Eye className="h-4 w-4" />
-              Enable All
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleDisableAll}
-              disabled={isRefreshing}
-              className="gap-2 rounded-xl"
-            >
-              <EyeOff className="h-4 w-4" />
-              Disable All
-            </Button>
-
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => {
-                setIsRefreshing(true);
-                fetchPages();
-              }}
-              disabled={isRefreshing}
-              className="h-9 w-9 rounded-xl"
-            >
-              <RefreshCw
-                className={cn('h-4 w-4', isRefreshing && 'animate-spin')}
-              />
-            </Button>
           </div>
         </div>
 
-        {/* Stats */}
-        <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <Card className="rounded-2xl border-border/40 bg-card/60 p-4">
+        {/* ====================================================== */}
+        {/* STATS */}
+        {/* ====================================================== */}
+
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:mb-6 sm:grid-cols-3 sm:gap-4">
+          <Card className="rounded-2xl border-border/40 bg-card/60 p-3.5 sm:p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-                <Layout className="h-5 w-5 text-primary" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 sm:h-10 sm:w-10">
+                <Layout className="h-4 w-4 text-primary sm:h-5 sm:w-5" />
               </div>
-              <div>
-                <p className="text-2xl font-black">{pages.length}</p>
-                <p className="text-xs text-muted-foreground">Total Pages</p>
+
+              <div className="min-w-0">
+                <p className="text-xl font-black sm:text-2xl">
+                  {pages.length}
+                </p>
+                <p className="truncate text-[11px] text-muted-foreground sm:text-xs">
+                  Total Pages
+                </p>
               </div>
             </div>
           </Card>
 
-          <Card className="rounded-2xl border-emerald-500/20 bg-emerald-500/[0.04] p-4">
+          <Card className="rounded-2xl border-emerald-500/20 bg-emerald-500/[0.04] p-3.5 sm:p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10">
-                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 sm:h-10 sm:w-10">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500 sm:h-5 sm:w-5" />
               </div>
-              <div>
-                <p className="text-2xl font-black text-emerald-500">
+
+              <div className="min-w-0">
+                <p className="text-xl font-black text-emerald-500 sm:text-2xl">
                   {enabledCount}
                 </p>
-                <p className="text-xs text-muted-foreground">Live</p>
+                <p className="truncate text-[11px] text-muted-foreground sm:text-xs">
+                  Live
+                </p>
               </div>
             </div>
           </Card>
 
-          <Card className="rounded-2xl border-amber-500/20 bg-amber-500/[0.04] p-4">
+          <Card className="col-span-2 rounded-2xl border-amber-500/20 bg-amber-500/[0.04] p-3.5 sm:col-span-1 sm:p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10">
-                <XCircle className="h-5 w-5 text-amber-500" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 sm:h-10 sm:w-10">
+                <XCircle className="h-4 w-4 text-amber-500 sm:h-5 sm:w-5" />
               </div>
-              <div>
-                <p className="text-2xl font-black text-amber-500">
+
+              <div className="min-w-0">
+                <p className="text-xl font-black text-amber-500 sm:text-2xl">
                   {disabledCount}
                 </p>
-                <p className="text-xs text-muted-foreground">Coming Soon</p>
+                <p className="truncate text-[11px] text-muted-foreground sm:text-xs">
+                  Coming Soon
+                </p>
               </div>
             </div>
           </Card>
         </div>
 
-        {/* Search */}
-        <div className="mb-6">
+        {/* ====================================================== */}
+        {/* SEARCH */}
+        {/* ====================================================== */}
+
+        <div className="mb-5 sm:mb-6">
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
             <Input
               placeholder="Search pages by name, key, or path..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-11 rounded-xl border-border/60 bg-background/50 pl-10"
+              className="h-11 rounded-xl border-border/60 bg-background/50 pl-10 pr-3 text-sm sm:h-12"
             />
           </div>
         </div>
 
-        {/* Page List */}
+        {/* ====================================================== */}
+        {/* PAGE LIST */}
+        {/* ====================================================== */}
+
         {isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-24 rounded-2xl" />
+              <Skeleton
+                key={i}
+                className="h-44 rounded-2xl sm:h-32"
+              />
             ))}
           </div>
         ) : filteredPages.length === 0 ? (
-          <Card className="rounded-2xl border-border/40 bg-card/60 p-12 text-center">
+          <Card className="rounded-2xl border-border/40 bg-card/60 p-8 text-center sm:p-12">
             <Search className="mx-auto h-10 w-10 text-muted-foreground/40" />
+
             <h3 className="mt-3 font-semibold">No pages found</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
+
+            <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
               {searchQuery
                 ? 'Try a different search term.'
                 : 'Add your first page to get started.'}
             </p>
+
             {!searchQuery && (
               <Button
                 onClick={handleOpenCreatePage}
@@ -752,27 +780,34 @@ function PageVisibilityContent() {
                     : 'border-amber-500/20 bg-amber-500/[0.03]',
                 )}
               >
-                <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-center gap-4">
+                <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+                  {/* ================================================= */}
+                  {/* PAGE INFORMATION */}
+                  {/* ================================================= */}
+
+                  <div className="flex min-w-0 items-start gap-3 sm:gap-4">
                     {/* Icon */}
                     <div
                       className={cn(
-                        'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl',
-                        page.is_enabled ? 'bg-primary/10' : 'bg-amber-500/10',
+                        'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-xl sm:h-12 sm:w-12 sm:text-2xl',
+                        page.is_enabled
+                          ? 'bg-primary/10'
+                          : 'bg-amber-500/10',
                       )}
                     >
                       {page.coming_soon_icon || '🚧'}
                     </div>
 
                     <div className="min-w-0 flex-1">
+                      {/* Name + Badge */}
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-bold">
+                        <h3 className="min-w-0 break-words text-sm font-bold sm:text-base">
                           {page.page_name}
                         </h3>
 
                         <Badge
                           className={cn(
-                            'rounded-full border text-[10px] font-bold',
+                            'shrink-0 rounded-full border text-[9px] font-bold sm:text-[10px]',
                             page.is_enabled
                               ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-500'
                               : 'border-amber-500/20 bg-amber-500/10 text-amber-500',
@@ -792,21 +827,22 @@ function PageVisibilityContent() {
                         </Badge>
                       </div>
 
-                      <p className="mt-1 truncate text-xs text-muted-foreground">
+                      {/* Description */}
+                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground sm:line-clamp-1">
                         {page.page_description || 'No description'}
                       </p>
 
-                      {/* ✅ Key with copy button */}
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <span className="flex items-center gap-1 rounded-md border border-border/40 bg-muted/40 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-                          <Hash className="h-2.5 w-2.5" />
-                          {page.page_key}
+                      {/* Key + Path */}
+                      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+                        <span className="flex max-w-full min-w-0 items-center gap-1 rounded-md border border-border/40 bg-muted/40 px-2 py-0.5 font-mono text-[9px] text-muted-foreground sm:text-[10px]">
+                          <Hash className="h-2.5 w-2.5 shrink-0" />
+                          <span className="truncate">{page.page_key}</span>
                         </span>
 
                         <button
                           type="button"
                           onClick={() => handleCopyKey(page.page_key)}
-                          className="text-muted-foreground transition-colors hover:text-primary"
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
                           aria-label="Copy page key"
                           title="Copy page key"
                         >
@@ -817,26 +853,29 @@ function PageVisibilityContent() {
                           )}
                         </button>
 
-                        <span className="font-mono text-[10px] text-muted-foreground">
+                        <span className="max-w-full truncate font-mono text-[9px] text-muted-foreground sm:text-[10px]">
                           {page.page_path}
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center gap-2 sm:shrink-0">
+                  {/* ================================================= */}
+                  {/* ACTIONS */}
+                  {/* ================================================= */}
+
+                  <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 border-t border-border/30 pt-3 sm:flex sm:flex-wrap sm:border-0 sm:pt-0 lg:shrink-0">
                     {/* Edit */}
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => handleOpenEditPage(page)}
-                      className="h-9 gap-1.5 rounded-xl text-xs"
+                      className="h-9 min-w-0 gap-1.5 rounded-xl px-2.5 text-xs sm:px-3"
                       title="Edit page"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Edit</span>
+                      <Pencil className="h-3.5 w-3.5 shrink-0" />
+                      <span>Edit</span>
                     </Button>
 
                     {/* Customize */}
@@ -845,26 +884,30 @@ function PageVisibilityContent() {
                       variant="outline"
                       size="sm"
                       onClick={() => handleOpenCustomize(page)}
-                      className="h-9 gap-1.5 rounded-xl text-xs"
+                      className="h-9 min-w-0 gap-1.5 rounded-xl px-2.5 text-xs sm:px-3"
                       title="Customize Coming Soon"
                     >
-                      <Settings2 className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Customize</span>
+                      <Settings2 className="h-3.5 w-3.5 shrink-0" />
+                      <span className="hidden xs:inline sm:inline">
+                        Customize
+                      </span>
+                      <span className="xs:hidden">Custom</span>
                     </Button>
 
                     {/* Delete */}
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
+                      size="icon"
                       onClick={() => handleOpenDelete(page)}
-                      className="h-9 gap-1.5 rounded-xl text-xs text-destructive hover:text-destructive"
+                      className="h-9 w-9 shrink-0 rounded-xl text-destructive hover:text-destructive"
                       title="Delete page"
+                      aria-label="Delete page"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
 
-                    {/* Toggle Switch */}
+                    {/* Toggle */}
                     <button
                       type="button"
                       onClick={() => handleToggle(page)}
@@ -873,7 +916,7 @@ function PageVisibilityContent() {
                       aria-checked={page.is_enabled}
                       aria-label={`Toggle ${page.page_name}`}
                       className={cn(
-                        'relative h-8 w-14 shrink-0 rounded-full border transition-all duration-300',
+                        'relative col-span-3 h-8 w-full shrink-0 rounded-full border transition-all duration-300 sm:col-span-1 sm:w-14',
                         'focus:outline-none focus:ring-2 focus:ring-primary/30 focus:ring-offset-2',
                         page.is_enabled
                           ? 'border-emerald-500/30 bg-emerald-500'
@@ -883,7 +926,7 @@ function PageVisibilityContent() {
                       <span
                         className={cn(
                           'absolute top-1 h-6 w-6 rounded-full bg-white shadow-md transition-all duration-300',
-                          page.is_enabled ? 'left-7' : 'left-1',
+                          page.is_enabled ? 'left-[calc(100%-1.75rem)] sm:left-7' : 'left-1',
                           savingKey === page.page_key && 'animate-pulse',
                         )}
                       />
@@ -899,22 +942,28 @@ function PageVisibilityContent() {
           </div>
         )}
 
-        {/* Info Card */}
-        <Card className="mt-6 rounded-2xl border-primary/20 bg-primary/[0.04] p-5">
+        {/* ====================================================== */}
+        {/* INFO CARD */}
+        {/* ====================================================== */}
+
+        <Card className="mt-5 rounded-2xl border-primary/20 bg-primary/[0.04] p-4 sm:mt-6 sm:p-5">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-              <Sparkles className="h-5 w-5 text-primary" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 sm:h-10 sm:w-10">
+              <Sparkles className="h-4 w-4 text-primary sm:h-5 sm:w-5" />
             </div>
-            <div>
+
+            <div className="min-w-0">
               <p className="text-sm font-bold">How it works</p>
+
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                Add pages, customize their keys, and control whether they're live
-                or show a beautiful "Coming Soon" screen. Use the page key in
-                your public components:{' '}
-                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                  &lt;ComingSoonWrapper pageKey="your_key"&gt;
-                </code>
+                Add pages, customize their keys, and control whether
+                they&apos;re live or show a beautiful &quot;Coming Soon&quot;
+                screen. Use the page key in your public components:
               </p>
+
+              <code className="mt-2 block max-w-full overflow-x-auto rounded-lg bg-muted px-2.5 py-2 font-mono text-[10px] leading-5 text-muted-foreground">
+                &lt;ComingSoonWrapper pageKey=&quot;your_key&quot;&gt;
+              </code>
             </div>
           </div>
         </Card>
@@ -931,13 +980,14 @@ function PageVisibilityContent() {
           if (!open) setTimeout(() => setSelectedPage(null), 200);
         }}
       >
-        <DialogContent className="max-w-lg rounded-2xl">
+        <DialogContent className="max-h-[92vh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-2xl p-4 sm:w-full sm:p-6">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Settings2 className="h-5 w-5 text-primary" />
-              Customize Coming Soon Page
+            <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
+              <Settings2 className="h-5 w-5 shrink-0 text-primary" />
+              <span>Customize Coming Soon Page</span>
             </DialogTitle>
-            <DialogDescription>
+
+            <DialogDescription className="text-xs leading-5 sm:text-sm">
               {selectedPage
                 ? `Customize what users see for "${selectedPage.page_name}"`
                 : 'Customize the Coming Soon page'}
@@ -945,10 +995,12 @@ function PageVisibilityContent() {
           </DialogHeader>
 
           {selectedPage && (
-            <div className="space-y-5 py-4">
+            <div className="space-y-5 py-3 sm:py-4">
+              {/* Icon */}
               <div className="space-y-2">
                 <label className="text-sm font-semibold">Icon</label>
-                <div className="flex flex-wrap gap-2">
+
+                <div className="grid grid-cols-7 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
                   {ICON_OPTIONS.map((option) => (
                     <button
                       key={option.emoji}
@@ -960,7 +1012,7 @@ function PageVisibilityContent() {
                         }))
                       }
                       className={cn(
-                        'flex h-11 w-11 items-center justify-center rounded-xl border-2 text-xl transition-all',
+                        'flex h-10 w-full items-center justify-center rounded-xl border-2 text-lg transition-all sm:h-11 sm:w-11 sm:text-xl',
                         customizeData.icon === option.emoji
                           ? 'scale-105 border-primary bg-primary/10'
                           : 'border-border/40 hover:border-primary/40 hover:bg-muted/50',
@@ -975,8 +1027,10 @@ function PageVisibilityContent() {
 
               <Separator />
 
+              {/* Title */}
               <div className="space-y-2">
                 <label className="text-sm font-semibold">Title</label>
+
                 <Input
                   value={customizeData.title}
                   onChange={(e) =>
@@ -986,12 +1040,14 @@ function PageVisibilityContent() {
                     }))
                   }
                   placeholder="Coming Soon"
-                  className="rounded-xl"
+                  className="h-10 rounded-xl sm:h-11"
                 />
               </div>
 
+              {/* Message */}
               <div className="space-y-2">
                 <label className="text-sm font-semibold">Message</label>
+
                 <Textarea
                   value={customizeData.message}
                   onChange={(e) =>
@@ -1006,22 +1062,29 @@ function PageVisibilityContent() {
                 />
               </div>
 
+              {/* Preview */}
               <div className="space-y-2">
                 <label className="text-sm font-semibold">Preview</label>
-                <div className="rounded-xl border border-border/40 bg-gradient-to-b from-muted/30 to-muted/10 p-6 text-center">
-                  <div className="text-5xl">{customizeData.icon}</div>
-                  <h4 className="mt-3 text-lg font-bold">
+
+                <div className="rounded-xl border border-border/40 bg-gradient-to-b from-muted/30 to-muted/10 p-5 text-center sm:p-6">
+                  <div className="text-4xl sm:text-5xl">
+                    {customizeData.icon}
+                  </div>
+
+                  <h4 className="mt-3 break-words text-base font-bold sm:text-lg">
                     {customizeData.title || 'Coming Soon'}
                   </h4>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {customizeData.message || 'This page is under construction.'}
+
+                  <p className="mx-auto mt-1 max-w-md break-words text-xs leading-5 text-muted-foreground">
+                    {customizeData.message ||
+                      'This page is under construction.'}
                   </p>
                 </div>
               </div>
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="grid grid-cols-2 gap-2 sm:flex">
             <Button
               variant="outline"
               onClick={() => setShowCustomizeDialog(false)}
@@ -1030,6 +1093,7 @@ function PageVisibilityContent() {
             >
               Cancel
             </Button>
+
             <Button
               onClick={handleSaveCustomize}
               disabled={isSavingCustomize || !selectedPage}
@@ -1043,7 +1107,7 @@ function PageVisibilityContent() {
               ) : (
                 <>
                   <Save className="h-4 w-4" />
-                  Save Changes
+                  <span>Save Changes</span>
                 </>
               )}
             </Button>
@@ -1052,7 +1116,7 @@ function PageVisibilityContent() {
       </Dialog>
 
       {/* ============================================================ */}
-      {/* ✅ NEW: ADD / EDIT PAGE DIALOG */}
+      {/* ADD / EDIT PAGE DIALOG */}
       {/* ============================================================ */}
 
       <Dialog
@@ -1062,35 +1126,37 @@ function PageVisibilityContent() {
           if (!open) setTimeout(() => setEditingPage(null), 200);
         }}
       >
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-2xl">
+        <DialogContent className="max-h-[92vh] w-[calc(100%-1.5rem)] max-w-2xl overflow-y-auto rounded-2xl p-4 sm:w-full sm:p-6">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
               {pageDialogMode === 'create' ? (
                 <>
-                  <Plus className="h-5 w-5 text-primary" />
-                  Add New Page
+                  <Plus className="h-5 w-5 shrink-0 text-primary" />
+                  <span>Add New Page</span>
                 </>
               ) : (
                 <>
-                  <Pencil className="h-5 w-5 text-primary" />
-                  Edit Page
+                  <Pencil className="h-5 w-5 shrink-0 text-primary" />
+                  <span>Edit Page</span>
                 </>
               )}
             </DialogTitle>
-            <DialogDescription>
+
+            <DialogDescription className="text-xs leading-5 sm:text-sm">
               {pageDialogMode === 'create'
                 ? 'Create a new page in the visibility system.'
                 : `Edit "${editingPage?.page_name}" details.`}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-5 py-4">
+          <div className="space-y-5 py-3 sm:py-4">
             {/* Page Key */}
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm font-semibold">
                 <Hash className="h-4 w-4 text-primary" />
                 Page Key <span className="text-destructive">*</span>
               </label>
+
               <Input
                 value={pageForm.page_key}
                 onChange={(e) =>
@@ -1101,20 +1167,22 @@ function PageVisibilityContent() {
                 }
                 placeholder="my_page_key"
                 className={cn(
-                  'rounded-xl font-mono text-sm',
+                  'h-10 rounded-xl font-mono text-sm sm:h-11',
                   pageFormErrors.page_key && 'border-destructive',
                 )}
               />
-              <p className="text-[11px] text-muted-foreground">
+
+              <p className="break-words text-[11px] leading-5 text-muted-foreground">
                 Lowercase letters, numbers, and underscores only. Used in:{' '}
                 <code className="rounded bg-muted px-1 py-0.5 text-[10px]">
-                  &lt;ComingSoonWrapper pageKey="your_key"&gt;
+                  &lt;ComingSoonWrapper pageKey=&quot;your_key&quot;&gt;
                 </code>
               </p>
+
               {pageFormErrors.page_key && (
-                <p className="flex items-center gap-1 text-[11px] text-destructive">
-                  <AlertCircle className="h-3 w-3" />
-                  {pageFormErrors.page_key}
+                <p className="flex items-start gap-1 text-[11px] text-destructive">
+                  <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
+                  <span>{pageFormErrors.page_key}</span>
                 </p>
               )}
             </div>
@@ -1124,14 +1192,15 @@ function PageVisibilityContent() {
               <label className="text-sm font-semibold">
                 Page Name <span className="text-destructive">*</span>
               </label>
+
               <Input
                 value={pageForm.page_name}
                 onChange={(e) => {
                   const name = e.target.value;
+
                   setPageForm((prev) => ({
                     ...prev,
                     page_name: name,
-                    // Auto-generate key if user hasn't manually edited it
                     page_key:
                       pageDialogMode === 'create' && !prev.page_key
                         ? generatePageKey(name)
@@ -1140,14 +1209,15 @@ function PageVisibilityContent() {
                 }}
                 placeholder="My Awesome Page"
                 className={cn(
-                  'rounded-xl',
+                  'h-10 rounded-xl sm:h-11',
                   pageFormErrors.page_name && 'border-destructive',
                 )}
               />
+
               {pageFormErrors.page_name && (
-                <p className="flex items-center gap-1 text-[11px] text-destructive">
-                  <AlertCircle className="h-3 w-3" />
-                  {pageFormErrors.page_name}
+                <p className="flex items-start gap-1 text-[11px] text-destructive">
+                  <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
+                  <span>{pageFormErrors.page_name}</span>
                 </p>
               )}
             </div>
@@ -1157,6 +1227,7 @@ function PageVisibilityContent() {
               <label className="text-sm font-semibold">
                 Page Path <span className="text-destructive">*</span>
               </label>
+
               <Input
                 value={pageForm.page_path}
                 onChange={(e) =>
@@ -1167,17 +1238,19 @@ function PageVisibilityContent() {
                 }
                 placeholder="/my-page"
                 className={cn(
-                  'rounded-xl font-mono text-sm',
+                  'h-10 rounded-xl font-mono text-sm sm:h-11',
                   pageFormErrors.page_path && 'border-destructive',
                 )}
               />
-              <p className="text-[11px] text-muted-foreground">
+
+              <p className="text-[11px] leading-5 text-muted-foreground">
                 The URL path where this page is accessible (must start with /)
               </p>
+
               {pageFormErrors.page_path && (
-                <p className="flex items-center gap-1 text-[11px] text-destructive">
-                  <AlertCircle className="h-3 w-3" />
-                  {pageFormErrors.page_path}
+                <p className="flex items-start gap-1 text-[11px] text-destructive">
+                  <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
+                  <span>{pageFormErrors.page_path}</span>
                 </p>
               )}
             </div>
@@ -1190,6 +1263,7 @@ function PageVisibilityContent() {
                   (optional)
                 </span>
               </label>
+
               <Textarea
                 value={pageForm.page_description}
                 onChange={(e) =>
@@ -1199,7 +1273,7 @@ function PageVisibilityContent() {
                   }))
                 }
                 placeholder="Brief description of this page..."
-                rows={2}
+                rows={3}
                 className="resize-none rounded-xl"
               />
             </div>
@@ -1211,7 +1285,8 @@ function PageVisibilityContent() {
               <label className="text-sm font-semibold">
                 Coming Soon Icon
               </label>
-              <div className="flex flex-wrap gap-2">
+
+              <div className="grid grid-cols-6 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
                 {ICON_OPTIONS.slice(0, 12).map((option) => (
                   <button
                     key={option.emoji}
@@ -1223,7 +1298,7 @@ function PageVisibilityContent() {
                       }))
                     }
                     className={cn(
-                      'flex h-10 w-10 items-center justify-center rounded-xl border-2 text-lg transition-all',
+                      'flex h-10 w-full items-center justify-center rounded-xl border-2 text-lg transition-all sm:h-10 sm:w-10',
                       pageForm.coming_soon_icon === option.emoji
                         ? 'scale-105 border-primary bg-primary/10'
                         : 'border-border/40 hover:border-primary/40 hover:bg-muted/50',
@@ -1236,6 +1311,7 @@ function PageVisibilityContent() {
               </div>
             </div>
 
+            {/* Coming Soon Title */}
             <div className="space-y-2">
               <label className="text-sm font-semibold">
                 Coming Soon Title{' '}
@@ -1243,6 +1319,7 @@ function PageVisibilityContent() {
                   (optional)
                 </span>
               </label>
+
               <Input
                 value={pageForm.coming_soon_title}
                 onChange={(e) =>
@@ -1252,10 +1329,11 @@ function PageVisibilityContent() {
                   }))
                 }
                 placeholder={`${pageForm.page_name || 'Page'} is Coming Soon`}
-                className="rounded-xl"
+                className="h-10 rounded-xl sm:h-11"
               />
             </div>
 
+            {/* Coming Soon Message */}
             <div className="space-y-2">
               <label className="text-sm font-semibold">
                 Coming Soon Message{' '}
@@ -1263,6 +1341,7 @@ function PageVisibilityContent() {
                   (optional)
                 </span>
               </label>
+
               <Textarea
                 value={pageForm.coming_soon_message}
                 onChange={(e) =>
@@ -1272,19 +1351,21 @@ function PageVisibilityContent() {
                   }))
                 }
                 placeholder="We're working hard to bring you an amazing experience..."
-                rows={3}
+                rows={4}
                 className="resize-none rounded-xl"
               />
             </div>
 
-            {/* Enabled toggle */}
-            <div className="flex items-center justify-between rounded-xl border border-border/40 bg-muted/20 p-3">
-              <div>
+            {/* Enabled Toggle */}
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-border/40 bg-muted/20 p-3 sm:p-4">
+              <div className="min-w-0">
                 <p className="text-sm font-semibold">Enable this page</p>
-                <p className="text-[11px] text-muted-foreground">
+
+                <p className="mt-0.5 text-[11px] leading-5 text-muted-foreground">
                   If off, users will see the Coming Soon screen
                 </p>
               </div>
+
               <button
                 type="button"
                 onClick={() =>
@@ -1312,7 +1393,7 @@ function PageVisibilityContent() {
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="grid grid-cols-2 gap-2 sm:flex">
             <Button
               variant="outline"
               onClick={() => setShowPageDialog(false)}
@@ -1321,6 +1402,7 @@ function PageVisibilityContent() {
             >
               Cancel
             </Button>
+
             <Button
               onClick={handleSavePage}
               disabled={isSavingPage}
@@ -1334,7 +1416,11 @@ function PageVisibilityContent() {
               ) : (
                 <>
                   <Save className="h-4 w-4" />
-                  {pageDialogMode === 'create' ? 'Create Page' : 'Update Page'}
+                  <span>
+                    {pageDialogMode === 'create'
+                      ? 'Create Page'
+                      : 'Update Page'}
+                  </span>
                 </>
               )}
             </Button>
@@ -1343,7 +1429,7 @@ function PageVisibilityContent() {
       </Dialog>
 
       {/* ============================================================ */}
-      {/* ✅ NEW: DELETE CONFIRMATION DIALOG */}
+      {/* DELETE CONFIRMATION DIALOG */}
       {/* ============================================================ */}
 
       <Dialog
@@ -1353,37 +1439,43 @@ function PageVisibilityContent() {
           if (!open) setTimeout(() => setDeletingPage(null), 200);
         }}
       >
-        <DialogContent className="max-w-md rounded-2xl">
+        <DialogContent className="w-[calc(100%-1.5rem)] max-w-md rounded-2xl p-4 sm:w-full sm:p-6">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
-              <Trash2 className="h-5 w-5" />
+            <DialogTitle className="flex items-center gap-2 text-base text-destructive sm:text-lg">
+              <Trash2 className="h-5 w-5 shrink-0" />
               Delete Page
             </DialogTitle>
-            <DialogDescription>
+
+            <DialogDescription className="text-xs leading-5 sm:text-sm">
               Are you sure you want to delete{' '}
-              <strong>{deletingPage?.page_name}</strong>? This action cannot be
-              undone.
+              <strong className="break-words">
+                {deletingPage?.page_name}
+              </strong>
+              ? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
 
           {deletingPage && (
-            <div className="space-y-3 py-4">
-              <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4">
+            <div className="space-y-3 py-3 sm:py-4">
+              <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 sm:p-4">
                 <div className="flex items-start gap-3">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-                  <div className="text-xs">
+
+                  <div className="min-w-0 text-xs leading-5">
                     <p className="font-semibold text-destructive">
                       Important
                     </p>
+
                     <p className="mt-1 text-muted-foreground">
                       Page key{' '}
-                      <code className="rounded bg-muted px-1 py-0.5 font-mono text-[10px]">
+                      <code className="break-all rounded bg-muted px-1 py-0.5 font-mono text-[10px]">
                         {deletingPage.page_key}
                       </code>{' '}
                       will no longer be tracked. Any{' '}
-                      <code className="rounded bg-muted px-1 py-0.5 font-mono text-[10px]">
-                        &lt;ComingSoonWrapper pageKey="{deletingPage.page_key}"
-                        &gt;
+                      <code className="break-all rounded bg-muted px-1 py-0.5 font-mono text-[10px]">
+                        &lt;ComingSoonWrapper pageKey=&quot;
+                        {deletingPage.page_key}
+                        &quot;&gt;
                       </code>{' '}
                       will default to showing the page.
                     </p>
@@ -1393,7 +1485,7 @@ function PageVisibilityContent() {
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="grid grid-cols-2 gap-2 sm:flex">
             <Button
               variant="outline"
               onClick={() => setShowDeleteDialog(false)}
@@ -1402,6 +1494,7 @@ function PageVisibilityContent() {
             >
               Cancel
             </Button>
+
             <Button
               variant="destructive"
               onClick={handleConfirmDelete}
@@ -1416,7 +1509,7 @@ function PageVisibilityContent() {
               ) : (
                 <>
                   <Trash2 className="h-4 w-4" />
-                  Delete Page
+                  <span>Delete Page</span>
                 </>
               )}
             </Button>
