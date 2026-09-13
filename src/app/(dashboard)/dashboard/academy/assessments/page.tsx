@@ -2185,7 +2185,7 @@ export default function MyAssessmentsPage() {
       }}
     >
       
-<ComingSoonWrapper pageKey="Assessment_dashboard">
+<ComingSoonWrapper pageKey="assessment_dashboard">
         <MyAssessmentsContent />
       </ComingSoonWrapper>
     </ErrorBoundary>
