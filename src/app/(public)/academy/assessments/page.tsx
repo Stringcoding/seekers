@@ -2176,7 +2176,7 @@ export default function AssessmentsPage() {
         }}
       >
         
-<ComingSoonWrapper pageKey="assessments">
+<ComingSoonWrapper pageKey="academy_assessments">
         <AssessmentsContent />
       </ComingSoonWrapper>
       </ErrorBoundary>
