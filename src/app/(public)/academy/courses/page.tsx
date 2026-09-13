@@ -1878,7 +1878,7 @@ export default function CoursesPage() {
       onError={(error) => console.error('Courses error:', error)}
       onReset={() => window.location.reload()}
     >
-      <ComingSoonWrapper pageKey="courses">
+      <ComingSoonWrapper pageKey="academy_courses">
         <Suspense fallback={<CoursesSkeleton />}>
           <CoursesContent />
         </Suspense>
