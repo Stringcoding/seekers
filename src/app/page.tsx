@@ -27,7 +27,6 @@ import { getWorldwideJobs } from '@/lib/actions/jobs/get-worldwide-jobs';
 import { getCountryStats } from '@/lib/actions/stats/get-country-stats';
 import { getCountryCategoryStats } from '@/lib/actions/stats/get-country-category-stats';
 
-// ✅ ADDED: CountrySelector import
 import { CountrySelector } from '@/components/country/country-selector';
 
 import {
@@ -158,11 +157,6 @@ function formatPostedDate(date?: string | null): string {
 
 /**
  * Convert any country input into a country code.
- *
- * Supported inputs:
- * - Country code: NG
- * - Country slug: nigeria
- * - WW / worldwide
  */
 function normalizeCountryCode(
   value?: string | null,
@@ -180,10 +174,6 @@ function normalizeCountryCode(
     return 'WW';
   }
 
-  /*
-   * Most country codes are two characters.
-   * We still validate the resulting name below.
-   */
   if (/^[A-Za-z]{2}$/.test(normalized)) {
     const code = normalized.toUpperCase();
 
@@ -194,9 +184,6 @@ function normalizeCountryCode(
     }
   }
 
-  /*
-   * Also support /?country=nigeria
-   */
   try {
     const country = getCountryBySlug(normalized.toLowerCase());
 
@@ -378,12 +365,6 @@ function transformJobForCard(job: any) {
 /**
  * Add the country/worldwide eligibility condition
  * to a Supabase jobs query.
- *
- * A local-country feed should show:
- *   1. jobs explicitly available in that country
- *   2. worldwide jobs
- *
- * Worldwide feed is handled separately.
  */
 function applyCountryFilter(
   query: any,
@@ -529,13 +510,6 @@ async function JobFeed({
   let jobsList: any[] = [];
   let totalFilteredJobs = 0;
 
-  /*
-   * The country coming from the URL is authoritative
-   * for this feed.
-   *
-   * If no URL country exists, the already resolved
-   * homepage country is used.
-   */
   const requestedCountry =
     normalizeCountryCode(
       currentCountry,
@@ -582,24 +556,13 @@ async function JobFeed({
       .eq('is_active', true)
       .eq('status', 'published');
 
-    /*
-     * Country-aware feed:
-     *
-     * country selected:
-     *   country jobs + worldwide jobs
-     *
-     * worldwide:
-     *   all worldwide jobs
-     */
     jobsQuery =
       applyCountryFilter(
         jobsQuery,
         effectiveCountry,
       );
 
-    /* ----------------------------------------------------------
-       CATEGORY
-    ---------------------------------------------------------- */
+    /* CATEGORY */
 
     if (currentCategory) {
       const {
@@ -653,9 +616,7 @@ async function JobFeed({
       }
     }
 
-    /* ----------------------------------------------------------
-       EMPLOYMENT TYPE
-    ---------------------------------------------------------- */
+    /* EMPLOYMENT TYPE */
 
     if (currentType) {
       jobsQuery =
@@ -665,9 +626,7 @@ async function JobFeed({
         );
     }
 
-    /* ----------------------------------------------------------
-       REMOTE
-    ---------------------------------------------------------- */
+    /* REMOTE */
 
     if (
       currentRemote === 'true'
@@ -679,9 +638,7 @@ async function JobFeed({
         );
     }
 
-    /* ----------------------------------------------------------
-       SEARCH
-    ---------------------------------------------------------- */
+    /* SEARCH */
 
     if (
       currentQuery.trim()
@@ -702,9 +659,7 @@ async function JobFeed({
       }
     }
 
-    /* ----------------------------------------------------------
-       SORTING
-    ---------------------------------------------------------- */
+    /* SORTING */
 
     if (
       currentSort === 'latest'
@@ -752,9 +707,7 @@ async function JobFeed({
           );
     }
 
-    /* ----------------------------------------------------------
-       PAGINATION
-    ---------------------------------------------------------- */
+    /* PAGINATION */
 
     const from =
       (currentPage - 1) *
@@ -815,9 +768,7 @@ async function JobFeed({
 
   return (
     <div>
-      {/* ======================================================
-          FEED HEADER
-      ====================================================== */}
+      {/* FEED HEADER */}
 
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -879,9 +830,7 @@ async function JobFeed({
         </div>
       </div>
 
-      {/* ======================================================
-          JOBS
-      ====================================================== */}
+      {/* JOBS */}
 
       {jobsList.length >
       0 ? (
@@ -929,9 +878,7 @@ async function JobFeed({
         </div>
       )}
 
-      {/* ======================================================
-          PAGINATION
-      ====================================================== */}
+      {/* PAGINATION */}
 
       {totalPages > 1 && (
         <div className="mt-7 flex flex-col gap-4 border-t border-border/50 pt-6 sm:flex-row sm:items-center sm:justify-between">
@@ -1224,50 +1171,23 @@ export default async function HomePage({
   const supabase =
     await createClient();
 
-  /* ==========================================================
-     COUNTRY RESOLUTION
-  ========================================================== */
+  /* COUNTRY RESOLUTION */
 
   let resolvedCountryCode =
     'WW';
 
   try {
-    /*
-     * 1. Detect country.
-     */
     const detected =
       await getDetectedCountry();
 
-    /*
-     * 2. Load user's saved country preference.
-     */
     const preference =
       await getCountryPreference();
 
-    /*
-     * 3. Explicit URL country has highest priority.
-     *
-     *    /?country=NG
-     *    /?country=nigeria
-     *
-     * This makes manual country selection authoritative.
-     */
     const urlCountry =
       normalizeCountryCode(
         params.country,
       );
 
-    /*
-     * Priority:
-     *
-     * URL country
-     *     ↓
-     * Saved preference
-     *     ↓
-     * Detected country
-     *     ↓
-     * Worldwide fallback
-     */
     const selectedCountry =
       urlCountry ||
       normalizeCountryCode(
@@ -1286,13 +1206,6 @@ export default async function HomePage({
       error,
     );
 
-    /*
-     * Do not silently pretend the user
-     * is in the United States.
-     *
-     * If country resolution fails,
-     * fall back to worldwide.
-     */
     resolvedCountryCode = 'WW';
   }
 
@@ -1313,9 +1226,7 @@ export default async function HomePage({
   const userCountrySlug =
     userCountry.slug;
 
-  /* ------------------------------------------------------------
-     COUNTRY DATA - FIXED with direct Supabase queries
-  ------------------------------------------------------------ */
+  /* COUNTRY DATA */
 
   let countryJobs: any[] = [];
   let countryJobCount = 0;
@@ -1327,7 +1238,6 @@ export default async function HomePage({
   let countryCategories: any[] = [];
 
   try {
-    // ✅ FETCH COUNTRY JOBS DIRECTLY (same query as JobFeed)
     const countryQuery = supabase
       .from('jobs')
       .select(
@@ -1370,10 +1280,8 @@ export default async function HomePage({
     } else {
       countryJobs = (countryData || []).map(transformJobForCard);
       countryJobCount = countryCount || 0;
-      console.log('✅ Country jobs loaded:', countryJobs.length);
     }
 
-    // ✅ FETCH WORLDWIDE JOBS DIRECTLY
     const worldwideQuery = supabase
       .from('jobs')
       .select(
@@ -1418,7 +1326,6 @@ export default async function HomePage({
       worldwideJobCount = worldwideCount || 0;
     }
 
-    // ✅ FETCH COUNTRY STATS
     const statsQuery = supabase
       .from('jobs')
       .select('*', { count: 'exact', head: true })
@@ -1434,7 +1341,6 @@ export default async function HomePage({
       countryStats = { totalJobs: statsCount || 0 };
     }
 
-    // ✅ FETCH CATEGORIES WITH COUNTS
     const { data: categoriesData } = await supabase
       .from('categories')
       .select('id, name, slug, icon, is_featured, sort_order')
@@ -1442,7 +1348,6 @@ export default async function HomePage({
       .order('is_featured', { ascending: false })
       .order('sort_order', { ascending: true });
 
-    // Get job counts for each category
     const categoryStatsPromises = (categoriesData || []).map(async (category) => {
       const { data: jobCats } = await supabase
         .from('job_categories')
@@ -1472,9 +1377,7 @@ export default async function HomePage({
     console.error('Country data error:', error);
   }
 
-  /* ==========================================================
-     GLOBAL STATS
-  ========================================================== */
+  /* GLOBAL STATS */
 
   let stats: Stats = {
     total_jobs: 0,
@@ -1646,10 +1549,6 @@ export default async function HomePage({
         })(),
       ]);
 
-    /* ----------------------------------------------------------
-       ACTIVE COMPANIES
-    ---------------------------------------------------------- */
-
     const {
       data: activeCompaniesData,
     } = await supabase
@@ -1676,10 +1575,6 @@ export default async function HomePage({
           )
           .filter(Boolean),
       ).size;
-
-    /* ----------------------------------------------------------
-       COUNTRIES
-    ---------------------------------------------------------- */
 
     const {
       data: countriesData,
@@ -1776,9 +1671,7 @@ export default async function HomePage({
     );
   }
 
-  /* ==========================================================
-     CATEGORIES
-  ========================================================== */
+  /* CATEGORIES */
 
   let displayCategories: any[] =
     [];
@@ -1855,9 +1748,7 @@ export default async function HomePage({
     );
   }
 
-  /* ==========================================================
-     COMPANIES
-  ========================================================== */
+  /* COMPANIES */
 
   let companies: any[] = [];
 
@@ -1952,9 +1843,7 @@ export default async function HomePage({
     );
   }
 
-  /* ==========================================================
-     FEATURED JOBS
-  ========================================================== */
+  /* FEATURED JOBS */
 
   let featuredJobs: any[] =
     [];
@@ -2005,20 +1894,6 @@ export default async function HomePage({
           true,
         );
 
-    /*
-     * Important:
-     *
-     * Featured jobs obey the same country-awareness
-     * rule as the main marketplace.
-     *
-     * Example:
-     *
-     * Nigeria user:
-     *   NG jobs + worldwide jobs
-     *
-     * USA user:
-     *   US jobs + worldwide jobs
-     */
     featuredQuery =
       applyCountryFilter(
         featuredQuery,
@@ -2056,9 +1931,7 @@ export default async function HomePage({
     );
   }
 
-  /* ==========================================================
-     URL BUILDER
-  ========================================================== */
+  /* URL BUILDER */
 
   const buildUrl = (
     overrides: Record<
@@ -2071,15 +1944,11 @@ export default async function HomePage({
       overrides,
     );
 
-  /* ==========================================================
-     RENDER
-  ========================================================== */
+  /* RENDER */
 
   return (
     <main className="min-h-screen bg-background text-foreground">
-      {/* ======================================================
-          ANNOUNCEMENT
-      ====================================================== */}
+      {/* ANNOUNCEMENT */}
 
       <div className="border-b border-border/50 bg-muted/20">
         <div className="mx-auto flex min-h-10 max-w-7xl items-center justify-center gap-2 px-4 text-center">
@@ -2104,9 +1973,7 @@ export default async function HomePage({
         </div>
       </div>
 
-      {/* ======================================================
-          HERO
-      ====================================================== */}
+      {/* HERO */}
 
       <section className="relative overflow-hidden border-b border-border/50">
         <div className="absolute inset-0 -z-10">
@@ -2149,7 +2016,7 @@ export default async function HomePage({
               actually work.
             </p>
 
-            {/* Search */}
+            {/* Primary Search — kept as the main search UI */}
 
             <div className="mx-auto mt-8 max-w-3xl">
               <div className="rounded-2xl border border-border/70 bg-card p-2 shadow-[0_20px_70px_rgba(0,0,0,0.07)]">
@@ -2277,9 +2144,7 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* ======================================================
-          PLATFORMS
-      ====================================================== */}
+      {/* PLATFORMS */}
 
       <Platforms
         companies={
@@ -2287,9 +2152,7 @@ export default async function HomePage({
         }
       />
 
-      {/* ======================================================
-          COUNTRY JOBS
-      ====================================================== */}
+      {/* COUNTRY JOBS */}
 
       <section className="border-b border-border/50">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -2395,9 +2258,7 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* ======================================================
-          FEATURED
-      ====================================================== */}
+      {/* FEATURED */}
 
       {featuredJobs.length > 0 && (
         <section className="border-b border-border/50 bg-muted/[0.16]">
@@ -2513,9 +2374,7 @@ export default async function HomePage({
         </section>
       )}
 
-      {/* ======================================================
-          WORLDWIDE
-      ====================================================== */}
+      {/* WORLDWIDE */}
 
       <section className="border-b border-border/50">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -2572,9 +2431,7 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* ======================================================
-          EXPLORE ALL JOBS
-      ====================================================== */}
+      {/* EXPLORE ALL JOBS */}
 
       <section className="bg-muted/[0.14]">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -2583,18 +2440,15 @@ export default async function HomePage({
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold text-blue-600">
                   <Layers3 className="h-3.5 w-3.5" />
-                  DISCOVER
+                  BROWSE BY TYPE
                 </div>
 
                 <h2 className="mt-2 text-2xl font-black tracking-[-0.035em]">
-                  Explore all AI
-                  opportunities
+                  Latest opportunities
                 </h2>
 
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Search, filter and
-                  find your next
-                  opportunity.
+                  Filter by employment type or jump into the full marketplace.
                 </p>
               </div>
 
@@ -2844,9 +2698,7 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* ======================================================
-          MARKETPLACE STATS
-      ====================================================== */}
+      {/* MARKETPLACE STATS */}
 
       <section className="border-t border-border/50">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
@@ -2890,9 +2742,7 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* ======================================================
-          WHY AI SEEKER
-      ====================================================== */}
+      {/* WHY AI SEEKER */}
 
       <section className="border-t border-border/50 bg-muted/[0.14]">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
@@ -2994,9 +2844,7 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* ======================================================
-          TALENT POOL
-      ====================================================== */}
+      {/* TALENT POOL */}
 
       <section className="border-t border-border/50">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -3056,9 +2904,7 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* ======================================================
-          NEWSLETTER
-      ====================================================== */}
+      {/* NEWSLETTER */}
 
       <section className="border-t border-border/50">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
