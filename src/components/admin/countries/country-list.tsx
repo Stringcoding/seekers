@@ -1,9 +1,7 @@
-// components/admin/countries/country-list.tsx
-
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Table,
   TableBody,
@@ -41,6 +39,10 @@ import {
   Star,
   CircleCheck,
   CircleX,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@/providers/toast-provider';
@@ -72,6 +74,8 @@ interface CountryListProps {
 const REGION_COLORS: Record<string, string> = {
   Africa:
     'bg-yellow-500/10 text-yellow-600 border-yellow-200 dark:border-yellow-800',
+  Americas:
+    'bg-blue-500/10 text-blue-600 border-blue-200 dark:border-blue-800',
   'North America':
     'bg-blue-500/10 text-blue-600 border-blue-200 dark:border-blue-800',
   'South America':
@@ -86,6 +90,8 @@ const REGION_COLORS: Record<string, string> = {
     'bg-rose-500/10 text-rose-600 border-rose-200 dark:border-rose-800',
 };
 
+const PAGE_SIZES = [10, 20, 50, 100] as const;
+
 export function CountryList({
   countries,
   total,
@@ -93,6 +99,9 @@ export function CountryList({
   limit,
 }: CountryListProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   const { addSuccess, addError } = useToast();
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -101,8 +110,85 @@ export function CountryList({
   const [isLoading, setIsLoading] = useState(false);
 
   const totalPages = Math.ceil(total / limit);
+  const firstItem = total === 0 ? 0 : (page - 1) * limit + 1;
+  const lastItem = Math.min(page * limit, total);
+
+  /**
+   * Update URL parameters without discarding the current filters or sorting.
+   */
+  const navigateTo = (updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null || value === '') {
+        params.delete(key);
+      } else {
+        params.set(key, value);
+      }
+    }
+
+    const query = params.toString();
+
+    router.push(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  };
+
+  const goToPage = (nextPage: number) => {
+    const safePage = Math.max(1, Math.min(nextPage, totalPages));
+
+    if (safePage === page) return;
+
+    navigateTo({
+      page: safePage === 1 ? null : String(safePage),
+    });
+  };
+
+  const changePageSize = (nextLimit: number) => {
+    navigateTo({
+      limit: nextLimit === 10 ? null : String(nextLimit),
+      page: null,
+    });
+  };
+
+  /**
+   * Generate compact page numbers for large result sets.
+   */
+  const getPageNumbers = (): (number | 'ellipsis-start' | 'ellipsis-end')[] => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, index) => index + 1);
+    }
+
+    if (page <= 4) {
+      return [1, 2, 3, 4, 5, 'ellipsis-end', totalPages];
+    }
+
+    if (page >= totalPages - 3) {
+      return [
+        1,
+        'ellipsis-start',
+        totalPages - 4,
+        totalPages - 3,
+        totalPages - 2,
+        totalPages - 1,
+        totalPages,
+      ];
+    }
+
+    return [
+      1,
+      'ellipsis-start',
+      page - 1,
+      page,
+      page + 1,
+      'ellipsis-end',
+      totalPages,
+    ];
+  };
 
   const handleToggleStatus = async (country: Country) => {
+    if (isLoading) return;
+
     setIsLoading(true);
 
     try {
@@ -122,7 +208,7 @@ export function CountryList({
       } else {
         addError(result.error || 'Failed to update status');
       }
-    } catch (error) {
+    } catch {
       addError('Failed to update status');
     } finally {
       setIsLoading(false);
@@ -130,7 +216,7 @@ export function CountryList({
   };
 
   const handleDelete = async () => {
-    if (!selectedCountry) return;
+    if (!selectedCountry || isLoading) return;
 
     setIsLoading(true);
 
@@ -140,13 +226,20 @@ export function CountryList({
       if (result.success) {
         addSuccess(`${selectedCountry.name} has been removed`);
 
-        router.refresh();
         setDeleteDialogOpen(false);
         setSelectedCountry(null);
+
+        if (countries.length === 1 && page > 1) {
+          navigateTo({
+            page: page - 1 === 1 ? null : String(page - 1),
+          });
+        } else {
+          router.refresh();
+        }
       } else {
         addError(result.error || 'Failed to delete country');
       }
-    } catch (error) {
+    } catch {
       addError('Failed to delete country');
     } finally {
       setIsLoading(false);
@@ -156,25 +249,178 @@ export function CountryList({
   const getRegionColor = (region: string) => {
     return (
       REGION_COLORS[region] ||
-      'bg-gray-500/10 text-gray-600 border-gray-200'
+      'bg-gray-500/10 text-gray-600 border-gray-200 dark:border-gray-700'
     );
   };
 
+  const pagination = totalPages > 1 && (
+    <nav
+      aria-label="Country pagination"
+      className="flex flex-col gap-4 border-t border-border/60 p-4 sm:p-5"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground">
+          Showing{' '}
+          <span className="font-semibold text-foreground">{firstItem}</span>
+          {'–'}
+          <span className="font-semibold text-foreground">{lastItem}</span>
+          {' of '}
+          <span className="font-semibold text-foreground">
+            {total.toLocaleString()}
+          </span>{' '}
+          countries
+        </p>
+
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor="country-page-size"
+            className="shrink-0 text-sm text-muted-foreground"
+          >
+            Per page
+          </label>
+
+          <select
+            id="country-page-size"
+            value={limit}
+            onChange={(event) =>
+              changePageSize(Number(event.target.value))
+            }
+            className="h-9 rounded-lg border border-border bg-background px-3 text-sm font-medium outline-none transition-colors focus:ring-2 focus:ring-ring"
+          >
+            {PAGE_SIZES.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          Page {page} of {totalPages.toLocaleString()}
+        </p>
+
+        <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 rounded-lg"
+            onClick={() => goToPage(1)}
+            disabled={page <= 1}
+            aria-label="First page"
+            title="First page"
+          >
+            <ChevronsLeft className="h-4 w-4" />
+          </Button>
+
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 rounded-lg"
+            onClick={() => goToPage(page - 1)}
+            disabled={page <= 1}
+            aria-label="Previous page"
+            title="Previous page"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+
+          <div className="hidden items-center gap-1 sm:flex">
+            {getPageNumbers().map((item, index) => {
+              if (typeof item !== 'number') {
+                return (
+                  <span
+                    key={`${item}-${index}`}
+                    aria-hidden="true"
+                    className="flex h-9 w-7 items-center justify-center text-sm text-muted-foreground"
+                  >
+                    …
+                  </span>
+                );
+              }
+
+              const isCurrent = item === page;
+
+              return (
+                <Button
+                  key={item}
+                  variant={isCurrent ? 'default' : 'outline'}
+                  size="icon"
+                  className={cn(
+                    'h-9 w-9 rounded-lg text-sm',
+                    isCurrent && 'pointer-events-none',
+                  )}
+                  onClick={() => goToPage(item)}
+                  disabled={isCurrent}
+                  aria-label={`Page ${item}`}
+                  aria-current={isCurrent ? 'page' : undefined}
+                >
+                  {item}
+                </Button>
+              );
+            })}
+          </div>
+
+          <span className="px-2 text-sm text-muted-foreground sm:hidden">
+            {page} / {totalPages}
+          </span>
+
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 rounded-lg"
+            onClick={() => goToPage(page + 1)}
+            disabled={page >= totalPages}
+            aria-label="Next page"
+            title="Next page"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-9 w-9 rounded-lg"
+            onClick={() => goToPage(totalPages)}
+            disabled={page >= totalPages}
+            aria-label="Last page"
+            title="Last page"
+          >
+            <ChevronsRight className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+    </nav>
+  );
+
   if (countries.length === 0) {
     return (
-      <div className="flex min-h-[320px] flex-col items-center justify-center rounded-2xl border border-border/60 bg-card px-6 py-12 text-center shadow-sm">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted/60">
-          <Globe className="h-8 w-8 text-muted-foreground/40" />
+      <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
+        <div className="flex min-h-[320px] flex-col items-center justify-center px-6 py-12 text-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted/60">
+            <Globe className="h-8 w-8 text-muted-foreground/40" />
+          </div>
+
+          <h3 className="mt-5 text-lg font-bold tracking-tight">
+            No countries found
+          </h3>
+
+          <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+            No countries match your current search or filters. Try changing
+            your filters, or add a country to get started.
+          </p>
+
+          {total > 0 && page > 1 && (
+            <Button
+              variant="outline"
+              className="mt-5 rounded-xl"
+              onClick={() => goToPage(1)}
+            >
+              Return to first page
+            </Button>
+          )}
         </div>
-
-        <h3 className="mt-5 text-lg font-bold tracking-tight">
-          No countries found
-        </h3>
-
-        <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
-          There are currently no countries to display. Add your first country
-          to get started.
-        </p>
       </div>
     );
   }
@@ -182,9 +428,7 @@ export function CountryList({
   return (
     <>
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
-        {/* ================================================================
-            DESKTOP TABLE
-        ================================================================= */}
+        {/* DESKTOP TABLE */}
         <div className="hidden md:block">
           <div className="overflow-x-auto">
             <Table>
@@ -370,6 +614,7 @@ export function CountryList({
                               setSelectedCountry(country);
                               setDeleteDialogOpen(true);
                             }}
+                            disabled={isLoading}
                             className="text-red-600 focus:text-red-600"
                           >
                             <Trash2 className="mr-2 h-4 w-4" />
@@ -385,16 +630,13 @@ export function CountryList({
           </div>
         </div>
 
-        {/* ================================================================
-            MOBILE COUNTRY CARDS
-        ================================================================= */}
+        {/* MOBILE COUNTRY CARDS */}
         <div className="divide-y divide-border/60 md:hidden">
           {countries.map((country, index) => (
             <div
               key={country.id}
               className="p-4 transition-colors active:bg-muted/30"
             >
-              {/* Country Header */}
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-muted/60 text-2xl">
@@ -474,6 +716,7 @@ export function CountryList({
                         setSelectedCountry(country);
                         setDeleteDialogOpen(true);
                       }}
+                      disabled={isLoading}
                       className="text-red-600 focus:text-red-600"
                     >
                       <Trash2 className="mr-2 h-4 w-4" />
@@ -483,9 +726,8 @@ export function CountryList({
                 </DropdownMenu>
               </div>
 
-              {/* Country Metadata */}
               <div className="mt-4 grid grid-cols-2 gap-2">
-                <div className="rounded-xl border border-border/50 bg-muted/20 p-3">
+                <div className="min-w-0 rounded-xl border border-border/50 bg-muted/20 p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Region
                   </p>
@@ -493,7 +735,7 @@ export function CountryList({
                   <Badge
                     variant="outline"
                     className={cn(
-                      'mt-1.5 rounded-lg text-xs',
+                      'mt-1.5 max-w-full rounded-lg text-xs',
                       getRegionColor(country.region),
                     )}
                   >
@@ -513,7 +755,6 @@ export function CountryList({
                 </div>
               </div>
 
-              {/* Status */}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Badge
                   variant="outline"
@@ -559,11 +800,12 @@ export function CountryList({
             </div>
           ))}
         </div>
+
+        {/* PAGINATION */}
+        {pagination}
       </div>
 
-      {/* ================================================================
-          EDIT COUNTRY
-      ================================================================= */}
+      {/* EDIT COUNTRY */}
       {selectedCountry && (
         <CountryForm
           mode="edit"
@@ -573,9 +815,7 @@ export function CountryList({
         />
       )}
 
-      {/* ================================================================
-          DELETE CONFIRMATION
-      ================================================================= */}
+      {/* DELETE CONFIRMATION */}
       <AlertDialog
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
@@ -595,8 +835,9 @@ export function CountryList({
 
               {selectedCountry && selectedCountry.job_count > 0 ? (
                 <span className="mt-3 block rounded-xl border border-red-200 bg-red-500/10 p-3 text-sm text-red-600 dark:border-red-900/50">
-                  ⚠️ This country has{' '}
-                  <strong>{selectedCountry.job_count}</strong> active job(s).
+                  This country has{' '}
+                  <strong>{selectedCountry.job_count}</strong> active
+                  job(s).
                 </span>
               ) : (
                 <span className="mt-3 block text-sm text-muted-foreground">
