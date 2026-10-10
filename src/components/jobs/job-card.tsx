@@ -562,7 +562,7 @@ export const JobCard = ({
   );
 
   // ============================================================
-  // SAVE - ✅ FIXED: Now persists to database
+  // SAVE - ✅ Now persists to database
   // ============================================================
 
   const handleSave = useCallback(async (
@@ -703,6 +703,7 @@ export const JobCard = ({
 
   // ============================================================
   // ACTION BUTTON
+  // ✅ CHANGED: black → theme blue (bg-primary)
   // ============================================================
 
   const ApplyButton = ({
@@ -728,8 +729,8 @@ export const JobCard = ({
               : 'h-9 px-4 text-xs',
 
             canApply
-  ? 'bg-black text-white shadow-sm shadow-black/20 hover:bg-black/90 hover:shadow-md hover:shadow-black/25'
-  : 'cursor-not-allowed bg-muted text-muted-foreground shadow-none',
+              ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 hover:shadow-md hover:shadow-primary/25'
+              : 'cursor-not-allowed bg-muted text-muted-foreground shadow-none',
           )}
         >
           {canApply ? 'View & Apply' : 'Not Eligible'}
@@ -1303,79 +1304,4 @@ export const JobCard = ({
                   items-center justify-center
                   rounded-lg
                   text-muted-foreground
-                  transition-colors
-                  hover:bg-primary/10
-                  hover:text-primary
-                "
-                aria-label="Create job alert"
-                title="Create job alert"
-              >
-                <Bell className="h-4 w-4" />
-              </button>
-            )}
-
-            {onShare && (
-              <button
-                type="button"
-                onClick={handleShare}
-                disabled={isSharing}
-                className="
-                  flex h-8 w-8
-                  items-center justify-center
-                  rounded-lg
-                  text-muted-foreground
-                  transition-colors
-                  hover:bg-primary/10
-                  hover:text-primary
-                  disabled:opacity-50
-                "
-                aria-label="Share job"
-                title="Share job"
-              >
-                <Share2 className="h-4 w-4" />
-              </button>
-            )}
-
-            {showSave && (
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={isSaving}
-                className={cn(
-                  `
-                  flex h-8 w-8
-                  items-center justify-center
-                  rounded-lg
-                  transition-colors
-                  sm:hidden
-                  `,
-                  isSaved
-                    ? 'bg-primary/10 text-primary'
-                    : 'text-muted-foreground hover:bg-primary/10 hover:text-primary',
-                  isSaving && 'opacity-50 cursor-wait'
-                )}
-                aria-label={
-                  isSaved
-                    ? 'Remove from saved'
-                    : 'Save job'
-                }
-              >
-                {isSaving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : isSaved ? (
-                  <BookmarkCheck className="h-4 w-4 fill-current" />
-                ) : (
-                  <Bookmark className="h-4 w-4" />
-                )}
-              </button>
-            )}
-
-            <ApplyButton />
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-};
-
-export default JobCard;
+                  transition
