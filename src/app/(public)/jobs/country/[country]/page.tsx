@@ -16,6 +16,7 @@ import { CountrySelector } from '@/components/country/country-selector';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils/cn';
 
 import {
   ArrowLeft,
@@ -754,7 +755,11 @@ async function CountryJobsContent({ params, searchParams }: CountryJobsPageProps
               </div>
 
               <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-blue-100 bg-white p-1 shadow-sm">
-                [['featured', 'Featured'], ['latest', 'Latest'], ['salary', 'Top Pay']].map(([value, label]) => {
+                {[
+                  ['featured', 'Featured'],
+                  ['latest', 'Latest'],
+                  ['salary', 'Top Pay'],
+                ].map(([value, label]) => {
                   const active = sort === value;
                   return (
                     <Link
