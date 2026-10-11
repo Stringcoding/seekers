@@ -151,18 +151,32 @@ const getSalaryTypeLabel = (type?: Job['salaryType']): string => {
 };
 
 const formatSalaryDisplay = (job: Job): string => {
-  const currency = job.salaryCurrency || '$';
+  const currencyCode = (job.salaryCurrency || 'USD').toUpperCase();
+
+  const currencySymbol =
+    currencyCode === 'USD'
+      ? '$'
+      : currencyCode === 'NGN'
+        ? '₦'
+        : currencyCode === 'GBP'
+          ? '£'
+          : currencyCode === 'EUR'
+            ? '€'
+            : `${currencyCode} `;
+
+  const formatAmount = (amount: number) =>
+    `${currencySymbol}${amount.toLocaleString('en-US')}`;
 
   if (job.salaryMin != null && job.salaryMax != null) {
-    return `${currency}${job.salaryMin.toLocaleString()} – ${currency}${job.salaryMax.toLocaleString()}`;
+    return `${formatAmount(job.salaryMin)} – ${formatAmount(job.salaryMax)}`;
   }
 
   if (job.salaryMin != null) {
-    return `${currency}${job.salaryMin.toLocaleString()}+`;
+    return `${formatAmount(job.salaryMin)}+`;
   }
 
   if (job.salaryMax != null) {
-    return `Up to ${currency}${job.salaryMax.toLocaleString()}`;
+    return `Up to ${formatAmount(job.salaryMax)}`;
   }
 
   return job.salary || 'Competitive';
